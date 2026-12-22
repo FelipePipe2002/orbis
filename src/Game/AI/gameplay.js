@@ -492,7 +492,7 @@ import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
-import { localChatTool } from "./localChatTool.js";
+import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, mergeLocalConsequences } from "./localConsequences.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
@@ -15693,6 +15693,12 @@ export const runChatActionBatch = async ({
         caseIds: institutionLifecyclePrompt ? normalizeArray(stored.lifecycleCaseIds) : [],
         mustAnswer: Boolean(playerMessage),
       }),
+      validatePayload: (payload, { finalAttempt }) => {
+        const copied = finalAttempt ? [] : repeatedSpeakers(payload?.actions, shownMessages);
+        return copied.length
+          ? `${copied.join(" and ")} sent again a message already in this conversation. ${player} has answered it since: reply to what ${player} said LAST, in new words, saying which of its offers are enough, which are not, and what happens next.`
+          : "";
+      },
     } : {}),
     ...(requestKind ? { requestKind } : {}),
     ...(budget ? { budget, spender: spender || "institutionBallots" } : {}),

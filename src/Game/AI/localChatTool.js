@@ -66,3 +66,25 @@ export const localChatTool = (tool, { speakers = [], caseIds = [], mustAnswer = 
     },
   };
 };
+
+const words = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}\s]+/gu, " ").split(/\s+/).filter(Boolean);
+
+// The speakers whose message is one they have already sent in this chat, word
+// for word or nearly: asked twice, a small model copies its last answer out of
+// the transcript. A short line ("Agreed.") may well be said twice.
+export const repeatedSpeakers = (actions, messages) => {
+  const said = new Map();
+  for (const message of Array.isArray(messages) ? messages : []) {
+    const speaker = String(message?.speaker ?? "").trim().toLowerCase();
+    said.set(speaker, [...(said.get(speaker) ?? []), new Set(words(message?.text))]);
+  }
+  const repeats = (action) => {
+    const now = new Set(words(action?.content));
+    if (now.size < 12) return false;
+    return (said.get(String(action?.actorName ?? "").trim().toLowerCase()) ?? []).some((before) => {
+      const shared = [...now].filter((word) => before.has(word)).length;
+      return shared / Math.max(now.size, before.size) >= 0.9;
+    });
+  };
+  return [...new Set((Array.isArray(actions) ? actions : []).filter((action) => action?.type === "send_message" && repeats(action)).map((action) => action.actorName))];
+};

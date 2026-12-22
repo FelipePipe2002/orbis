@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getGameplayTool } from "./gameplaySchemas.js";
-import { localChatTool } from "./localChatTool.js";
+import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 
 const tool = getGameplayTool("chatActions");
 
@@ -24,4 +24,14 @@ test("an invited government decides on its own case, as an object", () => {
   assert.ok(required.includes("lifecycleResponsesJson"));
   assert.equal(properties.actions.minItems, undefined, "silence is an answer when nobody has just spoken");
   assert.equal(tool.schema.properties.lifecycleResponsesJson.type, "string", "the shared contract is not touched");
+});
+
+test("a government that sends its last message again is caught, a new one or a short one is not", () => {
+  const before = "We cannot accept a membership that requires us to cede control of our rivers or our customs without ironclad guarantees.";
+  const messages = [{ speaker: "Paraguay", text: before }, { speaker: "Chile", text: "Agreed." }];
+  const say = (actorName, content) => ({ type: "send_message", actorName, content });
+  assert.deepEqual(repeatedSpeakers([say("Paraguay", before), say("Chile", "Agreed.")], messages), ["Paraguay"]);
+  assert.deepEqual(repeatedSpeakers([say("Uruguay", before)], messages), [], "the words were Paraguay's, not its own");
+  assert.deepEqual(repeatedSpeakers([say("Paraguay", "Unanimous consent answers our first concern. We will join the drafting if the charter names an arbiter for the river.")], messages), []);
+  assert.deepEqual(repeatedSpeakers(undefined, undefined), []);
 });
