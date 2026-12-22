@@ -157,3 +157,18 @@ test("a historical start checks the anchor's territorial scope and its nominal s
   assert.match(check(historical(), ledger(13334)), /is 2\.00x the audited historical nominal anchor/);
   assert.equal(check(historical({ divergenceEventIds: ["e1"] }), ledger(13334)), "", "a cited divergence explains it");
 });
+
+test("a cited event moves income only as far as the time played allows", () => {
+  const at = (perHead, currentDate) => normalizeNearBoundaryHistoricalNominalScale({
+    calibration: historical({ divergenceEventIds: ["strike"] }), components: ledger(perHead / 1.5), currentDate, startDate: "1900-01-01",
+  });
+  // A month in: a tenth down is the event's doing, a halving is not, and the anchor stands.
+  assert.equal(at(9000, "1900-02-07").adjusted, false);
+  const halved = at(4800, "1900-02-07");
+  assert.equal(halved.adjusted, true);
+  const [core, coast] = halved.components;
+  assert.ok(Math.abs((core.gdpPerCapita + coast.gdpPerCapita) / 2 - 10000) < 1, "back at the anchor");
+  assert.ok(Math.abs(coast.gdpPerCapita / core.gdpPerCapita - 2) < 1e-3, "the regional pattern is kept");
+  // Three years of war or boom can do it.
+  assert.equal(at(4800, "1903-02-07").adjusted, false);
+});

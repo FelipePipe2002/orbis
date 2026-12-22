@@ -5,7 +5,7 @@
 // calibration is audited. Pure and import-light, so node --test can load it
 // (gameplay.js cannot be).
 import { normalizeCountryStatsMacroEstimate } from "./countryStats.js";
-import { parseGameDate } from "./gameDates.js";
+import { gameDateDayNumber, parseGameDate } from "./gameDates.js";
 
 const normalizeString = (value) => String(value ?? "").trim();
 const normalizeArray = (value) => (Array.isArray(value) ? value : []);
@@ -77,13 +77,25 @@ export const decodeCountryStatMacroEstimates = (value, macroPlan = []) => {
 
 const STATS_ACCOUNTING_BASE_YEAR = 2026;
 
+// How far cited campaign events may move income per head from the nominal anchor,
+// by how long the campaign has run: half as much again in its first weeks, half
+// again more with each year. Any id used to excuse any gap, so a strike a month
+// into the game halved a country's economy (Chile at 8,200 against the same
+// answer's own anchor of 14,250).
+export const evidencedDepartureLimit = ({ startDate, currentDate } = {}) => {
+  const start = gameDateDayNumber(startDate);
+  const now = gameDateDayNumber(currentDate);
+  if (!Number.isFinite(start) || !Number.isFinite(now)) return Infinity;
+  return 1.5 + 0.5 * (Math.max(0, now - start) / 365);
+};
+
 // The model owns the relative productivity story across native macro/components,
 // but tiny arithmetic misses just outside the historical-scale guard should not
 // burn both structured-output attempts and leave the Stats pane unusable. When a
 // historical-start answer cites NO canonical divergence and lands within 10% of
 // the guard boundary, preserve its relative regional pattern and nudge the whole
 // component ledger only to that boundary. Larger departures still fail closed.
-export const normalizeNearBoundaryHistoricalNominalScale = ({ calibration, components, currentDate } = {}) => {
+export const normalizeNearBoundaryHistoricalNominalScale = ({ calibration, components, currentDate, startDate } = {}) => {
   const rows = normalizeArray(components);
   if (!rows.length || !calibration || typeof calibration !== "object" || Array.isArray(calibration)) {
     return { components: rows, adjusted: false };
@@ -95,7 +107,7 @@ export const normalizeNearBoundaryHistoricalNominalScale = ({ calibration, compo
     .filter(Boolean);
   const anchorYear = Math.trunc(Number(calibration?.anchorYear));
   const rebasedGdpPerCapita = Number(calibration?.rebasedGdpPerCapita2026Eur);
-  if (mode !== "historical_start" || divergenceEventIds.length || !Number.isInteger(anchorYear) || !(rebasedGdpPerCapita > 0)) {
+  if (mode !== "historical_start" || !Number.isInteger(anchorYear) || !(rebasedGdpPerCapita > 0)) {
     return { components: rows, adjusted: false };
   }
 
@@ -112,6 +124,20 @@ export const normalizeNearBoundaryHistoricalNominalScale = ({ calibration, compo
   );
   const generatedGdpPerCapita = totalPopulation > 0 ? totalGdp / totalPopulation : 0;
   if (!(generatedGdpPerCapita > 0)) return { components: rows, adjusted: false };
+
+  const scaledBy = (factor) => rows.map((component) => ({
+    ...component,
+    gdpPerCapita: Math.max(1, Math.round((Number(component?.gdpPerCapita) || 0) * factor * 100) / 100),
+  }));
+  if (divergenceEventIds.length) {
+    // Past what events could have done by now, the rows are a mistake and the
+    // anchor is the better figure: the ledger is brought to it, its regional
+    // pattern kept.
+    const limit = evidencedDepartureLimit({ startDate, currentDate });
+    const beforeRatio = generatedGdpPerCapita / rebasedGdpPerCapita;
+    if (beforeRatio >= 1 / limit && beforeRatio <= limit) return { components: rows, adjusted: false };
+    return { components: scaledBy(1 / beforeRatio), adjusted: true, beforeRatio, afterRatio: 1, factor: 1 / beforeRatio };
+  }
 
   const currentYear = parseGameDate(currentDate)?.year;
   const elapsedYears = Number.isInteger(currentYear) ? Math.max(0, currentYear - anchorYear) : 0;
@@ -131,12 +157,8 @@ export const normalizeNearBoundaryHistoricalNominalScale = ({ calibration, compo
 
   const targetRatio = nearLowerBoundary ? lowerBound : upperBound;
   const factor = targetRatio / scaleRatio;
-  const adjustedComponents = rows.map((component) => ({
-    ...component,
-    gdpPerCapita: Math.max(1, Math.round((Number(component?.gdpPerCapita) || 0) * factor * 100) / 100),
-  }));
   return {
-    components: adjustedComponents,
+    components: scaledBy(factor),
     adjusted: true,
     beforeRatio: scaleRatio,
     afterRatio: targetRatio,

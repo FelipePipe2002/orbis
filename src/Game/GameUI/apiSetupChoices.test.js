@@ -351,6 +351,8 @@ test("its calls ask for the model to stay loaded, and for a schema rather than a
   assert.equal(body.think, false);
   assert.equal(body.response_format.type, "json_schema");
   assert.equal(body.tools, undefined);
+  // The server shows the model nothing of response_format, so the shape is in the prompt too.
+  assert.match(body.messages[0].content, /\[Answer Format\][\s\S]*"answer": string/);
   assert.equal(calls.at(-1).url, "http://127.0.0.1:8808/v1/models");
   assert.equal(calls.at(-1).init.headers.Authorization, "Bearer fake-studio-key");
 });

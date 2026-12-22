@@ -81,6 +81,7 @@ import {
     unreachableServerError,
 } from "./providerErrors.js";
 import { ANSWER_SENTINEL_DIRECTIVE } from "./jsonSalvage.js";
+import { buildAnswerFormatBlock } from "./schemaOutline.js";
 import { unmarkedEndVerdict } from "./toolResponsePayload.js";
 import { createModeObserver, nextStructuredMode, startingStructuredMode } from "./structuredMode.js";
 import { createTemperatureMemory, temperatureBody, temperatureRefusalKey } from "./sampling.js";
@@ -1459,6 +1460,12 @@ async function callOpenAIStyleChatCompletions({
         // answering, and gives extractJsonPayload an unambiguous cut point.
         const baseSystemPrompt = structuredMode === "text_json" || structuredMode === "json_object"
             ? `${systemPrompt}\n\nReturn only one JSON object matching this JSON Schema. Do not use markdown or prose outside the object.\n${JSON.stringify(tool.schema)}\n\n${ANSWER_SENTINEL_DIRECTIVE}`
+            // A local server compiles response_format into a grammar and shows the
+            // model none of it: what a field is for, or that it exists, is lost.
+            // Qwen3.5 9B left every optional list out of a whole campaign's
+            // events. So the shape is written out for it (schemaOutline.js).
+            : structuredMode === "json_schema" && isLocalEndpoint(normalizeEndpoint(endpoint))
+            ? `${systemPrompt}\n\n${buildAnswerFormatBlock(tool.schema)}`
             : systemPrompt;
         const requestSystemPrompt = insistedOnToolCall
             ? `${baseSystemPrompt}${TOOL_CALL_INSISTENCE}`

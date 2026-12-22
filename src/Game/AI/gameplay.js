@@ -4463,12 +4463,13 @@ const runJsonTask = async (taskKey, {
             calibration: economicCalibration,
             components,
             currentDate: variables?.statsEconomicCalibrationCurrentDate,
+            startDate: variables?.statsEconomicCalibrationStartDate,
           });
           if (nominalScaleNormalization.adjusted) {
             components = nominalScaleNormalization.components;
             console.warn(
               `[stats nominal baseline] ${normalizeString(variables?.statsCalibrationTargetName) || "polity"}: ` +
-                `normalized near-boundary historical GDP/capita drift from ${nominalScaleNormalization.beforeRatio.toFixed(2)}x to ` +
+                `normalized historical GDP/capita drift from ${nominalScaleNormalization.beforeRatio.toFixed(2)}x to ` +
                 `${nominalScaleNormalization.afterRatio.toFixed(2)}x of the audited nominal anchor ` +
                 `(uniform component factor ${nominalScaleNormalization.factor.toFixed(3)}x).`,
             );
