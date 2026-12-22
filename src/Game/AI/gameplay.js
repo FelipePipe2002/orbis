@@ -490,7 +490,10 @@ import { MAP_SETTING_KEYS, getMapSetting, getMapSettingDefaultOn } from "../../r
 import { AI_FIRST_BYTE_TIMEOUT_MS, AI_IDLE_TIMEOUT_MS, createIdleDeadline, runWithIdleDeadline } from "./idleDeadline.js";
 import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
-import { isFallbackListConfigured } from "./providerConfig.js";
+import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
+import { endpointIsLocal } from "./localEndpoint.js";
+import { localChatTool } from "./localChatTool.js";
+import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, mergeLocalConsequences } from "./localConsequences.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
 import { getLibraryState, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
@@ -2847,6 +2850,44 @@ Use these exact machine keys whenever you author stats.indices. Do not invent de
 // ends on how an event is written (defaultPrompts.json, [How to Write an Event]).
 const JUMP_TASK_KEYS = new Set(["jumpForward", "autoJumpForward"]);
 
+// Whether a task goes to a model on the player's own machine that is held to
+// a schema rather than given a function: the ones localConsequences.js and
+// localChatTool.js are for. The top of the Fallback list answers first.
+const isAnsweredLocally = () => {
+  const top = getResolvedFallbackList()[0];
+  return top?.provider === "openai-compatible" && top.structuredMode === "json_schema" && endpointIsLocal(top.endpoint);
+};
+
+// The skip's answer with what its events changed, asked in a question of its
+// own (localConsequences.js). Any failure leaves the answer as it was written.
+const withLocalConsequences = async (payload, { signal } = {}) => {
+  const events = dropTrailingPosts(payload?.events);
+  if (!events.length) return payload;
+  const written = { ...payload, events };
+  try {
+    const [world, game, colors] = await Promise.all([
+      readJson(JSON_URLS.world, { defaultValue: {} }),
+      readJson(JSON_URLS.game, { defaultValue: {} }),
+      readJson(JSON_URLS.colors, { defaultValue: {} }),
+    ]);
+    const { tool, systemPrompt, userMessage } = buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements });
+    const response = await runWithIdleDeadline((idle) => callAI(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], {
+      ...idle, tool, logLabel: `task "${LOCAL_CONSEQUENCES_TASK}"`, taskKey: LOCAL_CONSEQUENCES_TASK,
+      __debug: { taskKey: LOCAL_CONSEQUENCES_TASK, attempt: 1, maxAttempts: 1, simulatedDays: null },
+    }), { signal });
+    const rawText = typeof response === "string" ? response : normalizeString(response?.rawText);
+    const { payload: merged, added } = mergeLocalConsequences(written, response?.toolInput ?? extractJsonPayload(rawText), {
+      relations: world?.relations, agreements: world?.agreements, markers: world?.markers, countries: Object.keys(colors ?? {}),
+    });
+    logDebugEvent("turn", "The skip's consequences, asked on their own of a local model.", added);
+    return merged;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The question about the skip's consequences failed; its answer stands as written.", error, { problem: true });
+    return written;
+  }
+};
+
 const JUMP_LIVE_STATE_BANNER = [
   "============================================================",
   "THE WORLD RIGHT NOW — the live records",
@@ -3974,7 +4015,9 @@ const runJsonTask = async (taskKey, {
   );
   const ratedTool = taskToolFor(taskKey, statContract, variables);
   // Reshaped for this call when asked (toolTransform above).
-  const defaultTool = typeof toolTransform === "function" ? toolTransform(ratedTool) : ratedTool;
+  const shapedTool = typeof toolTransform === "function" ? toolTransform(ratedTool) : ratedTool;
+  // A local model's skip is bounded, or it can run on (localConsequences.js).
+  const defaultTool = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally() ? forLocalModel(shapedTool, computeSimulatedDays(variables)) : shapedTool;
   const tool = toolOverride !== undefined ? toolOverride : defaultTool;
   const history = [{ role: "user", parts: [{ text: userMessage }] }];
   // Detailed mode follows every AI task, not only the ones that fail. Sizes and
@@ -4537,6 +4580,8 @@ const runJsonTask = async (taskKey, {
             `Native Stats normalization dropped authoritative territorial components: expected ${plannedComponentCount}, finalized ${finalizedComponentCount}.`;
         }
       }
+      // What a local model's events changed (localConsequences.js), before anything below reads the answer.
+      if (parsed && JUMP_TASK_KEYS.has(taskKey) && !customToolPayload && isAnsweredLocally()) parsed = await withLocalConsequences(parsed, { signal });
       // A time skip's answer read for what it means (jumpAnswerShelves.js): a change or a ledger record written
       // on an event, where the answer keeps it elsewhere, is put where it belongs rather than cut out as "not allowed".
       if (parsed && JUMP_TASK_KEYS.has(taskKey)) {
@@ -15640,6 +15685,15 @@ export const runChatActionBatch = async ({
     // native conversation / governance / lifecycle validators below. Transport
     // changes; authority does not.
     ...((institutionLifecyclePrompt || formalInstitutionPrompt) ? { toolOverride: null } : {}),
+    // A local model has no such trouble, and left to guess the shape it wrote
+    // messages nobody could read (localChatTool.js).
+    ...(isAnsweredLocally() ? {
+      toolOverride: localChatTool(getGameplayTool("chatActions"), {
+        speakers: aiParticipants,
+        caseIds: institutionLifecyclePrompt ? normalizeArray(stored.lifecycleCaseIds) : [],
+        mustAnswer: Boolean(playerMessage),
+      }),
+    } : {}),
     ...(requestKind ? { requestKind } : {}),
     ...(budget ? { budget, spender: spender || "institutionBallots" } : {}),
     ...(typeof onRequest === "function" ? { onRequest } : {}),

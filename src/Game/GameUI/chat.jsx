@@ -2158,6 +2158,20 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             await fetchLeaderResponse(retry.country, retry.playerMessage);
         };
 
+        // The player's line still without an answer. An error and its Retry are
+        // not kept with the thread (chatThreads.js), so a chat closed on one
+        // opened again with the line hanging and no way to ask but to send it twice.
+        const unanswered = !isLoading && messages.at(-1)?.role === "user" && messages.at(-1)?.text ? messages.at(-1) : null;
+        const askAgain = async () => {
+            if (isLoading || !unanswered) return;
+            if (isGroup || isInstitutional || isLifecycleConversation) {
+                await runGroupTurn(unanswered.text, messagesRef.current);
+                return;
+            }
+            const counterpart = countries.find((country) => !isPlayerCountry(country));
+            if (counterpart) await fetchLeaderResponse(counterpart, unanswered.text);
+        };
+
         // One-request lifecycle turns ask every unresolved government at the table
         // in the same model call. Do not pretend the first roster entry alone is
         // "thinking" while that grouped request is in flight.
@@ -2358,6 +2372,15 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     </React.Fragment>
                 );
             })}
+            {unanswered && (
+                <div style={{ alignItems: "center", alignSelf: "flex-end", color: "rgba(255,255,255,0.58)", display: "flex", fontSize: "0.72rem", gap: "0.5rem" }}>
+                    <span>No answer yet.</span>
+                    <button type="button" className="oh-tap-row" onClick={() => void askAgain()}
+                    style={{ alignItems: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: "8px", color: "inherit", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 600, gap: "0.3rem", padding: "0.3rem 0.6rem" }}>
+                    <RetryIcon /> Ask again
+                    </button>
+                </div>
+            )}
             {/* Binding votes opened in this conversation (AI/chatActions.js).
                 The AI participants vote in the same answer that opens one; the
                 player votes here, and their vote is theirs alone to cast. */}

@@ -133,7 +133,7 @@ Use the **OpenAI Compatible** provider for all of these.
 The model answers without thinking first, because small models can think for minutes. To let it
 think, change `"think": false` to `true` in the connection's **Custom parameters**.
 
-Give the model a context window of at least 48,000 tokens in Local AI Studio, and more for a long
+Give the model a context window of at least 64,000 tokens in Local AI Studio, and more for a long
 campaign. A time skip does not fit in a small one, and the game says so when that happens.
 
 ### LM Studio

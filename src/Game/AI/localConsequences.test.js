@@ -1,0 +1,67 @@
+/*! Open Historia — tests of the local model's second question © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run: node --test src/Game/AI/localConsequences.test.js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localEventLimit, mergeLocalConsequences } from "./localConsequences.js";
+import { JUMP_FORWARD_TOOL } from "./gameplaySchemas.js";
+
+const event = (title, extra = {}) => ({ date: "2016-03-08", title, description: `${title}.`, importance: "minor", ...extra });
+const story = { events: [event("Talks open"), event("A defence treaty is signed"), event("Ground broken in Bariloche")], summary: "s", agreementUpdates: "none" };
+const deal = (extra) => ({ event: 2, stage: "signed", kind: "mutual_defense", parties: ["Argentina", "Uruguay"], title: "River Plate Defence Treaty", terms: "Each defends the other.", ...extra });
+const site = (extra) => ({ event: 3, name: "Bariloche Research Centre", kind: "research centre", city: "Bariloche", country: "Argentina", status: "under_construction", ...extra });
+const countries = ["Argentina", "Uruguay", "Chile"];
+
+test("a signed treaty, a warmed relation and a building are written where the skip keeps them", () => {
+  const { payload, added } = mergeLocalConsequences(story, {
+    agreements: [deal()], relations: [{ event: 2, countryA: "Argentina", countryB: "Uruguay", change: "better", why: "The treaty." }], buildings: [site()],
+  }, { countries, relations: [{ a: "Uruguay", b: "Argentina", score: 20 }] });
+  assert.equal(payload.agreementUpdates, "river-plate-defence-treaty-2016~start~mutual_defense~Argentina,Uruguay~2~River Plate Defence Treaty~Each defends the other.");
+  assert.equal(payload.relationUpdates, "Argentina~Uruguay~30~~2~The treaty.", "from the score on record");
+  assert.deepEqual(payload.events[2].impacts.markerOps.map((op) => [op.op, op.kind, op.ownerCode, op.at]), [["build", "research centre", "Argentina", "city: Bariloche"]]);
+  assert.equal(payload.events[1].importance, "major", "a defence treaty is no minor event");
+  assert.deepEqual(added, { agreements: 1, relations: 1, buildings: 1, major: 1 });
+  assert.equal(story.events[2].impacts, undefined, "the answer handed in is not touched");
+});
+
+test("talks, strangers to the map, repeats and what is already on record add nothing", () => {
+  const none = (answer, known = {}) => mergeLocalConsequences(story, answer, { countries, ...known }).added;
+  const nothing = { agreements: 0, relations: 0, buildings: 0, major: 0 };
+  assert.deepEqual(none({ agreements: [deal({ stage: "talks" })] }), nothing);
+  assert.deepEqual(none({ agreements: [deal({ parties: ["Uruguay", "international partners"] })] }), nothing);
+  assert.deepEqual(none({ agreements: [deal()] }, { agreements: [{ type: "mutual_defense", status: "active", parties: ["Uruguay", "Argentina"] }] }), nothing);
+  assert.deepEqual(none({ relations: [{ event: 1, countryA: "Argentina", countryB: "Chile", change: "unchanged", why: "x" }] }), nothing);
+  assert.deepEqual(none({ buildings: [site()] }, { markers: [{ kind: "research_centre", name: "Bariloche Nuclear Centre" }] }), nothing);
+  assert.equal(none({ buildings: [site(), site({ event: 1, name: "Another name" })] }).buildings, 1);
+  assert.deepEqual(none({ agreements: [deal({ event: 9 })], buildings: [site({ event: 0 })] }), nothing);
+  assert.deepEqual(none(null), nothing);
+});
+
+test("nobody called New Governor Name takes office", () => {
+  const op = (name) => ({ op: "replace-leader", polityKey: "Argentina", argsJson: JSON.stringify({ office: "headOfCentralBank", leader: { name } }) });
+  const ops = ["New Governor Name", "TBD", "[Name]", "Newton Name", "Federico Sturzenegger"].map(op);
+  const { payload } = mergeLocalConsequences({ events: [event("A", { impacts: { politicalActorOps: ops } })] }, null);
+  assert.deepEqual(payload.events[0].impacts.politicalActorOps, ops.slice(3));
+});
+
+test("what the skip recorded itself stands", () => {
+  const own = "pact~start~mutual_defense~Argentina,Uruguay~2~Pact~Terms";
+  const { payload } = mergeLocalConsequences({ ...story, agreementUpdates: own }, { agreements: [deal()] }, { countries });
+  assert.equal(payload.agreementUpdates, own);
+});
+
+test("the question names every event, and what is already on record", () => {
+  const { userMessage, systemPrompt, tool } = buildLocalConsequencesRequest(story.events, { player: "Argentina", agreements: [{ title: "Old Pact", parties: ["Chile", "Uruguay"], status: "active" }, { title: "Dead Pact", parties: ["Chile"], status: "ended" }] });
+  assert.match(userMessage, /^1\. 2016-03-08 Talks open[\s\S]*3\. 2016-03-08 Ground broken/);
+  assert.match(systemPrompt, /Old Pact/);
+  assert.doesNotMatch(systemPrompt, /Dead Pact/);
+  assert.equal(tool.schema.properties.agreements.items.properties.event.maximum, 3);
+});
+
+test("a skip asked of a local model is bounded, and says where things happen", () => {
+  const { events } = forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties;
+  assert.equal(events.maxItems, 14);
+  assert.ok(events.items.required.includes("places"));
+  assert.equal(JUMP_FORWARD_TOOL.schema.properties.events.maxItems, undefined, "the shared contract is not touched");
+  assert.deepEqual([localEventLimit(1), localEventLimit(7), localEventLimit(365)], [5, 7, 16]);
+  assert.deepEqual(dropTrailingPosts([event("A"), event("Social Media: B"), event("C"), event("Social Media: D")]).map((entry) => entry.title), ["A", "Social Media: B", "C"]);
+});

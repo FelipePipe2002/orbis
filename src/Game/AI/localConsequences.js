@@ -1,0 +1,226 @@
+/*! Open Historia — what a small model's events changed, asked on its own © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run the tests: node --test src/Game/AI/localConsequences.test.js
+//
+// A time skip asks for the story and its consequences in one answer: fourteen
+// lists of operations inside every event, and the treaties and relations packed
+// into coded lines beside them. A small model on the player's own machine writes
+// the story and forgets the rest. Qwen3.5 9B signed a defence treaty, a trade
+// agreement and a mining framework in four months and recorded none of them.
+//
+// So a skip answered by a local model is followed by one short question about
+// the events it has just written: what was signed, whose relations moved, what
+// was built. The answer is plain lists, and
+// the code here writes them where the skip's answer keeps them. It only adds: what the
+// skip recorded itself stands, and when the question fails the skip is as it was.
+//
+// A hosted model is never asked: it records its own, and the request is the
+// player's to spend (requestBudget.js). Import-free, so it is tested.
+
+const text = (value, max = 300) => String(value ?? "").replace(/[~\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const list = (value) => (Array.isArray(value) ? value : []);
+const fold = (value) => text(value).toLowerCase();
+
+export const LOCAL_CONSEQUENCES_TASK = "localConsequences";
+
+const AGREEMENT_KINDS = ["trade_economic", "mutual_defense", "alliance", "non_aggression", "military_cooperation", "military_access", "friendship_consultation", "other"];
+const RELATION_STEPS = Object.freeze({ much_better: 25, better: 10, worse: -10, much_worse: -25 });
+const BUILDING_STATUSES = ["planned", "under_construction", "active"];
+const BUILDING_KINDS = ["naval base", "military base", "air base", "port", "airport", "factory", "power plant", "research centre", "space centre", "mine", "railway", "canal", "embassy", "monument"];
+// What makes the event that tells of it major. The model was asked to pick the
+// weightiest events and named the first three every time.
+const MAJOR_AGREEMENTS = new Set(["mutual_defense", "alliance"]);
+
+// As many events as a skip of this length can need. Left open, a small model
+// sometimes writes the same few stories round and round until its output limit
+// cuts the answer off (one skip in four, two minutes each).
+export const localEventLimit = (days) => Math.min(16, Math.max(5, Math.ceil((Number(days) || 0) / 3) + 4));
+
+// And each event says where it happens, which it otherwise leaves out.
+export const forLocalModel = (tool, days) => {
+  const events = tool?.schema?.properties?.events;
+  if (!events?.items?.properties?.places) return tool;
+  const { items } = events;
+  return {
+    ...tool,
+    schema: {
+      ...tool.schema,
+      properties: {
+        ...tool.schema.properties,
+        events: {
+          ...events,
+          maxItems: localEventLimit(days),
+          items: {
+            ...items,
+            properties: { ...items.properties, places: { ...items.properties.places, minItems: 1 } },
+            required: [...new Set([...(items.required ?? []), "places"])],
+          },
+        },
+      },
+    },
+  };
+};
+
+// A social post written as an event at the end of the list: it belongs in
+// socialPosts. Only at the end, so no other event's number changes.
+export const dropTrailingPosts = (events) => {
+  const kept = list(events).slice();
+  while (kept.length > 1 && /^social (?:media|post)\b/i.test(text(kept.at(-1)?.title))) kept.pop();
+  return kept;
+};
+
+export const buildLocalConsequencesRequest = (events, { player = "", agreements = [] } = {}) => {
+  const count = events.length;
+  const number = { type: "integer", description: "The event's number.", minimum: 1, maximum: count };
+  const country = (description) => ({ type: "string", description, minLength: 2 });
+  const active = list(agreements).filter((entry) => !["ended", "expired"].includes(fold(entry?.status)));
+  return {
+    tool: {
+      name: "submit_consequences",
+      description: "What these events changed.",
+      schema: {
+        type: "object",
+        properties: {
+          agreements: {
+            // At least one, with an answer that means nothing ("talks",
+            // "unchanged"): free to say none, the model said none to
+            // everything on two periods in three.
+            type: "array", minItems: 1, maxItems: 8, description: "Treaties, pacts and deals between two or more countries that the events tell of, each with how far it has come.",
+            items: {
+              type: "object",
+              properties: {
+                event: number,
+                stage: { type: "string", enum: ["talks", "announced", "signed"], description: "talks: discussed, proposed, a visit or a meeting. announced: promised or being drafted. signed: signed, ratified, concluded or in force." },
+                kind: { type: "string", enum: AGREEMENT_KINDS, description: "trade_economic: trade, energy, water, mining, transport. mutual_defense: any defence pact or treaty. alliance: an alliance." },
+                parties: { type: "array", minItems: 2, maxItems: 8, items: country("A country that signed.") },
+                title: { type: "string", minLength: 3 },
+                terms: { type: "string", description: "What each side does, in one sentence.", minLength: 3 },
+              },
+              required: ["event", "stage", "kind", "parties", "title", "terms"], additionalProperties: false,
+            },
+          },
+          relations: {
+            type: "array", minItems: 1, maxItems: 8, description: "Pairs of countries the events bring together or set against each other, and which way it moved them.",
+            items: {
+              type: "object",
+              properties: {
+                event: number, countryA: country("One country."), countryB: country("The other."),
+                change: { type: "string", enum: [...Object.keys(RELATION_STEPS), "unchanged"], description: "much_better or much_worse only for a treaty, a rupture or a clash." },
+                why: { type: "string", minLength: 3 },
+              },
+              required: ["event", "countryA", "countryB", "change", "why"], additionalProperties: false,
+            },
+          },
+          buildings: {
+            type: "array", maxItems: 5, description: "Fixed places an event says were founded, begun, built or opened: a base, port, airfield, plant, laboratory. Not repairs, exercises or programmes.",
+            items: {
+              type: "object",
+              properties: {
+                event: number, name: { type: "string", minLength: 3 },
+                kind: { type: "string", enum: BUILDING_KINDS },
+                city: { type: "string", description: "The city it stands in or beside.", minLength: 2 },
+                country: country("Its owner."),
+                status: { type: "string", enum: BUILDING_STATUSES },
+              },
+              required: ["event", "name", "kind", "city", "country", "status"], additionalProperties: false,
+            },
+          },
+        },
+        required: ["agreements", "relations", "buildings"], additionalProperties: false,
+      },
+    },
+    systemPrompt: [
+      "You keep the records of an alternate-history strategy game. You are given the events of one period, numbered. Record what they changed.",
+      "Go through the events one by one, and record every treaty or deal, every change between two countries and every construction their own text tells of. Add nothing the text does not say. Write countries by their full names.",
+      `The player governs ${text(player, 80) || "one of these countries"}.`,
+      active.length
+        ? `Already on record, so not to be recorded again:\n${active.slice(-20).map((entry) => `- ${text(entry.title || entry.type, 90)} (${list(entry.parties).map((party) => text(party, 40)).join(", ")})`).join("\n")}`
+        : "",
+    ].filter(Boolean).join("\n\n"),
+    userMessage: events.map((event, index) => `${index + 1}. ${text(event?.date, 20)} ${text(event?.title, 200)}\n${text(event?.description, 900)}`).join("\n\n"),
+  };
+};
+
+// A person the model left for later: "New Governor Name", "TBD", "[Name]".
+const PLACEHOLDER_PERSON = /"name"\s*:\s*"(?:\[[^"]*|<[^"]*|(?:the )?new [^"]*name|[^"]*\b(?:tbd|to be (?:announced|determined|named))\b[^"]*|unknown|placeholder|n\/a)"/i;
+const realPeople = (ops) => list(ops).filter((op) => !PLACEHOLDER_PERSON.test(String(op?.argsJson ?? "")));
+
+const slug = (value) => fold(value).normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+const pairKey = (countries) => countries.map(fold).sort().join("|");
+
+// Whether a coded line the skip wrote itself says anything ("none" does not).
+const ownLines = (value, fields) => String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line.split("~").length >= fields);
+const numbersIn = (lines, field) => new Set(lines.flatMap((line) => (line.split("~")[field] ?? "").split(",")).map(Number).filter(Boolean));
+
+// The skip's payload with what the second answer adds. A new object: the
+// payload handed in is not touched. { payload, added } counts what was added.
+// `countries` are the names on the map: a party that is none of them
+// ("international partners") signs nothing. Empty, every name is taken.
+export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [] } = {}) => {
+  const onMap = new Map(list(countries).map((name) => [fold(name), text(name, 60)]));
+  const countryOf = (name) => (onMap.size ? onMap.get(fold(name)) ?? "" : text(name, 60));
+  const events = list(payload?.events).map((event) => {
+    const impacts = { ...(event?.impacts ?? {}) };
+    if (impacts.politicalActorOps) impacts.politicalActorOps = realPeople(impacts.politicalActorOps);
+    return { ...event, impacts };
+  });
+  const at = (entry) => events[Number(entry?.event) - 1];
+  const added = { agreements: 0, relations: 0, buildings: 0, major: 0 };
+
+  const makeMajor = (event) => {
+    if (fold(event.importance) === "major") return;
+    event.importance = "major";
+    added.major += 1;
+  };
+
+  const signed = ownLines(payload?.agreementUpdates, 6);
+  const signedAt = numbersIn(signed, 4);
+  const known = new Set(list(agreements).filter((entry) => !["ended", "expired"].includes(fold(entry?.status)))
+    .map((entry) => `${fold(entry?.type)}:${pairKey(list(entry?.parties))}`));
+  for (const entry of list(answer?.agreements)) {
+    const event = at(entry);
+    const parties = [...new Set(list(entry?.parties).map(countryOf).filter(Boolean))];
+    const kind = AGREEMENT_KINDS.includes(entry?.kind) ? entry.kind : "other";
+    const key = `${kind}:${pairKey(parties)}`;
+    if (!event || entry.stage !== "signed" || parties.length < 2 || signedAt.has(Number(entry.event)) || known.has(key)) continue;
+    known.add(key);
+    // The parties are part of a comma-separated field.
+    signed.push([`${slug(entry.title)}-${text(event.date, 4)}`, "start", kind, parties.map((party) => party.replaceAll(",", " ")).join(","), Number(entry.event), text(entry.title, 120), text(entry.terms, 400)].join("~"));
+    added.agreements += 1;
+    if (MAJOR_AGREEMENTS.has(kind)) makeMajor(event);
+  }
+
+  const moved = ownLines(payload?.relationUpdates, 5);
+  const movedPairs = new Set(moved.map((line) => pairKey(line.split("~").slice(0, 2))));
+  const scoreOf = new Map(list(relations).map((entry) => [pairKey([entry?.a ?? entry?.polityA, entry?.b ?? entry?.polityB]), Number(entry?.score) || 0]));
+  for (const entry of list(answer?.relations)) {
+    const pair = [countryOf(entry?.countryA), countryOf(entry?.countryB)];
+    const key = pairKey(pair);
+    const step = RELATION_STEPS[entry?.change];
+    if (!at(entry) || !step || !pair[0] || !pair[1] || fold(pair[0]) === fold(pair[1]) || movedPairs.has(key)) continue;
+    movedPairs.add(key);
+    const score = Math.max(-100, Math.min(100, (scoreOf.get(key) ?? 0) + step));
+    moved.push([pair[0], pair[1], score, "", Number(entry.event), text(entry.why, 240)].join("~"));
+    added.relations += 1;
+    if (Math.abs(step) >= 25) makeMajor(at(entry));
+  }
+
+  // One of a kind to a city: a base under construction for three months is told
+  // of three times, under three names.
+  const siteKey = (kind, city) => `${fold(kind)}@${fold(city)}`;
+  const sites = list(markers).map((marker) => ({ kind: fold(marker?.kind).replaceAll("_", " "), where: fold([marker?.name, marker?.at, marker?.city, marker?.note].map((part) => text(part)).join(" ")) }));
+  const standing = (kind, city) => sites.some((site) => site.kind === fold(kind) && site.where.includes(fold(city)));
+  const begun = new Set();
+  for (const entry of list(answer?.buildings)) {
+    const event = at(entry);
+    if (!event || !countryOf(entry?.country) || !text(entry?.name) || !text(entry?.city)) continue;
+    if (list(event.impacts.markerOps).length || standing(entry.kind, entry.city) || begun.has(siteKey(entry.kind, entry.city))) continue;
+    begun.add(siteKey(entry.kind, entry.city));
+    event.impacts.markerOps = [{
+      op: "build", name: text(entry.name, 100), kind: fold(entry.kind).slice(0, 40), ownerCode: countryOf(entry.country),
+      at: `city: ${text(entry.city, 60)}`, status: BUILDING_STATUSES.includes(entry.status) ? entry.status : "under_construction",
+    }];
+    added.buildings += 1;
+  }
+
+  return { payload: { ...payload, events, agreementUpdates: signed.join("\n"), relationUpdates: moved.join("\n") }, added };
+};
