@@ -21,6 +21,14 @@ export const looksLikeModelFilePath = (id) => {
   return /\.gguf$/i.test(text) || text.includes("\\");
 };
 
+// The models a player can pick for the game from a server's /models list. A
+// server that says what each entry is for (Local AI Studio: `type: "image"`)
+// has its image models left out; one that does not say keeps them all.
+// `loaded` is the model in memory now, where the server says that too.
+export const chatModelsFrom = (models) => (Array.isArray(models) ? models : [])
+  .filter((entry) => typeof entry?.id === "string" && entry.id.trim() && entry.type !== "image" && entry.type !== "embedding")
+  .map((entry) => ({ id: entry.id, loaded: entry.loaded === true }));
+
 const baseName = (id) => String(id).trim().split(/[\\/]/).pop() || "";
 
 // Names a server might list the same file under, best first. The configured id

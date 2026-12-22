@@ -626,3 +626,14 @@ test("an Agent call the player passes on (Use API key) goes to the next entry, w
     assert.deepEqual(marks, []);
     assert.deepEqual(switches, []);
 });
+
+test("an entry nobody set up does not hide why the ones above it failed", async () => {
+    // A local model whose window is too small, with the first launch's key-less
+    // Gemini entry below it: "paste your Gemini API key" was the answer given.
+    const entries = [entry("local", "openai-compatible"), entry("no-key")];
+    const { attempt, tried } = scripted({ local: fail("tooBig"), "no-key": fail("unusable", { notSetUp: true }) });
+    await assert.rejects(runWithFallback({ entries, store: createMemoryStateStore(), now: () => 0, attempt }), /tooBig failure/);
+    assert.deepEqual(tried, ["local", "no-key"]);
+    // Alone, it is the reason.
+    await assert.rejects(runWithFallback({ entries: [entry("no-key")], store: createMemoryStateStore(), now: () => 0, attempt }), /unusable/);
+});

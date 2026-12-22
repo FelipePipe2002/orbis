@@ -4176,9 +4176,15 @@ const looksLikeStatIndicesSchema = (schema) => {
 // per-call tool clone whose declared properties are the scenario's exact keys.
 // The static schema remains open for provider-agnostic validation; this helper is
 // transport guidance, not a second source of truth.
+//
+// A stat sheet is given its exact keys with the stock six too. The sheet is
+// refused without all of them, and refused for any other (gameplay.js
+// validateTaskStatIndexKeys), but the open object said neither: a model held to
+// the schema by a grammar (llama.cpp) filled it with a hundred names of its own.
 export const getGameplayToolForStatIndices = (taskKey, rows, { custom = false } = {}) => {
   const tool = getGameplayTool(taskKey);
-  if (!tool || !custom || !Array.isArray(rows) || !rows.length) return tool;
+  const complete = taskKey === "countryStatSheet";
+  if (!tool || !(custom || complete) || !Array.isArray(rows) || !rows.length) return tool;
 
   const statProperties = Object.fromEntries(rows.map((row) => [String(row?.key || "").trim(), {
     type: "integer",
@@ -4188,7 +4194,6 @@ export const getGameplayToolForStatIndices = (taskKey, rows, { custom = false } 
   }]).filter(([key]) => key));
   const statKeys = Object.keys(statProperties);
   if (!statKeys.length) return tool;
-  const complete = taskKey === "countryStatSheet";
 
   const rewrite = (value, parentKey = "") => {
     if (Array.isArray(value)) return value.map((entry) => rewrite(entry));

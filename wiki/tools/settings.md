@@ -84,7 +84,7 @@ daily allowance at the cost of a slower turn. **Model reasoning** sits under the
 to every entry.
 
 The **Connections** section below it lists every saved connection, how many entries use it, and
-ready-made ones to add: **+ Groq**, **+ OpenRouter** and **+ Local Ollama**. Removing a connection
+ready-made ones to add: **+ Groq**, **+ OpenRouter**, **+ Local Ollama** and **+ Local AI Studio**. Removing a connection
 names the entries that go with it before it asks.
 
 A first Gemini connection fills the list with Google's defaults — `gemini-3.5-flash-lite`, with

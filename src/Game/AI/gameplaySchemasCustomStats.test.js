@@ -78,3 +78,14 @@ test("standard GM transport remains unchanged when no custom sheet is active", (
   assert.doesNotMatch(standard.schema.properties.countryStatPatchesJson.description, /patch\.customStats/);
 });
 
+
+test("a stat sheet asks for exactly the stock indices, and other tasks keep theirs open", async () => {
+  const { getGameplayTool, getGameplayToolForStatIndices } = await import("./gameplaySchemas.js");
+  const { DEFAULT_STAT_INDEX_ROWS } = await import("../../runtime/statIndexDefinitions.js");
+  const keys = DEFAULT_STAT_INDEX_ROWS.map((row) => row.key);
+  const { indices } = getGameplayToolForStatIndices("countryStatSheet", DEFAULT_STAT_INDEX_ROWS).schema.properties;
+  assert.deepEqual(indices.required, keys);
+  assert.deepEqual(Object.keys(indices.properties), keys);
+  assert.equal(indices.additionalProperties, false);
+  assert.equal(getGameplayToolForStatIndices("jumpForward", DEFAULT_STAT_INDEX_ROWS), getGameplayTool("jumpForward"));
+});

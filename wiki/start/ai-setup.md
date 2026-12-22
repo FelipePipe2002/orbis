@@ -122,6 +122,20 @@ Use the **OpenAI Compatible** provider for all of these.
    Settings a new connection starts with no endpoint: press **+ Local Ollama** under
    **Connections** and it is filled in for you.
 
+### Local AI Studio
+
+1. Open Local AI Studio. Its **API** tab shows the address and whether it needs a key.
+2. When the game asks for an AI, choose **Custom**, then **Local AI Studio** in the provider list.
+   In Settings → AI, press **Edit** on a model, then **Change**, and choose **Local AI Studio**.
+3. If the API tab shows another address, change the endpoint to match. Paste the key if you set one.
+4. Pick a model under **Models on this server**. The model stays loaded for an hour after each request.
+
+The model answers without thinking first, because small models can think for minutes. To let it
+think, change `"think": false` to `true` in the connection's **Custom parameters**.
+
+Give the model a context window of at least 48,000 tokens in Local AI Studio, and more for a long
+campaign. A time skip does not fit in a small one, and the game says so when that happens.
+
 ### LM Studio
 
 1. Install from [lmstudio.ai](https://lmstudio.ai), download a model through its browser.
@@ -219,8 +233,8 @@ if it needs one. Type a key once and use it in as many entries as you like. Cust
 **Strict tool schema** are set on the connection, so every entry using it gets them.
 
 The **Connections** section lists them, each with its provider, whether a key is set, and how many
-entries use it. **+ New connection** makes a blank one; **+ Groq**, **+ OpenRouter** and
-**+ Local Ollama** come with the endpoint filled in. Removing a connection removes the entries
+entries use it. **+ New connection** makes a blank one; **+ Groq**, **+ OpenRouter**,
+**+ Local Ollama** and **+ Local AI Studio** come with the endpoint filled in. Removing a connection removes the entries
 that use it too, so it asks first and names them.
 
 Keys stay on this device, as they always have. Each key is used under its provider's terms.

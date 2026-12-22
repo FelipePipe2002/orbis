@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // providerConfig.js LOCAL_AI_STUDIO_TEMPLATE, GameUI/ServerModelPicker.jsx.
+    id: "2026-12-local-ai-studio",
+    kind: "minor",
+    date: "2026-12-22",
+    channel: "beta",
+    banners: [
+      {
+        title: "Play with Local AI Studio",
+        items: [
+          "Local AI Studio is a ready-made choice when you set up your AI: under Custom at the start of a game, or in the provider list in the AI settings.",
+          "Pick your model from a list of the ones on your computer. The list works for other local servers too.",
+          "Local AI Studio keeps your model loaded for an hour after each request, so it stays ready while you read the map.",
+          "A country's statistics, its economy among them, now load with local models instead of ending in an error.",
+          "A time skip needs a model set to a large context window: 48,000 tokens to begin with, and more as a campaign grows.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-one-world-map",
     kind: "minor",
     date: "2026-12-20",

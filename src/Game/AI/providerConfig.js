@@ -377,6 +377,40 @@ export const COMMANDCODE_TEMPLATE = Object.freeze({
     suggestedModel: COMMANDCODE_MODEL,
 });
 
+// Local AI Studio: a desktop app that runs one local model at a time behind an
+// OpenAI-style API. It needs three things a plain OpenAI Compatible Connection
+// does not say. `keep_alive` (merged into every request, like any custom
+// parameter) holds the model in memory for an hour after each request, past the
+// app's own idle limit, so reading the map does not unload it. `think` is off:
+// Qwen3.5 9B, asked one advisor question, was still thinking after 11,000 tokens
+// and four minutes, and answers in 14 seconds without. It takes a JSON
+// schema and ignores tools without saying so, so calls start at json_schema.
+// And its key is optional: the player may have set one in its API tab.
+export const LOCAL_AI_STUDIO_TEMPLATE = Object.freeze({
+    id: "local-ai-studio",
+    name: "Local AI Studio",
+    provider: "openai-compatible",
+    endpoint: "http://127.0.0.1:8808/v1",
+    suggestedModel: "",
+    customParams: '{"keep_alive": "60m", "think": false}',
+    defaultStructuredMode: "json_schema",
+    keyOptional: true,
+});
+
+// Its place in Settings' provider list. Not one of PROVIDER_OPTIONS: it is
+// stored as an OpenAI Compatible Connection, and every call treats it as one.
+export const LOCAL_AI_STUDIO_OPTION = Object.freeze({
+    value: LOCAL_AI_STUDIO_TEMPLATE.id,
+    label: LOCAL_AI_STUDIO_TEMPLATE.name,
+    group: "On your computer",
+    description: "Your own models, running in the Local AI Studio app",
+    searchTerms: ["local", "studio", "llama.cpp", "gguf", "offline", "self-hosted"],
+});
+
+// Only that template names where Automatic starts.
+export const isLocalAiStudio = (connection) => connection?.provider === LOCAL_AI_STUDIO_TEMPLATE.provider
+    && connection.defaultStructuredMode === LOCAL_AI_STUDIO_TEMPLATE.defaultStructuredMode;
+
 // Starting points offered when adding a Connection: the stock profiles, as they
 // were (ported from the abdulrahman-2005 fork), so a Groq or OpenRouter key is
 // one click and a paste away.
@@ -385,6 +419,7 @@ export const CONNECTION_TEMPLATES = [
     { name: "Groq", provider: "openai-compatible", endpoint: "https://api.groq.com/openai/v1", suggestedModel: "llama-3.3-70b-versatile" },
     { name: "OpenRouter", provider: "openai-compatible", endpoint: "https://openrouter.ai/api/v1", suggestedModel: "" },
     { name: "Local Ollama", provider: "openai-compatible", endpoint: "http://localhost:11434/v1", suggestedModel: "" },
+    LOCAL_AI_STUDIO_TEMPLATE,
 ];
 
 // The old configuration profiles, read by the migration only.
@@ -455,6 +490,10 @@ const normalizeConnection = (connection) => ({
     customParams: String(connection?.customParams ?? ""),
     toolStrict: connection?.toolStrict === true,
     suggestedModel: String(connection?.suggestedModel ?? ""),
+    // Where an entry left on Automatic starts asking for structured answers
+    // (structuredMode.js): what its template knows about the server.
+    ...(connection?.defaultStructuredMode && normalizeProvider(connection?.provider) === "openai-compatible"
+        ? { defaultStructuredMode: String(connection.defaultStructuredMode) } : {}),
     ...(normalizeProvider(connection?.provider) === AGENT_PROVIDER ? { kinds: agentKinds(connection?.kinds), paused: connection?.paused === true } : {}),
 });
 
@@ -689,7 +728,7 @@ const resolveEntry = (entry, connectionsById) => {
         endpoint: connection.endpoint,
         model,
         customParams: entry.customParamsOverride.trim() ? entry.customParamsOverride : connection.customParams,
-        structuredMode: entry.structuredMode,
+        structuredMode: entry.structuredMode === "auto" ? connection.defaultStructuredMode ?? "auto" : entry.structuredMode,
         toolStrict: connection.toolStrict,
         label: describeEntry(model, connectionDisplayName(connection)),
         ...(connection.provider === AGENT_PROVIDER ? { kinds: connection.kinds, paused: connection.paused } : {}),
@@ -855,26 +894,35 @@ export function applyQuickAiSetup({ provider, apiKey = "", endpoint = "", model 
 // provider, address and model, with the key the player pasted. The Connection
 // already pointed at that address gets the new key rather than a twin; the
 // template's model on it goes to the TOP of the list, added if it is not there.
-// Throws without a key. Returns { connectionId, entryId }.
-export function applyTemplateAiSetup(template, apiKey = "") {
+// Throws without a key, unless the template's is optional. A template for a
+// server of the player's own takes the address and model they chose, and its one
+// entry changes model rather than gaining a second: a server that holds one
+// model at a time would swap models to try it. Returns { connectionId, entryId }.
+export function applyTemplateAiSetup(template, apiKey = "", chosen = {}) {
     const key = String(apiKey ?? "").trim();
-    if (!key) throw new Error("Paste an API key first.");
+    if (!key && !template?.keyOptional) throw new Error("Paste an API key first.");
     const provider = normalizeProvider(template?.provider);
-    const endpoint = String(template?.endpoint ?? "").trim();
-    const model = String(template?.suggestedModel ?? "").trim();
+    const endpoint = String(chosen.endpoint || template?.endpoint || "").trim();
+    const model = String(chosen.model || template?.suggestedModel || "").trim();
     const address = (value) => String(value ?? "").trim().replace(/\/+$/, "").toLowerCase();
     const existing = getConnections().find((connection) => connection.provider === provider && address(connection.endpoint) === address(endpoint));
     let connectionId;
     if (existing) {
-        updateConnection(existing.id, { apiKey: key });
+        updateConnection(existing.id, {
+            ...(key ? { apiKey: key } : {}),
+            ...(template?.defaultStructuredMode ? { defaultStructuredMode: template.defaultStructuredMode } : {}),
+            ...(template?.customParams && !existing.customParams.trim() ? { customParams: template.customParams } : {}),
+        });
         connectionId = existing.id;
     } else {
-        connectionId = addConnection({ name: template?.name, provider, endpoint, apiKey: key, suggestedModel: model });
+        connectionId = addConnection({ ...template, provider, endpoint, apiKey: key, suggestedModel: model });
     }
-    const entry = getFallbackList().find((candidate) => candidate.connectionId === connectionId && candidate.model.trim() === model);
+    const own = getFallbackList().filter((candidate) => candidate.connectionId === connectionId);
+    const entry = own.find((candidate) => candidate.model.trim() === model) ?? (template?.keyOptional ? own[0] : undefined);
+    if (entry && entry.model.trim() !== model) updateEntry(entry.id, { model });
     const entryId = entry ? entry.id : addEntry({ connectionId, model });
     if (getFallbackList().findIndex((candidate) => candidate.id === entryId) > 0) moveEntry(entryId, 0);
-    logDebugEvent("setting", `Quick AI setup: ${connectionName(connectionId)} key saved from the start-of-game prompt.`, { model });
+    logDebugEvent("setting", `Quick AI setup: ${connectionName(connectionId)} saved from the start-of-game prompt.`, { model });
     return { connectionId, entryId };
 }
 
@@ -972,6 +1020,42 @@ export function updateConnection(id, patch) {
     }
     notifyFallbackChange();
     return true;
+}
+
+// A choice in Settings' provider list. Any plain provider is set on the
+// Connection, as always. Local AI Studio brings an address and settings with it,
+// so for an entry (`entryId`) the entry moves to the Local AI Studio Connection,
+// made if there is none: the Connection it leaves keeps its key and its other
+// entries. Moving off it goes back to a Connection of the chosen provider the
+// same way. The model is cleared with it, since no other server has it.
+export function chooseConnectionProvider(connectionId, choice, entryId = "") {
+    const connections = getConnections();
+    const connection = connections.find((candidate) => candidate.id === connectionId);
+    if (!connection) return;
+    const { id: studioId, name, provider, endpoint, customParams, defaultStructuredMode } = LOCAL_AI_STUDIO_TEMPLATE;
+    const wasStudio = isLocalAiStudio(connection);
+    const toStudio = choice === studioId;
+    if (toStudio && wasStudio) return;
+    if (!toStudio && !wasStudio) {
+        updateConnection(connectionId, { provider: choice });
+        return;
+    }
+    const home = entryId ? connections.find((candidate) => (toStudio
+        ? isLocalAiStudio(candidate)
+        : candidate.provider === choice && !isLocalAiStudio(candidate))) : null;
+    if (home || (entryId && toStudio)) {
+        updateEntry(entryId, { connectionId: home?.id ?? addConnection(LOCAL_AI_STUDIO_TEMPLATE), model: "" });
+        return;
+    }
+    updateConnection(connectionId, toStudio
+        ? { name, provider, endpoint, customParams, defaultStructuredMode, apiKey: "", suggestedModel: "" }
+        : {
+            provider: choice,
+            defaultStructuredMode: undefined,
+            ...(connection.name === name ? { name: getProviderMeta(choice).label } : {}),
+            ...(connection.customParams === customParams ? { customParams: "" } : {}),
+        });
+    for (const entry of entriesUsingConnection(connectionId)) updateEntry(entry.id, { model: "" });
 }
 
 export function entriesUsingConnection(connectionId) {

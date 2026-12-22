@@ -192,7 +192,9 @@ Ported from the abdulrahman-2005 fork. Every AI call names its task — the prom
 
 ### Connection templates and recent models
 
-Settings → AI → Connections offers three templates (`CONNECTION_TEMPLATES`: Groq, OpenRouter, Local Ollama) — the old stock profiles — so a gateway key is one click and a paste away. `resolveModel` records the model each call actually ran with (`saveRecentModel`, ten per provider under `ai_recent_models_<provider>`), and every model field offers those, plus the Connection's suggested model, as datalist suggestions (`getRecentModels`).
+Settings → AI → Connections offers templates (`CONNECTION_TEMPLATES`: Command Code, Groq, OpenRouter, Local Ollama, Local AI Studio) so a gateway key is one click and a paste away. `resolveModel` records the model each call actually ran with (`saveRecentModel`, ten per provider under `ai_recent_models_<provider>`), and every model field offers those, plus the Connection's suggested model, as datalist suggestions (`getRecentModels`).
+
+**Local AI Studio** (`LOCAL_AI_STUDIO_TEMPLATE`) is an OpenAI Compatible Connection with two extras: `customParams` carries `keep_alive`, which holds the model in memory between requests, and `think: false`, since a small model can think for minutes without answering, and `defaultStructuredMode: "json_schema"` is where an entry left on Automatic starts, because that server ignores `tools` without refusing them. For any OpenAI Compatible endpoint on the player's own machine or network, `GameUI/ServerModelPicker.jsx` lists the server's models (`listServerChatModels`, `main.jsx`; image models are left out by `chatModelsFrom`, `modelIds.js`).
 
 ### Prompt caching: the static prefix
 

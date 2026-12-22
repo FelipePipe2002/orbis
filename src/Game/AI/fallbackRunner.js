@@ -307,7 +307,9 @@ export async function runWithFallback({
                 }
             }
             if (!mark || answerStarted) throw fail(error);
-            lastError = error;
+            // An entry nobody set up (no key) says nothing about why the ones
+            // above it failed: their error is the one the player needs.
+            if (!(failure?.notSetUp && lastError)) lastError = error;
         }
     }
     // Nothing was even sent: every entry was refused for size before the call.

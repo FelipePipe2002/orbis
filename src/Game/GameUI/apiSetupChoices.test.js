@@ -56,8 +56,8 @@ const loaded = (() => {
     stdin: {
       contents: [
         'export * from "./src/Game/GameUI/apiSetupPrompt.jsx";',
-        'export { callAI } from "./src/Game/AI/main.jsx";',
-        'export { COMMANDCODE_TEMPLATE, COMMANDCODE_BASE_URL, COMMANDCODE_MODEL, COMMANDCODE_KEYS_URL, COMMANDCODE_PRICING_URL, CONNECTION_TEMPLATES, GEMINI_DEFAULT_CHAIN, getResolvedFallbackList, getConnections } from "./src/Game/AI/providerConfig.js";',
+        'export { callAI, listServerChatModels } from "./src/Game/AI/main.jsx";',
+        'export { LOCAL_AI_STUDIO_TEMPLATE, isLocalAiStudio, chooseConnectionProvider, updateEntry, COMMANDCODE_TEMPLATE, COMMANDCODE_BASE_URL, COMMANDCODE_MODEL, COMMANDCODE_KEYS_URL, COMMANDCODE_PRICING_URL, CONNECTION_TEMPLATES, GEMINI_DEFAULT_CHAIN, getResolvedFallbackList, getConnections } from "./src/Game/AI/providerConfig.js";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "js",
@@ -296,4 +296,102 @@ test("Gemini's free key leaves it off, and its steps show nothing about it", () 
 test("a setup that could not be saved sets no switch", () => {
   assert.throws(() => saveSetupChoice("commandcode", { apiKey: "  " }), /Paste an API key first/);
   assert.equal(store.get(SWITCH_KEY), undefined);
+});
+
+// ---- Local AI Studio, from the Custom list ---------------------------------
+
+const studio = (fields = {}) => saveSetupChoice("custom", {
+  provider: "openai-compatible", template: loaded.LOCAL_AI_STUDIO_TEMPLATE, endpoint: loaded.LOCAL_AI_STUDIO_TEMPLATE.endpoint, model: "qwen3.5:9b", ...fields,
+});
+
+test("Local AI Studio is in the Custom list, and needs no key", () => {
+  assert.match(render({ initialChoice: "custom" }), /<option value="local-ai-studio"/);
+  assert.ok(loaded.CONNECTION_TEMPLATES.includes(loaded.LOCAL_AI_STUDIO_TEMPLATE));
+  studio();
+  const [top] = loaded.getResolvedFallbackList();
+  assert.deepEqual([top.connectionName, top.endpoint, top.model, top.structuredMode], ["Local AI Studio", "http://127.0.0.1:8808/v1", "qwen3.5:9b", "json_schema"]);
+  assert.equal(store.get(SWITCH_KEY), "1");
+});
+
+test("setting it up again changes the model on its one entry, and keeps the key", () => {
+  studio({ apiKey: "fake-studio-key" });
+  studio({ model: "gemma4:12b" });
+  const entries = loaded.getResolvedFallbackList().filter((entry) => entry.connectionName === "Local AI Studio");
+  assert.deepEqual(entries.map((entry) => [entry.model, entry.apiKey]), [["gemma4:12b", "fake-studio-key"]]);
+  // A new model puts the entry back on Automatic, which here still starts at the schema.
+  loaded.updateEntry(entries[0].id, { model: "other" });
+  assert.equal(loaded.getResolvedFallbackList()[0].structuredMode, "json_schema");
+  // The player's own choice wins.
+  loaded.updateEntry(entries[0].id, { structuredMode: "text_json" });
+  assert.equal(loaded.getResolvedFallbackList()[0].structuredMode, "text_json");
+});
+
+test("its calls ask for the model to stay loaded, and for a schema rather than a tool", async () => {
+  studio({ apiKey: "fake-studio-key" });
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    const body = String(url).endsWith("/models")
+      ? { data: [{ id: "qwen3.5:9b", type: "chat", loaded: true }, { id: "z-image", type: "image" }] }
+      : { choices: [{ message: { content: '{"answer":"yes"}' }, finish_reason: "stop" }] };
+    return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  try {
+    const tool = { name: "reply", description: "Reply.", schema: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] } };
+    await loaded.callAI("You are a test.", [{ role: "user", parts: [{ text: "Say yes." }] }], { tool });
+    assert.deepEqual(await loaded.listServerChatModels({ endpoint: "http://127.0.0.1:8808/v1/", apiKey: "fake-studio-key" }), [{ id: "qwen3.5:9b", loaded: true }]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  const chat = calls.filter((call) => call.url.endsWith("/chat/completions"));
+  assert.equal(chat.length, 1);
+  const body = JSON.parse(chat[0].init.body);
+  assert.equal(body.keep_alive, "60m");
+  assert.equal(body.think, false);
+  assert.equal(body.response_format.type, "json_schema");
+  assert.equal(body.tools, undefined);
+  assert.equal(calls.at(-1).url, "http://127.0.0.1:8808/v1/models");
+  assert.equal(calls.at(-1).init.headers.Authorization, "Bearer fake-studio-key");
+});
+
+test("a request too big for the studio's window is reported as that", async () => {
+  studio();
+  const realFetch = globalThis.fetch;
+  const frame = { error: { message: "The latest message and required memory do not fit: requested about 60000 tokens, but the maximum context length is 16384 tokens and 8192 of them are reserved for the response.", code: "context_length_exceeded" } };
+  globalThis.fetch = async () => new Response(`data: ${JSON.stringify(frame)}\n\ndata: [DONE]\n\n`, { status: 200, headers: { "content-type": "text/event-stream" } });
+  try {
+    await assert.rejects(loaded.callAI("You are a test.", [{ role: "user", parts: [{ text: "Go." }] }], {
+      tool: { name: "reply", description: "Reply.", schema: { type: "object", properties: {} } },
+    }), /context window[\s\S]*16384/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("Settings' provider list moves one entry to Local AI Studio, and back", () => {
+  saveSetupChoice("gemini", { apiKey: "AIzaFAKEKEYFORTHETEST000" });
+  const [first, second] = loaded.getResolvedFallbackList();
+  loaded.chooseConnectionProvider(first.connectionId, "local-ai-studio", first.id);
+  const moved = loaded.getResolvedFallbackList();
+  assert.deepEqual([moved[0].connectionName, moved[0].endpoint, moved[0].model, moved[0].structuredMode, moved[0].apiKey],
+    ["Local AI Studio", "http://127.0.0.1:8808/v1", "", "json_schema", ""], "the Gemini key is not sent to it");
+  assert.deepEqual([moved[1].provider, moved[1].model, moved[1].apiKey], ["gemini", second.model, "AIzaFAKEKEYFORTHETEST000"], "the backup is untouched");
+  // Back again: the Gemini connection, with its key.
+  loaded.chooseConnectionProvider(moved[0].connectionId, "gemini", first.id);
+  assert.deepEqual([loaded.getResolvedFallbackList()[0].provider, loaded.getResolvedFallbackList()[0].apiKey], ["gemini", "AIzaFAKEKEYFORTHETEST000"]);
+  // A second entry uses the same Local AI Studio connection.
+  loaded.chooseConnectionProvider(second.connectionId, "local-ai-studio", second.id);
+  assert.equal(loaded.getConnections().filter(loaded.isLocalAiStudio).length, 1);
+});
+
+test("a connection turned from Local AI Studio into another provider leaves its settings behind", () => {
+  studio({ apiKey: "fake-studio-key" });
+  const { connectionId } = loaded.getResolvedFallbackList()[0];
+  loaded.chooseConnectionProvider(connectionId, "openai");
+  const connection = loaded.getConnections().find((candidate) => candidate.id === connectionId);
+  assert.deepEqual([connection.provider, connection.name, connection.customParams, connection.apiKey, loaded.isLocalAiStudio(connection)], ["openai", "OpenAI", "", "", false]);
+  loaded.chooseConnectionProvider(connectionId, "local-ai-studio");
+  const back = loaded.getConnections().find((candidate) => candidate.id === connectionId);
+  assert.deepEqual([back.name, back.endpoint, loaded.isLocalAiStudio(back)], ["Local AI Studio", "http://127.0.0.1:8808/v1", true]);
 });

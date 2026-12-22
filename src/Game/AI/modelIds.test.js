@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { looksLikeModelFilePath, modelFileCandidates, resolveServedModelId } from "./modelIds.js";
+import { chatModelsFrom, looksLikeModelFilePath, modelFileCandidates, resolveServedModelId } from "./modelIds.js";
 
 // Verbatim from issue #721: the id the game sent, and the four models the
 // player's llama-server listed at startup in router mode.
@@ -68,4 +68,15 @@ test("no match, or no list, leaves the decision to the caller", () => {
   assert.equal(resolveServedModelId(REPORTED_ID, []), null);
   assert.equal(resolveServedModelId(REPORTED_ID, undefined), null);
   assert.equal(resolveServedModelId(REPORTED_ID, [null, "", 7]), null);
+});
+
+test("the models offered from a server's list leave out what cannot write a turn", () => {
+  assert.deepEqual(chatModelsFrom([
+    { id: "qwen3.5:9b", type: "chat", loaded: true },
+    { id: "z-image-turbo", type: "image", loaded: false },
+    { id: "llama3.3" }, // a server that says nothing about its models
+    { id: "  " },
+    null,
+  ]), [{ id: "qwen3.5:9b", loaded: true }, { id: "llama3.3", loaded: false }]);
+  assert.deepEqual(chatModelsFrom(undefined), []);
 });

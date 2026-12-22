@@ -10,9 +10,11 @@ import {
     CONNECTION_TEMPLATES,
     DEFAULT_PROVIDER,
     GEMINI_DEFAULT_CHAIN,
+    LOCAL_AI_STUDIO_OPTION,
     OPENAI_DEFAULT_MODEL,
     addConnection,
     addEntry,
+    chooseConnectionProvider,
     clearFallbackList,
     connectionDisplayName,
     entriesUsingConnection,
@@ -26,6 +28,7 @@ import {
     getRecentModels,
     getResolvedFallbackList,
     getTaskPick,
+    isLocalAiStudio,
     moveEntry,
     providerOptionsFor,
     providerSetupRequirement,
@@ -39,6 +42,7 @@ import {
     updateEntry,
 } from "../AI/providerConfig.js";
 import { formatResetTime } from "../AI/fallbackRunner.js";
+import { ServerModelPicker } from "./ServerModelPicker.jsx";
 import { useWorldBackground } from "../Map/useWorldState.js";
 import { announceRequestBudgetChange, describeJumpCost, requestDay, requestSettings, requestsByTask, setNoRequestLimit } from "../AI/requestBudget.js";
 import {
@@ -640,10 +644,10 @@ const Toggle = ({ label, enabled, onToggle, disabled = false, inactive = "" }) =
 const ApiProviderSelector = ({ provider, onProviderChange }) => {
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
     const [query, setQuery] = useState("");
-    const selectedProvider = getProviderMeta(provider);
+    const selectedProvider = provider === LOCAL_AI_STUDIO_OPTION.value ? LOCAL_AI_STUDIO_OPTION : getProviderMeta(provider);
     const normalizedQuery = query.trim().toLowerCase();
     // The player's own Agent only where the local server runs (ADR 0008).
-    const filteredProviders = providerOptionsFor({ localServer: !import.meta.env.VITE_OH_WEB })
+    const filteredProviders = [LOCAL_AI_STUDIO_OPTION, ...providerOptionsFor({ localServer: !import.meta.env.VITE_OH_WEB })]
         .filter((option) => providerMatchesQuery(option, normalizedQuery));
     const groupedProviders = groupProviders(filteredProviders);
 
@@ -1090,14 +1094,14 @@ const AgentConnectionHelp = ({ connection = null }) => {
 
 // A Connection's own fields: where it is and what reaches it. Shared by every
 // entry that uses it, which the editor says when it is more than one.
-const ConnectionFields = ({ connection, sharedBy = 1 }) => {
+const ConnectionFields = ({ connection, sharedBy = 1, entryId = "" }) => {
     const set = (field) => (value) => updateConnection(connection.id, { [field]: value });
     const selfHosted = providerSetupRequirement(connection.provider) === "endpoint";
     const meta = getProviderMeta(connection.provider);
     if (connection.provider === AGENT_PROVIDER) {
         return (
             <>
-            <ApiProviderSelector provider={connection.provider} onProviderChange={set("provider")} />
+            <ApiProviderSelector provider={isLocalAiStudio(connection) ? LOCAL_AI_STUDIO_OPTION.value : connection.provider} onProviderChange={(choice) => chooseConnectionProvider(connection.id, choice, entryId)} />
             <SettingsInput label="Connection name" value={connection.name} onChange={set("name")} placeholder={meta.label} />
             <AgentConnectionHelp connection={connection} />
             </>
@@ -1105,7 +1109,7 @@ const ConnectionFields = ({ connection, sharedBy = 1 }) => {
     }
     return (
         <>
-        <ApiProviderSelector provider={connection.provider} onProviderChange={set("provider")} />
+        <ApiProviderSelector provider={isLocalAiStudio(connection) ? LOCAL_AI_STUDIO_OPTION.value : connection.provider} onProviderChange={(choice) => chooseConnectionProvider(connection.id, choice, entryId)} />
         <SettingsInput label="Connection name" value={connection.name} onChange={set("name")} placeholder={meta.label} />
         {selfHosted && (
             <SettingsInput
@@ -1181,7 +1185,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
             </select>
             </div>
         )}
-        {connection && <ConnectionFields connection={connection} sharedBy={sharedBy} />}
+        {connection && <ConnectionFields connection={connection} sharedBy={sharedBy} entryId={entry.id} />}
         {provider !== AGENT_PROVIDER && (
         <>
         <SettingsInput
@@ -1194,6 +1198,15 @@ const EntryEditor = ({ entry, connections, entries }) => {
             ? "Leave blank to auto-pick a chat-capable model from the server's /models."
             : "Leave blank to use the built-in default."}
         />
+        {provider === "openai-compatible" && (
+            <ServerModelPicker
+            endpoint={connection?.endpoint}
+            apiKey={connection?.apiKey}
+            value={entry.model}
+            onChange={set("model")}
+            styles={{ field: fieldGroupStyle, label: labelStyle, input: inputStyle, helper: helperStyle, button: smallButtonStyle }}
+            />
+        )}
         <details style={{ marginBottom: "0.4rem" }}>
         <summary style={{ cursor: "pointer", fontSize: "0.74rem", color: "rgba(255,255,255,0.62)", marginBottom: "0.6rem", ...(touch ? TOUCH_SUMMARY : null) }}>This model only</summary>
         <SettingsInput

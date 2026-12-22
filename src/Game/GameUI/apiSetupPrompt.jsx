@@ -7,6 +7,7 @@ import {
   COMMANDCODE_KEYS_URL,
   COMMANDCODE_PRICING_URL,
   COMMANDCODE_TEMPLATE,
+  LOCAL_AI_STUDIO_TEMPLATE,
   GEMINI_DEFAULT_CHAIN,
   OPENAI_DEFAULT_MODEL,
   providerOptionsFor,
@@ -16,6 +17,7 @@ import {
   getRecentModels,
   providerSetupRequirement,
 } from "../AI/providerConfig.js";
+import { ServerModelPicker } from "./ServerModelPicker.jsx";
 import { endpointIsLocal } from "../AI/localEndpoint.js";
 import { setNoRequestLimit } from "../AI/requestBudget.js";
 import { useBrowserOnline } from "../../runtime/networkStatus.js";
@@ -306,11 +308,13 @@ export const noRequestLimitFor = (choice, { provider = "", endpoint = "" } = {})
 // What saving each choice writes: Gemini and Custom the provider, key or
 // endpoint, and model typed; Command Code its template with the key. Then the
 // switch, once the setup itself was saved.
-export const saveSetupChoice = (choice, { provider, apiKey = "", endpoint = "", model = "" } = {}) => {
+export const saveSetupChoice = (choice, { provider, template = null, apiKey = "", endpoint = "", model = "" } = {}) => {
   const saved = choice === "commandcode"
     ? applyTemplateAiSetup(COMMANDCODE_TEMPLATE, apiKey)
     : choice === "gemini"
     ? applyQuickAiSetup({ provider: "gemini", apiKey, model })
+    : template
+    ? applyTemplateAiSetup(template, apiKey, { endpoint, model })
     : applyQuickAiSetup({ provider, apiKey, endpoint, model });
   const noLimit = noRequestLimitFor(choice, { provider, endpoint });
   if (noLimit !== null) setNoRequestLimit(noLimit);
@@ -372,6 +376,8 @@ const groupedProviders = () => {
 export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missing = "an API key", onConfigure, onDismiss, initialChoice = null }) => {
   const [choice, setChoice] = useState(SETUP_CHOICES.includes(initialChoice) ? initialChoice : null);
   const [provider, setProvider] = useState(() => providerFor(initialChoice));
+  // The Custom list's ready-made server, when that is what is picked.
+  const [template, setTemplate] = useState(null);
   const [apiKey, setApiKey] = useState("");
   const [endpoint, setEndpoint] = useState(initialChoice === "custom" ? ENDPOINT_PLACEHOLDERS[CUSTOM_START_PROVIDER] : "");
   const [model, setModel] = useState("");
@@ -383,6 +389,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   const modelListId = useId();
   const selfHosted = choice === "custom" && providerSetupRequirement(provider) === "endpoint";
   const meta = getProviderMeta(provider);
+  const keyGoesTo = template ? { label: template.name } : meta;
   const commandCode = { label: COMMANDCODE_TEMPLATE.name };
   const recentModels = useMemo(() => getRecentModels(provider), [provider]);
   const canSave = selfHosted ? endpoint.trim().length > 0 : apiKey.trim().length > 0;
@@ -395,8 +402,15 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   useBackToClose(!leaving, onDismiss);
 
   const chooseProvider = (next) => {
-    setProvider(next);
     setError("");
+    if (next === LOCAL_AI_STUDIO_TEMPLATE.id) {
+      setTemplate(LOCAL_AI_STUDIO_TEMPLATE);
+      setProvider(LOCAL_AI_STUDIO_TEMPLATE.provider);
+      setEndpoint(LOCAL_AI_STUDIO_TEMPLATE.endpoint);
+      return;
+    }
+    setTemplate(null);
+    setProvider(next);
     setEndpoint(ENDPOINT_PLACEHOLDERS[next] && providerSetupRequirement(next) === "endpoint" ? ENDPOINT_PLACEHOLDERS[next] : "");
   };
 
@@ -413,7 +427,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
     try {
       // Nothing to call back: main.jsx closes the prompt once the provider
       // it watches is ready.
-      saveSetupChoice(choice, { provider, apiKey, endpoint, model });
+      saveSetupChoice(choice, { provider, template, apiKey, endpoint, model });
       setError("");
     } catch (failure) {
       setError(failure?.message || "The settings could not be saved.");
@@ -562,7 +576,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
           <select
             id={`${modelListId}-provider`}
             data-no-translate
-            value={provider}
+            value={template?.id ?? provider}
             onChange={(event) => chooseProvider(event.target.value)}
             style={{ ...inputStyle, cursor: "pointer" }}
           >
@@ -573,6 +587,11 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
                     {option.label} — {option.description}
                   </option>
                 ))}
+                {options.some((option) => option.value === LOCAL_AI_STUDIO_TEMPLATE.provider) && (
+                  <option value={LOCAL_AI_STUDIO_TEMPLATE.id} style={{ color: "black" }}>
+                    {LOCAL_AI_STUDIO_TEMPLATE.name} — a model running in the Local AI Studio app
+                  </option>
+                )}
               </optgroup>
             ))}
           </select>
@@ -600,9 +619,18 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
         {keyField(
           selfHosted ? "API key (optional)" : `${meta.label} API key`,
           selfHosted ? "Leave empty if your server needs none" : `Paste your ${meta.label} API key`,
-          `Stored only in this browser. It is sent to ${meta.label} and nowhere else.`,
+          `Stored only in this browser. It is sent to ${keyGoesTo.label} and nowhere else.`,
         )}
         {modelField}
+        {provider === "openai-compatible" && (
+          <ServerModelPicker
+            endpoint={endpoint}
+            apiKey={apiKey}
+            value={model}
+            onChange={setModel}
+            styles={{ label: labelStyle, input: inputStyle, helper: helperStyle, button: quietButtonStyle }}
+          />
+        )}
         {noRequestLimitFor("custom", { provider, endpoint }) && <NoRequestLimitRow />}
       </div>
     </>

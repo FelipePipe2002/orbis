@@ -34,7 +34,7 @@ import {
 import { endpointIsLocal, isLocalHostname } from "./localEndpoint.js";
 import { createKoboldCppMemory, endpointOriginOf, isKoboldCppModelName, saysKoboldCpp } from "./koboldCpp.js";
 import { MIN_CACHEABLE_PREFIX_CHARS, renderTemplateCached, splitSystemPromptForCache } from "./promptLayout.js";
-import { looksLikeModelFilePath, resolveServedModelId } from "./modelIds.js";
+import { chatModelsFrom, looksLikeModelFilePath, resolveServedModelId } from "./modelIds.js";
 import { RELAY_CUT_OFF_MESSAGE, isRelayRefusal, isRelayUnreachable, relayUnreachableReason, withRelayCutoffHint } from "./relayResponse.js";
 import { attachLookupRound, attachCallMetrics, attachRequestOutcome, finishAiRecord, isTelemetryEnabled, startAiRecord  } from "./telemetry.js";
 import { JSON_URLS, loadRegionCatalog, readJson } from "../../runtime/assets.js";
@@ -988,7 +988,7 @@ const waitingCannotFix = (failure) => failure.kind === "unusable" || failure.kin
 
 // An entry that is missing what its provider needs cannot answer until the
 // player edits it — the same as a rejected key.
-const missingSetupError = (message, reason) => providerFailureError(message, { kind: "unusable", reason });
+const missingSetupError = (message, reason) => providerFailureError(message, { kind: "unusable", reason, notSetUp: true });
 
 // The model one call runs with: the Fallback entry's own (typed, or discovered
 // below). Recorded afterwards so the model fields can suggest what was used.
@@ -1037,7 +1037,10 @@ async function resolveConfiguredModel(provider, { entrySettings, endpoint = "", 
         }
 
         const data = await response.json();
-        const discoveredModel = pickLikelyChatModel(data?.data ?? []);
+        // The model already in memory answers at once, where the server says which
+        // that is (Local AI Studio); any other would make it load one first.
+        const chatModels = chatModelsFrom(data?.data);
+        const discoveredModel = chatModels.find((entry) => entry.loaded)?.id ?? pickLikelyChatModel(chatModels);
 
         if (!discoveredModel) {
             throw new Error(`No models were returned by ${providerLabel}.`);
@@ -1090,6 +1093,22 @@ async function listServedModelIds(endpoint, headers, signal) {
         .filter((id) => typeof id === "string" && id.trim());
     servedModelsCache.set(endpoint, { at: Date.now(), ids });
     return ids;
+}
+
+// What a server offers the game, for the model list in Settings and the setup
+// prompt (GameUI/ServerModelPicker.jsx). Asked afresh every time: the player
+// presses Refresh because the list changed. A refusal carries its `status`.
+export async function listServerChatModels({ endpoint = "", apiKey = "", signal } = {}) {
+    const response = await providerFetch(`${normalizeEndpoint(endpoint)}/models`, {
+        method: "GET",
+        headers: String(apiKey ?? "").trim() ? { Authorization: `Bearer ${apiKey}` } : {},
+        signal,
+    });
+    if (!response.ok) {
+        const payload = await readErrorPayload(response);
+        throw Object.assign(new Error(extractErrorMessage(payload, `The server answered ${response.status}.`)), { status: response.status });
+    }
+    return chatModelsFrom((await response.json())?.data);
 }
 
 async function matchServedModel(provider, configuredModel, { endpoint = "", headers = {}, providerLabel = provider, signal } = {}) {
