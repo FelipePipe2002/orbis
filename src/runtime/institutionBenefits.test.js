@@ -5,7 +5,7 @@ import test from "node:test";
 import { INSTITUTION_BENEFITS, applyInstitutionConsequence, consequencesOf, growthFrom, membershipGrowth, warmFellowMembers } from "./institutionBenefits.js";
 import { INSTITUTION_KINDS, normalizeInstitutionRecord } from "./institutions.js";
 import { DEFENSIVE_INSTITUTION_KINDS } from "./alliances.js";
-import { applyInstitutionGovernanceCommand } from "./institutionalGovernance.js";
+import { applyInstitutionGovernanceCommand, institutionBallotSettlement } from "./institutionalGovernance.js";
 import { withGrownEconomies } from "./countryStats.js";
 
 const members = ["Argentina", "Chile", "Uruguay"];
@@ -72,4 +72,11 @@ test("a common project is opened, and sanctions are felt", () => {
   assert.match(applyInstitutionConsequence({ world, institution: bloc(), consequence: { kind: "sanctions-authorization", payload: { direct: true, target: "Chile" } } }).error, /no member/);
   assert.equal(applyInstitutionConsequence({ world, institution: bloc(), consequence: { kind: "sanctions-authorization", payload: { target: "Peru" } } }), null, "an authorization for later is left to those who use it");
   assert.deepEqual(consequencesOf("statement", { institution: bloc() }), []);
+});
+
+test("the accused cannot hold up a verdict on them by not voting", () => {
+  const ballots = Object.fromEntries(["Chile", "Uruguay"].map((polity) => [polity, { polity, choice: "yes" }]));
+  const proposal = { id: "s", status: "voting", createdBy: "Uruguay", voting: { rule: { type: "simple-majority", quorum: 0.5 }, eligibleVoters: members, ballots }, consequences: [{ kind: "institution-membership", op: "suspend", polity: "Argentina" }] };
+  assert.equal(institutionBallotSettlement({ institution: bloc(), proposal, playerCountry: "Argentina" }).close, true);
+  assert.equal(institutionBallotSettlement({ institution: bloc(), proposal: { ...proposal, consequences: [] }, playerCountry: "Argentina" }).close, false, "any other ballot waits for the player");
 });

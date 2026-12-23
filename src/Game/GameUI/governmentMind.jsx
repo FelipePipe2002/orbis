@@ -1,0 +1,65 @@
+/*! Open Historia — another government's mind, as far as the player knows it © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// What a government wants and fears, how it speaks of the player's country, what
+// it will not forget, and those of its secrets that have come out
+// (runtime/courts.js courtForPlayer, which never hands over one that has not).
+// In a country's Diplomacy view (stats.jsx) and in Intelligence (chat.jsx).
+import React from "react";
+import { courtForPlayer } from "../../runtime/courts.js";
+import { formatGameDateReadable } from "../../runtime/gameDates.js";
+
+const FAINT = "rgba(255,255,255,0.5)";
+const BODY = { color: "rgba(255,255,255,0.86)", fontSize: "0.74rem", lineHeight: 1.5, margin: "0.1rem 0 0" };
+const LABEL = { color: FAINT, fontSize: "0.68rem", fontWeight: 650 };
+const onDay = (date) => (date ? formatGameDateReadable(date, "D MMMM YYYY") || date : "");
+
+// (A stance and what a leader says are kept as the middle of a sentence.)
+const asSentence = (said) => said.charAt(0).toUpperCase() + said.slice(1);
+
+const Line = ({ label, children }) => (children ? (
+    <div>
+    <div style={LABEL}>{label}</div>
+    <p data-no-translate style={BODY}>{asSentence(String(children))}</p>
+    </div>
+) : null);
+
+export const hasGovernmentMind = (world, country) => Boolean(courtForPlayer(world, country));
+
+export const GovernmentMind = ({ world, country, onlySecrets = false }) => {
+    const mind = courtForPlayer(world, country);
+    if (!mind || (onlySecrets && !mind.secrets.length)) return null;
+    const secrets = [...mind.secrets].reverse();
+    return (
+        <div data-government-mind={mind.name} style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
+        {!onlySecrets && (
+            <>
+            <Line label="What it wants">{mind.wants}</Line>
+            <Line label="What it fears">{mind.fears}</Line>
+            <Line label="How it speaks of you">{mind.sees}</Line>
+            <Line label="On your war">{mind.stance}</Line>
+            {mind.memory.length > 0 && (
+                <div>
+                <div style={LABEL}>What it remembers of you</div>
+                <ul style={{ margin: "0.1rem 0 0", padding: 0 }}>
+                {[...mind.memory].reverse().map((entry, index) => (
+                    <li key={`${entry.date}-${index}`} style={{ ...BODY, listStyle: "none" }}>
+                    <span data-no-translate>{entry.text}</span>{" "}
+                    <span style={{ color: FAINT, fontSize: "0.68rem", whiteSpace: "nowrap" }}>{onDay(entry.date)}</span>
+                    </li>
+                ))}
+                </ul>
+                </div>
+            )}
+            </>
+        )}
+        {secrets.map((secret) => (
+            <div key={secret.id} style={{ background: "rgba(250,204,21,0.07)", border: "1px solid rgba(250,204,21,0.35)", borderRadius: "10px", padding: "0.55rem 0.65rem" }}>
+            <div style={{ color: "#fde047", fontSize: "0.74rem", fontWeight: 750 }}>{secret.title}</div>
+            <p data-no-translate style={BODY}>{secret.text}</p>
+            <div style={{ color: FAINT, fontSize: "0.68rem", marginTop: "0.2rem" }}>
+            <span>{secret.found}</span>{secret.knownDate ? " · " : ""}<span>{onDay(secret.knownDate)}</span>{" · "}<span>{secret.status === "running" ? "Still going on" : "It has ended"}</span>
+            </div>
+            </div>
+        ))}
+        </div>
+    );
+};

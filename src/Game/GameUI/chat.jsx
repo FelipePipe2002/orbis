@@ -55,6 +55,7 @@ import { compareGameDates, formatGameDateReadable, normalizeGameDate, parseGameD
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { UNSEEN_EVENTS_CHANGED, withoutUnseenChats, withoutUnseenIntercepts, withoutUnseenMessages } from "../../runtime/unseenEvents.js";
+import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
 import { unseenEventIdsFor, useUnseenEventIds } from "./useUnseenEvents.js";
 import InstitutionsWorkspace, { Emblem as InstitutionEmblem, Facts as InstitutionFacts, SmallPill as InstitutionPill } from "./InstitutionsWorkspace.jsx";
 import { buildInstitutionDiplomacyView } from "../../runtime/institutionalDiplomacyView.js";
@@ -3595,6 +3596,13 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             <IntelligenceStatCard label="Diplomatic" value={selectedDiplomaticLabel} tone="neutral" />
                             <IntelligenceStatCard label="Source" value={selectedSourceLabel} tone={selectedSourceLabel === "Low" ? "amber" : selectedSourceLabel === "None" ? "neutral" : "green"} />
                         </div>
+                        {/* What it wants, remembers and is known to hide (runtime/courts.js). */}
+                        {hasGovernmentMind(world, selectedCountryRecord?.name) && (
+                            <div style={{ ...panel, padding: ".65rem .7rem", marginTop: ".65rem" }}>
+                                <div style={subhead}>Its government</div>
+                                <GovernmentMind world={world} country={selectedCountryRecord.name} />
+                            </div>
+                        )}
                         <div style={{ ...panel, padding: ".65rem .7rem", marginTop: ".65rem" }}>
                             <div style={subhead}>Public political picture</div>
                             <div style={{ marginTop: ".42rem" }}><PublicPoliticalPicture profile={selectedKnowledge?.public} /></div>

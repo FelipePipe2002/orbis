@@ -207,6 +207,7 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
   const treaties = [];
   const marks = [];
   const begun = new Map();
+  const starts = [];
   // Whom the player's orders send an army against: the war with them is one the player began.
   const attacked = new Set(orders.flatMap((_, index) => commandsOf(answer?.[`order${index + 1}`]).filter((command) => ATTACKS.has(command.order) || command.order === "ship").map((command) => fold(command.against))));
   const names = (value) => [...new Set(list(value).map((name) => text(name, 80)).filter(Boolean))];
@@ -245,6 +246,7 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
     const war = { id: `war-${slug(one[0])}-${slug(other[0])}-${text(event?.date || date, 20).split("-").at(-3) || "0"}`, status: "active", sideA: [...one], sideB: [...other], title: `${one[0]}–${other[0]} War` };
     ledger.push(war);
     begun.set(war.id, index);
+    starts.push({ index, sideA: [...one], sideB: [...other] });
     updates.push(`${war.id}~start~${one.join(",")}~${other.join(",")}~${index + 1}~Title: ${war.title}; ${text(event?.title, 160)}`);
     marks.push({ index, warId: war.id, combatants: [...one, ...other] });
   });
@@ -303,5 +305,5 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
       peaceOffer: { territory, reparationsPayer: payer, reparationsPercent: payer ? CHEAP : 0, reparationsYears: payer ? 5 : 0, moreTerms: "" },
     }];
   });
-  return { warUpdates: updates.join("\n"), frontOrders: [...new Set(front)].join("\n"), peaceTreaties: treaties.join("\n"), outreach, marks, proposals, accepts, declines };
+  return { warUpdates: updates.join("\n"), frontOrders: [...new Set(front)].join("\n"), peaceTreaties: treaties.join("\n"), outreach, marks, starts, proposals, accepts, declines };
 };

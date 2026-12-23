@@ -16,7 +16,7 @@
 const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
 // "Signed on day 25": the number the date was asked for by, not something a story says.
-const withoutDays = (value) => value.replace(/[ ,]*\b(?:on|by) day \d{1,3}\b(?: of the period)?/gi, "").replace(/^\s*,?\s*(\p{Ll})/u, (_, letter) => letter.toUpperCase());
+const withoutDays = (value) => value.replace(/[ ,]*\b(?:on|by) day \d{1,3}\b(?: of the period)?/gi, "").replace(/^[\s,;:]+/, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 const fold = (value) => text(value, 1e6).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 export const LOCAL_PLAYER_EVENTS_TASK = "localPlayerEvents";
@@ -42,6 +42,14 @@ export const tellsOfOrder = (event, order, { leaveOut = [] } = {}) => {
   if (!wanted.length) return true;
   const told = wordsOf(`${event?.title} ${event?.description}`);
   return wanted.filter((word) => told.has(word)).length >= Math.min(wanted.length, 4, Math.max(2, Math.ceil(wanted.length * 0.3)));
+};
+
+// Whether an event's headline is an order's own story, whatever ids it has: two
+// of the order's words in the headline itself.
+export const headlinesOrder = (event, order, { leaveOut = [] } = {}) => {
+  const names = wordsOf(leaveOut.join(" "));
+  const said = wordsOf(event?.title);
+  return [...wordsOf(orderText(order))].filter((word) => !names.has(word) && said.has(word)).length >= 2;
 };
 
 // The events without the ids of orders they do not tell of. An id of no order
@@ -93,6 +101,36 @@ const SIDES = Object.freeze({
 const HOW_IT_WENT = Object.freeze({ [DONE]: "done", "carried out in part": "part", "begun: its first measures are in force": "begun", [REFUSED]: "refused" });
 const OUTCOMES = Object.keys(HOW_IT_WENT);
 
+// ---- What an order does on the map -------------------------------------------------------
+//
+// Two things only an order's own event can carry: a formation moved or raised
+// (impacts.unitOps), and an agent sent abroad or called home (impacts.spyOps).
+// Asked where the order's words are about them; a language whose words are not
+// known is asked every time.
+const FORCES = /\b(?:brigades?|regiments?|battalions?|divisions?|squadrons?|fleets?|flotillas?|troops|army|navy|warships?|frigates?|submarines?|aircraft|fighters?|garrisons?|units?|patrol\w*|station(?:ed|ing)?|redeploy\w*|marines?|infantry|tanks?|exercises?)\b/i;
+const AGENTS = /\b(?:sp(?:y|ies)|agents?|infiltrat\w*|espionage|undercover|intelligence officer|mole)\b/i;
+const NEW_UNIT = "a new one";
+const UNIT_KINDS = ["infantry", "armor", "artillery", "naval", "air", "garrison"];
+const about = (words, order, language) => (Boolean(language) && fold(language) !== "english") || words.test(orderText(order));
+const forcesSchema = (units) => record({
+  does: { type: "string", enum: ["nothing", "moves", "raised"], description: "Whether this order moves a formation of the country's, or raises a new one that is ready within the period. nothing for one that is still being built or called up." },
+  unit: { type: "string", enum: [NEW_UNIT, ...units] },
+  name: { type: "string", maxLength: 60, description: "A new one's name, as armies there name theirs." }, kind: { type: "string", enum: UNIT_KINDS },
+  made_of: { type: "string", maxLength: 80, description: "What a new one is made of: \"3 infantry battalions, 1 artillery battery\"." },
+  city: { type: "string", maxLength: 60, description: "The city it goes to or is raised in." },
+});
+const agentSchema = () => record({ does: { type: "string", enum: ["nothing", "goes there", "comes home"] }, country: { type: "string", maxLength: 60, description: "The country it is about, by its full name." } });
+const mapOps = (entry, { player, units }) => {
+  const { forces, agent } = entry ?? {};
+  const city = text(forces?.city, 60);
+  const at = city ? { at: `city: ${city}` } : null;
+  const unitOps = !at ? [] : forces.does === "moves" && units.includes(forces.unit) ? [{ op: "move", unitId: forces.unit, ...at }]
+    : forces.does === "raised" && text(forces.name) ? [{ op: "spawn", unit: { name: text(forces.name, 60), type: UNIT_KINDS.includes(forces.kind) ? forces.kind : "infantry", ownerCode: player, strength: 100, composition: text(forces.made_of, 80) || `1 ${forces.kind} formation`, ...at } }] : [];
+  const target = text(agent?.country, 60);
+  const spyOps = target && fold(target) !== fold(player) && agent.does !== "nothing" ? [{ op: agent.does === "comes home" ? "recall" : "deploy", target }] : [];
+  return { ...(unitOps.length ? { unitOps } : {}), ...(spyOps.length ? { spyOps } : {}) };
+};
+
 // ---- The question -------------------------------------------------------------------------
 
 const eventFields = (days, headline) => ({
@@ -103,7 +141,7 @@ const eventFields = (days, headline) => ({
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 
 // `unfinished`: ids of orders the game knows not to be fulfilled yet.
-export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
+export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", units = [], days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
   const country = text(player, 80) || "the player's country";
   const asked = sources.length ? home : 0;
   const properties = {
@@ -113,6 +151,8 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
       // Named first, so that the story has something to tell of.
       in_force: { type: "string", minLength: 15, maxLength: 200, description: "What exists or is in force when the period ends that was not there before: the measure, the law, the sum. Not a draft, a proposal or a review. Refused: what stands in its way." },
       ...eventFields(days, "The headline: what was done about this very order, in words of the order."),
+      ...(about(FORCES, order, language) ? { forces: forcesSchema(units) } : {}),
+      ...(about(AGENTS, order, language) ? { agent: agentSchema() } : {}),
     }, `The outcome of order ${index + 1}.`)])),
     ...Object.fromEntries(Array.from({ length: asked }, (_, index) => [`home${index + 1}`, record({
       follows: { type: "string", enum: [...sources], description: "Which earlier decision or matter it follows from. Each time another." },
@@ -151,7 +191,7 @@ export const outcomesOf = (answer, orders) => Object.fromEntries(list(orders).fl
 // The answer as events of the skip. `dateOf(day)`: the date of that day of the
 // period; `toldBefore(title)`: whether it is a story already told, which only
 // matters where no order is owed the event.
-export const readLocalPlayerEvents = (answer, { orders = [], player = "", dateOf, toldBefore = () => false } = {}) => {
+export const readLocalPlayerEvents = (answer, { orders = [], player = "", units = [], dateOf, toldBefore = () => false } = {}) => {
   const seen = new Set();
   const eventOf = (entry, extra) => {
     const title = text(entry?.title, 110);
@@ -160,7 +200,7 @@ export const readLocalPlayerEvents = (answer, { orders = [], player = "", dateOf
     seen.add(fold(title));
     return [{ date: dateOf(Number(entry.day) || 1), title, description, importance: "minor", kind: "world", places: [`country: ${text(player, 60)}`], impacts: {}, playerRelated: true, ...extra }];
   };
-  const answered = orders.flatMap((order, index) => eventOf(answer?.[`order${index + 1}`], { impacts: { actionIds: [order.id] } }));
+  const answered = orders.flatMap((order, index) => eventOf(answer?.[`order${index + 1}`], { impacts: { actionIds: [order.id], ...mapOps(answer?.[`order${index + 1}`], { player: text(player, 60), units }) } }));
   const followed = new Set();
   const atHome = Object.keys(answer ?? {}).filter((key) => /^home\d+$/.test(key)).flatMap((key) => {
     const entry = answer[key];

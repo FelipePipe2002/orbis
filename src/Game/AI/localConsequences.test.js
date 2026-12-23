@@ -60,7 +60,7 @@ test("a story already told is left out, a new step of it and the player's own or
   const orders = (title) => event(title, { impacts: { actionIds: ["order-1"] } });
   assert.deepEqual(withoutRetold([orders(prior[2].title), orders("Brigade Ambushed Outside Bahia Blanca"), event("Quake Hits Lima"), event("Coup Fails in Ankara")], prior).retold, [prior[2].title]);
   assert.equal(sameStory("Global climate summit in Paris sees leaders commit", "Global Climate Summit in Paris Sees Leaders Commit"), true);
-  assert.match(localSkipNote("Argentina"), /About 4 events in 10 concern Argentina/);
+  assert.match(localSkipNote("Argentina"), /At most two of them are about Argentina/);
 });
 
 test("what the skip recorded itself stands", () => {
@@ -95,7 +95,9 @@ test("a skip asked of a local model is bounded, and says where things happen", (
   assert.equal(forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties.events.items.properties.impacts.properties.politicalActorOps, undefined, "asked for on their own (localHomeAffairs.js)");
   // What is prose has room to end its sentence. The history most of all: the
   // events it stands for are never shown to the model again.
-  const { summary, history, events: { items } } = forLocalModel(foldJumpTool(JUMP_FORWARD_TOOL, { history: true }), 30).schema.properties;
+  const { summary, events: { items } } = forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties;
+  const { history } = withLimits(foldJumpTool(JUMP_FORWARD_TOOL, { history: true }).schema).properties;
+  assert.equal(forLocalModel(JUMP_FORWARD_TOOL, 30, { most: 5 }).schema.properties.events.maxItems, 5);
   assert.equal(summary.maxLength, 1600);
   assert.equal(items.properties.description.maxLength, 1600);
   assert.equal(withLimits({ type: "object", properties: { body: { type: "string" } } }).properties.body.maxLength, 1600);

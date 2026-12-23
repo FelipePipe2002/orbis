@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/courts.js, AI/localCourts.js, runtime/occupation.js, AI/localSkipPrompt.js.
+    id: "2026-12-governments-with-aims",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Governments with aims of their own",
+        items: [
+          "With a model on your own computer, other governments want things, fear things and remember what you did. They write to you with offers and demands, and act without waiting for you.",
+          "Some of it happens in secret: an army built up, a treaty nobody knows of, money for your opposition. An agent on the spot may find out, a rumour may get out, or you can order it looked into. Otherwise you learn of it when it is done.",
+          "Go to war, and each neighbour takes a stand: sanctions, refugees, mediation, or weapons sent to your enemy in secret.",
+          "A country's Diplomacy page and Intelligence show its government's aims, how it speaks of you, what it remembers and the secrets you have found.",
+          "In every game, holding land taken in a war costs money and security each month.",
+          "Time skips with such a model take about half as long.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/localWar.js, runtime/warFallout.js.
     id: "2026-12-wars-with-a-local-model",
     kind: "minor",

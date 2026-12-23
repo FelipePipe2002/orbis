@@ -2,8 +2,8 @@
 // Run: node --test src/Game/AI/localPlayerEvents.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalPlayerEventsRequest, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
-import { JUMP_FORWARD_TOOL } from "./gameplaySchemas.js";
+import { buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { JUMP_FORWARD_TOOL, validateGameplayPayload } from "./gameplaySchemas.js";
 
 // A player's own two orders, and what a skip answered them with (2026-12-23).
 const accounts = { id: "a", title: "Sanitize public accounts", text: "Sanitize public accounts of the goverments, to reduce budget defficits and purge the goverment of unnecesary costs, reduce obstacles for export and import on sectors where we do not have companies and factories in, to reduce costs for companies that needs them, change regulations speed up transactions" };
@@ -21,6 +21,12 @@ test("an order is answered by an event that tells of it, not by one that names i
   assert.equal(taken.length, 1);
   assert.deepEqual(ordersUnanswered(events, [accounts, inflation]).map((order) => order.id), ["b"]);
   assert.deepEqual(ordersUnanswered([withoutFalseAnswers([ratified], [accounts]).events[0]], [accounts]).map((order) => order.id), ["a"]);
+});
+
+test("a headline that is an order's own story is known by its words", () => {
+  const base = { title: "Build a new naval base in Ushuaia", text: "" };
+  assert.equal(headlinesOrder({ title: "Naval Base Construction Began in Ushuaia" }, base), true);
+  assert.equal(headlinesOrder({ title: "Chilean Senate Debates Mining Protections" }, { title: "Negotiate and sign a trade agreement with Chile" }), false);
 });
 
 test("a name every event has does not answer an order", () => {
@@ -54,13 +60,27 @@ test("every order has a record of its own that cannot be left out", () => {
   assert.deepEqual(buildLocalPlayerEventsRequest({ orders: [inflation], home: 3 }).tool.schema.required, ["order1"], "with nothing to follow from, nothing at home is asked");
 });
 
+test("an order about a formation or an agent says what it does on the map", () => {
+  const move = { id: "m", title: "Move the 5th Brigade to Bahia Blanca", text: "" };
+  const spy = { id: "s", title: "Plant a spy in Peru", text: "" };
+  const { properties } = buildLocalPlayerEventsRequest({ orders: [move, spy, inflation], units: ["5th Brigade"] }).tool.schema;
+  assert.deepEqual([1, 2, 3].map((number) => ["forces", "agent"].filter((key) => key in properties[`order${number}`].properties)), [["forces"], ["agent"], []]);
+  const entry = (title, extra) => ({ day: 1, title, description: "It was done.", ...extra });
+  const events = readLocalPlayerEvents({ order1: entry("Moved", { forces: { does: "moves", unit: "5th Brigade", name: "", kind: "infantry", city: "Bahia Blanca" } }), order2: entry("Sent", { agent: { does: "goes there", country: "Peru" } }), order3: entry("Raised", { forces: { does: "raised", unit: "a new one", name: "9th Regiment", kind: "infantry", city: "Salta" } }) },
+    { orders: [move, spy, { id: "r", title: "Raise a regiment" }], player: "Argentina", units: ["5th Brigade"], dateOf: () => "2016-10-01" });
+  assert.deepEqual(events[0].impacts.unitOps, [{ op: "move", unitId: "5th Brigade", at: "city: Bahia Blanca" }]);
+  assert.deepEqual(events[1].impacts.spyOps, [{ op: "deploy", target: "Peru" }]);
+  assert.equal(events[2].impacts.unitOps[0].unit.name, "9th Regiment");
+  assert.equal(validateGameplayPayload("jumpForward", { events: events.map((event) => ({ ...event, importance: "minor" })), stopDate: "2016-10-30", summary: "A month." }).error ?? "", "");
+});
+
 test("the answer is events of the skip, each order's with its id", () => {
   const entry = (title, extra) => ({ day: 3, title, description: "It was done.", ...extra });
   const home = (title, extra) => entry(title, { follows: "Roads", side: "another country reacts", ...extra });
-  const events = readLocalPlayerEvents({ order1: entry("Ministries merged", { description: "On day 12, a decree was signed on day 14 of the period by all." }), order2: entry("Prices frozen", { outcome: "carried out" }), home1: home("Chile complains of the roads"), home2: home("Chile complains again"), home3: home("Told before", { side: "a company invests or closes" }) },
+  const events = readLocalPlayerEvents({ order1: entry("Ministries merged", { description: "By day 12, Argentine officials signed on day 14 of the period." }), order2: entry("Prices frozen", { outcome: "carried out" }), home1: home("Chile complains of the roads"), home2: home("Chile complains again"), home3: home("Told before", { side: "a company invests or closes" }) },
     { orders: [accounts, inflation], player: "Argentina", dateOf: (day) => `2016-10-0${day}`, toldBefore: (title) => title === "Told before" });
   assert.deepEqual(events.map((event) => [event.title, event.impacts.actionIds ?? []]), [["Ministries merged", ["a"]], ["Prices frozen", ["b"]], ["Chile complains of the roads", []]]);
-  assert.equal(events[0].description, "A decree was signed by all.");
+  assert.equal(events[0].description, "Argentine officials signed.");
   const fields = Object.keys(JUMP_FORWARD_TOOL.schema.properties.events.items.properties);
   assert.deepEqual(events.flatMap((event) => Object.keys(event)).filter((key) => !fields.includes(key)), []);
   assert.deepEqual(readLocalPlayerEvents(null, { orders: [accounts], dateOf: () => "" }), []);

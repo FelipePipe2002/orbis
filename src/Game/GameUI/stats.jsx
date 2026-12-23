@@ -35,6 +35,7 @@ import { attritionOf } from "../../runtime/attrition.js";
 import { warSettingsOf } from "../../runtime/warSettings.js";
 import { PeaceControls, ReparationsNote } from "./warAndPeace.jsx";
 import { WarReportsList } from "./afterAction.jsx";
+import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
 import { institutionPortfolioForPolity } from "../../runtime/institutionLifecycleCore.js";
 import { isSimulationBusy } from "../AI/simulationStatus.js";
 import { validateGameplayPayload } from "../AI/gameplaySchemas.js";
@@ -851,6 +852,14 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     </div>
                 );
             })}
+            </section>
+        )}
+
+        {/* What it wants, remembers and is known to hide (runtime/courts.js). */}
+        {targetCountry !== viewerPolity && hasGovernmentMind(world, targetCountry) && (
+            <section className="oh-country-ledger-section">
+            <div className="oh-country-ledger-header">Its government</div>
+            <GovernmentMind world={world} country={targetCountry} />
             </section>
         )}
 

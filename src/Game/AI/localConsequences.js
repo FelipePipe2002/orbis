@@ -16,6 +16,8 @@
 // A hosted model is never asked: it records its own, and the request is the
 // player's to spend (requestBudget.js). Import-free, so it is tested.
 
+import { leanLocalSchema } from "./localSkipPrompt.js";
+
 const text = (value, max = 300) => String(value ?? "").replace(/[~\r\n]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value).toLowerCase();
@@ -64,7 +66,10 @@ export const withLimits = (schema, key = "", prose = false) => {
 const withoutKey = (record, key) => Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
 
 // And each event says where it happens, which it otherwise leaves out.
-export const forLocalModel = (tool, days) => {
+// `most`: how many events it is to write, where that is known.
+export const forLocalModel = (sent, days, { most = 0 } = {}) => {
+  // With only what it is still asked for (localSkipPrompt.js).
+  const tool = sent?.schema?.properties?.events ? { ...sent, schema: leanLocalSchema(sent.schema) } : sent;
   const events = tool?.schema?.properties?.events;
   if (!events?.items?.properties?.places) return tool;
   const { items } = events;
@@ -83,7 +88,7 @@ export const forLocalModel = (tool, days) => {
         ...properties,
         events: {
           ...events,
-          maxItems: localEventLimit(days),
+          maxItems: most || localEventLimit(days),
           items: {
             ...items,
             properties: {
@@ -353,10 +358,11 @@ export const withoutRetold = (events, prior, { least = 3 } = {}) => {
 
 // What a local model is told beside the skip's own message. The old headlines are
 // not listed for it: shown the list, one answer in three went down it copying.
-export const localSkipNote = (player = "", share = 40) => [
+export const localSkipNote = (player = "") => [
   "[New events only]",
   "The events already in the history above are over. None of them happens again, under the same headline or another.",
   "Before writing each event, ask what happened in it that had NOT happened by the start of this period. If a story in the event history goes on, write only its next step, one that changes something: a deal is broken or takes effect, a strike ends or spreads, a government falls, someone resigns, dies or is arrested, fighting starts or stops. A visit, a statement, a debate, \"markets react\" or \"tensions remain\" is not an event.",
-  `About ${Math.max(1, Math.min(9, Math.round((Number(share) || 40) / 10)))} events in 10 concern ${text(player, 80) || "the player's country"}: first what came of each order its government gave, every order in an event of its own, then what its earlier decisions lead to. An event lists an order's id only when it tells what came of that very order. The rest are spread over at least four other countries on at least two continents, most of them countries the event history does not mention.`,
+  `At most two of them are about ${text(player, 80) || "the player's country"}: what others do to it, or what happens there without its government. None is about an order its government gave, which is told elsewhere. The rest take the stories under way a step further, and what other governments, armies and peoples do.`,
+  "Write the JSON on one line, with no line breaks or spaces between its fields.",
   "Name a head of state or government only when you are certain who held the office on that date; otherwise write the office (\"the president of Paraguay\").",
 ].join("\n");

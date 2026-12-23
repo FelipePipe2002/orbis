@@ -253,7 +253,11 @@ export const tallyInstitutionBallot = ({ institution = {}, proposal = {} } = {})
 //   voted (or has no vote). The charter's quorum and threshold then judge the
 //   turnout there is.
 // A ballot still waiting on the player stays open until they vote. That costs
-// no request: only AI governments are ever asked.
+// no request: only AI governments are ever asked. One on suspending or expelling
+// the player does not wait for them: the accused cannot hold up the verdict by
+// not voting on it.
+const isAccused = (proposal, polity) => list(proposal?.consequences).some((entry) => lower(entry?.kind) === "institution-membership" && ["suspend", "leave"].includes(lower(entry?.op)) && lower(entry?.polity) === lower(polity))
+  && lower(proposal?.createdBy) !== lower(polity);
 export const institutionBallotSettlement = ({ institution = {}, proposal = {}, playerCountry = "" } = {}) => {
   const voting = proposal?.voting;
   if (lower(proposal?.status) !== "voting" || !voting) return { close: false, reason: "" };
@@ -262,7 +266,7 @@ export const institutionBallotSettlement = ({ institution = {}, proposal = {}, p
   const recorded = new Set(Object.values(voting.ballots || {}).map((ballot) => lower(ballot?.polity)).filter(Boolean));
   const outstanding = eligible.filter((polity) => !recorded.has(lower(polity)));
   if (!outstanding.length) return { close: true, reason: "complete" };
-  if (clean(playerCountry) && outstanding.some((polity) => lower(polity) === lower(playerCountry))) return { close: false, reason: "" };
+  if (clean(playerCountry) && !isAccused(proposal, playerCountry) && outstanding.some((polity) => lower(polity) === lower(playerCountry))) return { close: false, reason: "" };
 
   const rule = normalizeInstitutionVotingRule(voting.rule || {});
   if (rule.type === "unspecified") return { close: false, reason: "" };
@@ -279,7 +283,7 @@ export const institutionBallotSettlement = ({ institution = {}, proposal = {}, p
     .filter((member) => lower(member?.status || "member") !== "suspended")
     .map((member) => lower(member?.polity)));
   const exhausted = outstanding.every((polity) => (
-    !activeMembers.has(lower(polity)) || institutionBallotAskCount(proposal, polity) >= INSTITUTION_BALLOT_MAX_ASKS
+    lower(polity) === lower(playerCountry) || !activeMembers.has(lower(polity)) || institutionBallotAskCount(proposal, polity) >= INSTITUTION_BALLOT_MAX_ASKS
   ));
   return exhausted ? { close: true, reason: "exhausted" } : { close: false, reason: "" };
 };
