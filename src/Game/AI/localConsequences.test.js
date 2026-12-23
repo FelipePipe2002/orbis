@@ -134,3 +134,10 @@ test("joining a bloc is no alliance, and one written down as such is ended", () 
   const agreements = [{ id: "bad", title: "Paraguayan Congress Ratification", type: "alliance", parties: ["Argentina", "Paraguay"], status: "active" }, { id: "good", title: "Defence League", type: "alliance", parties: ["Argentina", "Chile"], status: "active" }];
   assert.match(mergeLocalConsequences(told, null, { blocs, agreements }).payload.agreementUpdates, /^bad~end~alliance~Argentina,Paraguay~1~[^\n]*$/);
 });
+
+test("a ship is no place, and nothing stands that was refused", () => {
+  const events = [{ title: "Navy Orders Frigates" }, { title: "Congress Rejects the Base" }, { title: "Shipyard Opens" }].map((event) => ({ ...event, description: "It happened." }));
+  const built = (event, name) => ({ event, name, kind: "naval base", city: `City ${event}`, country: "Argentina", status: "planned" });
+  const { added } = mergeLocalConsequences({ events }, { buildings: [built(1, "Two New Frigates"), built(2, "Naval Base of Ushuaia"), built(3, "Frigate Shipyard")] }, { refused: ["Congress Rejects the Base"] });
+  assert.equal(added.buildings, 1);
+});

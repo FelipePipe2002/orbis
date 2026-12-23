@@ -206,6 +206,8 @@ export const normalizeSocialPost = (raw) => {
   if (postNumber(quote) && quote !== id) post.quote = quote;
   // Whose seat wrote a player's post: in a shared game, which person's country.
   if (kind === "player" && clean(raw.by)) post.by = clip(raw.by, COUNTRY_LIMIT);
+  // What a player's post won or lost their government, in points of support, once people have answered it.
+  if (kind === "player" && Number.isFinite(raw.landed)) post.landed = Math.max(-5, Math.min(5, Math.round(raw.landed * 10) / 10));
   // Only a player asks a poll.
   const poll = kind === "player" ? normalizePoll(raw.poll) : null;
   if (poll) post.poll = poll;
@@ -409,6 +411,13 @@ export const readSkipPosts = (raw, { feed = [], from = "", to = "", round = 0, k
 // The feed with a skip's posts added (readSkipPosts' answer, already read).
 export const withSkipPosts = (feed, posts) => normalizeSocialFeed([...normalizeSocialFeed(feed), ...list(posts)]);
 
+// The feed with what each of the player's posts did for their government
+// (AI/localRostra.js): [{ id, points }].
+export const withPostsLanded = (feed, landed) => {
+  const points = new Map(list(landed).map((entry) => [clean(entry?.id), Number(entry?.points)]));
+  return normalizeSocialFeed(list(feed).map((post) => (post?.kind === "player" && Number.isFinite(points.get(post.id)) ? { ...post, landed: points.get(post.id) } : post)));
+};
+
 // --- What the screen shows -------------------------------------------------------
 
 // A deterministic number from a post's id, so the counts under a post do not
@@ -590,7 +599,9 @@ export const promptPosts = (feed, { round = 0 } = {}) => {
 // socialPosts field. `players` the polities people play (their leaders' posts
 // are theirs alone to write); `round` the round being simulated.
 // i18n-ignore: the model's instructions, never shown.
-export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0 } = {}) => {
+// `write` false: the skip only reads them (a local model is asked for the
+// posts afterwards, AI/localRostra.js).
+export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0, write = true } = {}) => {
   const people = list(players).map(clean).filter(Boolean);
   const playerNames = people.length ? people.join(", ") : "the player's polity";
   const posts = normalizeSocialFeed(feed);
@@ -615,6 +626,7 @@ export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0 } = {
     "Rostra is this world's social network, where the people who make the news post in public. Each post below is a public statement by the person who wrote it, and it can move events as a speech would: a leader's post can insult a neighbour or reassure an ally, calm a market or start a run on it, call people into the streets, embarrass a government or sink a negotiation. Where a post would really have consequences in this period, write them into the events, and let the people it concerns answer it.",
     `Posts by the leader of ${playerNames} are the player's own words, made in public: carry their consequences like those of an order, and never treat them as private.`,
     lines.length ? lines.join("\n") : "Nothing has been posted yet.",
+    ...(write ? [
     "Write socialPosts: what was posted during this period, in date order, about 6 to 12 posts for a month (fewer for a shorter period, a few more for a longer one).",
     "  • The people who make the news, on this period's events: heads of state and government, ministers, generals, party leaders, journalists, analysts, chief executives, activists. Each writes in their own voice, under their real name where history gives one.",
     "  • Answers to the player's posts since the last time skip: the people they concern quote them (quote: that post's id) and say what they make of them. Most of the player's posts get at least one answer.",
@@ -628,6 +640,7 @@ export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0 } = {
       `Write pollResults: the player's open ${polls.length === 1 ? "poll" : "polls"} (${polls.map((post) => post.id).join(", ")}), as the public of the leader's country voted on ${polls.length === 1 ? "it" : "them"} during this period. For each: poll (its id), shares (the percentage of voters who chose each choice, whole numbers in the choices' order, adding up to 100), votes (how many people voted, as many as would answer such a poll there) and consensus (one sentence: what the public said and why).`,
       "  • Decide the shares from what that public really thinks of the question in this world, never from what the leader would like to hear. A poll asked in a country at war, in a crisis or under a government its people distrust can go against it.",
       "  • The result is public opinion the government has to live with: let it show where it matters, in the events and in what people post (quoting the poll, cheering or mocking the result).",
+    ] : []),
     ] : []),
   ].join("\n");
 };

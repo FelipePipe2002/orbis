@@ -25,6 +25,8 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { uiString } from "../../runtime/translator.js";
 import { useFailureReportButton } from "../../runtime/saveDebugLog.js";
 import { queuedActionIds, selectSavedSuggestions, suggestionsFellBack } from "./actionSuggestions.js";
+import { DecisionCard, useOpenDecision } from "./decisionCard.jsx";
+import { OrderResults } from "./orderResults.jsx";
 import { ProjectsBoard, ProjectsTabIcon } from "./projects.jsx";
 import {
     PANEL_HEIGHT_VAR,
@@ -660,10 +662,18 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
 // owner). The tab strip is the diplomacy panel's (chat.jsx).
 const ACTIONS_TABS = [
     ["actions", "Actions"],
+    // What came of the orders the time skips have answered (orderResults.jsx).
+    ["results", "Results"],
     ["projects", "Projects"],
 ];
 
 const selectProjectCount = (world) => (Array.isArray(world?.projects) ? world.projects.length : 0);
+
+const ResultsTabIcon = () => (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 7l2 2 3.5-4M4 16l2 2 3.5-4M13 7h7M13 16h7" />
+    </svg>
+);
 
 const OrdersTabIcon = () => (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -798,11 +808,12 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     const [boardOpened, setBoardOpened] = React.useState(false);
     const projectCount = useRuntimeState("world", selectProjectCount);
     React.useEffect(() => {
-        if (requestedTab?.tab === "actions" || requestedTab?.tab === "projects") setTab(requestedTab.tab);
+        if (ACTIONS_TABS.some(([key]) => key === requestedTab?.tab)) setTab(requestedTab.tab);
     }, [requestedTab]);
     React.useEffect(() => {
         if (tab === "projects") setBoardOpened(true);
     }, [tab]);
+    const decision = useOpenDecision();
     const [actions, setActions] = React.useState([]);
     const [inputValue, setInputValue] = React.useState("");
     const game = useRuntimeState("game", selectGameHeader);
@@ -854,7 +865,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     // On a phone, either way up, the body scrolls as one. With only the orders
     // list scrolling, everything above it kept its full height and the list got
     // what was left: on a short screen, with suggestions showing, nothing.
-    const scrollAsOne = isMobile || isTouch;
+    // So it does while a decision is open, which would leave the rest no room.
+    const scrollAsOne = isMobile || isTouch || Boolean(decision);
 
     React.useEffect(() => {
         if (!isOpen) {
@@ -1129,7 +1141,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                 onClick={() => setTab(key)}
                 style={{ alignItems: "center", background: active ? "var(--oh-ui-active, var(--oh-grey-selected))" : "rgba(255,255,255,.025)", border: "1px solid " + (active ? "var(--oh-ui-accent, var(--oh-grey-border-strong))" : "rgba(255,255,255,.07)"), borderRadius: "8px", color: active ? "white" : "rgba(255,255,255,0.48)", cursor: "pointer", display: "flex", flex: "0 0 auto", fontFamily: "sans-serif", fontSize: ".8rem", fontWeight: 750, gap: ".38rem", padding: isTouch ? ".3rem .62rem" : ".36rem .74rem", whiteSpace: "nowrap" }}
                 >
-                <span aria-hidden="true" style={{ display: "inline-flex", opacity: .8 }}>{key === "projects" ? <ProjectsTabIcon /> : <OrdersTabIcon />}</span>
+                <span aria-hidden="true" style={{ display: "inline-flex", opacity: .8 }}>{key === "projects" ? <ProjectsTabIcon /> : key === "results" ? <ResultsTabIcon /> : <OrdersTabIcon />}</span>
                 <span>{label}</span>
                 {key === "projects" && projectCount > 0 && (
                     <span data-no-translate style={{ alignItems: "center", background: active ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.08)", borderRadius: 999, color: active ? "#fff" : "rgba(255,255,255,0.6)", display: "inline-flex", fontSize: ".57rem", fontWeight: 800, height: "1.05rem", justifyContent: "center", minWidth: "1.05rem", padding: "0 .25rem" }}>{projectCount}</span>
@@ -1174,10 +1186,13 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             </div>
         )}
 
+        {tab === "results" && <OrderResults isOpen={isOpen} />}
+
         {tab === "actions" && (
         <>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", padding: "0.875rem 1.25rem", flex: 1, minHeight: 0, ...(scrollAsOne ? { overflowY: "auto", scrollbarWidth: "none" } : { overflow: "hidden" }) }}>
 
+        {decision && <DecisionCard decision={decision} />}
         <StandingGoal country={game.country} round={game.round} gameDate={game.gameDate} isOpen={isOpen} open={layout.goalOpen} onToggle={() => dispatchLayout({ type: "goal" })} />
 
         {/* Brainstorm and AI Suggestions side by side, to leave the room to the
@@ -1320,6 +1335,11 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                         <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.8rem", fontStyle: "italic", margin: 0 }}>
                         No actions submitted yet.
                         </p>
+                    )}
+                    {submittedActions.length === 0 && actions.some((action) => action?.status === "resolved") && (
+                        <button type="button" className="oh-tap-row" onClick={() => setTab("results")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 650, padding: "0.15rem 0" }}>
+                        See what came of your orders
+                        </button>
                     )}
                     {submittedActions.map(({ normalized, originalIndex }) => (
                         <ActionItem key={normalized.id || originalIndex} action={normalized} locked={turnRunning && movesUnit(normalized)} onDelete={() => handleDelete(originalIndex)} />
@@ -1465,6 +1485,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 
 const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHovered, isOpen, onToggle }) => {
     const [hasOpened, setHasOpened] = React.useState(false);
+    // A decision waits for the player (decisionCard.jsx).
+    const waiting = Boolean(useOpenDecision());
 
     React.useEffect(() => {
         if (isOpen) {
@@ -1485,7 +1507,7 @@ const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHover
         )}
         <button
         type="button"
-        title="Actions and Projects"
+        title={waiting ? "Actions and Projects: a decision waits for you" : "Actions and Projects"}
         style={{
             alignItems: "center",
             background: isOpen
@@ -1505,6 +1527,7 @@ const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHover
             justifyContent: "center",
             outline: "none",
             transform: hovered ? "translateY(-1px)" : "translateY(0)",
+            position: "relative",
             transition: "all 0.12s ease",
             width: "3.3rem",
         }}
@@ -1513,6 +1536,7 @@ const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHover
         onClick={onToggle}
         >
         <SparkleIcon />
+        {waiting && <span aria-hidden="true" data-no-translate style={{ alignItems: "center", background: "#facc15", borderRadius: "999px", color: "#1c1917", display: "flex", fontSize: "0.68rem", fontWeight: 800, height: "1.15rem", justifyContent: "center", position: "absolute", right: "-0.25rem", top: "-0.25rem", width: "1.15rem" }}>!</span>}
         </button>
         </>
     );

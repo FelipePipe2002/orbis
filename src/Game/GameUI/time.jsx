@@ -35,6 +35,7 @@ import { documentsForEvent } from "../../runtime/reportDelivery.js";
 import { unseenEvents } from "../../runtime/unseenEvents.js";
 import { isSceneInProgress } from "../AI/interactiveRewind.js";
 import { offeredEvent } from "../../runtime/interactiveOffer.js";
+import { DecisionCard, useOpenDecision } from "./decisionCard.jsx";
 import { describeReceiptForPlayer } from "../../runtime/applicationReceipt.js";
 import Markdown, { MarkdownStyleInjector } from "./markdown.jsx";
 import { isAuthoredEvent } from "../../runtime/translationRules.js";
@@ -2130,6 +2131,7 @@ const TimelineHistoryPanel = ({
     // or storage full): there is no Rollback for it, and the player is told why.
     restorePointMissing = false,
 }) => {
+    const decision = useOpenDecision();
     // An older turn, reread whole: it opens at its first event, not its last.
     const pastTurn = Boolean(turnPicker && turnPicker.index > 0);
     // Category filter chips (ported from the abdulrahman-2005 fork): only the
@@ -2544,7 +2546,7 @@ const TimelineHistoryPanel = ({
                     onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(openKey) : null}
                     folded={view === "headlines" && !opened.has(event.id)}
                     onToggle={view === "headlines" ? () => toggleOpened(event.id) : null}
-                    footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : null}
+                    footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : decision?.eventId === event.id ? <DecisionCard decision={decision} /> : null}
                     />
                     </div>
                 );

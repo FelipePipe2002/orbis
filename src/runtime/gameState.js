@@ -36,6 +36,8 @@ import { applyReportOps, normalizeReportOp, normalizeReports } from "./reports.j
 import { normalizeGmChanges, normalizeReminders } from "./gmChanges.js";
 import { normalizePlayerGoals } from "./playerGoal.js";
 import { normalizeInteractiveOffer } from "./interactiveOffer.js";
+import { normalizeDecision, normalizeDecisions } from "./decisions.js";
+import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
 import { eventsFromLegacyChat, normalizeChatEvents, projectChatThread, withUnloggedMessages } from "./chatThreads.js";
 import { latestTurnEventIds, unseenEvents, withoutUnseenChats, withoutUnseenEvents, withoutUnseenReports } from "./unseenEvents.js";
@@ -97,6 +99,9 @@ export const WORLD_DEFAULTS = {
   // (interactiveOffer.js).
   interactiveOffer: null,
   lastInteractiveOfferRound: 0,
+  // What the last time skip asks the player to decide, and the last decisions settled (decisions.js).
+  decision: null,
+  decisions: [],
   consolidatedHistory: [],
   // The living history document the AI is shown in place of the folded events
   // (AI/historyConsolidation.js); null until the first consolidation pass.
@@ -587,6 +592,8 @@ export const normalizeActionEntry = (entry, index = 0) => {
     ...(unitRevert ? { unitRevert } : {}),
     // The round a skip carried the order out in (AI/playerFocus.js settleOrders).
     ...(Number.isInteger(entry.resolvedRound) ? { resolvedRound: entry.resolvedRound } : {}),
+    // And what came of it (orderResults.js).
+    ...(normalizeOrderResult(entry.result) ? { result: normalizeOrderResult(entry.result) } : {}),
     // Carried over unanswered from the last time skip (AI/playerFocus.js
     // settleOrders): the next skip answers it first.
     ...(entry.overdue === true ? { overdue: true } : {}),
@@ -4529,6 +4536,8 @@ export const normalizeWorldState = (world) => {
     actionSuggestions: normalizeActionSuggestions(nextWorld.actionSuggestions),
     activeInteractive: normalizeInteractive(nextWorld.activeInteractive),
     interactiveOffer: normalizeInteractiveOffer(nextWorld.interactiveOffer),
+    decision: normalizeDecision(nextWorld.decision),
+    decisions: normalizeDecisions(nextWorld.decisions),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))
       : 0,

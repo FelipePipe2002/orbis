@@ -163,7 +163,7 @@ export const buildLocalHomeAffairsRequest = (events, { player = "", countries = 
     tool: { name: "submit_home_affairs", description: "What the events changed inside the countries.", schema: every(properties) },
     systemPrompt: [
       "You keep the books of an alternate-history strategy game: how countries fare and who governs them. You are given the events of one period, numbered.",
-      "Judge by what was done, not by what was hoped for: works begun cost money before they pay, a reform announced has yet to work, and a crisis hurts at once.",
+      "Judge by what was done, not by what was hoped for: works begun cost money before they pay, a reform announced has yet to work, and a crisis hurts at once. A measure in force against something moves it the way it was meant to, by a little, unless the text says that it failed.",
       `The player governs ${text(player, 80) || "one of these countries"}.`,
       withFigures.length ? `The figures as they stand. For inflation, unemployment and public debt, up is worse; a budget balance below 0 is a deficit, and up brings it nearer to a surplus.\n${withFigures.map((entry) => entry.line).join("\n")}` : "",
       parties.length ? `The parties:\n${parties.join("\n")}` : "",
@@ -182,7 +182,7 @@ const supportOperations = (shares) => {
 
 // The governing parties win or lose so many points between them, each by its
 // size, and the others lose or win them.
-const governmentSupport = (actor, step) => {
+export const governmentSupport = (actor, step) => {
   const known = list(actor?.parties).filter((party) => finite(party.support?.percent)).map((party) => ({ id: party.id, percent: Number(party.support.percent) }));
   const governing = new Set([...list(actor?.government?.rulingPartyIds), ...list(actor?.government?.coalitionPartyIds)]);
   // A record that adds up to more than there is, is put right first.

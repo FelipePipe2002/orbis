@@ -397,6 +397,13 @@ const PostCard = memo(({ post, feed, round, flags, mine, onQuote, canPost }) => 
         <div data-no-translate style={{ color: INK, fontSize: "0.84rem", lineHeight: 1.5, marginTop: "0.35rem", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           {post.text}
         </div>
+        {/* What it did for the government of who wrote it (AI/localRostra.js). */}
+        {Number.isFinite(post.landed) && (
+          <div style={{ color: post.landed > 0 ? "#86efac" : post.landed < 0 ? "#fca5a5" : INK_SOFT, fontSize: "0.72rem", fontWeight: 700, marginTop: "0.3rem" }}>
+            <span>{post.landed > 0 ? "It won people over." : post.landed < 0 ? "It put people off." : "It changed few minds."}</span>
+            {post.landed !== 0 && <>{" "}<span style={{ fontWeight: 600 }}>Support for the government</span>{" "}<span data-no-translate>{`${post.landed > 0 ? "+" : "−"}${Math.abs(post.landed)}`}</span></>}
+          </div>
+        )}
         {post.poll && <PollCard poll={post.poll} />}
         {post.quote && <QuotedPost post={post.quoted} gone={post.quoteGone || !post.quoted} flags={flags} />}
         <div style={{ alignItems: "center", display: "flex", gap: "1.1rem", marginTop: "0.55rem" }}>

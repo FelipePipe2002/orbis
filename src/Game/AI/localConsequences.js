@@ -70,7 +70,8 @@ export const forLocalModel = (tool, days) => {
   const { items } = events;
   // The storylines are a question of their own (localStorylines.js).
   // And so are the player's projects (localProjects.js), and what the events changed at home (localHomeAffairs.js); politicalClaims checks that against the text.
-  const { storylineUpdates: _storylines, politicalClaims: _claims, ...properties } = tool.schema.properties;
+  // What people post and how they vote on a poll is another (localRostra.js).
+  const { storylineUpdates: _storylines, politicalClaims: _claims, socialPosts: _posts, pollResults: _polls, ...properties } = tool.schema.properties;
   const { impacts } = items.properties;
   return {
     ...tool,
@@ -147,7 +148,7 @@ export const buildLocalConsequencesRequest = (events, { player = "", agreements 
             },
           },
           buildings: {
-            type: "array", maxItems: 5, description: "Fixed places an event says were founded, begun, built or opened: a base, port, airfield, plant, laboratory. Not repairs, exercises or programmes.",
+            type: "array", maxItems: 5, description: "Fixed places an event says were founded, begun, built or opened: a base, port, airfield, plant, laboratory. Not ships, vehicles, repairs, exercises or programmes, and nothing that was refused.",
             items: {
               type: "object",
               properties: {
@@ -180,6 +181,9 @@ export const buildLocalConsequencesRequest = (events, { player = "", agreements 
 const PLACEHOLDER_PERSON = /"name"\s*:\s*"(?:\[[^"]*|<[^"]*|(?:the )?new [^"]*name|[^"]*\b(?:tbd|to be (?:announced|determined|named))\b[^"]*|unknown|placeholder|n\/a)"/i;
 const realPeople = (ops) => list(ops).filter((op) => !PLACEHOLDER_PERSON.test(String(op?.argsJson ?? "")));
 
+// A thing that moves, or no thing at all, whatever kind of place it was called.
+const NO_PLACE = /^(?!.*\b(?:yard|shipyard|base|port|harbou?r|dock|plant|factory|works|academy|school|cent(?:re|er)|station|museum|depot|airfield|airport)\b).*\b(?:frigates?|warships?|submarines?|destroyers?|corvettes?|cruisers?|vessels?|ships?|fleet|squadron|brigade|battalion|tanks?|aircraft|jets?|helicopters?|programmes?|programs?|plan|exercises?)\b/i;
+
 const slug = (value) => fold(value).normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 const pairKey = (countries) => countries.map(fold).sort().join("|");
 
@@ -191,7 +195,10 @@ const numbersIn = (lines, field) => new Set(lines.flatMap((line) => (line.split(
 // payload handed in is not touched. { payload, added } counts what was added.
 // `countries` are the names on the map: a party that is none of them
 // ("international partners") signs nothing. Empty, every name is taken.
-export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], blocs = [] } = {}) => {
+export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], blocs = [], refused = [] } = {}) => {
+  // `refused`: the events of orders that came to nothing, by title: nothing is
+  // built or signed by them (a base Congress had voted down stood on the map).
+  const cameToNothing = (event) => list(refused).some((title) => fold(title) === fold(event?.title));
   // `blocs`: [{ name, countries, defence }], the institutions there are. Joining one,
   // or ratifying its charter, is the institution's own record and no treaty
   // besides: a parliament's vote for a regional bloc was written down as a
@@ -286,6 +293,7 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
   for (const entry of list(answer?.buildings)) {
     const event = at(entry);
     if (!event || !countryOf(entry?.country) || !text(entry?.name) || !text(entry?.city)) continue;
+    if (cameToNothing(event) || NO_PLACE.test(text(entry.name))) continue;
     if (list(event.impacts.markerOps).length || standing(entry.kind, entry.city) || begun.has(siteKey(entry.kind, entry.city))) continue;
     begun.add(siteKey(entry.kind, entry.city));
     event.impacts.markerOps = [{

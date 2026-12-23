@@ -87,7 +87,9 @@ const SIDES = Object.freeze({
   "it works: who is better off": "Economy", "it goes wrong: a delay, a cost, a fault": "Economy", "people take to the streets or strike": "Politics",
   "a vote, a court or a resignation": "Politics", "another country reacts": "Diplomacy", "a company invests or closes": "Economy",
 });
-const OUTCOMES = ["carried out", "carried out in part", "begun: its first measures are in force", "blocked or refused"];
+// As the model says it, and as the order keeps it (runtime/orderResults.js).
+const HOW_IT_WENT = Object.freeze({ "carried out": "done", "carried out in part": "part", "begun: its first measures are in force": "begun", "blocked or refused": "refused" });
+const OUTCOMES = Object.keys(HOW_IT_WENT);
 
 // ---- The question -------------------------------------------------------------------------
 
@@ -133,6 +135,12 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
     ].filter(Boolean).join("\n\n"),
   };
 };
+
+// { [order id]: how it went }, for those the answer tells of.
+export const outcomesOf = (answer, orders) => Object.fromEntries(list(orders).flatMap((order, index) => {
+  const how = HOW_IT_WENT[answer?.[`order${index + 1}`]?.outcome];
+  return how ? [[order.id, how]] : [];
+}));
 
 // The answer as events of the skip. `dateOf(day)`: the date of that day of the
 // period; `toldBefore(title)`: whether it is a story already told, which only

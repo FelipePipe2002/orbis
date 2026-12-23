@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // GameUI/orderResults.jsx, decisionCard.jsx, AI/localRostra.js, AI/localStatSheet.js.
+    id: "2026-12-orders-and-answers",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "What came of your orders",
+        items: [
+          "The Actions panel has a Results tab: every order a time skip answered, how it went, and what it changed, from inflation to relations.",
+          "With a model on your own computer, the game now and then puts a decision to you. Every answer helps something and hurts something else, and the next time skip tells what came of it.",
+          "With such a model, Rostra comes alive: the opposition, unions, journalists and foreign leaders react to what your government did, and answer your own posts and polls. A post of yours can win or cost your government some support.",
+          "A new game's countries get their economy at the first try with such a model, at the size they really had. To correct a country in a game you have, open its Economy tab, then Refresh, and rebuild its baseline.",
+          "Ships no longer appear on the map as buildings, and neither does anything that was refused.",
+        ],
+      },
+    ],
+  },
+  {
     // runtime/institutionBenefits.js, AI/localProjects.js, AI/localCovertOperations.js.
     id: "2026-12-institutions-that-count",
     kind: "minor",
