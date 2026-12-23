@@ -87,6 +87,8 @@ export const TEMPLATE_WORLD_OVERRIDE_KEYS = [
   "institutions",
   "powerStatus",
   "agreements",
+  // A few figures of every country, for the rankings (runtime/almanac.js).
+  "almanac",
   "units",
   // What the Workshop authors besides the map: structures (markers), puppet
   // states, and groups with the areas they control.

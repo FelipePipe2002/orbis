@@ -24,7 +24,7 @@ if (game.startDate !== data.startDate) { console.error(`The data is of ${data.st
 const countries = new Set(Object.keys(world.polityOverrides ?? {}));
 const unknown = new Set([
   ...data.institutions.flatMap((institution) => institution.members.map((member) => member.polity)), ...data.agreements.flatMap((agreement) => agreement.parties),
-  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(data.politics ?? {}),
+  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(data.politics ?? {}), ...Object.keys(data.almanac ?? {}),
 ].filter((name) => !countries.has(name)));
 if (unknown.size) { console.error(`Not in the scenario: ${[...unknown].join(", ")}`); process.exit(1); }
 
@@ -32,6 +32,7 @@ const slug = (value) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\
 world.institutions = { schemaVersion: 1, ledgerVersion: 1, byId: Object.fromEntries(data.institutions.map((institution) => [institution.id, { status: "active", ...institution }])) };
 world.agreements = data.agreements.map((agreement) => ({ id: `treaty-${slug(agreement.title)}`, lastUpdatedDate: agreement.startedDate, ...agreement }));
 world.scenarioFronts = data.fronts ?? [];
+if (data.almanac) world.almanac = Object.fromEntries(Object.entries(data.almanac).map(([name, entry]) => [name, { ...entry, date: data.startDate }]));
 world.politicalActors = { ...world.politicalActors, byPolity: { ...world.politicalActors?.byPolity, ...Object.fromEntries(Object.entries(data.politics ?? {}).map(([name, actor]) => [name, { polityKey: name, name, ...actor }])) } };
 const from = (ref) => (data.sources[ref] ? { sourceEventRefs: data.sources[ref] } : {});
 world.prehistory = {

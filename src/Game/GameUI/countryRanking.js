@@ -9,8 +9,9 @@
 // assessed have one (the player's own, those being tracked, those opened in
 // the Stats pane, those the player came into conflict with). So a ranking by
 // such a figure lists the countries that have it, and says how many do not:
-// it is thin until more of the world has been looked at, and it says so
-// rather than ranking a guess.
+// it was thin until more of the world had been looked at. Where a country has no
+// figure of its own the world's almanac has one (runtime/almanac.js), marked as
+// the estimate it is.
 //
 // A scenario with a sheet of its own (customStats) is ranked by its own
 // values. Its hidden backend (runtime/statsBackend.js) is never shown: a
@@ -23,6 +24,7 @@ import { middleFundingPerHead } from "../../runtime/militaryFunding.js";
 import { militaryPower } from "../../runtime/militaryPower.js";
 import { militaryLookup } from "../../runtime/militaryStats.js";
 import { buildOwnerAliasMap, createOwnerResolver, regionBaseOwner } from "../../runtime/ownerNames.js";
+import { almanacFigure } from "../../runtime/almanac.js";
 import { populationFigureOf } from "../../runtime/populationFigure.js";
 import { wearinessOf } from "../../runtime/warWeariness.js";
 
@@ -140,10 +142,22 @@ export const rankingValue = (metric, world, key, context = {}) => {
   return null;
 };
 
+// What the world's almanac says where the game has no figure of its own
+// (runtime/almanac.js): an estimate, and shown as one.
+const FROM_ALMANAC = Object.freeze({ population: "population", gdp: "gdp", stability: "stability", reputation: "reputation" });
+export const rankingEstimate = (metric, world, key, date = "") => {
+  if (metric?.key === "gdpPerCapita") {
+    const [gdp, people] = [almanacFigure(world, key, "gdp", date), almanacFigure(world, key, "population", date)];
+    return gdp > 0 && people > 0 ? Math.round(gdp / people) : null;
+  }
+  const figure = FROM_ALMANAC[metric?.key];
+  return figure ? almanacFigure(world, key, figure, date) : null;
+};
+
 // The figure the tab opens on: the first a few countries have, so that a game
 // in which nobody has been assessed yet does not open on an empty list.
-export const openingMetric = ({ world = {}, countries = [], metrics = [], catalog = [] } = {}) => {
-  const ranked = (metric) => buildRanking({ world, countries, metric, catalog }).rows.length;
+export const openingMetric = ({ world = {}, countries = [], metrics = [], catalog = [], date = "" } = {}) => {
+  const ranked = (metric) => buildRanking({ world, countries, metric, catalog, date }).rows.length;
   return metrics.find((metric) => ranked(metric) >= 3) ?? metrics.find((metric) => ranked(metric) > 0) ?? metrics[0] ?? null;
 };
 
@@ -153,10 +167,10 @@ export const openingMetric = ({ world = {}, countries = [], metrics = [], catalo
 //   metric      one of rankingMetricsFor
 //   catalog     the region catalog the map is drawn from, for the land each holds
 // Returns { rows, unranked, total, most }:
-//   rows       [{ key, label, value, rank }] best first; countries level on the figure share a rank
+//   rows       [{ key, label, value, rank, estimate? }] best first; countries level on the figure share a rank
 //   unranked   how many countries the game has no such figure for
 //   most       the largest figure, for a bar
-export const buildRanking = ({ world = {}, countries = [], metric = null, catalog = [] } = {}) => {
+export const buildRanking = ({ world = {}, countries = [], metric = null, catalog = [], date = "" } = {}) => {
   const context = {
     regions: regionCountsOf(catalog, world),
     middle: middleFundingPerHead(record(world?.countryStats)),
@@ -169,9 +183,10 @@ export const buildRanking = ({ world = {}, countries = [], metric = null, catalo
     const key = clean(country?.key);
     if (!key || seen.has(lower(key))) continue;
     seen.add(lower(key));
-    const value = rankingValue(metric, world, key, context);
+    const own = rankingValue(metric, world, key, context);
+    const value = own ?? rankingEstimate(metric, world, key, date);
     if (value === null) unranked += 1;
-    else ranked.push({ key, label: clean(country.label) || key, value });
+    else ranked.push({ key, label: clean(country.label) || key, value, ...(own === null ? { estimate: true } : {}) });
   }
   ranked.sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
   let rank = 0;

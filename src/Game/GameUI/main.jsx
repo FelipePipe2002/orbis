@@ -29,6 +29,7 @@ import { ForcesPanel } from "./forces";
 import { ADVISOR_SLIDE } from "./advisorSlide.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
+import { NewsButton } from "./newspaper.jsx";
 import { MAP_CARD_OPENED, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT } from "../../runtime/mobileUi.js";
 import { DOCK_BOTTOM_REM, DOCK_HEIGHT_REM, DOCK_LEFT_REM, WAR_ROOM_BUTTON_REM, useDockGeometry } from "./hudDock.js";
 import { showEveryTroop } from "../Map/troopDetail.js";
@@ -838,6 +839,7 @@ const Main = ({
               active={isCountryOpen}
               onToggle={toggleCountry}
             />
+            <NewsButton dockStyle={advisorDockStyle} />
             <Search mapRef={mapRef} besideWarRoom={hasFronts} />
             <ForcesPanel
               mapRef={mapRef}

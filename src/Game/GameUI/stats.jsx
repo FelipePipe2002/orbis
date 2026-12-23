@@ -23,7 +23,7 @@ import { intelligenceOf } from "../../runtime/spycraft.js";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 import COUNTRY_NAMES from "../../runtime/generated/countryNames.js";
 import { REGION_SELECTED_EVENT } from "../Selection/Regions.jsx";
-import { assessPoliticalLandscape, ensureCountryAssessed, ensureIntelligenceRated, ensureMilitaryFigures, generateCountryStatSheet, pendingCountryStatSheet, readOpenedIntercepts } from "../AI/gameplayLazy.js";
+import { assessPoliticalLandscape, ensureAlmanac, ensureCountryAssessed, ensureIntelligenceRated, ensureMilitaryFigures, generateCountryStatSheet, pendingCountryStatSheet, readOpenedIntercepts } from "../AI/gameplayLazy.js";
 import { wantsRating } from "../AI/militaryRating.js";
 import { militaryLookup } from "../../runtime/militaryStats.js";
 import PoliticalOverview from "./PoliticalOverview.jsx";
@@ -1528,7 +1528,7 @@ const formatRankingValue = (metric, value) => {
     return formatCompactNumber(value);
 };
 
-const RankingSection = ({ world, definition, index, playerCode, targetCountry, onPick, flags, touch }) => {
+const RankingSection = ({ world, definition, index, playerCode, targetCountry, gameDate = "", onPick, flags, touch }) => {
     const [metricKey, setMetricKey] = useState("");
     const [showAll, setShowAll] = useState(false);
     const metrics = useMemo(
@@ -1541,16 +1541,28 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, o
     );
     // (Until one is picked: the first figure a few countries have, so the tab does not open on an empty list.)
     const opening = useMemo(
-        () => openingMetric({ world: world ?? {}, countries, metrics, catalog: getPrimedScenarioRegionCatalog() ?? [] }),
-        [world, countries, metrics],
+        () => openingMetric({ world: world ?? {}, countries, metrics, catalog: getPrimedScenarioRegionCatalog() ?? [], date: gameDate }),
+        [world, countries, metrics, gameDate],
     );
     const metric = metrics.find((entry) => entry.key === metricKey) ?? opening;
     // (One index of who is who for every row's flag: building it reads every region's owner.)
     const flagIdentityIndex = useMemo(() => (world ? buildPolityIdentityIndex(world) : null), [world]);
     const ranking = useMemo(
-        () => (metric ? buildRanking({ world: world ?? {}, countries, metric, catalog: getPrimedScenarioRegionCatalog() ?? [] }) : null),
-        [world, countries, metric],
+        () => (metric ? buildRanking({ world: world ?? {}, countries, metric, catalog: getPrimedScenarioRegionCatalog() ?? [], date: gameDate }) : null),
+        [world, countries, metric, gameDate],
     );
+    // Countries nobody has looked at are given the few figures a ranking goes by, from the scenario or many to a
+    // request (gameplay.js ensureAlmanac), when the rankings are opened: nobody has to open two hundred sheets.
+    const [almanacLeft, setAlmanacLeft] = useState(0);
+    const everyCountry = definition?.custom ? "" : countries.map((country) => country.key).join("|");
+    useEffect(() => {
+        if (!everyCountry) return undefined;
+        let here = true;
+        void ensureAlmanac(everyCountry.split("|"), { reason: "the rankings", onProgress: (left) => { if (here) setAlmanacLeft(left); } })
+            .finally(() => { if (here) setAlmanacLeft(0); });
+        return () => { here = false; };
+    }, [everyCountry]);
+    const estimated = Boolean(ranking?.rows.some((row) => row.estimate));
     // Ranked by military power: the countries it has no figure for (nobody knows their people) or whose figures were
     // never rated are rated against the others, twenty to a request, as background AI (militaryRating.js): "if it is
     // not pregenerated, it should just generate it whenever it is needed for the game for a country" (the owner,
@@ -1616,6 +1628,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, o
                             data-rank-tier={row.rank <= 3 ? "top" : undefined}
                             data-rank={row.rank}
                             data-mine={mine ? "true" : undefined}
+                            data-estimate={row.estimate ? "true" : undefined}
                             aria-current={open ? "true" : undefined}
                             title={mine ? "Your country" : undefined}
                             onClick={() => onPick(row.key)}
@@ -1625,7 +1638,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, o
                                 {flagUrl ? <img alt="" src={bundledFlagUrl(flagUrl)} style={{ display: "block", height: "100%", objectFit: "contain", width: "100%" }} /> : null}
                             </span>
                             <span data-no-translate className="oh-country-ranking-name">{row.label}</span>
-                            <span data-no-translate className="oh-country-ranking-value">{formatRankingValue(metric, row.value)}</span>
+                            <span data-no-translate className="oh-country-ranking-value" style={row.estimate ? { opacity: 0.62 } : undefined}>{row.estimate ? "~" : ""}{formatRankingValue(metric, row.value)}</span>
                         </button>
                     );
                 })}
@@ -1636,7 +1649,13 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, o
             {ranking.rows.length === 0 && (
                 <p style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginTop: "0.8rem" }}>No country has this figure yet.</p>
             )}
-            {ranking.unranked > 0 && (
+            {almanacLeft > 0 && (
+                <p role="status" style={{ color: "#fde047", fontSize: "0.72rem", lineHeight: 1.45, marginTop: "0.7rem" }}>{`Looking up the figures of ${almanacLeft} more countries. The list fills as they come.`}</p>
+            )}
+            {estimated && (
+                <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.7rem" }}>A figure with ~ is an estimate. Open a country to have it assessed in full.</p>
+            )}
+            {ranking.unranked > 0 && almanacLeft === 0 && (
                 <p style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.7rem" }}>
                     {metric.sheet
                         ? "Countries that have not been assessed are left out. Open a country's sheet, or track it, to add it here."
@@ -2555,6 +2574,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
 
             {statsView === "ranking" && (
                 <RankingSection
+                    gameDate={player.date}
                     world={worldSnapshot}
                     definition={statSheetDefinition}
                     index={polityIndex}

@@ -1,0 +1,71 @@
+/*! Open Historia — tests of the country's newspaper © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run: node --test src/runtime/newspaper.test.js
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildNewspaperRequest, readNewspaper } from "../Game/AI/newspaperRequest.js";
+import { normalizeWorldState } from "./gameState.js";
+import { EDITIONS_KEPT, editionDue, editionFrom, newsSince, normalizeNewspaper, setEdition, withEdition } from "./newspaper.js";
+
+const event = (id, date, extra = {}) => ({ id, date, title: `Title ${id}`, description: `First of ${id}. Second of ${id}. Third. Fourth.`, importance: "minor", places: ["country: Bland"], ...extra });
+const events = [
+  event("a", "2026-08-01"), event("b", "2026-08-05", { importance: "major" }), event("c", "2026-08-09", { playerRelated: true }), event("d", "2026-08-12"), event("e", "2026-08-20", { importance: "major", places: ["country: Aland"] }),
+  event("f", "2026-08-21"), event("g", "2026-08-22"), event("h", "2026-08-23"),
+];
+const player = "Aland";
+const world = { countryStats: { Aland: { stability: 50, economy: { gdpGrowth: 2, inflation: 30, unemployment: 7 } } } };
+const about = { world, player, date: "2026-08-31", startDate: "2026-07-15", round: 2 };
+const paperOf = (list = events, extra = {}) => withEdition(null, editionFrom(null, newsSince(list, null, { player }), { ...about, ...extra }), { name: "The Aland Herald", motto: "Read by all" });
+
+test("the news is what no edition has printed yet, the weightiest first", () => {
+  assert.deepEqual(newsSince(events, null, { player }).slice(0, 3).map(({ id }) => id), ["e", "b", "c"]);
+  const paper = paperOf();
+  assert.deepEqual(newsSince(events, paper, { player }), []);
+  assert.deepEqual(newsSince([...events, event("i", "2026-09-04")], paper, { player }).map(({ id }) => id), ["i"]);
+  assert.deepEqual(newsSince([event("j", "2020-01-01"), event("i", "2026-09-04")], paperOf([event("i0", "2026-08-30")]), { player }).map(({ id }) => id), ["i"], "what came long before the last edition is not news");
+  assert.ok(!newsSince(events, null, { player, hidden: new Set(["e"]) }).some(({ id }) => id === "e"), "nor what the player has not been shown");
+});
+
+test("an edition comes out once a season, or for something extraordinary, and never for a quiet day", () => {
+  const due = (list, date, paper = null) => editionDue(list, paper, { player, date, startDate: "2026-07-15" });
+  assert.equal(due(events, "2026-08-31"), "");
+  assert.equal(due(events, "2026-10-20"), "season");
+  assert.equal(due(events.slice(0, 2), "2026-12-31"), "", "two small events fill no page");
+  const fall = event("x", "2026-08-25", { impacts: { politicalActorOps: [{ op: "form-coalition", polityKey: "Aland", argsJson: "{}" }] } });
+  assert.equal(due([...events, fall], "2026-08-31"), "special");
+  assert.equal(due([...events, { ...fall, impacts: { politicalActorOps: [{ op: "form-coalition", polityKey: "Bland" }] } }], "2026-08-31"), "", "another country's government is no special edition here");
+  assert.equal(due([...events, fall], "2026-08-31", paperOf([...events, fall])), "", "it is printed once");
+});
+
+test("without a word of a model's the page is set from the events", () => {
+  const { editions: [edition], name } = paperOf();
+  assert.deepEqual([name, edition.number, edition.lead.headline, edition.stories.length, edition.briefs.length], ["The Aland Herald", 1, "Title e", 2, 4]);
+  assert.deepEqual(edition.figures.find(({ what }) => what === "inflation"), { what: "inflation", now: 30 });
+  const ids = [edition.lead, ...edition.stories, ...edition.briefs].map(({ eventId }) => eventId);
+  assert.equal(new Set(ids).size, ids.length, "nothing is told twice on a page");
+  assert.equal(setEdition([event("only", "2026-08-01")]).stories.length, 0);
+});
+
+test("what is written goes over it, each part of an event there was, and figures say how they moved", () => {
+  const news = newsSince(events, null, { player });
+  const { tool, systemPrompt } = buildNewspaperRequest(news, { player, date: "2026-08-31" });
+  assert.ok("paper" in tool.schema.properties && "brief4" in tool.schema.properties);
+  assert.match(systemPrompt, /leading newspaper of Aland/);
+  const story = (number, headline) => ({ event: number, headline, text: `${headline} is told here, at some length.` });
+  const written = readNewspaper({ paper: { name: "La Verdad", motto: "Cada día" }, lead: { ...story(1, "The Harbour Burns"), standfirst: "Nobody knows why." }, story2: story(1, "Told again"), story3: story(3, "Bread Is Dearer"), brief1: { event: 99, text: "Of nothing." }, brief2: { event: 5, text: "Rain in the north." }, quote: { words: "We saw it from the hill.", who: "a fisherman" }, opinion: { title: "Too late", text: "The government slept." } }, news);
+  const first = withEdition(null, editionFrom(written, news, about), written);
+  const [edition] = first.editions;
+  assert.deepEqual([first.name, edition.lead.headline, edition.lead.countries, edition.stories.map(({ headline }) => headline), edition.briefs[0].text, edition.briefs.length], ["La Verdad", "The Harbour Burns", ["Aland"], ["Bread Is Dearer", "Title b"], "Rain in the north.", 4]);
+  const later = { ...world, countryStats: { Aland: { stability: 44, economy: { gdpGrowth: 2, inflation: 33 } } } };
+  const next = editionFrom(null, [event("z", "2026-11-01")], { ...about, world: later, paper: first, date: "2026-11-05" });
+  assert.deepEqual([next.number, next.from, next.figures.find(({ what }) => what === "inflation")], [2, "2026-08-31", { what: "inflation", now: 33, was: 30 }]);
+  assert.equal("paper" in buildNewspaperRequest(news, { player, name: "La Verdad" }).tool.schema.properties, false, "its name is asked once");
+});
+
+test("the last editions are kept with the game, and an unfit one is not", () => {
+  let paper = paperOf();
+  for (let index = 0; index < 20; index += 1) paper = withEdition(paper, editionFrom(null, [event(`n${index}`, "2026-09-01")], { ...about, paper }));
+  assert.deepEqual([paper.editions.length, paper.editions.at(-1).number], [EDITIONS_KEPT, 21]);
+  assert.deepEqual(normalizeWorldState({ newspaper: paper }).newspaper, paper);
+  assert.equal(normalizeNewspaper({ editions: [{ date: "2026-01-01" }] }), null);
+  assert.equal(normalizeNewspaper(null), null);
+});

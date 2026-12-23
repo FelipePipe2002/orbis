@@ -54,6 +54,24 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/newspaper.js, GameUI/newspaper.jsx, runtime/almanac.js.
+    id: "2026-12-the-news",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Read all about it",
+        items: [
+          "Your country has a newspaper. Open it with the News button at the bottom right: a front page with the story everybody talks about, news in brief, your country in figures and the paper's opinion of you.",
+          "Print an edition whenever something has happened since the last. With a model on your own computer one also comes out of itself about once a season, and when your government changes or your country goes to war.",
+          "Leaf back through the last twelve editions.",
+          "Rankings no longer wait for you to open every country: each has its people, economy, stability and reputation from the start, or looked up many at a time when you open the ranking. Estimates are marked with ~.",
+        ],
+      },
+    ],
+  },
+  {
     // runtime/homePolitics.js, AI/localHome.js, GameUI/homeFront.jsx.
     id: "2026-12-consequences-at-home",
     kind: "minor",

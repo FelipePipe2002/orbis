@@ -514,6 +514,10 @@ import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
+import { ALMANAC_BATCH, ALMANAC_TASK, buildAlmanacRequest, readAlmanac } from "./almanacRequest.js";
+import { almanacFigure, missingFrom, withAlmanac } from "../../runtime/almanac.js";
+import { NEWSPAPER_TASK, buildNewspaperRequest, readNewspaper } from "./newspaperRequest.js";
+import { editionDue, editionFrom, figuresFor, newsSince, withEdition } from "../../runtime/newspaper.js";
 import { LOCAL_HOME_TASK, buildLocalHomeRequest, readLocalHome } from "./localHome.js";
 import { normalizeHome, partiesOf, planHome, withHomeTurn } from "../../runtime/homePolitics.js";
 import { LOCAL_AGENT_REPORTS_TASK, buildLocalAgentReportsRequest, readLocalAgentReports } from "./localAgentReports.js";
@@ -526,7 +530,7 @@ import { LOCAL_CHAPTERS_TASK, buildLocalChaptersRequest, chaptersWanted, planCha
 import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, chapterUpdates, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
-import { getLibraryState, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
+import { getLibraryState, loadScenarioDetails, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
 import { getActivePlayerFocus, getActiveWorldDirection, idleDiplomacyChancePerMinute, isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { describeIntervention, journalTurn, truncateTurn } from "./intervene.js";
 import { applyChatActionBatch, describeChatActionFeedback } from "./chatActions.js";
@@ -11170,6 +11174,8 @@ const applySimulationResult = async ({
   nextWorld = await citiesFollowCountries({ world: nextWorld, baseWorld, game: nextGame, campaignId, loadRegions: createRenderedRegionsReader() });
   // And a country the player has come into conflict with is asked for its sheet, so that the war has its people and its economy to go by.
   requestConflictSheets(nextWorld, nextGame);
+  // And the country's newspaper comes out, if it is time for one.
+  printDueNewspaper();
 
   const lifecycleEventIds = [];
   // Native institution lifecycle clock: withdrawal notice periods and other
@@ -15156,6 +15162,124 @@ export const ensureMilitaryFigures = (targets, { reason = "" } = {}) => {
     if (kept.length > 0) logDebugEvent("turn", `Military figures for ${kept.length} countr${kept.length === 1 ? "y were" : "ies were"} rated against the others.`, { countries: kept });
     return kept;
   });
+};
+
+// An edition of the country's newspaper (runtime/newspaper.js), of what happened
+// since the last. The player's own asking costs one request; so does one that is
+// due of itself, which only a model on their own computer is asked for
+// (printDueNewspaper). Where the AI does not answer, the page is set from the
+// events' own words. Returns the edition, or null where nothing is new.
+// `hidden`: ids of the events the player has not been shown yet.
+export const printNewspaper = async ({ hidden = [], special = false, asked = true } = {}) => {
+  const campaign = activeCampaignId();
+  if (asked && isSimulationBusy()) throw new Error("Time is moving. The paper is printed when it stands still.");
+  await waitForSimulationIdle();
+  const bundle = await readGameStateBundle({ force: true });
+  const { game } = bundle;
+  const world = normalizeWorldState(bundle.world);
+  const player = normalizeString(game?.country);
+  const paper = world.newspaper;
+  const news = newsSince(normalizeEvents(bundle.events), paper, { player, hidden: new Set(hidden) });
+  if (!player || !news.length || activeCampaignId() !== campaign) return null;
+  const date = normalizeString(game?.gameDate);
+  const sheet = world.countryStats?.[player];
+  let written = null;
+  try {
+    const moved = figuresFor(world, player, paper?.editions?.at(-1));
+    const home = normalizeHome(world.home);
+    const answer = await askLocalModel(NEWSPAPER_TASK, buildNewspaperRequest(news, {
+      player, date, name: paper?.name, motto: paper?.motto, special, language: normalizeString(world.language || game?.language), rules: world.simulationRules,
+      figures: isCompleteCountryStatSheet(sheet) ? moved.map(({ what, now, was }) => `${what} ${now}${was === undefined || was === now ? "" : ` (was ${was})`}`).join(", ") : "",
+      home: home?.forces.map((force) => `${force.name}: ${force.wants}`).filter((line) => !line.endsWith(": ")).join("\n") ?? "",
+      before: normalizeArray(paper?.editions).map((edition) => edition.lead.headline),
+    }));
+    written = readNewspaper(answer, news);
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    logDebugEvent("turn", "The newspaper could not be written; its page is set from the events.", error, { problem: true });
+  }
+  if (activeCampaignId() !== campaign) return null;
+  let edition = null;
+  await mutateWorldState((latest) => {
+    const own = normalizeWorldState(latest).newspaper;
+    edition = editionFrom(written, news, { world: latest, paper: own, player, date, startDate: normalizeString(game?.startDate), round: Number(game?.round) || 0, special, asked });
+    return edition ? { ...latest, newspaper: withEdition(own, edition, { name: written?.name, motto: written?.motto }) } : null;
+  });
+  return edition;
+};
+
+// The edition that comes out of itself, after a turn: about once a season, and when
+// something extraordinary befell the country.
+const printDueNewspaper = () => {
+  if (!isAnsweredLocally()) return;
+  void firstReading("newspaper", "the country's paper", "", async () => {
+    await waitForSimulationIdle();
+    const bundle = await readGameStateBundle({ force: true });
+    const due = editionDue(normalizeEvents(bundle.events), normalizeWorldState(bundle.world).newspaper, { player: normalizeString(bundle.game?.country), date: normalizeString(bundle.game?.gameDate), startDate: normalizeString(bundle.game?.startDate) });
+    return due ? printNewspaper({ special: due === "special", asked: false }) : null;
+  });
+};
+
+// The figures the rankings go by, of the countries that have none
+// (runtime/almanac.js): first those the game's scenario brings, which a game made
+// before it had any lacks, and what is left asked of the AI, twenty-five
+// countries to a request, each batch written as it comes so that the list fills
+// while it is looked at. Background work, one run at a time, each country asked
+// of once a sitting. `onProgress(left)`: how many are still to come.
+const almanacTried = new Set();
+let almanacBrought = Promise.resolve();
+let almanacAuthored = { scenarioId: "", figures: null };
+export const ensureAlmanac = (countries, { reason = "", onProgress = () => {} } = {}) => {
+  const names = [...new Set(normalizeArray(countries).map(normalizeString).filter(Boolean))];
+  if (!names.length) return Promise.resolve(null);
+  const campaign = activeCampaignId();
+  const write = async (added, date) => {
+    await beginStatsWrite(campaign);
+    try {
+      await mutateWorldState((latest) => ({ ...latest, almanac: withAlmanac(latest.almanac, added, date) }), { emitEvents: true });
+    } finally {
+      endSimulation();
+    }
+  };
+  const read = async () => {
+    const bundle = await readGameStateBundle({ force: true });
+    const world = normalizeWorldState(bundle.world);
+    return { world, date: normalizeString(bundle.game?.gameDate || bundle.game?.startDate), started: normalizeString(bundle.game?.startDate), missing: missingFrom(world.almanac, names).filter((name) => !almanacTried.has(`${campaign}|${name.toLowerCase()}`)) };
+  };
+  // What the scenario knows is only copied: it needs no AI, so it is not kept
+  // behind one (nor behind the day's cap on background requests).
+  const bring = async () => {
+    const { missing, started } = await read();
+    if (!missing.length) return;
+    const scenarioId = normalizeString(getLibraryState().activeGame?.scenarioId);
+    if (scenarioId && almanacAuthored.scenarioId !== scenarioId) {
+      almanacAuthored = { scenarioId, figures: (await loadScenarioDetails(scenarioId))?.data?.world?.almanac ?? null };
+    }
+    const authored = scenarioId ? almanacAuthored.figures : null;
+    const brought = Object.fromEntries(missing.filter((name) => authored?.[name]).map((name) => [name, authored[name]]));
+    if (Object.keys(brought).length && activeCampaignId() === campaign) await write(brought, started);
+  };
+  const ask = () => firstReading("almanac", "every country", reason, async () => {
+    let { missing, ...state } = await read();
+    if (!missing.length) return null;
+    while (missing.length && backgroundAiAllowance().allowed && activeCampaignId() === campaign) {
+      onProgress(missing.length);
+      await waitForSimulationIdle();
+      const batch = missing.slice(0, ALMANAC_BATCH);
+      batch.forEach((name) => almanacTried.add(`${campaign}|${name.toLowerCase()}`));
+      const known = Object.keys(state.world.countryStats ?? {}).map((name) => ({ name, population: Number(state.world.countryStats[name]?.population?.total), gdp: Number(state.world.countryStats[name]?.economy?.gdp) || almanacFigure(state.world, name, "gdp", state.date) }))
+        .filter((entry) => entry.population > 0 && entry.gdp > 0);
+      const answer = await askLocalModel(ALMANAC_TASK, buildAlmanacRequest(batch, { date: state.date, era: eraOf(state.date, warSettingsOf(state.world).era), rules: normalizeString(state.world.simulationRules), known }));
+      if (activeCampaignId() !== campaign) break;
+      const added = readAlmanac(answer, batch);
+      if (Object.keys(added).length) await write(added, state.date);
+      ({ missing, ...state } = await read());
+    }
+    onProgress(0);
+    return true;
+  });
+  almanacBrought = almanacBrought.then(bring).catch((error) => logDebugEvent("ai", `The scenario's figures could not be read: ${error?.message || error}`));
+  return almanacBrought.then(ask);
 };
 
 // `rateIntelligence`: a polity whose service is not rated either gets its rating

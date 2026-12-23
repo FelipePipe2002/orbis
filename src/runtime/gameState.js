@@ -39,7 +39,9 @@ import { normalizeInteractiveOffer } from "./interactiveOffer.js";
 import { normalizeDecision, normalizeDecisions } from "./decisions.js";
 import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
+import { normalizeAlmanac } from "./almanac.js";
 import { normalizeHome } from "./homePolitics.js";
+import { normalizeNewspaper } from "./newspaper.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
 import { eventsFromLegacyChat, normalizeChatEvents, projectChatThread, withUnloggedMessages } from "./chatThreads.js";
 import { latestTurnEventIds, unseenEvents, withoutUnseenChats, withoutUnseenEvents, withoutUnseenReports } from "./unseenEvents.js";
@@ -108,6 +110,10 @@ export const WORLD_DEFAULTS = {
   courts: {},
   // The forces at home the player's government lives with, and its next election (homePolitics.js).
   home: null,
+  // A few figures of every country, for the rankings (almanac.js).
+  almanac: {},
+  // The player's country's newspaper and its last editions (newspaper.js).
+  newspaper: null,
   consolidatedHistory: [],
   // The living history document the AI is shown in place of the folded events
   // (AI/historyConsolidation.js); null until the first consolidation pass.
@@ -4546,6 +4552,8 @@ export const normalizeWorldState = (world) => {
     decisions: normalizeDecisions(nextWorld.decisions),
     courts: normalizeCourts(nextWorld.courts),
     home: normalizeHome(nextWorld.home),
+    almanac: normalizeAlmanac(nextWorld.almanac),
+    newspaper: normalizeNewspaper(nextWorld.newspaper),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))
       : 0,

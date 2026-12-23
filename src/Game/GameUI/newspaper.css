@@ -1,0 +1,155 @@
+/*! Open Historia — the country's newspaper: paper and ink © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+.oh-news-button {
+  align-items: center;
+  appearance: none;
+  backdrop-filter: var(--oh-hud-blur);
+  background: var(--oh-ui-glass-pill, rgba(35, 35, 39, 0.53));
+  border: 1px solid var(--oh-hud-border);
+  box-shadow: var(--oh-hud-shadow-soft);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  position: fixed;
+  z-index: 9997;
+}
+.oh-news-dot {
+  background: #f2c94c;
+  border: 2px solid #1c1c20;
+  border-radius: 999px;
+  height: 0.85rem;
+  position: absolute;
+  right: -0.25rem;
+  top: -0.25rem;
+  width: 0.85rem;
+}
+
+.oh-paper-room {
+  background: rgba(9, 9, 11, 0.82);
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  z-index: 10050;
+}
+.oh-paper-tools {
+  align-items: center;
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  font-family: sans-serif;
+  font-size: 0.8rem;
+  gap: 0.45rem;
+  margin: 0 auto 0.75rem;
+  max-width: 62rem;
+}
+.oh-paper-tools button {
+  background: #2a2a2f;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+  padding: 0 0.8rem;
+}
+.oh-paper-tools button:disabled { cursor: default; opacity: 0.42; }
+.oh-paper-tools button:not(:disabled):hover { background: #3a3a41; }
+.oh-paper-tools button:focus-visible { outline: 2px solid #f2c94c; outline-offset: 2px; }
+.oh-paper-tools .oh-paper-print:not(:disabled) { background: #efe5cd; border-color: #efe5cd; color: #1d1a16; }
+.oh-paper-tools span { color: rgba(255, 255, 255, 0.72); flex: 1; min-width: 9rem; }
+
+/* On a phone the message takes a line of its own, so the ✕ stays on the first. */
+@media (max-width: 40rem) {
+  .oh-paper-tools span { flex: 1 0 100%; order: 1; }
+  .oh-paper-tools span:empty { flex: 0 0 0; min-width: 0; }
+  .oh-paper-tools button:last-child { margin-left: auto; }
+}
+
+.oh-paper {
+  background: #f0e7d3;
+  border: 1px solid #cdbf9f;
+  box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.55);
+  color: #1d1a16;
+  font-family: "EB Garamond", Georgia, "Times New Roman", serif;
+  font-size: 1.06rem;
+  hyphens: auto;
+  line-height: 1.42;
+  margin: 0 auto;
+  max-width: 62rem;
+  padding: 1.4rem 1.8rem 1.8rem;
+}
+.oh-paper h1, .oh-paper h2, .oh-paper h3, .oh-paper p, .oh-paper dl, .oh-paper dd, .oh-paper blockquote, .oh-paper figure { margin: 0; }
+.oh-paper-line {
+  border-bottom: 1px solid #1d1a16;
+  display: flex;
+  font-size: 0.86rem;
+  gap: 1rem;
+  justify-content: space-between;
+  padding-bottom: 0.3rem;
+}
+.oh-paper-head { text-align: center; }
+.oh-paper-head h1 {
+  font-family: "Cinzel", "EB Garamond", Georgia, serif;
+  font-size: clamp(1.9rem, 7.2vw, 4.3rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  padding: 0.55rem 0 0.2rem;
+}
+.oh-paper-head > p { font-style: italic; padding-bottom: 0.45rem; }
+.oh-paper-head { border-bottom: 4px double #1d1a16; }
+.oh-paper-special {
+  background: #1d1a16;
+  color: #f0e7d3;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  margin-top: 0.7rem;
+  padding: 0.25rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+.oh-paper-lead { border-bottom: 1px solid #1d1a16; padding: 0.9rem 0 0.8rem; text-align: center; }
+.oh-paper-lead h2 { font-size: clamp(1.7rem, 5vw, 3.1rem); font-weight: 700; line-height: 1.06; text-wrap: balance; }
+.oh-paper-standfirst { font-size: 1.18rem; font-style: italic; line-height: 1.32; margin: 0.5rem auto 0 !important; max-width: 44rem; text-wrap: balance; }
+.oh-paper-grid { display: grid; gap: 1.4rem; grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr); padding-top: 1rem; }
+.oh-paper-columns { column-gap: 1.4rem; column-rule: 1px solid #b7a988; columns: 2; text-align: justify; }
+.oh-paper-first::first-letter { float: left; font-family: "Cinzel", Georgia, serif; font-size: 3.5rem; font-weight: 700; line-height: 0.82; padding: 0.28rem 0.45rem 0 0; }
+.oh-paper-plate { break-inside: avoid; margin-bottom: 0.7rem !important; }
+.oh-paper-plate img { border: 1px solid #1d1a16; display: block; filter: grayscale(1) sepia(0.28) contrast(1.05); max-height: 11rem; object-fit: cover; width: 100%; }
+.oh-paper-plate img + img { margin-top: 0.4rem; }
+.oh-paper-plate figcaption { font-size: 0.86rem; font-style: italic; padding-top: 0.2rem; text-align: center; }
+.oh-paper-stories { border-top: 1px solid #1d1a16; display: grid; gap: 1.4rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; padding-top: 0.8rem; }
+.oh-paper-stories section + section { border-left: 1px solid #b7a988; margin-left: -0.7rem; padding-left: 0.7rem; }
+.oh-paper h3 { font-size: 1.36rem; font-weight: 700; line-height: 1.14; }
+.oh-paper-stories p, .oh-paper-opinion p { margin-top: 0.35rem; text-align: justify; }
+.oh-paper-side { border-left: 1px solid #1d1a16; display: flex; flex-direction: column; gap: 1rem; padding-left: 1.2rem; }
+.oh-paper-box h3 { border-bottom: 1px solid #1d1a16; font-family: "Cinzel", Georgia, serif; font-size: 0.98rem; letter-spacing: 0.06em; padding-bottom: 0.2rem; }
+.oh-paper-box p { border-bottom: 1px dotted #9c8e6d; line-height: 1.34; padding: 0.45rem 0; }
+.oh-paper-box p:last-child { border-bottom: 0; }
+.oh-paper-box dl > div { border-bottom: 1px dotted #9c8e6d; display: flex; gap: 0.6rem; justify-content: space-between; padding: 0.26rem 0; }
+.oh-paper-box dd { font-variant-numeric: lining-nums tabular-nums; font-weight: 700; white-space: nowrap; }
+.oh-paper-box small { font-size: 0.8rem; font-weight: 500; }
+.oh-paper blockquote { border-bottom: 3px solid #1d1a16; border-top: 3px solid #1d1a16; font-size: 1.24rem; font-style: italic; line-height: 1.26; padding: 0.7rem 0; text-align: center; }
+.oh-paper cite { display: block; font-size: 0.92rem; font-style: normal; margin-top: 0.4rem; }
+.oh-paper-opinion { border: 1px solid #1d1a16; margin-top: 1.2rem; padding: 0.9rem 1.1rem 1rem; }
+.oh-paper-opinion > span { font-family: "Cinzel", Georgia, serif; font-size: 0.84rem; font-weight: 700; letter-spacing: 0.12em; }
+.oh-paper-empty { padding: 3rem 1.8rem; text-align: center; }
+.oh-paper-empty h2 { font-size: 2rem; }
+.oh-paper-empty p { margin: 0.6rem auto 0; max-width: 34rem; }
+
+@media (max-width: 767px) {
+  .oh-paper { font-size: 1.04rem; padding: 0.9rem 1rem 1.2rem; }
+  .oh-paper-grid, .oh-paper-stories { grid-template-columns: minmax(0, 1fr); }
+  .oh-paper-columns { columns: 1; text-align: left; }
+  .oh-paper-stories p, .oh-paper-opinion p { text-align: left; }
+  .oh-paper-stories section + section { border-left: 0; border-top: 1px solid #b7a988; margin-left: 0; padding: 0.9rem 0 0; }
+  .oh-paper-side { border-left: 0; border-top: 1px solid #1d1a16; padding: 1rem 0 0; }
+  .oh-paper-line { font-size: 0.8rem; gap: 0.5rem; }
+}

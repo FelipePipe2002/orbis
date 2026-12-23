@@ -96,6 +96,8 @@ export const applyGameMasterPreview = async (...args) => (await gameplay()).appl
 // --- Stats and intelligence -------------------------------------------------
 export const ensureIntelligenceRated = async (...args) => (await gameplay()).ensureIntelligenceRated(...args);
 // The figures of the countries the game needs and has none for, rated against the others (militaryRating.js).
+export const printNewspaper = async (...args) => (await gameplay()).printNewspaper(...args);
+export const ensureAlmanac = async (...args) => (await gameplay()).ensureAlmanac(...args);
 export const ensureMilitaryFigures = async (...args) => (await gameplay()).ensureMilitaryFigures(...args);
 export const readOpenedIntercepts = async (...args) => (await gameplay()).readOpenedIntercepts(...args);
 export const generateCountryStatSheet = async (...args) => (await gameplay()).generateCountryStatSheet(...args);

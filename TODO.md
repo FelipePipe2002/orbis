@@ -4,7 +4,8 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **A front page each turn.** Open a new turn with a newspaper: one headline, two smaller stories, a figure that moved ("Inflation falls to 25%") and a quote from Rostra. Everything it needs is already in the save.
+- **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
+- **Events that move the almanac.** A country without a sheet of its own keeps the stability and reputation it began with (`runtime/almanac.js`); a war or a crisis should tell.
 - **A campaign before an election.** Promises made in the last months, held against the government that wins by them.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.
 - **Parties of more countries in the 2026 scenario.** Argentina, the United States, the United Kingdom, Germany and Spain have theirs.
@@ -48,6 +49,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- A newspaper on request and once a season (`newspaper.js`), and rankings that hold every country (`almanac.js`).
 - Consequences at home: forces with patience and demands, partners who leave, governments that fall, elections counted by the voters (`homePolitics.js`).
 - The world's long stories take a step in every skip (`localChapters.js`), and a scenario of 2026 with 28 institutions, 31 treaties, 165 relations, 2 wars and 26 crises.
 - Faster turns, governments with aims, memories and secrets, neighbours who take a stand on the player's wars, the cost of occupation.

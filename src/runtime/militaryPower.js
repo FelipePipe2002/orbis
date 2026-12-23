@@ -56,6 +56,7 @@
 //
 // Pure, and loads in plain Node.
 
+import { almanacFigure } from "./almanac.js";
 import { RESOURCES_FULL, RESOURCES_SHORTAGE_MOST, economyRate, refillAMonth, resourceShortage, resourcesOf } from "./warResources.js";
 import { normalizeBlockades } from "./naval/blockade.js";
 import { countryWeight, middleWeight } from "./countryWeight.js";
@@ -99,11 +100,13 @@ const recordIn = (map, name) => {
 };
 
 // A country's people as the game knows them: its sheet's, else what the
-// scenario's author gave it (or the group of that name). 0 where nobody says.
+// scenario's author gave it (or the group of that name), else its almanac's
+// (almanac.js). 0 where nobody says.
 export const peopleFor = (world, name) => {
   const total = Number(recordIn(world?.countryStats, name)?.population?.total);
   if (Number.isFinite(total) && total > 0) return total;
-  return populationFigureOf(recordIn(world?.polityOverrides, name)) || populationFigureOf(recordIn(world?.groups, name));
+  return populationFigureOf(recordIn(world?.polityOverrides, name)) || populationFigureOf(recordIn(world?.groups, name))
+    || almanacFigure(world, name, "population") || 0;
 };
 
 // How weary of war a country is now, 0 to 100, and whose figure that is:
