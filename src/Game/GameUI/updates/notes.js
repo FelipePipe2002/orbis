@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // The third part of playing a person: AI/localCabinet.js, runtime/person.js (prices, TOUCHES, ballot), GameUI/life.jsx Country.
+    id: "2026-12-the-world-outside",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "The world outside your door",
+        items: [
+          "Living as a person, your country now governs itself. Its government gives orders of its own, and the parties, the streets and the army take them as they would take yours.",
+          "News that reaches you leaves its mark: a strike costs you days of pay, a tax makes living dearer, and in a war the army may call you up.",
+          "Prices rise in your own money too: bills follow them every month, your pay only once a quarter.",
+          "When an election is near you can vote. The diary tells who won, and whether it was your party.",
+          "Your country stands in the Life panel, with who governs it, its prices and what it talks about. You can read Rostra, where people say what they think of it.",
+          "Your diary is there to read as soon as your own days are written, while the rest of the world still has its turn.",
+        ],
+      },
+    ],
+  },
+  {
     // The second part of playing a person: AI/personTalk.js, runtime/person.js withTalk, GameUI/life.jsx Talk.
     id: "2026-12-talk-to-them",
     kind: "minor",

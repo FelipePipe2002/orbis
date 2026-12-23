@@ -63,3 +63,14 @@ test("the day of the next election is asked once, and a country may hold none", 
   assert.equal(recorded.turn.election.date, "2027-10-24", "a day on record is not the model's to say");
   assert.deepEqual(read(null), { events: [], turn: { acts: [], said: {}, election: null, vote: null }, ultimatum: null });
 });
+
+test("a headline that gives the victory to a loser is not told, nor its story", () => {
+  const kept = { ...lost, kept: true, winner: "Party a", winnerId: "a", partners: [], shares: [share("c", 37), share("a", 30, { governed: true, rules: true }), share("d", 9, { governed: true })] };
+  const { userMessage } = buildLocalHomeRequest({ forces, acts: [], vote: kept }, { player: "Aland" });
+  assert.match(userMessage, /The government has WON/);
+  assert.match(userMessage, /have 39% against 37% for Party c\. Party c has LOST/);
+  const told = (title) => read({ election: { night: "Party c conquers the capital in the largest turnout of a generation.", why: "Prices.", next: "It begins.", years: 4, title } }, { vote: kept }).events[0];
+  assert.equal(told("Party c Wins the Presidency, Ending the Rule of Party a").title, "Party a wins the election in Aland");
+  assert.doesNotMatch(told("Party c Wins the Presidency, Ending the Rule of Party a").description, /conquers the capital/);
+  assert.match(told("Party a Holds On Against Party c").description, /conquers the capital/);
+});

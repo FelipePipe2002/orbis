@@ -33,7 +33,7 @@ export const DOCK_LAUNCHERS = ["chat", "actions", "social"];
 // Somebody's life (runtime/person.js) has one of its own in place of Chat and
 // Actions, which are a government's.
 export const dockLaunchers = ({ social = true, life = false } = {}) =>
-    (life ? ["life"] : social ? DOCK_LAUNCHERS : DOCK_LAUNCHERS.filter((launcher) => launcher !== "social"));
+    (life ? (social ? ["life", "social"] : ["life"]) : social ? DOCK_LAUNCHERS : DOCK_LAUNCHERS.filter((launcher) => launcher !== "social"));
 
 // Sums of tenths are not exact in floating point (0.65 + 3 × 4.05 is
 // 12.799999999999999); the styles get them rounded to the thousandth.

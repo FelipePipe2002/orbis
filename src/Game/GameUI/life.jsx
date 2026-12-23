@@ -4,9 +4,12 @@
 // who they are, what they have and whom they know. The world's own events stay
 // in the Events panel; this is the rest of the day.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { almanacFigure } from "../../runtime/almanac.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { PLANS_MOST, healthWord, moneyText, moodWord, normalizePerson } from "../../runtime/person.js";
+import { partiesOf } from "../../runtime/homePolitics.js";
+import { governs } from "../../runtime/leaders.js";
+import { CALLED_UP, PLANS_MOST, ballotOf, healthWord, moneyText, moodWord, normalizePerson } from "../../runtime/person.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { bringPersonToLife, suggestLines, talkWith } from "../AI/gameplayLazy.js";
@@ -15,6 +18,15 @@ import "./life.css";
 
 const selectPerson = (world) => world?.person ?? null;
 const selectDate = (game) => game?.gameDate ?? "";
+const selectCountry = (game) => game?.country ?? "";
+const selectWorld = (world) => world;
+const selectEvents = (events) => (Array.isArray(events) ? events : events?.events ?? []);
+// What a piece of news did, as the diary marks it (runtime/person.js TOUCHES).
+const TOUCH_TOLD = Object.freeze({
+    "it costs them something once": "Cost you", "somebody pays them something for it, once": "Brought you", "work stops for some days, unpaid": "Days without pay", "living gets dearer for them": "Living is dearer now",
+    "living gets cheaper for them": "Living is cheaper now", "their pay is cut": "Your pay was cut", "their pay goes up": "Your pay went up", [CALLED_UP]: "You are called up",
+});
+const DAYS_LIVED = "oh:days-lived";
 const PASS = Object.freeze([{ days: 1, label: "One day" }, { days: 3, label: "Three days" }, { days: 7, label: "A week" }]);
 const WENT_TOLD = Object.freeze({ done: "Done", going: "Under way", refused: "Turned down", impossible: "Not possible" });
 const HEALTH_TOLD = Object.freeze({ "gravely ill": "Gravely ill", ill: "Ill", "not quite well": "Not quite well", well: "Well" });
@@ -41,20 +53,34 @@ const Known = ({ one, waiting, onTalk, onPlan }) => (
     </li>
 );
 
+// An election, and their pay following prices: the game's own words, not the AI's.
+const Told = ({ entry, unit }) => (entry.kind === "vote" ? (
+    <>
+    <h3><span data-no-translate>{entry.title}</span>{" "}<span>wins the election</span></h3>
+    <p>{entry.what ? <><span>You voted for</span>{" "}<span data-no-translate>{entry.what}.</span></> : <span>You did not vote.</span>}{" "}<span>{entry.went ? "The government stays." : "A new government takes office."}</span></p>
+    </>
+) : (
+    <>
+    <h3>Your pay follows prices</h3>
+    <div className="oh-life-marks"><span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span><span>a month</span></div>
+    </>
+));
+
 const Entry = ({ entry, unit, fresh }) => (
     <article className={`oh-life-entry${fresh ? " is-new" : ""}`} data-life-entry={entry.kind}>
     <div className="oh-life-day" data-no-translate><span>{formatGameDateReadable(entry.date, "MMM") || ""}</span><strong>{formatGameDateReadable(entry.date, "D") || ""}</strong></div>
-    <div>
+    {entry.kind === "vote" || entry.kind === "raise" ? <div><Told entry={entry} unit={unit} /></div> : <div>
     <h3 data-no-translate>{entry.title}</h3>
-    {(entry.went || entry.money || entry.feels) && (
+    {(entry.went || entry.money || entry.feels || entry.what) && (
         <div className="oh-life-marks">
         {entry.went && <span data-went={entry.went}>{WENT_TOLD[entry.went]}</span>}
+        {entry.what && TOUCH_TOLD[entry.what] && <span data-touch={entry.what}>{TOUCH_TOLD[entry.what]}</span>}
         {entry.money ? <span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span> : null}
         {entry.feels ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}
         </div>
     )}
     {entry.text && <p data-no-translate>{entry.text}</p>}
-    </div>
+    </div>}
     </article>
 );
 
@@ -137,6 +163,41 @@ const Talk = ({ person, one, disabled, onBack, onBusy }) => {
     );
 };
 
+// The country they live in: who governs it, how things stand, and what it is talking about.
+const Country = ({ world, country, date, onOpenNews }) => {
+    const events = useRuntimeState("events", selectEvents) ?? [];
+    const named = country.toLowerCase();
+    const news = events.filter((event) => event?.playerRelated === true || `${event?.title}`.toLowerCase().includes(named)).slice(-3).reverse();
+    const leader = governs(world, country)?.name;
+    // (Its own figures once they are worked out, else those the scenario began with.)
+    const figure = (name) => { const value = world?.countryStats?.[country]?.economy?.[name] ?? almanacFigure(world, country, name, date); return Number.isFinite(value) ? Math.round(value * 10) / 10 : null; };
+    const [prices, jobless] = [figure("inflation"), figure("unemployment")];
+    const election = world?.home?.election?.date;
+    return (
+        <section data-life-country={country}>
+        <h3 data-no-translate>{country}</h3>
+        {leader && <div className="oh-life-row"><span>Governed by</span><b data-no-translate>{leader}</b></div>}
+        {prices !== null && <div className="oh-life-row"><span>Prices, a year</span><b data-no-translate>{prices > 0 ? "+" : ""}{prices}%</b></div>}
+        {jobless !== null && <div className="oh-life-row"><span>Without work</span><b data-no-translate>{jobless}%</b></div>}
+        {election && election > date && <div className="oh-life-row"><span>Next election</span><b data-no-translate>{formatGameDateReadable(election, "D MMMM YYYY") || election}</b></div>}
+        {news.length > 0 && <ul className="oh-life-headlines">{news.map((event) => <li key={event.id} data-no-translate>{event.title}</li>)}</ul>}
+        <button type="button" className="oh-life-link" onClick={onOpenNews}>All the news</button>
+        </section>
+    );
+};
+
+// Their vote in an election that is near. One among millions: it is told, and does not decide.
+const Ballot = ({ parties, day, vote, disabled, onChange }) => (
+    <fieldset className="oh-life-ballot" disabled={disabled} data-life-ballot={day}>
+    <legend><span>Election on</span>{" "}<span data-no-translate>{formatGameDateReadable(day, "D MMMM") || day}</span></legend>
+    <label htmlFor="oh-life-vote">Whom do you vote for?</label>
+    <select id="oh-life-vote" value={vote?.date === day ? vote.party : ""} onChange={(event) => onChange({ date: day, party: event.target.value })}>
+    <option value="">Nobody: I stay at home</option>
+    {parties.map((party) => <option key={party.id} value={party.name} data-no-translate>{party.leader ? `${party.name} (${party.leader})` : party.name}</option>)}
+    </select>
+    </fieldset>
+);
+
 // Who this is, before the first day has passed: filled in by the AI from what the player wrote.
 const Beginning = ({ person }) => {
     const [about, setAbout] = useState(person.about);
@@ -175,12 +236,25 @@ const Beginning = ({ person }) => {
     );
 };
 
-const LifePanel = ({ isOpen, onClose }) => {
+const LifePanel = ({ isOpen, onClose, onOpenNews }) => {
     const saved = useRuntimeState("world", selectPerson);
     // (A life begun before a part of the record existed has it from here on.)
-    const person = useMemo(() => normalizePerson(saved), [saved]);
+    const world = useRuntimeState("world", selectWorld);
+    const country = useRuntimeState("game", selectCountry) ?? "";
     const date = useRuntimeState("game", selectDate);
     const turnRunning = useTurnRunning(isOpen);
+    // Their days are told before the world has had its turn: read them while it does.
+    const [ahead, setAhead] = useState(null);
+    useEffect(() => {
+        const lived = (event) => setAhead(event?.detail?.person ?? null);
+        window.addEventListener(DAYS_LIVED, lived);
+        return () => window.removeEventListener(DAYS_LIVED, lived);
+    }, []);
+    useEffect(() => { if (!turnRunning) setAhead(null); }, [turnRunning]);
+    useEffect(() => { setAhead(null); }, [saved]);
+    const person = useMemo(() => normalizePerson(turnRunning && ahead ? ahead : saved), [saved, ahead, turnRunning]);
+    const ballot = ballotOf(world, country, date);
+    const parties = useMemo(() => (ballot ? partiesOf(world, country) : []), [ballot, world, country]);
     const isMobile = useIsMobile();
     const [draft, setDraft] = useState("");
     const [error, setError] = useState("");
@@ -250,6 +324,7 @@ const LifePanel = ({ isOpen, onClose }) => {
                 <button type="button" className="oh-life-button" onClick={() => talkTo(ask.who)}>Answer</button>
                 </div>
             ))}
+            {ballot && parties.length > 1 && <Ballot parties={parties} day={ballot} vote={person.vote} disabled={turnRunning} onChange={(vote) => save((now) => ({ ...now, vote }))} />}
             {person.agreed.length > 0 && <div className="oh-life-agreements"><h3>Agreed</h3>{person.agreed.map((one) => <Agreed key={one.id} one={one} disabled={turnRunning} onChange={(next) => changeAgreed(one, next)} />)}</div>}
             <label htmlFor="oh-life-plan">What do you set out to do?</label>
             {person.plans.length > 0 && (
@@ -296,6 +371,7 @@ const LifePanel = ({ isOpen, onClose }) => {
                 </ul>
             )}
             </section>
+            {country && <Country world={world} country={country} date={date} onOpenNews={onOpenNews} />}
             <section>
             <h3>People you know</h3>
             <ul className="oh-life-people">{person.people.map((one) => <Known key={one.name} one={one} waiting={person.asks.some((ask) => ask.who === one.name)} onTalk={talkTo} onPlan={planWith} />)}</ul>
@@ -314,11 +390,11 @@ const LifeIcon = () => (
 );
 
 // The dock's launcher, with the panel it opens (as actions.jsx).
-export const LifeButton = ({ isOpen, onToggle }) => {
+export const LifeButton = ({ isOpen, onToggle, onOpenNews }) => {
     const asks = useRuntimeState("world", (world) => world?.person?.asks?.length ?? 0) ?? 0;
     return (
         <>
-        <LifePanel isOpen={isOpen} onClose={onToggle} />
+        <LifePanel isOpen={isOpen} onClose={onToggle} onOpenNews={onOpenNews} />
         <button type="button" title="Your life" aria-label="Your life" aria-expanded={isOpen} className={`oh-life-launch${isOpen ? " is-open" : ""}`} onClick={onToggle}>
         <LifeIcon />
         {asks > 0 && !isOpen && <span data-no-translate aria-hidden="true">{asks}</span>}

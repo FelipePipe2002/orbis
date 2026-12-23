@@ -12,7 +12,7 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
-import { FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, WENT, canPay, describePerson, planFor, sumNamed } from "../../runtime/person.js";
+import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, TOUCHES, WENT, canPay, describePerson, planFor, sumNamed } from "../../runtime/person.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 
 const ALONE = "they can do it alone";
@@ -203,7 +203,7 @@ export const readNews = (answer, news, { days = 1 } = {}) => {
 
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], atWar = false, country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const oneOf = (who) => person.people.find((other) => other.name === who);
   const title = words(8, 90, "A headline from this life, not from a newspaper.");
@@ -220,7 +220,9 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
     told.push(`[act${index + 1}] ${dayName(act.date)}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : `does something of their own accord that concerns ${name}.`} They want: ${one?.wants || "something of their own"}`);
   }
   for (const [index, piece] of news.entries()) {
-    properties[`news${index + 1}`] = record({ title, story: words(120, 800, `Three sentences: how ${name} notices it on an ordinary day, ${piece.way}.`) });
+    properties[`news${index + 1}`] = record({
+      does: pick([...Object.keys(TOUCHES), ...(atWar && person.age >= 17 && person.age <= 50 ? [CALLED_UP] : [])], `What it does to ${name} within these days, for one with this work in this town. Most news is nothing but talk; money comes only from somebody who has a reason to pay ${name}.`),
+      title, story: words(120, 800, `Three sentences: how ${name} notices it on an ordinary day, ${piece.way}, and how it does just that.`), mood: pick(MOVE_WORDS) });
     told.push(`[news${index + 1}] ${dayName(piece.date)}. In the news: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)} It reaches ${name} ${piece.way}.`);
   }
   return {
@@ -242,5 +244,5 @@ const spoken = (value) => (!/[?\uFF1F\u061F\u037E]/.test(value ?? "") ? "" : tex
 export const readStories = (answer, { plans = [], acts = [], news = [] } = {}) => ({
   plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: text(one?.title, 140), story: text(one?.story, 900), ask: spoken(one?.ask) }; }),
   acts: acts.map((act, index) => { const one = answer?.[`act${index + 1}`]; return { ...act, title: text(one?.title, 140), story: text(one?.story, 900), ask: spoken(one?.ask), wants: text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && act.story),
-  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: text(one?.title, 140), story: text(one?.story, 900) }; }).filter((piece) => piece.title && piece.story),
+  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: text(one?.title, 140), story: text(one?.story, 900), does: one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
 });

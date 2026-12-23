@@ -105,7 +105,8 @@ const INQUIRY_FINDS = { withAgent: 0.8, without: 0.45 };
 //   found      [{ country, plan, by }] secrets that come out this turn before that
 //   inquiries  { [order id]: found text or "" } for the player's orders to look into a country
 // The dice are keyed by the round, so a turn asked again falls the same way.
-export const planCourts = (world, { player = "", round = 0, to = "", days = 30, orders = [], events = [], onMap = null, most = 4 } = {}) => {
+// `letters`: false where nobody is there to read one (the player is one person: runtime/person.js).
+export const planCourts = (world, { player = "", round = 0, to = "", days = 30, orders = [], events = [], onMap = null, most = 4, letters = true } = {}) => {
   const running = runningPlans(world);
   const end = gameDateDayNumber(to);
   const finished = running.filter(({ plan }) => { const due = gameDateDayNumber(plan.endsBy); return due !== null && end !== null && due <= end; }).slice(0, 2);
@@ -149,7 +150,7 @@ export const planCourts = (world, { player = "", round = 0, to = "", days = 30, 
     const court = courtOf(world, guest.name);
     if (war && !sideIn(war, guest.name) && court?.stance?.warId !== war.id) { Object.assign(guest, { move: "stance", war }); return; }
     const turn = (index + whole(round)) % 3;
-    const canWrite = !enemy(guest.name) && !written && round - (court?.letterRound || -9) >= 3;
+    const canWrite = letters && !enemy(guest.name) && !written && round - (court?.letterRound || -9) >= 3;
     const canHide = !list(court?.plans).some((plan) => plan.status === "running") && running.length - finished.length + secret < SECRETS_MOST && secret < 2;
     if (canWrite && (turn === 0 || index === guests.length - 1)) { guest.move = "letter"; written += 1; }
     else if (canHide && turn !== 2) { guest.move = "secret"; secret += 1; }

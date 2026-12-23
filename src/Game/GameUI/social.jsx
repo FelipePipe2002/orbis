@@ -26,6 +26,7 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "
 
 import { getNationFlags } from "../../runtime/assets.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
+import { livesAsPerson } from "../../runtime/person.js";
 import { bundledFlagUrl, flagImageUrlFromGid } from "../../runtime/countryFlags.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
@@ -471,6 +472,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
   const feed = useRuntimeState("world", selectFeed);
   const polities = useRuntimeState("world", selectPolities);
   const country = toCountryName(game.country) || game.country;
+  const asPerson = useRuntimeState("world", livesAsPerson) === true;
   const [author, role, leader] = useRuntimeState("world", accountOf(country), country).split("\u0000");
   const turnRunning = useTurnRunning(isOpen);
   const isMobile = useIsMobile();
@@ -536,7 +538,8 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
     () => feed.filter((post) => mentionsPlayer(post, { feed, country, leader }) && Number(post.round) >= game.round).length,
     [feed, country, leader, game.round],
   );
-  const canPost = Boolean(country) && !turnRunning;
+  // (One of the people reads along: it is their leader who posts here. runtime/person.js)
+  const canPost = Boolean(country) && !turnRunning && !asPerson;
   const length = Array.from(draft.trim()).length;
   const tooLong = length > SOCIAL_POST_MAX_CHARS;
   const typedChoices = (choices ?? []).map((choice) => choice.trim()).filter(Boolean);
@@ -672,7 +675,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
           {/* In the frame the day is on the status bar. */}
           {!framed && <span style={{ color: INK_FAINT, fontSize: "0.68rem", marginLeft: "auto" }}>{postDate(game.gameDate)}</span>}
           {/* The pen: write a post (and put the box away again). */}
-          <button
+          {!asPerson && <button
             type="button"
             className="oh-tap"
             onClick={composing ? closeComposer : openComposer}
@@ -683,7 +686,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
             style={{ alignItems: "center", background: composing ? ACCENT_SOFT : "rgba(255,255,255,0.06)", border: composing ? `1px solid ${ACCENT_EDGE}` : "1px solid transparent", borderRadius: "999px", color: composing ? ACCENT : INK_SOFT, cursor: country ? "pointer" : "default", display: "inline-flex", flex: "0 0 auto", height: "2rem", justifyContent: "center", marginLeft: framed ? "auto" : undefined, padding: 0, width: "2rem" }}
           >
             <PenIcon />
-          </button>
+          </button>}
           <button
             type="button"
             className="oh-tap"

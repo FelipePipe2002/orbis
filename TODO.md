@@ -4,7 +4,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **Playing a person, the next parts.** Built: a life with plans, money, a diary and people to talk with. Next, the home country governed by the AI and its news in this life; persons in the Scenario Editor, and Hogwarts made with them; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
+- **Playing a person, the next parts.** Built: a life with plans, money, a diary, people to talk with and a country that governs itself. Next, persons in the Scenario Editor, and Hogwarts made with them; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
 - **Not in code:** promises in a campaign, breaking a trade deal, using a secret. The player writes an order or a chat, and the AI judges what comes of it.
 - **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.

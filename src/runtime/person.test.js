@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, purseOf, sizeOf, sumNamed, usualPay, whoActs, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, purseOf, sizeOf, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -109,4 +109,36 @@ test("a life begun before there were talks and agreements is read whole", () => 
   const read = normalizePerson(old);
   assert.deepEqual([read.agreed, read.people[0].talk], [[], []]);
   assert.doesNotThrow(() => describePerson(read));
+});
+
+test("prices move what living costs every month, and pay only once a quarter", () => {
+  const { money } = carlos();
+  const summer = paidThrough(money, "2026-07-15", "2026-09-15", { inflation: 32.5 });
+  assert.deepEqual([summer.pay, summer.costs > money.costs], [money.pay, true]);
+  const year = paidThrough(money, "2026-07-15", "2027-07-15", { inflation: 32.5 });
+  assert.ok(Math.abs(year.pay / money.pay - 1.325) < 0.02 && Math.abs(year.costs / money.costs - 1.325) < 0.02);
+  const lived = withDaysLived(carlos(), {}, { from: "2026-09-20", to: "2026-10-05", round: 4, inflation: 32.5 });
+  assert.deepEqual(lived.diary.map((entry) => [entry.kind, entry.date, entry.money > 0]), [["raise", "2026-10-01", true]]);
+});
+
+test("the news that reaches a life does something to it, once or for good", () => {
+  const news = (does, mood = "the same") => withDaysLived(carlos(), { news: [{ date: "2026-07-17", title: "The docks close", story: "x", does, mood }] }, { from: "2026-07-15", to: "2026-07-18", country: "Argentina" });
+  assert.ok(news("work stops for some days, unpaid").money.inHand < 1000000);
+  assert.equal(news("living gets dearer for them").money.costs, 1352000);
+  assert.ok(news("their pay is cut").money.pay < 1450000);
+  assert.deepEqual([news("nothing but talk").money.inHand, news("nothing but talk").diary[0].what], [1000000, undefined]);
+  assert.equal(news(CALLED_UP).work, "Soldier in the army of Argentina");
+  assert.ok(news("nothing but talk", "much worse").mood < 60);
+});
+
+test("they can vote once an election is near, and it is told once", () => {
+  const world = { home: { country: "Argentina", election: { date: "2026-08-30" } } };
+  assert.equal(ballotOf(world, "Argentina", "2026-07-15"), "2026-08-30");
+  assert.equal(ballotOf(world, "Argentina", "2026-05-15"), "");
+  assert.equal(ballotOf(world, "Chile", "2026-07-15"), "");
+  const vote = { date: "2026-08-30", winner: "Fuerza Patria", kept: false };
+  const after = withBallot(carlos({ vote: { date: "2026-08-30", party: "PRO" } }), vote, { from: "2026-08-25", to: "2026-09-01", round: 7 });
+  assert.deepEqual([after.diary[0].kind, after.diary[0].title, after.diary[0].what, after.vote], ["vote", "Fuerza Patria", "PRO", null]);
+  assert.equal(withBallot(after, vote, { from: "2026-08-25", to: "2026-09-01" }).diary.length, 1);
+  assert.equal(withBallot(carlos(), vote, { from: "2026-09-02", to: "2026-09-09" }).diary.length, 0, "an old election is no news");
 });

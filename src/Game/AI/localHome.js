@@ -44,6 +44,13 @@ const HEADLINES = Object.freeze({ [ACTS.falls]: "that the government has fallen,
 const LOUD = new Set([ACTS.strike, ACTS.leaves, ACTS.falls, ACTS.warning, ACTS.coup, ACTS.putsch]);
 const TAGS = Object.freeze({ [ACTS.warning]: "Military", [ACTS.coup]: "Military", [ACTS.putsch]: "Military" });
 const WHO = Object.freeze({ partner: "a party in the government", opposition: "the largest force outside the government", street: "the people, in work and out of it", army: "the armed forces and their heads" });
+// Who won, in so many words: shown the shares alone, the 9B gave the presidency to
+// the largest party, where two governing together had more (2026-12-23).
+const wonBy = (vote) => {
+  const together = vote.shares.filter((share) => share.governed);
+  const rival = vote.shares.find((share) => !share.governed);
+  return vote.kept && together.length > 1 && rival ? `${text(vote.winner, 80)} and its partner${together.length > 2 ? "s" : ""}, who govern together, have ${Math.round(together.reduce((sum, share) => sum + share.percent, 0) * 10) / 10}% against ${rival.percent}% for ${text(rival.party, 80)}. ${text(rival.party, 80)} has LOST${rival.percent > (together.find((share) => share.party === vote.winner)?.percent ?? 0) ? ", though it is the largest single party" : ""}.` : "";
+};
 const ledBy = (vote) => `${text(vote.winner, 80)}${vote.leader ? `, led by ${text(vote.leader, 80)}` : ""}`;
 const patienceWords = (patience) => (patience < 20 ? "has run out of patience" : patience < 40 ? "is close to breaking" : patience < 60 ? "is restless" : patience < 80 ? "bears with the government" : "stands by the government");
 const ELECTED = Object.freeze({ "who governs, alone or with the legislature": ELECTS.government, "only the legislature, or part of it": ELECTS.legislature });
@@ -78,13 +85,13 @@ export const buildLocalHomeRequest = (plan, { player = "", days = 30, from = "",
       schema: record({
         ...forces,
         ...(vote ? { election: record({
-          night: words(120, 420, "How the day and the night went: turnout, where it was decided, who conceded to whom. Two or three sentences, by the count below."),
+          night: words(120, 420, `How the day and the night went, and how ${text(vote.winner, 60)} won: turnout, where it was decided, who conceded to whom. Two or three sentences, by the count below.`),
           why: words(60, 280, "What moved the voters most, out of what this government did. One sentence."),
           ...(vote.partners.length ? { partners: { type: "array", minItems: 0, maxItems: 3, items: { type: "string", enum: vote.partners }, description: "With which of these the winner forms its government: those that could bear each other. Empty where it governs alone." } } : {}),
           ...(vote.kept ? {} : { head: words(4, 80, `Who leads the new government, by name${vote.leader ? `: ${text(vote.leader, 80)}, unless there is a reason against it` : ""}.`) }),
           next: words(50, 260, vote.kept ? "What the government that stays promises to do first. One sentence." : "What the new government does or undoes first. One sentence."),
           years: { type: "integer", minimum: 1, maximum: 8, description: "In how many years the next national election is due, by the country's laws." },
-          title: words(14, 110, "The headline of the morning after: which party won. Only people named here are named."),
+          title: words(14, 110, `The headline of the morning after: that ${text(vote.winner, 60)} won${vote.kept ? " and stays in government" : " and takes over the government"}. Only people named here are named.`),
         }, "The election held in this period.") } : known ? {} : { next_election: record({
           people_vote: { type: "string", enum: ["yes", "never"], description: "Whether the people of this country vote for those who govern it at all, whenever that is." },
           date: words(10, 10, `The day of the next national election after ${text(to, 20)}, as YYYY-MM-DD, as near as the country's laws let one say. The last day of the period where the people never vote.`),
@@ -110,7 +117,7 @@ export const buildLocalHomeRequest = (plan, { player = "", days = 30, from = "",
         force.warned && force.wants ? `It has set the government a demand: ${text(force.wants, 200)}` : "",
         actOf(force) ? "IT ACTS in this period." : "",
       ].filter(Boolean).join("\n")),
-      vote ? `[The election of ${text(vote.date, 20)}, as it was counted]\n${describeVote(vote, 8)}.\n${vote.elects === ELECTS.legislature ? "It renews the legislature; the government stays." : vote.kept ? `The government stays in office: ${ledBy(vote)}.` : `The government has lost. ${ledBy(vote)} forms the next one.`}` : "",
+      vote ? `[The election of ${text(vote.date, 20)}, as it was counted]\n${describeVote(vote, 8)}.\n${vote.elects === ELECTS.legislature ? "It renews the legislature; the government stays." : vote.kept ? `The government has WON and stays in office: ${ledBy(vote)}. ${wonBy(vote)}` : `The government has lost. ${ledBy(vote)} forms the next one.`}` : "",
       orders.length ? `[Ordered by the government in this period]\n${orders.slice(0, 10).map((order) => `- ${text(order, 260)}`).join("\n")}` : "The government ordered nothing new in this period.",
       events.length ? `[What happened lately]\n${events.slice(-10).map((event) => `- ${text(event?.date, 20)} ${text(event?.title, 160)}: ${text(event?.description, 240)}`).join("\n")}` : "",
     ].filter(Boolean).join("\n\n"),
@@ -153,8 +160,11 @@ export const readLocalHome = (answer, plan, { world = {}, player = "", dateOf = 
     const said = answer?.election ?? {};
     const next = addYears(vote.date, Math.max(1, Math.min(8, Number(said.years) || 4)));
     const operations = operationsOfVote(world, vote, { player, partners: list(said.partners), head: said.head, next });
-    // (The count is the game's own, whatever the story makes of it.)
-    event(text(said.title, 110) || `${text(vote.winner, 80)} wins the election in ${text(player, 60)}`, [whole(said.night, 420), whole(said.why, 280), whole(said.next, 260), `${describeVote(vote)}.`].filter(Boolean).join(" "), vote.date, { operations, major: true });
+    // (The count is the game's own, whatever the story makes of it: a headline that
+    // does not name the winner first is of another election, and its story with it.)
+    const told = fold(said.title);
+    const loser = vote.shares.find((share) => share.party !== vote.winner && told.includes(fold(share.party)) && (!told.includes(fold(vote.winner)) || told.indexOf(fold(share.party)) < told.indexOf(fold(vote.winner))));
+    event((!loser && text(said.title, 110)) || `${text(vote.winner, 80)} wins the election in ${text(player, 60)}`, [...(loser ? [] : [whole(said.night, 420), whole(said.why, 280), whole(said.next, 260)]), `${describeVote(vote)}.`].filter(Boolean).join(" "), vote.date, { operations, major: true });
     turn.vote = vote;
     turn.election = { date: next, elects: ELECTS.government };
   } else if (answer?.next_election) {

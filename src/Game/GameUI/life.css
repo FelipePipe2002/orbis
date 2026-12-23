@@ -101,6 +101,14 @@
 .oh-life-agreed.is-broken p { opacity: 0.55; text-decoration: line-through; }
 .oh-life-agreed button { flex-shrink: 0; }
 
+.oh-life-headlines { border-top: 1px solid var(--life-line); display: grid; gap: 0.35rem; margin: 0.45rem 0 0.1rem !important; padding-top: 0.45rem !important; }
+.oh-life-headlines li { color: var(--life-soft); font-size: 0.76rem; line-height: 1.4; }
+.oh-life-ballot { border: 1px solid var(--life-line); border-radius: 8px; display: grid; gap: 0.35rem; margin: 0; min-width: 0; padding: 0.35rem 0.8rem 0.75rem; }
+.oh-life-ballot legend { color: var(--life-warm); font-size: 0.8rem; font-weight: 700; padding: 0 0.35rem; }
+.oh-life-ballot label { font-size: 0.84rem; }
+.oh-life-ballot select { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; color: #fff; font: inherit; font-size: 0.84rem; min-height: 2.5rem; padding: 0 0.6rem; width: 100%; }
+.oh-life-ballot option { background: #1c1c20; color: #fff; }
+
 /* A talk: their words on the left as they are, the player's own set in on the right. */
 .oh-life-body > main.is-talking { display: flex; overflow: hidden; }
 .oh-life-talk { display: flex; flex: 1; flex-direction: column; gap: 0.7rem; min-height: 0; min-width: 0; padding: 0.9rem 1.25rem 1rem; }

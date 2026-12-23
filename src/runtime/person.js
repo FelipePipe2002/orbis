@@ -41,7 +41,8 @@ const AGREED_DAYS = 30;
 
 // How each plan went, as the diary keeps it.
 export const WENT = Object.freeze({ done: "done", "under way": "going", "turned down": "refused", impossible: "impossible" });
-export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start"]);
+// "raise": their pay followed prices; "vote": an election, `what` being the party they voted for ("" where they did not).
+export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote"]);
 
 // ---- The record ----------------------------------------------------------------------------
 
@@ -63,6 +64,7 @@ const normalizeEntry = (raw) => {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 900),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
+    ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}),
   };
 };
 const normalizeMoney = (raw) => ({
@@ -87,6 +89,8 @@ export const normalizePerson = (raw) => {
     asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20) })).filter((ask) => ask.who && ask.text).slice(-ASKS_MOST),
     agreed: list(raw.agreed).map((one) => ({ id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
     diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST),
+    // Whom they mean to vote for in the election of that day.
+    vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20),
   };
 };
@@ -163,13 +167,19 @@ export const moneyText = (amount, unit) => {
 const moved = (money, amount, about, date) => (Math.round(amount)
   ? { ...money, inHand: money.inHand + Math.round(amount), log: [...money.log, { date, amount: Math.round(amount), about }].slice(-LOG_MOST) } : money);
 
-// Pay and what living costs, on the first of every month that begins in the days that pass.
-export const paidThrough = (money, from, to) => {
+// Pay and what living costs, on the first of every month that begins in the days
+// that pass. `inflation`, a year in per cent: living follows prices every month,
+// pay only once a quarter, so that in between it buys less.
+const round3 = (value) => { const size = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(value) || 1)) - 2); return Math.round(value / size) * size; };
+export const paidThrough = (money, from, to, { inflation = 0 } = {}) => {
   let next = money;
+  const yearly = 1 + Math.max(-20, Math.min(2000, Number(inflation) || 0)) / 100;
   const days = Math.max(0, diffGameDays(from, to) ?? 0);
   for (let day = 1; day <= days; day += 1) {
     const date = addGameDays(from, day);
-    if (parseGameDate(date)?.day !== 1) continue;
+    const { day: first, month } = parseGameDate(date) ?? {};
+    if (first !== 1) continue;
+    if (yearly !== 1) next = { ...next, costs: next.costs && Math.round(next.costs * yearly ** (1 / 12)), ...(month % 3 === 1 && next.pay ? { pay: round3(next.pay * yearly ** 0.25), usual: round3(next.usual * yearly ** 0.25) } : {}) };
     next = moved(next, next.pay, "Pay", date);
     next = moved(next, -next.costs, "Home, food and bills", date);
   }
@@ -234,16 +244,27 @@ const heard = (people, name, { date = "", feels = 0, text = "", wants = "", says
   talk: clean(says) ? [...one.talk, { me: false, text: clean(says, 600), date }].slice(-TALK_MOST) : one.talk,
 }));
 
+// What a piece of news does to a life it reaches: once, in days of pay; or from
+// then on, to what living costs or to what they earn.
+export const TOUCHES = Object.freeze({
+  "nothing but talk": {}, "it costs them something once": { once: -3 }, "somebody pays them something for it, once": { once: 3 }, "work stops for some days, unpaid": { once: -5 },
+  "living gets dearer for them": { costs: 1.04 }, "living gets cheaper for them": { costs: 0.96 }, "their pay is cut": { pay: 0.92 }, "their pay goes up": { pay: 1.06 },
+});
+export const CALLED_UP = "the army calls them up";
+
 // The person after the days that passed. `lived`: { plans: [{ id, text, date,
 // went, who, feels, wants, paid, earned, named, title, story, comes, ask }], acts: [{
-// who, date, title, story, ask, wants, feels }], news: [{ date, title, story }],
+// who, date, title, story, ask, wants, feels }], news: [{ date, title, story, does, mood }],
 // after: { work, workNow, pay, home, homeNow, costs, health, mood, met } }
 // (AI/personRequest.js). Money first: what falls due, then what each plan took.
-export const withDaysLived = (person, lived, { from = "", to = "", round = 0 } = {}) => {
-  let money = paidThrough(person.money, from, to);
+// `inflation` of the country, for pay and costs in its own money.
+export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "" } = {}) => {
+  let money = paidThrough(person.money, from, to, { inflation });
   let { people } = person;
   const after = lived?.after ?? {};
-  const entries = [];
+  const entries = money.pay !== person.money.pay ? [{ id: `life-${round}-raise`, date: money.log.at(-1)?.date || to, round, kind: "raise", title: "Pay", money: money.pay - person.money.pay }] : [];
+  let work = after.work && after.work !== "same" && clean(after.workNow) ? after.workNow : person.work;
+  let moodBy = MOVES[after.mood] ?? 0;
   const asks = [...person.asks];
   const asked = (who, text, date) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); if (at >= 0) asks.splice(at, 1); asks.push({ who, text, date }); };
   if (after.met?.name && people.length < PEOPLE_MOST && !people.some((one) => fold(one.name) === fold(after.met.name)) && fold(after.met.name) !== fold(person.name)) {
@@ -272,7 +293,17 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0 } =
     asked(act.who, act.ask, act.date);
     entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, who: act.who, feels });
   }
-  for (const [index, piece] of list(lived?.news).entries()) entries.push({ id: `life-${round}-n${index + 1}`, date: piece.date, round, kind: "news", title: piece.title, text: piece.story });
+  for (const [index, piece] of list(lived?.news).entries()) {
+    const does = TOUCHES[piece.does] ?? {};
+    const once = does.once ? round2(dayOf(money) * does.once) : 0;
+    if (once) money = moved(money, once < 0 ? -Math.min(Math.max(0, money.inHand), -once) : once, piece.title, piece.date);
+    const before = money;
+    if (does.costs) money = { ...money, costs: Math.round(money.costs * does.costs) };
+    if (does.pay && money.pay) money = { ...money, pay: round3(money.pay * does.pay) };
+    if (piece.does === CALLED_UP) { work = `Soldier in the army of ${clean(country, 60) || "their country"}`; money = { ...money, pay: round3((money.pay || money.usual) * 0.8) }; }
+    moodBy += (MOVES[piece.mood] ?? 0) / 2;
+    entries.push({ id: `life-${round}-n${index + 1}`, date: piece.date, round, kind: "news", title: piece.title, text: piece.story, ...(once ? { money: once } : {}), ...(before !== money || once ? { what: piece.does } : {}) });
+  }
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };
@@ -281,10 +312,10 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0 } =
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
     ...person, money, people, asks,
-    ...(after.work && after.work !== "same" && clean(after.workNow) ? { work: after.workNow } : {}),
+    work,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), ...(clean(after.trouble) ? { trouble: after.trouble } : {}),
-    health: mark(drift(person.health, 80) + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) + (MOVES[after.mood] ?? 0), person.mood),
+    health: mark(drift(person.health, 80) + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date))],
@@ -300,6 +331,23 @@ export const worldDue = (person, to) => { const days = diffGameDays(person?.worl
 // this life went on: it happens the day after `from`, when the world moves again.
 export const overlooked = (events, person, from) => (!person?.worldSince || !(diffGameDays(person.worldSince, from) > 0) ? events : list(events).map((event) => (
   compareGameDates(event?.date, person.worldSince) > 0 && compareGameDates(event.date, from) <= 0 ? { ...event, date: addGameDays(from, 1) } : event)));
+
+// ---- An election -----------------------------------------------------------------------------------
+
+export const BALLOT_DAYS = 60;
+// The election they can vote in: the country's next, once it is near.
+export const ballotOf = (world, country, date) => {
+  const home = world?.home;
+  const day = fold(home?.country) === fold(country) ? clean(home?.election?.date, 20) : "";
+  const ahead = day ? diffGameDays(date, day) : null;
+  return ahead !== null && ahead !== undefined && ahead > 0 && ahead <= BALLOT_DAYS ? day : "";
+};
+// Their one vote, once the country has voted (`vote`: homePolitics.js countElection's). It is counted
+// among millions, so it is remembered and does not decide.
+export const withBallot = (person, vote, { from = "", to = "", round = 0 } = {}) => {
+  if (!person || !vote?.winner || !(compareGameDates(vote.date, from) >= 0 && compareGameDates(vote.date, to) <= 0) || person.diary.some((entry) => entry.kind === "vote" && entry.date === vote.date)) return person;
+  return normalizePerson({ ...person, vote: null, diary: [...person.diary, { id: `life-${round}-vote`, date: vote.date, round, kind: "vote", title: vote.winner, what: person.vote?.party ?? "", ...(vote.kept ? { went: "done" } : {}) }] });
+};
 
 // ---- Talking ---------------------------------------------------------------------------------------
 //

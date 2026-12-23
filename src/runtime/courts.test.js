@@ -58,3 +58,10 @@ test("a war of the player's is one every neighbour has to take a stand on, once"
   const stood = withCourtsTurn({ ...base, wars: [war] }, { minds: [mind("Chile", { stance: { warId: "w", what: "condemns it" } })] }, { player: "Argentina", round: 10 });
   assert.notEqual(planCourts(stood, { player: "Argentina", round: 11 }).guests.find((guest) => guest.name === "Chile")?.move, "stance");
 });
+
+test("nobody writes where nobody is there to read a letter: the player is one person", () => {
+  const world = { relations: ["Chile", "Brazil", "Peru", "Bolivia"].map((name) => ({ a: "Argentina", b: name, score: 40 })) };
+  const moves = (letters) => Array.from({ length: 9 }, (_, round) => planCourts(world, { player: "Argentina", round: round + 1, to: "2016-12-16", letters }).guests.map((guest) => guest.move)).flat();
+  assert.ok(moves(true).includes("letter"));
+  assert.equal(moves(false).includes("letter"), false);
+});

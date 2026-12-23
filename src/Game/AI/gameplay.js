@@ -521,8 +521,9 @@ import {
   dayName, newsFor, readBorn, readNews, readPlans, readStories,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
+import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, usualPay, whoActs, withDaysLived, withTalk, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, usualPay, whoActs, withBallot, withDaysLived, withTalk, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -533,7 +534,7 @@ import { almanacEntry, almanacFigure, missingFrom, startingBackend, startingShee
 import { NEWSPAPER_TASK, buildNewspaperRequest, readNewspaper } from "./newspaperRequest.js";
 import { editionDue, editionFrom, figuresFor, newsSince, withEdition } from "../../runtime/newspaper.js";
 import { LOCAL_HOME_TASK, buildLocalHomeRequest, readLocalHome } from "./localHome.js";
-import { normalizeHome, partiesOf, planHome, withHomeTurn } from "../../runtime/homePolitics.js";
+import { governmentStanding, normalizeHome, partiesOf, planHome, withHomeTurn } from "../../runtime/homePolitics.js";
 import { LOCAL_AGENT_REPORTS_TASK, buildLocalAgentReportsRequest, readLocalAgentReports } from "./localAgentReports.js";
 import { LOCAL_ROSTRA_TASK, buildLocalRostraRequest, readLocalRostra, rostraPlan } from "./localRostra.js";
 import { LOCAL_DECISION_TASK, buildLocalDecisionRequest, decisionEvents, readLocalDecision } from "./localDecision.js";
@@ -3296,14 +3297,17 @@ const startLocalEvents = async ({ plan, bundle, world, period, state, signal, se
     // country is told what it found. (Once a skip: its first segment's.)
     const courts = state.courts ? null : planCourts(world, {
       player: normalizeString(game?.country), round: Number(game?.round) || 0, to: period.to, days: period.days, orders: plan.orders, events: before.slice(-24), onMap: new Set(countries.map((name) => name.toLowerCase())),
+      letters: !livesAsPerson(world),
     });
+    // (What a secret service learns is not told to one of the country's people: runtime/person.js.)
+    if (courts && livesAsPerson(world)) courts.found = courts.found.filter(({ by }) => by === "rumour");
     plan.inquiries = courts?.inquiries ?? {};
     const chapters = plan.shares.chapters ? planChapters(world, {
       player: normalizeString(game?.country), round: Number(game?.round) || 0, from: period.from, to: period.to, days: period.days, most: plan.shares.chapters, countries,
       unseen: countriesUnseen(countries, before.slice(-40), { player: game?.country, round: Number(game?.round) || 0 }),
     }) : [];
     settled(chapters.map(({ story }) => story.title).filter(Boolean));
-    const home = state.home || !normalizeString(game?.country) || livesAsPerson(world) ? null : planHome(world, { player: normalizeString(game?.country), round: Number(game?.round) || 0, from: period.from, to: period.to, days: period.days });
+    const home = state.home || !normalizeString(game?.country) ? null : planHome(world, { player: normalizeString(game?.country), round: Number(game?.round) || 0, from: period.from, to: period.to, days: period.days });
     // (Those who act at home are some of what happens at home.)
     if (home) plan.shares.home = Math.max(plan.shares.home ? 1 : 0, plan.shares.home - home.acts.length - (home.vote ? 1 : 0));
     const acts = courts ? courts.finished.length + courts.found.length + courts.guests.filter((guest) => ["open", "stance"].includes(guest.move)).length : 0;
@@ -10686,7 +10690,7 @@ const applySimulationResult = async ({
   if (result.courts) worldWithImpacts = withCourtsTurn(worldWithImpacts, result.courts, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
   // And how the forces at home stand after it (runtime/homePolitics.js).
   if (result.home) worldWithImpacts = withHomeTurn(worldWithImpacts, result.home, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, days: turnDays(baseGame, nextGame), addDays: addGameDays });
-  if (result.person) worldWithImpacts = { ...worldWithImpacts, person: result.person };
+  if (result.person) worldWithImpacts = { ...worldWithImpacts, person: withBallot(result.person, worldWithImpacts.home?.lastElection, { from: baseGame.gameDate, to: nextGame.gameDate, round: Number(baseGame.round) || 1 }) };
   // Land held against its people costs whoever holds it (runtime/occupation.js).
   worldWithImpacts = withOccupationCosts(worldWithImpacts, { days: turnDays(baseGame, nextGame) });
   worldWithImpacts = withWarFallout(worldWithImpacts, { before: baseWorld, date: nextGame.gameDate, round: nextGame.round, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
@@ -11308,7 +11312,8 @@ const applySimulationResult = async ({
     // No defaultValue: a failed read is not an empty queue (storedActionsForMerge).
     const storedActions = storedActionsForMerge(await readJson(JSON_URLS.actions, { force: true }));
     actionsToWrite = mergeActionsAtCommit({
-      base: normalizeActions(baseActions),
+      // (Those a government gave itself for this turn were never on the list: nobody struck them off. cabinetOrders)
+      base: normalizeActions(baseActions).filter((action) => !(livesAsPerson(baseWorld) && action.id.startsWith("cabinet-"))),
       turn: nextActions,
       stored: storedActions && normalizeActions(storedActions),
     });
@@ -19657,7 +19662,7 @@ const personContextOf = ({ world, game }, latitude = normalizePerson(world?.pers
   const season = latitude === null || Math.abs(latitude) < 15 || !parseGameDate(date) ? "" : `It is ${seasonOf(parseGameDate(date).month, latitude)} there.`;
   return {
     country, language: normalizeString(world?.language || game?.language), rules: normalizeString(world?.simulationRules),
-    season,
+    season, inflation: inflation ?? 0,
     facts: [
       season,
       inflation === null ? "" : `Prices ${inflation < 0 ? "fall" : "rise"} by ${Math.abs(inflation)}% a year.`, unemployment === null ? "" : `${unemployment}% are without work.`, leader ? `${leader} governs the country.` : "",
@@ -19692,6 +19697,60 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
   return next;
 };
 
+// The latest events of their own country, the last ones last.
+const homeNews = (bundle, country, most) => {
+  const named = country.toLowerCase();
+  return normalizeEvents(bundle.events).filter((event) => event.playerRelated === true || `${event.title} ${event.description}`.toLowerCase().includes(named)).slice(-most);
+};
+
+// The orders of the government that rules where the player only lives
+// (localCabinet.js): queued as a player's would be, so that the country goes on by
+// the same rules as one that is played. Without them it stands still for a turn.
+const cabinetOrders = async ({ bundle, days, targetDate, signal, phases }) => {
+  const { world, game } = bundle;
+  const country = normalizeString(game?.country);
+  const waiting = normalizeActions(bundle.actions).filter((action) => action.status === "planned").length;
+  const count = ordersWanted(days) - waiting;
+  if (count < 1 || !country) return [];
+  phases.enter("governing", { label: `The government of ${country} decides` });
+  const actor = getPoliticalProfile(world, country);
+  const parties = partiesOf(world, country);
+  const { voters, seats } = governmentStanding(world, country);
+  const sheet = world?.countryStats?.[country];
+  const home = normalizeHome(world?.home);
+  const election = normalizeString(home?.election?.date || actor?.government?.nextElection);
+  const war = playersWar(world, country);
+  const past = normalizeActions(bundle.actions).filter((action) => action.status === "resolved").slice(-8).map((action) => action.title);
+  const mood = (patience) => (patience < 20 ? "out of patience" : patience < 40 ? "close to breaking" : patience < 60 ? "restless" : "calm");
+  try {
+    const answer = await askLocalModel(LOCAL_CABINET_TASK, {
+      ...buildCabinetRequest({
+        country, leader: governs(world, country)?.name ?? "", count, from: normalizeString(game?.gameDate), to: targetDate, lately: past, language: normalizeString(world?.language || game?.language), rules: world?.simulationRules,
+        government: [
+          [normalizeString(actor?.government?.form || sheet?.government), ...parties.filter((party) => party.governs).map((party) => { const own = normalizeArray(actor?.parties).find((one) => one.id === party.id); return `${party.name}${own?.subideology || own?.ideology ? ` (${normalizeString(own.subideology || own.ideology)})` : ""}`; })].filter(Boolean).join("; "),
+          normalizeArray(actor?.goals).length ? `Its aims: ${normalizeArray(actor.goals).slice(0, 4).map((goal) => normalizeString(typeof goal === "object" ? goal?.text || goal?.title : goal)).filter(Boolean).join("; ")}` : "",
+          [voters === null ? "" : `${voters}% of the voters${seats === null ? "" : ` and ${seats}% of the seats`} are behind it.`, election ? `The next election: ${election}.` : ""].filter(Boolean).join(" "),
+        ].filter(Boolean),
+        figures: isCompleteCountryStatSheet(sheet) ? describeFigures(country, sheet) : "",
+        war: war ? `${normalizeString(war.title)}: ${normalizeArray(war.sideA).join(", ")} against ${normalizeArray(war.sideB).join(", ")}.` : "",
+        matters: [
+          ...normalizeArray(home?.forces).filter((force) => force.wants).map((force) => `${force.name} (${mood(force.patience)}) wants: ${force.wants}`),
+          ...homeNews(bundle, country, 6).map((event) => `${event.date} ${event.title}`),
+          ...normalizeArray(world?.storylines).filter((story) => normalizeArray(story?.participants).includes(country) && story?.question && !["resolved", "ended", "closed"].includes(normalizeString(story?.status))).slice(-3).map((story) => `${normalizeString(story.title)}: ${normalizeString(story.question)}`),
+        ],
+      }), signal,
+    });
+    const orders = readCabinet(answer, { toldBefore: (title) => past.some((before) => sameStory(before, title)) })
+      .map((order, index) => normalizeActionEntry({ ...order, id: `cabinet-${Number(game?.round) || 1}-${index + 1}`, kind: "action", source: "cabinet", status: "planned", rawInput: order.text }));
+    logDebugEvent("turn", `The government of ${country} gave ${orders.length} order(s).`, orders.map((order) => order.title));
+    return orders;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The government's orders could not be asked for; it gives none.", error, { problem: true });
+    return [];
+  }
+};
+
 // The person as these days leave them. Throws where the plans could not be
 // judged; a story or a piece of news that failed is only missing.
 const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
@@ -19700,13 +19759,15 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   const from = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
+  // (What goes on in the country is there for the referee: a plan may be about it.)
+  const around = homeNews(bundle, context.country, 3).map((event) => normalizeString(event.title));
   phases.enter("living", { label: "Seeing what comes of your plans" });
   // What was agreed on for these days is one more thing they set out to do; where
   // the player let it drop, somebody waited for them.
   const due = agreedDue(person, targetDate);
   const setOut = { ...person, plans: [...person.plans, ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
   const judged = setOut.plans.length
-    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, context), signal }), setOut, context)
+    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" ") }), signal }), setOut, context)
     : { plans: [], after: {} };
   if (!judged) throw new Error("The AI could not say what came of your plans. They are kept: try again.");
   // (A look at the news every few days: most of it reaches nobody.)
@@ -19732,13 +19793,15 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   if (period.plans.length || acts.length || reached.length) {
     phases.enter("living", { label: "Writing your days" });
     try {
-      told = readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest(person, { ...context, ...period }), signal }), period);
+      told = readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest(person, { ...context, ...period, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal }), period);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "The stories of these days could not be written; the diary keeps what came of each plan.", error, { problem: true });
     }
   }
-  const next = withDaysLived(person, { ...told, after: judged.after, newsRead }, { from, to: targetDate, round });
+  const next = withDaysLived(person, { ...told, after: judged.after, newsRead }, { from, to: targetDate, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
+  // Their diary can be read while the rest of the world has its turn (GameUI/life.jsx).
+  if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   return next;
 };
@@ -20061,6 +20124,9 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
     person = await livePersonDays({ bundle, days: safeDays, targetDate, signal, phases });
     if (dateStep < 1 || !worldDue(person, targetDate)) return await landPersonDays({ baseColors, bundle, person, targetDate, safeDays, signal, phases });
     person = { ...person, worldSince: targetDate };
+    // (What the last government's orders came to and nobody told of is over: it does not hold up the next.)
+    bundle.actions = normalizeActions(bundle.actions).map((action) => (action.id.startsWith("cabinet-") && action.status === "planned" && action.overdue ? { ...action, status: "resolved", resolvedRound: Number(bundle.game?.round) || 1 } : action));
+    bundle.actions = [...bundle.actions, ...await cabinetOrders({ bundle, days: safeDays, targetDate, signal, phases })];
   }
   // The past events nearest to this turn, and the passages of the older
   // conversations kept on file (chatArchive.js), found on this device side by

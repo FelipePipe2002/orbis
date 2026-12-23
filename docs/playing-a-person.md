@@ -1,6 +1,6 @@
 # Playing a person
 
-What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first two parts** (`runtime/person.js`, `AI/personRequest.js`, `AI/personTalk.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
+What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first three parts** (`runtime/person.js`, `AI/personRequest.js`, `AI/personTalk.js`, `AI/localCabinet.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
 
 ## The main choice
 
@@ -52,7 +52,7 @@ As built. Everything about them is in `world.person`, apart from the events and 
 3. **Tell it** (`buildStoriesRequest`): the plans, somebody's own act (`whoActs` picks who, by silence and feeling), the news that reached them; and the question each leaves them with.
 4. **Code** (`withDaysLived`): pay and costs on the first of the month, the price of each plan, feelings, memories, the diary.
 
-Nothing is written until the period lands, so a question that fails leaves the plans where they were. For a few days that is all, and `applySimulationResult` moves time on with no events (`landPersonDays`). Once a week has gone by since the world's last turn (`worldDue`) the ordinary skip runs as well, with no orders, letters, decisions or home politics; what a scenario planned for the days between comes at its start (`overlooked`).
+Nothing is written until the period lands, so a question that fails leaves the plans where they were. For a few days that is all, and `applySimulationResult` moves time on with no events (`landPersonDays`). Once a week has gone by since the world's last turn (`worldDue`) the ordinary skip runs as well, with no letters or decisions; what a scenario planned for the days between comes at its start (`overlooked`).
 
 **Talking** (`talkWith`, `buildTalkRequest`, `withTalk`) takes no time. One request for each thing said: what goes through the other's head, whether they say yes, the words, how they feel, what they will remember, and what is settled. What it taught:
 
@@ -65,12 +65,18 @@ Nothing is written until the period lands, so a question that fails leaves the p
 
 Two rules about money the model needed: a sum the player names in a plan ("tools for 200,000 pesos") is asked about by itself, paid, given or neither; and what they cannot pay for is not offered.
 
-Not there yet: the home country's government does little of its own accord (`courts.js` still leaves it to the player), advisor and Rostra are hidden, turns are whole days.
+**Their country** (`cabinetOrders`, `localCabinet.js`). Everything the game does with a player's country hangs on its government's orders. So the government is asked for its own, two a week, by what lies on its table (what the forces at home want, the news, the long stories), and they are queued as a player's would be: outcomes, home politics, elections and other governments' memories follow by the same rules, with nothing else changed. They stay in the list of orders, which the next cabinet reads so as not to repeat itself.
+
+**What reaches a life.** Prices, in their own money: costs every month, pay once a quarter (`paidThrough`). News: which of it, and by which way, as before; then what it does, picked from a list (`TOUCHES`), worked out in money by code. An election: one vote among millions, told and not counted (`ballotOf`, `withBallot`).
+
+A person's days are written first and shown at once (`oh:days-lived`); the world's turn, some minutes with a local model, runs behind them.
+
+Not there yet: the advisor is hidden, Rostra can only be read, turns are whole days, a week is the least for the world's turn.
 
 ## In what order
 
 1. **Carlos for a week (built).** The record, creating him from a few words, plans judged and told, money by code, the person's panel, governing screens hidden.
 2. **People (built).** Conversations with them, what they want and remember, acts of their own, agreements that come to pass.
-3. **The world reaches him.** News in his life, the home country governed by the AI, the world's turn once a week.
+3. **The world reaches him (built).** News in his life, the home country governed by the AI, the world's turn once a week.
 4. **Scenarios with people.** A sheet for persons and ready characters in the Scenario Editor; Hogwarts made with it, its canon as planned events with needs.
 5. Parts of the day, then a person who comes to power, or a ruler who loses it and lives on as somebody.
