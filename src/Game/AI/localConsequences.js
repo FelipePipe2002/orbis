@@ -39,18 +39,23 @@ export const localEventLimit = (days) => Math.min(16, Math.max(5, Math.ceil((Num
 // model that has begun to repeat itself go on until its output is cut off, and
 // an answer cut off is lost whole; with one, the list or the text is closed and
 // the answer goes on. Generous: what a good answer needs is well inside them.
+//
+// What is prose gets the long limit. The history above all: the events it
+// stands for are never shown to the model again (historyConsolidation.js), so a
+// history closed in the middle of a sentence is a campaign that forgets.
 const LIST_LIMIT = 6;
 const TEXT_LIMIT = 500;
 const STORY_LIMIT = 1600;
-export const withLimits = (schema, key = "") => {
-  if (Array.isArray(schema)) return schema.map((entry) => withLimits(entry));
+const isProse = (key) => ["description", "summary", "body", "document"].includes(key) || key.endsWith("Updates");
+export const withLimits = (schema, key = "", prose = false) => {
+  if (Array.isArray(schema)) return schema.map((entry) => withLimits(entry, "", prose));
   if (!schema || typeof schema !== "object") return schema;
   const out = Object.fromEntries(Object.entries(schema).map(([name, value]) => [name,
     name === "properties"
-      ? Object.fromEntries(Object.entries(value).map(([field, entry]) => [field, withLimits(entry, field)]))
-      : ["items", "anyOf", "oneOf"].includes(name) ? withLimits(value) : value]));
+      ? Object.fromEntries(Object.entries(value).map(([field, entry]) => [field, withLimits(entry, field, prose || field === "history")]))
+      : ["items", "anyOf", "oneOf"].includes(name) ? withLimits(value, "", prose) : value]));
   if (out.type === "array") out.maxItems = Math.min(out.maxItems ?? LIST_LIMIT, 16);
-  if (out.type === "string" && !out.enum) out.maxLength = Math.min(out.maxLength ?? Infinity, key === "description" || key.endsWith("Updates") ? STORY_LIMIT : TEXT_LIMIT);
+  if (out.type === "string" && !out.enum) out.maxLength = Math.min(out.maxLength ?? Infinity, prose || isProse(key) ? STORY_LIMIT : TEXT_LIMIT);
   return out;
 };
 

@@ -2,8 +2,8 @@
 // Run: node --test src/Game/AI/localConsequences.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
-import { JUMP_FORWARD_TOOL } from "./gameplaySchemas.js";
+import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withLimits, withoutRetold } from "./localConsequences.js";
+import { JUMP_FORWARD_TOOL, foldJumpTool } from "./gameplaySchemas.js";
 
 const event = (title, extra = {}) => ({ date: "2016-03-08", title, description: `${title}.`, importance: "minor", ...extra });
 const story = { events: [event("Talks open"), event("A defence treaty is signed"), event("Ground broken in Bariloche")], summary: "s", agreementUpdates: "none" };
@@ -97,6 +97,20 @@ test("a skip asked of a local model is bounded, and says where things happen", (
     for (const [key, value] of Object.entries(node)) if (value && typeof value === "object") walk(value, `${path}.${key}`);
   })(forLocalModel(JUMP_FORWARD_TOOL, 30).schema, "$");
   assert.deepEqual(open, []);
+  // What is prose has room to end its sentence. The history most of all: the
+  // events it stands for are never shown to the model again.
+  const { summary, history, events: { items } } = forLocalModel(foldJumpTool(JUMP_FORWARD_TOOL, { history: true }), 30).schema.properties;
+  assert.equal(summary.maxLength, 1600);
+  assert.equal(items.properties.description.maxLength, 1600);
+  assert.equal(withLimits({ type: "object", properties: { body: { type: "string" } } }).properties.body.maxLength, 1600);
+  const historyTexts = [];
+  (function walk(node, key) {
+    if (!node || typeof node !== "object") return;
+    if (node.type === "string" && !node.enum) historyTexts.push([key, node.maxLength]);
+    for (const [name, value] of Object.entries(node)) walk(value, name);
+  })(history, "history");
+  assert.ok(historyTexts.length >= 3);
+  assert.deepEqual(historyTexts.filter(([, most]) => most !== 1600), []);
   assert.equal(JUMP_FORWARD_TOOL.schema.properties.events.maxItems, undefined, "the shared contract is not touched");
   assert.deepEqual([localEventLimit(1), localEventLimit(7), localEventLimit(365)], [5, 7, 16]);
   assert.deepEqual(dropTrailingPosts([event("A"), event("Social Media: B"), event("C"), event("Social Media: D")]).map((entry) => entry.title), ["A", "Social Media: B", "C"]);
