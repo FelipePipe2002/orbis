@@ -100,7 +100,8 @@ export const changesByEvent = (event, { before = {}, after = {}, country = "" } 
 // `outcomes`: { [order id]: one of ORDER_OUTCOMES }, where the simulator said.
 export const withOrderResults = (actions, events, { round = 0, before, after, country = "", outcomes = {} } = {}) => {
   const byOrder = new Map();
-  for (const event of list(events)) for (const id of answersOf(event)) if (!byOrder.has(id)) byOrder.set(id, event);
+  // (Told by two events, it is the one written for it: AI/localPlayerEvents.js marks those the player's.)
+  for (const event of list(events)) for (const id of answersOf(event)) if (!byOrder.has(id) || (event.playerRelated === true && byOrder.get(id).playerRelated !== true)) byOrder.set(id, event);
   return list(actions).map((action) => {
     const event = action?.status === "resolved" && action.resolvedRound === round && !action.result ? byOrder.get(clean(action.id, 200)) : null;
     if (!event) return action;

@@ -23,6 +23,8 @@ export const LOCAL_PLAYER_EVENTS_TASK = "localPlayerEvents";
 // As many orders as one request answers; more are asked for in further ones.
 export const ORDERS_EACH = 6;
 const MOST_ORDERS = 18;
+const REFUSED = "blocked or refused";
+const DONE = "carried out";
 const MOST_AT_HOME = 4;
 
 // ---- Which orders the events answer ---------------------------------------------------
@@ -88,7 +90,7 @@ const SIDES = Object.freeze({
   "a vote, a court or a resignation": "Politics", "another country reacts": "Diplomacy", "a company invests or closes": "Economy",
 });
 // As the model says it, and as the order keeps it (runtime/orderResults.js).
-const HOW_IT_WENT = Object.freeze({ "carried out": "done", "carried out in part": "part", "begun: its first measures are in force": "begun", "blocked or refused": "refused" });
+const HOW_IT_WENT = Object.freeze({ [DONE]: "done", "carried out in part": "part", "begun: its first measures are in force": "begun", [REFUSED]: "refused" });
 const OUTCOMES = Object.keys(HOW_IT_WENT);
 
 // ---- The question -------------------------------------------------------------------------
@@ -100,12 +102,14 @@ const eventFields = (days, headline) => ({
 });
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 
-export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
+// `unfinished`: ids of orders the game knows not to be fulfilled yet.
+export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
   const country = text(player, 80) || "the player's country";
   const asked = sources.length ? home : 0;
   const properties = {
     ...Object.fromEntries(orders.map((order, index) => [`order${index + 1}`, record({
-      outcome: { type: "string", enum: OUTCOMES, description: "How it went, as such a thing really would." },
+      // What it can do itself nobody blocks: a player who ordered a war was told that their parliament had voted it down.
+      outcome: { type: "string", enum: OUTCOMES.filter((how) => (how !== REFUSED || !isOwnToGive(order)) && (how !== DONE || !unfinished.includes(order.id))), description: "How it went, as such a thing really would." },
       // Named first, so that the story has something to tell of.
       in_force: { type: "string", minLength: 15, maxLength: 200, description: "What exists or is in force when the period ends that was not there before: the measure, the law, the sum. Not a draft, a proposal or a review. Refused: what stands in its way." },
       ...eventFields(days, "The headline: what was done about this very order, in words of the order."),
@@ -123,13 +127,15 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
       orders.length ? "The player gave the orders below. Each gets its own event: what the government did about it in this period, and what came of it. An order with several parts: what became of each. A plan that was ordered is drawn up and in force by the end of the period: say its two or three measures. Most orders are carried out; what is costly or needs others' consent meets resistance, and one that needs years only begins. Nothing is left waiting for a vote or a review: it has been held, and went one way or the other." : "",
       asked ? "The events called home follow from what the player decided before: the decision is made, and now it has effects on somebody." : "",
       "Every event changes something. Not a debate, a visit, a statement, a review, or \"markets react\". Real places and institutions; people only by their office (\"the economy minister\"), with no name but those given below. The figures below are for you: write what they mean, never an index.",
+      orders.length ? "What a government can do itself is carried out when it orders it: to declare a war, to call up reservists, to move an army over a border. No parliament, court or ministry stops it. How the fighting goes is not its to say: tell only what the account of the war below says of it, and where there is none, that the troops have set out, with no town taken and no battle won or lost." : "",
+      war ? `[The war in this period, as it was fought]\n${text(war, 3500)}` : "",
       state ? `[${country} now]\n${text(state, 1200)}` : "",
       `The period runs from ${text(from, 20)} to ${text(to, 20)}.`,
       text(rules, 600) ? `This world: ${text(rules, 600)}` : "",
       language && fold(language) !== "english" ? `Write in ${text(language, 40)}.` : "",
     ].filter(Boolean).join("\n\n"),
     userMessage: [
-      orders.length ? `[Orders]\n${orders.map((order, index) => `order${index + 1}. ${text(order.text || order.rawInput || order.title, 1200)}`).join("\n")}` : "",
+      orders.length ? `[Orders]\n${orders.map((order, index) => `order${index + 1}. ${text(order.text || order.rawInput || order.title, 1200)}${noteOf(order) ? ` (${noteOf(order)})` : ""}`).join("\n")}` : "",
       told.length ? `[Written already for this period: do not tell these again]\n${told.slice(0, 16).map((title) => `- ${text(title, 110)}`).join("\n")}` : "",
       `Write ${[orders.length ? `the outcome of ${orders.length === 1 ? "the order" : `each of the ${orders.length} orders`}` : "", asked ? `${asked} event${asked === 1 ? "" : "s"} at home` : ""].filter(Boolean).join(", and ")}.`,
     ].filter(Boolean).join("\n\n"),

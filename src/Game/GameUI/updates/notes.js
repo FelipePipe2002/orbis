@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/localWar.js, runtime/warFallout.js.
+    id: "2026-12-wars-with-a-local-model",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Wars with a model on your own computer",
+        items: [
+          "Order a war and you get one: it goes on record, a front opens, and your troops march on what you named.",
+          "Your orders to the army reach the troops before the fighting is worked out: attack, surround or storm a city, dig in, pull back, call up reservists, each on the part of the front you name.",
+          "The news tells the war as it was fought. A city falls in the story only when it fell on the map.",
+          "An enemy who is losing can write to you asking for peace, and answers the peace you offer.",
+          "In every game, countries that go to war become enemies at once, and the treaties between them end.",
+        ],
+      },
+    ],
+  },
+  {
     // GameUI/orderResults.jsx, decisionCard.jsx, AI/localRostra.js, AI/localStatSheet.js.
     id: "2026-12-orders-and-answers",
     kind: "minor",

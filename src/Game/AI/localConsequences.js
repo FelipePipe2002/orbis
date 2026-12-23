@@ -71,7 +71,9 @@ export const forLocalModel = (tool, days) => {
   // The storylines are a question of their own (localStorylines.js).
   // And so are the player's projects (localProjects.js), and what the events changed at home (localHomeAffairs.js); politicalClaims checks that against the text.
   // What people post and how they vote on a poll is another (localRostra.js).
-  const { storylineUpdates: _storylines, politicalClaims: _claims, socialPosts: _posts, pollResults: _polls, ...properties } = tool.schema.properties;
+  const { storylineUpdates: _storylines, politicalClaims: _claims, socialPosts: _posts, pollResults: _polls,
+    // And so are its wars (localWar.js).
+    warUpdates: _wars, frontOrders: _orders, peaceTreaties: _treaties, ...properties } = tool.schema.properties;
   const { impacts } = items.properties;
   return {
     ...tool,

@@ -44,10 +44,11 @@ test("nothing moves without its event, past its limits, or in a country without 
   assert.equal(figures({ stability: ["up a lot", 1] }, { sheetOf: () => ({ ...sheet, stability: 98 }) }).stats[0][0].stability, 100);
 });
 
-const politics = (records, { world = worldOf(), support = {}, moves = {} } = {}) => {
+const VOTE = "Spain votes: Pedro Sánchez is sworn in, Ana Ruiz stands down, and in Chile the New Majority and the Radical Party form a government";
+const politics = (records, { world = worldOf(), support = {}, moves = {}, told = VOTE } = {}) => {
   const answer = { figures: moves, government_support: support, events: { event1: "election" }, politics: records.map((record) => ({ event: 1, ...record })) };
   const scratch = structuredClone(world);
-  const { payload } = mergeLocalHomeAffairs({ events: [event("E")] }, answer, {
+  const { payload } = mergeLocalHomeAffairs({ events: [event(told)] }, answer, {
     sheetOf: () => sheet, actorOf: (name) => getPoliticalProfile(scratch, name),
     actorAfter: (name, operation) => { applyPoliticalActorOperation(scratch, operation); return getPoliticalProfile(scratch, name); },
   });
@@ -100,6 +101,16 @@ test("a country with no parties on record is given those that govern, and can th
   const { ops, actor } = politics([{ change: "new_government", country: "Chile", form: "Coalition", parties: ["New Majority", "Radical Party"] }, { change: "party_ends", country: "Chile", party: "Radical Party" }]);
   assert.deepEqual(ops, ["create-party", "create-party", "set-government", "form-coalition", "dissolve-party"]);
   assert.deepEqual(actor("Chile").parties.map((party) => party.name), ["New Majority"]);
+});
+
+test("nobody takes office in an event that does not tell of it", () => {
+  // A border war was read as a junta taking the player's government.
+  const told = "Paraguay declares war after a border clash";
+  assert.deepEqual(politics([
+    { change: "new_government", country: "Spain", form: "Military Junta", parties: ["Socialist Party"] }, { change: "new_leader", country: "Spain", office: "head of state", person: "Juan Perez" },
+    { change: "new_party", country: "Spain", party: "War Party", ideology: "Militarism" },
+  ], { told }).ops, []);
+  assert.deepEqual(politics([{ change: "new_leader", country: "Spain", office: "head of state", person: "Juan Perez" }], { told: "General Perez takes power in Madrid" }).ops, ["replace-leader"]);
 });
 
 test("somebody left for later takes no office, and what is there already is not founded", () => {

@@ -196,6 +196,19 @@ export const governmentSupport = (actor, step) => {
   return supportOperations(shares.map((party) => ({ id: party.id, percent: party.governs ? party.percent * (1 + won / mine) : others > 0 ? party.percent * (1 - won / others) : 0 })));
 };
 
+// Whether an event tells of what a record says it changed: the new leader by
+// name, a party by name, a government that falls or is formed. A border war
+// was once read as a military junta taking the player's government.
+const GOVERNMENT_CHANGES = /\b(?:coup|junta|overthr\w+|topple\w*|oust\w*|resign\w*|elect(?:ed|ion|ions)|coalition|cabinet|dissolv\w+|impeach\w*|sworn in|inaugurat\w+|new government|government (?:falls|fell|collaps\w+)|provisional|republic|monarchy|abdicat\w+)\b/i;
+const toldBy = (entry, event) => {
+  const full = `${event?.title ?? ""} ${event?.description ?? ""}`.toLowerCase();
+  const names = (value) => { const words = text(value, 80).toLowerCase().split(/\s+/).filter((word) => word.length > 3); return words.length > 0 && words.some((word) => full.includes(word)); };
+  if (entry.change === "new_leader") return full.includes(text(entry.person, 80).toLowerCase().split(/\s+/).at(-1) || "\u0000");
+  if (entry.change === "new_government") return GOVERNMENT_CHANGES.test(full) || list(entry.parties).some(names);
+  if (entry.change === "new_party" || entry.change === "party_ends") return names(entry.party);
+  return true;
+};
+
 // One record of politics as operations of the Political World: [{ op, args }],
 // none when it says nothing it can hold. `actor`: the country's politics now.
 const operationsOf = (entry, { actor }) => {
@@ -270,7 +283,7 @@ export const mergeLocalHomeAffairs = (payload, answer, { sheetOf = () => null, a
   for (const entry of list(answer?.politics)) {
     const event = events[Number(entry?.event) - 1];
     const country = countryOf(entry?.country);
-    if (!event || !country || (answer?.events?.[`event${Number(entry.event)}`] ?? "nothing") === "nothing") continue;
+    if (!event || !country || !toldBy(entry, event) || (answer?.events?.[`event${Number(entry.event)}`] ?? "nothing") === "nothing") continue;
     const said = JSON.stringify([entry.change, fold(country), entry.party ?? entry.person ?? entry.form ?? ""]);
     if (seen.has(said)) continue;
     seen.add(said);

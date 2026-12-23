@@ -526,8 +526,8 @@ export const turnWarAndPeace = ({ world = {}, baseWorld = {}, days = 0, date = "
   // (its peace line, below): "a peace treaty was signed with the netherlands ... i simmed 6 months but they still
   // fought" (a player's report, 2026-11-09). The skip told the treaty the order brought about, and its line
   // accepting the offer was refused for want of an offer, which was made only after it.
-  for (const { warId, from } of list(proposals)) {
-    const put = proposePeace(next, { warId, from, terms: { territory: TERRITORY_AS_HELD }, players, date, round: turn });
+  for (const { warId, from, terms } of list(proposals)) {
+    const put = proposePeace(next, { warId, from, terms: terms ?? { territory: TERRITORY_AS_HELD }, players, date, round: turn });
     if (put.offer) next = put.world;
     if (typeof onProposed === "function") onProposed({ warId, from, to: put.to, offer: put.offer, reason: put.reason });
   }

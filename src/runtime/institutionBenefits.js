@@ -49,11 +49,18 @@ export const fullMembers = (institution) => list(institution?.members).filter((m
 
 const gdpOf = (world, name) => { const gdp = Number(world?.countryStats?.[name]?.economy?.gdp); return gdp > 0 ? gdp : 0; };
 
+const atWarTogether = (world, one, other) => list(world?.wars).some((war) => {
+  if (fold(war?.status || "active") === "ended") return false;
+  const sideOf = (name) => (list(war.sideA).some((member) => fold(member) === fold(name)) ? 1 : list(war.sideB).some((member) => fold(member) === fold(name)) ? 2 : 0);
+  return sideOf(one) > 0 && sideOf(other) > 0 && sideOf(one) !== sideOf(other);
+});
+
 // What one institution adds to one member's growth, in points a year. Half of
 // the most where the economies are not known.
 export const growthFrom = (world, institution, country) => {
   const { growth } = benefitsOf(institution);
-  const members = fullMembers(institution);
+  // (Nobody gains by a member they are at war with.)
+  const members = fullMembers(institution).filter((member) => !atWarTogether(world, member, country));
   if (!growth || members.length < 2 || !members.some((member) => fold(member) === fold(country))) return 0;
   const own = gdpOf(world, members.find((member) => fold(member) === fold(country)));
   const others = members.filter((member) => fold(member) !== fold(country)).reduce((sum, member) => sum + gdpOf(world, member), 0);
@@ -74,11 +81,6 @@ export const warmFellowMembers = (world, { days = 0, date = "", round = 0, befor
   const byPair = (value) => new Map(list(value?.relations).map((relation) => [pairKey(relation.a, relation.b), relation]));
   const relations = byPair(world);
   const earlier = before ? byPair(before) : new Map();
-  const atWar = (a, b) => list(world?.wars).some((war) => {
-    if (fold(war?.status || "active") === "ended") return false;
-    const sideOf = (name) => (list(war.sideA).some((other) => fold(other) === fold(name)) ? 1 : list(war.sideB).some((other) => fold(other) === fold(name)) ? 2 : 0);
-    return sideOf(a) && sideOf(b) && sideOf(a) !== sideOf(b);
-  });
   const best = new Map();
   for (const institution of activeInstitutions(world)) {
     const members = fullMembers(institution);
@@ -94,7 +96,7 @@ export const warmFellowMembers = (world, { days = 0, date = "", round = 0, befor
     const relation = relations.get(key);
     const score = Number(relation?.score) || 0;
     const was = Number(earlier.get(key)?.score);
-    if (score >= terms || score <= AT_ODDS || (Number.isFinite(was) && score < was) || atWar(a, b)) continue;
+    if (score >= terms || score <= AT_ODDS || (Number.isFinite(was) && score < was) || atWarTogether(world, a, b)) continue;
     // At least a point, however short the skip was a fraction of it is kept by none.
     const next = Math.min(terms, Math.round(score + Math.max(days >= 7 ? 1 : 0, (days / 30) * WARMING_PER_MONTH)));
     if (next <= score) continue;

@@ -53,7 +53,7 @@ export const buildLocalDecisionRequest = (events, { player = "", sheet = null, g
     systemPrompt: [
       `You put hard choices to the government of ${country}, which a player leads in an alternate-history strategy game.`,
       "A good choice has no right answer: each option helps something and hurts something else, and somebody loses by it. The three are really different: one gives in, one finds a middle way at a price, one refuses. Improving inflation, unemployment or public debt means it falls.",
-      "People only by their office. Each option can be done at once by a government.",
+      "Keep to what the events say happened: nobody has answered, refused or threatened anything they do not tell of. People only by their office. Each option can be done at once by a government.",
       figures ? `[${country} now]\n${text(figures, 900)}` : "",
       settled.length ? `Settled lately, so not to be asked again: ${settled.slice(-4).map((title) => text(title, 120)).join("; ")}.` : "",
       language && fold(language) !== "english" ? `Write in ${text(language, 40)}.` : "",

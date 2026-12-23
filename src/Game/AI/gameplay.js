@@ -239,13 +239,13 @@ import { offPageAvailable } from "./frontWorkerClient.js";
 import { applyTurnFronts, citiesFollowCountries, withAirStrikes, withFrontManpower, withBlockadeEconomy, turnBlockades, regionHoldingsOf, forecastTurnFronts, frontsListBlock, frontPlansBlock, frontPowers, frontRegionTest, frontWarJoins, frontWarStarts, frontsLiveBlock, openScenarioFronts, routesIntoOthers, transportWaysFor, readFrontCities, scenarioFrontsPending, warRoomChartFor, warRoomIntelText, withFrontUnits, withoutFrontPowers } from "./frontApply.js";
 import { STRIKES_PER_TURN_MOST, fliesAsAircraft, withTurnStrikes } from "../../runtime/strikes.js";
 import { airStrikeVisuals } from "../../runtime/fronts/airStrike.js";
-import { answerPeaceProposal, offerPeace, playerDiplomacy, turnDays, turnWarAndPeace } from "./warAndPeace.js";
+import { acceptPeaceOffer, answerPeaceProposal, declinePeaceOffer, offerPeace, playerDiplomacy, turnDays, turnWarAndPeace } from "./warAndPeace.js";
 import { holdPlayersWars } from "./playersWarsHold.js";
 import { chatMessageTags } from "./chatTags.js";
 import { PEACE_BLOCK_HEADING, buildPeaceBlock } from "./peacePrompt.js";
 import { WAR_FIGURES_WANTED_MOST, buildWarFiguresBlock, readWarFigures } from "./warFiguresPrompt.js";
 import { reshelveJumpAnswer } from "./jumpAnswerShelves.js";
-import { readPeaceVerdict, readTreatyLines, termsOfLetter } from "../../runtime/peaceTerms.js";
+import { describeTerms, readPeaceVerdict, readTreatyLines, termsOfLetter } from "../../runtime/peaceTerms.js";
 import { PEACE_ANSWERS_FIELD, buildWarStatsBlock, describePeaceTalk, warsOf } from "./warStatsPrompt.js";
 import { readWarRoomAnswer, warRoomRequest, warRoomStanding, warRoomVariables } from "./warRoomContext.js";
 import { bindFrontOrdersToEvents, decodeEventStrikes, describeDroppedFrontOrders, frontOrderProseLines, screenFrontOrders } from "./nativeFrontLedger.js";
@@ -269,6 +269,7 @@ import { restorePointsWithin } from "../../runtime/restorePointBudget.js";
 import { LOOKUP_DIRECTIVE, buildLookupContext, executeLookup, lookupDirective, lookupToolsFor, placesNamedIn, withPastTalks, withSimilarEvents } from "./lookupTools.js";
 import { findPastTalks, findRelatedForSkip, installRelatedEventsIndexer, pastTalksSearch, similarEventsSearch } from "./relatedEventsSearch.js";
 import { FRONT_ORDER_FUNCTION, withFrontOrderFunction } from "./frontOrderFunction.js";
+import { describeBattlefield } from "../../runtime/fronts/brief.js";
 import { carriedRoundCount, createLookupCarry } from "./toolTurns.js";
 import {
   BACKGROUND_REQUEST,
@@ -504,6 +505,8 @@ import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsTh
 import { LOCAL_COVERT_OPERATIONS_TASK, buildLocalCovertOperationsRequest, operationsToTell, readLocalCovertOperations } from "./localCovertOperations.js";
 import { LOCAL_PROJECTS_TASK, buildLocalProjectsRequest, projectsUnderWay, readLocalProjects } from "./localProjects.js";
 import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen, eventsWanted, freshEventsWanted, readLocalFreshEvents } from "./localFreshEvents.js";
+import { LOCAL_TROOPS_TASK, LOCAL_WAR_TASK, buildLocalTroopsRequest, buildLocalWarRequest, enemiesOf, isWarOrder, peaceNoteOf, placesOrdered, readLocalTroops, readLocalWar, warToAskOf } from "./localWar.js";
+import { withWarFallout } from "../../runtime/warFallout.js";
 import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
 import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { LOCAL_ROSTRA_TASK, buildLocalRostraRequest, readLocalRostra, rostraPlan } from "./localRostra.js";
@@ -2919,10 +2922,23 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   // (None are kept to fill the period: others are written in their place below.)
   const { events: told, retold } = withoutRetold(claimed, before, { least: 0 });
   const period = { from: normalizeString(plan?.from) || normalizeString(game?.gameDate), to: normalizeString(payload?.stopDate) };
+  // An answer that ends where it began is of the whole period all the same.
+  if (!(diffGameDays(period.from, period.to) >= 1) && normalizeString(plan?.to)) period.to = normalizeString(plan.to);
   period.days = diffGameDays(period.from, period.to) ?? 0;
   const withHome = await withPlayerEvents(told, { plan, period, before, world, game, signal });
-  const events = await withFreshEvents(withHome, { period, before, retold: retold.length, world, game, signal });
-  if (!events.length) return payload;
+  const found = await withFreshEvents(withHome, { period, before, retold: retold.length, world, game, signal });
+  if (!found.length) return payload;
+  // In the order of their dates, as the answer's check puts them: everything
+  // below names an event by its number, and so do the lines the skip wrote.
+  const events = [...found].sort((one, other) => compareGameDates(one.date, other.date));
+  const placeOf = (number) => events.indexOf(claimed[number - 1]) + 1;
+  const renumbered = (lines, field) => normalizeString(lines) && String(lines).split(/\r?\n/).map((line) => {
+    const fields = line.split("~");
+    if (fields.length <= field) return line;
+    fields[field] = fields[field].split(",").map((number) => placeOf(Number(number))).filter((number) => number > 0).join(",");
+    return fields.join("~");
+  }).join("\n");
+  payload = { ...payload, agreementUpdates: renumbered(payload.agreementUpdates, 4), relationUpdates: renumbered(payload.relationUpdates, 4), puppetUpdates: renumbered(payload.puppetUpdates, 6) };
   if (retold.length) logDebugEvent("turn", `${retold.length} event(s) of the local model's answer told a story again and were left out.`, retold);
   // With an event gone, the numbers its coded lines name events by are off: the
   // question below records the treaties and relations again.
@@ -2941,12 +2957,50 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "The question about the skip's consequences failed; its answer stands as written.", error, { problem: true });
   }
+  written = await withLocalWar(written, { plan, period, world, game, colors, signal });
   try {
     return await withLocalHomeAffairs(written, { world, game, colors, signal });
   } catch (error) {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "The question about what the skip changed at home failed; its answer stands as written.", error, { problem: true });
     return written;
+  }
+};
+
+// The skip's wars, orders to troops and peace (localWar.js), written as the
+// lines a hosted model writes. Any failure leaves the period without them.
+const withLocalWar = async (payload, { plan, period, world, game, colors, signal }) => {
+  const player = normalizeString(game?.country);
+  const { events } = payload;
+  const wars = normalizeArray(world?.wars);
+  // An order whose troops were fighting already has been given to them (tellLocalTroops).
+  const orders = normalizeArray(plan?.orders).filter((order) => !plan?.troopOrders?.includes(order.id) && events.some((event) => normalizeArray(event?.impacts?.actionIds).includes(order.id)));
+  if (!warToAskOf({ events, orders, wars, language: game?.language })) return payload;
+  const told = `${events.map((event) => `${event?.title} ${event?.description}`).join(" ")} ${orders.map((order) => `${order.title} ${order.text}`).join(" ")}`.toLowerCase();
+  const fighting = wars.filter((war) => normalizeString(war?.status || "active") === "active").flatMap((war) => [...normalizeArray(war.sideA), ...normalizeArray(war.sideB)]);
+  const countries = [...new Set([player, ...fighting, ...Object.keys(colors ?? {}).filter((name) => told.includes(name.toLowerCase().slice(0, Math.max(4, name.length - 2))))])].slice(0, 40);
+  const offers = normalizeArray(world?.peaceOffers).filter((offer) => normalizeString(offer?.status) === "open");
+  const isPlayer = (name) => normalizeString(name).toLowerCase() === player.toLowerCase();
+  // One that waits for the player's answer to its own offer asks nothing more.
+  const enemies = enemiesOf(wars, player).filter((name) => !offers.some((offer) => normalizeString(offer.from).toLowerCase() === name.toLowerCase())).slice(0, 3).map((name) => {
+    const offer = offers.find((entry) => isPlayer(entry.from) && normalizeString(entry.to).toLowerCase() === name.toLowerCase());
+    return { name, figures: buildWarStatsBlock({ world, countries: [name], max: 900, heading: "" }), ...(offer ? { offered: describeTerms(offer.terms) || "each keeps what it holds" } : {}) };
+  });
+  try {
+    const answer = await askLocalModel(LOCAL_WAR_TASK, { ...buildLocalWarRequest(events, { player, orders, countries, wars, enemies, language: game?.language }), signal });
+    const read = readLocalWar(answer, events, { player, orders, wars, enemies, battlefields: normalizeArray(world?.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true), date: period.to });
+    logDebugEvent("turn", "The period's wars, asked on their own of a local model.", read);
+    const marks = new Map(read.marks.map((mark) => [mark.index, mark]));
+    if (plan?.peace) { plan.peace.proposals.push(...read.proposals); plan.peace.accepts.push(...read.accepts); plan.peace.declines.push(...read.declines); }
+    return {
+      ...payload, warUpdates: read.warUpdates, frontOrders: read.frontOrders, peaceTreaties: read.peaceTreaties,
+      ...(read.outreach.length ? { diplomaticOutreach: [...normalizeArray(payload.diplomaticOutreach), ...read.outreach] } : {}),
+      events: events.map((event, index) => (marks.has(index) ? { ...event, warId: marks.get(index).warId, ...(marks.get(index).combatants.length ? { combatants: marks.get(index).combatants } : {}) } : { ...event, warId: "", combatants: [] })),
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The question about the period's wars failed; none begins or ends in it.", error, { problem: true });
+    return payload;
   }
 };
 
@@ -2983,7 +3037,8 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
       const answer = await askLocalModel(LOCAL_PLAYER_EVENTS_TASK, {
         ...buildLocalPlayerEventsRequest({
           orders, home: index === batches.length - 1 ? home : 0, sources, told: [...events, ...written].map((event) => event.title),
-          player, state, ...period, language: game?.language, rules: world?.simulationRules,
+          player, state, war: plan.war, isOwnToGive: (order) => isWarOrder(order) || Boolean(peaceNoteOf(order, { wars: world?.wars, player })), unfinished: plan.unfinished,
+          noteOf: (order) => peaceNoteOf(order, { wars: world?.wars, player }), ...period, language: game?.language, rules: world?.simulationRules,
         }), signal,
       });
       if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders));
@@ -10351,6 +10406,18 @@ const applySimulationResult = async ({
   worldWithImpacts = warmFellowMembers(worldWithImpacts, {
     days: turnDays(baseGame, nextGame), date: nextGame.gameDate, round: nextGame.round, before: baseWorld, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts),
   });
+  // An enemy's offer of peace the player's order takes.
+  for (const enemy of normalizeArray(result.peaceOrders?.accepts)) {
+    const offer = normalizeArray(worldWithImpacts?.peaceOffers).find((entry) => normalizeString(entry?.status) === "open" && normalizeString(entry?.from).toLowerCase() === normalizeString(enemy).toLowerCase());
+    if (!offer) continue;
+    logDebugEvent("turn", `The player's order takes ${enemy}'s offer of peace.`, offer);
+    worldWithImpacts = acceptPeaceOffer(worldWithImpacts, offer.id, { date: nextGame.gameDate, round: nextGame.round, regions: filterToRenderedRegions(await peaceRegionCatalog(), worldWithImpacts) });
+  }
+  // And an enemy's no to the player's own, which it had waiting.
+  for (const enemy of normalizeArray(result.peaceOrders?.declines)) {
+    const offer = normalizeArray(baseWorld?.peaceOffers).find((entry) => normalizeString(entry?.status) === "open" && normalizeString(entry?.to).toLowerCase() === normalizeString(enemy).toLowerCase());
+    if (offer) worldWithImpacts = declinePeaceOffer(worldWithImpacts, offer.id, { round: nextGame.round });
+  }
   worldWithImpacts = turnWarAndPeace({
     world: worldWithImpacts,
     baseWorld,
@@ -10366,7 +10433,7 @@ const applySimulationResult = async ({
     regions: turnTreaties.length > 0 ? filterToRenderedRegions(await peaceRegionCatalog(), worldWithImpacts) : [],
     onRefused: (treaty) => logDebugEvent("turn", `The skip's peace between ${treaty.from} and ${treaty.to} was not made: ${treaty.reason}.`),
     // A player's order to end their war: their offer of peace, put to the other side.
-    proposals: playersWars.proposals,
+    proposals: [...playersWars.proposals, ...normalizeArray(result.peaceOrders?.proposals)],
     onProposed: ({ warId, from, to, offer, reason }) => {
       if (offer) {
         logDebugEvent("turn", `${from}'s order to end ${warId} was put to ${to} as an offer of peace.`, offer);
@@ -10376,6 +10443,8 @@ const applySimulationResult = async ({
       }
     },
   });
+  // Those who went to war this turn are enemies, and their treaties with each other are over (runtime/warFallout.js).
+  worldWithImpacts = withWarFallout(worldWithImpacts, { before: baseWorld, date: nextGame.gameDate, round: nextGame.round, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
   // The player's offers the skip's end accepted, told once the peace is made: the war ended by it (or by a peace
   // in its twin, makePeace). One that was not made is told as refused, like any other end of a player's war.
   for (const entry of playersWars.accepted) {
@@ -17361,6 +17430,41 @@ const frontOrderCall = (context) => {
   };
 };
 
+// What a player's orders of the turn tell the troops that fight already
+// (localWar.js), given to them by the function a hosted model calls while it
+// writes (frontOrderFunction.js): the period is fought with them before its story
+// is asked for. Once a skip; any failure leaves the period as the troops stood.
+const tellLocalTroops = async ({ context, state, signal }) => {
+  const forecast = context?.variables?.frontsForecast;
+  if (!forecast || state.troopOrders) return;
+  state.troopOrders = [];
+  const { world, game } = context.bundle;
+  const player = normalizeString(game?.country);
+  const call = withFrontOrderFunction(null, frontOrderCall(context));
+  const battlefields = normalizeArray(forecast.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true
+    && normalizeArray(field?.sides).some((side) => normalizeArray(side).some((name) => normalizeString(name).toLowerCase() === player.toLowerCase())))
+    .map((field) => ({ name: field.name, sides: field.sides, line: describeBattlefield(field, { max: 600 }) }));
+  const orders = normalizeActions(context.bundle.actions).filter((action) => action.status === "planned" && actionNeedsEvent(action)).slice(-6);
+  if (call && battlefields.length && orders.length) {
+    try {
+      const answer = await askLocalModel(LOCAL_TROOPS_TASK, { ...buildLocalTroopsRequest(orders, { player, battlefields }), signal });
+      const { lines, ordered } = readLocalTroops(answer, orders, { player });
+      if (lines) {
+        const account = await call.execute(FRONT_ORDER_FUNCTION, { orders: lines });
+        if (forecast.given?.length) state.troopOrders = ordered;
+        state.places = placesOrdered(answer, orders, { player, battlefields: forecast.battlefields });
+        logDebugEvent("turn", "The player's orders to troops in the field, asked on their own of a local model.", { lines, account });
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "The player's orders to troops could not be read; they fight on as they stood.", error, { problem: true });
+    }
+  }
+  // Told as fought, with nothing left to call.
+  forecast.orderFunction = false;
+  state.warAccount = [state.places?.said, frontsListBlock(world, game, forecast)].filter(Boolean).join("\n");
+};
+
 const runJumpSegments = async ({ context, onEvents, onProgress, signal, state }) => {
   const {
     bundle,
@@ -17435,6 +17539,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   const covertBrief = isAnsweredLocally() ? "" : covertOperationsBlock(state.covertOperations);
   const covertHiddenTargets = untracedTargets(state.covertOperations);
 
+  // A local model's orders to troops are asked before the skip is (tellLocalTroops).
+  if (isAnsweredLocally() && !context.amend) await tellLocalTroops({ context, state, signal });
   // Starts at 0 on a fresh jump, and at the failed segment on a retry.
   let segmentIndex = state.nextSegment;
   try {
@@ -17557,10 +17663,17 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           earlier: state.generatedSoFar,
           // How each went, as the model says; kept on the order (runtime/orderResults.js).
           outcomes: (state.orderOutcomes ??= {}),
+          // Those given to troops who fight already, and the period's war as they fought it (tellLocalTroops).
+          troopOrders: state.troopOrders ?? [],
+          war: state.warAccount ?? "",
+          unfinished: state.places?.untaken ?? [],
+          // What the orders say to an enemy about peace (withLocalWar), carried out when the turn is written.
+          peace: (state.peaceOrders ??= { proposals: [], accepts: [], declines: [] }),
           // A retry of the player's failed events asks for those alone.
           share: context.amend ? 0 : segmentShares.player,
           isPlayerEvent: focusContext.isPlayerEvent,
           from: state.segmentOrigin,
+          to: segmentTarget,
           last: isFinalSegment,
         },
         playerFocusWorldShare: segmentShares.world,
@@ -18886,6 +18999,7 @@ const finishTimelineJump = async ({ context, signal, state }) => {
     scriptedEventState: state.scriptedEventState,
     // What a local model said beside its events (localPlayerEvents.js, localRostra.js, localDecision.js).
     orderOutcomes: state.orderOutcomes ?? {},
+    peaceOrders: state.peaceOrders ?? null,
     postsLanded: state.postsLanded ?? [],
     decision: state.decision ?? null,
     // A canned turn is never held: the fallback page already says the model is
