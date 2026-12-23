@@ -87,6 +87,8 @@ import { createLatestRequest } from "../../runtime/latestRequest.js";
 import { changedFields, followSavedFields, formDiffers } from "../../runtime/editorForm.js";
 import { createActivationHandOff } from "../../runtime/afterActivation.js";
 import { createWorkInProgress } from "../../runtime/workInProgress.js";
+import PersonCreator from "./PersonCreator.jsx";
+import { worldWithPerson } from "../../runtime/person.js";
 import { buildScenarioCountryOptions, isOfferedCountry, seededWorldOf, worldWithFaction, worldWithPlayerGroup } from "../../runtime/newGameWorld.js";
 import { saveBlobToDisk } from "../../runtime/saveFile.js";
 import { acceptFor } from "../../runtime/fileAccept.js";
@@ -2981,6 +2983,32 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     }
   };
 
+  // A game lived as one person (runtime/person.js): the country is where they
+  // live, and who they are is written into the game's own world.
+  const startGameForPerson = async (scenario, person) => {
+    setCountryPicker(null);
+    setCustomRegionData(null); setPickerOwnerOverrides(null); setPickerColors(null); setPickerBackground(null);
+    setPickerTab("country");
+    setEditorError(null);
+    setIsBusy(true);
+    setMenuOpen(false);
+    let gameId = null;
+    try {
+      // (Opened only once they are in it: the page reads a game's world as it opens it.)
+      const details = await createGame({ name: `${person.name} — ${scenario.name}`, scenarioId: scenario.id, gamePatch: { country: person.country }, setActive: false });
+      gameId = details.game.id;
+      const seeded = await loadGameDetails(gameId).catch(() => null);
+      const date = String(seeded?.data?.game?.gameDate || seeded?.data?.game?.startDate || "");
+      await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country } });
+      await activateGame(gameId);
+    } catch (nextError) {
+      setMenuOpen(true);
+      setEditorError(nextError.message);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   // The groups a scenario has, for the picker's "Play as a group" tab: name,
   // colour, what it is and how much it controls (runtime/groups.js).
   const scenarioGroupsFor = (world) => {
@@ -4162,7 +4190,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
   const [pickerBackground, setPickerBackground] = useState(null);
   const [countryQuery, setCountryQuery] = useState("");
   // Which tab of the new-game dialog: pick an existing country, or invent one.
-  const [pickerTab, setPickerTab] = useState("country"); // "country" | "faction" | "group"
+  const [pickerTab, setPickerTab] = useState("country"); // "country" | "faction" | "group" | "person"
   const [pickerGroups, setPickerGroups] = useState([]);
   // "Play as a group" only for a scenario with groups switched on
   // (server/gameFeatures.js): a game made from one with them off has none.
@@ -4958,7 +4986,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                       </span>
                     </div>
                     <div style={{ fontWeight: 800, fontSize: isMobile ? "1.1rem" : "1.3rem", marginTop: "0.2rem", letterSpacing: "-0.01em" }}>
-                      {pickerTab === "group" ? "Play as a group" : "Choose your country"}
+                      {pickerTab === "group" ? "Play as a group" : pickerTab === "person" ? "Live as a person" : "Choose your country"}
                     </div>
                   </div>
 
@@ -5008,6 +5036,23 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                       >
                         Play as a group
                       </button>
+                      <button
+                        type="button"
+                        className="oh-tap-row"
+                        onClick={() => setPickerTab("person")}
+                        style={touchFit({
+                          ...themeButtonStyle,
+                          border: "none",
+                          borderRadius: 7,
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                          background: pickerTab === "person" ? "rgba(255,255,255,0.14)" : "transparent",
+                          color: pickerTab === "person" ? "#fff" : "rgba(255,255,255,0.6)",
+                          padding: "0.4rem 0.85rem",
+                        }, touch)}
+                      >
+                        Live as a person
+                      </button>
                     </div>
                   )}
                 </div>
@@ -5015,7 +5060,16 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                 {/* Scenario Music Credits */}
                 <ScenarioMusicCredits music={countryPicker.music} style={{ flex: "0 0 auto", fontSize: "0.72rem", marginBottom: "0.6rem", maxHeight: "3.5rem", overflowY: "auto" }} />
 
-                {pickerTab === "group" && pickerOffersGroups && !playGameId ? (
+                {pickerTab === "person" && !playGameId ? (
+                  <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+                    <PersonCreator
+                      countryOptions={countryOptions}
+                      busy={isBusy}
+                      onCreate={(person) => startGameForPerson(countryPicker, person)}
+                      onCancel={() => { closeCountryPicker(); setPickerTab("country"); }}
+                    />
+                  </div>
+                ) : pickerTab === "group" && pickerOffersGroups && !playGameId ? (
                   <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: "auto" }}>
                     {/* A group controls an area without owning it (runtime/groups.js):
                         lead one of the scenario's, or make one. */}

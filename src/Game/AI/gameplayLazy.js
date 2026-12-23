@@ -34,6 +34,8 @@ export const simulateTimelineJump = async (...args) => (await gameplay()).simula
 // a period ahead of time and write nothing).
 export const warRoomRehearse = async (...args) => (await gameplay()).warRoomRehearse(...args);
 export const prethinkFronts = async (...args) => (await gameplay()).prethinkFronts(...args);
+// Fills in who the player lives as (runtime/person.js).
+export const bringPersonToLife = async (...args) => (await gameplay()).bringPersonToLife(...args);
 export const simulateAutoJump = async (...args) => (await gameplay()).simulateAutoJump(...args);
 export const retryPendingJumpSegment = async (...args) => (await gameplay()).retryPendingJumpSegment(...args);
 export const retryPendingProjectsJump = async (...args) => (await gameplay()).retryPendingProjectsJump(...args);

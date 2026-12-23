@@ -1,0 +1,119 @@
+/*! Open Historia — the life of the person the player is © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+.oh-life {
+  --life-line: var(--oh-ui-line, rgba(255, 255, 255, 0.12));
+  --life-soft: rgba(255, 255, 255, 0.76);
+  --life-faint: rgba(255, 255, 255, 0.58);
+  --life-ink: #f3efe6;
+  --life-warm: #e8c37a;
+  backdrop-filter: var(--oh-hud-blur);
+  background: var(--oh-ui-bg, rgba(22, 23, 27, 0.97));
+  border: 1px solid var(--life-line);
+  border-radius: 14px;
+  bottom: calc(-1 * 100dvh);
+  box-shadow: var(--oh-hud-shadow);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  font-family: sans-serif;
+  height: calc(100dvh - 9rem);
+  left: calc(0.5rem + env(safe-area-inset-left, 0px));
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: fixed;
+  text-align: left;
+  transition: bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease;
+  width: min(58rem, calc(100vw - 6.5rem));
+  z-index: 9998;
+}
+.oh-life.is-open { bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px)); opacity: 1; pointer-events: auto; }
+.oh-life.is-narrow { width: calc(100vw - 1rem); }
+.oh-life h2, .oh-life h3, .oh-life p, .oh-life dl, .oh-life dd, .oh-life ol, .oh-life ul { margin: 0; padding: 0; }
+.oh-life ol, .oh-life ul { list-style: none; }
+
+.oh-life > header { align-items: center; border-bottom: 1px solid var(--life-line); display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 0.6rem 1.75rem; padding: 0.85rem 3.25rem 0.85rem 1.25rem; position: relative; }
+.oh-life-who { flex: 1 1 14rem; min-width: 0; }
+.oh-life-who h2 { font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
+.oh-life-who small { color: var(--life-faint); font-size: 0.95rem; font-weight: 400; margin-left: 0.5rem; }
+.oh-life-who p { color: var(--life-soft); font-size: 0.8rem; line-height: 1.4; margin-top: 0.2rem; }
+.oh-life > header dl { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.oh-life dt { color: var(--life-faint); font-size: 0.7rem; }
+.oh-life dd { font-size: 0.9rem; font-variant-numeric: tabular-nums; font-weight: 700; margin-top: 0.1rem; }
+.oh-life dd.is-low { color: #fca5a5; }
+.oh-life-close { background: none; border: 0; color: rgba(255, 255, 255, 0.7); cursor: pointer; font-size: 1rem; height: 2.5rem; position: absolute; right: 0.5rem; top: 0.6rem; width: 2.5rem; }
+.oh-life-close:hover { color: #fff; }
+.oh-life-meter { background: rgba(255, 255, 255, 0.14); border-radius: 2px; display: block; height: 0.22rem; margin-top: 0.3rem; min-width: 4.5rem; overflow: hidden; }
+.oh-life-meter i { background: var(--life-warm); display: block; height: 100%; }
+
+.oh-life-body { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 17.5rem; min-height: 0; }
+.oh-life-body > main, .oh-life-body > aside { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.oh-life-body > aside { align-content: start; border-left: 1px solid var(--life-line); display: grid; gap: 1.35rem; grid-template-columns: minmax(0, 1fr); padding: 1rem 1.1rem 1.5rem; }
+.oh-life-body > aside h3 { font-size: 0.86rem; font-weight: 750; margin-bottom: 0.4rem; }
+.oh-life-body > aside p { color: var(--life-soft); font-size: 0.78rem; line-height: 1.45; }
+.oh-life .oh-life-faint { color: var(--life-faint); font-size: 0.75rem; line-height: 1.4; margin-top: 0.2rem; }
+.oh-life-row { align-items: baseline; display: flex; font-size: 0.78rem; gap: 0.6rem; justify-content: space-between; line-height: 1.55; }
+.oh-life-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oh-life-log { border-top: 1px solid var(--life-line); margin-top: 0.4rem !important; padding-top: 0.35rem !important; }
+.oh-life-log .oh-life-row { color: var(--life-soft); font-size: 0.73rem; }
+.oh-life-log .oh-life-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oh-life-log b { font-weight: 600; }
+.oh-life-people { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.oh-life-people .oh-life-row b { font-size: 0.82rem; white-space: normal; }
+.oh-life-people p { margin-top: 0.35rem; }
+.oh-life-feels { color: var(--life-faint); font-size: 0.7rem; white-space: nowrap; }
+.oh-life-feels.is-cold { color: #fca5a5; }
+.oh-life-feels.is-close { color: var(--life-warm); }
+.oh-life-link { background: none; border: 0; color: var(--life-soft); cursor: pointer; font: inherit; font-size: 0.74rem; min-height: 1.9rem; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; }
+.oh-life-link:hover { color: #fff; }
+
+.oh-life-plans { border-bottom: 1px solid var(--life-line); display: grid; gap: 0.6rem; padding: 1rem 1.25rem; }
+.oh-life-plans > label { font-size: 0.92rem; font-weight: 750; }
+.oh-life-plans ol { display: grid; gap: 0.3rem; }
+.oh-life-plans li { align-items: center; border-left: 2px solid var(--life-warm); display: flex; font-size: 0.84rem; gap: 0.5rem; justify-content: space-between; line-height: 1.4; padding-left: 0.7rem; }
+.oh-life-plans li button { background: none; border: 0; color: var(--life-faint); cursor: pointer; min-height: 2rem; min-width: 2rem; }
+.oh-life-write { align-items: stretch; display: flex; gap: 0.5rem; }
+.oh-life textarea { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; box-sizing: border-box; color: #fff; flex: 1; font: inherit; font-size: 0.86rem; line-height: 1.4; min-width: 0; padding: 0.55rem 0.7rem; resize: vertical; width: 100%; }
+.oh-life textarea::placeholder { color: rgba(255, 255, 255, 0.5); }
+.oh-life-button { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 650; min-height: 2.4rem; padding: 0 0.9rem; white-space: nowrap; }
+.oh-life-button:not(:disabled):hover { background: rgba(255, 255, 255, 0.16); }
+.oh-life-button:disabled { cursor: default; opacity: 0.45; }
+.oh-life-button.is-main { background: var(--life-warm); border-color: var(--life-warm); color: #221a0a; }
+.oh-life-button.is-main:not(:disabled):hover { background: #f2d397; }
+.oh-life-pass { align-items: center; display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.oh-life-pass > span { color: var(--life-soft); flex: 1 1 8rem; font-size: 0.8rem; }
+.oh-life-ask { align-items: center; background: rgba(232, 195, 122, 0.1); border-radius: 8px; display: flex; gap: 0.75rem; justify-content: space-between; padding: 0.6rem 0.75rem; }
+.oh-life-ask p { font-size: 0.82rem; line-height: 1.45; }
+.oh-life-ask b { color: var(--life-warm); display: block; font-size: 0.75rem; }
+.oh-life-error { color: #fdba74; font-size: 0.78rem; }
+.oh-life-begin { border-bottom: 1px solid var(--life-line); display: grid; gap: 0.55rem; justify-items: start; padding: 1rem 1.25rem; }
+.oh-life-begin h3 { font-size: 0.92rem; }
+.oh-life-begin p { color: var(--life-soft); font-size: 0.8rem; line-height: 1.45; }
+.oh-life-working { color: var(--life-warm); font-size: 0.82rem; }
+
+/* A pocket diary: the day in the margin, the words beside it. */
+.oh-life-diary { padding: 0.4rem 1.25rem 1.5rem; }
+.oh-life-entry { display: grid; gap: 1rem; grid-template-columns: 2.6rem minmax(0, 1fr); padding: 0.9rem 0; }
+.oh-life-entry + .oh-life-entry { border-top: 1px solid var(--life-line); }
+.oh-life-day { color: var(--life-faint); font-size: 0.7rem; line-height: 1.1; text-align: right; }
+.oh-life-day strong { display: block; font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.6rem; font-weight: 400; }
+.oh-life-entry.is-new .oh-life-day { color: var(--life-warm); }
+.oh-life-entry h3 { color: var(--life-ink); font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.05rem; line-height: 1.3; }
+.oh-life-entry p { color: rgba(255, 255, 255, 0.84); font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 0.92rem; line-height: 1.58; margin-top: 0.35rem; max-width: 65ch; }
+.oh-life-marks { color: var(--life-faint); display: flex; flex-wrap: wrap; font-size: 0.74rem; font-variant-numeric: tabular-nums; gap: 0.15rem 0.9rem; margin-top: 0.25rem; }
+.oh-life-marks [data-went="done"] { color: #a3d9a5; }
+.oh-life-marks [data-went="going"] { color: var(--life-warm); }
+.oh-life-marks [data-went="refused"], .oh-life-marks [data-went="impossible"] { color: #fca5a5; }
+
+.oh-life.is-narrow .oh-life-body { display: block; overflow-y: auto; }
+.oh-life.is-narrow .oh-life-body > main, .oh-life.is-narrow .oh-life-body > aside { overflow: visible; }
+.oh-life.is-narrow .oh-life-body > aside { border-left: 0; border-top: 1px solid var(--life-line); }
+.oh-life.is-narrow .oh-life-entry { gap: 0.75rem; grid-template-columns: 2.1rem minmax(0, 1fr); }
+.oh-life.is-narrow .oh-life-button { min-height: 2.75rem; }
+.oh-life.is-narrow .oh-life-pass > span { flex-basis: 100%; }
+.oh-life :focus-visible, .oh-life-launch:focus-visible { outline: 2px solid var(--life-warm, #e8c37a); outline-offset: 2px; }
+
+.oh-life-launch { align-items: center; background: var(--oh-ui-glass-chip, rgba(255, 255, 255, 0.04)); border: 1px solid var(--oh-ui-glass-line, rgba(255, 255, 255, 0.1)); border-radius: 10px; color: #fff; cursor: pointer; display: flex; height: 3.3rem; justify-content: center; position: relative; width: 3.3rem; }
+.oh-life-launch:hover { background: var(--oh-ui-glass-hover, rgba(255, 255, 255, 0.08)); }
+.oh-life-launch.is-open { background: var(--oh-ui-glass-active, rgba(255, 255, 255, 0.14)); border-color: var(--oh-ui-glass-active-line, rgba(255, 255, 255, 0.34)); }
+.oh-life-launch span { align-items: center; background: #e8c37a; border-radius: 999px; color: #221a0a; display: flex; font-size: 0.68rem; font-weight: 800; height: 1.15rem; justify-content: center; position: absolute; right: -0.25rem; top: -0.25rem; width: 1.15rem; }
+@media (prefers-reduced-motion: reduce) { .oh-life { transition: none; } }

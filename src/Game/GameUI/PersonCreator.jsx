@@ -1,0 +1,67 @@
+/*! Open Historia — beginning a game as one person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// The "Live as a person" tab of the new-game picker: who they are in the
+// player's words, and where they live. The rest of their life is filled in once
+// the game is open (life.jsx, runtime/person.js), so nothing is asked of the AI here.
+import { useMemo, useState } from "react";
+import { isTouchPrimary } from "../../runtime/mobileUi.js";
+
+const LABEL = { color: "rgba(255,255,255,0.75)", display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.3rem" };
+const FIELD = { background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 8, boxSizing: "border-box", color: "#fff", fontFamily: "sans-serif", fontSize: "0.88rem", minHeight: "2.5rem", padding: "0.55rem 0.7rem", width: "100%" };
+const HINT = { color: "rgba(255,255,255,0.58)", fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.3rem" };
+const OPTION = { background: "#1c1c20", color: "#fff" };
+const PAIR = { display: "grid", gap: "0.8rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" };
+const BUTTON = { border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, color: "#fff", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.86rem", fontWeight: 700, minHeight: "2.6rem", padding: "0 1.1rem" };
+
+const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onCancel, busy }) => {
+  const [name, setName] = useState("");
+  const [about, setAbout] = useState("");
+  const [country, setCountry] = useState("");
+  const [town, setTown] = useState("");
+  const [pay, setPay] = useState("");
+  const [unit, setUnit] = useState("");
+  const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
+  const chosen = country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
+  const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
+  const ready = Boolean(name.trim() && chosen) && !busy;
+  const submit = (event) => {
+    event.preventDefault();
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim() });
+  };
+  return (
+    <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
+      <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
+        Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. The AI governs your country.
+      </p>
+      <div style={PAIR}>
+        <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="Carlos Gomez" style={FIELD} /></label>
+        <label><span style={LABEL}>Your country</span>
+          <select value={chosen} onChange={(event) => setCountry(event.target.value)} style={FIELD}>
+            <option value="" style={OPTION}>Choose a country…</option>
+            {options.map((entry) => <option key={entry.code} value={entry.code} style={OPTION} data-no-translate>{entry.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <label><span style={LABEL}>Who you are</span>
+        <textarea value={about} rows={4} maxLength={1200} onChange={(event) => setAbout(event.target.value)} placeholder="34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own." style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+        <span style={{ ...HINT, display: "block" }}>Age, work, family, what you want. Whatever you leave out, the AI fills in.</span>
+      </label>
+      <div style={PAIR}>
+        <label><span style={LABEL}>Town (optional)</span><input value={town} maxLength={80} onChange={(event) => setTown(event.target.value)} style={FIELD} /></label>
+        <div>
+          <span style={LABEL}>Pay a month (optional)</span>
+          <div style={{ display: "grid", gap: "0.4rem", gridTemplateColumns: "1fr 6.5rem" }}>
+            <input aria-label="Pay a month" inputMode="numeric" value={pay} maxLength={15} onChange={(event) => setPay(event.target.value)} style={FIELD} />
+            <input aria-label="Currency" value={unit} maxLength={20} placeholder="pesos" onChange={(event) => setUnit(event.target.value)} style={FIELD} />
+          </div>
+          <span style={{ ...HINT, display: "block" }}>Left empty, it is worked out in dollars from your country&apos;s wealth.</span>
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <button type="submit" className="oh-tap-row" disabled={!ready} style={{ ...BUTTON, background: "#e8c37a", borderColor: "#e8c37a", color: "#221a0a", cursor: ready ? "pointer" : "default", flex: 1, opacity: ready ? 1 : 0.5 }}>{busy ? "Creating…" : "Begin this life"}</button>
+        <button type="button" className="oh-tap-row" onClick={onCancel} style={{ ...BUTTON, background: "rgba(255,255,255,0.06)" }}>Cancel</button>
+      </div>
+    </form>
+  );
+};
+
+export default PersonCreator;

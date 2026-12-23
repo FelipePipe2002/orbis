@@ -27,6 +27,8 @@ export const SKIP_PHASES = Object.freeze({
   fighting: "Fighting the war",
   recordingWar: "Writing the war into the record",
   writing: "Writing the events",
+  // The days of somebody the player lives as (personRequest.js).
+  living: "Living your days",
   // A local model's storylines (localStorylines.js).
   stories: "Following the long stories",
   checking: "Checking the skip",

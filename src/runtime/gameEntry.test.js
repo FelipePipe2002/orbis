@@ -234,6 +234,8 @@ test("every way out of the menu opens a game: each flow closes it and then has t
     startGameForCountry: /await createGame\(\{[\s\S]*?setActive: true,/,
     startGameForFaction: /await createGame\(\{[\s\S]*?setActive: true,/,
     startGameForGroup: /await createGame\(\{[\s\S]*?setActive: true,/,
+    // (Whoever the player lives as is written into the game before it is opened.)
+    startGameForPerson: /await createGame\(\{[\s\S]*?setActive: false[\s\S]*?await saveGame\([\s\S]*?await activateGame\(gameId\);/,
     handleGameClone: /await createGame\(\{[\s\S]*?setActive: true,/,
     playAppliedMap: /await createGame\(\{[\s\S]*?setActive: true,/,
     handleGameActivate: /await activateGame\(gameId\);/,
@@ -258,7 +260,7 @@ test("every way out of the menu opens a game: each flow closes it and then has t
     "the menu is closed somewhere new: that flow must open a game through the library, or close it with enterActiveGame",
   );
   // A flow that fails opens the menu again, so the cover does not stay up over no game.
-  for (const name of ["startGameForCountry", "startGameForFaction", "startGameForGroup", "handleGameClone", "playAppliedMap", "handleGameActivate", "handleMissingScenarioImport"]) {
+  for (const name of ["startGameForCountry", "startGameForFaction", "startGameForGroup", "startGameForPerson", "handleGameClone", "playAppliedMap", "handleGameActivate", "handleMissingScenarioImport"]) {
     assert.match(flow(name), /catch \(nextError\) \{[\s\S]*?setMenuOpen\(true\);/, `${name} leaves the menu closed when it fails`);
   }
 });

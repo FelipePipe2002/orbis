@@ -14,6 +14,8 @@ import {
     loadRollbackSnapshotIndex,
 } from "../../runtime/assets.js";
 import { undoableTurns } from "../../runtime/turnCommit.js";
+import { LET_TIME_PASS, SKIP_PROGRESS } from "./life.jsx";
+import { livesAsPerson } from "../../runtime/person.js";
 import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
 import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
 import { checksHeldError } from "../AI/turnChecks.js";
@@ -2623,8 +2625,12 @@ const DateWidget = ({
     // skip is generated in pieces (AI/jumpSegments.js).
     const [jumpProgress, setJumpProgress] = useState("");
     // A phase of the skip as it starts: "Writing 1 month of events… (part 2 of 3)".
-    const showSkipPhase = ({ label, detail } = {}) =>
-        setJumpProgress(label ? `${label}…${detail ? ` (${detail})` : ""}` : "");
+    const showSkipPhase = ({ label, detail } = {}) => {
+        const text = label ? `${label}…${detail ? ` (${detail})` : ""}` : "";
+        setJumpProgress(text);
+        // (The Life panel says it too, where the player is one person: life.jsx.)
+        window.dispatchEvent(new CustomEvent(SKIP_PROGRESS, { detail: { text } }));
+    };
     // When the skip or retry now running began, for the clock in its progress
     // row; 0 while none is. Held here because the row is not: it is shown in two
     // panels and mounted afresh whenever the player moves between them.
@@ -2916,12 +2922,14 @@ const DateWidget = ({
         // throw before the try would leave the panel live for good.
         const landingDate = mode === "auto" ? "" : jumpTargetDate(currentDate, days);
         // Settings, AI: off leaves the skip behind the Timeline panel's spinner.
-        const live = getMapSettingDefaultOn(MAP_SETTING_KEYS.liveSkipEvents);
+        // (Somebody's own days are read in their diary, not in the world's events: life.jsx.)
+        const asPerson = livesAsPerson(worldState);
+        const live = !asPerson && getMapSettingDefaultOn(MAP_SETTING_KEYS.liveSkipEvents);
 
         // Watched from the Events panel, which fills as the model writes and
         // carries the spinner underneath. A failed or held turn goes back to the
         // Timeline panel, where those notices live.
-        setPanel(live ? "history" : "skip");
+        setPanel(asPerson ? "life" : live ? "history" : "skip");
         setIsLoading(true);
         setSkipInFlight(live);
         setJumpProgress("");
@@ -3035,7 +3043,7 @@ const DateWidget = ({
                 summary: lastTurn?.summary || "",
             }, { verbose: true });
 
-            setPanel("history");
+            setPanel(asPerson ? "life" : "history");
         } catch (jumpError) {
             // Every notice that explains why lives in the Timeline panel, so go
             // back rather than leave the player on a panel that stopped filling.
@@ -3081,6 +3089,15 @@ const DateWidget = ({
         // Read before the abort: it closes the request this is taken from.
         cancelledRequestRef.current = requestActivity.current();
         controller.abort(new DOMException("Timeline jump cancelled.", "AbortError"));
+    }, []);
+
+    // The Life panel lets time pass, and calls it off, from where the plans are written.
+    const letTimePass = React.useRef(null);
+    letTimePass.current = ({ days, cancel }) => (cancel ? cancelJump() : void runJump(days));
+    useEffect(() => {
+        const heard = (event) => letTimePass.current?.(event?.detail ?? {});
+        window.addEventListener(LET_TIME_PASS, heard);
+        return () => window.removeEventListener(LET_TIME_PASS, heard);
     }, []);
 
     // "Cancel all AI requests" (Settings → AI requests) stops a skip, or a held

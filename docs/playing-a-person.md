@@ -1,6 +1,6 @@
-# Playing a person (design, not built)
+# Playing a person
 
-What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
+What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first part** (`runtime/person.js`, `AI/personRequest.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
 
 ## The main choice
 
@@ -45,17 +45,22 @@ About ten of the local questions say "the player governs X" (`local*.js`), as do
 
 ## A person's turn
 
-1. Code: days pass, pay and rent, who of their people acts (by feeling, want and how long they were silent), which planned events fall in it.
-2. Judge the plans (one small request).
-3. Beside it: does any of the news reach them (one small request; not on a day without news).
-4. Tell the plans' stories, somebody's own act and the news that reached them (one request).
-5. In the background: feelings and memories of those who were there; a decision when one is due.
+As built. Everything about them is in `world.person`, apart from the events and the orders: a diary among the world's events would end up in the newspaper, the history and every prompt.
 
-The world does not need its whole turn for a day of a life: it runs when a week or more has gone by since the last, over all the days since. Dates have no hours yet; parts of a day (morning, afternoon, evening, night) come later.
+1. **Judge the plans** (`buildPlansRequest`): for each, whether they can do it alone, what it depends on, how long it takes, what others answer, how it went, who feels what, what was paid. Then what is changed in their life: work, pay, home, health, mood, somebody new.
+2. **See which of the news reaches them** (`buildNewsRequest`), at most every third day.
+3. **Tell it** (`buildStoriesRequest`): the plans, somebody's own act (`whoActs` picks who, by silence and feeling), the news that reached them; and the question each leaves them with.
+4. **Code** (`withDaysLived`): pay and costs on the first of the month, the price of each plan, feelings, memories, the diary.
+
+Nothing is written until the period lands, so a question that fails leaves the plans where they were. For a few days that is all, and `applySimulationResult` moves time on with no events (`landPersonDays`). Once a week has gone by since the world's last turn (`worldDue`) the ordinary skip runs as well, with no orders, letters, decisions or home politics; what a scenario planned for the days between comes at its start (`overlooked`).
+
+Two rules about money the model needed: a sum the player names in a plan ("tools for 200,000 pesos") is asked about by itself, paid, given or neither; and what they cannot pay for is not offered.
+
+Not there yet: the home country's government does little of its own accord (`courts.js` still leaves it to the player), advisor and Rostra are hidden, turns are whole days.
 
 ## In what order
 
-1. **Carlos for a week.** The record, creating him from a few words, plans judged and told, money by code, the person's panel, governing screens hidden.
+1. **Carlos for a week (built).** The record, creating him from a few words, plans judged and told, money by code, the person's panel, governing screens hidden.
 2. **People.** Conversations with them, what they want and remember, acts of their own.
 3. **The world reaches him.** News in his life, the home country governed by the AI, the world's turn once a week.
 4. **Scenarios with people.** A sheet for persons and ready characters in the Scenario Editor; Hogwarts made with it, its canon as planned events with needs.

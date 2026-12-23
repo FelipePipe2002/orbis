@@ -13,6 +13,8 @@
 // Search on its own.
 
 import { isFeatureEnabled, useActiveFeatures } from "../../runtime/gameFeatures.js";
+import { livesAsPerson } from "../../runtime/person.js";
+import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 
 // The pill itself.
 export const DOCK_BOTTOM_REM = 0.5;
@@ -28,8 +30,10 @@ export const DOCK_LAUNCHERS = ["chat", "actions", "social"];
 
 // The launchers a game shows: Rostra only while its feature is on
 // (server/gameFeatures.js socialMedia), and the dock as wide as what it holds.
-export const dockLaunchers = ({ social = true } = {}) =>
-    (social ? DOCK_LAUNCHERS : DOCK_LAUNCHERS.filter((launcher) => launcher !== "social"));
+// Somebody's life (runtime/person.js) has one of its own in place of Chat and
+// Actions, which are a government's.
+export const dockLaunchers = ({ social = true, life = false } = {}) =>
+    (life ? ["life"] : social ? DOCK_LAUNCHERS : DOCK_LAUNCHERS.filter((launcher) => launcher !== "social"));
 
 // Sums of tenths are not exact in floating point (0.65 + 3 × 4.05 is
 // 12.799999999999999); the styles get them rounded to the thousandth.
@@ -67,7 +71,8 @@ export const dockGeometry = (buttons = DOCK_LAUNCHERS.length) => {
 // read it, so switching Rostra off closes the gap it would leave.
 export const useDockGeometry = () => {
     const social = isFeatureEnabled(useActiveFeatures(), "socialMedia");
-    const launchers = dockLaunchers({ social });
+    const life = useRuntimeState("world", livesAsPerson) === true;
+    const launchers = dockLaunchers({ social, life });
     return { launchers, ...dockGeometry(launchers.length) };
 };
 

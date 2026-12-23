@@ -54,6 +54,46 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // The first part of playing a person: runtime/person.js, AI/personRequest.js, GameUI/life.jsx
+    // (docs/playing-a-person.md says what comes after it).
+    id: "2026-12-an-ordinary-life",
+    kind: "major",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        theme: "ordinaryLife",
+        title: "An ordinary life",
+        lead: "You no longer have to be a country. Be one person in it, with a job, a home, some money and people who want something of you, while the world goes on outside.",
+        sections: [
+          {
+            heading: "Begin as anybody",
+            icon: "people",
+            items: ["Start a new game and choose Live as a person. Say who you are in your own words; the AI fills in your work, your home and the people you know. Not right? Change the words and have it written again."],
+          },
+          {
+            heading: "Plans, not orders",
+            icon: "book",
+            items: [
+              "Write what you set out to do, up to four things at a time, and let a day, three days or a week pass. Your diary tells what came of it.",
+              "Others answer for themselves. The boss may refuse, and a new job takes longer than an afternoon.",
+            ],
+          },
+          {
+            heading: "Money and people",
+            icon: "note",
+            items: ["Pay comes and bills fall due on the first of the month, and what you do costs or earns. The people you know grow closer or colder, remember, and come to you with questions of their own."],
+          },
+          {
+            heading: "The world outside",
+            icon: "map",
+            items: ["Once a week of your life the world has its own turn, and now and then its news reaches your street. This is the first part: talking with people face to face and playing as a leader who falls or rises come later."],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-the-future-is-open",
     kind: "minor",
     date: "2026-12-23",

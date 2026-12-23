@@ -7,6 +7,7 @@ import { LibraryTopBar, TOP_BAR_OFFSET, openLibraryTab, useMainMenuOpen } from "
 import { ApiSetupPrompt } from "./apiSetupPrompt.jsx";
 import { GameLoadingScreen, LOADING_CEILING_MS, useGameLoading } from "./gameLoadingScreen.jsx";
 import { setOpenGameCountry, useLibraryState } from "../../runtime/library.js";
+import { livesAsPerson } from "../../runtime/person.js";
 import { playerAtWar } from "../../runtime/playerAtWar.js";
 import { enterGame, useGameEntered } from "../../runtime/gameEntry.js";
 import { useActiveFeatures, activeWars } from "../../runtime/gameFeatures.js";
@@ -677,7 +678,11 @@ const Main = ({
   // Nobody is playing a game that has not been opened: no country, so no war.
   const playerCountry = gameEntered ? activeGame?.country || "" : "";
   const warFronts = useRuntimeState("world", (world) => playerFrontsKey(world?.battlefields, playerCountry, world?.wars), playerCountry);
-  const hasFronts = Boolean(warFronts) && activeWars().battlefields;
+  // Where the player is one person (runtime/person.js), what a government commands is out of sight: the
+  // forces, the war room and the cabinet's advisor. Their life opens with the game.
+  const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
+  useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel("life"); }, [asPerson, mainMenuOpen]);
+  const hasFronts = Boolean(warFronts) && activeWars().battlefields && !asPerson;
   // (Forces built up in peace are no war: the music does not go to war for them.)
   const atWar = hasFronts && fightingIn(warFronts);
   // For the music, at war is wider than the war room's button: the player's
@@ -841,13 +846,13 @@ const Main = ({
             />
             <NewsButton dockStyle={advisorDockStyle} />
             <Search mapRef={mapRef} besideWarRoom={hasFronts} />
-            <ForcesPanel
+            {!asPerson && <ForcesPanel
               mapRef={mapRef}
               topOffset={TOP_BAR_OFFSET}
               open={isForcesOpen}
               onToggle={() => setIsForcesOpen((v) => !v)}
-            />
-            <AdvisorButton
+            />}
+            {!asPerson && <AdvisorButton
               isAdvisorOpen={isAdvisorOpen}
               isMobile={isMobile}
               dockStyle={advisorDockStyle}
@@ -856,7 +861,7 @@ const Main = ({
                 setIsCountryOpen(false);
                 setIsAdvisorOpen((open) => !open);
               }}
-            />
+            />}
           </>
         )}
       </div>
