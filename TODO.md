@@ -4,7 +4,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **Playing a person.** A kind of entity beside countries: a person in the world, with a name, a background, a place, people they know, and the statistics the scenario chooses (money, salary, health). Turns of hours or days, events about their life while the world goes on around them, chats with people as with countries. "Hogwarts: Live Another Life" does it today by calling a wizard a country, with 268,000 characters of rules, which no local model can hold. Begin small: Carlos Gomez in the world of 2026, with money, a job and a few people he knows. Leaders that change (`leaders.js`) and events of the future (`futureEvents.js`) are there for it.
+- **Playing a person.** Somebody with a name, work, money and people they know, while the world goes on around them. Investigated and tried on the 9B: [docs/playing-a-person.md](docs/playing-a-person.md). Begins with Carlos Gomez in the world of 2026, for a week.
 - **Not in code:** promises in a campaign, breaking a trade deal, using a secret. The player writes an order or a chat, and the AI judges what comes of it.
 - **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.
