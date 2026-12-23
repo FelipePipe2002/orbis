@@ -60,7 +60,7 @@ test("a story already told is left out, a new step of it and the player's own or
   const orders = (title) => event(title, { impacts: { actionIds: ["order-1"] } });
   assert.deepEqual(withoutRetold([orders(prior[2].title), orders("Brigade Ambushed Outside Bahia Blanca"), event("Quake Hits Lima"), event("Coup Fails in Ankara")], prior).retold, [prior[2].title]);
   assert.equal(sameStory("Global climate summit in Paris sees leaders commit", "Global Climate Summit in Paris Sees Leaders Commit"), true);
-  assert.match(localSkipNote("Argentina"), /At most a third of the events concern Argentina/);
+  assert.match(localSkipNote("Argentina"), /About 4 events in 10 concern Argentina/);
 });
 
 test("what the skip recorded itself stands", () => {
@@ -112,16 +112,25 @@ test("a skip asked of a local model is bounded, and says where things happen", (
   assert.deepEqual(dropTrailingPosts([event("A"), event("Social Media: B"), event("C"), event("Social Media: D")]).map((entry) => entry.title), ["A", "Social Media: B", "C"]);
 });
 
-test("those who sign together, and those of one bloc, are on better terms, every two of them", () => {
-  const pact = { events: [event("The Austral Pact is signed in Montevideo")], summary: "s" };
-  const relations = [{ a: "Argentina", b: "Chile", score: 55 }, { a: "Argentina", b: "Paraguay", score: 15 }, { a: "Chile", b: "Bolivia", score: -40 }];
-  const partners = [{ name: "Austral Pact", countries: ["Argentina", "Chile", "Paraguay", "Bolivia"] }];
+test("those who sign together are on better terms, every two of them", () => {
+  const pact = { events: [event("A trade pact is signed in Lima")], summary: "s" };
   const scores = ({ payload }) => Object.fromEntries(payload.relationUpdates.split("\n").filter(Boolean).map((line) => { const [a, b, score] = line.split("~"); return [`${a}-${b}`, Number(score)]; }));
-  assert.deepEqual(scores(mergeLocalConsequences(pact, null, { relations, partners })), { "Argentina-Paraguay": 45, "Argentina-Bolivia": 45, "Chile-Paraguay": 45, "Paraguay-Bolivia": 45 });
-  // One the events moved is left where they put it, and a bloc nobody mentions warms nobody.
-  const cold = { relations: [{ event: 1, countryA: "Paraguay", countryB: "Argentina", change: "worse", why: "a dispute" }] };
-  assert.equal(scores(mergeLocalConsequences(pact, cold, { relations, partners }))["Paraguay-Argentina"], 5);
-  assert.deepEqual(scores(mergeLocalConsequences({ ...pact, events: [event("A storm in Brazil")] }, null, { relations, partners })), {});
   const signed = { agreements: [{ event: 1, stage: "signed", kind: "trade_economic", parties: ["Peru", "Ecuador", "Chile"], title: "Pacific Trade", terms: "t" }] };
-  assert.deepEqual(scores(mergeLocalConsequences(pact, signed, { relations: [] })), { "Peru-Ecuador": 25, "Peru-Chile": 25, "Ecuador-Chile": 25 });
+  assert.deepEqual(scores(mergeLocalConsequences(pact, signed, { relations: [{ a: "Peru", b: "Chile", score: 40 }] })), { "Peru-Ecuador": 25, "Ecuador-Chile": 25 });
+  // One the events moved is left where they put it.
+  const cold = { ...signed, relations: [{ event: 1, countryA: "Peru", countryB: "Ecuador", change: "worse", why: "a dispute" }] };
+  assert.equal(scores(mergeLocalConsequences(pact, cold, { relations: [] }))["Peru-Ecuador"], -10);
+});
+
+test("joining a bloc is no alliance, and one written down as such is ended", () => {
+  const blocs = [{ name: "Austral Pact", countries: ["Argentina", "Chile", "Paraguay"], defence: false }];
+  const told = { events: [event("Paraguay's Congress ratifies the Austral Pact")], summary: "s" };
+  const deal = (extra) => ({ agreements: [{ event: 1, stage: "signed", kind: "alliance", parties: ["Argentina", "Paraguay"], title: "Congress Ratification", terms: "Paraguay joins.", ...extra }] });
+  assert.equal(mergeLocalConsequences(told, deal(), { blocs }).payload.agreementUpdates, "");
+  assert.equal(mergeLocalConsequences(told, deal({ kind: "trade_economic", title: "Austral Pact Charter" }), { blocs }).payload.agreementUpdates, "");
+  // An alliance with somebody outside it, or one in a pact that is for defence, is one.
+  assert.match(mergeLocalConsequences(told, deal({ parties: ["Argentina", "Peru"] }), { blocs }).payload.agreementUpdates, /~start~alliance~/);
+  assert.match(mergeLocalConsequences(told, deal(), { blocs: [{ ...blocs[0], defence: true }] }).payload.agreementUpdates, /~start~alliance~/);
+  const agreements = [{ id: "bad", title: "Paraguayan Congress Ratification", type: "alliance", parties: ["Argentina", "Paraguay"], status: "active" }, { id: "good", title: "Defence League", type: "alliance", parties: ["Argentina", "Chile"], status: "active" }];
+  assert.match(mergeLocalConsequences(told, null, { blocs, agreements }).payload.agreementUpdates, /^bad~end~alliance~Argentina,Paraguay~1~[^\n]*$/);
 });

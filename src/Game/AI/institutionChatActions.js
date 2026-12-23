@@ -40,6 +40,16 @@ export const institutionChatActionValidationError = (entry) => {
   return "";
 };
 
+// What a proposal does once passed, written as its type (runtime/institutionBenefits.js
+// PROPOSAL_EFFECTS): "trade", "sanctions: Borduria". The action has no room for
+// fields of its own (institutionLifecycleGeminiTransport.test.js).
+const effectOf = (value) => {
+  const [, effect, target] = /^(trade|defence|defense|project|sanctions)\b[\s:,-]*(?:on\s+)?(.*)$/i.exec(text(value)) ?? [];
+  if (!effect) return {};
+  const name = lower(effect) === "defense" ? "defence" : lower(effect);
+  return name === "sanctions" ? (target ? { proposalType: "resolution", effect: name, targetCountry: clip(target, 80) } : { proposalType: "resolution" }) : { proposalType: "resolution", effect: name };
+};
+
 export const normalizeInstitutionChatAction = (entry) => {
   if (!entry || typeof entry !== "object") return null;
   const type = lower(entry.type ?? entry.action ?? entry.op);
@@ -57,6 +67,7 @@ export const normalizeInstitutionChatAction = (entry) => {
       title,
       summary,
       proposalType: clip(entry.proposalType ?? entry.kind ?? "resolution", 120) || "resolution",
+      ...effectOf(entry.proposalType),
     };
   }
 

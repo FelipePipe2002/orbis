@@ -69,7 +69,7 @@ export const forLocalModel = (tool, days) => {
   if (!events?.items?.properties?.places) return tool;
   const { items } = events;
   // The storylines are a question of their own (localStorylines.js).
-  // And so is what the events changed at home (localHomeAffairs.js); politicalClaims checks that against the text.
+  // And so are the player's projects (localProjects.js), and what the events changed at home (localHomeAffairs.js); politicalClaims checks that against the text.
   const { storylineUpdates: _storylines, politicalClaims: _claims, ...properties } = tool.schema.properties;
   const { impacts } = items.properties;
   return {
@@ -86,7 +86,7 @@ export const forLocalModel = (tool, days) => {
             properties: {
               ...items.properties,
               places: { ...items.properties.places, minItems: 1 },
-              ...(impacts?.properties ? { impacts: { ...impacts, properties: withoutKey(impacts.properties, "politicalActorOps") } } : {}),
+              ...(impacts?.properties ? { impacts: { ...impacts, properties: withoutKey(withoutKey(impacts.properties, "politicalActorOps"), "projectOps") } } : {}),
             },
             required: [...new Set([...(items.required ?? []), "places"])],
           },
@@ -191,7 +191,13 @@ const numbersIn = (lines, field) => new Set(lines.flatMap((line) => (line.split(
 // payload handed in is not touched. { payload, added } counts what was added.
 // `countries` are the names on the map: a party that is none of them
 // ("international partners") signs nothing. Empty, every name is taken.
-export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], partners = [] } = {}) => {
+export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], blocs = [] } = {}) => {
+  // `blocs`: [{ name, countries, defence }], the institutions there are. Joining one,
+  // or ratifying its charter, is the institution's own record and no treaty
+  // besides: a parliament's vote for a regional bloc was written down as a
+  // military alliance, which binds its parties to fight.
+  const isTheBlocs = (parties, words, kind) => list(blocs).some((bloc) => text(bloc.name) && parties.every((party) => list(bloc.countries).some((member) => fold(member) === fold(party)))
+    && (fold(words.title).includes(fold(bloc.name)) || (MAJOR_AGREEMENTS.has(kind) && !bloc.defence && fold(`${words.terms} ${words.event}`).includes(fold(bloc.name)))));
   const onMap = new Map(list(countries).map((name) => [fold(name), text(name, 60)]));
   const countryOf = (name) => (onMap.size ? onMap.get(fold(name)) ?? "" : text(name, 60));
   const events = list(payload?.events).map((event) => {
@@ -217,7 +223,8 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
     const parties = [...new Set(list(entry?.parties).map(countryOf).filter(Boolean))];
     const kind = AGREEMENT_KINDS.includes(entry?.kind) ? entry.kind : "other";
     const key = `${kind}:${pairKey(parties)}`;
-    if (!event || entry.stage !== "signed" || parties.length < 2 || signedAt.has(Number(entry.event)) || known.has(key)) continue;
+    if (!event || entry.stage !== "signed" || parties.length < 2 || signedAt.has(Number(entry.event)) || known.has(key)
+      || isTheBlocs(parties, { title: entry.title, terms: entry.terms, event: `${event.title} ${event.description}` }, kind)) continue;
     known.add(key);
     // The parties are part of a comma-separated field.
     signed.push([`${slug(entry.title)}-${text(event.date, 4)}`, "start", kind, parties.map((party) => party.replaceAll(",", " ")).join(","), Number(entry.event), text(entry.title, 120), text(entry.terms, 400)].join("~"));
@@ -240,11 +247,21 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
     if (Math.abs(step) >= 25) makeMajor(at(entry));
   }
 
-  // Those who have just signed something together, and those who sit in one bloc
-  // (`partners`: [{ name, countries }]), are on better terms for it, every two of
-  // them: a pact of four was three countries friendly with the player and
-  // strangers to each other. Only up, only where no event moved the two apart,
-  // and only by an event that tells of it.
+  // One recorded so before is ended, by the event of this period that tells of
+  // the institution: it was never signed.
+  for (const agreement of list(agreements)) {
+    if (!MAJOR_AGREEMENTS.has(fold(agreement?.type)) || fold(agreement?.status || "active") !== "active" || !/ratif/i.test(text(agreement.title))) continue;
+    const bloc = list(blocs).find((entry) => !entry.defence && list(agreement.parties).every((party) => list(entry.countries).some((member) => fold(member) === fold(party))));
+    const number = bloc ? events.findIndex((event) => fold(`${event.title} ${event.description}`).includes(fold(bloc.name))) + 1 : 0;
+    if (!number || signed.some((line) => line.split("~")[0] === agreement.id)) continue;
+    signed.push([agreement.id, "end", fold(agreement.type), list(agreement.parties).join(","), number, text(agreement.title, 120), `It is part of ${text(bloc.name, 80)}.`].join("~"));
+    added.agreements += 1;
+  }
+
+  // Those who have just signed something together are on better terms for it,
+  // every two of them: a pact of four was three countries friendly with the
+  // player and strangers to each other. Only up, and only where no event moved
+  // the two apart. (Members of one institution: runtime/institutionBenefits.js.)
   const warm = (names, least, number, why) => names.forEach((one, index) => names.slice(index + 1).forEach((other) => {
     const pair = [countryOf(one), countryOf(other)];
     const key = pairKey(pair);
@@ -258,10 +275,6 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
     const [, op, kind, parties, numbers, title] = line.split("~");
     const number = Number(String(numbers).split(",")[0]);
     if (fold(op) === "start" && events[number - 1]) warm(String(parties).split(",").map((party) => text(party, 60)), PARTNERS_LEAST[kind] ?? PARTNERS_LEAST.other, number, `Both signed ${title}.`);
-  }
-  for (const { name, countries: together } of list(partners)) {
-    const number = events.findIndex((event) => fold(`${event.title} ${event.description}`).includes(fold(name))) + 1;
-    if (number && text(name)) warm(list(together), PARTNERS_LEAST.alliance, number, `Fellow members of ${name}.`);
   }
 
   // One of a kind to a city: a base under construction for three months is told
@@ -330,10 +343,10 @@ export const withoutRetold = (events, prior, { least = 3 } = {}) => {
 
 // What a local model is told beside the skip's own message. The old headlines are
 // not listed for it: shown the list, one answer in three went down it copying.
-export const localSkipNote = (player = "") => [
+export const localSkipNote = (player = "", share = 40) => [
   "[New events only]",
   "The events already in the history above are over. None of them happens again, under the same headline or another.",
   "Before writing each event, ask what happened in it that had NOT happened by the start of this period. If a story in the event history goes on, write only its next step, one that changes something: a deal is broken or takes effect, a strike ends or spreads, a government falls, someone resigns, dies or is arrested, fighting starts or stops. A visit, a statement, a debate, \"markets react\" or \"tensions remain\" is not an event.",
-  `At most a third of the events concern ${text(player, 80) || "the player's country"}. The rest are spread over at least five other countries on at least three continents, most of them countries the event history does not mention.`,
+  `About ${Math.max(1, Math.min(9, Math.round((Number(share) || 40) / 10)))} events in 10 concern ${text(player, 80) || "the player's country"}: first what came of each order its government gave, every order in an event of its own, then what its earlier decisions lead to. An event lists an order's id only when it tells what came of that very order. The rest are spread over at least four other countries on at least two continents, most of them countries the event history does not mention.`,
   "Name a head of state or government only when you are certain who held the office on that date; otherwise write the office (\"the president of Paraguay\").",
 ].join("\n");

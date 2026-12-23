@@ -23,6 +23,7 @@ import {
 } from "./institutions.js";
 import { resolvePolityIdentity } from "./polityIdentity.js";
 import { addGameDays, compareGameDatesNewestFirst, diffGameDays, isGameDate } from "./gameDates.js";
+import { benefitsOf } from "./institutionBenefits.js";
 import { stableAsciiId } from "./stableId.js";
 import { lookedUp } from "./worldLookups.js";
 
@@ -519,6 +520,11 @@ export const buildInstitutionLifecycleDecisionContext = (world = {}, {
     threatModels.length ? `Primary threat/adversary model: ${threatModels.join(", ")}` : "",
     clean(institution.charter?.note) ? `Charter / obligations: ${clean(institution.charter.note).slice(0, 1200)}` : "",
     `Current members/participants: ${members.length ? members.map((member) => `${member.polity} (${member.status}${member.role && member.role !== "member" ? `, ${member.role}` : ""})`).join(", ") : "none"}.`,
+    `What membership brings: ${[
+      benefitsOf(institution).growth ? `up to ${benefitsOf(institution).growth} points of economic growth a year, the more the larger the other members' economies are` : "no economic advantage",
+      benefitsOf(institution).defence ? "members are bound to defend each other in war" : "no duty to fight for each other",
+      "relations between members grow warmer with time",
+    ].join("; ")}.`,
     `Accession rule: ${lifecycle.accession?.mode || "approval"}; allowed statuses: ${list(lifecycle.accession?.allowedStatuses).join(", ") || "member"}.`,
     ...actorThreatNotes.map((note) => `Compatibility warning: ${note}`),
     clean(date) ? `Today is ${clean(date)}.` : "",

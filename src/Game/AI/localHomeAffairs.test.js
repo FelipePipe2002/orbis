@@ -31,6 +31,13 @@ test("a figure goes from where it stands, by a little or a lot, on the event tha
   assert.deepEqual([next.economy.inflation, next.economy.gdpGrowth, next.indices.energyAutonomy], [22.1, 1.2, 76]);
 });
 
+test("what is spent on the forces raises them, written as the change", () => {
+  const armed = { ...sheet, military: { land: 52, sea: 48, air: 50, quality: 58, technology: 55 } };
+  const { payload } = figures({ navy: ["up a lot", 1], "budget balance": ["down a little", 1] }, { sheetOf: () => armed });
+  assert.deepEqual(payload.events[0].impacts.polityChanges, [{ operation: "update", code: "Argentina", military: { sea: 4 }, stats: { economy: { budgetBalance: "-3.4" } } }]);
+  assert.equal(figures({ navy: ["up a lot", 1] }).added.figures, 0, "no figure, no change");
+});
+
 test("nothing moves without its event, past its limits, or in a country without figures", () => {
   assert.equal(figures({ stability: ["up a lot", 0], inflation: ["up a lot", 9], mood: ["up a lot", 1], unemployment: ["sideways", 1] }).added.figures, 0);
   assert.equal(figures({ stability: ["up a lot", 1] }, { country: "Peru" }).added.figures, 0);

@@ -13,7 +13,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 1e6).toLowerCase();
 
 export const LOCAL_FRESH_EVENTS_TASK = "localFreshEvents";
-const MOST = 6;
+const MOST = 4;
 const COUNTRIES_OFFERED = 14;
 // Of the countries by size, how many are looked through for some to offer: a
 // month's news is not San Marino's.
@@ -23,9 +23,14 @@ const KINDS = Object.freeze({
   "deal or project": "Economy", "natural disaster": "Disaster", "border or armed incident": "Military", "dispute between two countries": "Diplomacy", "discovery or culture": "Culture",
 });
 
-// How many to ask for: what was left out, or what a period this long is short of.
-export const freshEventsWanted = ({ kept = 0, retold = 0, days = 30 } = {}) =>
-  Math.max(0, Math.min(MOST, Math.max(retold, Math.min(10, Math.ceil((Number(days) || 0) / 3)) - kept)));
+// How many events make a full period of this length.
+export const eventsWanted = (days) => Math.min(11, Math.ceil((Number(days) || 0) / 3) + 1);
+
+// How many to ask for: what the period is short of once the player's own events
+// are written (localPlayerEvents.js). They used to be as many as were left out,
+// before those: a month brought six from countries the player had never dealt
+// with and one from their own (2026-12-23).
+export const freshEventsWanted = ({ kept = 0, days = 30 } = {}) => Math.max(0, Math.min(MOST, eventsWanted(days) - kept));
 
 // The countries to offer, the ones the recent events do not name, a different
 // dozen each round. `bySize`: every country on the map, the largest first.
@@ -53,7 +58,7 @@ export const buildLocalFreshEventsRequest = (count, { countries = [], days = 30,
               country: { type: "string", enum: [...countries], description: "Where it happens." },
               kind: { type: "string", enum: Object.keys(KINDS) },
               day: { type: "integer", minimum: 1, maximum: Math.max(1, Math.round(days)), description: "The day of the period it happens on, 1 for the first." },
-              title: { type: "string", minLength: 10, maxLength: 110, description: "The headline: who did what." },
+              title: { type: "string", minLength: 10, maxLength: 110, description: "The headline: the country's name, who, and did what." },
               description: { type: "string", minLength: 120, maxLength: 900, description: "The story under it, three to five sentences: who, where, how, and what came of it." },
             },
             required: ["country", "kind", "day", "title", "description"], additionalProperties: false,
@@ -80,7 +85,9 @@ export const readLocalFreshEvents = (answer, { dateOf, toldBefore = () => false 
   const seen = new Set();
   return list(answer?.events).flatMap((entry) => {
     const country = text(entry?.country, 60);
-    const title = text(entry?.title, 110);
+    const headline = text(entry?.title, 110);
+    // "Heavy snowfall isolates northern towns": of which country, a headline says.
+    const title = headline && country && !fold(headline).includes(fold(country).slice(0, Math.max(4, fold(country).length - 2))) ? `${country}: ${headline}` : headline;
     if (!country || !title || !text(entry?.description) || seen.has(fold(country)) || toldBefore(title)) return [];
     seen.add(fold(country));
     return [{

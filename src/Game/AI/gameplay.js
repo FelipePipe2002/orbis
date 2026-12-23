@@ -69,6 +69,7 @@ import {
   buildPlayerFocusDirective,
   citeNarratedOrders,
   collectPlayerMaterial,
+  actionNeedsEvent,
   combinedShares,
   createPlayerEventTest,
   createSpareTest,
@@ -351,6 +352,7 @@ import {
   yearSpanOf,
 } from "./historyConsolidation.js";
 import { eraWordCount, yearOfDate } from "../../runtime/historyTiers.js";
+import { benefitsOf, fullMembers, membershipGrowth, warmFellowMembers } from "../../runtime/institutionBenefits.js";
 import {
   expandBakedRegionsForRename,
   renamePolityInActions,
@@ -456,6 +458,7 @@ import {
   reconcileRelationScoresWithStatus,
   salvageDiplomaticLedgerPayload,
   validateDiplomaticLedgerPayload,
+  relationIdForPair,
 } from "./nativeDiplomaticDirector.js";
 import {
   appendCountryStatHistorySample,
@@ -498,8 +501,11 @@ import { endpointIsLocal } from "./localEndpoint.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
-import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen, freshEventsWanted, readLocalFreshEvents } from "./localFreshEvents.js";
-import { LOCAL_HOME_AFFAIRS_TASK, buildLocalHomeAffairsRequest, mergeLocalHomeAffairs } from "./localHomeAffairs.js";
+import { LOCAL_COVERT_OPERATIONS_TASK, buildLocalCovertOperationsRequest, operationsToTell, readLocalCovertOperations } from "./localCovertOperations.js";
+import { LOCAL_PROJECTS_TASK, buildLocalProjectsRequest, projectsUnderWay, readLocalProjects } from "./localProjects.js";
+import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen, eventsWanted, freshEventsWanted, readLocalFreshEvents } from "./localFreshEvents.js";
+import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { LOCAL_HOME_AFFAIRS_TASK, buildLocalHomeAffairsRequest, mergeLocalHomeAffairs, moveFigure, describeFigures } from "./localHomeAffairs.js";
 import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
@@ -2896,12 +2902,21 @@ const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal 
 
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
-const withLocalConsequences = async (payload, { signal } = {}) => {
+const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   const prior = await readJson(JSON_URLS.events, { defaultValue: [] }).catch(() => []);
   const [world, game, colors] = await Promise.all([JSON_URLS.world, JSON_URLS.game, JSON_URLS.colors].map((url) => readJson(url, { defaultValue: {} }).catch(() => ({}))));
   const before = normalizeArray(prior?.events ?? prior);
-  const { events: told, retold } = withoutRetold(dropTrailingPosts(payload?.events), before);
-  const events = told.length ? await withFreshEvents(told, { payload, before, retold: retold.length, world, game, signal }) : told;
+  // An order is answered by an event that tells of it, whatever ids the model
+  // put on the others; and a copy that only claimed to answer one is a copy.
+  const names = [normalizeString(game?.country), ...Object.values(world?.institutions?.byId ?? {}).map((institution) => normalizeString(institution?.name))];
+  const { events: claimed, taken } = withoutFalseAnswers(dropTrailingPosts(payload?.events), plan?.orders, { leaveOut: names });
+  if (taken.length) logDebugEvent("turn", `${taken.length} event(s) named an order they do not tell of; the order is asked about on its own.`, taken);
+  // (None are kept to fill the period: others are written in their place below.)
+  const { events: told, retold } = withoutRetold(claimed, before, { least: 0 });
+  const period = { from: normalizeString(plan?.from) || normalizeString(game?.gameDate), to: normalizeString(payload?.stopDate) };
+  period.days = diffGameDays(period.from, period.to) ?? 0;
+  const withHome = await withPlayerEvents(told, { plan, period, before, world, game, signal });
+  const events = await withFreshEvents(withHome, { period, before, retold: retold.length, world, game, signal });
   if (!events.length) return payload;
   if (retold.length) logDebugEvent("turn", `${retold.length} event(s) of the local model's answer told a story again and were left out.`, retold);
   // With an event gone, the numbers its coded lines name events by are off: the
@@ -2911,7 +2926,8 @@ const withLocalConsequences = async (payload, { signal } = {}) => {
     const { tool, systemPrompt, userMessage } = buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements });
     const { payload: merged, added } = mergeLocalConsequences(written, await askLocalModel(LOCAL_CONSEQUENCES_TASK, { tool, systemPrompt, userMessage, signal }), {
       relations: world?.relations, agreements: world?.agreements, markers: world?.markers, countries: Object.keys(colors ?? {}),
-      partners: recentPartners(world, normalizeString(payload?.stopDate) || normalizeString(game?.gameDate)),
+      blocs: Object.values(world?.institutions?.byId ?? {}).filter((institution) => normalizeString(institution?.status) !== "dissolved")
+        .map((institution) => ({ name: institution.name, countries: [...fullMembers(institution), ...normalizeArray(institution.members).map((member) => member?.polity)], defence: benefitsOf(institution).defence })),
     });
     logDebugEvent("turn", "The skip's consequences, asked on their own of a local model.", added);
     written = merged;
@@ -2928,14 +2944,61 @@ const withLocalConsequences = async (payload, { signal } = {}) => {
   }
 };
 
+// The skip's events with those the player is owed (localPlayerEvents.js): one
+// for each order nothing tells of yet, and, while their country is short of the
+// share they set, what came of what it did before. `plan`: the segment's, made
+// by the skip (runJumpSegments). Any failure leaves the events as they are.
+const withPlayerEvents = async (events, { plan, period, before, world, game, signal }) => {
+  if (!plan || period.days < 1) return events;
+  const player = normalizeString(game?.country);
+  const open = plan.last ? ordersUnanswered([...plan.earlier, ...events], plan.orders) : [];
+  const isPlayers = plan.isPlayerEvent ?? (() => false);
+  const sources = homeSources({
+    actions: plan.actions, round: Number(game?.round) || 0,
+    projects: normalizeArray(world?.projects).filter((project) => normalizeString(project?.status) === "active" && normalizeString(project?.secrecy) !== "covert").map((project) => project.name),
+    institutions: Object.values(world?.institutions?.byId ?? {})
+      .filter((institution) => normalizeString(institution?.status) !== "dissolved" && fullMembers(institution).some((name) => normalizeString(name).toLowerCase() === player.toLowerCase()))
+      .map((institution) => institution.name),
+  });
+  const home = homeEventsWanted({
+    total: Math.max(events.length + open.length, eventsWanted(period.days)), share: plan.share,
+    have: events.filter((event) => isPlayers(event)).length + open.length,
+  });
+  if (!open.length && !(home && sources.length)) return events;
+  const sheet = world?.countryStats?.[player];
+  const state = [
+    isCompleteCountryStatSheet(sheet) ? describeFigures(player, sheet) : "",
+    normalizeString(sheet?.leader) ? `Led by ${normalizeString(sheet.leader)}.` : "",
+  ].filter(Boolean).join("\n");
+  const written = [];
+  const batches = open.length ? Array.from({ length: Math.ceil(open.length / ORDERS_EACH) }, (_, index) => open.slice(index * ORDERS_EACH, (index + 1) * ORDERS_EACH)) : [[]];
+  for (const [index, orders] of batches.entries()) {
+    try {
+      const answer = await askLocalModel(LOCAL_PLAYER_EVENTS_TASK, {
+        ...buildLocalPlayerEventsRequest({
+          orders, home: index === batches.length - 1 ? home : 0, sources, told: [...events, ...written].map((event) => event.title),
+          player, state, ...period, language: game?.language, rules: world?.simulationRules,
+        }), signal,
+      });
+      written.push(...readLocalPlayerEvents(answer, {
+        orders, player, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
+        toldBefore: (title) => [...before, ...events, ...written].some((event) => sameStory(event?.title, title)),
+      }));
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "What the player's orders brought could not be asked on its own; an order without an outcome stays queued.", error, { problem: true });
+    }
+  }
+  logDebugEvent("turn", `${written.length} event(s) of the player's country were written: ${open.length} order(s) had no outcome, ${home} more were wanted at home.`, written.map((event) => event.title));
+  // Last, so that the numbers by which the skip's lines name its own events stand.
+  return [...events, ...written];
+};
+
 // The skip's events with news from countries out of the news in place of the
 // stories told again (localFreshEvents.js). Any failure leaves
 // them as they are.
-const withFreshEvents = async (events, { payload, before, retold, world, game, signal }) => {
-  const from = normalizeString(game?.gameDate);
-  const to = normalizeString(payload?.stopDate);
-  const days = diffGameDays(from, to) ?? 0;
-  const wanted = freshEventsWanted({ kept: events.length, retold, days });
+const withFreshEvents = async (events, { period: { from, to, days }, before, retold, world, game, signal }) => {
+  const wanted = freshEventsWanted({ kept: events.length, days });
   if (!wanted || days < 1) return events;
   try {
     const sizes = new Map();
@@ -2953,7 +3016,7 @@ const withFreshEvents = async (events, { payload, before, retold, world, game, s
       dateOf: (day) => addGameDays(from, Math.max(1, Math.min(days, day))),
       toldBefore: (title) => [...before, ...events].some((event) => sameStory(event?.title, title)),
     });
-    logDebugEvent("turn", `${fresh.length} event(s) from countries out of the news were written in place of ${retold} told before.`, fresh.map((event) => event.title));
+    logDebugEvent("turn", `${fresh.length} event(s) from countries out of the news were written, ${retold} of the skip's own having been told before.`, fresh.map((event) => event.title));
     // Last, so that the numbers by which the skip's lines name its own events
     // stand; the timeline is put in date order when the answer is checked.
     return [...events, ...fresh];
@@ -2963,17 +3026,6 @@ const withFreshEvents = async (events, { payload, before, retold, world, game, s
     return events;
   }
 };
-
-// Countries that joined one institution within a year of `date`: who is on
-// better terms for it (localConsequences.js). After that they are what they
-// have made of it.
-const recentPartners = (world, date) => normalizeArray(Object.values(world?.institutions?.byId ?? {}))
-  .filter((institution) => normalizeString(institution?.status) === "active")
-  .map((institution) => {
-    const members = normalizeArray(institution.members).filter((member) => normalizeString(member?.status) === "member");
-    const recent = members.some((member) => { const days = diffGameDays(normalizeString(member.sinceDate), date); return days !== null && days >= 0 && days <= 366; });
-    return { name: normalizeString(institution.name), countries: recent && members.length <= 12 ? members.map((member) => normalizeString(member.polity)) : [] };
-  });
 
 // And what its events changed at home: who governs, whom people support, and
 // the figures of a country's sheet (localHomeAffairs.js).
@@ -4143,7 +4195,7 @@ const runJsonTask = async (taskKey, {
   const defaultTool = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally() ? forLocalModel(shapedTool, computeSimulatedDays(variables)) : shapedTool;
   const tool = toolOverride !== undefined ? toolOverride : defaultTool;
   const asked = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally()
-    ? `${userMessage}\n\n${localSkipNote(variables?.playerPolity)}`
+    ? `${userMessage}\n\n${localSkipNote(variables?.playerPolity, variables?.localPlan?.share)}`
     : userMessage;
   const history = [{ role: "user", parts: [{ text: asked }] }];
   // Detailed mode follows every AI task, not only the ones that fail. Sizes and
@@ -4707,7 +4759,7 @@ const runJsonTask = async (taskKey, {
         }
       }
       // What a local model's events changed (localConsequences.js), before anything below reads the answer.
-      if (parsed && JUMP_TASK_KEYS.has(taskKey) && !customToolPayload && isAnsweredLocally()) parsed = await withLocalConsequences(parsed, { signal });
+      if (parsed && JUMP_TASK_KEYS.has(taskKey) && !customToolPayload && isAnsweredLocally()) parsed = await withLocalConsequences(parsed, { plan: variables?.localPlan, signal });
       // A time skip's answer read for what it means (jumpAnswerShelves.js): a change or a ledger record written
       // on an event, where the answer keeps it elsewhere, is put where it belongs rather than cut out as "not allowed".
       if (parsed && JUMP_TASK_KEYS.has(taskKey)) {
@@ -10278,7 +10330,12 @@ const applySimulationResult = async ({
     ...playersWars.accepted.filter((entry) => !toldTreaties.some((line) => samePair(line, entry))).map(({ from, to }) => ({ from, to, terms: null })),
   ];
   // Every economy with a sheet has grown, or shrunk, by the time that passed.
-  worldWithImpacts = withGrownEconomies(worldWithImpacts, turnDays(baseGame, nextGame));
+  // Those of an economic union or a bloc by a little more, and fellow members of
+  // one institution think better of each other (runtime/institutionBenefits.js).
+  worldWithImpacts = withGrownEconomies(worldWithImpacts, turnDays(baseGame, nextGame), { bonusOf: (name) => membershipGrowth(worldWithImpacts, name) });
+  worldWithImpacts = warmFellowMembers(worldWithImpacts, {
+    days: turnDays(baseGame, nextGame), date: nextGame.gameDate, round: nextGame.round, before: baseWorld, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts),
+  });
   worldWithImpacts = turnWarAndPeace({
     world: worldWithImpacts,
     baseWorld,
@@ -11826,6 +11883,84 @@ const tellLocalStorylines = async ({ context, state, signal } = {}) => {
   } catch (error) {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "The question about the long stories failed; they stand as they were.", error, { problem: true });
+  }
+};
+
+// What came of the agents' operations of this period (localCovertOperations.js):
+// a report kept with each, somebody in place where that was the point of it, and
+// the news it made. A failure leaves them as the game decided them.
+const tellLocalCovertOperations = async ({ context, state, signal } = {}) => {
+  const operations = normalizeArray(state?.covertOperations);
+  const told = operationsToTell(operations);
+  const payload = normalizeArray(state?.segmentPayloads).at(-1);
+  if (!told.length || !payload || context.amend || normalizeString(state?.generation?.source) === "fallback") return;
+  const { bundle, originDate, targetDate } = context;
+  const from = normalizeString(originDate) || normalizeString(bundle?.game?.gameDate);
+  const to = normalizeString(payload.stopDate) || targetDate;
+  const days = Math.max(1, diffGameDays(from, to) ?? 1);
+  state.phases?.enter("stories");
+  try {
+    const answer = await askLocalModel(LOCAL_COVERT_OPERATIONS_TASK, {
+      ...buildLocalCovertOperationsRequest(told, { from, to, language: context.variables?.language || bundle?.game?.language, rules: bundle?.world?.simulationRules }), signal,
+    });
+    const read = readLocalCovertOperations(answer, operations, { dateOf: (index) => addGameDays(from, Math.max(1, Math.min(days, Math.round((days * (index + 1)) / (told.length + 1))))) });
+    state.covertOperations = read.operations;
+    let news = read.events;
+    // A thing blown up or a person dead changes the country it happened in.
+    if (news.length && told.some((operation) => operation.outcome === "success" && ["sabotage", "assassinate"].includes(operation.kind))) {
+      const colors = await readJson(JSON_URLS.colors, { defaultValue: {} }).catch(() => ({}));
+      news = (await withLocalHomeAffairs({ events: news }, { world: bundle.world, game: bundle.game, colors, signal }).catch((error) => {
+        if (signal?.aborted) throw error;
+        return { events: news };
+      })).events;
+    }
+    const segment = normalizeArray(state.segmentPayloads).length;
+    payload.events = [...normalizeArray(payload.events), ...news.map((event, index) => ({ ...event, id: `segment-${segment}-covert-${index + 1}` }))];
+    logDebugEvent("turn", "What came of the agents' operations, asked on its own of a local model.", { operations: told.length, news: news.length });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "What came of the agents' operations could not be told; they stand as decided.", error, { problem: true });
+  }
+};
+
+// The player's long efforts (localProjects.js): what this period's orders began,
+// and how those under way went. The changes ride on the events, as a hosted
+// model writes them, and reach the board by the same way (foldedTurnReview).
+const tellLocalProjects = async ({ context, state, signal } = {}) => {
+  const payloads = normalizeArray(state?.segmentPayloads);
+  if (!payloads.length || context.amend || normalizeString(state?.generation?.source) === "fallback") return;
+  const { bundle, originDate, targetDate } = context;
+  const player = normalizeString(bundle?.game?.country);
+  const projects = normalizeArray(bundle?.world?.projects);
+  const events = payloads.flatMap((payload) => normalizeArray(payload?.events));
+  const answered = new Set(events.flatMap((event) => normalizeArray(event?.impacts?.actionIds)));
+  const orders = normalizeActions(bundle?.actions).filter((action) => action.status === "planned" && action.kind !== "chat" && answered.has(action.id));
+  const underWay = projectsUnderWay(projects, player);
+  if (!events.length || (!orders.length && !underWay.length)) return;
+  const from = normalizeString(originDate) || normalizeString(bundle?.game?.gameDate);
+  const to = normalizeString(payloads.at(-1)?.stopDate) || targetDate;
+  state.phases?.enter("board");
+  try {
+    const answer = await askLocalModel(LOCAL_PROJECTS_TASK, {
+      ...buildLocalProjectsRequest(events, { player, projects: underWay, orders, language: context.variables?.language || bundle?.game?.language }), signal,
+    });
+    const changes = readLocalProjects(answer, {
+      events, projects, orders, player, days: Math.max(1, diffGameDays(from, to) ?? 1), date: to, daysBetween: (one, other) => diffGameDays(one, other), addDays: addGameDays, sameName: (one, other) => normalizeString(one).toLowerCase() === normalizeString(other).toLowerCase() || sameStory(one, other),
+    });
+    const sheet = bundle?.world?.countryStats?.[player];
+    for (const { eventIndex, op, brings } of changes) {
+      const event = events[eventIndex];
+      // Finished, it brings what it was for.
+      if (brings && isCompleteCountryStatSheet(sheet)) moveFigure(event, player, sheet, ...brings);
+      event.impacts = { ...(event.impacts ?? {}), projectOps: [...normalizeArray(event.impacts?.projectOps), op] };
+    }
+    // The board is read from the events only where the skip carried it, and an
+    // empty one is not shown to a skip.
+    if (changes.length && state.foldedPrep) { state.foldedPrep.board = true; state.foldedBoardCarried = true; }
+    logDebugEvent("turn", "The player's long efforts, asked on their own of a local model.", changes.map(({ op }) => `${op.op}: ${op.name} ${op.progress ?? ""}%`));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The question about the player's long efforts failed; the board stands as it was.", error, { problem: true });
   }
 };
 
@@ -15600,7 +15735,7 @@ const institutionGovernancePrompt = (world, institutionId, playerCountry = "") =
     + `The human-controlled polity is ${playerCountry || "the player"}. NEVER use an institution_* action for it.\n`
     + `Speech, reactions and create_poll/poll_vote are conversation only. They DO NOT create proposals, amendments, legal ballots, membership changes or binding institutional outcomes.\n`
     + `Do not use add_member/remove_member in this channel: membership belongs to the institution ledger.\n`
-    + `Use institution_lodge_proposal only when an AI member genuinely tables new formal business. When an eligible AI member has clearly advanced a concrete, actionable institutional proposal in Council, especially when another member or the player endorses it or asks to make it official, table it NOW in this same turn with institution_lodge_proposal instead of merely promising to draft it later. Example pattern: an AI member says "we propose X", the Council engages with X, and the player says "make it official"; that same AI sponsor should lodge X alongside any conversational reply. Keep sponsorship with the AI polity that actually originated the proposal; player endorsement does not transfer authorship to the player. Vague commentary, repetition, or an idea already represented on the formal agenda stays speech only. Lodging puts business on the agenda for debate; do NOT jump straight to a ballot unless the exact sponsor also genuinely submits the existing proposal and native rules permit it.\n`
+    + `Use institution_lodge_proposal only when an AI member genuinely tables new formal business. When an eligible AI member has clearly advanced a concrete, actionable institutional proposal in Council, especially when another member or the player endorses it or asks to make it official, table it NOW in this same turn with institution_lodge_proposal instead of merely promising to draft it later. Example pattern: an AI member says "we propose X", the Council engages with X, and the player says "make it official"; that same AI sponsor should lodge X alongside any conversational reply. Keep sponsorship with the AI polity that actually originated the proposal; player endorsement does not transfer authorship to the player. Vague commentary, repetition, or an idea already represented on the formal agenda stays speech only. Say in proposalType what it does once passed: trade or defence (such a treaty among the members), project (a common project), \"sanctions: <country>\", or resolution for a position that changes nothing. Lodging puts business on the agenda for debate; do NOT jump straight to a ballot unless the exact sponsor also genuinely submits the existing proposal and native rules permit it.\n`
     + `Use institution_submit_proposal only for an exact existing proposal id when its sponsor is ready to open the charter-defined vote. Use institution_amendment / institution_resolve_amendment only for exact proposal/amendment ids below. Use institution_vote only for an AI polity's formal legal ballot, never for the player. Exact raw-JSON vote shape: {"type":"institution_vote","actorName":"<exact AI polity>","proposalId":"<exact proposal id>","voteChoice":"yes|no|abstain|veto","reason":"<concise rationale>"}. Use actorName and voteChoice exactly; do not substitute polity/vote/choice or repeat institutionId. Native code checks every action and the charter; prose cannot override it.\n`
     + `The agenda below says who has voted, not how. A government may state its own ballot; it never claims to know another government's choice unless that government said it in this thread.\n`
     + `For accession votes, evaluate the applicant against the institution's actual identity, scope, obligations and threat model as well as that government's PWv2 and relations. Friendly relations alone are not a reason to vote yes; do not hardcode real-world countries either, because campaign politics may have diverged.\n`
@@ -17157,7 +17292,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       ? planCovertOperations(normalizeWorldState(bundle.world), { round: (bundle.game?.round || 1) + 1, playerPolity: normalizeString(bundle.game?.country) })
       : [];
   }
-  const covertBrief = covertOperationsBlock(state.covertOperations);
+  // A local model's are a question of their own (tellLocalCovertOperations).
+  const covertBrief = isAnsweredLocally() ? "" : covertOperationsBlock(state.covertOperations);
   const covertHiddenTargets = untracedTargets(state.covertOperations);
 
   // Starts at 0 on a fresh jump, and at the failed segment on a retry.
@@ -17275,6 +17411,17 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         ...variables,
         covertOperations: segmentIndex === 0 ? covertBrief : "",
         covertHiddenTargets,
+        // What a local model's skip is asked about the player's orders (withPlayerEvents).
+        localPlan: {
+          orders: normalizeActions(bundle.actions).filter((action) => action.status === "planned" && actionNeedsEvent(action)),
+          actions: bundle.actions,
+          earlier: state.generatedSoFar,
+          // A retry of the player's failed events asks for those alone.
+          share: context.amend ? 0 : segmentShares.player,
+          isPlayerEvent: focusContext.isPlayerEvent,
+          from: state.segmentOrigin,
+          last: isFinalSegment,
+        },
         playerFocusWorldShare: segmentShares.world,
         playerFocusDirective: buildPlayerFocusDirective({
           focus: focusContext.focus,
@@ -17890,7 +18037,9 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // Outside the try on purpose: nothing here may hold the turn as a failed
   // segment, and a repair never throws except on the player's Cancel.
   if (isAnsweredLocally()) {
+    await tellLocalCovertOperations({ context, state, signal });
     await tellLocalStorylines({ context, state, signal });
+    await tellLocalProjects({ context, state, signal });
     await tellLocalHistory({ context, state, signal });
   } else await repairSkipStorylineMotion({ context, state, signal });
 };

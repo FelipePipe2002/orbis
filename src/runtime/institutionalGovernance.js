@@ -18,6 +18,8 @@ import {
 } from "./institutions.js";
 import { stableAsciiId } from "./stableId.js";
 import {
+  applyCountryStatPatchToWorld,
+  applyProjectOpsToWorld,
   mutateCanonicalTurnState,
   normalizeChatEntry,
   normalizeEvents,
@@ -25,6 +27,7 @@ import {
 } from "./gameState.js";
 import { findInstitutionalChannel, materializeInstitutionalChannel } from "./institutionalChannels.js";
 import { getPoliticalProfile } from "./politicalActors.js";
+import { PROPOSAL_EFFECTS, applyInstitutionConsequence, consequencesOf } from "./institutionBenefits.js";
 
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const lower = (value) => clean(value).toLocaleLowerCase();
@@ -704,6 +707,25 @@ export const implementInstitutionProposal = ({
         institution: resolveInstitutionRecord(world, institutionId),
         proposal: clone(proposal),
         date: clean(date),
+      });
+    }
+    // An agreement, a common project or sanctions a council passed: carried out
+    // here (institutionBenefits.js). They were left to an applier nobody gave.
+    if (!result) {
+      result = applyInstitutionConsequence({
+        world,
+        consequence: { ...clone(consequence), id, kind },
+        institution: resolveInstitutionRecord(world, institutionId),
+        proposal, date: clean(date), playerCountry,
+        openProject: (current, project) => applyProjectOpsToWorld({
+          world: current, date: clean(date), playerCountry,
+          ops: [{ op: "create", kind: "project", status: "active", progress: 0, ownerCode: playerCountry, ...project }],
+        }).world,
+        patchStats: (current, country, patch) => {
+          const next = { ...current, countryStats: { ...current.countryStats } };
+          applyCountryStatPatchToWorld(next, country, patch);
+          return next;
+        },
       });
     }
 
@@ -1429,7 +1451,10 @@ export const applyInstitutionalChatGovernanceBatch = ({
     if (action.type === "institution_lodge_proposal") {
       command = {
         type: "lodge-proposal", proposer: polity,
-        proposal: { type: clean(action.proposalType || "resolution"), title: clean(action.title), summary: clean(action.summary) },
+        proposal: {
+          type: clean(action.proposalType || "resolution"), title: clean(action.title), summary: clean(action.summary),
+          ...(PROPOSAL_EFFECTS.includes(action.effect) ? { consequences: consequencesOf(action.effect, { institution: resolveInstitutionRecord(world, institutionId), title: action.title, summary: action.summary, target: action.targetCountry }) } : {}),
+        },
       };
     } else if (action.type === "institution_submit_proposal") {
       command = { type: "submit-for-vote", proposalId: action.proposalId, requester: polity };

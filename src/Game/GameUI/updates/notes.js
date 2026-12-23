@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/institutionBenefits.js, AI/localProjects.js, AI/localCovertOperations.js.
+    id: "2026-12-institutions-that-count",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Institutions that count",
+        items: [
+          "The type of an institution matters. Economic unions, political unions and regional blocs make their members' economies grow faster, and fellow members grow closer with time. Each institution's page says what membership brings.",
+          "A proposal can do something once your council passes it: a trade agreement, mutual defence, a common project or sanctions on a country.",
+          "With a model on your own computer, each of your orders gets an event that says what came of it, and your country has the share of the news you set in the game's focus.",
+          "Such orders, when they take time, open a project that moves on every turn, and a finished one brings what it was for: a stronger navy, growth, energy.",
+          "With such a model, a secret operation that comes off now has a result: your agent's report, the news it made, and people in place who go on working for you.",
+          "Agents in place no longer show as 0% done, and joining a pact is no longer written down as a military alliance.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/localHomeAffairs.js, runtime/countryStats.js withGrownEconomies.
     id: "2026-12-living-economies",
     kind: "minor",

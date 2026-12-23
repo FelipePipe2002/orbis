@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { institutionLogoUrl } from "../../runtime/institutionLogos.js";
 import { INSTITUTION_KINDS } from "../../runtime/institutions.js";
+import { benefitsOf, consequencesOf, fullMembers, growthFrom } from "../../runtime/institutionBenefits.js";
 import { commitInstitutionLifecycleCommand, ensureInstitutionLifecycleNegotiationChat, institutionLifecycleCasesForPolity } from "../../runtime/institutionLifecycle.js";
 import { institutionInvitablePolities, institutionLifecycleConfirmText, institutionMayRequestMembership } from "../../runtime/institutionLifecycleCore.js";
 import { collectActiveScenarioPolityKeys } from "../../runtime/scenarioPolities.js";
@@ -334,6 +335,25 @@ export const PolityMultiPicker = ({ value = "", onChange, polities = [], label =
   </div>;
 };
 
+// What a type of institution brings its members, as the game applies it
+// (runtime/institutionBenefits.js). `growth`: this country's own share of it now,
+// where it is a member; without it, the most the type gives.
+const MembershipBenefits = ({ kind, growth = null }) => {
+  const brings = benefitsOf({ kind });
+  const lines = [
+    brings.growth
+      ? (growth === null
+        ? `Economies grow by up to ${brings.growth} points more a year: the larger the other members, the more.`
+        : `Your economy grows by ${growth} points more a year: the larger the other members, the more.`)
+      : "No economic advantage.",
+    brings.defence ? "Members are bound to defend each other in war. Refusing costs reputation." : "Members do not have to fight for each other.",
+    brings.terms >= 45 ? "Members grow close to each other with time." : "Members come to know each other better with time.",
+  ];
+  return <ul data-institution-benefits={kind} style={{ display: "grid", gap: ".22rem", listStyle: "none", margin: ".35rem 0 0", padding: 0 }}>
+    {lines.map((line, index) => <li key={index} style={{ color: "rgba(255,255,255,.7)", fontSize: ".7rem", fontWeight: 500, lineHeight: 1.45, paddingLeft: ".8rem", textIndent: "-.8rem" }}><span aria-hidden="true">{"· "}</span><span>{line}</span></li>)}
+  </ul>;
+};
+
 const FoundInstitutionForm = ({ value, onChange, onCancel, onSubmit, busy, polities = [] }) => {
   const [advanced, setAdvanced] = useState(false);
   const set = (key, next) => onChange({ ...value, [key]: next });
@@ -351,7 +371,7 @@ const FoundInstitutionForm = ({ value, onChange, onCancel, onSubmit, busy, polit
 
       <div style={{ ...panel, padding: ".9rem", display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: ".75rem" }}>
         <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Name<input autoFocus={!isTouchPrimary()} value={value.name} onChange={(e) => set("name", e.target.value)} placeholder="Baltic Union" maxLength={160} style={{ ...fieldStyle, marginTop: ".28rem", fontSize: ".72rem", padding: ".52rem .62rem" }} /></label>
-        <label style={labelStyle}>Type<select value={value.kind} onChange={(e) => set("kind", e.target.value)} style={{ ...fieldStyle, marginTop: ".28rem", fontSize: ".7rem", padding: ".5rem .58rem" }}>{INSTITUTION_KINDS.map((kind) => <option key={kind} value={kind}>{humanize(kind)}</option>)}</select></label>
+        <label style={labelStyle}>Type<select value={value.kind} onChange={(e) => set("kind", e.target.value)} style={{ ...fieldStyle, marginTop: ".28rem", fontSize: ".7rem", padding: ".5rem .58rem" }}>{INSTITUTION_KINDS.map((kind) => <option key={kind} value={kind}>{humanize(kind)}</option>)}</select><MembershipBenefits kind={value.kind} /></label>
         <div style={{ display: "flex", alignItems: "end", justifyContent: "flex-end" }}><button className="oh-tap-row" type="button" onClick={() => setAdvanced((open) => !open)} style={{ border: advanced ? "1px solid var(--oh-grey-border-strong)" : "1px solid var(--oh-grey-border)", borderRadius: 8, background: advanced ? "var(--oh-grey-selected)" : "rgba(255,255,255,.035)", color: advanced ? "var(--oh-grey-text)" : "rgba(255,255,255,.68)", padding: ".48rem .7rem", fontSize: ".64rem", fontWeight: 760, cursor: "pointer" }}>{advanced ? "Hide advanced settings" : "Advanced settings"}</button></div>
         <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Purpose<textarea value={value.purpose} onChange={(e) => set("purpose", e.target.value)} placeholder="What is this institution for?" rows={3} maxLength={1600} style={{ ...fieldStyle, marginTop: ".28rem", resize: "vertical", fontSize: ".7rem", lineHeight: 1.5 }} /></label>
         <label style={{ ...labelStyle, gridColumn: "1 / -1" }}>Invite founding governments<div style={{ marginTop: ".28rem" }}><PolityMultiPicker value={value.invitees} onChange={(next) => set("invitees", next)} polities={polities} label="Search governments…" /></div></label>
@@ -397,6 +417,9 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
   const [error, setError] = useState("");
   const [proposalTitle, setProposalTitle] = useState("");
   const [proposalSummary, setProposalSummary] = useState("");
+  const [proposalEffect, setProposalEffect] = useState("statement");
+  const [proposalTarget, setProposalTarget] = useState("");
+  const proposalReady = Boolean(proposalTitle.trim()) && (proposalEffect !== "sanctions" || Boolean(clean(proposalTarget)));
   const [foundingOpen, setFoundingOpen] = useState(false);
   // On a phone, Back leaves the founding form, then goes from an institution
   // back to the list (runtime/backToClose.js). Only while the diplomacy panel
@@ -549,13 +572,13 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
   };
 
   const createProposal = async (mode = "debate") => {
-    if (!proposalTitle.trim() || !selectedView?.institution?.id) return;
+    if (!proposalReady || !selectedView?.institution?.id) return;
     if (busy) return;
     const institutionId = selectedView.institution.id;
     setBusy(`proposal:${mode}`);
     setError("");
     try {
-      let result = await commitInstitutionalPlayerProposal({ institutionId, playerCountry, date: gameDate, expectedGameId: expectedGameId(), proposal: { type: "resolution", title: proposalTitle.trim(), summary: proposalSummary.trim() } });
+      let result = await commitInstitutionalPlayerProposal({ institutionId, playerCountry, date: gameDate, expectedGameId: expectedGameId(), proposal: { type: "resolution", title: proposalTitle.trim(), summary: proposalSummary.trim(), consequences: consequencesOf(proposalEffect, { institution: selectedView.institution, title: proposalTitle, summary: proposalSummary, target: proposalTarget }) } });
       adopt(result);
       const proposalId = clean(result?.proposal?.id);
       if (!proposalId) throw new Error("The proposal was created but its canonical id was not returned.");
@@ -565,6 +588,8 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
       }
       setProposalTitle("");
       setProposalSummary("");
+      setProposalEffect("statement");
+      setProposalTarget("");
       if (mode === "debate") setSection("council");
       try {
         await onRequestCouncilTurn?.({ institutionId, proposalId, kind: mode === "vote" ? "vote" : "debate", source: `table-proposal:${mode}` });
@@ -766,6 +791,11 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
           </div>
         </div>
 
+        <div data-institution-brings="true" style={{ ...panel, padding: ".9rem 1rem" }}>
+          <strong style={{ fontSize: ".78rem" }}>What membership brings</strong>
+          <MembershipBenefits kind={institution.kind} growth={fullMembers(institution).some((name) => lower(name) === lower(playerCountry)) ? growthFrom(world, institution, playerCountry) : null} />
+        </div>
+
         <div data-institution-recent-activity="true" style={{ ...panel, padding: ".9rem 1rem" }}>
           <div style={{ display: "flex", alignItems: "center", gap: ".55rem" }}><strong style={{ flex: 1, fontSize: ".78rem" }}>Recent activity</strong>{(selectedView.decisionHistory?.length || selectedHistory.length) > recentActivity.length && <button type="button" onClick={() => setSection("decisions")} style={{ border: 0, background: "transparent", color: "rgba(231,231,234,.72)", fontSize: ".62rem", cursor: "pointer" }}>View formal record →</button>}</div>
           {recentActivity.length ? <div style={{ marginTop: ".65rem", display: "flex", flexDirection: "column" }}>{recentActivity.map((entry, index) => <div key={entry.id} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: ".6rem", alignItems: "start", padding: ".48rem 0", borderTop: index ? "1px solid rgba(255,255,255,.055)" : 0 }}>
@@ -781,9 +811,19 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
           <div style={{ marginTop: ".2rem", fontSize: ".62rem", lineHeight: 1.45, color: "rgba(255,255,255,.42)" }}>Open a Council debate first, or move a ready matter directly to a formal ballot.</div>
           <input value={proposalTitle} onChange={(e) => setProposalTitle(e.target.value)} placeholder="Proposal title" maxLength={160} style={{ ...fieldStyle, marginTop: ".58rem" }} />
           <textarea value={proposalSummary} onChange={(e) => setProposalSummary(e.target.value)} placeholder="What should the institution decide?" maxLength={4000} rows={3} style={{ ...fieldStyle, marginTop: ".42rem", resize: "vertical" }} />
+          <label style={{ display: "block", marginTop: ".42rem", color: "rgba(255,255,255,.7)", fontSize: ".68rem", fontWeight: 650 }}>What it does if it passes
+            <select value={proposalEffect} onChange={(e) => setProposalEffect(e.target.value)} style={{ ...fieldStyle, marginTop: ".28rem" }}>
+              <option value="statement">States the members' position</option>
+              <option value="trade">Trade agreement between all members</option>
+              <option value="defence">Mutual defence between all members</option>
+              <option value="project">Common project, on your Projects board</option>
+              <option value="sanctions">Sanctions on a country</option>
+            </select>
+          </label>
+          {proposalEffect === "sanctions" && <div style={{ marginTop: ".42rem" }}><PolityMultiPicker value={proposalTarget} onChange={setProposalTarget} multiple={false} polities={allPolities.filter((name) => !fullMembers(selectedView.institution).some((member) => lower(member) === lower(name)))} label="Choose the country…" /></div>}
           <div style={{ display: "flex", gap: ".42rem", marginTop: ".55rem", flexWrap: "wrap" }}>
-            <button disabled={Boolean(busy) || !proposalTitle.trim()} onClick={() => createProposal("debate")} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: 8, background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", cursor: busy || !proposalTitle.trim() ? "not-allowed" : "pointer", padding: ".42rem .64rem", fontSize: ".64rem", fontWeight: 780 }}>Open for debate</button>
-            <button disabled={Boolean(busy) || !proposalTitle.trim()} onClick={() => createProposal("vote")} style={{ border: "1px solid rgba(245,158,11,.24)", borderRadius: 8, background: "rgba(245,158,11,.075)", color: "#fde68a", cursor: busy || !proposalTitle.trim() ? "not-allowed" : "pointer", padding: ".42rem .64rem", fontSize: ".64rem", fontWeight: 760 }}>Put to vote now</button>
+            <button disabled={Boolean(busy) || !proposalReady} onClick={() => createProposal("debate")} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: 8, background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", cursor: busy || !proposalReady ? "not-allowed" : "pointer", padding: ".42rem .64rem", fontSize: ".64rem", fontWeight: 780 }}>Open for debate</button>
+            <button disabled={Boolean(busy) || !proposalReady} onClick={() => createProposal("vote")} style={{ border: "1px solid rgba(245,158,11,.24)", borderRadius: 8, background: "rgba(245,158,11,.075)", color: "#fde68a", cursor: busy || !proposalReady ? "not-allowed" : "pointer", padding: ".42rem .64rem", fontSize: ".64rem", fontWeight: 760 }}>Put to vote now</button>
           </div>
         </div>}
         {selectedView.activeProposals?.length ? selectedView.activeProposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} view={selectedView} busy={Boolean(busy)} onVote={vote} onSubmit={submit} onAmend={amend} onResolveAmendment={resolveAmendment} onRequestAmendmentDecision={requestAmendmentDecision} />) : <div style={{ color: "rgba(255,255,255,.3)", fontSize: ".67rem", textAlign: "center", padding: "2rem .5rem" }}>No active proposals, amendments or ballots.</div>}

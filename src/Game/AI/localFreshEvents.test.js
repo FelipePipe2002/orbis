@@ -6,12 +6,11 @@ import { buildLocalFreshEventsRequest, countriesUnseen, freshEventsWanted, readL
 import { JUMP_FORWARD_TOOL } from "./gameplaySchemas.js";
 import { sameStory } from "./localConsequences.js";
 
-test("as many are asked for as were left out, or as the period is short of", () => {
-  assert.equal(freshEventsWanted({ kept: 11, retold: 3, days: 30 }), 3);
-  assert.equal(freshEventsWanted({ kept: 7, retold: 0, days: 30 }), 3);
-  assert.equal(freshEventsWanted({ kept: 1, retold: 0, days: 30 }), 6);
-  assert.equal(freshEventsWanted({ kept: 13, retold: 0, days: 30 }), 0);
-  assert.equal(freshEventsWanted({ kept: 2, retold: 0, days: 5 }), 0);
+test("as many are asked for as the period is short of", () => {
+  assert.equal(freshEventsWanted({ kept: 11, days: 30 }), 0);
+  assert.equal(freshEventsWanted({ kept: 8, days: 30 }), 3);
+  assert.equal(freshEventsWanted({ kept: 1, days: 30 }), 4);
+  assert.equal(freshEventsWanted({ kept: 3, days: 5 }), 0);
 });
 
 test("only countries out of the news are offered, others each round", () => {
@@ -27,7 +26,7 @@ test("the answer is events of the skip, one a country, none told before", () => 
   const entry = (extra) => ({ country: "Kenya", kind: "strike or protest", day: 4, title: "Dockers Stop Work in Mombasa", description: "The port stood still for three days.", ...extra });
   const events = readLocalFreshEvents({ events: [entry(), entry({ title: "Another in Kenya" }), entry({ country: "Canada", title: "Global Markets React to Trade Deal" }), entry({ country: "Norway", title: "" })] },
     { dateOf: (day) => `2016-05-0${day}`, toldBefore: (title) => sameStory(title, "Global Markets React to the Trade Deal") });
-  assert.deepEqual(events.map((event) => [event.date, event.title, event.places, event.tags]), [["2016-05-04", "Dockers Stop Work in Mombasa", ["country: Kenya"], ["Politics"]]]);
+  assert.deepEqual(events.map((event) => [event.date, event.title, event.places, event.tags]), [["2016-05-04", "Kenya: Dockers Stop Work in Mombasa", ["country: Kenya"], ["Politics"]]]);
   // As the skip's own contract has them.
   const fields = Object.keys(JUMP_FORWARD_TOOL.schema.properties.events.items.properties);
   assert.deepEqual(Object.keys(events[0]).filter((key) => !fields.includes(key)), []);

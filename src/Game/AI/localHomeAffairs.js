@@ -43,6 +43,13 @@ const FIGURES = Object.freeze({
   "economic independence": { at: ["indices", "economicIndependence"], little: 1, lot: 4, low: 0, high: 100, whole: true },
   "internal security": { at: ["indices", "internalSecurity"], little: 1, lot: 5, low: 0, high: 100, whole: true },
   "international reputation": { at: ["indices", "internationalReputation"], little: 1, lot: 5, low: 0, high: 100, whole: true },
+  // How it makes war (runtime/militaryStats.js), 0-100 against the rest of the
+  // world. Written as the change, not the figure.
+  army: { at: ["military", "land"], little: 1, lot: 4, low: 0, high: 100, whole: true, change: true },
+  navy: { at: ["military", "sea"], little: 1, lot: 4, low: 0, high: 100, whole: true, change: true },
+  "air force": { at: ["military", "air"], little: 1, lot: 4, low: 0, high: 100, whole: true, change: true },
+  "troop quality": { at: ["military", "quality"], little: 1, lot: 4, low: 0, high: 100, whole: true, change: true },
+  "military technology": { at: ["military", "technology"], little: 1, lot: 3, low: 0, high: 100, whole: true, change: true },
 });
 // Asked of the countries beside the player's: what a period's news moves.
 const FEW_FIGURES = ["economic growth", "inflation", "budget balance", "stability"];
@@ -54,13 +61,39 @@ const FELT = Object.freeze({ "economic growth": 0.4, inflation: -0.4, unemployme
 const FELT_MOST = 1.5;
 const valueAt = (sheet, path) => path.reduce((value, key) => value?.[key], sheet);
 
+export const FIGURE_NAMES = Object.freeze(Object.keys(FIGURES));
+
 // How far a move takes a figure: what a little or a lot is for it.
 const stepOf = (figure, now, move) => {
   const share = figure.share ? Math.abs(now) * figure.share * (move.endsWith("lot") ? 3.5 : 1) : 0;
   return MOVES[move] * Math.max(move.endsWith("lot") ? figure.lot : figure.little, share);
 };
 
-const figuresLine = (name, sheet) => {
+// Writes on an event that it moved a figure of a country, from where the sheet
+// has it. False where that changes nothing.
+export const moveFigure = (event, country, sheet, name, move) => {
+  const figure = FIGURES[name];
+  if (!figure || !MOVES[move] || !finite(valueAt(sheet, figure.at))) return false;
+  const start = Number(valueAt(sheet, figure.at));
+  const moved = within(start + stepOf(figure, start, move), figure.low, figure.high);
+  const value = figure.whole ? Math.round(moved) : Math.round(moved * 10) / 10;
+  if (value === start) return false;
+  event.impacts = { ...(event.impacts ?? {}) };
+  const changes = list(event.impacts.polityChanges);
+  let change = changes.find((other) => other?.operation === "update" && fold(other.code) === fold(country));
+  event.impacts.polityChanges = change ? changes : [...changes, change = { operation: "update", code: country }];
+  if (figure.change) {
+    change.military = { ...change.military, [figure.at[1]]: value - start };
+    return true;
+  }
+  const [group, field] = figure.at.length > 1 ? figure.at : ["", figure.at[0]];
+  // Written as the contract has them: the economy's figures as text.
+  change.stats = { ...change.stats, ...(group ? { [group]: { ...change.stats?.[group], [field]: group === "economy" ? String(value) : value } } : { [field]: value }) };
+  return true;
+};
+
+// A country's figures in one line.
+export const describeFigures = (name, sheet) => {
   const known = Object.entries(FIGURES).filter(([, figure]) => finite(valueAt(sheet, figure.at)));
   return known.length ? `- ${text(name, 60)}: ${known.map(([figure, { at }]) => `${figure} ${Math.round(Number(valueAt(sheet, at)) * 10) / 10}`).join(", ")}` : "";
 };
@@ -114,14 +147,14 @@ export const buildLocalHomeAffairsRequest = (events, { player = "", countries = 
 
   const withFigures = countries.map((country) => ({
     ...country,
-    line: figuresLine(country.name, country.sheet),
+    line: describeFigures(country.name, country.sheet),
     asked: Object.keys(FIGURES).filter((figure) => finite(valueAt(country.sheet, FIGURES[figure].at)) && (fold(country.name) === fold(player) || FEW_FIGURES.includes(figure))),
   })).filter((country) => country.asked.length);
   const governed = countries.filter((country) => list(country.parties).some((party) => party.governs && finite(party.support)));
   const parties = countries.filter((country) => list(country.parties).length)
     .map((country) => `- ${text(country.name, 60)}: ${list(country.parties).slice(0, 12).map((party) => `${text(party.name, 60)}${finite(party.support) ? ` ${Math.round(Number(party.support))}%` : ""}${party.governs ? " (governs)" : ""}`).join(", ")}`);
   const properties = {
-    ...(withFigures.length ? { figures: every(Object.fromEntries(withFigures.map((country) => [country.name, every(Object.fromEntries(country.asked.map((figure) => [figure, moved(Object.keys(MOVES))])))])), "Of each figure, where the events of this period took it. Money spent weighs on the budget balance and the public debt; what it builds or eases shows in growth, unemployment, autonomy or stability. Most periods move three to six figures of a country that had news, by a little.") } : {}),
+    ...(withFigures.length ? { figures: every(Object.fromEntries(withFigures.map((country) => [country.name, every(Object.fromEntries(country.asked.map((figure) => [figure, moved(Object.keys(MOVES))])))])), "Of each figure, where the events of this period took it. Money spent weighs on the budget balance and the public debt; what it builds or eases shows in growth, unemployment, autonomy or stability. Ships, troops, aircraft or training ordered or paid for raise the force they go to. Most periods move three to six figures of a country that had news, by a little.") } : {}),
     ...(governed.length ? { government_support: every(Object.fromEntries(governed.map((country) => [country.name, moved(Object.keys(SUPPORT))])), "Whether what happened won the governing parties voters or cost them some.") } : {}),
     events: every(Object.fromEntries(events.map((_, index) => [`event${index + 1}`, { type: "string", enum: ["nothing", "new leader", "new government", "election", "party founded or ended"] }])), "Of each event, what it changed in who governs a country. Visits, treaties, laws and debates change nothing here."),
     politics: politicsSchema(number, ideologies),
@@ -217,16 +250,7 @@ export const mergeLocalHomeAffairs = (payload, answer, { sheetOf = () => null, a
       const event = events[Number(move?.event) - 1];
       const figure = FIGURES[asked];
       if (!event || !figure || !MOVES[move.goes] || !finite(valueAt(sheet, figure.at))) continue;
-      const start = Number(valueAt(sheet, figure.at));
-      const moved = within(start + stepOf(figure, start, move.goes), figure.low, figure.high);
-      const value = figure.whole ? Math.round(moved) : Math.round(moved * 10) / 10;
-      if (value === start) continue;
-      const changes = list(event.impacts.polityChanges);
-      let change = changes.find((other) => other?.operation === "update" && fold(other.code) === fold(country));
-      event.impacts.polityChanges = change ? changes : [...changes, change = { operation: "update", code: country }];
-      const [group, field] = figure.at.length > 1 ? figure.at : ["", figure.at[0]];
-      // Written as the contract has them: the economy's figures as text.
-      change.stats = { ...change.stats, ...(group ? { [group]: { ...change.stats?.[group], [field]: group === "economy" ? String(value) : value } } : { [field]: value }) };
+      if (!moveFigure(event, country, sheet, asked, move.goes)) continue;
       added.figures += 1;
       const mood = felt.get(country) ?? { event, step: 0 };
       felt.set(country, { ...mood, step: mood.step + (FELT[asked] ?? 0) * MOVES[move.goes] * (move.goes.endsWith("lot") ? 2.5 : 1) });

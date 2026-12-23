@@ -108,6 +108,8 @@ const normalizeOperationRecord = (entry) => {
     outcome,
     caught,
     identified: caught && entry.identified === true,
+    // What came of it, as the agent reported it, where that was asked (AI/localCovertOperations.js).
+    ...(oneLine(entry.result) ? { result: oneLine(entry.result, 500) } : {}),
   };
 };
 
@@ -381,7 +383,8 @@ export const planCovertOperations = (world, { round = 0, playerPolity = "" } = {
 const normalizePlannedOperation = (entry) => {
   const record = normalizeOperationRecord(entry);
   const spyId = String(entry?.spyId ?? "").trim();
-  return record && spyId ? { ...record, spyId } : null;
+  const source = oneLine(entry?.source);
+  return record && spyId ? { ...record, spyId, ...(source ? { source } : {}) } : null;
 };
 
 // ---- the per-jump resolution ------------------------------------------------
@@ -459,12 +462,15 @@ export const resolveEspionage = (world, { round = 0, date = "", playerPolity = "
         outcome: operation.outcome,
         caught: operation.caught,
         identified: operation.identified,
+        ...(operation.result ? { result: operation.result } : {}),
       };
       carriedOut.push({ ...record, spyId: spy.id, owner: spy.owner, target: spy.target });
       const { mission: _carriedOut, ...rest } = spy;
       let next = { ...rest, operations: [...(spy.operations ?? []), record].slice(-MAX_OPERATIONS_KEPT) };
-      if (operation.kind === "recruit" && operation.outcome === "success" && !operation.caught) {
-        next = { ...next, assets: [...(spy.assets ?? []), { who: operation.instructions, recruitedAt: date }].slice(-MAX_ASSETS) };
+      // Somebody recruited, or put in place by an operation of another kind.
+      const source = operation.kind === "recruit" ? operation.instructions : operation.source;
+      if (source && operation.outcome === "success" && !operation.caught) {
+        next = { ...next, assets: [...(spy.assets ?? []), { who: source, recruitedAt: date }].slice(-MAX_ASSETS) };
       }
       if (!operation.caught) return next;
       if (!operation.identified) return { ...next, status: "dead", identified: false, exposedAt: date };

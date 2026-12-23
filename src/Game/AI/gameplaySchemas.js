@@ -2075,7 +2075,7 @@ const chatActionSchema = {
     label: textSchema("add_poll_option: what the new choice says on the ballot."),
     allowCustom: { type: "boolean", description: "create_poll: whether a participant may add a choice of its own." },
     proposalId: textSchema("institution_*: canonical proposal id copied from the formal institutional governance block."),
-    proposalType: textSchema("institution_lodge_proposal: proposal type, normally resolution unless the formal governance block permits another type."),
+    proposalType: textSchema("institution_lodge_proposal: proposal type: resolution (a position), or what it does once passed: trade or defence (such a treaty among the members), project (a common one), sanctions: <country>."),
     summary: textSchema("institution_lodge_proposal: concise formal proposal summary."),
     amendmentId: textSchema("institution_resolve_amendment: canonical amendment id copied from the formal governance block."),
     amendmentText: textSchema("institution_amendment: exact formal amendment text."),

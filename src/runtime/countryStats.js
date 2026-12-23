@@ -956,9 +956,10 @@ const mergeComponentsByGeography = (base, patch) => {
 // What `days` of its own growth make of a country's economy: the GDP it has at
 // the end of them, or null when nothing is known or nothing moves. A sheet gave
 // a growth of 1.2% a year and the same GDP for as long as the campaign ran.
-export const grownGdp = (sheet, days) => {
+// `bonus`: points a year on top of its own growth (institutionBenefits.js).
+export const grownGdp = (sheet, days, bonus = 0) => {
   const gdp = Number(sheet?.economy?.gdp);
-  const growth = Number(sheet?.economy?.gdpGrowth);
+  const growth = Number(sheet?.economy?.gdpGrowth) + (Number(bonus) || 0);
   if (!(gdp > 0) || !Number.isFinite(growth) || !(days > 0) || growth === 0) return null;
   // A year's growth no wilder than halving or doubling, however long the skip.
   return gdp * (1 + clamp(growth, -50, 100) / 100) ** (Math.min(days, 3660) / 365.25);
@@ -1148,9 +1149,9 @@ export const mergeCountryStatPatch = (
 
 // The world with every country's economy as `days` of growth leave it. A new
 // object where one moved, the same one where none did.
-export const withGrownEconomies = (world, days) => {
+export const withGrownEconomies = (world, days, { bonusOf = () => 0 } = {}) => {
   const grown = Object.entries(world?.countryStats ?? {})
-    .map(([name, sheet]) => [name, sheet, grownGdp(sheet, days)])
+    .map(([name, sheet]) => [name, sheet, grownGdp(sheet, days, bonusOf(name))])
     .filter(([, , gdp]) => gdp !== null)
     .map(([name, sheet, gdp]) => [name, mergeCountryStatPatch(sheet, { economy: { gdp } })]);
   return grown.length ? { ...world, countryStats: { ...world.countryStats, ...Object.fromEntries(grown) } } : world;

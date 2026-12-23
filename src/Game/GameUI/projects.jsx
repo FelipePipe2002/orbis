@@ -521,9 +521,10 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
         }}
         >
           <span data-no-translate>{timeline}</span>
-          <span data-no-translate>{project.progress}%</span>
+          {/* A standing effort, an agent in place among them, has no end to be a share of the way to. */}
+          {!flags.ongoing && <span data-no-translate>{project.progress}%</span>}
         </div>
-        <Bar value={project.progress} color={progressColor(project, flags)} />
+        {!flags.ongoing && <Bar value={project.progress} color={progressColor(project, flags)} />}
       </div>
 
       {flags.nextMilestone && (

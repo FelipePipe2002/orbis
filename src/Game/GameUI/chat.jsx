@@ -3666,6 +3666,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             </div>
                             {record.instructions && <div data-no-translate style={{ marginTop: ".12rem", fontSize: ".6rem", color: "rgba(255,255,255,.45)" }}>{record.instructions}</div>}
                             <div style={{ marginTop: ".18rem", fontSize: ".6rem", color: operationTone(record) }}>{operationOutcomeText(record)}</div>
+                            {record.result && <div data-no-translate style={{ marginTop: ".28rem", fontSize: ".64rem", lineHeight: 1.5, color: "rgba(255,255,255,.78)" }}>{record.result}</div>}
                         </div>
                     )) : <div style={{ ...panel, padding: ".7rem", fontSize: ".66rem", color: "rgba(255,255,255,.34)" }}>No operations have been carried out yet. Give a network an order and it acts during the next time skip.</div>}
                     <div style={{ ...subhead, marginTop: ".15rem" }}>Counterintelligence cases</div>
