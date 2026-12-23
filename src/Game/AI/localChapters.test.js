@@ -70,7 +70,7 @@ test("each step is asked in its parts, with a way it might go", () => {
   const { tool, systemPrompt, userMessage } = buildLocalChaptersRequest(planned, { world: { relations: [{ a: "Aland", b: "Borduria", score: -70 }], agreements: [{ title: "The Tern Truce", status: "active", parties: ["Aland", "Borduria"] }] }, player: "Player", from: "2026-08-01", to: "2026-08-31" });
   const fields = (name) => Object.keys(tool.schema.properties[name].properties);
   assert.ok(fields("story1").includes("council") && !fields("story2").includes("council") && fields("story3").includes("name"));
-  assert.match(tool.schema.properties.story1.properties.deed.description, /^Perhaps: Which side goes further.*Another turn if the matter calls for one/);
+  assert.match(tool.schema.properties.story1.properties.deed.description, /^Perhaps: Which side goes a step further.*Another turn if the matter calls for one/);
   assert.ok(!tool.schema.properties.story2.properties.went.enum.some((went) => /settled/.test(went)), "a war is ended by the war's own ledger");
   assert.match(userMessage, /Aland and Borduria are enemies\. In force: The Tern Truce\./);
   assert.match(userMessage, /a new matter\] Iland and Jland: tariffs/);

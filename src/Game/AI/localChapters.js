@@ -57,7 +57,7 @@ const WENT = Object.freeze({ "it moves on": "advances", "it calms down": "eases"
 const WAYS = Object.freeze({
   step: { ask: "Who gets a step further with what they want, by which act, and where." },
   setback: { ask: "What was under way or agreed and breaks down, through whom, and where." },
-  worse: { ask: "Which side goes further than it ever did, with what act, where, and how many it hits." },
+  worse: { ask: "Which side goes a step further than before, with what act, where, and whom it hits." },
   turn: { ask: "What happens that nobody expected and that changes the whole matter: a death, a defection, a leak, an accident, a stranger stepping in. Who, where, how." },
   end: { ask: "How the matter is settled: who gets what, who gives way, and where it is sealed." },
   begins: { ask: "The act that begins it: who does what, where, and to whom." },
@@ -178,6 +178,7 @@ export const buildLocalChaptersRequest = (chapters, { world = {}, player = "", d
   },
   systemPrompt: [
     "You write the great matters of an alternate-history strategy game's world: wars, crises, rivalries, negotiations between countries and inside them. Each takes one step in the period: tell it so that it could only happen in this matter and between these countries.",
+    "A step is as large as a government would take in a few weeks, with what it stands to lose in mind: rivals of many years press, probe, punish and bargain, and great powers above all keep out of open war with each other.",
     "What happens has consequences: somebody loses land, office, money or lives, a law passes, a road closes, a treaty breaks. Not a visit, a speech, a call for calm or a warning.",
     player ? `The player governs ${text(player, 80)}. Never tell what ${text(player, 80)} decides, says or does; only what others do.` : "",
     "Real places. People by their office, unless the story names them.",
