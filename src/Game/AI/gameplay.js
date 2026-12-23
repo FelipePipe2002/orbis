@@ -518,10 +518,11 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  newsFor, readBorn, readNews, readPlans, readStories,
+  dayName, newsFor, readBorn, readNews, readPlans, readStories,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
-import { livesAsPerson, normalizePerson, overlooked, purseOf, usualPay, whoActs, withDaysLived, worldDue } from "../../runtime/person.js";
+import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
+import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, usualPay, whoActs, withDaysLived, withTalk, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -19652,11 +19653,13 @@ const personContextOf = ({ world, game }, latitude = normalizePerson(world?.pers
   const figure = (own, name) => { const value = Number(own ?? almanacFigure(world, country, name, date) ?? NaN); return Number.isFinite(value) ? value : null; };
   const [inflation, unemployment] = [figure(economy?.inflation, "inflation"), figure(economy?.unemployment, "unemployment")];
   const leader = governs(world, country)?.name;
+  // (Near the equator there is no summer or winter to speak of.)
+  const season = latitude === null || Math.abs(latitude) < 15 || !parseGameDate(date) ? "" : `It is ${seasonOf(parseGameDate(date).month, latitude)} there.`;
   return {
     country, language: normalizeString(world?.language || game?.language), rules: normalizeString(world?.simulationRules),
+    season,
     facts: [
-      // (Near the equator there is no summer or winter to speak of.)
-      latitude === null || Math.abs(latitude) < 15 || !parseGameDate(date) ? "" : `It is ${seasonOf(parseGameDate(date).month, latitude)} there.`,
+      season,
       inflation === null ? "" : `Prices ${inflation < 0 ? "fall" : "rise"} by ${Math.abs(inflation)}% a year.`, unemployment === null ? "" : `${unemployment}% are without work.`, leader ? `${leader} governs the country.` : "",
     ].filter(Boolean).join(" "),
   };
@@ -19698,8 +19701,12 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
   phases.enter("living", { label: "Seeing what comes of your plans" });
-  const judged = person.plans.length
-    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(person, context), signal }), person, context)
+  // What was agreed on for these days is one more thing they set out to do; where
+  // the player let it drop, somebody waited for them.
+  const due = agreedDue(person, targetDate);
+  const setOut = { ...person, plans: [...person.plans, ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
+  const judged = setOut.plans.length
+    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, context), signal }), setOut, context)
     : { plans: [], after: {} };
   if (!judged) throw new Error("The AI could not say what came of your plans. They are kept: try again.");
   // (A look at the news every few days: most of it reaches nobody.)
@@ -19717,7 +19724,9 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
       logDebugEvent("turn", "Which news reaches the player's person could not be asked; none does.", error, { problem: true });
     }
   }
-  const acts = whoActs(person, { days, round, date: from, busy: judged.plans.map((plan) => plan.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from }));
+  const waited = due.filter((one) => one.broken && person.people.some((other) => other.name === one.who))
+    .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
+  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from }))];
   const period = { plans: judged.plans, acts, news: reached };
   let told = { plans: judged.plans, acts: [], news: [] };
   if (period.plans.length || acts.length || reached.length) {
@@ -19732,6 +19741,47 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   const next = withDaysLived(person, { ...told, after: judged.after, newsRead }, { from, to: targetDate, round });
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   return next;
+};
+
+// The titles somebody would have seen in the papers lately: their country's own before others.
+const papersOf = (bundle, country) => newsFor(normalizeEvents(bundle.events).slice(-12), { country, most: 3 }).map((event) => event.title);
+const talkOf = async (who) => {
+  if (isSimulationBusy()) throw new Error("Time is passing. Talk with them when it stands still.");
+  const bundle = await readGameStateBundle({ force: true });
+  const person = normalizePerson(bundle.world?.person);
+  if (!person?.people.some((one) => one.name === who)) throw new Error("They are not somebody you know.");
+  const context = personContextOf(bundle);
+  // (Told of the country's figures, everybody talked of nothing but prices: the season is enough.)
+  return { person, context: { ...context, facts: context.season, date: normalizeString(bundle.game?.gameDate), papers: papersOf(bundle, context.country) } };
+};
+
+// One thing said to somebody they know, and the answer (personTalk.js). It takes
+// no time; what it leaves behind is saved with the words (runtime/person.js withTalk).
+export const talkWith = async ({ who, said, signal } = {}) => {
+  const words = normalizeString(said).slice(0, 600);
+  if (!words) return null;
+  const campaign = activeCampaignId();
+  const { person, context } = await talkOf(who);
+  const reply = readTalk(await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, context), signal }), person, who, words, context);
+  if (!reply) throw new Error("They did not answer. Try again.");
+  if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
+  let next = null;
+  await mutateWorldState((latest) => {
+    const now = normalizePerson(latest?.person);
+    if (!now) return null;
+    next = withTalk(now, { who, said: words, reply, sum: reply.sum, id: `agreed-${Date.now().toString(36)}` }, { date: context.date });
+    return { ...latest, person: next };
+  });
+  logDebugEvent("turn", `${person.name} talked with ${who}: ${reply.feels}${reply.agreed ? `; agreed: ${reply.agreed.text}` : ""}${reply.money ? `; ${reply.money} ${reply.sum}` : ""}.`, undefined, { verbose: true });
+  return { reply, person: next };
+};
+
+// Three things the player could say to them.
+export const suggestLines = async ({ who, signal } = {}) => {
+  const { person, context } = await talkOf(who);
+  const lines = readLines(await askLocalModel(PERSON_LINES_TASK, { ...buildLinesRequest(person, who, context), signal }), person);
+  if (!lines.length) throw new Error("The AI had nothing to suggest.");
+  return lines;
 };
 
 // A few days that were theirs alone: time moves on, and with it all that the

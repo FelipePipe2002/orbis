@@ -1,6 +1,6 @@
 # Playing a person
 
-What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first part** (`runtime/person.js`, `AI/personRequest.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
+What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first two parts** (`runtime/person.js`, `AI/personRequest.js`, `AI/personTalk.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
 
 ## The main choice
 
@@ -54,6 +54,15 @@ As built. Everything about them is in `world.person`, apart from the events and 
 
 Nothing is written until the period lands, so a question that fails leaves the plans where they were. For a few days that is all, and `applySimulationResult` moves time on with no events (`landPersonDays`). Once a week has gone by since the world's last turn (`worldDue`) the ordinary skip runs as well, with no orders, letters, decisions or home politics; what a scenario planned for the days between comes at its start (`overlooked`).
 
+**Talking** (`talkWith`, `buildTalkRequest`, `withTalk`) takes no time. One request for each thing said: what goes through the other's head, whether they say yes, the words, how they feel, what they will remember, and what is settled. What it taught:
+
+- Told only of prices and unemployment, everybody talked of nothing else: a talk is told the season and the papers' titles, no figures.
+- "Nobody's servant, may ask for something in return" made a wife haggle over a gift. How warm somebody is follows from what they feel (`WARMTH`).
+- Who "him" is has to be said: a foreman who wants "him to work weekends unpaid" took himself for the one who works.
+- What is settled is asked by itself. "Saturday is fine, but bring a plan" was a yes with a condition, and the meeting was lost. A deed somebody sets as a condition is not agreed on yet.
+- What was agreed on for a day is a plan of that day and no other (`agreedPlan`); left open, the diary told of a call the day before. One the player lets drop is an act of whoever waited, and the model says how they take it.
+- Talk alone moves a feeling by 6 up and 12 down a day at most.
+
 Two rules about money the model needed: a sum the player names in a plan ("tools for 200,000 pesos") is asked about by itself, paid, given or neither; and what they cannot pay for is not offered.
 
 Not there yet: the home country's government does little of its own accord (`courts.js` still leaves it to the player), advisor and Rostra are hidden, turns are whole days.
@@ -61,7 +70,7 @@ Not there yet: the home country's government does little of its own accord (`cou
 ## In what order
 
 1. **Carlos for a week (built).** The record, creating him from a few words, plans judged and told, money by code, the person's panel, governing screens hidden.
-2. **People.** Conversations with them, what they want and remember, acts of their own.
+2. **People (built).** Conversations with them, what they want and remember, acts of their own, agreements that come to pass.
 3. **The world reaches him.** News in his life, the home country governed by the AI, the world's turn once a week.
 4. **Scenarios with people.** A sheet for persons and ready characters in the Scenario Editor; Hogwarts made with it, its canon as planned events with needs.
 5. Parts of the day, then a person who comes to power, or a ruler who loses it and lives on as somebody.

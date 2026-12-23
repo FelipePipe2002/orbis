@@ -33,6 +33,14 @@ test("what takes long is not done in a week, and what is out of reach is not don
   assert.equal(readPlans({ plan1: plan({}) }, carlos, { from: "2026-07-15", days: 7 }), null, "a plan nobody judged leaves them all where they were");
 });
 
+test("what was agreed on for a day is told on that day", () => {
+  const agreed = { ...carlos, plans: [{ id: "x", text: "Be there on Saturday 18 July, as agreed with Ana Ruiz: dancing", day: "2026-07-18" }] };
+  const { tool } = buildPlansRequest(agreed, { from: "2026-07-15", days: 4 });
+  assert.deepEqual(tool.schema.properties.plan1.properties.day.enum, ["Saturday 18 July"]);
+  assert.match(tool.schema.properties.plan1.properties.comes.description, /how it goes on Saturday 18 July itself/);
+  assert.equal(readPlans({ plan1: plan({ day: "Thursday 16 July" }), after: same }, agreed, { from: "2026-07-15", days: 4 }).plans[0].date, "2026-07-18");
+});
+
 test("somebody met is known by name from then on", () => {
   const read = readPlans({ plan1: plan({ who: "somebody not named above" }), plan2: plan({}), after: { ...same, met: "Lucho Benitez", met_is: "a customer" } }, carlos, { from: "2026-07-15", days: 7 });
   assert.equal(read.plans[0].who, "Lucho Benitez");

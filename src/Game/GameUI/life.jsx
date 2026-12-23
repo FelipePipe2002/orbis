@@ -6,10 +6,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { PLANS_MOST, healthWord, moneyText, moodWord } from "../../runtime/person.js";
+import { PLANS_MOST, healthWord, moneyText, moodWord, normalizePerson } from "../../runtime/person.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { bringPersonToLife } from "../AI/gameplayLazy.js";
+import { bringPersonToLife, suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 import "./life.css";
 
@@ -28,13 +28,16 @@ const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(3
 
 const Meter = ({ value, label }) => <span className="oh-life-meter" role="img" aria-label={label}><i style={{ width: `${Math.max(3, value)}%` }} /></span>;
 
-const Known = ({ one, onSpeak }) => (
+const Known = ({ one, waiting, onTalk, onPlan }) => (
     <li data-life-known={one.name}>
     <div className="oh-life-row"><b data-no-translate>{one.name}</b><span className={`oh-life-feels ${one.feels < 35 ? "is-cold" : one.feels >= 75 ? "is-close" : ""}`}>{feelingTold(one.feels)}</span></div>
     <div data-no-translate className="oh-life-faint">{one.is}</div>
     <Meter value={one.feels} label={feelingTold(one.feels)} />
     {one.wants && <p data-no-translate>{one.wants}</p>}
-    <button type="button" className="oh-life-link" onClick={() => onSpeak(one.name)}>Do something with them</button>
+    <div className="oh-life-links">
+    <button type="button" className="oh-life-link is-strong" onClick={() => onTalk(one.name)}>{waiting ? "Answer them" : "Talk"}</button>
+    <button type="button" className="oh-life-link" onClick={() => onPlan(one.name)}>Do something with them</button>
+    </div>
     </li>
 );
 
@@ -54,6 +57,85 @@ const Entry = ({ entry, unit, fresh }) => (
     </div>
     </article>
 );
+
+// What was agreed on in a talk: it comes to pass on its day, unless the player lets it drop.
+const Agreed = ({ one, disabled, onChange }) => (
+    <div className={`oh-life-agreed${one.broken ? " is-broken" : ""}`} data-life-agreed={one.day || "open"}>
+    <p><span className="oh-life-faint"><span data-no-translate>{[one.day ? formatGameDateReadable(one.day, "D MMMM") || one.day : "", one.who].filter(Boolean).join(" · ")}</span></span><span data-no-translate>{one.text}</span></p>
+    {one.day
+        ? <button type="button" className="oh-life-link" disabled={disabled} onClick={() => onChange({ ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
+        : <button type="button" className="oh-life-link" disabled={disabled} onClick={() => onChange(null)}>Let it drop</button>}
+    </div>
+);
+
+// Talking with somebody they know: it takes no time, and is remembered.
+const Talk = ({ person, one, disabled, onBack, onBusy }) => {
+    const [draft, setDraft] = useState("");
+    const [said, setSaid] = useState("");
+    const [lines, setLines] = useState([]);
+    const [thinking, setThinking] = useState(false);
+    const [error, setError] = useState("");
+    const box = useRef(null);
+    const end = useRef(null);
+    const working = Boolean(said) || thinking;
+    useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [one.talk.length, said, lines.length]);
+    useEffect(() => { onBusy(working); return () => onBusy(false); }, [working, onBusy]);
+    const send = async () => {
+        const words = draft.trim();
+        if (!words || working || disabled) return;
+        setSaid(words);
+        setDraft("");
+        setLines([]);
+        setError("");
+        try {
+            await talkWith({ who: one.name, said: words });
+        } catch (failure) {
+            setDraft(words);
+            setError(failure?.message || "They did not answer. Try again.");
+        } finally {
+            setSaid("");
+            box.current?.focus();
+        }
+    };
+    const suggest = async () => {
+        setThinking(true);
+        setError("");
+        try { setLines(await suggestLines({ who: one.name })); } catch (failure) { setError(failure?.message || "The AI had nothing to suggest."); } finally { setThinking(false); }
+    };
+    return (
+        <section className="oh-life-talk" aria-label="Conversation" data-life-talk={one.name}>
+        <div className="oh-life-talk-head">
+        <button type="button" className="oh-life-button" onClick={onBack}>Back</button>
+        <div><h3 data-no-translate>{one.name}</h3><p className="oh-life-faint"><span data-no-translate>{one.is}</span>{" · "}<span>{feelingTold(one.feels)}</span></p></div>
+        </div>
+        <div className="oh-life-lines" role="log" aria-live="polite">
+        {one.talk.length === 0 && !said && <p className="oh-life-faint">You have not talked yet. What you say here is remembered, and what you agree on happens.</p>}
+        {one.talk.map((line, index) => (
+            <React.Fragment key={`${line.date}-${index}`}>
+            {line.date && line.date !== one.talk[index - 1]?.date && <div className="oh-life-date" data-no-translate>{formatGameDateReadable(line.date, "D MMMM") || line.date}</div>}
+            <p data-no-translate className={line.me ? "is-mine" : ""}><span className="oh-life-sr">{line.me ? person.name : one.name}: </span>{line.text}</p>
+            </React.Fragment>
+        ))}
+        {said && <><p data-no-translate className="is-mine">{said}</p><p className="is-thinking" role="status"><span data-no-translate>{one.name}</span>{" "}<span>is thinking…</span></p></>}
+        <span ref={end} />
+        </div>
+        {error && <div role="alert" className="oh-life-error">{error}</div>}
+        {lines.length > 0 && !said && (
+            <div className="oh-life-suggested" role="group" aria-label="What you could say">
+            {lines.map((line) => <button key={line} type="button" data-no-translate onClick={() => { setDraft(line); setLines([]); box.current?.focus(); }}>{line}</button>)}
+            </div>
+        )}
+        <div className="oh-life-write">
+        <textarea ref={box} aria-label="What you say" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder={disabled ? "Time is passing…" : "Say something…"} onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
+        <div className="oh-life-stack">
+        <button type="button" className="oh-life-button is-main" disabled={!draft.trim() || working || disabled} onClick={send}>Say it</button>
+        <button type="button" className="oh-life-button" disabled={working || disabled} onClick={suggest}>{thinking ? "Thinking…" : "Ideas"}</button>
+        </div>
+        </div>
+        </section>
+    );
+};
 
 // Who this is, before the first day has passed: filled in by the AI from what the player wrote.
 const Beginning = ({ person }) => {
@@ -94,7 +176,9 @@ const Beginning = ({ person }) => {
 };
 
 const LifePanel = ({ isOpen, onClose }) => {
-    const person = useRuntimeState("world", selectPerson);
+    const saved = useRuntimeState("world", selectPerson);
+    // (A life begun before a part of the record existed has it from here on.)
+    const person = useMemo(() => normalizePerson(saved), [saved]);
     const date = useRuntimeState("game", selectDate);
     const turnRunning = useTurnRunning(isOpen);
     const isMobile = useIsMobile();
@@ -102,6 +186,9 @@ const LifePanel = ({ isOpen, onClose }) => {
     const [error, setError] = useState("");
     const [progress, setProgress] = useState("");
     const input = useRef(null);
+    const [talking, setTalking] = useState("");
+    const [talkBusy, setTalkBusy] = useState(false);
+    const main = useRef(null);
     useEffect(() => {
         const heard = (event) => setProgress(String(event?.detail?.text ?? ""));
         window.addEventListener(SKIP_PROGRESS, heard);
@@ -124,12 +211,15 @@ const LifePanel = ({ isOpen, onClose }) => {
         if (!text || turnRunning || person.plans.length >= PLANS_MOST) return;
         if (await save((now) => ({ ...now, plans: [...(now.plans ?? []), { id: planId(), text }] }))) setDraft("");
     };
-    const begin = (words) => { setDraft(words); input.current?.focus(); };
     // (A plan still in the box counts, as anyone would expect.)
     const pass = async (days) => {
         if (draft.trim() && person.plans.length < PLANS_MOST) await add();
         window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { days } }));
     };
+    const partner = talking ? person.people.find((one) => one.name === talking) : null;
+    const talkTo = (name) => { setTalking(name); if (isMobile) main.current?.scrollIntoView({ block: "start" }); };
+    const planWith = (name) => { setTalking(""); setDraft(`Go with ${name} to `); window.setTimeout(() => input.current?.focus(), 0); };
+    const changeAgreed = (one, next) => save((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
     const full = person.plans.length >= PLANS_MOST;
     const { money } = person;
     return (
@@ -149,16 +239,18 @@ const LifePanel = ({ isOpen, onClose }) => {
         <button type="button" className="oh-life-close" onClick={onClose} aria-label="Close panel">✕</button>
         </header>
         <div className="oh-life-body">
-        <main>
-        {!lived && <Beginning person={person} />}
-        {person.ready && (
+        <main ref={main} className={partner ? "is-talking" : ""}>
+        {partner && <Talk key={partner.name} person={person} one={partner} disabled={turnRunning} onBack={() => setTalking("")} onBusy={setTalkBusy} />}
+        {!lived && !partner && <Beginning person={person} />}
+        {person.ready && !partner && (
             <section className="oh-life-plans">
             {person.asks.map((ask) => (
                 <div key={`${ask.who}-${ask.date}`} className="oh-life-ask">
                 <p><b data-no-translate>{ask.who}</b><span data-no-translate>{ask.text}</span></p>
-                <button type="button" className="oh-life-button" disabled={turnRunning || full} onClick={() => begin(`Answer ${ask.who}: `)}>Answer</button>
+                <button type="button" className="oh-life-button" onClick={() => talkTo(ask.who)}>Answer</button>
                 </div>
             ))}
+            {person.agreed.length > 0 && <div className="oh-life-agreements"><h3>Agreed</h3>{person.agreed.map((one) => <Agreed key={one.id} one={one} disabled={turnRunning} onChange={(next) => changeAgreed(one, next)} />)}</div>}
             <label htmlFor="oh-life-plan">What do you set out to do?</label>
             {person.plans.length > 0 && (
                 <ol>
@@ -176,12 +268,12 @@ const LifePanel = ({ isOpen, onClose }) => {
             <span>{turnRunning ? progress || "Time is passing…" : "Let time pass"}</span>
             {turnRunning
                 ? <button type="button" className="oh-life-button" onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { cancel: true } }))}>Cancel</button>
-                : PASS.map(({ days, label }) => <button key={days} type="button" className="oh-life-button is-main" onClick={() => pass(days)}>{label}</button>)}
+                : PASS.map(({ days, label }) => <button key={days} type="button" className="oh-life-button is-main" disabled={talkBusy} onClick={() => pass(days)}>{label}</button>)}
             </div>
             {error && <div role="alert" className="oh-life-error">{error}</div>}
             </section>
         )}
-        {person.ready && (
+        {person.ready && !partner && (
             <section className="oh-life-diary" aria-label="Diary">
             {diary.map((entry) => <Entry key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={money.unit} fresh={lived && entry.round === last} />)}
             </section>
@@ -206,7 +298,7 @@ const LifePanel = ({ isOpen, onClose }) => {
             </section>
             <section>
             <h3>People you know</h3>
-            <ul className="oh-life-people">{person.people.map((one) => <Known key={one.name} one={one} onSpeak={(name) => begin(`Talk to ${name} about `)} />)}</ul>
+            <ul className="oh-life-people">{person.people.map((one) => <Known key={one.name} one={one} waiting={person.asks.some((ask) => ask.who === one.name)} onTalk={talkTo} onPlan={planWith} />)}</ul>
             </section>
             </aside>
         )}

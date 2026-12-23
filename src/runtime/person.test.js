@@ -101,3 +101,12 @@ test("the world has its turn once a week, and what was planned meanwhile is not 
   assert.equal(overlooked(events, null, "2026-07-20"), events);
   assert.ok(sizeOf(carlos().money, "some days of pay") > 0);
 });
+
+test("a life begun before there were talks and agreements is read whole", () => {
+  const old = carlos();
+  delete old.agreed;
+  old.people = old.people.map(({ talk: _talk, ...one }) => one);
+  const read = normalizePerson(old);
+  assert.deepEqual([read.agreed, read.people[0].talk], [[], []]);
+  assert.doesNotThrow(() => describePerson(read));
+});

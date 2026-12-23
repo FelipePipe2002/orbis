@@ -4,7 +4,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **Playing a person, the next parts.** The first is built: a life with plans, money, a diary and people. Next, conversations with those people; then the home country governed by the AI; persons in the Scenario Editor, and Hogwarts made with them; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
+- **Playing a person, the next parts.** Built: a life with plans, money, a diary and people to talk with. Next, the home country governed by the AI and its news in this life; persons in the Scenario Editor, and Hogwarts made with them; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
 - **Not in code:** promises in a campaign, breaking a trade deal, using a secret. The player writes an order or a chat, and the AI judges what comes of it.
 - **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.
@@ -48,7 +48,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
-- Living as one person: plans judged and told, money by code, people who feel and remember (`person.js`, `personRequest.js`, `life.jsx`).
+- Living as one person: plans judged and told, money by code, people who feel and remember, talk back and keep appointments (`person.js`, `personRequest.js`, `personTalk.js`, `life.jsx`).
 - Events of the future: what a scenario planned comes sooner, later, otherwise or not at all, by the needs its author wrote (`futureEvents.js`). The Hogwarts scenario still keeps its canon in its rules; its events could be given needs instead.
 - Leaders abroad change with an election, a coup or a resignation, with aims and a view of the player of their own (`leaders.js`, `leadersRequest.js`).
 - The world's figures follow its events, one request for all countries (`worldFigures.js`); diplomatic wording for the player's own messages (`diplomaticWording.js`).

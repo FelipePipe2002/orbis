@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // The second part of playing a person: AI/personTalk.js, runtime/person.js withTalk, GameUI/life.jsx Talk.
+    id: "2026-12-talk-to-them",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Talk to them",
+        items: [
+          "Living as a person, you can now talk with anybody you know: press Talk beside their name, or Answer where somebody asked you something. A talk takes no time.",
+          "They answer as themselves. They want something of you, know only what they can know, may refuse or ask for something first, and remember how you spoke to them.",
+          "What you agree on happens. A meeting on Saturday comes to pass on Saturday without your having to plan it. Do not keep it, and somebody waits for you in vain.",
+          "A sum of money you agree to hand over or borrow changes hands at once.",
+          "Nothing to say? Press Ideas for three ways to go on.",
+        ],
+      },
+    ],
+  },
+  {
     // The first part of playing a person: runtime/person.js, AI/personRequest.js, GameUI/life.jsx
     // (docs/playing-a-person.md says what comes after it).
     id: "2026-12-an-ordinary-life",
@@ -87,7 +106,7 @@ const NEW_UPDATES = [
           {
             heading: "The world outside",
             icon: "map",
-            items: ["Once a week of your life the world has its own turn, and now and then its news reaches your street. This is the first part: talking with people face to face and playing as a leader who falls or rises come later."],
+            items: ["Once a week of your life the world has its own turn, and now and then its news reaches your street. This is the first part; playing as a leader who falls or rises comes later."],
           },
         ],
       },

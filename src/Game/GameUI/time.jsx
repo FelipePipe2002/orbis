@@ -1757,7 +1757,7 @@ const TimelineSkipPanel = ({
         ))}
 
         <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
-        <button
+{onAutoJump && (<button
         type="button"
         className="oh-tap-row"
         onClick={() => {
@@ -1780,7 +1780,7 @@ const TimelineSkipPanel = ({
         }}
         >
         <div style={{ fontSize: "0.85rem", fontWeight: 700 }}>Auto-jump</div>
-        </button>
+        </button>)}
 
         <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
         <div
@@ -4005,7 +4005,7 @@ const DateWidget = ({
         isRetryingHeld={isRetryingHeld}
         modeSuggestion={modeSuggestion}
         onAcceptModeSuggestion={acceptModeSuggestion}
-        onAutoJump={() => runJump(365, "auto")}
+        onAutoJump={livesAsPerson(worldState) ? null : () => runJump(365, "auto")}
         onCancel={cancelJump}
         onClose={() => setPanel(null)}
         onDeclineModeSuggestion={declineModeSuggestion}

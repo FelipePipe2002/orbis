@@ -18,13 +18,13 @@ import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime
 const ALONE = "they can do it alone";
 const namedSum = (name) => ({ [`${name} pays the money`]: "pays", [`${name} is given the money`]: "receives", "no money changes hands yet": "neither" });
 
-const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+export const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 400).toLowerCase();
-const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
-const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
-const pick = (values, description) => ({ type: "string", enum: [...values], ...(description ? { description } : {}) });
-const inLanguage = (language) => (language && fold(language) !== "english" ? `Write every text in ${text(language, 40)}.` : "");
+export const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
+export const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
+export const pick = (values, description) => ({ type: "string", enum: [...values], ...(description ? { description } : {}) });
+export const inLanguage = (language) => (language && fold(language) !== "english" ? `Write every text in ${text(language, 40)}.` : "");
 
 export const PERSON_BORN_TASK = "personBorn";
 export const PERSON_PLANS_TASK = "personPlans";
@@ -37,7 +37,7 @@ const SOMEBODY_NEW = "somebody not named above";
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 // (13 July 2026 was a Monday.)
 export const weekdayOf = (date) => { const days = diffGameDays("2026-07-13", date); return days === null || days === undefined ? "" : WEEKDAYS[((days % 7) + 7) % 7]; };
-const dayName = (date) => [weekdayOf(date), formatGameDateReadable(date, "D MMMM") || date].filter(Boolean).join(" ");
+export const dayName = (date) => [weekdayOf(date), formatGameDateReadable(date, "D MMMM") || date].filter(Boolean).join(" ");
 
 // The days of a period as the model picks them: by name while they are few.
 const FEW_DAYS = 14;
@@ -53,7 +53,7 @@ const daysOf = (from, days) => {
   };
 };
 
-const worldLine = ({ country = "", date = "", facts = "", rules = "" }) => [
+export const worldLine = ({ country = "", date = "", facts = "", rules = "" }) => [
   `It is ${[weekdayOf(date), formatGameDateReadable(date, "D MMMM YYYY") || date].filter(Boolean).join(", ")}${country ? `, in ${text(country, 80)}` : ""}.`, text(facts, 400), text(rules, 500) ? `This world: ${text(rules, 500)}` : "",
 ].filter(Boolean).join(" ");
 
@@ -115,9 +115,10 @@ export const buildPlansRequest = (person, { country = "", from = "", days = 1, f
           depends: words(3, 100, "Who or what it depends on besides them."),
           reach: pick(["easy for them", "hard for them", "out of their reach"]),
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
-          comes: words(20, 380, `Of this plan alone, in one or two short sentences: what others answer or do about it, and how far it is by the last day. Never what ${name} feels, answers or decides.`),
+          comes: words(20, 380, `Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."} Never what ${name} feels, answers or decides.`),
+          others: pick(["agree", "refuse", "have not answered yet", "nobody was asked"], "What those it depends on said to it."),
           went: pick(Object.keys(WENT), "What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way."),
-          day: when.schema,
+          day: plan.day ? pick([dayName(plan.day)]) : when.schema,
           who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           wants: words(0, 150, "What that person wants of them now, if it is something new. Else empty."),
@@ -155,10 +156,10 @@ export const readPlans = (answer, person, { from = "", days = 1 } = {}) => {
     if (!text(one?.comes)) return null;
     // (What takes months is not finished in a week, whatever else was said of it.)
     const early = one.went === "done" && ((one.takes === "some weeks" && days < 7) || (one.takes === "some months" && days < 28) || (one.takes === "years" && days < 300));
-    const went = one.reach === "out of their reach" && one.went === "done" ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
+    const went = (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, date: when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: one.paid ?? "nothing",
+      id: plan.id, text: plan.text, date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: one.paid ?? "nothing",
       earned: went === "done" || went === "under way" ? one.earned ?? "nothing" : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes,
     };
   });
@@ -215,8 +216,8 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   }
   for (const [index, act] of acts.entries()) {
     const one = oneOf(act.who);
-    properties[`act${index + 1}`] = record({ title, story: words(120, 900, `Three or four sentences: what ${act.who} does or says to ${name}, and why now.`), ask: ask(act.who, true), wants: words(10, 150, `What ${act.who} wants of ${name} from now on.`) });
-    told.push(`[act${index + 1}] ${dayName(act.date)}. ${act.who}, ${one?.is ?? ""}, does something of their own accord that concerns ${name}. They want: ${one?.wants || "something of their own"}`);
+    properties[`act${index + 1}`] = record({ title, story: words(120, 900, `Three or four sentences: what ${act.who} does or says to ${name}, and why now.`), ask: ask(act.who, true), wants: words(10, 150, `What ${act.who} wants of ${name} from now on.`), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} after it.`) });
+    told.push(`[act${index + 1}] ${dayName(act.date)}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : `does something of their own accord that concerns ${name}.`} They want: ${one?.wants || "something of their own"}`);
   }
   for (const [index, piece] of news.entries()) {
     properties[`news${index + 1}`] = record({ title, story: words(120, 800, `Three sentences: how ${name} notices it on an ordinary day, ${piece.way}.`) });
@@ -240,6 +241,6 @@ const spoken = (value) => (!/[?\uFF1F\u061F\u037E]/.test(value ?? "") ? "" : tex
 // referee's own words, the others are left out.
 export const readStories = (answer, { plans = [], acts = [], news = [] } = {}) => ({
   plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: text(one?.title, 140), story: text(one?.story, 900), ask: spoken(one?.ask) }; }),
-  acts: acts.map((act, index) => { const one = answer?.[`act${index + 1}`]; return { ...act, title: text(one?.title, 140), story: text(one?.story, 900), ask: spoken(one?.ask), wants: text(one?.wants, 200) }; }).filter((act) => act.title && act.story),
+  acts: acts.map((act, index) => { const one = answer?.[`act${index + 1}`]; return { ...act, title: text(one?.title, 140), story: text(one?.story, 900), ask: spoken(one?.ask), wants: text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && act.story),
   news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: text(one?.title, 140), story: text(one?.story, 900) }; }).filter((piece) => piece.title && piece.story),
 });

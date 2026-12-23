@@ -30,7 +30,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onC
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
       <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
-        Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. The AI governs your country.
+        Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>
       <div style={PAIR}>
         <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="Carlos Gomez" style={FIELD} /></label>
