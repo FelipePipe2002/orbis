@@ -70,6 +70,7 @@ import { setOpenConversation } from "../../runtime/openConversation.js";
 const selectGameIdentity = (game) => ({
     country: game?.country || "",
     gameDate: game?.gameDate || "",
+    startDate: game?.startDate || "",
 });
 
 // ── Storage ───────────────────────────────────────────────────────────────────
@@ -4479,6 +4480,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                         world={worldSnapshot}
                         playerCountry={playerCountry}
                         gameDate={gameDate}
+                        startDate={identity?.startDate || ""}
                         chats={chats}
                         unreadIds={unreadIds}
                         onAdoptResult={adoptInstitutionalResult}

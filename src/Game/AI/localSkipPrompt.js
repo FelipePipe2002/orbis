@@ -96,11 +96,12 @@ export const leanLocalSchema = (schema) => {
 };
 
 // How a full period of `total` events is shared out: the orders' own, what
-// follows at home, the news from elsewhere, and the rest, which the skip writes.
-export const shareOutEvents = ({ total = 11, orders = 0, share = 40, days = 30 } = {}) => {
-  const news = days >= 10 ? Math.min(3, Math.floor(days / 10)) : 0;
+// follows at home, the news from elsewhere, the next steps of the world's long
+// stories (localChapters.js), and the rest, which the skip writes.
+export const shareOutEvents = ({ total = 11, orders = 0, share = 40, days = 30, chapters = 0 } = {}) => {
+  const news = days >= 10 ? Math.min(chapters ? 2 : 3, Math.floor(days / 10)) : 0;
   const mine = Math.min(orders, 12);
   // (One or two of the skip's own are about the player's country as well.)
   const home = Math.max(0, Math.min(3, Math.ceil((total * share) / 100) - mine - 1));
-  return { news, home, skip: Math.max(days >= 10 ? 4 : 2, Math.min(9, total - mine - home - news)) };
+  return { news, home, chapters, skip: Math.max(days >= 10 ? (chapters ? 3 : 4) : 2, Math.min(9, total - mine - home - news - chapters)) };
 };

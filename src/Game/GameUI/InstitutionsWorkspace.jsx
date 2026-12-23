@@ -62,7 +62,7 @@ export const Emblem = ({ institution, size = 42 }) => {
   const raw = clean(institution?.shortName || institution?.name || institution?.id || "IN");
   const mark = raw.length <= 6 ? raw.toUpperCase() : raw.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 5).toUpperCase();
   return <div style={{ width: size, height: size, flex: "0 0 auto", borderRadius: 11, display: "grid", placeItems: "center", overflow: "hidden", padding: url && !failed ? 4 : 0, background: "var(--oh-grey-raised)", border: "1px solid var(--oh-grey-border)" }} title={institution?.name || institution?.id || "Institution"}>
-    {url && !failed ? <img src={url} alt="" aria-hidden="true" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 7 }} /> : <span style={{ fontSize: ".64rem", fontWeight: 850, color: "var(--oh-grey-text)" }}>{mark || "IN"}</span>}
+    {url && !failed ? <img src={url} alt="" aria-hidden="true" onError={() => setFailed(true)} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 7 }} /> : <span style={{ fontSize: mark.length > 4 ? ".5rem" : ".64rem", fontWeight: 850, color: "var(--oh-grey-text)" }}>{mark || "IN"}</span>}
   </div>;
 };
 
@@ -409,7 +409,7 @@ const FoundInstitutionForm = ({ value, onChange, onCancel, onSubmit, busy, polit
   </div>;
 };
 
-export default function InstitutionsWorkspace({ panelOpen = true, world = {}, playerCountry = "", gameDate = "", chats = [], unreadIds = new Set(), onAdoptResult, onOpenCouncil, onOpenLifecycleChat, onRequestCouncilTurn, councilAutomation = [], onCouncilVisibleChange, renderCouncil, focusRequest = null }) {  const [showAll, setShowAll] = useState(false);
+export default function InstitutionsWorkspace({ panelOpen = true, world = {}, playerCountry = "", gameDate = "", startDate = "", chats = [], unreadIds = new Set(), onAdoptResult, onOpenCouncil, onOpenLifecycleChat, onRequestCouncilTurn, councilAutomation = [], onCouncilVisibleChange, renderCouncil, focusRequest = null }) {  const [showAll, setShowAll] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [section, setSection] = useState("overview");
   const compact = useIsMobile();
@@ -793,7 +793,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
 
         <div data-institution-brings="true" style={{ ...panel, padding: ".9rem 1rem" }}>
           <strong style={{ fontSize: ".78rem" }}>What membership brings</strong>
-          <MembershipBenefits kind={institution.kind} growth={fullMembers(institution).some((name) => lower(name) === lower(playerCountry)) ? growthFrom(world, institution, playerCountry) : null} />
+          <MembershipBenefits kind={institution.kind} growth={fullMembers(institution).some((name) => lower(name) === lower(playerCountry)) ? growthFrom(world, institution, playerCountry, { since: startDate }) || null : null} />
         </div>
 
         <div data-institution-recent-activity="true" style={{ ...panel, padding: ".9rem 1rem" }}>

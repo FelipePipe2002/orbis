@@ -33,6 +33,20 @@ test("a small economy gains more from a large bloc, and nobody gains twice", () 
   assert.deepEqual([grown.Uruguay.economy.gdp / 50e9, grown.Peru.economy.gdp / 150e9].map((ratio) => Math.round(ratio * 1e4) / 1e4), [1.0236, 1.02]);
 });
 
+test("what an institution brought before the campaign began is in the figures already", () => {
+  const seats = (dates) => bloc({ foundedDate: "1991-01-01", members: members.map((polity, index) => ({ polity, status: "member", sinceDate: dates[index] })) });
+  const since = "2016-01-01";
+  const old = seats(["1991-03-26", "1996-01-01", ""]);
+  assert.deepEqual(members.map((name) => growthFrom(worldOf(old), old, name, { since })), [0, 0, 0]);
+  assert.equal(warmFellowMembers(worldOf(old), { days: 30, since }).relations.length, 1);
+  // A country that joins in play gains, and the others gain by it alone.
+  const grown = seats(["1991-03-26", "1996-01-01", "2016-05-01"]);
+  assert.equal(growthFrom(worldOf(grown), grown, "Uruguay", { since }), 0.36);
+  assert.equal(growthFrom(worldOf(grown), grown, "Chile", { since }), 0.13);
+  const warmed = warmFellowMembers(worldOf(grown), { days: 30, since });
+  assert.deepEqual([scoreOf(warmed, "Argentina", "Chile"), scoreOf(warmed, "Chile", "Uruguay")], [20, 3]);
+});
+
 test("fellow members grow closer with time, up to what the type brings, but for those at odds", () => {
   const month = warmFellowMembers(worldOf(), { days: 30, date: "2016-02-01", round: 2 });
   assert.deepEqual([scoreOf(month, "Argentina", "Chile"), scoreOf(month, "Chile", "Uruguay")], [23, 3]);

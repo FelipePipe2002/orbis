@@ -113,3 +113,8 @@ test("the ledger keeps a story's question and term, links its events, and shows 
   const { text } = buildWorldInitiativeContext({ world: { storylines: kept }, events: told, game: { country: "Argentina", gameDate: stopDate } }, { targetDate: "2016-06-20" });
   assert.match(text, /open question: Who will govern Spain\?/);
 });
+
+test("what is the player's country's alone is left to the player's orders", () => {
+  assert.equal(storiesNote([story({ participants: ["Argentina"] })], stopDate, { player: "Argentina" }), "");
+  assert.notEqual(storiesNote([story()], stopDate, { player: "Argentina" }), "");
+});

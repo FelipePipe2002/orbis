@@ -18,10 +18,12 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { applyDiplomaticUpdates } from "../Game/AI/nativeDiplomaticDirector.js";
 
 import {
   emptyScenarioPrehistory,
   MAX_PREHISTORY_EVENTS,
+  MAX_UPDATES_PER_FAMILY,
   normalizeScenarioPrehistory,
   prehistoryHasContent,
   prehistoryPayload,
@@ -176,4 +178,13 @@ test("a record holds a bounded number of events, and no two share an id", () => 
   const many = normalizeScenarioPrehistory({ events: Array.from({ length: MAX_PREHISTORY_EVENTS + 10 }, (_, index) => ({ id: "same", date: "1900-01-01", title: `Event ${index}` })) });
   assert.equal(many.events.length, MAX_PREHISTORY_EVENTS);
   assert.equal(new Set(many.events.map((event) => event.id)).size, MAX_PREHISTORY_EVENTS);
+});
+
+test("a scenario may begin with more relations than one answer of a model may move", () => {
+  const names = Array.from({ length: 19 }, (_, index) => `Land ${index + 1}`);
+  const relationUpdates = names.flatMap((a, index) => names.slice(index + 1).map((b) => ({ a, b, score: -30 }))).slice(0, 165);
+  const payload = prehistoryPayload({ events: [], updates: { relationUpdates } }, { startDate: "2026-07-15" });
+  assert.equal(payload.relationUpdates.length, 165);
+  const { world } = applyDiplomaticUpdates({ world: { polityOverrides: Object.fromEntries(names.map((name) => [name, { name }])) }, relationUpdates: payload.relationUpdates, events: [], stopDate: "2026-07-15", round: 1, allowUnboundBaseline: true, limit: MAX_UPDATES_PER_FAMILY });
+  assert.equal(world.relations.length, 165);
 });

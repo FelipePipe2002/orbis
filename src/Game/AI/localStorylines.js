@@ -28,6 +28,7 @@ const MOST_RUNNING = 5;
 // words that one story had to be about others, the model opened none: they are
 // two lists, and the second is offered only the events that leave the player out.
 const MOST_OF_A_SIDE = 3;
+const HOME_LEAST = 2;
 const DAY = 86400000;
 // Told by no event for this long, a story moves or is over.
 export const STALLED_DAYS = 90;
@@ -37,6 +38,13 @@ const KINDS = ["diplomacy", "economy", "politics", "security", "society", "disas
 // (how fast it changes). The scheduler goes by them. Momentum stays below 70:
 // above it a story has to be reworked at every skip.
 const MOVES = Object.freeze({ quiet: [0, -12], advances: [0, 6], escalates: [15, 12], eases: [-15, -4], ends: [0, 0] });
+// What a new story can be about, and how pressing that makes it. Of a test game's
+// first two months the stories kept were a trade delegation's visit and a
+// president's: asked what is at stake, the model says that it is nothing.
+const NOTHING = "nothing: a visit, a ceremony, a meeting or a thing already over";
+const STAKES = Object.freeze({
+  "land, a border or a war": 60, "who governs a country": 55, "many people's lives or homes": 55, "the money or trade of a whole country": 50, "an alliance or a treaty": 50, "a law, a project or a reputation": 40, [NOTHING]: 0,
+});
 const clamp = (value, low, high) => Math.max(low, Math.min(high, Math.round(value)));
 
 const dayOf = (date) => {
@@ -56,7 +64,14 @@ const addDays = (date, days) => {
 
 const quietDays = (story, date) => daysBetween(story?.lastVisibleEventDate || story?.startedDate, date);
 const isOver = (story, date) => Boolean(story?.endsBy) && daysBetween(story.endsBy, date) >= 0;
-const isStalled = (story, date) => quietDays(story, date) >= STALLED_DAYS;
+// A war of years or a frozen border does not end because a season passed without
+// news of it: a story with this much at stake waits for its next step
+// (localChapters.js) and ends by an event alone.
+const WEIGHTY = 60;
+const isWeighty = (story) => (Number(story?.pressure) || 0) >= WEIGHTY;
+// (Nor has one gone quiet that a scenario began with and nobody has told yet:
+// an election of October was over in August.)
+const isStalled = (story, date) => !isWeighty(story) && Boolean(story?.lastVisibleEventDate) && quietDays(story, date) >= STALLED_DAYS;
 
 // A name of one word is known by its beginning, so that "Argentine" is
 // Argentina's and "Chinese" China's.
@@ -70,32 +85,47 @@ const textOf = (event) => ` ${plain(`${event?.title ?? ""} ${event?.description 
 // The stories the question is about. A war is the war ledger's, and the unrest
 // the engine hides in a puppet state (nativeDiplomaticDirector.js
 // puppetCoupStorylineId) is nobody's to tell yet.
-export const runningStories = (storylines) => list(storylines)
-  .filter((story) => fold(story?.status) === "active" && fold(story?.kind) !== "war" && !text(story?.id, 80).startsWith("storyline-puppet-"))
-  .slice(0, MOST_RUNNING + 1);
+// Where a world has more of them than one question holds, those the period's events
+// tell of come first, then those whose time is up. `told`: ids of the ones that
+// had their step in the period already (localChapters.js).
+const storiesOpen = (storylines) => list(storylines).filter((story) => fold(story?.status) === "active" && fold(story?.kind) !== "war" && !text(story?.id, 80).startsWith("storyline-puppet-"));
+export const runningStories = (storylines, { events = [], stopDate = "", told = [] } = {}) => {
+  const open = storiesOpen(storylines).filter((story) => !told.includes(story.id));
+  if (open.length <= MOST_RUNNING + 1) return open;
+  const weight = (story) => (events.some((event) => tellsOf(event, story)) ? 4 : 0) + (stopDate && (isOver(story, stopDate) || isStalled(story, stopDate)) ? 2 : 0);
+  return open.map((story) => ({ story, weight: weight(story) })).sort((one, other) => other.weight - one.weight).slice(0, MOST_RUNNING + 1).map(({ story }) => story);
+};
 
 // What the skip itself is told of them, beside the records it is shown: that
 // the running stories are its to tell on, and which must be settled in this period.
-export const storiesNote = (storylines, stopDate) => {
-  const running = runningStories(storylines);
-  if (!running.length) return "";
+// `chapters`: the stories whose next step is written beside the skip, by title:
+// told of by both, a siege was lifted twice.
+export const storiesNote = (storylines, stopDate, { chapters = [], player = "" } = {}) => {
+  const elsewhere = chapters.length ? `Written already, by others: the next step of ${chapters.map((title) => text(title, 120)).join("; ")}. Leave these out altogether, and tell of other countries and other matters. What this prompt says of the world has happened already and is never news: tell what comes after it.` : "";
+  // (What is the player's country's alone is decided by the player's orders.)
+  const running = runningStories(storylines, { stopDate }).filter((story) => !(player && list(story.participants).length === 1 && fold(story.participants[0]) === fold(player))).filter((story) => !chapters.some((title) => fold(title) === fold(story.title)));
+  if (!running.length) return elsewhere ? `[Running stories]\n${elsewhere}` : "";
   const due = running.filter((story) => isOver(story, stopDate) || isStalled(story, stopDate));
   return [
     "[Running stories]",
-    "These stories are under way. Give at least two of them their next step in this period, each in an event of its own that names the countries concerned and changes how the story stands:",
+    `These stories are under way. Give ${chapters.length ? "one" : "at least two"} of them ${chapters.length ? "its" : "their"} next step in this period, ${chapters.length ? "" : "each "}in an event of its own that names the countries concerned and changes how the story stands:`,
     ...running.map((story) => `- ${text(story.title, 120)}: ${text(story.question || story.state, 220)}`),
+    "What is said of them there and elsewhere in this prompt has happened already. It is never news: an event tells what comes after it. The names of the stories are for you, and are in no event.",
     ...(due.length ? [`Due to be settled by the end of this period, with an event that says how it came out: ${due.map((story) => text(story.title, 120)).join("; ")}.`] : []),
+    ...(elsewhere ? [elsewhere] : []),
   ].join("\n");
 };
 
-export const buildLocalStorylinesRequest = (events, { player = "", language = "", storylines = [], stopDate = "" } = {}) => {
-  const running = runningStories(storylines);
+export const buildLocalStorylinesRequest = (events, { player = "", language = "", storylines = [], stopDate = "", told = [] } = {}) => {
+  const running = runningStories(storylines, { events, stopDate, told });
   // Free to open none, the model opened none: it must while few are running.
-  const room = Math.max(0, MOST_RUNNING - running.length);
-  const home = running.filter((story) => list(story.participants).some((name) => fold(name) === fold(player))).length;
+  const all = storiesOpen(storylines);
+  const room = Math.max(0, MOST_RUNNING - all.length);
+  const home = all.filter((story) => list(story.participants).some((name) => fold(name) === fold(player))).length;
   const abroad = events.map((event, index) => (player && names(textOf(event), player) ? 0 : index + 1)).filter(Boolean);
   const openings = (count, offered, wanted) => {
-    const most = Math.max(0, Math.min(running.length ? 1 : 2, room, MOST_OF_A_SIDE - count, offered.length));
+    // (A world with many matters open still has room for one of the player's own.)
+    const most = Math.max(0, Math.min(running.length ? 1 : 2, offered === every && count < HOME_LEAST ? Math.max(1, room) : room, MOST_OF_A_SIDE - count, offered.length));
     return { minItems: count < wanted ? Math.min(1, most) : 0, maxItems: most };
   };
   const now = { type: "string", minLength: 12, maxLength: 400, description: `One or two sentences: how it stands on ${text(stopDate, 20) || "the last day"}, by what its own events say and nothing of the others.` };
@@ -104,6 +134,7 @@ export const buildLocalStorylinesRequest = (events, { player = "", language = ""
     type: "object",
     properties: {
       event: { type: "integer", enum: offered, description: "The number of the event that begins it." },
+      atStake: { type: "string", enum: Object.keys(STAKES), description: "What can be won or lost in it by the end." },
       title: { type: "string", minLength: 5, maxLength: 80, description: "A short name for the whole story, not the event's headline." },
       kind: { type: "string", enum: KINDS },
       countries: { type: "array", minItems: 1, maxItems: 4, items: { type: "string", minLength: 2, maxLength: 60 }, description: `${whose} By their full names, only those the event tells of.` },
@@ -111,7 +142,7 @@ export const buildLocalStorylinesRequest = (events, { player = "", language = ""
       now,
       length: { type: "string", enum: Object.keys(LENGTHS), description: "How long until it is settled." },
     },
-    required: ["event", "title", "kind", "countries", "question", "now", "length"], additionalProperties: false,
+    required: ["event", "atStake", "title", "kind", "countries", "question", "now", "length"], additionalProperties: false,
   });
   const every = events.map((_, index) => index + 1);
   const stories = Object.fromEntries(running.map((story, index) => {
@@ -120,7 +151,7 @@ export const buildLocalStorylinesRequest = (events, { player = "", language = ""
       type: "object",
       description: text(story.title, 120),
       properties: {
-        move: { type: "string", enum: mustEnd ? ["advances", "escalates", "ends"] : Object.keys(MOVES), description: "quiet: no event tells of it. ends: it is settled, or it came to nothing." },
+        move: { type: "string", enum: mustEnd ? ["advances", "escalates", "ends"] : Object.keys(MOVES), description: "quiet: no event tells of it. ends: its question has its answer, or it came to nothing. A vote still to be held, a law announced or a meeting called is no end." },
         now,
         question,
       },
@@ -143,7 +174,7 @@ export const buildLocalStorylinesRequest = (events, { player = "", language = ""
           } } : {}),
           ...(running.length ? { running: { type: "object", description: "Each running story.", properties: stories, required: Object.keys(stories), additionalProperties: false } } : {}),
           opened: { type: "array", ...openings(home, every, 1), description: "New long stories the player's country is part of, that one of the events begins.", items: opening(every, "The player's country and the others it is about.") },
-          ...(abroad.length ? { openedElsewhere: { type: "array", ...openings(running.length - home, abroad, 2), description: "New long stories between other countries, or inside one of them.", items: opening(abroad, "The countries it is about, never the player's.") } } : {}),
+          ...(abroad.length ? { openedElsewhere: { type: "array", ...openings(all.length - home, abroad, 2), description: "New long stories between other countries, or inside one of them.", items: opening(abroad, "The countries it is about, never the player's.") } } : {}),
         },
         required: [...(running.length ? ["events", "running"] : []), "opened", ...(abroad.length ? ["openedElsewhere"] : [])], additionalProperties: false,
       },
@@ -199,8 +230,8 @@ const setKey = (names) => list(names).map(fold).sort().join("|");
 // { updates, links: [[event index, storyline id]], counts }.
 // `countries` are the names on the map; empty, every name is taken.
 // `sameStory(title, title)` says whether two titles are one story's.
-export const readLocalStorylines = (answer, { events = [], storylines = [], countries = [], player = "", stopDate = "", sameStory = () => false } = {}) => {
-  const running = runningStories(storylines);
+export const readLocalStorylines = (answer, { events = [], storylines = [], countries = [], player = "", stopDate = "", sameStory = () => false, told: toldAlready = [] } = {}) => {
+  const running = runningStories(storylines, { events, stopDate, told: toldAlready });
   const onMap = new Map(list(countries).map((name) => [fold(name), text(name, 60)]));
   const updates = [];
   const links = [];
@@ -225,13 +256,16 @@ export const readLocalStorylines = (answer, { events = [], storylines = [], coun
       state: move === "quiet" ? text(story.state, 500) || text(said?.now, 400) : standingNow(said?.now, story.state, events[told.at(-1) - 1]),
       question: move === "quiet" && story.question ? story.question : own.question,
       // A story an event moved after its time has some months more.
-      endsBy: move !== "ends" && (!story.endsBy || isOver(story, stopDate)) ? addDays(stopDate, LENGTHS["a few months"]) : story.endsBy,
+      // (One with much at stake and no end in sight is given none.)
+      endsBy: move !== "ends" && (story.endsBy ? isOver(story, stopDate) : !isWeighty(story)) ? addDays(stopDate, LENGTHS["a few months"]) : story.endsBy ?? "",
     });
     if (move === "ends") counts.ended += 1;
     else if (move !== "quiet") counts.moved += 1;
   });
 
-  const room = Math.max(0, MOST_RUNNING - running.length + counts.ended);
+  const open = storiesOpen(storylines);
+  let homeOpen = open.filter((story) => list(story.participants).some((name) => fold(name) === fold(player))).length;
+  const room = Math.max(0, MOST_RUNNING - open.length + counts.ended);
   const known = [...list(storylines)];
   const ids = new Set(known.map((story) => story?.id));
   const abroad = new Set(list(answer?.openedElsewhere));
@@ -243,10 +277,11 @@ export const readLocalStorylines = (answer, { events = [], storylines = [], coun
     const title = text(entry?.title, 80);
     const participants = [...new Set(list(entry?.countries).map((name) => (onMap.size ? onMap.get(fold(name)) ?? "" : text(name, 60))).filter((name) => name && !(abroad.has(entry) && fold(name) === fold(player))))];
     const kind = KINDS.includes(entry?.kind) ? entry.kind : "politics";
+    const mine = participants.some((name) => fold(name) === fold(player));
     const again = known.some((story) => fold(story?.title) === fold(title) || sameStory(story?.title, title)
       // Two countries have one quarrel of a kind at a time; one country may have several troubles.
       || (participants.length > 1 && fold(story?.status) === "active" && fold(story?.kind) === kind && setKey(story?.participants) === setKey(participants)));
-    if (!event || !title || !participants.length || again || counts.opened >= room || !tellsOf(event, { participants, title, question: entry?.question }, { begins: true })) {
+    if (!event || !title || !participants.length || again || entry?.atStake === NOTHING || (counts.opened >= room && !(mine && homeOpen < HOME_LEAST)) || !tellsOf(event, { participants, title, question: entry?.question }, { begins: true })) {
       counts.refused += 1;
       continue;
     }
@@ -254,8 +289,9 @@ export const readLocalStorylines = (answer, { events = [], storylines = [], coun
     while (ids.has(id)) id += "-b";
     ids.add(id);
     const major = fold(event.importance) === "major";
+    if (mine) homeOpen += 1;
     const story = {
-      id, status: "active", pressure: major ? 50 : 40, momentum: major ? 60 : 50,
+      id, status: "active", pressure: Math.max(major ? 50 : 40, STAKES[entry?.atStake] ?? 0), momentum: major ? 60 : 50,
       startedDate: text(event.date, 20) || stopDate, kind, title, participants, eventIndexes: [],
       state: text(entry?.now, 400), question: text(entry?.question, 300),
       endsBy: addDays(stopDate, LENGTHS[entry?.length] ?? LENGTHS["about a year"]),
@@ -266,4 +302,28 @@ export const readLocalStorylines = (answer, { events = [], storylines = [], coun
     counts.opened += 1;
   }
   return { updates, links, counts };
+};
+
+// What the steps written beside the skip did to their stories (localChapters.js),
+// without a question: { updates, links }, as readLocalStorylines gives them.
+// `events` are the period's as they stand in the end; a step whose event was
+// dropped on the way moved nothing. A war's own standing is the war ledger's.
+export const chapterUpdates = (chapters, { events = [], stopDate = "" } = {}) => {
+  const updates = [];
+  const links = [];
+  for (const { title, story, move, now, question, war } of list(chapters)) {
+    const at = events.findIndex((event) => fold(event?.title) === fold(title));
+    if (at < 0) continue;
+    links.push([at, story.id]);
+    if (war) continue;
+    const [stakes, pace] = MOVES[move] ?? [0, 0];
+    updates.push({
+      id: story.id, status: move === "ends" ? "resolved" : "active",
+      pressure: clamp((Number(story.pressure) || 40) + stakes, 5, 90), momentum: clamp((Number(story.momentum) || 45) + pace, 5, 68),
+      startedDate: story.startedDate, kind: story.kind, title: story.title, participants: list(story.participants), eventIndexes: [],
+      state: text(now, 400) || text(story.state, 500), question: text(question, 300) || text(story.question, 300),
+      endsBy: move === "begins" ? addDays(stopDate, LENGTHS["about a year"]) : move !== "ends" && story.endsBy && isOver(story, stopDate) ? addDays(stopDate, LENGTHS["a few months"]) : story.endsBy ?? "",
+    });
+  }
+  return { updates, links };
 };

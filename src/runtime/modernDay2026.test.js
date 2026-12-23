@@ -1,0 +1,52 @@
+/*! Open Historia — the data of the 2026 scenario holds together © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run: node --test src/runtime/modernDay2026.test.js
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import * as data from "../../scripts/presets/modern-day-2026.data.mjs";
+import { compilePregameBootstrapCandidate, PREGAME_BOOTSTRAP_CONTRACT_VERSION } from "../Game/AI/pregameBootstrapCompiler.js";
+import { defendersOf } from "./alliances.js";
+import { compareGameDates, parseGameDate } from "./gameDates.js";
+import { normalizeWorldState } from "./gameState.js";
+import { INSTITUTION_KINDS } from "./institutions.js";
+import { prehistoryProblems } from "./scenarioPrehistory.js";
+
+const seed = JSON.parse(fs.readFileSync(new URL("../../server/seed/default/world.json", import.meta.url), "utf8"));
+const world = normalizeWorldState({
+  polityOverrides: seed.polityOverrides, relations: data.relations.map((relation, index) => ({ id: `r${index}`, ...relation })),
+  institutions: { byId: Object.fromEntries(data.institutions.map((institution) => [institution.id, { status: "active", ...institution }])) }, agreements: data.agreements.map((agreement, index) => ({ id: `t${index}`, ...agreement })),
+});
+
+test("everybody named is on the Modern Day map, and no pair is told twice", () => {
+  const countries = new Set(Object.keys(seed.polityOverrides));
+  const named = [...data.institutions.flatMap(({ members, leaders = [] }) => [...members.map(({ polity }) => polity), ...leaders]), ...data.agreements.flatMap(({ parties }) => parties), ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap(({ sideA, sideB }) => [...sideA, ...sideB]), ...data.crises.flatMap(({ participants }) => participants)];
+  assert.deepEqual([...new Set(named)].filter((name) => !countries.has(name)), []);
+  const keys = data.relations.map(({ a, b }) => [a, b].sort().join("|"));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const { name, members, kind } of data.institutions) {
+    assert.equal(new Set(members.map(({ polity }) => polity)).size, members.length, name);
+    assert.ok(INSTITUTION_KINDS.includes(kind), name);
+  }
+});
+
+test("the world keeps all of it, and its alliances bind", () => {
+  assert.deepEqual([Object.keys(world.institutions.byId).length, world.agreements.length, world.relations.length], [data.institutions.length, data.agreements.length, data.relations.length]);
+  const defends = (country) => defendersOf(world, country).map(({ ally }) => ally);
+  assert.equal(defends("Poland").length, 31);
+  assert.ok(defends("Japan").includes("United States") && !defends("United States").includes("Japan"), "a guarantee runs one way");
+  assert.ok(!defends("Russia").includes("Armenia"), "Armenia froze its part");
+  assert.deepEqual(defends("Argentina"), []);
+});
+
+test("the wars and crises are taken as the facts of the first day, and all of it is past", () => {
+  const eventIdsByRef = new Map(data.events.filter(({ ref }) => ref).map(({ ref, id }) => [ref, id]));
+  for (const ref of Object.values(data.sources).flat()) assert.ok(eventIdsByRef.has(ref), ref);
+  const from = (ref) => (data.sources[ref] ? { sourceEventRefs: data.sources[ref] } : {});
+  const facts = [...data.wars.map((war) => ({ kind: "war", ...war, ...from(war.ref) })), ...data.crises.map((crisis) => ({ kind: "storyline", status: "active", ...crisis, ...from(crisis.ref) }))];
+  const compiled = compilePregameBootstrapCandidate({ candidate: { contractVersion: PREGAME_BOOTSTRAP_CONTRACT_VERSION, facts }, world, eventIdsByRef, startDate: data.startDate, round: 1 });
+  assert.equal(compiled.ok, true, compiled.error);
+  assert.deepEqual([compiled.projectedWorld.wars.length, compiled.projectedWorld.storylines.length], [data.wars.length, facts.length]);
+  assert.deepEqual(prehistoryProblems({ events: data.events }, { startDate: data.startDate }), []);
+  const dates = [...data.agreements, ...data.wars, ...data.crises].map(({ startedDate }) => startedDate).concat(data.institutions.flatMap(({ foundedDate, members }) => [foundedDate, ...members.map(({ sinceDate }) => sinceDate)])).filter(Boolean);
+  for (const date of dates) assert.ok(parseGameDate(date) && compareGameDates(date, data.startDate) < 0, date);
+});

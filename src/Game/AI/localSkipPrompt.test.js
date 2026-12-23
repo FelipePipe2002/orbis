@@ -40,8 +40,9 @@ test("the contract asks only for what is still read from it", () => {
 });
 
 test("a period is shared out between those who write it", () => {
-  assert.deepEqual(shareOutEvents({ total: 11, orders: 1, share: 40, days: 30 }), { news: 3, home: 3, skip: 4 });
-  assert.deepEqual(shareOutEvents({ total: 11, orders: 8, share: 40, days: 30 }), { news: 3, home: 0, skip: 4 });
-  assert.deepEqual(shareOutEvents({ total: 3, orders: 0, share: 40, days: 5 }), { news: 0, home: 1, skip: 2 });
+  assert.deepEqual(shareOutEvents({ total: 11, orders: 1, share: 40, days: 30 }), { news: 3, home: 3, chapters: 0, skip: 4 });
+  assert.deepEqual(shareOutEvents({ total: 11, orders: 8, share: 40, days: 30 }), { news: 3, home: 0, chapters: 0, skip: 4 });
+  assert.deepEqual(shareOutEvents({ total: 3, orders: 0, share: 40, days: 5 }), { news: 0, home: 1, chapters: 0, skip: 2 });
+  assert.deepEqual(shareOutEvents({ total: 11, orders: 1, share: 40, days: 30, chapters: 3 }), { news: 2, home: 3, chapters: 3, skip: 3 });
   assert.equal(shareOutEvents({ total: 11, orders: 2, share: 0, days: 30 }).home, 0, "nobody asked for more of their own");
 });

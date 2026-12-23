@@ -52,7 +52,9 @@ export const PREHISTORY_IMPORTANCE = Object.freeze(["minor", "major"]);
 // the world's, before the player has done anything.
 export const PREHISTORY_KINDS = Object.freeze(["world", "diplomacy", "military", "economic", "domestic"]);
 export const MAX_PREHISTORY_EVENTS = 60;
-const MAX_UPDATES_PER_FAMILY = 64;
+// As many as a whole modern world needs: some hundred and seventy pairs of
+// countries that are close or at odds.
+export const MAX_UPDATES_PER_FAMILY = 200;
 const LIMITS = { id: 80, date: 24, title: 200, description: 4000, kind: 40, prompt: 2000, summary: 2000, quote: 600, speaker: 120 };
 
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);

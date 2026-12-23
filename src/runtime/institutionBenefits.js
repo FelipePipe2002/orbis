@@ -20,6 +20,8 @@
 //
 // Pure. What it needs of the rest of the game is handed in.
 
+import { compareGameDates, parseGameDate } from "./gameDates.js";
+
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const fold = (value) => clean(value).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -55,12 +57,26 @@ const atWarTogether = (world, one, other) => list(world?.wars).some((war) => {
   return sideOf(one) > 0 && sideOf(other) > 0 && sideOf(one) !== sideOf(other);
 });
 
+// Whether a country's seat is one the campaign gave it. A scenario may begin with
+// institutions there are already (a union of twenty-seven, an alliance of
+// thirty-two): what those bring is in their members' figures and in how they
+// think of each other when it begins, and is not given a second time. `since`:
+// the day the campaign began; without it, every seat counts.
+const joinedSince = (institution, country, since) => {
+  if (!parseGameDate(since)) return true;
+  const seat = list(institution?.members).find((member) => fold(member?.polity) === fold(country));
+  const day = [seat?.sinceDate, institution?.foundedDate].map(clean).find((date) => parseGameDate(date));
+  return Boolean(day) && compareGameDates(day, since) >= 0;
+};
+
 // What one institution adds to one member's growth, in points a year. Half of
-// the most where the economies are not known.
-export const growthFrom = (world, institution, country) => {
+// the most where the economies are not known. To one that sat there before the
+// campaign, only those who came since bring any.
+export const growthFrom = (world, institution, country, { since = "" } = {}) => {
   const { growth } = benefitsOf(institution);
   // (Nobody gains by a member they are at war with.)
-  const members = fullMembers(institution).filter((member) => !atWarTogether(world, member, country));
+  const members = fullMembers(institution).filter((member) => !atWarTogether(world, member, country))
+    .filter((member, _index, all) => fold(member) === fold(country) || (all.some((name) => fold(name) === fold(country)) && (joinedSince(institution, country, since) || joinedSince(institution, member, since))));
   if (!growth || members.length < 2 || !members.some((member) => fold(member) === fold(country))) return 0;
   const own = gdpOf(world, members.find((member) => fold(member) === fold(country)));
   const others = members.filter((member) => fold(member) !== fold(country)).reduce((sum, member) => sum + gdpOf(world, member), 0);
@@ -69,13 +85,13 @@ export const growthFrom = (world, institution, country) => {
 };
 
 // The same from all it belongs to: the best, not the sum.
-export const membershipGrowth = (world, country) => activeInstitutions(world).reduce((best, institution) => Math.max(best, growthFrom(world, institution, country)), 0);
+export const membershipGrowth = (world, country, options) => activeInstitutions(world).reduce((best, institution) => Math.max(best, growthFrom(world, institution, country, options)), 0);
 
 // The world with fellow members on better terms for the `days` that passed. Two
 // whose relation this turn's events moved down (against `before`, the world the turn
 // began in) are left to it, as are two at war or at odds.
 //   idFor(a, b)   a relation's id
-export const warmFellowMembers = (world, { days = 0, date = "", round = 0, before = null, idFor = (a, b) => `relation-${fold(a)}-${fold(b)}`.replace(/\s+/g, "-") } = {}) => {
+export const warmFellowMembers = (world, { days = 0, date = "", round = 0, before = null, since = "", idFor = (a, b) => `relation-${fold(a)}-${fold(b)}`.replace(/\s+/g, "-") } = {}) => {
   if (!(days > 0)) return world;
   const pairKey = (a, b) => [fold(a), fold(b)].sort().join("|");
   const byPair = (value) => new Map(list(value?.relations).map((relation) => [pairKey(relation.a, relation.b), relation]));
@@ -87,6 +103,7 @@ export const warmFellowMembers = (world, { days = 0, date = "", round = 0, befor
     if (members.length < 2 || members.length > CIRCLE_MOST) continue;
     const { terms } = benefitsOf(institution);
     members.forEach((a, index) => members.slice(index + 1).forEach((b) => {
+      if (!joinedSince(institution, a, since) && !joinedSince(institution, b, since)) return;
       const key = pairKey(a, b);
       if ((best.get(key)?.terms ?? -1) < terms) best.set(key, { a, b, terms, name: clean(institution.name) });
     }));

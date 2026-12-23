@@ -93,6 +93,7 @@ export const isCovertOrder = (order) => INQUIRY.test(orderText(order)) || /\b(?:
 export const playersWar = (world, player) => activeWars(world).find((war) => sideIn(war, player)) ?? null;
 const hasAgent = (world, player, country) => list(world?.spies).some((spy) => same(spy?.owner, player) && same(spy?.target, country) && fold(spy?.status) === "active");
 
+const TABLE_MOST = 15;
 const AGENT_FINDS = 0.45;
 const RUMOUR = 0.07;
 const INQUIRY_FINDS = { withAgent: 0.8, without: 0.45 };
@@ -126,7 +127,8 @@ export const planCourts = (world, { player = "", round = 0, to = "", days = 30, 
   }
 
   const war = playersWar(world, player);
-  const fellows = Object.values(world?.institutions?.byId ?? {}).filter((institution) => list(institution?.members).some((member) => same(member?.polity, player))).flatMap((institution) => list(institution.members).map((member) => member?.polity));
+  // (Of a hall of thirty or two hundred, to sit in it together is no acquaintance.)
+  const fellows = Object.values(world?.institutions?.byId ?? {}).filter((institution) => list(institution?.members).length <= TABLE_MOST && list(institution?.members).some((member) => same(member?.polity, player))).flatMap((institution) => list(institution.members).map((member) => member?.polity));
   const names = [...new Set([
     ...list(world?.relations).flatMap((relation) => (same(relation?.a, player) ? [relation.b] : same(relation?.b, player) ? [relation.a] : [])),
     ...fellows, ...list(world?.spies).filter((spy) => same(spy?.owner, player)).map((spy) => spy.target), ...Object.keys(world?.courts ?? {}),

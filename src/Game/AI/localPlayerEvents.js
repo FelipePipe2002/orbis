@@ -100,6 +100,10 @@ const SIDES = Object.freeze({
 // As the model says it, and as the order keeps it (runtime/orderResults.js).
 const HOW_IT_WENT = Object.freeze({ [DONE]: "done", "carried out in part": "part", "begun: its first measures are in force": "begun", [REFUSED]: "refused" });
 const OUTCOMES = Object.keys(HOW_IT_WENT);
+// How long a thing takes, asked before how it went: a highway of 300 kilometres
+// was open to traffic five days after it was ordered (2026-12-23). The answer is
+// the model's own; an outcome that contradicts it gives way (outcomesOf).
+const TAKES = Object.freeze({ "done as soon as it is ordered": 0, "some weeks": 25, "several months": 120, "a year or longer": 365 });
 
 // ---- What an order does on the map -------------------------------------------------------
 //
@@ -146,10 +150,11 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
   const asked = sources.length ? home : 0;
   const properties = {
     ...Object.fromEntries(orders.map((order, index) => [`order${index + 1}`, record({
+      takes: { type: "string", enum: Object.keys(TAKES), description: "How long such a thing takes in the real world, from the order to the last stone." },
       // What it can do itself nobody blocks: a player who ordered a war was told that their parliament had voted it down.
-      outcome: { type: "string", enum: OUTCOMES.filter((how) => (how !== REFUSED || !isOwnToGive(order)) && (how !== DONE || !unfinished.includes(order.id))), description: "How it went, as such a thing really would." },
+      outcome: { type: "string", enum: OUTCOMES.filter((how) => (how !== REFUSED || !isOwnToGive(order)) && (how !== DONE || !unfinished.includes(order.id))), description: "How it went, as such a thing really would. What takes longer than the period is begun, never carried out." },
       // Named first, so that the story has something to tell of.
-      in_force: { type: "string", minLength: 15, maxLength: 200, description: "What exists or is in force when the period ends that was not there before: the measure, the law, the sum. Not a draft, a proposal or a review. Refused: what stands in its way." },
+      in_force: { type: "string", minLength: 15, maxLength: 200, description: "What exists or is in force when the period ends that was not there before: the measure, the law, the sum. Of a thing that takes longer than the period, how far it is by then and when it should be ready. Not a draft, a proposal or a review. Refused: what stands in its way." },
       ...eventFields(days, "The headline: what was done about this very order, in words of the order."),
       ...(about(FORCES, order, language) ? { forces: forcesSchema(units) } : {}),
       ...(about(AGENTS, order, language) ? { agent: agentSchema() } : {}),
@@ -183,9 +188,10 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
 };
 
 // { [order id]: how it went }, for those the answer tells of.
-export const outcomesOf = (answer, orders) => Object.fromEntries(list(orders).flatMap((order, index) => {
-  const how = HOW_IT_WENT[answer?.[`order${index + 1}`]?.outcome];
-  return how ? [[order.id, how]] : [];
+export const outcomesOf = (answer, orders, { days = Infinity } = {}) => Object.fromEntries(list(orders).flatMap((order, index) => {
+  const said = answer?.[`order${index + 1}`];
+  const how = HOW_IT_WENT[said?.outcome];
+  return how ? [[order.id, how === "done" && TAKES[said.takes] > days ? "begun" : how]] : [];
 }));
 
 // The answer as events of the skip. `dateOf(day)`: the date of that day of the

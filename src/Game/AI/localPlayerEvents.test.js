@@ -2,7 +2,7 @@
 // Run: node --test src/Game/AI/localPlayerEvents.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { buildLocalPlayerEventsRequest, outcomesOf, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { JUMP_FORWARD_TOOL, validateGameplayPayload } from "./gameplaySchemas.js";
 
 // A player's own two orders, and what a skip answered them with (2026-12-23).
@@ -84,4 +84,14 @@ test("the answer is events of the skip, each order's with its id", () => {
   const fields = Object.keys(JUMP_FORWARD_TOOL.schema.properties.events.items.properties);
   assert.deepEqual(events.flatMap((event) => Object.keys(event)).filter((key) => !fields.includes(key)), []);
   assert.deepEqual(readLocalPlayerEvents(null, { orders: [accounts], dateOf: () => "" }), []);
+});
+
+test("what by the model's own word takes longer than the period is begun, not done", () => {
+  const orders = [{ id: "road", text: "Build a highway from Rosario to Cordoba" }, { id: "tax", text: "Lower export taxes on wheat" }];
+  const { order1 } = buildLocalPlayerEventsRequest({ orders, player: "Argentina", days: 30 }).tool.schema.properties;
+  assert.ok(Object.keys(order1.properties).indexOf("takes") < Object.keys(order1.properties).indexOf("outcome"), "asked before how it went");
+  const done = order1.properties.outcome.enum[0];
+  const said = { order1: { outcome: done, takes: "several months" }, order2: { outcome: done, takes: "done as soon as it is ordered" } };
+  assert.deepEqual(outcomesOf(said, orders, { days: 30 }), { road: "begun", tax: "done" });
+  assert.deepEqual(outcomesOf(said, orders, { days: 200 }), { road: "done", tax: "done" });
 });

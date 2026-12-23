@@ -6,6 +6,8 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 - **A front page each turn.** Open a new turn with a newspaper: one headline, two smaller stories, a figure that moved ("Inflation falls to 25%") and a quote from Rostra. Everything it needs is already in the save.
 - **Consequences at home.** Support for the government rises and falls, and nothing happens at the bottom. Protests, a coalition partner that leaves, a lost majority, an election the player can lose.
+- **Alliances in the 2016 "Modern Day" scenario.** It still begins with none, and with no relations between countries. `scripts/presets/modern-day-2026.data.mjs` shows the form; the built-in scenario takes it in `server/seed/default/world.json` with a new `builtInRevision`. A game begun before that needs a way to take them over.
+- **Seats that change hands.** The ten elected members of the Security Council, a union's rotating presidency and the G20's chair stay as the scenario set them.
 - **Wars between other countries, started by them.** A government's secret plan can end in a border crisis; it cannot yet end in an attack. `runtime/courts.js` would need a kind of plan that becomes a front order (`border: A / B`).
 - **Bargaining with a secret.** A secret the player has found could be made public, used as blackmail, or sold to whoever it is aimed at.
 
@@ -44,5 +46,6 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- The world's long stories take a step in every skip (`localChapters.js`), and a scenario of 2026 with 28 institutions, 31 treaties, 165 relations, 2 wars and 26 crises.
 - Faster turns, governments with aims, memories and secrets, neighbours who take a stand on the player's wars, the cost of occupation.
 - Wars with a local model (`5e271e3`), order results, decisions and a livelier Rostra (`41468ed`), institutions that count (`d80a8c3`).

@@ -13,6 +13,7 @@ import { answerableDemandOf, demandCheckContext, demandCheckPrompt, interpretDem
 import { NATIVE_GAME_MASTER_PROMPT, guardPromptTemplate, normalizePromptPack } from "./gameplayPrompts.js";
 import { notePromptsOverLimit } from "../../runtime/promptLimitNotice.js";
 import {
+  MAX_UPDATES_PER_FAMILY,
   normalizePrehistoryEvent,
   normalizeScenarioPrehistory,
   prehistoryPayload,
@@ -519,7 +520,8 @@ import { LOCAL_DECISION_TASK, buildLocalDecisionRequest, decisionEvents, readLoc
 import { chooseOption, decisionDue, leaveUndecided } from "../../runtime/decisions.js";
 import { withOrderResults } from "../../runtime/orderResults.js";
 import { LOCAL_HOME_AFFAIRS_TASK, buildLocalHomeAffairsRequest, describeFigures, governmentSupport, mergeLocalHomeAffairs, moveFigure } from "./localHomeAffairs.js";
-import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, readLocalStorylines, storiesNote } from "./localStorylines.js";
+import { LOCAL_CHAPTERS_TASK, buildLocalChaptersRequest, chaptersWanted, planChapters, readLocalChapters } from "./localChapters.js";
+import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, chapterUpdates, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
 import { getLibraryState, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
@@ -3028,7 +3030,8 @@ const withLocalWar = async (payload, { plan, period, world, game, colors, signal
     const motions = new Map(read.starts.map((start) => [start.index, Object.values(world?.institutions?.byId ?? {}).filter((institution) => normalizeString(institution?.status || "active") === "active").flatMap((institution) => {
       const inIt = (names) => fullMembers(institution).find((member) => names.some((name) => name.toLowerCase() === member.toLowerCase()));
       const [attacker, victim] = [inIt(start.sideA), inIt(start.sideB)];
-      return attacker && victim && fullMembers(institution).length > 2 ? [{ op: "suspend", institutionId: institution.id, actorPolity: victim, targetPolity: attacker, reason: `It attacked ${victim}, a fellow member.` }] : [];
+      // (A hall of thirty does not vote on it within the month.)
+      return attacker && victim && fullMembers(institution).length > 2 && fullMembers(institution).length <= 15 ? [{ op: "suspend", institutionId: institution.id, actorPolity: victim, targetPolity: attacker, reason: `It attacked ${victim}, a fellow member.` }] : [];
     })]));
     if (plan?.peace) { plan.peace.proposals.push(...read.proposals); plan.peace.accepts.push(...read.accepts); plan.peace.declines.push(...read.declines); }
     return {
@@ -3087,7 +3090,7 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
           noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "), units: ownUnits, ...period, language: game?.language, rules: world?.simulationRules,
         }), signal,
       });
-      if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders));
+      if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders, { days: period.days }));
       written.push(...readLocalPlayerEvents(answer, {
         orders, player, units: ownUnits, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
         toldBefore: (title) => [...before, ...events, ...written].some((event) => sameStory(event?.title, title)),
@@ -3197,12 +3200,37 @@ const withFreshEvents = async (events, { period: { from, to, days }, before, ret
   }
 };
 
+// The next steps of the world's long stories (localChapters.js), as events; what
+// each did to its story is kept in `state.chapters` until the stories are written
+// (tellLocalStorylines). Any failure leaves them where they stood.
+const localChapterEvents = async ({ chapters, state, period, before, world, game, signal }) => {
+  if (!chapters.length) return [];
+  try {
+    const answer = await askLocalModel(LOCAL_CHAPTERS_TASK, {
+      ...buildLocalChaptersRequest(chapters, {
+        world, player: game?.country, days: period.days, from: period.from, to: period.to, language: game?.language, rules: world?.simulationRules, told: before.slice(-10).map((event) => event?.title),
+      }), signal,
+    });
+    const read = readLocalChapters(answer, chapters, {
+      player: game?.country, round: Number(game?.round) || 0, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
+      toldBefore: (title) => before.some((event) => sameStory(event?.title, title)),
+    });
+    state.chapters = [...normalizeArray(state.chapters), ...read.chapters];
+    logDebugEvent("turn", `${read.events.length} of the world's long stories took a step.`, read.chapters.map(({ story, move, title }) => `${story.title} (${move}): ${title}`));
+    return read.events;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The next steps of the long stories could not be written; they stand as they were.", error, { problem: true });
+    return [];
+  }
+};
+
 // The orders' own events, what follows at home and the news from elsewhere, in
 // the shares of the period that are theirs (localSkipPrompt.js shareOutEvents),
 // asked while the skip itself is being written: it is told to leave them out.
 // A promise that never fails: what could not be written is asked for again, or
 // left, as it was before (withLocalConsequences).
-const startLocalEvents = async ({ plan, bundle, world, period, state, signal }) => {
+const startLocalEvents = async ({ plan, bundle, world, period, state, signal, settled = () => {} }) => {
   try {
     const before = normalizeArray(bundle.events);
     const { game } = bundle;
@@ -3214,16 +3242,23 @@ const startLocalEvents = async ({ plan, bundle, world, period, state, signal }) 
       player: normalizeString(game?.country), round: Number(game?.round) || 0, to: period.to, days: period.days, orders: plan.orders, events: before.slice(-24), onMap: new Set(countries.map((name) => name.toLowerCase())),
     });
     plan.inquiries = courts?.inquiries ?? {};
+    const chapters = plan.shares.chapters ? planChapters(world, {
+      player: normalizeString(game?.country), round: Number(game?.round) || 0, from: period.from, to: period.to, days: period.days, most: plan.shares.chapters, countries,
+      unseen: countriesUnseen(countries, before.slice(-40), { player: game?.country, round: Number(game?.round) || 0 }),
+    }) : [];
+    settled(chapters.map(({ story }) => story.title).filter(Boolean));
     const acts = courts ? courts.finished.length + courts.found.length + courts.guests.filter((guest) => ["open", "stance"].includes(guest.move)).length : 0;
     const news = Math.max(plan.shares.news ? 1 : 0, plan.shares.news - acts);
     const written = await Promise.all([
       withPlayerEvents([], { ...common, plan }),
       courts ? localCourtEvents({ ...common, plan, courts, countries, state }) : [],
       news ? withFreshEvents([], { ...common, wanted: news }) : [],
+      localChapterEvents({ ...common, chapters, state }),
     ]);
     return written.flat();
   } catch {
     // (Cancelled, or the map could not be read: asked again after the skip, as before.)
+    settled([]);
     return null;
   }
 };
@@ -10543,9 +10578,9 @@ const applySimulationResult = async ({
   // Every economy with a sheet has grown, or shrunk, by the time that passed.
   // Those of an economic union or a bloc by a little more, and fellow members of
   // one institution think better of each other (runtime/institutionBenefits.js).
-  worldWithImpacts = withGrownEconomies(worldWithImpacts, turnDays(baseGame, nextGame), { bonusOf: (name) => membershipGrowth(worldWithImpacts, name) });
+  worldWithImpacts = withGrownEconomies(worldWithImpacts, turnDays(baseGame, nextGame), { bonusOf: (name) => membershipGrowth(worldWithImpacts, name, { since: nextGame.startDate }) });
   worldWithImpacts = warmFellowMembers(worldWithImpacts, {
-    days: turnDays(baseGame, nextGame), date: nextGame.gameDate, round: nextGame.round, before: baseWorld, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts),
+    days: turnDays(baseGame, nextGame), date: nextGame.gameDate, round: nextGame.round, before: baseWorld, since: nextGame.startDate, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts),
   });
   // An enemy's offer of peace the player's order takes.
   for (const enemy of normalizeArray(result.peaceOrders?.accepts)) {
@@ -12116,18 +12151,28 @@ const tellLocalStorylines = async ({ context, state, signal } = {}) => {
   const storylines = normalizeArray(bundle?.world?.storylines);
   const stopDate = normalizeString(merged.stopDate) || targetDate;
   state.phases?.enter("stories");
+  const keep = ({ updates, links }) => {
+    for (const [index, id] of links) events[index].storylineIds = [...new Set([...normalizeArray(events[index].storylineIds), id])];
+    payloads.at(-1).storylineUpdates = [...normalizeArray(payloads.at(-1).storylineUpdates), ...updates];
+  };
+  // Those that had their step written beside the skip are not asked about.
+  const steps = chapterUpdates(state.chapters, { events, stopDate });
+  const told = steps.updates.map((update) => update.id);
+  // (Nor is one that began among them opened a second time.)
+  const known = [...storylines, ...steps.updates.filter((update) => !storylines.some((story) => story?.id === update.id))];
+  payloads.at(-1).storylineUpdates = [];
+  keep(steps);
   try {
     const answer = await askLocalModel(LOCAL_STORYLINES_TASK, {
       ...buildLocalStorylinesRequest(events, {
-        player: bundle?.game?.country, language: context.variables?.language || bundle?.game?.language, storylines, stopDate,
+        player: bundle?.game?.country, language: context.variables?.language || bundle?.game?.language, storylines: known, stopDate, told,
       }),
       signal,
     });
     const colors = await readJson(JSON_URLS.colors, { defaultValue: {} }).catch(() => ({}));
-    const { updates, links, counts } = readLocalStorylines(answer, { events, storylines, countries: Object.keys(colors ?? {}), player: bundle?.game?.country, stopDate, sameStory });
-    for (const [index, id] of links) events[index].storylineIds = [...new Set([...normalizeArray(events[index].storylineIds), id])];
-    payloads.at(-1).storylineUpdates = updates;
-    logDebugEvent("turn", "The skip's long stories, asked on their own of a local model.", counts);
+    const { counts, ...read } = readLocalStorylines(answer, { events, storylines: known, countries: Object.keys(colors ?? {}), player: bundle?.game?.country, stopDate, sameStory, told });
+    keep(read);
+    logDebugEvent("turn", "The skip's long stories, asked on their own of a local model.", { ...counts, steps: steps.links.length });
   } catch (error) {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "The question about the long stories failed; they stand as they were.", error, { problem: true });
@@ -17843,8 +17888,12 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // beside it. (Not an auto-jump's, which ends where the skip decides, nor a
       // retry of the player's own events.)
       if (isAnsweredLocally() && mode !== "auto" && !context.amend && spanDays >= 1) {
-        localPlan.shares = shareOutEvents({ total: eventsWanted(spanDays), orders: isFinalSegment ? localPlan.orders.length : 0, share: localPlan.share, days: spanDays });
-        localPlan.beside = startLocalEvents({ plan: localPlan, bundle, world: ledgerWorld, period: { from: state.segmentOrigin, to: segmentTarget, days: spanDays }, state, signal });
+        const chapters = isActiveFeatureEnabled("worldDirection") ? chaptersWanted(spanDays) : 0;
+        localPlan.shares = shareOutEvents({ total: eventsWanted(spanDays), orders: isFinalSegment ? localPlan.orders.length : 0, share: localPlan.share, days: spanDays, chapters });
+        // (Which stories take their step beside it, the skip has to know before it is asked.)
+        localPlan.chapters = await new Promise((settled) => {
+          localPlan.beside = startLocalEvents({ plan: localPlan, bundle, world: ledgerWorld, period: { from: state.segmentOrigin, to: segmentTarget, days: spanDays }, state, signal, settled });
+        });
       }
       const segmentVariables = {
         ...variables,
@@ -18005,7 +18054,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           targetDate,
           segmentTargetDate: segmentTarget,
           priorEvents: state.generatedSoFar,
-        }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
+        }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate, { chapters: localPlan.chapters ?? [], player: bundle.game?.country }) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
         validatePayload: withReceiptDraft(async (candidate, { attempt = 1, finalAttempt } = {}, draft) => {
           // Shape-of-story problems (event count, stray dates) are STRICT while a
           // retry remains — the model gets the exact error and usually fixes its
@@ -21455,9 +21504,10 @@ const applyScenarioPrehistory = async (payload, { startDate, campaignId }) => {
   const storylineUpdates = decodeWorldStorylineUpdates(payload?.storylineUpdates);
   const bootstrapEvents = attachStorylineIdsByIndexes(generatedEvents, storylineUpdates);
   const warUpdates = bindWarUpdatesToEvents(decodeWarUpdates(payload?.warUpdates), bootstrapEvents);
-  const relationUpdates = bindRelationUpdatesToEvents(decodeRelationUpdates(payload?.relationUpdates), bootstrapEvents);
+  // (A scenario may begin with more relations than one answer of a model may move.)
+  const relationUpdates = bindRelationUpdatesToEvents(decodeRelationUpdates(payload?.relationUpdates, { limit: MAX_UPDATES_PER_FAMILY }), bootstrapEvents, { limit: MAX_UPDATES_PER_FAMILY });
   const puppetUpdates = bindPuppetUpdatesToEvents(decodePuppetUpdates(payload?.puppetUpdates), bootstrapEvents);
-  const agreementUpdates = bindAgreementUpdatesToEvents(decodeAgreementUpdates(payload?.agreementUpdates), bootstrapEvents);
+  const agreementUpdates = bindAgreementUpdatesToEvents(decodeAgreementUpdates(payload?.agreementUpdates, { limit: MAX_UPDATES_PER_FAMILY }), bootstrapEvents, { limit: MAX_UPDATES_PER_FAMILY });
   const summary = normalizeString(payload?.summary);
 
   // The player may have switched games since the record was read (the runtime
@@ -21489,6 +21539,7 @@ const applyScenarioPrehistory = async (payload, { startDate, campaignId }) => {
       stopDate: startDate,
       round: 1,
       allowUnboundBaseline: true,
+      limit: MAX_UPDATES_PER_FAMILY,
     });
     const storylineMerge = applyWorldStorylineUpdates({
       world: diplomaticMerge.world,

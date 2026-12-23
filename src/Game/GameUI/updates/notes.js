@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/localChapters.js, AI/localStorylines.js, runtime/institutionBenefits.js, runtime/scenarioPrehistory.js.
+    id: "2026-12-a-world-that-moves",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "A world that moves without you",
+        items: [
+          "With a model on your own computer, the wars, crises and rivalries of the world take a step in every time skip: forward, back, for the worse, or somewhere nobody expected. Some of them come to an end.",
+          "Alliances and unions speak up when a crisis touches one of their members, and not all of them agree.",
+          "A world with little going on gets a new crisis: between two countries at odds, or inside one that has been quiet for long.",
+          "A long war or a frozen border no longer fades away because a season passed without news of it.",
+          "A scenario can begin with many more relations between countries, and alliances that were there before you began no longer count as new gains for their members.",
+        ],
+      },
+    ],
+  },
+  {
     // runtime/courts.js, AI/localCourts.js, runtime/occupation.js, AI/localSkipPrompt.js.
     id: "2026-12-governments-with-aims",
     kind: "minor",

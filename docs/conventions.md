@@ -275,4 +275,5 @@ Related gitignored-but-not-in-LFS runtime artifacts you also shouldn't commit: `
 | Build/release plumbing | `.github/workflows/`, `scripts/`, `vite.config.ts` |
 | Map-data hosting | `scripts/map-assets.json`, `scripts/fetch-map-assets.mjs` (§9) |
 | Rebuild an official preset | `scripts/presets/build-preset.mjs <spec>` |
+| Give a scenario exported from the Workshop alliances, treaties, relations and wars | `scripts/presets/enrich-scenario.mjs <unpacked zip> <world.data.mjs> <out.json>` |
 | Web/site deploy | `WEB-DEPLOY.md`, [Web build](web-build.md) |
