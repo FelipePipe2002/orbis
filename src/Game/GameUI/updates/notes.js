@@ -66,7 +66,7 @@ const NEW_UPDATES = [
           "The Events panel has a third view, Long stories: the disputes, crises and negotiations that run across many turns, each with its question still open and the events that told it.",
           "Pick an event in a story to read it again.",
           "With a model on your own computer, every time skip now moves the running stories on, opens new ones at home and abroad, and settles those that have run their course. It takes one more short request.",
-          "Such a model no longer cuts its summaries and the campaign's history off in the middle of a sentence, so it remembers more of what happened.",
+          "Such a model now writes the campaign's older history in a short request of its own, every few turns, matter by matter and dated. A history it had written too thinly is written again from its events on the next time skip.",
           "Compiling a country's government and parties again no longer stops because its support shares add up to more than 100%.",
           "Governments you invite to an institution answer from today's date and remember what you granted them, in every conversation. After a season, or three delays, they decide.",
         ],

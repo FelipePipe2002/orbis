@@ -355,7 +355,9 @@ test("every skip is folded, with Save AI requests on or off, decided once", () =
   assert.equal(/state\.requests\?\.saving/.test(body), false, "whether requests are being saved no longer decides what a skip asks");
   assert.match(body, /if \(state\.folded && !state\.foldedPrep\) state\.foldedPrep = await prepareFoldedSkip\(/);
   // The same contract on every folded skip of a game where it fits (a provider caches the function with the prompt).
-  assert.match(body, /wanted: \{ board: true, agentReports: dueAgentJobs\.length > 0, history: true \},/);
+  assert.match(body, /wanted: \{ board: true, agentReports: dueAgentJobs\.length > 0, history: offersHistory \},/);
+  // It is the model that answers, and nothing of the turn, that decides whether the history is among it.
+  assert.match(body, /const offersHistory = !isAnsweredLocally\(\);/);
   assert.match(body, /toolTransform: \(tool\) => foldJumpTool\(tool, riders\)/);
   assert.match(body, /if \(state\.folded && agentJobs\.length && segmentGeneration\?\.source !== "fallback"\) state\.foldedAgentAnswer = payload\[AGENT_REPORTS_FIELD\];/, "reports are read only where agents were due");
   assert.match(body, /const dueAgentJobs = state\.folded && isFinalSegment \?/, "the agents report once, with the last segment");
@@ -372,7 +374,7 @@ test("every skip is folded, with Save AI requests on or off, decided once", () =
 // answer it was never asked for, as a problem (review of 2026-11-09).
 test("a fold that could not be prepared is no fold at all, never one that failed", () => {
   const prepare = functionBody("prepareFoldedSkip");
-  assert.match(prepare, /let history = null;\n\s*try \{\n\s*history = await prepareSkipHistoryFold\(bundle, \{ campaignId \}\);/);
+  assert.match(prepare, /let history = null;\n\s*try \{\n\s*history = isAnsweredLocally\(\) \? prepareLocalHistoryFold\(bundle, \{ campaignId \}\) : await prepareSkipHistoryFold\(bundle, \{ campaignId \}\);/);
   assert.doesNotMatch(prepare, /separate: true|the pass after/);
   // Read only where the skip carried it, and only where one was prepared.
   assert.match(functionBody("foldedTurnReview"), /if \(fold\) \{\n\s*review\.history = \{\n\s*due: true,/);

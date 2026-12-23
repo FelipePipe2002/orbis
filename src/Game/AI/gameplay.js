@@ -342,6 +342,7 @@ import {
   buildHistoryDocumentDirective,
   HISTORY_JOB_FENCES,
   buildSkipHistoryJob,
+  countWords,
   deferredConsolidationStillDue,
   judgeSkipHistoryAnswer,
   planHistoryConsolidation,
@@ -494,6 +495,7 @@ import { getResolvedFallbackList, isFallbackListConfigured } from "./providerCon
 import { endpointIsLocal } from "./localEndpoint.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
+import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
 import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
@@ -5415,6 +5417,49 @@ const prepareSkipHistoryFold = async (bundle, { campaignId = activeCampaignId() 
   };
 };
 
+// The same for a skip a local model answers, which does not carry the job: what
+// tellLocalHistory folds in a request of its own once the skip is in hand. A
+// history that says next to nothing of the events folded into it is written
+// again from those events, which the save still has, with whatever is due.
+const LOCAL_REREAD_MOST = 150;
+const prepareLocalHistoryFold = (bundle, { campaignId = activeCampaignId() } = {}) => {
+  if (hasPendingBatch("eventConsolidator", campaignId)) return null;
+  const plan = planHistoryConsolidation(bundle, { round: (Number(bundle.game?.round) || 0) + 1 });
+  const world = normalizeWorldState(bundle.world);
+  const all = normalizeEvents(bundle.events);
+  const folded = all.slice(0, Math.max(0, all.length - plan.unconsolidatedEvents.length));
+  const again = folded.length <= LOCAL_REREAD_MOST && historyIsThin(world.historyDocument, folded.length);
+  if (!plan.due && !again) return null;
+  const events = [...(again ? folded : []), ...plan.eventsToConsolidate];
+  const covered = { ...plan, eventsToConsolidate: events, throughEvent: events.at(-1) ?? null };
+  return {
+    local: true,
+    again,
+    // A closed conversation is told as an event of the day it ended.
+    material: [
+      ...events,
+      ...plan.closedChats.map((chat) => ({
+        date: normalizeString(normalizeArray(chat.messages).at(-1)?.time) || normalizeString(bundle.game?.gameDate),
+        title: `Talks: ${normalizeString(chat.title) || normalizeArray(chat.countries).map((country) => country?.name).join(", ")}`,
+        description: normalizeString([...normalizeArray(chat.messages)].reverse().find((message) => normalizeString(message?.memorySummary))?.memorySummary)
+          || normalizeArray(chat.messages).slice(-3).map((message) => `${message.speaker}: ${normalizeString(message.text).slice(0, 200)}`).join(" "),
+      })),
+    ].sort((a, b) => compareGameDates(a.date, b.date)),
+    orders: normalizeActions(bundle.actions).filter((action) => action.status !== "planned" && (again || plan.actionsToConsolidate.some((entry) => entry.id === action.id))).map((action) => action.title || action.text),
+    years: normalizeArray(world.historyDocument?.years),
+    source: LOCAL_HISTORY_SOURCE,
+    resume: {
+      ...consolidationResume(covered, bundle, { campaignId, world }),
+      // Nothing new is folded by a history only written again: the boundary stays.
+      ...(events.length ? {} : { throughDate: normalizeString(world.historyDocument?.throughDate) || normalizeString(bundle.game?.gameDate) }),
+    },
+    baseRevision: world.historyDocument?.revision ?? 0,
+    currentText: seedHistoryDocumentText(world),
+    span: yearSpanOf(events),
+    eraWords: eraWordCount(world.historyDocument),
+  };
+};
+
 // A pass's tiers as its answer gave them, or null (applyHistoryDocumentUpdate
 // judges each entry).
 const historyTiersOf = (payload) => (payload && (Array.isArray(payload.years) || Array.isArray(payload.eras) || Array.isArray(payload.canon))
@@ -5523,7 +5568,7 @@ const applySkipHistoryFold = (bundle, skipFold = null) => {
   const documentUpdate = applyHistoryDocumentUpdate(world, {
     document: skipFold.document,
     summary: skipFold.summary,
-    source: "ai",
+    source: skipFold.source || "ai",
     throughDate: entry.throughDate,
     throughEventId: entry.throughEventId,
     throughRound: entry.throughRound,
@@ -11673,6 +11718,31 @@ const tellLocalStorylines = async ({ context, state, signal } = {}) => {
   }
 };
 
+// The fold of the history, when one is due (prepareLocalHistoryFold), asked on
+// its own (localHistory.js) and handed on as if the skip had carried it
+// (foldedTurnReview). A failure leaves the events for the next skip.
+const tellLocalHistory = async ({ context, state, signal } = {}) => {
+  const due = state?.foldedPrep?.history;
+  if (!due?.local || context.amend || normalizeString(state?.generation?.source) === "fallback") return;
+  state.phases?.enter("history");
+  try {
+    const answer = await foldLocalHistory(due.material, {
+      ask: (request) => askLocalModel(LOCAL_HISTORY_TASK, { ...request, signal }),
+      current: due.years, again: due.again, orders: due.orders,
+      player: context.bundle?.game?.country, language: context.variables?.language || context.bundle?.game?.language,
+    });
+    logDebugEvent("turn", `The history, asked on its own of a local model${due.again ? " and written again from its events" : ""}.`, {
+      events: due.material.length, words: normalizeArray(answer?.years).map((entry) => `${entry.year}: ${countWords(entry.text)}`), facts: normalizeArray(answer?.canon).length,
+    }, { problem: !answer });
+    if (!answer) return;
+    state.foldedHistoryAnswer = answer;
+    state.foldedHistoryCarried = true;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The history could not be written; its events wait for the next skip.", error, { problem: true });
+  }
+};
+
 // The skip's one motion repair pass, run once its last segment is in hand (see
 // findSkipStorylineMotionIssues for how the skip is judged as a single round).
 // Its results are written into the segment payloads, so they reach the ledger
@@ -16749,7 +16819,7 @@ const prepareFoldedSkip = async ({ bundle, originDate, variables, campaignId }) 
   // that failed (foldedTurnReview, applySkipHistoryFold).
   let history = null;
   try {
-    history = await prepareSkipHistoryFold(bundle, { campaignId });
+    history = isAnsweredLocally() ? prepareLocalHistoryFold(bundle, { campaignId }) : await prepareSkipHistoryFold(bundle, { campaignId });
   } catch (error) {
     console.warn("[ai] the history fold could not be prepared for this skip; it waits for the next one.", error?.message || error);
   }
@@ -16802,6 +16872,7 @@ const foldedTurnReview = ({ context, merged, state }) => {
       due: true,
       resume: fold.resume,
       baseRevision: fold.baseRevision,
+      source: fold.source,
       ...judgeSkipHistoryAnswer(state.foldedHistoryAnswer, { currentText: fold.currentText, span: fold.span, eraWords: fold.eraWords }),
     };
   }
@@ -17130,6 +17201,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // So does the history fold, when one is due and this skip carries it
       // (prepareSkipHistoryFold): last of all, as a job of its own.
       const dueHistoryJob = state.folded && isFinalSegment ? buildSkipHistoryJob(state.foldedPrep?.history?.brief) : "";
+      // A local model's is a request of its own (tellLocalHistory).
+      const offersHistory = !isAnsweredLocally();
       // What this segment's function carries, weighed before the prompt is
       // built so the prompt asks for nothing the function leaves out
       // (foldedSkip.js fitSkipRiders). The board and the history field are
@@ -17148,7 +17221,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           ? normalizeArray(withFrontOrderFunction(buildTaskLookups(segmentBundle), frontOrderCall(context))?.tools)
           : [];
         const fit = fitSkipRiders({
-          wanted: { board: true, agentReports: dueAgentJobs.length > 0, history: true },
+          wanted: { board: true, agentReports: dueAgentJobs.length > 0, history: offersHistory },
           historyDue: Boolean(dueHistoryJob),
           // A skip shown no board has no use for its ops beyond keeping the function the same.
           boardShown: Boolean(state.foldedPrep?.board),
@@ -17705,8 +17778,10 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // for the whole skip, never per segment; a failed repair leaves it overdue.
   // Outside the try on purpose: nothing here may hold the turn as a failed
   // segment, and a repair never throws except on the player's Cancel.
-  if (isAnsweredLocally()) await tellLocalStorylines({ context, state, signal });
-  else await repairSkipStorylineMotion({ context, state, signal });
+  if (isAnsweredLocally()) {
+    await tellLocalStorylines({ context, state, signal });
+    await tellLocalHistory({ context, state, signal });
+  } else await repairSkipStorylineMotion({ context, state, signal });
 };
 
 // ---- What a time skip spends ---------------------------------------------------

@@ -10531,6 +10531,7 @@
  "Succeeded, but the agent was caught and died in custody without giving you away",
  "Succeeded, but the agent was caught and identified",
  "Such a model no longer cuts its summaries and the campaign's history off in the middle of a sentence, so it remembers more of what happened.",
+ "Such a model now writes the campaign's older history in a short request of its own, every few turns, matter by matter and dated. A history it had written too thinly is written again from its events on the next time skip.",
  "Such a war is now read the right way round when your game opens: its front opens on the next time skip, and with it the War Room.",
  "Sucre",
  "Sudan",

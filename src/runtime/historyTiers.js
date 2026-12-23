@@ -38,7 +38,8 @@ export const HISTORY_TIERS = Object.freeze({
   // What each tier is given of the prompt, in characters.
   canonChars: 5000,
   eraChars: 4500,
-  yearChars: 6500,
+  // The newest at 4,500 and two before it at 2,200 (Game/AI/localHistory.js).
+  yearChars: 9000,
 });
 
 export const CANON_KINDS = Object.freeze(["treaty", "death", "regime", "border", "office", "war", "other"]);
