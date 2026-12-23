@@ -272,6 +272,9 @@ export const leaderOf = (world, polity) => {
 // The account a player posts from: their leader, or the country itself.
 export const playerAccount = (world, polity) => {
   const country = clean(polity);
+  // One of the country's people posts as themselves (runtime/person.js).
+  const person = clean(world?.person?.name);
+  if (person) return { author: person, role: clean(world.person.work).slice(0, 80), country };
   const leader = leaderOf(world, country);
   return {
     author: leader?.name || country,

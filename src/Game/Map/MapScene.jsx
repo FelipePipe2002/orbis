@@ -1,4 +1,5 @@
 /*! Open Historia — map scene composition © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import PersonMarker from "./PersonMarker.jsx";
 import React from "react";
 import { useMap } from "react-map-gl/maplibre";
 import Nations from "./Nations";
@@ -174,6 +175,7 @@ const MapScene = ({ isGlobe = false }) => {
       <FrontWeatherLayers />
       <AirLayers />
       <Units />
+      <PersonMarker />
       <FrostLayer />
       <GlobeEffects active={isGlobe} />
       <RegionPopup />

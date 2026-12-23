@@ -54,6 +54,27 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // From a player's first days as a person: AI/personScene.js, runtime/person.js (splitWords, luckOf, pursuits, stoppedAt,
+    // place), Map/PersonMarker.jsx, GameUI/life.jsx on the chat, Actions, Events and country panels.
+    id: "2026-12-a-life-you-can-step-into",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "A life you can step into",
+        items: [
+          "What you put between *asterisks* you really do. *I show her my work*, and she has seen it. It works in conversations, in scenes and in your plans.",
+          "Your days are scenes now, with people talking. Press Step in to say or do something in one, and it can end another way.",
+          "Where somebody stands before you and waits for an answer, time stops there. What you had planned for later is kept.",
+          "What you begin comes back: an application gets its answer. You choose how hard life is when you begin one, and people say yes more easily if they like you or you spoke with them first. A word to the storyteller between braces, {I find one}, comes true.",
+          "You play on the screens you know: talk in the chat, plan in Actions, read your days under Events, post on Rostra as yourself, and see your own money and people in the country panel.",
+          "You are on the map. Your pin moves when you travel; press it to see yourself.",
+        ],
+      },
+    ],
+  },
+  {
     // The third part of playing a person: AI/localCabinet.js, runtime/person.js (prices, TOUCHES, ballot), GameUI/life.jsx Country.
     id: "2026-12-the-world-outside",
     kind: "minor",

@@ -71,7 +71,20 @@ Two rules about money the model needed: a sum the player names in a plan ("tools
 
 A person's days are written first and shown at once (`oh:days-lived`); the world's turn, some minutes with a local model, runs behind them.
 
-Not there yet: the advisor is hidden, Rostra can only be read, turns are whole days, a week is the least for the world's turn.
+Not there yet: the advisor is hidden, turns are whole days, a week is the least for the world's turn.
+
+## After a player's first days
+
+Ten days of a player's own (Carlos Rivera, a system engineer looking for work, 2026-12-23) taught more than the test lives. None of his five plans came off, what was under way was never heard of again, and a recruiter he had shown his work asked for it twice more. So:
+
+- **\*What is done\* is done** (`splitWords`, `wordsAsRead`): between asterisks it is told as something that has happened before the other's eyes. `{A word to the storyteller}` comes true: the schema does not let such a plan be refused.
+- **Luck is the game's** (`luckOf`): left to itself the 9B says no. Each plan's dice fall by the difficulty chosen at the start and by how the one it is about feels (`leanFor`; having spoken with them first helps). How they fell binds what can be answered, in the schema: good luck cannot be refused, middling luck gets a part of it or a condition (`done in part`), and only bad luck closes the door. A scene stepped into ends badly by the same rule. What the player settles between braces is written by the model itself first (`so`), and what follows agrees with it.
+- **What is under way comes back** (`pursuits`): by how long such a thing takes, as one of the plans.
+- **Days are scenes** (`shape` in `buildStoriesRequest`): a place, a few lines of talk, how it closes. Asked for one list of lines, the 9B put the whole family in a room to recite what they want; so the people there are only those it is about, and code drops the others' lines.
+- **Stepping in** (`personScene.js`, `withSceneBeat`): a page of the last days goes on from what the player says or does, and can end another way. Nothing is settled by the first word.
+- **Time stops** where somebody stands there and waits (`stoppedAt`); what was still to come is kept.
+- **A point on the map** (`place`, `PersonMarker.jsx`): from the map's towns, the list of the world's, or the AI's own knowledge held against the province.
+- **The screens every game has** (`life.jsx`): the chat, Actions, "My days" under Events, "Myself" in the country panel, Rostra as oneself. There is no panel of its own any more.
 
 ## In what order
 

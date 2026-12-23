@@ -1,0 +1,85 @@
+/*! Open Historia — stepping into what happens to the player's person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run the tests: node --test src/Game/AI/personScene.test.js
+//
+// "The events that happen, i cant react to those or interrupt" (a player,
+// 2026-12-23). A page of the diary can be stepped into: the player says or does
+// something, those who are there answer, and after a few turns it has ended
+// another way than it was told, or not. What is changed by it is written back
+// to that page (runtime/person.js withSceneBeat).
+
+import { FEELS, NEW_PAY, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
+import { inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
+
+export const PERSON_SCENE_TASK = "personScene";
+// After so many turns of the player's a scene comes to its end.
+export const SCENE_MOST = 7;
+const NOBODY = "nobody they know";
+const NEWCOMER = "somebody who comes in now";
+const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
+
+export const buildSceneRequest = (person, entry, said, { luck = "even", country = "", facts = "", rules = "", language = "" } = {}) => {
+  const { name } = person;
+  // (Free to, the 9B ended every second scene badly: only bad luck does.)
+  const beats = (entry.lines ?? []).filter((line) => line.me).length;
+  const last = beats + 1 >= SCENE_MOST;
+  // (Nothing is settled by the first word: a job came of one sentence.)
+  const first = beats === 0;
+  const known = person.people.map((one) => one.name);
+  // (Given "the clerk" as an example of a name, the 9B had a clerk in every kitchen, who said the player's lines.)
+  const here = whoIsHere(person, entry, said);
+  const sum = sumNamed(said, person.money.unit);
+  const note = splitWords(said).some(({ kind }) => kind === "note");
+  return {
+    tool: { name: "submit_scene", description: "What happens now.", schema: record({
+      scene: { type: "array", minItems: 1, maxItems: 5, description: `What the others say and do now, in the order it goes: each line answers what ${name} has just said or done, and none was said before. Never a word or a deed of ${name}.`, items: record({
+        who: pick([...here, NEWCOMER, "-"], "Who speaks. \"-\" for a line of what happens."), does: words(0, 120, "What they do with it, as it is seen by others: \"looks at the screen\". Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
+      }) },
+      stands: pick(first ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
+      changed: words(0, 220, `What is different now from how the page was written, in one sentence. Empty while nothing is.`),
+      who: pick([NOBODY, ...known], "Whom it is mostly with."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
+      ...(first ? {} : { new_work: words(0, 130, `Only if one of these very lines tells ${name} in so many words that the work is theirs: the work, in one line. An interest, a test or a promise is none. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country.") }),
+      ...(sum ? { money: pick(["nothing changes hands", `${name} pays it`, `${name} is given it`], "The sum just named.") } : {}),
+      wants: words(0, 160, `What that person wants of ${name} from now on, if it is something else. Else empty.`),
+      ask: words(0, 200, `The question that is left for ${name} to answer now, only the words they say. Else empty.`),
+    }) },
+    systemPrompt: [
+      `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 400)}` : ""].filter(Boolean).join(" "),
+      known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}. Wants: ${one.wants || "nothing in particular"}`).join("\n")}` : "",
+      `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. The page was how it would have gone without this: now it can go another way.`,
+      note ? "What the player says is so, is so." : "", inLanguage(language),
+    ].filter(Boolean).join("\n\n"),
+    userMessage: `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}\n\n${wordsAsRead(said, name)}\n\nWhat happens now?`,
+  };
+};
+
+// Those a page has: who it is about, who has spoken on it, and whom the player calls in.
+const whoIsHere = (person, entry, said) => {
+  const own = person.name.toLowerCase();
+  const called = person.people.filter((one) => String(said).toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(one.name.toLowerCase().split(" ")[0])).map((one) => one.name);
+  const all = [entry?.who, ...(entry?.lines ?? []).filter((line) => !line.me).map((line) => line.who), ...called].map((who) => text(who, 40)).filter((who) => who && who.toLowerCase() !== own && who !== NEWCOMER);
+  return all.filter((who, index) => all.findIndex((other) => other.toLowerCase() === who.toLowerCase()) === index);
+};
+
+export const sceneSoFar = (person, entry) => (entry.lines?.length
+  ? entry.lines.slice(-14).map((line) => (line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says)).join("\n")
+  : text(entry.text, 900));
+
+// { lines, ends: "" | "well" | "part" | "ill", changed, who, feels, work, pay, money, sum, ask }, or null.
+export const readScene = (answer, person, said, entry = null) => {
+  // (Not the player's own words, nor those of people they know who are not there.)
+  const here = [entry?.who, ...(entry?.lines ?? []).map((line) => line.who)].map((who) => String(who ?? "").toLowerCase());
+  const lines = linesOf(answer).filter(({ who }) => { const name = who.toLowerCase(); return name !== person.name.toLowerCase() && (!entry || here.includes(name) || String(said).toLowerCase().includes(name.split(" ")[0]) || !person.people.some((one) => one.name.toLowerCase() === name)); });
+  // (Nor what the page already has, word for word, nor the player's words given back.)
+  const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
+  const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));
+  const fresh = lines.filter((line) => !before.has(bare(line))).map((line) => (line.who === NEWCOMER ? { ...line, who: "A newcomer" } : line));
+  if (!fresh.length) return null;
+  const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
+  const sum = sumNamed(said, person.money.unit);
+  return {
+    lines: fresh, ends: ends === "on" ? "" : ends, changed: text(answer.changed, 260), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
+    wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "",
+  };
+};

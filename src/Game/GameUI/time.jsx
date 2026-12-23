@@ -14,7 +14,7 @@ import {
     loadRollbackSnapshotIndex,
 } from "../../runtime/assets.js";
 import { undoableTurns } from "../../runtime/turnCommit.js";
-import { LET_TIME_PASS, SKIP_PROGRESS } from "./life.jsx";
+import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
 import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
 import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
@@ -1147,9 +1147,10 @@ const EVENTS_VIEW_KEY = "oh-events-view";
 const readEventsView = () => {
     try { return window.localStorage.getItem(EVENTS_VIEW_KEY) === "headlines" ? "headlines" : "stories"; } catch { return "stories"; }
 };
-const EventsViewSwitch = ({ view, onChange }) => (
+// ("mine": the days of the person the player is, where they are one: life.jsx LifeDays.)
+const EventsViewSwitch = ({ view, onChange, life = false }) => (
     <div role="group" aria-label="How events are shown" style={{ border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))", borderRadius: "9px", display: "flex", overflow: "hidden" }}>
-    {[["stories", "Stories"], ["headlines", "Headlines"], ["long", "Long stories"]].map(([key, label]) => (
+    {[...(life ? [["mine", "My days"]] : []), ["stories", life ? "The world" : "Stories"], ["headlines", "Headlines"], ["long", "Long stories"]].map(([key, label]) => (
         <button
         key={key}
         type="button"
@@ -2261,6 +2262,16 @@ const TimelineHistoryPanel = ({
         return () => clearTimeout(timer);
     }, [markedEventId]);
 
+    // Their own days first, where the player is one person; the world's are a tab away.
+    const life = useRuntimeState("world", livesAsPerson) === true;
+    const [ownDays, setMine] = useState(true);
+    const mine = life && ownDays;
+    useEffect(() => {
+        const heard = (event) => { if (event?.detail?.panel === "history") setMine(event.detail.view !== "stories"); };
+        window.addEventListener(LIFE_OPEN, heard);
+        return () => window.removeEventListener(LIFE_OPEN, heard);
+    }, []);
+
     // Under the list and always in reach, however long the last story is.
     const revealControls = (
         <div style={{ display: "grid", gap: "0.45rem" }}>
@@ -2369,7 +2380,7 @@ const TimelineHistoryPanel = ({
         eyebrow=""
         isOpen={isOpen}
         onClose={onClose}
-        subtitle={readingLong ? "" : turnPicker && record ? (
+        subtitle={readingLong || mine ? "" : turnPicker && record ? (
             <TurnPicker
             index={turnPicker.index}
             count={turnPicker.count}
@@ -2379,14 +2390,14 @@ const TimelineHistoryPanel = ({
             rangeLabel={record.rangeLabel || ""}
             />
         ) : (record?.rangeLabel || "")}
-        title={readingLong ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
+        title={readingLong || mine ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
         topOffset={topOffset}
         sizeKey="events"
-        bodyKey={readingLong ? "long" : "turn"}
-        headerTools={record ? <EventsViewSwitch view={readingLong ? "long" : view} onChange={chooseView} /> : null}
-        footer={record && hasMoreEvents && !readingLong ? revealControls : null}
+        bodyKey={mine ? "mine" : readingLong ? "long" : "turn"}
+        headerTools={record || life ? <EventsViewSwitch view={mine ? "mine" : readingLong ? "long" : view} onChange={(next) => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); }} life={life} /> : null}
+        footer={record && hasMoreEvents && !readingLong && !mine ? revealControls : null}
         >
-        {readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
+        {mine ? <LifeDays active={isOpen} /> : readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
         <>
         {/* The shared markdown sheet: tables in an event body or a document. */}
         <MarkdownStyleInjector />
@@ -2929,7 +2940,8 @@ const DateWidget = ({
         // Watched from the Events panel, which fills as the model writes and
         // carries the spinner underneath. A failed or held turn goes back to the
         // Timeline panel, where those notices live.
-        setPanel(asPerson ? "life" : live ? "history" : "skip");
+        if (asPerson) window.dispatchEvent(new CustomEvent(LIFE_OPEN, { detail: { panel: "history" } }));
+        setPanel(asPerson || live ? "history" : "skip");
         setIsLoading(true);
         setSkipInFlight(live);
         setJumpProgress("");
@@ -3043,7 +3055,7 @@ const DateWidget = ({
                 summary: lastTurn?.summary || "",
             }, { verbose: true });
 
-            setPanel(asPerson ? "life" : "history");
+            setPanel("history");
         } catch (jumpError) {
             // Every notice that explains why lives in the Timeline panel, so go
             // back rather than leave the player on a panel that stopped filling.

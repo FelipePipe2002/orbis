@@ -2985,7 +2985,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
 
   // A game lived as one person (runtime/person.js): the country is where they
   // live, and who they are is written into the game's own world.
-  const startGameForPerson = async (scenario, person) => {
+  const startGameForPerson = async (scenario, person, difficulty) => {
     setCountryPicker(null);
     setCustomRegionData(null); setPickerOwnerOverrides(null); setPickerColors(null); setPickerBackground(null);
     setPickerTab("country");
@@ -2995,11 +2995,11 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     let gameId = null;
     try {
       // (Opened only once they are in it: the page reads a game's world as it opens it.)
-      const details = await createGame({ name: `${person.name} — ${scenario.name}`, scenarioId: scenario.id, gamePatch: { country: person.country }, setActive: false });
+      const details = await createGame({ name: `${person.name} — ${scenario.name}`, scenarioId: scenario.id, gamePatch: { country: person.country, ...(difficulty ? { difficulty } : null) }, setActive: false });
       gameId = details.game.id;
       const seeded = await loadGameDetails(gameId).catch(() => null);
       const date = String(seeded?.data?.game?.gameDate || seeded?.data?.game?.startDate || "");
-      await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country } });
+      await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country, ...(difficulty ? { difficulty } : null) } });
       await activateGame(gameId);
     } catch (nextError) {
       setMenuOpen(true);
@@ -4577,6 +4577,10 @@ const LibraryTopBar = ({ onOpenSettings }) => {
       startGameForFaction(countryPicker, draft.faction, difficultyId);
       return;
     }
+    if (draft?.person) {
+      startGameForPerson(countryPicker, draft.person, difficultyId);
+      return;
+    }
     if (draft?.group) {
       startGameForGroup(countryPicker, draft.group, difficultyId);
       return;
@@ -5065,7 +5069,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                     <PersonCreator
                       countryOptions={countryOptions}
                       busy={isBusy}
-                      onCreate={(person) => startGameForPerson(countryPicker, person)}
+                      onCreate={(person) => setDifficultyPick({ person })}
                       onCancel={() => { closeCountryPicker(); setPickerTab("country"); }}
                     />
                   </div>

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, purseOf, sizeOf, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -141,4 +141,53 @@ test("they can vote once an election is near, and it is told once", () => {
   assert.deepEqual([after.diary[0].kind, after.diary[0].title, after.diary[0].what, after.vote], ["vote", "Fuerza Patria", "PRO", null]);
   assert.equal(withBallot(after, vote, { from: "2026-08-25", to: "2026-09-01" }).diary.length, 1);
   assert.equal(withBallot(carlos(), vote, { from: "2026-09-02", to: "2026-09-09" }).diary.length, 0, "an old election is no news");
+});
+
+test("what is done between asterisks is done, and what stands between braces is so", () => {
+  assert.deepEqual(splitWords("Look *shows the links* well? {TO THE AI he finds one}").map(({ kind, text }) => [kind, text]), [["says", "Look"], ["does", "shows the links"], ["says", "well?"], ["note", "he finds one"]]);
+  assert.match(wordsAsRead("*shows her the links*", "Carlos"), /^\[Carlos does this, and it has really happened before their eyes: shows her the links\]$/);
+  assert.equal(wordsAsRead("Good day.", "Carlos"), "Carlos: Good day.");
+  assert.match(planFor({ text: "Look for a job {he finds one}", luck: "against" }, carlos().money), /^Look for a job \(It is settled, by the player: he finds one/);
+  assert.match(planFor({ text: "Look for a job", luck: "with" }, carlos().money), /luck is with them/);
+});
+
+test("luck falls the same way twice, and kinder in an easier life", () => {
+  const share = (difficulty) => Array.from({ length: 2000 }, (_, index) => luckOf(`r${index}`, difficulty)).filter((luck) => luck === "with").length / 2000;
+  assert.equal(luckOf("3:a", "medium"), luckOf("3:a", "medium"));
+  assert.ok(share("very-easy") > share("medium") + 0.1 && share("medium") > share("impossible") + 0.1);
+  const won = (lean) => Array.from({ length: 2000 }, (_, index) => luckOf(`r${index}`, "medium", lean)).filter((luck) => luck === "with").length;
+  const warm = { people: [{ name: "Ana Lopez", feels: 80, memory: [{ text: "He showed her the work." }] }, { name: "Beto Paz", feels: 20, memory: [] }] };
+  assert.ok(won(leanFor(warm, "Ask Ana for a trial month")) > won(leanFor(warm, "Ask somebody")) && won(leanFor(warm, "Ask Beto Paz for work")) < won(0), "who knows and likes them is easier won");
+});
+
+test("what is under way comes back by itself, until it ends", () => {
+  const lived = (went, more = {}) => ({ plans: [{ id: "a", text: "Apply in Lisbon {please}", date: "2026-07-16", went, who: "", takes: "some weeks", comes: "They will write.", paid: "nothing", earned: "nothing", ...more }] });
+  const begun = withDaysLived(carlos(), lived("under way"), { from: "2026-07-15", to: "2026-07-18", round: 2 });
+  assert.deepEqual(begun.pursuits.map((one) => [one.text, one.so, one.next]), [["Apply in Lisbon", "They will write.", "2026-07-22"]]);
+  assert.equal(pursuitsDue(begun, "2026-07-20").length, 0);
+  const [due] = pursuitsDue(begun, "2026-07-25");
+  assert.match(pursuitPlan(due).text, /begun on 2026-07-16: Apply in Lisbon/);
+  const ended = withDaysLived(begun, lived("done", { id: due.id, pursuit: true, origin: due.text, since: due.since }), { from: "2026-07-18", to: "2026-07-25", round: 3 });
+  assert.deepEqual([ended.pursuits.length, ended.diary.at(-1).plan], [0, "Apply in Lisbon"]);
+});
+
+test("time stops where somebody waits, and what was still to come is kept", () => {
+  const plan = (id, date, more = {}) => ({ id, text: id, date, went: "done", who: "Ana Ruiz", comes: "x", ...more });
+  const period = { from: "2026-07-15", to: "2026-07-22" };
+  const { to, lived } = stoppedAt({ plans: [plan("a", "2026-07-20")], acts: [{ who: "Sergio Paz", date: "2026-07-17", title: "He waits", ask: "Will you come?", waits: true }], news: [], after: { work: "new", workNow: "x", mood: "better" } }, period);
+  assert.deepEqual([to, lived.plans.length, lived.acts.length, lived.after.work], ["2026-07-17", 0, 1, undefined]);
+  const after = withDaysLived(carlos(), lived, { from: period.from, to, round: 2 });
+  assert.deepEqual([after.plans.length, after.work], [2, "Electrician"]);
+  assert.equal(stoppedAt({ acts: [{ who: "Sergio Paz", date: "2026-07-17", ask: "Will you come?", waits: false }] }, period).to, "");
+});
+
+test("a page stepped into can end another way", () => {
+  const before = withDaysLived(carlos(), { plans: [{ id: "a", text: "Ask Sergio", date: "2026-07-17", went: "turned down", who: "Sergio Paz", feels: "colder", comes: "No.", title: "No", story: "He said no." }] }, { from: "2026-07-15", to: "2026-07-18", round: 2 });
+  const page = before.diary[0];
+  assert.equal(canStepIn(before, page, "2026-07-18"), true);
+  const once = withSceneBeat(before, { entryId: page.id, said: "Wait. *shows the work*", beat: { lines: [{ who: "Sergio Paz", says: "Let me see." }], ends: "", feels: "the same", who: "Sergio Paz" } }, { date: "2026-07-18" });
+  assert.deepEqual([once.diary[0].lines.length, once.diary[0].lines[1].me, once.diary[0].went], [3, true, "refused"]);
+  const twice = withSceneBeat(once, { entryId: page.id, said: "Well?", beat: { lines: [{ who: "Sergio Paz", says: "You are foreman." }], ends: "well", changed: "He is foreman.", feels: "closer", who: "Sergio Paz", work: "Foreman", pay: "a little more" } }, { date: "2026-07-18" });
+  assert.deepEqual([twice.diary[0].went, twice.diary[0].over, twice.work, twice.money.pay > 1450000], ["done", true, "Foreman", true]);
+  assert.equal(canStepIn(twice, twice.diary[0], "2026-07-18"), false);
 });

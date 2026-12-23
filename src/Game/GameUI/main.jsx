@@ -24,6 +24,8 @@ import { useCountryDisplayName } from "../../runtime/polityNames.js";
 import { DateWidget } from "./time";
 import { Other } from "./other";
 import { Toolbar } from "./chat";
+import { LIFE_OPEN } from "./life.jsx";
+import { OPEN_PERSON } from "../Map/PersonMarker.jsx";
 import MapModeSelector from "./MapModeSelector.jsx";
 import { Search } from "./search";
 import { ForcesPanel } from "./forces";
@@ -681,7 +683,17 @@ const Main = ({
   // Where the player is one person (runtime/person.js), what a government commands is out of sight: the
   // forces, the war room and the cabinet's advisor. Their life opens with the game.
   const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
-  useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel("life"); }, [asPerson, mainMenuOpen]);
+  // Their days open with the game; who has not said yet who they are says it under Actions (life.jsx).
+  const born = useRuntimeState("world", (world) => world?.person?.ready === true) === true;
+  useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel(born ? "history" : "actions"); /* (Not again when they are born: they go on from there.) */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asPerson, mainMenuOpen]);
+  useEffect(() => {
+    const showMe = () => { setIsAdvisorOpen(false); setIsCountryOpen(true); };
+    const go = (event) => { const panel = event?.detail?.panel; if (panel === "me") showMe(); else if (panel) setActiveBottomPanel(panel); };
+    window.addEventListener(LIFE_OPEN, go);
+    window.addEventListener(OPEN_PERSON, showMe);
+    return () => { window.removeEventListener(LIFE_OPEN, go); window.removeEventListener(OPEN_PERSON, showMe); };
+  }, []);
   const hasFronts = Boolean(warFronts) && activeWars().battlefields && !asPerson;
   // (Forces built up in peace are no war: the music does not go to war for them.)
   const atWar = hasFronts && fightingIn(warFronts);

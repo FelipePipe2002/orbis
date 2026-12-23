@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, newsFor, readBorn, readNews, readPlans, readStories, weekdayOf } from "./personRequest.js";
+import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, newsFor, readBorn, readNews, readPlans, readStories, weekdayOf } from "./personRequest.js";
 import { normalizePerson } from "../../runtime/person.js";
 
 const carlos = normalizePerson({
@@ -73,4 +73,27 @@ test("a plan without a story keeps the referee's words, and a question is only w
   const read = readStories({ plan1: { title: "", story: "", ask: "Sergio asks: 'Can you start on Monday?'" } }, period);
   assert.deepEqual([read.plans[0].comes, read.plans[0].ask, read.acts.length], ["Yes.", "Can you start on Monday?", 0]);
   assert.equal(readStories({ plan1: { title: "Flowers", story: "She smiled.", ask: "Thank you, they are lovely." } }, period).plans[0].ask, "", "a thank-you waits for no answer");
+});
+
+test("good luck and the player's own word cannot be refused, bad luck can", () => {
+  const ends = (plan) => { const { others, went } = buildPlansRequest({ ...carlos, plans: [{ id: "a", ...plan }] }, { from: "2026-07-15", days: 3 }).tool.schema.properties.plan1.properties; return [others.enum.includes("refuse"), went.enum.includes("turned down"), went.enum.includes("impossible")]; };
+  assert.deepEqual(ends({ text: "Ask for work", luck: "with" }), [false, false, true]);
+  assert.deepEqual(ends({ text: "Ask for work", luck: "even" }), [false, false, true], "neither good nor bad luck: a part of it, or a condition");
+  assert.deepEqual(ends({ text: "Ask for work", luck: "against" }), [true, true, true]);
+  assert.deepEqual(ends({ text: "Look for work {I find it}", luck: "against" }), [false, false, false]);
+  const settled = { ...carlos, plans: [{ id: "a", text: "Look for work {I find it}" }] };
+  assert.equal("reach" in buildPlansRequest(settled, { from: "2026-07-15", days: 3 }).tool.schema.properties.plan1.properties, false);
+  assert.equal(readPlans({ plan1: { comes: "A firm in Tandil takes him on.", went: "under way", reach: "out of their reach", takes: "years" }, after: {} }, settled, { from: "2026-07-15", days: 3 }).plans[0].went, "done");
+});
+
+test("those who like them seldom come with a demand", () => {
+  const share = (feels) => Array.from({ length: 100 }, (_, index) => actAbout(index / 100, feels)).filter((about) => /annoyed|what this person wants/.test(about)).length;
+  assert.ok(share(85) < 20 && share(20) > 50);
+});
+
+test("in a scene speak only those who are there, and to a visitor nobody answers for the player", () => {
+  const lines = { title: "A visit", opens: "Rain on the window.", talk: [{ who: "Ana Ruiz", says: "Sit down." }, { who: "Sergio Paz", says: "I am not here." }, { who: "Carlos Gomez", says: "I accept." }, { who: "the neighbour", says: "Good evening." }], closes: "She waits.", ask: "Will you come?", waits: "they stand there and wait for it now" };
+  const read = readStories({ act1: lines }, { acts: [{ who: "Ana Ruiz", date: "2026-07-17" }] }, carlos).acts[0];
+  assert.deepEqual(read.lines.map((line) => line.who), ["", "Ana Ruiz", "the neighbour", ""]);
+  assert.equal(read.waits, true);
 });

@@ -263,7 +263,7 @@ import { EVENT_PLACES_RULE, findEventPlace, findEventPlaces, placesAsWritten, re
 import { normalizeEventPlaces } from "../../runtime/eventPlaces.js";
 import { describeTravelPace, eraOf, kmOnMap, seaShareOf } from "../../runtime/unitMotion.js";
 import { eraSettingOf } from "../../runtime/warSettings.js";
-import { PLACEMENT_DIRECTIVE, describeApproximatePlacement, describeOtherKind, distanceKm as placementDistanceKm, hashText as placementHash, homeWaters, isOpenSea, nearestInteriorPoint, nearestSea, pointInGeometry, regionWithinContainer, resolvePlacement, resolveRegionPlacement, seasForMap } from "./placement.js";
+import { PLACEMENT_DIRECTIVE, describeApproximatePlacement, describeOtherKind, distanceKm as placementDistanceKm, hashText as placementHash, homeWaters, interiorPoint, isOpenSea, nearestInteriorPoint, nearestSea, pointInGeometry, regionWithinContainer, resolvePlacement, resolveRegionPlacement, seasForMap } from "./placement.js";
 import { loadWorldCities } from "./worldCities.js";
 import { FOOTPRINT_KM, obstaclesOf, spaceOut } from "../../runtime/featureSpacing.js";
 import { restorePointsWithin } from "../../runtime/restorePointBudget.js";
@@ -517,13 +517,14 @@ import { withOccupationCosts } from "../../runtime/occupation.js";
 import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
-  PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  dayName, newsFor, readBorn, readNews, readPlans, readStories,
+  PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
+  actAbout, dayName, newsFor, readBorn, readNews, readPlans, readStories,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
+import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
 import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, usualPay, whoActs, withBallot, withDaysLived, withTalk, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, hash, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, usualPay, whoActs, withBallot, withDaysLived, withSceneBeat, withTalk, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -11036,7 +11037,9 @@ const applySimulationResult = async ({
   if (normalizeArray(result.postsLanded).length) {
     worldWithImpacts = { ...worldWithImpacts, socialFeed: withPostsLanded(worldWithImpacts.socialFeed, result.postsLanded) };
     const points = normalizeArray(result.postsLanded).reduce((sum, entry) => sum + (Number(entry?.points) || 0), 0);
-    if (points) worldWithImpacts = withGovernmentSupport(worldWithImpacts, normalizeString(baseGame.country), points) ?? worldWithImpacts;
+    // (One of the people wins followers by them, or loses some; no government stands or falls by it.)
+    if (worldWithImpacts.person) worldWithImpacts = { ...worldWithImpacts, person: { ...worldWithImpacts.person, followers: Math.max(5, Math.round((worldWithImpacts.person.followers || 80) * (1 + points * 0.35)) + (points > 0 ? 12 : 0)) } };
+    else if (points) worldWithImpacts = withGovernmentSupport(worldWithImpacts, normalizeString(baseGame.country), points) ?? worldWithImpacts;
   }
   // A decision nobody took before time moved on, and the new one, if any (runtime/decisions.js).
   if (result.mode === "jump" || result.mode === "auto") {
@@ -12367,7 +12370,7 @@ const tellLocalRostra = async ({ context, state, signal } = {}) => {
   const polls = openPolls(feed);
   try {
     const answer = await askLocalModel(LOCAL_ROSTRA_TASK, {
-      ...buildLocalRostraRequest(slots, { events, posts, polls, player, language: context.variables?.language || game?.language, maxChars: SOCIAL_POST_MAX_CHARS }), signal,
+      ...buildLocalRostraRequest(slots, { events, posts, polls, player, poster: livesAsPerson(world) ? [world.person.name, world.person.work].filter(Boolean).join(", ") : "", language: context.variables?.language || game?.language, maxChars: SOCIAL_POST_MAX_CHARS }), signal,
     });
     // On an event the day it happens; an answer to a post a while after it.
     const read = readLocalRostra(answer, slots, { posts, polls, dateOf: (slot) => normalizeString(events[slot.event]?.date) || to });
@@ -19641,11 +19644,27 @@ const fileReviewedAgentReports = async (review, { campaignId = "" } = {}) => {
 // How far north they live: of their town where the map has it, else of the capital.
 // The season is told from it, which a small model got wrong: "the kind of summer
 // heat" of Rosario in July (2026-12-23).
-const latitudeOf = async (world, country, town) => {
+const placeOf = async (world, country, town, { capital = true } = {}) => {
   try {
     const gazetteer = buildPlacementGazetteer(await lazyLookupContext({ world })(), world);
-    const point = (town ? gazetteer.find(`${town}, ${country}`)?.point : null) ?? gazetteer.capitalOf(country)?.point;
-    return Number.isFinite(point?.[1]) ? point[1] : null;
+    // (A town the map does not carry is looked up in the list of the world's: Tandil was put in Buenos Aires.)
+    const [place, land = country] = town.split(",").map((part) => part.trim());
+    let point = place ? gazetteer.find(place, { country: land, kind: "city" })?.point ?? null : null;
+    if (!point && place) {
+      const inLand = (at) => { const region = gazetteer.regionAt(at); return Boolean(region?.owner) && gazetteer.samePolity(region.owner, land); };
+      point = gazetteer.worldCities(place).find(inLand) ?? null;
+      if (!point && await gazetteer.worldCitiesArrived()) point = gazetteer.worldCities(place).find(inLand) ?? null;
+      // (Not every install has that list: the AI knows where a town is, and the map which province that is in.)
+      if (!point) {
+        const said = await askLocalModel(PERSON_PLACE_TASK, buildPlaceRequest(place, land)).catch(() => null);
+        const at = [Number(said?.longitude), Number(said?.latitude)];
+        const province = said?.province ? gazetteer.find(normalizeString(said.province), { country: land, kind: "region" })?.region : null;
+        if (at.every(Number.isFinite) && inLand(at) && (!province || gazetteer.regionAt(at)?.id === province.id)) point = at;
+        else if (province?.geometry) point = interiorPoint(province.geometry, { seed: 1 });
+      }
+    }
+    const found = point ?? (capital ? gazetteer.capitalOf(country)?.point : null);
+    return Number.isFinite(found?.[1]) ? { name: point ? place : "", lng: found[0], lat: found[1] } : null;
   } catch {
     return null;
   }
@@ -19681,14 +19700,15 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
   const person = { ...known, about: about === null ? known.about : normalizeString(about) };
   const date = normalizeString(bundle.game?.gameDate);
   const country = normalizeString(bundle.game?.country);
-  const latitude = await latitudeOf(bundle.world, country, person.town);
+  const at = await placeOf(bundle.world, country, person.town);
+  const latitude = at?.lat ?? null;
   const context = personContextOf(bundle, latitude);
   const born = readBorn(await askLocalModel(PERSON_BORN_TASK, { ...buildBornRequest(person, { ...context, date }), signal }), person);
   if (!born) throw new Error("The AI could not tell who this is. Try again.");
   const { purse, ...who } = born;
   const money = purseOf(purse, { typed: known.typedPay, unit: known.money.unit, usual: usualPay(bundle.world, context.country, date) });
   const next = normalizePerson({
-    ...person, ...who, latitude: person.town || !who.town ? latitude : await latitudeOf(bundle.world, country, who.town), ready: true, money, worldSince: known.worldSince || date, newsSince: known.newsSince || date,
+    ...person, ...who, ...(await (async () => { const home = person.town || !who.town ? at : await placeOf(bundle.world, country, who.town); return { latitude: home?.lat ?? null, place: home ? { ...home, name: who.town || home.name } : null }; })()), ready: true, money, followers: 40 + Math.floor((who.age || 30) * 3), worldSince: known.worldSince || date, newsSince: known.newsSince || date,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: who.work, text: [who.lives, who.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }],
   });
   if (activeCampaignId() !== campaign) throw new Error("Another game was opened.");
@@ -19754,11 +19774,29 @@ const cabinetOrders = async ({ bundle, days, targetDate, signal, phases }) => {
   }
 };
 
+// A life begun before it had a point on the map is given one.
+const placedPerson = async (bundle, person) => {
+  if (person.place) return person;
+  const home = await placeOf(bundle.world, normalizeString(bundle.game?.country), person.town);
+  return home ? { ...person, place: { ...home, name: person.town || home.name }, latitude: home.lat, followers: person.followers || 40 + person.age * 3 } : person;
+};
+export const locatePerson = async () => {
+  if (isSimulationBusy()) return;
+  const campaign = activeCampaignId();
+  const bundle = await readGameStateBundle({ force: true });
+  const person = normalizePerson(bundle.world?.person);
+  if (!person?.ready || person.place) return;
+  const { place, latitude, followers } = await placedPerson(bundle, person);
+  if (!place || activeCampaignId() !== campaign || isSimulationBusy()) return;
+  await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, place, latitude, followers } } : null));
+};
+
 // The person as these days leave them. Throws where the plans could not be
 // judged; a story or a piece of news that failed is only missing.
 const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
-  const person = normalizePerson(bundle.world.person);
+  let person = normalizePerson(bundle.world.person);
   if (!person.ready) throw new Error("First let the AI fill in who you are.");
+  person = await placedPerson(bundle, person);
   const from = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
@@ -19768,7 +19806,10 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   // What was agreed on for these days is one more thing they set out to do; where
   // the player let it drop, somebody waited for them.
   const due = agreedDue(person, targetDate);
-  const setOut = { ...person, plans: [...person.plans, ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
+  const luck = ({ id, text: said }) => luckOf(`${round}:${id}`, normalizeString(bundle.game?.difficulty), leanFor(person, said));
+  // And what they began earlier and wait to hear of comes back.
+  const back = pursuitsDue(person, targetDate).map((one) => ({ ...pursuitPlan(one), origin: one.text, since: one.since }));
+  const setOut = { ...person, plans: [...[...person.plans, ...back].map((plan) => ({ ...plan, luck: luck(plan) })), ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
   const judged = setOut.plans.length
     ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" ") }), signal }), setOut, context)
     : { plans: [], after: {} };
@@ -19790,23 +19831,28 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   const waited = due.filter((one) => one.broken && person.people.some((other) => other.name === one.who))
     .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
-  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from }))];
+  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from, about: actAbout(hash(`${round}:${who}:about`), person.people.find((one) => one.name === who)?.feels ?? 50) }))];
   const period = { plans: judged.plans, acts, news: reached };
   let told = { plans: judged.plans, acts: [], news: [] };
   if (period.plans.length || acts.length || reached.length) {
     phases.enter("living", { label: "Writing your days" });
     try {
-      told = readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest(person, { ...context, ...period, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal }), period);
+      told = readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...person, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, facts: context.season, ...period, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal }), period, person);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "The stories of these days could not be written; the diary keeps what came of each plan.", error, { problem: true });
     }
   }
-  const next = withDaysLived(person, { ...told, after: judged.after, newsRead }, { from, to: targetDate, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
+  const { lived, to: stop } = stoppedAt({ ...told, after: judged.after, newsRead }, { from, to: targetDate });
+  const to = stop || targetDate;
+  // Where they are on the last day, if they have gone somewhere.
+  if (lived.after?.where) lived.after = { ...lived.after, place: await placeOf(bundle.world, context.country, lived.after.where, { capital: false }) ?? undefined };
+  const next = withDaysLived(person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
   // Their diary can be read while the rest of the world has its turn (GameUI/life.jsx).
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
-  return next;
+  if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
+  return { person: next, to };
 };
 
 // The titles somebody would have seen in the papers lately: their country's own before others.
@@ -19840,6 +19886,34 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   });
   logDebugEvent("turn", `${person.name} talked with ${who}: ${reply.feels}${reply.agreed ? `; agreed: ${reply.agreed.text}` : ""}${reply.money ? `; ${reply.money} ${reply.sum}` : ""}.`, undefined, { verbose: true });
   return { reply, person: next };
+};
+
+// Stepping into a page of the last days (personScene.js): what the player says or does there, and what
+// comes of it. Takes no time, and is written to that page.
+export const stepIn = async ({ entryId, said, signal } = {}) => {
+  const words = normalizeString(said).slice(0, 600);
+  if (!words) return null;
+  if (isSimulationBusy()) throw new Error("Time is passing. Step in when it stands still.");
+  const campaign = activeCampaignId();
+  const bundle = await readGameStateBundle({ force: true });
+  const person = normalizePerson(bundle.world?.person);
+  const date = normalizeString(bundle.game?.gameDate);
+  const entry = person?.diary.find((one) => one.id === entryId);
+  if (!entry || !canStepIn(person, entry, date)) throw new Error("That moment has passed.");
+  const context = personContextOf(bundle);
+  // (Where nobody said anything of their own, they are asked once more.)
+  const answered = async () => readScene(await askLocalModel(PERSON_SCENE_TASK, { ...buildSceneRequest(person, entry, words, { ...context, facts: context.season, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) }), signal }), person, words, entry);
+  const beat = await answered() ?? await answered();
+  if (!beat) throw new Error("Nothing came of it. Try again.");
+  if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
+  let next = null;
+  await mutateWorldState((latest) => {
+    const now = normalizePerson(latest?.person);
+    if (!now) return null;
+    next = withSceneBeat(now, { entryId, said: words, beat }, { date });
+    return { ...latest, person: next };
+  });
+  return { beat, person: next };
 };
 
 // Three things the player could say to them.
@@ -20102,7 +20176,7 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
   const baseColors = await readJson(JSON_URLS.colors, { defaultValue: {}, force: true });
   // Fractional days are allowed so sub-day skips (e.g. 6h = 0.25) work; the game
   // date only advances in whole days, so a sub-day skip keeps the same date.
-  const safeDays = Math.max(0, Number(days) || 0);
+  let safeDays = Math.max(0, Number(days) || 0);
   if (safeDays <= 0) {
     throw new Error("Choose a time-skip amount greater than zero.");
   }
@@ -20113,9 +20187,9 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
   }
   // One rule for where a skip lands, shared with the timeline's labels
   // (runtime/jumpDates.js), so a label never promises a date the jump misses.
-  const dateStep = jumpDayStep(safeDays);
+  let dateStep = jumpDayStep(safeDays);
   const originDate = normalizeString(bundle.game.gameDate);
-  const targetDate = jumpTargetDate(originDate, safeDays);
+  let targetDate = jumpTargetDate(originDate, safeDays);
   if (dateStep >= 1 && parseIsoDate(originDate) && targetDate === originDate) {
     throw new Error("The requested jump exceeds the supported date range.");
   }
@@ -20124,7 +20198,10 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
   let person = null;
   if (livesAsPerson(bundle.world)) {
     if (mode === "auto") throw new Error("Choose how many days pass: a life is lived a few days at a time.");
-    person = await livePersonDays({ bundle, days: safeDays, targetDate, signal, phases });
+    const lived = await livePersonDays({ bundle, days: safeDays, targetDate, signal, phases });
+    ({ person } = lived);
+    // (Somebody waits for them: the days, and the world's with them, stop there.)
+    if (lived.to !== targetDate) { targetDate = lived.to; safeDays = dateStep = Math.max(1, diffGameDays(originDate, targetDate) ?? 1); }
     if (dateStep < 1 || !worldDue(person, targetDate)) return await landPersonDays({ baseColors, bundle, person, targetDate, safeDays, signal, phases });
     person = { ...person, worldSince: targetDate };
     // (What the last government's orders came to and nobody told of is over: it does not hold up the next.)

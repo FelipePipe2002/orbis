@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { FEELS, healthWord, sumNamed } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, healthWord, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
@@ -39,7 +39,7 @@ const whatTheyKnow = (person, one) => [
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
 ].filter(Boolean).join("\n");
 
-const conversation = (person, one, said = "") => [...one.talk.slice(-LINES_READ).map((line) => `${line.me ? person.name : one.name}: ${text(line.text, 500)}`), ...(said ? [`${person.name}: ${text(said, 600)}`] : [])].join("\n");
+const conversation = (person, one, said = "") => [...one.talk.slice(-LINES_READ).map((line) => (line.me ? wordsAsRead(line.text, person.name) : `${one.name}: ${text(line.text, 500)}`)), ...(said ? [wordsAsRead(said, person.name)] : [])].join("\n");
 
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [] } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
@@ -51,11 +51,13 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       schema: record({
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
-        says: words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you". No quotation marks, no description.`),
+        says: words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
+        wants: words(5, 160, `What ${one.name} wants of ${person.name} from now on. Whoever was given or shown what they wanted wants something else now.`),
         settled: pick(Object.values(SETTLED), "What both have now said yes to, by the words spoken so far."),
         agreed: words(0, 180, `That, in one sentence, with names and not "we": who does what, or where they meet. Empty when nothing is settled.`),
+        new_work: words(0, 130, `Only if ${one.name} has now given ${person.name} work, or found it for them, for certain: the work, in one line. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country."),
         day: pick([NO_DAY, ...days.keys()], "The day it is for."),
         ...(named ? { money: pick(["nothing changes hands now", `${person.name} hands it to ${one.name} now`, `${one.name} hands it to ${person.name} now`], "The sum of money they speak of.") } : {}),
       }),
@@ -66,6 +68,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       `${WARMTH.find(([most]) => one.feels < most)[1]} What you want of ${person.name}, where "him", "her" and "them" are ${person.name}: ${one.wants || "nothing in particular"}`,
       whatTheyKnow(person, one),
       papers.length ? `[In the papers, if it comes up]\n${papers.slice(-3).map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
+      `What stands in square brackets has really happened, here and before your eyes: what you were shown you have seen, opened and read with all it holds, what you were given you have. Say what you make of it. Never ask again for what you were given, and do not doubt it for the sake of doubting. What ${person.name} says of their work and skills is true, and shows in what you see.`,
       `Answer what was just said, as this one person would, with your own humour and temper. Say yes to what you would say yes to and no to what you would not; be hurt, tease, change the subject or end the talk as it comes. Small things are given freely; what is dear is not given only because it is asked. You know only what is written here and your own trade; what you do not know you do not know. Do not say again what was said already, and do not talk of prices and hard times unless ${person.name} does. Name no sums of money.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -87,7 +90,8 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const refused = answer.answer === "says no";
   const named = talkedSum(person, one, said);
   return {
-    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), sum: named,
+    ...(text(answer.new_work).length > 7 ? { work: text(answer.new_work, 160), pay: answer.pay } : {}),
+    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${one.name} hands`) ? { money: "gets" } : {}),

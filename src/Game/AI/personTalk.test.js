@@ -62,3 +62,9 @@ test("the ideas are three ways to go, each once", () => {
   assert.deepEqual(Object.keys(buildLinesRequest(carlos(), "Ana Ruiz", { date }).tool.schema.properties), ["warm", "curious", "firm"]);
   assert.deepEqual(readLines({ warm: "Carlos Gomez: How are you?", curious: "Why?", firm: "Why?" }, carlos()), ["How are you?", "Why?"]);
 });
+
+test("who was shown what they asked for wants something else", () => {
+  const reply = readTalk(answer({ wants: "Him to start on Monday" }), carlos(), "Lucho Benitez", "*shows him the plans*", { date });
+  assert.equal(withTalk(carlos(), { who: "Lucho Benitez", said: "x", reply }, { date }).people[1].wants, "Him to start on Monday");
+  assert.match(buildTalkRequest(carlos(), "Lucho Benitez", "*shows him the plans*", { date }).userMessage, /has really happened before their eyes: shows him the plans/);
+});

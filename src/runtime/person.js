@@ -35,12 +35,14 @@ const LOG_MOST = 40;
 const MEMORY_MOST = 6;
 const ASKS_MOST = 5;
 const TALK_MOST = 24;
+const LINES_MOST = 24;
+const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
 // An agreement without a day is spoken of no more after this many.
 const AGREED_DAYS = 30;
 
 // How each plan went, as the diary keeps it.
-export const WENT = Object.freeze({ done: "done", "under way": "going", "turned down": "refused", impossible: "impossible" });
+export const WENT = Object.freeze({ done: "done", "done in part": "part", "under way": "going", "turned down": "refused", impossible: "impossible" });
 // "raise": their pay followed prices; "vote": an election, `what` being the party they voted for ("" where they did not).
 export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote"]);
 
@@ -57,6 +59,13 @@ const normalizeKnown = (raw) => {
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
   };
 };
+// A point on the map: where they are now.
+const normalizePlace = (raw) => {
+  const [lng, lat] = [Number(raw?.lng), Number(raw?.lat)];
+  return raw && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { name: clean(raw.name, 80), lng, lat } : null;
+};
+// A scene as it is read: who says or does what. No `who` is what happens; `me`, the player's own words.
+const normalizeLines = (raw) => list(raw).map((line) => ({ who: clean(line?.who, 60), says: clean(line?.says, 600), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
 const normalizeEntry = (raw) => {
   const title = clean(raw?.title, 140);
   if (!title) return null;
@@ -65,6 +74,9 @@ const normalizeEntry = (raw) => {
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}),
+    ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
+    // Whether the player stepped into it, and how that ended.
+    ...(raw.over === true ? { over: true } : {}), ...(clean(raw.turned, 300) ? { turned: clean(raw.turned, 300) } : {}),
   };
 };
 const normalizeMoney = (raw) => ({
@@ -88,6 +100,10 @@ export const normalizePerson = (raw) => {
     plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
     asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20) })).filter((ask) => ask.who && ask.text).slice(-ASKS_MOST),
     agreed: list(raw.agreed).map((one) => ({ id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
+    // What they have begun and wait to hear of: it comes back by itself (pursuitsDue).
+    pursuits: list(raw.pursuits).map((one) => ({ id: clean(one?.id, 60), text: clean(one?.text, 300), so: clean(one?.so, 400), who: clean(one?.who, 60), since: clean(one?.since, 20), next: clean(one?.next, 20) })).filter((one) => one.id && one.text).slice(-PURSUITS_MOST),
+    place: normalizePlace(raw.place),
+    followers: Math.max(0, sum(raw.followers)),
     diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST),
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
@@ -200,23 +216,78 @@ export const moneyWord = (money) => {
 };
 
 // No sums: a small model copies them wrong.
-export const describePerson = (person, { diary = 5, asks = true } = {}) => [
+// `only`: those of their people to speak of (all of them where it is not given).
+export const describePerson = (person, { diary = 5, asks = true, only = null } = {}) => [
   `[${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", person.town ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
-  person.people.length ? `\n[The people ${person.name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}. Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
+  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}. Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
   diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry) => `- ${entry.date} ${entry.title}`).join("\n")}` : "",
 ].filter(Boolean).join("\n");
 
-// A plan as the referee reads it: where it names a sum, whether they have it.
-export const planFor = (plan, money) => { const named = sumNamed(plan.text, money.unit); return named ? `${plan.text} (${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : plan.text; };
+// ---- What the player writes ---------------------------------------------------------------------
+//
+// *He shows her the links* is done, not said: a recruiter who had just been shown
+// them asked for them again, twice ("the character can't prove anything", a
+// player, 2026-12-23). {He finds one} is a word to whoever tells the story, and
+// is so: "Still look for jobs in Europe {to the AI: he finds one}" found none.
+export const splitWords = (value) => {
+  const parts = [];
+  const whole = String(value ?? "");
+  const mark = /\*([^*]+)\*|\{([^{}]+)\}/g;
+  let from = 0;
+  const push = (kind, text) => { const said = clean(text, 600); if (said) parts.push({ kind, text: said }); };
+  for (const found of whole.matchAll(mark)) {
+    push("says", whole.slice(from, found.index));
+    push(found[1] !== undefined ? "does" : "note", (found[1] ?? found[2]).replace(/^\s*(?:to the ai|ai|narrator|gm)\s*[:,]?\s*/i, ""));
+    from = found.index + found[0].length;
+  }
+  push("says", whole.slice(from));
+  return parts;
+};
+export const wordsAsRead = (value, name) => splitWords(value).map(({ kind, text }) => (kind === "says" ? `${name}: ${text}` : kind === "does" ? `[${name} does this, and it has really happened before their eyes: ${text}]` : `[It is so, whatever was written before: ${text}]`)).join("\n");
+
+// ---- Luck ----------------------------------------------------------------------------------------
+//
+// Left to itself the 9B says no: in the first ten days of a player's life not one
+// of five plans came off (2026-12-23). So the dice are the game's, and the
+// referee is told how they fell.
+export const HARDNESS = Object.freeze({ easy: [0.7, 0.92], standard: [0.52, 0.88], hard: [0.35, 0.7] });
+const hardnessOf = (difficulty) => (/easy|sandbox|peace|gentle/i.test(difficulty) ? HARDNESS.easy : /hard|brutal|impossible|extreme|realis/i.test(difficulty) ? HARDNESS.hard : HARDNESS.standard);
+// `lean` (-0.2 to 0.3): who is well disposed to them is easier won.
+export const luckOf = (seed, difficulty = "", lean = 0) => { const [well, open] = hardnessOf(difficulty).map((edge) => Math.min(0.97, edge + lean)); const roll = hash(`${seed}:luck`); return roll < well ? "with" : roll < open ? "even" : "against"; };
+// To have spoken with somebody before asking them for something pays: a player had
+// shown a recruiter all she wanted to see, and she sent him away (2026-12-23).
+export const leanFor = (person, said) => {
+  const heardOf = ` ${fold(said)} `;
+  const one = person.people.find(({ name }) => heardOf.includes(fold(name))) ?? person.people.find(({ name }) => { const first = fold(name).split(" ")[0]; return first.length > 2 && heardOf.split(/[^\p{L}\p{N}]+/u).includes(first); });
+  return one ? Math.max(-0.2, Math.min(0.2, (one.feels - 50) / 200)) + (one.memory.length ? 0.1 : 0) : 0;
+};
+const LUCK_TOLD = Object.freeze({ with: "luck is with them: if it can come off at all, it does, or a real door opens", even: "luck stays out of it: they get a part of it, or get it on a condition they can really meet", against: "luck is against them: something goes wrong that nobody could foresee" });
+
+// ---- What is under way ----------------------------------------------------------------------------
+
+const COMES_BACK = Object.freeze({ "done these days": 4, "some weeks": 6, "some months": 18, years: 60 });
+export const pursuitsDue = (person, to, most = 2) => person.pursuits.filter((one) => !one.next || compareGameDates(one.next, to) <= 0).slice(0, most);
+export const pursuitPlan = (one) => ({ id: one.id, pursuit: true, text: `What becomes of this, begun on ${one.since}: ${one.text}${one.so ? ` (So far: ${one.so})` : ""} Now an answer comes.` });
+
+// A plan as the referee reads it: where it names a sum, whether they have it; what
+// the player has told whoever tells the story; and how the dice fell for it.
+export const planFor = (plan, money) => { const named = sumNamed(plan.text, money.unit); const parts = splitWords(plan.text);
+  const notes = parts.filter(({ kind }) => kind === "note").map(({ text }) => text);
+  return [
+    notes.length || parts.some(({ kind }) => kind === "does") ? parts.filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ") : plan.text,
+    named ? `(${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : "",
+    notes.length ? `(It is settled, by the player: ${notes.join("; ")}. It comes true, and nothing takes it back or stands in its way.)` : plan.luck ? `(${LUCK_TOLD[plan.luck]})` : "",
+  ].filter(Boolean).join(" ");
+};
 
 // ---- Who acts of their own accord ---------------------------------------------------------------
 
-const hash = (value) => { let state = 2166136261; for (const letter of String(value)) state = Math.imul(state ^ letter.charCodeAt(0), 16777619); state = Math.imul(state ^ (state >>> 15), 2246822507); return ((state ^ (state >>> 13)) >>> 0) / 4294967296; };
+export const hash = (value) => { let state = 2166136261; for (const letter of String(value)) state = Math.imul(state ^ letter.charCodeAt(0), 16777619); state = Math.imul(state ^ (state >>> 15), 2246822507); return ((state ^ (state >>> 13)) >>> 0) / 4294967296; };
 
 // Who of their people does something in the period, and on which of its days:
 // the longer they were silent and the stronger they feel, the likelier.
@@ -230,6 +301,21 @@ export const whoActs = (person, { days = 1, round = 0, date = "", busy = [] } = 
     })
     .sort((a, b) => b.weight - a.weight).slice(0, wanted)
     .map(({ one }, index) => ({ who: one.name, day: 1 + Math.floor(((index + hash(`${round}:${one.name}:day`)) / Math.max(1, wanted)) * Math.max(1, Math.floor(days))) }));
+};
+
+// ---- Time that stops ------------------------------------------------------------------------------
+//
+// "I cant react to those or interrupt" (a player, 2026-12-23): where somebody
+// stands before them and waits, the days stop there. What was still to come is
+// left for later, plans with it. { lived, to }: `to` is the day it stopped on, or
+// "" where nothing did.
+export const stoppedAt = (lived, { from = "", to = "" } = {}) => {
+  const waiting = [...list(lived?.plans), ...list(lived?.acts)].filter((one) => one.waits && one.who && clean(one.ask) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
+  if (!waiting) return { lived, to: "" };
+  const until = (one) => compareGameDates(one.date, waiting.date) <= 0;
+  const plans = list(lived.plans).filter(until);
+  const cut = plans.length < list(lived.plans).length;
+  return { to: waiting.date, lived: { ...lived, plans, acts: list(lived.acts).filter(until), news: list(lived.news).filter(until), after: cut ? { health: lived.after?.health, mood: lived.after?.mood } : lived.after } };
 };
 
 // ---- What a period leaves behind -----------------------------------------------------------------
@@ -266,6 +352,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   let work = after.work && after.work !== "same" && clean(after.workNow) ? after.workNow : person.work;
   let moodBy = MOVES[after.mood] ?? 0;
   const asks = [...person.asks];
+  let pursuits = [...person.pursuits];
   const asked = (who, text, date) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); if (at >= 0) asks.splice(at, 1); asks.push({ who, text, date }); };
   if (after.met?.name && people.length < PEOPLE_MOST && !people.some((one) => fold(one.name) === fold(after.met.name)) && fold(after.met.name) !== fold(person.name)) {
     people = [...people, normalizeKnown({ ...after.met, feels: 50, since: to, met: to })];
@@ -278,6 +365,9 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     const change = Math.round((none || plan.named === "pays" ? 0 : named || sizeOf(money, plan.earned)) - spent);
     money = moved(money, change, plan.title || plan.text, plan.date);
     const feels = FEELS[plan.feels] ?? 0;
+    // (What has only begun is waited for, and comes back; what ended is over.)
+    pursuits = pursuits.filter((one) => one.id !== plan.id);
+    if ((plan.went === "under way" || plan.went === "done in part") && !plan.day) pursuits.push({ id: plan.pursuit ? plan.id : `pursuit-${round}-${index + 1}`, text: plan.pursuit ? plan.origin : splitWords(plan.text).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "), so: plan.comes, who: plan.who, since: plan.since || plan.date, next: addGameDays(plan.date || to, COMES_BACK[plan.takes] ?? 6) });
     // (Whoever was waiting for an answer has had one, once something was done with them.)
     if (plan.who) {
       const at = asks.findIndex((ask) => fold(ask.who) === fold(plan.who));
@@ -285,13 +375,14 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
       people = heard(people, plan.who, { date: plan.date, feels, text: plan.comes, wants: plan.wants, says: plan.ask });
       asked(plan.who, plan.ask, plan.date);
     }
-    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.text, went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, who: plan.who, feels, money: change });
+    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, who: plan.who, feels, money: change });
   }
   for (const [index, act] of list(lived?.acts).entries()) {
-    const feels = FEELS[act.feels] ?? 0;
+    // (Half as much as by what the player did: who only comes with a complaint has not fallen out with them.)
+    const feels = Math.round((FEELS[act.feels] ?? 0) / 2);
     people = heard(people, act.who, { date: act.date, feels, text: act.title, wants: act.wants, says: act.ask });
     asked(act.who, act.ask, act.date);
-    entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, who: act.who, feels });
+    entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, lines: act.lines, who: act.who, feels });
   }
   for (const [index, piece] of list(lived?.news).entries()) {
     const does = TOUCHES[piece.does] ?? {};
@@ -312,9 +403,9 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
     ...person, money, people, asks,
-    work,
+    work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
-    ...(clean(after.town) ? { town: after.town } : {}), ...(clean(after.trouble) ? { trouble: after.trouble } : {}),
+    ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
     health: mark(drift(person.health, 80) + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
@@ -364,6 +455,40 @@ export const agreedDue = (person, to) => person.agreed.filter((one) => one.day &
 // before to say the dance was on, and the dance was never danced, 2026-12-23.)
 export const agreedPlan = (one, day = one.day) => ({ id: one.id, day: one.day, text: `Be there on ${day}, as agreed with ${one.who}: ${one.text}` });
 
+// Work somebody has given them for certain, and what it pays.
+const hiredAs = (person, money, { work, pay }) => ({ work, money: { ...money, pay: round2((money.pay || money.usual) * (NEW_PAY[pay] ?? 1)) } });
+
+// The page of the diary they stepped into, after one more turn of it (AI/personScene.js readScene): the
+// lines go on the page, and once it has ended, so does how it went.
+export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {}) => {
+  const entry = person.diary.find((one) => one.id === entryId);
+  if (!entry || entry.over || !beat?.lines?.length) return person;
+  let { money } = person;
+  const paid = beat.money === "gives" && beat.sum <= money.inHand ? -beat.sum : beat.money === "gets" ? beat.sum : 0;
+  if (paid) money = moved(money, paid, entry.title, date);
+  const feels = FEELS[beat.feels] ?? 0;
+  const over = Boolean(beat.ends);
+  const went = { well: "done", part: "part", ill: "refused" }[beat.ends];
+  // (A page before there were scenes had only its text: that opens it.)
+  const lines = [...(entry.lines ?? (entry.text ? [{ who: "", says: entry.text }] : [])), { who: person.name, says: said, me: true }, ...beat.lines];
+  const next = {
+    ...entry, lines, ...(entry.kind === "plan" && over ? { went } : {}), ...(over ? { over: true, turned: beat.changed } : {}), ...(paid ? { money: (entry.money ?? 0) + paid } : {}),
+    ...(beat.who && !entry.who ? { who: beat.who } : {}), feels: Math.max(-20, Math.min(20, (entry.feels ?? 0) + (beat.who && (!entry.who || entry.who === beat.who) ? feels : 0))),
+  };
+  return normalizePerson({
+    ...person, money, ...(clean(beat.work) ? hiredAs(person, money, beat) : {}),
+    diary: person.diary.map((one) => (one === entry ? next : one)),
+    people: heard(person.people, beat.who, { date, feels, text: over ? beat.changed || entry.title : "", wants: beat.wants }),
+    asks: [...person.asks.filter((ask) => !(fold(ask.who) === fold(beat.who || entry.who) && ask.date === entry.date)), ...(beat.ask && (beat.who || entry.who) && over ? [{ who: beat.who || entry.who, text: beat.ask, date }] : [])],
+    // (What ended well or badly is no longer waited for.)
+    pursuits: over && entry.kind === "plan" && beat.ends !== "part" ? person.pursuits.filter((one) => fold(one.text) !== fold(splitWords(entry.plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "))) : person.pursuits,
+    mood: person.mood + (beat.ends === "well" ? 8 : beat.ends === "ill" ? -6 : beat.ends === "part" ? 3 : 0),
+  });
+};
+// The pages that can still be stepped into: those of the last days that nobody has settled.
+export const STEP_DAYS = 3;
+export const canStepIn = (person, entry, date) => ["plan", "people", "news"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+
 // `reply`: { says, feels, remembers, agreed: { text, day }, money: "gives" | "gets" } — whether
 // the player's person hands over the sum named in the talk, or is given it.
 export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, { date = "" } = {}) => {
@@ -376,11 +501,12 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   if (paid) money = moved(money, paid, other.name, date);
   // (One memory of a day's talk, however long it went on.)
   const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(TALKED))), { date, text: `${TALKED}${clean(reply.remembers, 180)}` }].slice(-MEMORY_MOST) : other.memory;
+  const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
   const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
   return normalizePerson({
-    ...person, money, agreed, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
+    ...person, money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
     people: person.people.map((one) => (one !== other ? one : {
-      ...one, since: date || one.since, feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
+      ...one, ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since, feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
     })),
   });
 };

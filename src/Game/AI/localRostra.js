@@ -79,7 +79,8 @@ export const rostraPlan = ({ events = [], player = "", posts = [], rivals = [], 
 
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 
-export const buildLocalRostraRequest = (slots, { events = [], posts = [], polls = [], player = "", language = "", maxChars = 280 } = {}) => {
+export const buildLocalRostraRequest = (slots, { events = [], posts = [], polls = [], player = "", poster = "", language = "", maxChars = 280 } = {}) => {
+  // `poster`: who the player posts as, where that is not the leader of their country (runtime/person.js).
   const answered = posts.filter((post) => slots.some((slot) => slot.answers === post.id));
   const told = [...new Set(slots.map((slot) => slot.event).filter((index) => index !== undefined))].sort((one, other) => one - other);
   const about = (slot) => (slot.answers ? `answering ${slot.answers}` : slot.quote ? `answering post${slot.quote.slice(1)}, on event ${slot.event + 1}` : slot.everyday ? "on something of their own life that has nothing to do with politics" : `on event ${slot.event + 1}`);
@@ -108,8 +109,8 @@ export const buildLocalRostraRequest = (slots, { events = [], posts = [], polls 
     ].filter(Boolean).join("\n\n"),
     userMessage: [
       told.length ? `[What happened]\n${told.map((index) => `${index + 1}. ${text(events[index]?.title, 160)}: ${text(events[index]?.description, 420)}`).join("\n")}` : "",
-      answered.length ? `[What the leader of ${text(player, 60)} posted]\n${answered.map((post) => `${post.id}: "${text(post.text, 280)}"`).join("\n")}` : "",
-      polls.length ? `[The leader's open polls]\n${polls.map((post) => `${post.id}: "${text(post.text, 280)}" ${list(post.poll?.choices).map((choice, index) => `choice${index + 1}: ${text(choice, 60)}`).join("; ")}`).join("\n")}` : "",
+      answered.length ? `[What ${poster ? `${text(poster, 140)}, one of the people of ${text(player, 60)} whom few know,` : `the leader of ${text(player, 60)}`} posted]\n${answered.map((post) => `${post.id}: "${text(post.text, 280)}"`).join("\n")}` : "",
+      polls.length ? `[${poster ? "Their" : "The leader's"} open polls]\n${polls.map((post) => `${post.id}: "${text(post.text, 280)}" ${list(post.poll?.choices).map((choice, index) => `choice${index + 1}: ${text(choice, 60)}`).join("; ")}`).join("\n")}` : "",
       `[Who posts]\n${slots.map((slot) => `${slot.key}. ${slot.author ? `${slot.author}, ` : "a "}${slot.role}${slot.country && fold(slot.country) !== fold(player) ? ` (${slot.country})` : ""}${slot.side === "against" ? ", who is against this government and wants its place" : slot.side === "for" ? ", who defends this government" : ""}, ${about(slot)}`).join("\n")}`,
     ].filter(Boolean).join("\n\n"),
   };
