@@ -4029,6 +4029,10 @@ const normalizeWorldStoryline = (entry, index = 0) => {
     nextReviewDate:
       status === "resolved" ? "" : canonicalizeDateString(entry.nextReviewDate),
     state: normalizeTextLike(entry.state || entry.summary || entry.description),
+    // What it is about and by when it should be settled, where its keeper wrote
+    // them (AI/localStorylines.js); the Storylines panel shows such a one's state.
+    ...(normalizeOptionalString(entry.question) ? { question: normalizeOptionalString(entry.question) } : {}),
+    ...(canonicalizeDateString(entry.endsBy) ? { endsBy: canonicalizeDateString(entry.endsBy) } : {}),
     ...(entry.canonicalIdentity === true ? { canonicalIdentity: true } : {}),
     sourceEventIds: uniqueStrings(entry.sourceEventIds, 16),
     createdRound:

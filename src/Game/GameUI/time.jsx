@@ -65,6 +65,7 @@ import { replayStrikes, showStrikesOfEvent } from "../Map/strikeStore.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { panelSizeCss } from "./panelSize.js";
 import { PanelCorner, usePanelSize } from "./panelResize.jsx";
+import { StorylinesList } from "./storylines.jsx";
 import { primeRuntimeValue } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { MAP_SETTING_KEYS, getMapSettingDefaultOn, useMapSetting, useMapSettingValue, useMotionSetting } from "../../runtime/mapSettings.js";
@@ -1030,11 +1031,14 @@ const PanelChrome = ({
     sizeKey = "timeline",
     headerTools = null,
     footer = null,
+    // Another view is another scrolled part, which begins at its top.
+    bodyKey = "",
 }) => {
     const hasHeaderText = Boolean(eyebrow || title || subtitle);
     const panelRef = React.useRef(null);
     const [size, setSize] = usePanelSize(sizeKey);
     const isTouch = useTouchPrimary();
+    const isMobile = useIsMobile();
     const sizeCss = panelSizeCss(sizeKey, isTouch ? null : size, { appHeight: APP_HEIGHT, tall: sizeKey === "events" });
 
     return (
@@ -1081,7 +1085,7 @@ const PanelChrome = ({
             )}
             </div>
         )}
-        {headerTools && <div style={{ marginLeft: "auto" }}>{headerTools}</div>}
+        {headerTools && !isMobile && <div style={{ marginLeft: "auto" }}>{headerTools}</div>}
         <button
         type="button"
         className="oh-tap"
@@ -1111,6 +1115,8 @@ const PanelChrome = ({
         <CloseIcon />
         </button>
         </div>
+        {/* On a phone the title and the views do not fit beside each other. */}
+        {headerTools && isMobile && <div style={{ display: "flex", marginTop: "0.55rem" }}>{headerTools}</div>}
         {/* A line of its own: beside the switch and the ✕ a phone broke it into five. */}
         {subtitle && (
             <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.76rem", lineHeight: "1.45", marginTop: "0.2rem" }}>
@@ -1119,7 +1125,7 @@ const PanelChrome = ({
         )}
         </div>
 
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.85rem", minHeight: 0, overflowY: "auto", padding: "0.95rem 1.25rem 1.25rem", scrollbarColor: "rgba(255,255,255,0.22) transparent", scrollbarWidth: "thin" }}>
+        <div key={bodyKey} style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.85rem", minHeight: 0, overflowY: "auto", padding: "0.95rem 1.25rem 1.25rem", scrollbarColor: "rgba(255,255,255,0.22) transparent", scrollbarWidth: "thin" }}>
         {children}
         </div>
         {footer && (
@@ -1132,14 +1138,15 @@ const PanelChrome = ({
 };
 
 // How the Events panel shows a turn: every story open, or its headlines alone
-// to pick from. Kept on this device.
+// to pick from, kept on this device; or the matters that run across turns
+// (storylines.jsx), which is a look aside and not kept.
 const EVENTS_VIEW_KEY = "oh-events-view";
 const readEventsView = () => {
     try { return window.localStorage.getItem(EVENTS_VIEW_KEY) === "headlines" ? "headlines" : "stories"; } catch { return "stories"; }
 };
 const EventsViewSwitch = ({ view, onChange }) => (
     <div role="group" aria-label="How events are shown" style={{ border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))", borderRadius: "9px", display: "flex", overflow: "hidden" }}>
-    {[["stories", "Stories"], ["headlines", "Headlines"]].map(([key, label]) => (
+    {[["stories", "Stories"], ["headlines", "Headlines"], ["long", "Long stories"]].map(([key, label]) => (
         <button
         key={key}
         type="button"
@@ -1148,7 +1155,7 @@ const EventsViewSwitch = ({ view, onChange }) => (
         onClick={() => onChange(key)}
         style={{
             background: view === key ? "var(--oh-ui-active, rgba(255,255,255,0.14))" : "none", border: "none",
-            color: view === key ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.58)", cursor: "pointer", font: "inherit", fontSize: "0.74rem", fontWeight: 650, padding: "0.34rem 0.65rem",
+            color: view === key ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.58)", cursor: "pointer", font: "inherit", fontSize: "0.74rem", fontWeight: 650, padding: "0.34rem 0.65rem", whiteSpace: "nowrap",
         }}
         >
         {label}
@@ -2116,6 +2123,8 @@ const TimelineHistoryPanel = ({
     turnPicker = null,
     // { eventId, seq }: a card another panel asked to be shown.
     focusRequest = null,
+    // What the long stories are read from: { storylines, events, history, unseen }.
+    longStories = null,
     warning,
     // The newest turn's restore point could not be saved (a very large save,
     // or storage full): there is no Rollback for it, and the player is told why.
@@ -2150,7 +2159,13 @@ const TimelineHistoryPanel = ({
     const hasMoreEvents = visibleEvents.length < totalEvents;
     const [view, setView] = useState(readEventsView);
     const [opened, setOpened] = useState(() => new Set());
+    // Left as soon as the panel has another turn or event to show.
+    const turnKey = `${record?.id ?? ""}|${focusRequest?.seq ?? 0}|${live}`;
+    const [longStoriesAt, setLongStoriesAt] = useState("");
+    const readingLong = Boolean(longStories) && longStoriesAt === turnKey;
     const chooseView = (next) => {
+        setLongStoriesAt(next === "long" ? turnKey : "");
+        if (next === "long") return;
         setView(next);
         setOpened(new Set());
         try { window.localStorage.setItem(EVENTS_VIEW_KEY, next); } catch { /* only a preference */ }
@@ -2350,7 +2365,7 @@ const TimelineHistoryPanel = ({
         eyebrow=""
         isOpen={isOpen}
         onClose={onClose}
-        subtitle={turnPicker && record ? (
+        subtitle={readingLong ? "" : turnPicker && record ? (
             <TurnPicker
             index={turnPicker.index}
             count={turnPicker.count}
@@ -2360,12 +2375,15 @@ const TimelineHistoryPanel = ({
             rangeLabel={record.rangeLabel || ""}
             />
         ) : (record?.rangeLabel || "")}
-        title={totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
+        title={readingLong ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
         topOffset={topOffset}
         sizeKey="events"
-        headerTools={totalEvents > 1 ? <EventsViewSwitch view={view} onChange={chooseView} /> : null}
-        footer={record && hasMoreEvents ? revealControls : null}
+        bodyKey={readingLong ? "long" : "turn"}
+        headerTools={record ? <EventsViewSwitch view={readingLong ? "long" : view} onChange={chooseView} /> : null}
+        footer={record && hasMoreEvents && !readingLong ? revealControls : null}
         >
+        {readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
+        <>
         {/* The shared markdown sheet: tables in an event body or a document. */}
         <MarkdownStyleInjector />
         {pastTurn && (
@@ -2546,6 +2564,8 @@ const TimelineHistoryPanel = ({
             <SkipProgressRow label={progress.label} onCancel={progress.onCancel} startedAt={progress.startedAt} />
             </div>
         )}
+        </>
+        )}
         </PanelChrome>
     );
 };
@@ -2574,6 +2594,10 @@ const DateWidget = ({
     // The interactive event the last skip offered (runtime/interactiveOffer.js),
     // once the reveal has reached its event; none while a scene is in progress.
     const unseenEventIds = useUnseenEventIds();
+    const longStories = useMemo(
+        () => ({ storylines: worldState?.storylines, events, history: worldState?.simulationHistory, unseen: unseenEventIds }),
+        [worldState?.storylines, worldState?.simulationHistory, events, unseenEventIds],
+    );
     const sceneInProgress = isSceneInProgress(worldState?.activeInteractive);
     const offeredInteractive = offeredEvent({ offer: worldState?.interactiveOffer, events, sceneInProgress });
     const shownOffer = offeredInteractive && !unseenEventIds.has(offeredInteractive.id) ? offeredInteractive : null;
@@ -4016,6 +4040,7 @@ const DateWidget = ({
             onNewer: () => showTurn(Math.max(0, turnIndex - 1)),
         } : null}
         focusRequest={liveTurnRecord ? null : focusRequest}
+        longStories={longStories}
         openMapChanges={openMapChanges}
         onToggleMapChanges={toggleMapChanges}
         warning={(olderTurnRecord ? "" : fallbackWarning) || persistedFallbackWarning}

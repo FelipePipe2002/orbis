@@ -336,6 +336,34 @@ export const normalizePoliticalLandscape = (value) => {
   };
 };
 
+// Whole shares that add up to no more than 100, each in proportion to what it
+// was. A share is an estimate of how the country divides, and a model asked for
+// each party's popular support often says how many like it, party by party: 180%
+// in all. Who leads and by how much stands; only the scale was wrong. A total
+// the rounding explains (see below) is left as it is.
+export const fitSupportShares = (shares) => {
+  const known = shares.map((share) => (Number.isFinite(share) && share > 0 ? share : 0));
+  const total = known.reduce((sum, share) => sum + share, 0);
+  if (total <= 100 + 0.5 * shares.filter((share) => Number.isFinite(share)).length + 0.000001) return shares;
+  const exact = known.map((share) => (share * 100) / total);
+  const fitted = exact.map(Math.floor);
+  let left = 100 - fitted.reduce((sum, share) => sum + share, 0);
+  // What the rounding down left over goes to those it took the most from.
+  for (const index of exact.map((_, at) => at).sort((a, b) => (exact[b] - fitted[b]) - (exact[a] - fitted[a]) || a - b)) {
+    if (left <= 0) break;
+    fitted[index] += 1;
+    left -= 1;
+  }
+  return shares.map((share, index) => (Number.isFinite(share) ? fitted[index] : share));
+};
+
+// The same for a compiled landscape. Factions' influence overlaps, and is left alone.
+export const withFittedSupport = (entry) => {
+  if (!entry || entry.kind !== "parties") return entry;
+  const shares = fitSupportShares(entry.parties.map((party) => party.support));
+  return { ...entry, parties: entry.parties.map((party, index) => ({ ...party, support: shares[index] })) };
+};
+
 // The AI's compiled landscape is a proposed canonical mutation, not an
 // authoritative election result. Refuse arithmetically impossible proposals
 // before the Political World fold writes them. Older saves still normalize as

@@ -64,12 +64,14 @@ export const forLocalModel = (tool, days) => {
   const events = tool?.schema?.properties?.events;
   if (!events?.items?.properties?.places) return tool;
   const { items } = events;
+  // The storylines are a question of their own (localStorylines.js).
+  const { storylineUpdates: _storylines, ...properties } = tool.schema.properties;
   return {
     ...tool,
     schema: withLimits({
       ...tool.schema,
       properties: {
-        ...tool.schema.properties,
+        ...properties,
         events: {
           ...events,
           maxItems: localEventLimit(days),
@@ -90,24 +92,6 @@ export const dropTrailingPosts = (events) => {
   const kept = list(events).slice();
   while (kept.length > 1 && /^social (?:media|post)\b/i.test(text(kept.at(-1)?.title))) kept.pop();
   return kept;
-};
-
-// The lines of a coded field that stand on their own. `problemOf(line)` says
-// what is wrong with one, or nothing. One storyline with its date written wrong
-// used to cost the whole skip: asked again, the model wrote the same answer, and
-// a month of fourteen events was lost for it. Of two lines with one id, the first.
-export const keepSoundLines = (value, problemOf) => {
-  const ids = new Set();
-  const dropped = [];
-  const kept = String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => {
-    if (!line || !line.includes("~")) return false;
-    const id = fold(line.split("~")[0]);
-    const problem = ids.has(id) ? "a second line with the same id" : problemOf(line);
-    if (problem) { dropped.push(problem); return false; }
-    ids.add(id);
-    return true;
-  });
-  return { text: kept.join("\n"), dropped };
 };
 
 export const buildLocalConsequencesRequest = (events, { player = "", agreements = [] } = {}) => {

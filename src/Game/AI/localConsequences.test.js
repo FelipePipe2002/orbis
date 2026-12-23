@@ -2,7 +2,7 @@
 // Run: node --test src/Game/AI/localConsequences.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withLimits, withoutRetold } from "./localConsequences.js";
+import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withLimits, withoutRetold } from "./localConsequences.js";
 import { JUMP_FORWARD_TOOL, foldJumpTool } from "./gameplaySchemas.js";
 
 const event = (title, extra = {}) => ({ date: "2016-03-08", title, description: `${title}.`, importance: "minor", ...extra });
@@ -41,13 +41,6 @@ test("nobody called New Governor Name takes office", () => {
   const ops = ["New Governor Name", "TBD", "[Name]", "Newton Name", "Federico Sturzenegger"].map(op);
   const { payload } = mergeLocalConsequences({ events: [event("A", { impacts: { politicalActorOps: ops } })] }, null);
   assert.deepEqual(payload.events[0].impacts.politicalActorOps, ops.slice(3));
-});
-
-test("one bad storyline line is left out, and the rest of the month stands", () => {
-  const { text, dropped } = keepSoundLines("a~fine\nnone\nb~January~bad\na~again", (line) => (line.includes("January") ? "startedDate must be YYYY-MM-DD" : ""));
-  assert.equal(text, "a~fine");
-  assert.equal(dropped.length, 2);
-  assert.equal(keepSoundLines(undefined, () => "").text, "");
 });
 
 test("a story already told is left out, a new step of it and the player's own order are not", () => {
@@ -97,6 +90,8 @@ test("a skip asked of a local model is bounded, and says where things happen", (
     for (const [key, value] of Object.entries(node)) if (value && typeof value === "object") walk(value, `${path}.${key}`);
   })(forLocalModel(JUMP_FORWARD_TOOL, 30).schema, "$");
   assert.deepEqual(open, []);
+  assert.equal(forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties.storylineUpdates, undefined, "asked for on their own (localStorylines.js)");
+  assert.ok(JUMP_FORWARD_TOOL.schema.properties.storylineUpdates);
   // What is prose has room to end its sentence. The history most of all: the
   // events it stands for are never shown to the model again.
   const { summary, history, events: { items } } = forLocalModel(foldJumpTool(JUMP_FORWARD_TOOL, { history: true }), 30).schema.properties;

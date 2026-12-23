@@ -133,9 +133,10 @@ const opsOf = (event) => Object.entries(event.impacts ?? {}).filter(([key, value
 const seen = new Set();
 const played = [];
 let before = sizes(await api("/api/runtime/json/world"));
-for (const event of await api("/api/runtime/json/events").catch(() => [])) seen.add(event.id);
+const listAt = async (route) => { const value = await api(route).catch(() => []); return Array.isArray(value) ? value : []; };
+for (const event of await listAt("/api/runtime/json/events")) seen.add(event.id);
 for (let turn = firstTurn - 1; turn < firstTurn - 1 + turns; turn += 1) {
-  const actions = await api("/api/runtime/json/actions").catch(() => []);
+  const actions = await listAt("/api/runtime/json/actions");
   const orders = (ORDERS[turn % ORDERS.length]).map((text, index) => ({ id: `action-playtest-${turn}-${index}`, kind: "action", source: "manual", status: "planned", title: text, text, rawInput: text, createdAt: new Date().toISOString(), invitees: [], participants: [], chatStarter: "", suggestionTopic: "" }));
   await api("/api/runtime/json/actions", "PUT", [...actions, ...orders]);
   const firstCall = calls.length;
@@ -149,7 +150,7 @@ for (let turn = firstTurn - 1; turn < firstTurn - 1 + turns; turn += 1) {
   for (const event of events) seen.add(event.id);
   const world = result?.world ?? {};
   const after = sizes(world);
-  const after_actions = await api("/api/runtime/json/actions").catch(() => []);
+  const after_actions = await listAt("/api/runtime/json/actions");
   played.push({
     turn: turn + 1, seconds, failure, fallback: result?.generation?.source === "fallback" ? result.generation.fallbackReason : "",
     date: result?.game?.gameDate, requests: calls.length - firstCall, ledgers: Object.fromEntries(LEDGERS.map((key) => [key, after[key] - before[key]])),

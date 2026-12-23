@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/localStorylines.js, GameUI/storylines.jsx.
+    id: "2026-12-long-stories",
+    kind: "minor",
+    date: "2026-12-22",
+    channel: "beta",
+    banners: [
+      {
+        title: "Stories that last",
+        items: [
+          "The Events panel has a third view, Long stories: the disputes, crises and negotiations that run across many turns, each with its question still open and the events that told it.",
+          "Pick an event in a story to read it again.",
+          "With a model on your own computer, every time skip now moves the running stories on, opens new ones at home and abroad, and settles those that have run their course. It takes one more short request.",
+          "Such a model no longer cuts its summaries and the campaign's history off in the middle of a sentence, so it remembers more of what happened.",
+          "Compiling a country's government and parties again no longer stops because its support shares add up to more than 100%.",
+        ],
+      },
+    ],
+  },
+  {
     // "the events tab is small" (a player, 2026-12-22): GameUI/panelSize.js, panelResize.jsx, time.jsx EventCard.
     id: "2026-12-events-panel",
     kind: "minor",

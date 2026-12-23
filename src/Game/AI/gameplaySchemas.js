@@ -3532,7 +3532,7 @@ const POLITICAL_LANDSCAPE_SCHEMA = {
           colour: textSchema("The party's colour as #RRGGBB, blank to use its ideology's."),
           role: { type: "string", enum: PARTY_ROLES, description: "Its place in the system now." },
           seats: { type: "integer", minimum: 0, description: "Seats held in the legislature; 0 where there is none or it holds none." },
-          support: { type: "integer", minimum: 0, maximum: 100, description: "Estimated popular support or, for a faction, influence, in percent." },
+          support: { type: "integer", minimum: 0, maximum: 100, description: "Percent of the electorate that would vote for it today; the parties' shares together are at most 100. For a faction, its influence." },
           founded: textSchema("Year founded, blank if unknown."),
           description: textSchema("One short line: who it speaks for and where it is strong."),
         },

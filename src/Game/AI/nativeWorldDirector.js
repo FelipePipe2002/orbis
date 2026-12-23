@@ -375,6 +375,9 @@ export const validateWorldEventConsequencePayload = (
     strict = true,
     board = [],
     playerCountry = "",
+    // The storylines are asked for once the skip is in hand (localStorylines.js):
+    // an answer cannot be sent back for want of one.
+    storylinesFollow = false,
   } = {},
 ) => {
   if (!strict) return "";
@@ -384,7 +387,7 @@ export const validateWorldEventConsequencePayload = (
     const event = events[index];
     const channels = eventCanonicalConsequenceChannels(candidate, index);
 
-    if (eventLooksLikeUnresolvedCrisis(event) && !channels.some((value) => value.startsWith("storyline"))) {
+    if (!storylinesFollow && eventLooksLikeUnresolvedCrisis(event) && !channels.some((value) => value.startsWith("storyline"))) {
       return `Major unresolved crisis event ${index + 1} ("${normalizeString(event?.title)}") has no persistent storyline consequence. Create/update the canonical storyline for the unresolved process and link this event; do not let a multi-turn crisis vanish after one card.`;
     }
 
@@ -815,6 +818,8 @@ const normalizeStorylineForDirector = (entry, index = 0) => {
     lastVisibleEventDate: normalizeString(entry.lastVisibleEventDate),
     nextReviewDate: status === "resolved" ? "" : normalizeString(entry.nextReviewDate),
     state: truncate(entry.state || entry.summary || entry.description, 520),
+    ...(normalizeString(entry.question) ? { question: truncate(entry.question, 320) } : {}),
+    ...(normalizeString(entry.endsBy) ? { endsBy: normalizeString(entry.endsBy) } : {}),
     ...(entry.canonicalIdentity === true ? { canonicalIdentity: true } : {}),
     sourceEventIds: [...new Set(normalizeArray(entry.sourceEventIds).map(normalizeString).filter(Boolean))].slice(0, 16),
     createdRound: Math.max(0, Math.trunc(Number(entry.createdRound) || 0)),
@@ -2854,6 +2859,8 @@ export const applyWorldStorylineUpdates = ({
         activeWar,
       }),
       state: normalizeString(raw?.state) || prior?.state || title,
+      question: normalizeString(raw?.question) || prior?.question,
+      endsBy: normalizeString(raw?.endsBy) || prior?.endsBy,
       sourceEventIds,
       createdRound: prior?.createdRound || Math.max(0, Math.trunc(Number(round) || 0)),
       updatedRound: Math.max(0, Math.trunc(Number(round) || 0)),
@@ -3367,6 +3374,7 @@ export const buildWorldInitiativeContext = (
     const detail = [
       storyline.participants.length ? `participants: ${storyline.participants.join(", ")}` : "",
       storyline.state ? `state: ${storyline.state}` : "",
+      storyline.question ? `open question: ${storyline.question}` : "",
       visibleAge == null ? "no visible event yet" : `last visible event ${visibleAge} day(s) before this jump`,
       atBackstop
         ? `MUST MOVE THIS PERIOD: ${stagnationAge} days with no visible development by the stop date; it must ${describeAntiStasisObjectiveRule()}.`

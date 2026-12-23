@@ -12,9 +12,11 @@ import {
   describeElectionsDue,
   electionDue,
   findIdeology,
+  fitSupportShares,
   isListedSubideology,
   normalizePoliticalLandscape,
   normalizePolitics,
+  withFittedSupport,
 } from "./politics.js";
 import { GAMEPLAY_TOOLS, getGameplayTool, normalizeGameplayPayload, validateGameplayPayload } from "../Game/AI/gameplaySchemas.js";
 import { normalizeWorldState } from "./gameState.js";
@@ -210,4 +212,20 @@ test("a compiled landscape whose shares total 100 before rounding is not refused
   });
   assert.equal(entry.parties.reduce((sum, p) => sum + p.support, 0), 102);
   assert.doesNotThrow(() => assertPoliticalLandscapeConsistency(entry));
+});
+
+test("support told party by party is scaled to one electorate, its order and proportions kept", () => {
+  // A player's Argentina (2026-12-22): 180% in all, refused at every reading.
+  const told = [38, 22, 18, 15, 12, 10, 8, 7, 6, 5, 4, 35];
+  const fitted = fitSupportShares(told);
+  assert.equal(fitted.reduce((sum, share) => sum + share, 0), 100);
+  assert.deepEqual(fitted, [21, 12, 10, 8, 7, 6, 5, 4, 3, 3, 2, 19]);
+  assert.deepEqual(fitSupportShares([60, undefined, 90, null, 0]), [40, undefined, 60, null, 0]);
+  for (const fine of [[50, 30], [39, 32, 21, 10], []]) assert.equal(fitSupportShares(fine), fine);
+  const read = (kind) => normalizePoliticalLandscape({ government: "Republic", kind, parties: told.map((support, index) => party({ nameEn: `P${index}`, nameNative: `P${index}`, support })) });
+  const landscape = withFittedSupport(read("parties"));
+  assert.equal(assertPoliticalLandscapeConsistency(landscape), landscape);
+  const factions = read("factions");
+  assert.equal(withFittedSupport(factions), factions, "influence overlaps");
+  assert.equal(withFittedSupport(null), null);
 });

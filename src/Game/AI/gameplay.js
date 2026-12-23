@@ -303,7 +303,7 @@ import {
   unassessedHighPriorityEntries,
 } from "../../runtime/projects.js";
 import { activeSpies, applySpyOps, espionageBrief, intelligenceOf, isIntelligenceRated, normalizeIntelligenceRating, normalizeIntercepts, normalizeSpies, planCovertOperations, redactText, resolveEspionage, signalClarity } from "../../runtime/spycraft.js";
-import { assertPoliticalLandscapeConsistency, describeElectionsDue, ideologyListText, normalizePoliticalLandscape } from "../../runtime/politics.js";
+import { assertPoliticalLandscapeConsistency, describeElectionsDue, fitSupportShares, ideologyListText, normalizePoliticalLandscape, withFittedSupport } from "../../runtime/politics.js";
 import { foldLandscapeIntoActor } from "../../runtime/politicalLandscapeFold.js";
 import { buildSpyOrdersDirective } from "./spyOrdersDirective.js";
 import { frontOrderLinesBlock } from "./frontPrompt.js";
@@ -493,7 +493,8 @@ import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
-import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localSkipNote, mergeLocalConsequences, withoutRetold } from "./localConsequences.js";
+import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
+import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
 import { getLibraryState, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
@@ -1088,7 +1089,10 @@ const validateSegmentStorylines = (candidate, {
   board = [],
 }) => {
   normalizeWorldStorylineEventLinks(candidate, { world });
-  const selectedBinding = bindSelectedStorylineEvents(candidate, {
+  // Not a local model's: which events tell of its stories is asked of it below
+  // (tellLocalStorylines), and by likeness alone a story of the player's country
+  // took in most of what happened there.
+  const selectedBinding = isAnsweredLocally() ? { bound: 0 } : bindSelectedStorylineEvents(candidate, {
     selectedStorylines: analysis?.attentionStorylines,
     world,
     gameCountry,
@@ -1119,6 +1123,7 @@ const validateSegmentStorylines = (candidate, {
     strict,
     board,
     playerCountry,
+    storylinesFollow: isAnsweredLocally(),
   });
   if (consequenceError) return `[world consequence] ${consequenceError}`;
   candidate.boardProvisionalEventIds = strict
@@ -2858,6 +2863,15 @@ const isAnsweredLocally = () => {
   return top?.provider === "openai-compatible" && top.structuredMode === "json_schema" && endpointIsLocal(top.endpoint);
 };
 
+// One short question to a local model, and its answer.
+const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal }) => {
+  const response = await runWithIdleDeadline((idle) => callAI(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], {
+    ...idle, tool, logLabel: `task "${taskKey}"`, taskKey,
+    __debug: { taskKey, attempt: 1, maxAttempts: 1, simulatedDays: null },
+  }), { signal });
+  return response?.toolInput ?? extractJsonPayload(typeof response === "string" ? response : normalizeString(response?.rawText));
+};
+
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
 const withLocalConsequences = async (payload, { signal } = {}) => {
@@ -2865,14 +2879,9 @@ const withLocalConsequences = async (payload, { signal } = {}) => {
   const { events, retold } = withoutRetold(dropTrailingPosts(payload?.events), normalizeArray(prior?.events ?? prior));
   if (!events.length) return payload;
   if (retold.length) logDebugEvent("turn", `${retold.length} event(s) of the local model's answer told a story again and were left out.`, retold);
-  const storylines = keepSoundLines(payload?.storylineUpdates, (line) => validateWorldStorylinePayload(
-    { events, storylineUpdates: line },
-    { enforceAntiStasis: false, enforceSelectedCoverage: false },
-  ));
-  if (storylines.dropped.length) logDebugEvent("turn", `${storylines.dropped.length} storyline line(s) of the local model's answer were left out.`, storylines.dropped);
   // With an event gone, the numbers its coded lines name events by are off: the
   // question below records the treaties and relations again.
-  const written = { ...payload, ...(retold.length ? { agreementUpdates: "", relationUpdates: "", politicalClaims: "" } : {}), events, ...(payload?.storylineUpdates === undefined ? {} : { storylineUpdates: storylines.text }) };
+  const written = { ...payload, ...(retold.length ? { agreementUpdates: "", relationUpdates: "", politicalClaims: "" } : {}), events };
   try {
     const [world, game, colors] = await Promise.all([
       readJson(JSON_URLS.world, { defaultValue: {} }),
@@ -2880,12 +2889,7 @@ const withLocalConsequences = async (payload, { signal } = {}) => {
       readJson(JSON_URLS.colors, { defaultValue: {} }),
     ]);
     const { tool, systemPrompt, userMessage } = buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements });
-    const response = await runWithIdleDeadline((idle) => callAI(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], {
-      ...idle, tool, logLabel: `task "${LOCAL_CONSEQUENCES_TASK}"`, taskKey: LOCAL_CONSEQUENCES_TASK,
-      __debug: { taskKey: LOCAL_CONSEQUENCES_TASK, attempt: 1, maxAttempts: 1, simulatedDays: null },
-    }), { signal });
-    const rawText = typeof response === "string" ? response : normalizeString(response?.rawText);
-    const { payload: merged, added } = mergeLocalConsequences(written, response?.toolInput ?? extractJsonPayload(rawText), {
+    const { payload: merged, added } = mergeLocalConsequences(written, await askLocalModel(LOCAL_CONSEQUENCES_TASK, { tool, systemPrompt, userMessage, signal }), {
       relations: world?.relations, agreements: world?.agreements, markers: world?.markers, countries: Object.keys(colors ?? {}),
     });
     logDebugEvent("turn", "The skip's consequences, asked on their own of a local model.", added);
@@ -11636,6 +11640,39 @@ const runTargetedWorldMotionRepair = async ({
   }
 };
 
+// A local model's storylines, asked for once its skip is in hand
+// (localStorylines.js). They go into the last segment's payload, and their ids
+// onto the events that tell of them, so they reach the ledger through the same
+// merge as everything else. Any failure leaves the storylines as they were.
+const tellLocalStorylines = async ({ context, state, signal } = {}) => {
+  const payloads = normalizeArray(state?.segmentPayloads);
+  // A retry of the player's own events adds to a period whose stories are told.
+  if (!payloads.length || context.amend || normalizeString(state?.generation?.source) === "fallback") return;
+  const { bundle, targetDate } = context;
+  const merged = mergeSegmentPayloads(payloads, { targetDate });
+  const events = normalizeArray(merged.events);
+  if (!events.length) return;
+  const storylines = normalizeArray(bundle?.world?.storylines);
+  const stopDate = normalizeString(merged.stopDate) || targetDate;
+  state.phases?.enter("stories");
+  try {
+    const answer = await askLocalModel(LOCAL_STORYLINES_TASK, {
+      ...buildLocalStorylinesRequest(events, {
+        player: bundle?.game?.country, language: context.variables?.language || bundle?.game?.language, storylines, stopDate,
+      }),
+      signal,
+    });
+    const colors = await readJson(JSON_URLS.colors, { defaultValue: {} }).catch(() => ({}));
+    const { updates, links, counts } = readLocalStorylines(answer, { events, storylines, countries: Object.keys(colors ?? {}), player: bundle?.game?.country, stopDate, sameStory });
+    for (const [index, id] of links) events[index].storylineIds = [...new Set([...normalizeArray(events[index].storylineIds), id])];
+    payloads.at(-1).storylineUpdates = updates;
+    logDebugEvent("turn", "The skip's long stories, asked on their own of a local model.", counts);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The question about the long stories failed; they stand as they were.", error, { problem: true });
+  }
+};
+
 // The skip's one motion repair pass, run once its last segment is in hand (see
 // findSkipStorylineMotionIssues for how the skip is judged as a single round).
 // Its results are written into the segment payloads, so they reach the ledger
@@ -14412,19 +14449,28 @@ export const assessPoliticalLandscape = async (target, { signal } = {}) => {
   const sheet = world.countryStats?.[name];
   const actorKey = Object.keys(world.politicalActors?.byPolity ?? {}).find((key) => key.toLowerCase() === name.toLowerCase()) ?? name;
   const previous = world.politicalActors?.byPolity?.[actorKey] ?? null;
+  // Told to keep what has not changed, the model gives a record's shares back as
+  // they are: a record at 180% was refused at every reading, for good.
+  const previousShares = fitSupportShares(normalizeArray(previous?.parties).map((party) => party.support?.percent));
+  const read = (answer) => withFittedSupport(normalizePoliticalLandscape({ ...answer, asOf: variables.date || "" }));
   const { payload } = await runJsonTask("politicalLandscape", {
     signal,
+    // More seats than the house has is said back to the model once.
+    validatePayload: (candidate) => {
+      try { assertPoliticalLandscapeConsistency(read(candidate)); return ""; } catch (error) { return error.message; }
+    },
     userMessage: [
       `Describe the government and the main parties of ${name} as they stand on ${variables.date || "the current date"}.`,
       era ? `ERA & WORLD RULES:\n${era}` : "",
       `TARGET DOSSIER:\n${dossier || "(nothing recorded)"}`,
       sheet ? `STAT SHEET: government ${normalizeString(sheet.government) || "unknown"}; leader ${normalizeString(sheet.leader) || "unknown"}; stability ${sheet.stability ?? "unknown"}/100.` : "",
-      previous?.parties?.length ? `ITS PARTIES AS THE RECORD HAS THEM (keep what the events since have not changed, and their names as written here):\n${JSON.stringify(previous.parties.map((party) => ({ name: party.name, shortName: party.shortName, ideology: party.ideologyFamily || party.ideology, subideology: party.subideology, leader: typeof party.leader === "object" ? party.leader?.name : party.leader, role: party.ruling ? "governing" : party.coalition ? "coalition" : party.role, seats: party.seats, support: party.support?.percent })))}` : "",
+      previous?.parties?.length ? `ITS PARTIES AS THE RECORD HAS THEM (keep what the events since have not changed, and their names as written here):\n${JSON.stringify(previous.parties.map((party, index) => ({ name: party.name, shortName: party.shortName, ideology: party.ideologyFamily || party.ideology, subideology: party.subideology, leader: typeof party.leader === "object" ? party.leader?.name : party.leader, role: party.ruling ? "governing" : party.coalition ? "coalition" : party.role, seats: party.seats, support: previousShares[index] })))}` : "",
+      "SUPPORT is each party's share of the vote if one were held today: the shares of all parties together are at most 100.",
       `IDEOLOGIES AND THEIR SUBIDEOLOGIES:\n${ideologyListText()}`,
     ].filter(Boolean).join("\n\n"),
     variables,
   });
-  const entry = normalizePoliticalLandscape({ ...payload, asOf: variables.date || "" });
+  const entry = read(payload);
   if (!entry) throw new Error("The answer named no government and no parties.");
   assertPoliticalLandscapeConsistency(entry);
   // Re-read at write time, as assessIntelligenceService does: a turn may have
@@ -17186,7 +17232,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           targetDate,
           segmentTargetDate: segmentTarget,
           priorEvents: state.generatedSoFar,
-        }), buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
+        }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
         validatePayload: withReceiptDraft(async (candidate, { attempt = 1, finalAttempt } = {}, draft) => {
           // Shape-of-story problems (event count, stray dates) are STRICT while a
           // retry remains — the model gets the exact error and usually fixes its
@@ -17647,7 +17693,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // for the whole skip, never per segment; a failed repair leaves it overdue.
   // Outside the try on purpose: nothing here may hold the turn as a failed
   // segment, and a repair never throws except on the player's Cancel.
-  await repairSkipStorylineMotion({ context, state, signal });
+  if (isAnsweredLocally()) await tellLocalStorylines({ context, state, signal });
+  else await repairSkipStorylineMotion({ context, state, signal });
 };
 
 // ---- What a time skip spends ---------------------------------------------------
