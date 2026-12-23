@@ -240,8 +240,9 @@ const findPost = (feed, id) => list(feed).find((post) => post?.id === clean(id))
 // --- The player's leader -----------------------------------------------------------
 
 // Who speaks for a polity: the person the political model names as its primary
-// decision-maker, else the leader its stat sheet names. { name, title }, or
-// null when the world names nobody (the player then posts under the country's
+// decision-maker, else the leader its stat sheet names, else the one it took over
+// under (leaders.js) or began with (almanac.js). { name, title }, or null when the
+// world names nobody (the player then posts under the country's
 // own name).
 export const leaderOf = (world, polity) => {
   const name = clean(polity);
@@ -263,7 +264,8 @@ export const leaderOf = (world, polity) => {
   }
   const sheets = isRecord(world?.countryStats) ? world.countryStats : {};
   const key = Object.keys(sheets).find((entry) => fold(entry) === fold(name));
-  const leader = clean(key ? sheets[key]?.leader : "");
+  const named = (store) => (isRecord(store) ? Object.entries(store).find(([entry]) => fold(entry) === fold(name))?.[1] : null);
+  const leader = clean(key ? sheets[key]?.leader : "") || clean(named(world?.leaders)?.name) || clean(named(world?.almanac)?.leader);
   return leader ? { name: clip(leader, AUTHOR_LIMIT), title: "" } : null;
 };
 

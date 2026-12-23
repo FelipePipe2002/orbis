@@ -65,6 +65,7 @@ const NEW_UPDATES = [
           "Write a diplomatic message in your own words and press the star in the box: the AI suggests how a head of government would say it. Use it, ask for another, or keep yours. Nothing is sent until you send it.",
           "The figures of every country now follow what happens in the world: every six months, and at once when a war or a blockade begins or another great event comes.",
           "Under Ranking you can see what moved them, choose how often it happens, or update them yourself.",
+          "With a model on your own computer, leaders abroad change: whoever wins an election, takes over or seizes power governs from then on, with aims and an opinion of you of their own. Every country shows who leads it, since when and after whom.",
           "Delete a game from the menu on its card. It asks first, and you can restore it from Recently deleted.",
         ],
       },

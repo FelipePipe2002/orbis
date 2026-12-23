@@ -2,6 +2,7 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, isTouchPrimary, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
+import { governs } from "../../runtime/leaders.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import { dedupeByName, landHolderNames, pickableCountries } from "../../runtime/countryList.js";
@@ -1203,6 +1204,8 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const headerCountries = counterparts.slice(0, 4);
     const headerFlagUrls = useCountryFlagUrls(headerCountries);
     const displayThreadTitle = chat?.title || summarizeDiplomaticParticipants(counterparts);
+    // Whom the player is talking to: who governs the other country now (runtime/leaders.js).
+    const counterpartLeader = useMemo(() => (counterparts.length === 1 ? governs(world, counterparts[0].name)?.name ?? "" : ""), [world, counterparts]);
     const participantCount = counterparts.length + (playerCountry ? 1 : 0);
     const isGroup = counterparts.length > 1;
     const isInstitutional = Boolean(chat?.institutionId);
@@ -2356,7 +2359,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         </div>
                     )}
                     <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.34)", fontSize: ".62rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {isLifecycleConversation ? (lifecycleNegotiationConcluded ? "Institution membership negotiation · concluded" : "Institution membership negotiation") : isGroup ? `${participantCount}-party diplomatic channel` : "Direct diplomatic channel"}
+                        {isLifecycleConversation ? (lifecycleNegotiationConcluded ? "Institution membership negotiation · concluded" : "Institution membership negotiation") : isGroup ? `${participantCount}-party diplomatic channel` : `${counterpartLeader ? `${counterpartLeader} · ` : ""}Direct diplomatic channel`}
                     </div>
                 </div>
                 {!isInstitutional && !isLifecycleConversation && availableCountries.length > 0 && (

@@ -12,10 +12,10 @@ const DRAFT_MOST = 3000;
 
 //   draft       what the player typed
 //   speaker     their country; leader, who speaks for it
-//   listeners   the countries (or the council) it goes to
+//   listeners   the countries (or the council) it goes to; readers, who governs them: [{ country, leader }]
 //   said        the last messages: [{ speaker, text }]
 //   demand      it is sent as a demand of an overlord
-export const buildWordingRequest = ({ draft = "", speaker = "", leader = "", listeners = [], said = [], date = "", rules = "", demand = false } = {}) => {
+export const buildWordingRequest = ({ draft = "", speaker = "", leader = "", listeners = [], readers = [], said = [], date = "", rules = "", demand = false } = {}) => {
   const own = String(draft ?? "").trim().slice(0, DRAFT_MOST);
   const us = text(speaker, 80);
   const them = listeners.map((name) => text(name, 80)).filter(Boolean).slice(0, 12).join(", ") || "another government";
@@ -50,6 +50,7 @@ export const buildWordingRequest = ({ draft = "", speaker = "", leader = "", lis
       "Nothing is added: no offer, reason, condition, figure, date, threat or promise. Nothing is lost, and nothing grows or shrinks: who is only interested has not accepted, who may do it later has not refused, a question is still asked, a threat is still made by the same side.",
       `The message is in the very language the note is written in, though another be spoken in ${us} or in ${them}: a note in English is reworded in English, one in Spanish in Spanish.`,
       "The register is that of a conversation between heads of government: courteous, clear, sure of itself, and brief. The leader speaks for a government and its people (we, my government, our two nations). However casual the note, in whatever language, the message is formal: no slang and none of the note's casual words, no flattery, no empty phrases. A name with @ before it stays exactly as it is, where the note has it.",
+      readers.length ? `Who reads it: ${readers.slice(0, 12).map((one) => `${text(one.leader, 80)} of ${text(one.country, 80)}`).join(", ")}.` : "",
       demand ? "It is a demand made of a dependent state: firm, and still correct." : "",
       date ? `The day is ${text(date, 20)}.` : "", text(rules, 400) ? `This world: ${text(rules, 400)}` : "",
       said.length ? `What was said before in this conversation, so that you know what the note is about:\n${said.slice(-5).map((message) => `${text(message.speaker, 80)}: ${text(message.text, 500)}`).join("\n")}` : "",

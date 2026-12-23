@@ -514,6 +514,8 @@ import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
+import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
+import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
 import { REVIEW_MONTHS, developmentsSince, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
 import { WORDING_TASK, buildWordingRequest, readWording } from "./diplomaticWording.js";
@@ -11177,6 +11179,8 @@ const applySimulationResult = async ({
   nextWorld = await citiesFollowCountries({ world: nextWorld, baseWorld, game: nextGame, campaignId, loadRegions: createRenderedRegionsReader() });
   // And a country the player has come into conflict with is asked for its sheet, so that the war has its people and its economy to go by.
   requestConflictSheets(nextWorld, nextGame);
+  // And whoever took over a country governs it.
+  followNewLeaders(nextGame.round);
   // And the figures of the world follow what happened in it, twice a year or when something great did.
   reviewDueFigures();
   // And the country's newspaper comes out, if it is time for one.
@@ -15225,6 +15229,75 @@ const printDueNewspaper = () => {
   });
 };
 
+// Who took over a country in the events of a turn (runtime/leaders.js). Read once
+// the turn is saved, so that nobody waits for it: those the events' own operations
+// changed, those chosen earlier whose day has come, and, of a local model, whom its
+// events name (AI/leadersRequest.js). One turn after another, none left out.
+let leadersFollowed = Promise.resolve();
+const followNewLeaders = (round) => {
+  const campaign = activeCampaignId();
+  leadersFollowed = leadersFollowed.then(async () => {
+    await waitForSimulationIdle();
+    if (activeCampaignId() !== campaign) return;
+    const bundle = await readGameStateBundle({ force: true });
+    const world = normalizeWorldState(bundle.world);
+    const turn = normalizeArray(world.simulationHistory).find((entry) => Number(entry?.round) === Number(round));
+    const ids = new Set(normalizeArray(turn?.eventIds));
+    const events = normalizeEvents(bundle.events).filter((event) => ids.has(event.id));
+    const date = normalizeString(turn?.date || bundle.game?.gameDate);
+    const players = humanCountriesOf(bundle.game).map((name) => name.toLowerCase());
+    const player = normalizeString(bundle.game?.country);
+    const theirs = (country) => players.includes(country.toLowerCase());
+    let changes = [
+      ...leadersToldByOperations(world, events).map((told) => ({ ...told, recorded: true, how: "", from: told.date, event: events.find((event) => event.id === told.event) })),
+      ...leadersDue(world, date),
+    ].filter(({ country }) => !theirs(country));
+    if (events.length && isAnsweredLocally() && isFallbackListConfigured()) {
+      const told = events.map((event) => `${event.title} ${event.description}`).join("\n").toLowerCase();
+      const known = new Set([...Object.keys(world.almanac ?? {}), ...Object.keys(world.countryStats ?? {}), ...Object.keys(world.politicalActors?.byPolity ?? {})]);
+      const countries = [...known].filter((name) => !theirs(name)).map((name) => ({ name, leader: changes.find((change) => change.country === name)?.was || (governs(world, name)?.name ?? ""), government: normalizeString(world.politicalActors?.byPolity?.[name]?.government?.form || world.countryStats?.[name]?.government || almanacEntry(world.almanac, name)?.government) }))
+        // Those the events name, by the country or by who governs it.
+        .filter(({ name, leader }) => told.includes(name.toLowerCase()) || (leader && told.includes(leader.toLowerCase().split(/\s+/).at(-1))))
+        .slice(0, 40);
+      if (countries.length) {
+        const answer = await askLocalModel(LEADERS_TASK, buildLeadersRequest(events, countries, { date }));
+        const read = readLeaders(answer, events, countries);
+        // (Of a change the turn has recorded itself, it says how.)
+        changes = [
+          ...changes.map((change) => { const same = read.find((other) => other.country === change.country && samePerson(other.name, change.name)); return same ? { ...change, how: change.how || same.how, event: change.event ?? same.event } : change; }),
+          ...read.filter((change) => !changes.some((other) => other.country === change.country)),
+        ];
+      }
+    }
+    if (!changes.length || activeCampaignId() !== campaign) return;
+    const [now, later] = [changes.filter(({ from }) => !from || from <= date), changes.filter(({ from }) => from && from > date)];
+    // What a new one wants, asked for those the player has to do with first: the others are given it when they are met.
+    const relationWith = (country) => normalizeArray(world.relations).find((relation) => [relation?.a, relation?.b].includes(country) && [relation?.a, relation?.b].includes(player))?.score;
+    let whole = now;
+    if (now.length && isAnsweredLocally()) {
+      const asked = now.slice(0, 4).map((change) => ({ ...change, ...(({ wants, sees } = {}) => ({ wants, sees }))(courtOf(world, change.country) ?? {}), relation: Number(relationWith(change.country)), parties: normalizeArray(world.politicalActors?.byPolity?.[change.country]?.parties).map((party) => party.name) }));
+      whole = await askLocalModel(LEADERS_TASK, buildNewLeadersRequest(asked, { player, language: normalizeString(world.language || bundle.game?.language), rules: normalizeString(world.simulationRules) }))
+        .then((answer) => [...readNewLeaders(answer, asked), ...now.slice(4)], () => now);
+    }
+    if (activeCampaignId() !== campaign) return;
+    await beginStatsWrite(campaign);
+    try {
+      await mutateWorldState((latest) => {
+        let next = normalizeWorldState(latest);
+        for (const change of later) next = withNextLeader(next, change);
+        for (const change of whole) if (!samePerson(governs(next, change.country)?.name, change.name) || change.recorded) next = withNewLeader(next, change, { date: change.from || date });
+        const minds = whole.map(({ mind }) => mind).filter(Boolean);
+        return withCourtsTurn(next, { minds }, { player, round: Number(round) || 0, date, idFor: (a, b) => relationIdForPair(a, b, next) });
+      }, { emitEvents: true });
+    } finally {
+      endSimulation();
+    }
+    logDebugEvent("turn", `Who governs changed: ${[...whole.map((change) => `${change.country}, ${change.was || "?"} to ${change.name}`), ...later.map((change) => `${change.country}, ${change.name} from ${change.from}`)].join("; ")}.`);
+  }).catch((error) => {
+    if (error?.name !== "AbortError") logDebugEvent("turn", `Who took over in the last turn's events could not be read: ${error?.message || error}`, error, { problem: true });
+  });
+};
+
 // The figures of every country, moved by what happened since they last were
 // (runtime/worldFigures.js): one request to pick what was felt, and one for each of
 // those, three at most. Asked by the player, or due.
@@ -16447,11 +16520,10 @@ export const refinePlayerAction = async (rawInput, { persist = true, signal } = 
 export const wordDiplomaticMessage = async ({ draft, listeners = [], messages = [], demand = false, signal } = {}) => {
   const bundle = await readSeenGameStateBundle({ force: false });
   const speaker = normalizeString(bundle.game?.country);
-  const government = bundle.world?.politicalActors?.byPolity?.[speaker]?.government;
-  const head = government?.headOfGovernment || government?.headOfState || bundle.world?.countryStats?.[speaker]?.leader;
   const answer = await askLocalModel(WORDING_TASK, {
     ...buildWordingRequest({
-      draft, speaker, leader: normalizeString(typeof head === "object" ? head?.name : head), listeners, demand,
+      draft, speaker, leader: governs(bundle.world, speaker)?.name ?? "", listeners, demand,
+      readers: listeners.map((country) => ({ country, leader: governs(bundle.world, country)?.name })).filter(({ leader }) => leader),
       said: normalizeArray(messages).filter((message) => normalizeString(message?.text) && ["user", "leader"].includes(message?.role)).slice(-5),
       date: normalizeString(bundle.game?.gameDate), rules: normalizeString(bundle.world?.simulationRules),
     }), signal,

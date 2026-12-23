@@ -42,6 +42,11 @@ export const parseDiplomaticEnvelope = (raw) => {
     text = text.slice(0, memoryMatch.index).trimEnd();
   }
 
+  // A transcript is shown to the model with the day and the speaker before each
+  // line, and a small one writes them before its own: "[15 July 2026] [United
+  // States]: Buenos Aires, we welcome…" (a player's chat, 2026-12-23).
+  text = text.replace(/^(?:\[[^\]\n]{1,60}\]\s*){1,3}:\s*|^\[[^\]\n]{1,60}\]\s*[^:\n[\]]{2,60}:\s+/, "");
+
   // Metadata alone cannot stand in for a leader speaking. Failing here makes
   // both ordinary and advisor-drafted diplomacy take their existing error path,
   // rather than persisting a blank, apparently successful chat bubble. A PEACE

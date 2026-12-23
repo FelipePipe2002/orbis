@@ -41,6 +41,7 @@ import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
 import { normalizeAlmanac } from "./almanac.js";
 import { normalizeWorldFigures } from "./worldFigures.js";
+import { normalizeLeaders } from "./leaders.js";
 import { normalizeHome } from "./homePolitics.js";
 import { normalizeNewspaper } from "./newspaper.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
@@ -115,6 +116,8 @@ export const WORLD_DEFAULTS = {
   almanac: {},
   // When the figures of the whole world were last moved by its events, and by which (worldFigures.js).
   worldFigures: { every: 6, last: "", moves: [] },
+  // Since when, how and after whom somebody governs a country that changed hands (leaders.js).
+  leaders: {},
   // The player's country's newspaper and its last editions (newspaper.js).
   newspaper: null,
   consolidatedHistory: [],
@@ -4557,6 +4560,7 @@ export const normalizeWorldState = (world) => {
     home: normalizeHome(nextWorld.home),
     almanac: normalizeAlmanac(nextWorld.almanac),
     worldFigures: normalizeWorldFigures(nextWorld.worldFigures),
+    leaders: normalizeLeaders(nextWorld.leaders),
     newspaper: normalizeNewspaper(nextWorld.newspaper),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))
@@ -5603,7 +5607,7 @@ const writeRegionSovereign = (world, regionId, sovereign) => {
   else world.regionSovereigntyOverrides[regionId] = name;
 };
 
-const POLITY_LIFECYCLE_STORES = ["countryStats", "countryTags", "internationalReputation", "intelligence"];
+const POLITY_LIFECYCLE_STORES = ["countryStats", "countryTags", "internationalReputation", "intelligence", "almanac", "leaders"];
 
 // WHAT A DISSOLVED POLITY LEAVES. "a polity isn't annexed or dismantled
 // completely despite specific instructions saying so ... claims staying from

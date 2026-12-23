@@ -30,6 +30,8 @@ import PoliticalOverview from "./PoliticalOverview.jsx";
 import { filterAndSortCountryRelations } from "./countryDiplomacyView.js";
 import { buildRanking, openingMetric, rankingMetricsFor } from "./countryRanking.js";
 import { REVIEW_MONTHS, normalizeWorldFigures } from "../../runtime/worldFigures.js";
+import { almanacEntry } from "../../runtime/almanac.js";
+import { HOW as LEADERS_HOW, governs } from "../../runtime/leaders.js";
 import { MANPOWER_PERCENT, formatMilitaryPower, militaryProfile } from "../../runtime/militaryPower.js";
 import { RESOURCES_SHORT_FROM } from "../../runtime/warResources.js";
 import { attritionOf } from "../../runtime/attrition.js";
@@ -1583,6 +1585,24 @@ const WorldFiguresNote = ({ world, gameDate = "", startDate = "", touch }) => {
     );
 };
 
+// Who governs the country, since when and after whom, where that changed (runtime/leaders.js).
+const LeaderLine = ({ world, country }) => {
+    const leader = useMemo(() => (world && country ? governs(world, country) : null), [world, country]);
+    if (!leader) return null;
+    const last = leader.before?.at(-1);
+    return (
+        <div data-oh-leader="" style={{ fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.12rem" }}>
+            <span style={{ color: "#fbbf24" }}>Leader: <span data-no-translate>{leader.name}</span></span>
+            {leader.since && (
+                <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem" }}>
+                    {LEADERS_HOW[leader.how] ? `${LEADERS_HOW[leader.how][0].toUpperCase()}${LEADERS_HOW[leader.how].slice(1)}, ` : ""}{`since ${leader.since}`}{last ? `, after ${last.name}` : ""}
+                </div>
+            )}
+            {leader.next && <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem" }}>{`${leader.next.name} takes office on ${leader.next.from}.`}</div>}
+        </div>
+    );
+};
+
 const RankingSection = ({ world, definition, index, playerCode, targetCountry, gameDate = "", startDate = "", onPick, flags, touch }) => {
     const [metricKey, setMetricKey] = useState("");
     const [showAll, setShowAll] = useState(false);
@@ -2344,10 +2364,13 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
     const resolvedTargetKey = targetCountry && polityIndex
         ? (polityIndex.canonicalKey(targetCountry) || targetCountry)
         : targetCountry;
-    const headerSheet = sheet
+    const ownSheet = sheet
         || worldSnapshot?.countryStats?.[resolvedTargetKey]
         || worldSnapshot?.countryStats?.[targetCountry]
         || null;
+    // (A country nobody has looked at yet has its capital and government from what it began with.)
+    const begunWith = ownSheet?.capital ? null : almanacEntry(worldSnapshot?.almanac, resolvedTargetKey || targetCountry);
+    const headerSheet = begunWith?.capital ? { capital: begunWith.capital, continent: begunWith.continent, government: begunWith.government, leader: begunWith.leader, ...ownSheet } : ownSheet;
     const currentPoliticalKnowledge = politicalKnowledge.target === targetCountry ? politicalKnowledge.view : null;
     // (Parties just filled in are shown from what the request answered until the world is read again.)
     const partiesCompile = usePartiesCompile(targetCountry);
@@ -2454,13 +2477,9 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     {headerSheet.government}
                     </div>
                 )}
-                {!publicPoliticalProfile && headerSheet.leader && (
-                    <div style={{ color: "#fbbf24", fontSize: "0.72rem", marginTop: "0.1rem" }}>
-                    Leader: {headerSheet.leader}
-                    </div>
-                )}
                 </>
             )}
+            <LeaderLine world={worldSnapshot} country={politicalKey} />
             {(powerTierLabel || politicalTags.length > 0) && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", marginTop: "0.28rem" }}>
                     {powerTierLabel && (
