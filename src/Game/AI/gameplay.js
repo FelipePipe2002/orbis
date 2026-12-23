@@ -509,7 +509,7 @@ import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen,
 import { LOCAL_TROOPS_TASK, LOCAL_WAR_TASK, buildLocalTroopsRequest, buildLocalWarRequest, enemiesOf, isWarOrder, peaceNoteOf, placesOrdered, readLocalTroops, readLocalWar, warToAskOf } from "./localWar.js";
 import { withWarFallout } from "../../runtime/warFallout.js";
 import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
-import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
@@ -19720,7 +19720,10 @@ const cabinetOrders = async ({ bundle, days, targetDate, signal, phases }) => {
   const home = normalizeHome(world?.home);
   const election = normalizeString(home?.election?.date || actor?.government?.nextElection);
   const war = playersWar(world, country);
-  const past = normalizeActions(bundle.actions).filter((action) => action.status === "resolved").slice(-8).map((action) => action.title);
+  const ordered = normalizeActions(bundle.actions).filter((action) => action.status === "resolved").slice(-8);
+  const past = ordered.map((action) => action.title);
+  // (What came of its own orders lies on nobody's table: shown it, the 9B cancelled one soy tax two weeks running.)
+  const itsOwn = (event) => normalizeArray(event?.impacts?.actionIds).some((id) => normalizeString(id).startsWith("cabinet-"));
   const mood = (patience) => (patience < 20 ? "out of patience" : patience < 40 ? "close to breaking" : patience < 60 ? "restless" : "calm");
   try {
     const answer = await askLocalModel(LOCAL_CABINET_TASK, {
@@ -19735,12 +19738,12 @@ const cabinetOrders = async ({ bundle, days, targetDate, signal, phases }) => {
         war: war ? `${normalizeString(war.title)}: ${normalizeArray(war.sideA).join(", ")} against ${normalizeArray(war.sideB).join(", ")}.` : "",
         matters: [
           ...normalizeArray(home?.forces).filter((force) => force.wants).map((force) => `${force.name} (${mood(force.patience)}) wants: ${force.wants}`),
-          ...homeNews(bundle, country, 6).map((event) => `${event.date} ${event.title}`),
+          ...homeNews(bundle, country, 10).filter((event) => !itsOwn(event)).slice(-6).map((event) => `${event.date} ${event.title}`),
           ...normalizeArray(world?.storylines).filter((story) => normalizeArray(story?.participants).includes(country) && story?.question && !["resolved", "ended", "closed"].includes(normalizeString(story?.status))).slice(-3).map((story) => `${normalizeString(story.title)}: ${normalizeString(story.question)}`),
         ],
       }), signal,
     });
-    const orders = readCabinet(answer, { toldBefore: (title) => past.some((before) => sameStory(before, title)) })
+    const orders = readCabinet(answer, { toldBefore: (title, order) => ordered.some((before) => sameStory(before.title, title) || tellsOfOrder({ title, description: order }, before, { leaveOut: [country] })) })
       .map((order, index) => normalizeActionEntry({ ...order, id: `cabinet-${Number(game?.round) || 1}-${index + 1}`, kind: "action", source: "cabinet", status: "planned", rawInput: order.text }));
     logDebugEvent("turn", `The government of ${country} gave ${orders.length} order(s).`, orders.map((order) => order.title));
     return orders;

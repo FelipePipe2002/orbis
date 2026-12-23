@@ -203,7 +203,7 @@ export const readNews = (answer, news, { days = 1 } = {}) => {
 
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], atWar = false, country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], atWar = false, season = "", country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const oneOf = (who) => person.people.find((other) => other.name === who);
   const title = words(8, 90, "A headline from this life, not from a newspaper.");
@@ -231,7 +231,7 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
       `You write the diary of a life-simulation game in the third person: plainly, with small true details, and with what people say in their own words. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { diary: 0, asks: false }),
       `Of ${name} tell only what they set out to do. Never what ${name} feels, thinks, answers, accepts, refuses or resolves: that is the player's. Others say and do what the facts give them. Stop where ${name} would have to choose. No sums of money. Each story stands on its own, and nobody knows of a plan they had no part in.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `The days, ${dayName(from)} to ${dayName(addGameDays(from, Math.max(0, Math.round(days))) || from)}:\n\n${told.join("\n\n")}`,
+    userMessage: `The days, ${dayName(from)} to ${dayName(addGameDays(from, Math.max(0, Math.round(days))) || from)}${season ? ` (${text(season, 60)} So is the weather in every story.)` : ""}:\n\n${told.join("\n\n")}`,
   };
 };
 

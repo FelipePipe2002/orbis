@@ -19,3 +19,11 @@ test("an order given before, given twice or without a measure is none", () => {
   assert.deepEqual(read, [{ title: "Pay the port workers", text: order }]);
   assert.deepEqual(readCabinet(null), []);
 });
+
+test("the same measure in other words is the same order", async () => {
+  const { tellsOfOrder } = await import("./localPlayerEvents.js");
+  const before = { title: "Cancel the soy export surcharge immediately", text: "Cancel the pending 5% temporary surcharge on soybean exports effective immediately and instruct the Ministry of Economy to refund the collected amount within thirty days" };
+  const again = (title, text) => tellsOfOrder({ title, description: text }, before, { leaveOut: ["Argentina"] });
+  assert.equal(again("Cancel the soy surcharge and guarantee refunds", "Cancel the 35% soy export surcharge immediately and authorize the Central Bank to process full refunds to exporters within 48 hours."), true);
+  assert.equal(again("Impose price controls on essentials", "Impose strict price controls on food; the Ministry of Economy will enforce a 15% cap and mandate subsidies for basic staples."), false);
+});

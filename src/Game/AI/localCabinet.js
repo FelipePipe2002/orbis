@@ -47,13 +47,13 @@ export const buildCabinetRequest = ({ country = "", leader = "", government = []
   };
 };
 
-// [{ title, text }]. `toldBefore(title)`: whether it was ordered already.
+// [{ title, text }]. `toldBefore(title, order)`: whether it was ordered already.
 export const readCabinet = (answer, { toldBefore = () => false } = {}) => {
   const seen = new Set();
   return Object.values(answer && typeof answer === "object" ? answer : {}).flatMap((entry) => {
     const title = text(entry?.title, 100);
     const order = text(entry?.order, 340);
-    if (!title || order.length < 20 || seen.has(fold(title)) || toldBefore(title)) return [];
+    if (!title || order.length < 20 || seen.has(fold(title)) || toldBefore(title, order)) return [];
     seen.add(fold(title));
     return [{ title, text: order }];
   });
