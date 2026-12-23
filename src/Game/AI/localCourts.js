@@ -26,6 +26,10 @@ const same = (one, other) => fold(one) === fold(other);
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
 
+// A number alone told a small model little: at 75 the United States sent a fleet
+// against its closest partner of the south (2026-12-23).
+const standingOf = (score) => { const at = Number(score) || 0; return at <= -60 ? "enemies" : at <= -25 ? "at odds" : at < 15 ? "cool" : at < 45 ? "on decent terms" : at < 70 ? "friends" : "close friends"; };
+
 export const LOCAL_COURTS_TASK = "localCourts";
 
 // What a government can do about the player's war, and whether it makes news.
@@ -94,7 +98,7 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
     },
     systemPrompt: [
       "You are the governments of other countries in an alternate-history strategy game. Each looks after itself: it has aims of its own, bargains, remembers slights and favours, and is as ready to be a nuisance as a friend. None exists to please the player.",
-      `The player governs ${text(player, 80)}. Decide nothing for ${text(player, 80)}. What a government does, it can do itself, today; it fits its size and its means, and it serves what it wants. Not a statement, a summit or a call for dialogue.`,
+      `The player governs ${text(player, 80)}. Decide nothing for ${text(player, 80)}. What a government does, it can do itself, today; it fits its size and its means, and it serves what it wants. It also fits how the two stand: a close friend bargains hard or disappoints, and does not send its fleet; an enemy does no favours; and one who turns has a reason that is written here. Not a statement, a summit or a call for dialogue.`,
       "People by their office unless a name is given. A secret is something it would deny.",
       war ? `[The war]\n${text(war, 600)}` : "",
       `The period runs from ${text(from, 20)} to ${text(to, 20)}.`,
@@ -104,7 +108,7 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
     userMessage: [
       ...guests.map((guest, index) => [
         `[country${index + 1}: ${text(guest.name, 80)}] ${({ letter: "It writes to the player's government.", open: "It does something everybody sees.", secret: "It begins something in secret.", stance: "It takes a stand on the war.", none: "It watches." })[guest.move]}`,
-        text(guest.figures, 420), `Its relations with ${text(player, 60)}: ${guest.relation} on a scale from -100 to 100.`,
+        text(guest.figures, 420), `Its relations with ${text(player, 60)}: ${standingOf(guest.relation)} (${guest.relation} on a scale from -100 to 100).`,
         list(guest.belongs).length ? `It is a member of: ${guest.belongs.map((name) => text(name, 80)).join(", ")}` : "",
         guest.wants ? `It wants: ${text(guest.wants, 200)}` : "", guest.fears ? `It fears: ${text(guest.fears, 200)}` : "",
         list(guest.memory).length ? `It has not forgotten, and needs no telling again: ${list(guest.memory).slice(-3).map((entry) => text(entry.text, 170)).join("; ")}` : "",

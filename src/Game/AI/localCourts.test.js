@@ -27,6 +27,7 @@ test("each government is asked for what its turn is", () => {
   assert.deepEqual(tool.schema.properties.country2.properties.against.enum, ["Argentina", "Paraguay"], "nobody plots with itself");
   assert.deepEqual(tool.schema.properties.country4.properties.whom.enum, ["Argentina", "Paraguay"]);
   assert.match(userMessage, /\[outcome1: Bolivia\] Its plan comes to its end/);
+  assert.match(userMessage, /relations with Argentina: cool \(10 on a scale/);
   assert.match(tool.schema.properties.outcome1.properties.deed.description, /^Which new forces it shows/, "what came of it is asked for in its parts, not as the plan once more");
 });
 
