@@ -2255,10 +2255,17 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             setWorldSnapshot(world);
             setPolity(world?.polityOverrides?.[targetCountry] ?? null);
             setPlayerLandless(isPolityLandless(world, player.code));
+            // The figures on show are kept apart from the world: a decision that paid out at once was saved, and an
+            // open Economy tab went on showing the figure before it ("still shows 98", a player, 2026-12-23).
+            const persisted = world?.countryStats?.[targetCountry];
+            if (persisted && generatingRef.current?.code !== targetCountry && isDisplayableStatSheet(persisted, statSheetDefinition)) {
+                rememberSheet(`${player.gameKey}:${targetCountry}`, { date: player.date, sheet: persisted });
+                setState((current) => (current.status === "ready" ? { status: "ready", sheet: persisted, error: "" } : current));
+            }
         };
         window.addEventListener("oh:world-updated", onWorldUpdated);
         return () => window.removeEventListener("oh:world-updated", onWorldUpdated);
-    }, [active, targetCountry, player.code]);
+    }, [active, targetCountry, player.code, player.date, player.gameKey, statSheetDefinition]);
 
     // Advanced Statistics loads lazily. Existing permanent history wins, the
     // rolling rollback window is harvested as a migration/backfill source, and the
