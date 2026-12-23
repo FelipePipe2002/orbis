@@ -11,6 +11,10 @@
 //
 // world.decision holds the one that is open, world.decisions the last that were
 // settled, for the Results tab. Plain data, no React and no AI.
+//
+// One a force at home presses for (runtime/homePolitics.js) names it (`force`),
+// and each answer says how far it meets what was asked (`meets`).
+import { MEETS, UNANSWERED, withForceAnswered } from "./homePolitics.js";
 import { SHEET_FIGURES, normalizeChange } from "./orderResults.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -46,7 +50,7 @@ const normalizeOption = (raw, index) => {
   const cost = effect(raw?.cost);
   if (!label || !gain || !cost || gain.what === cost.what) return null;
   const country = clean(raw?.abroad?.country, 80);
-  return { id: `option-${index + 1}`, label, text: clean(raw.text, 400), gain, cost, ...(country ? { abroad: { country, better: raw.abroad.better === true } } : {}) };
+  return { id: `option-${index + 1}`, label, text: clean(raw.text, 400), gain, cost, ...(country ? { abroad: { country, better: raw.abroad.better === true } } : {}), ...(raw?.meets in MEETS ? { meets: raw.meets } : {}) };
 };
 
 // The open decision, or null for one that is not whole.
@@ -55,7 +59,7 @@ export const normalizeDecision = (raw) => {
   const title = clean(raw.title, 160);
   const options = list(raw.options).map(normalizeOption).filter(Boolean).slice(0, 4);
   if (!title || options.length < 2) return null;
-  return { id: clean(raw.id, 80) || `decision-${whole(raw.round)}`, round: whole(raw.round), date: clean(raw.date, 20), eventId: clean(raw.eventId, 120), title, text: clean(raw.text, 700), options };
+  return { id: clean(raw.id, 80) || `decision-${whole(raw.round)}`, round: whole(raw.round), date: clean(raw.date, 20), eventId: clean(raw.eventId, 120), title, text: clean(raw.text, 700), options, ...(clean(raw.force, 140) ? { force: clean(raw.force, 140), forceName: clean(raw.forceName, 80) } : {}) };
 };
 
 // Those settled: what was chosen ("" for nothing) and what it changed at once.
@@ -124,6 +128,7 @@ export const chooseOption = (world, optionId, { country = "", date = "", round =
     next = { ...next, relations: [...list(next.relations).filter((relation) => !pair(relation)), { ...kept, score: to, summary: clean(`${decision.title}: ${option.label}`, 300), lastUpdatedDate: date, updatedRound: round }] };
     changes.push({ kind: "relation", what: other, from, to });
   }
+  if (decision.force && option.meets) next = withForceAnswered(next, decision.force, MEETS[option.meets]);
   const record = { id: decision.id, round: decision.round, date: clean(date, 20) || decision.date, title: decision.title, chosen: option.label, orderId, changes };
   const text = clean(`${decision.title}. ${decision.text} The government's decision: ${option.label}. ${option.text}`, 1400);
   return {
@@ -142,7 +147,7 @@ export const leaveUndecided = (world, { country = "", date = "" } = {}) => {
   const costs = sheet && Number.isFinite(now);
   const to = Math.max(0, Math.round(now) - IGNORED_COST);
   return {
-    ...world, decision: null,
+    ...(decision.force ? withForceAnswered(world, decision.force, UNANSWERED) : world), decision: null,
     ...(costs ? { countryStats: { ...world.countryStats, [country]: { ...sheet, stability: to } } } : {}),
     decisions: normalizeDecisions([...list(world.decisions), { id: decision.id, round: decision.round, date: clean(date, 20) || decision.date, title: decision.title, chosen: "", changes: costs ? [{ kind: "figure", what: "stability", from: now, to }] : [] }]),
   };

@@ -2974,10 +2974,20 @@ const deriveNativeEventAgency = (event, { world = {}, resolver, humans = [] } = 
     || { agency: null, reason: "no-unique-native-provenance", source: "native-unresolved" };
 };
 
+// What an event did to a country's figures, or to its parties and offices, happened
+// to it: a protest that cost some stability was read as an act of state for
+// the figure it carried, and the event was dropped (2026-12-23). Only what makes
+// or renames a polity, and what rewrites a government's own choices, is one.
+const isFiguresOnly = (change) => normalizeString(change?.operation).toLowerCase() === "update"
+  && Object.keys(change).every((key) => ["operation", "code", "stats", "military"].includes(key));
 const delegatedStructuredSovereignReason = (event) => {
   const impacts = event?.impacts && typeof event.impacts === "object" ? event.impacts : {};
+  const acts = {
+    polityChanges: normalizeArray(impacts.polityChanges).filter((change) => !isFiguresOnly(change)),
+    politicalActorOps: normalizeArray(impacts.politicalActorOps).filter((operation) => SOVEREIGN_CHOICE_POLITICAL_OPS.has(normalizeString(operation?.op).toLowerCase())),
+  };
   for (const key of ["actionIds", "polityChanges", "politicalActorOps", "regionTransfers", "regionClaims", "spyOps"]) {
-    if (normalizeArray(impacts?.[key]).length) return `${key} changes sovereign/legal state and cannot be justified by delegated-routine authority`;
+    if (normalizeArray(acts[key] ?? impacts?.[key]).length) return `${key} changes sovereign/legal state and cannot be justified by delegated-routine authority`;
   }
   for (const op of normalizeArray(impacts?.unitOps)) {
     const kind = normalizeString(op?.op).toLowerCase();

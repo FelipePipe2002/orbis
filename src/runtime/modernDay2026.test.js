@@ -9,7 +9,9 @@ import { defendersOf } from "./alliances.js";
 import { compareGameDates, parseGameDate } from "./gameDates.js";
 import { scenarioFrontWars } from "./fronts/scenarioFronts.js";
 import { normalizeWorldState } from "./gameState.js";
+import { countElection, governmentStanding } from "./homePolitics.js";
 import { INSTITUTION_KINDS } from "./institutions.js";
+import { IDEOLOGIES } from "./politics.js";
 import { prehistoryProblems } from "./scenarioPrehistory.js";
 
 const seed = JSON.parse(fs.readFileSync(new URL("../../server/seed/default/world.json", import.meta.url), "utf8"));
@@ -51,4 +53,17 @@ test("the wars and crises are taken as the facts of the first day, and all of it
   assert.deepEqual(prehistoryProblems({ events: data.events }, { startDate: data.startDate }), []);
   const dates = [...data.agreements, ...data.wars, ...data.crises].map(({ startedDate }) => startedDate).concat(data.institutions.flatMap(({ foundedDate, members }) => [foundedDate, ...members.map(({ sinceDate }) => sinceDate)])).filter(Boolean);
   for (const date of dates) assert.ok(parseGameDate(date) && compareGameDates(date, data.startDate) < 0, date);
+});
+
+test("the parties of the countries that have them can govern, oppose and be voted for", () => {
+  const politics = normalizeWorldState({ polityOverrides: seed.polityOverrides, politicalActors: { byPolity: Object.fromEntries(Object.entries(data.politics).map(([name, actor]) => [name, { polityKey: name, name, ...actor }])) } });
+  for (const [name, { parties, government }] of Object.entries(data.politics)) {
+    const { voters, seats } = governmentStanding(politics, name);
+    assert.ok(voters > 20 && voters < 60 && seats > 30 && seats < 70, `${name}: ${voters}% of the voters, ${seats}% of the seats`);
+    assert.ok(parties.reduce((sum, party) => sum + party.seats, 0) <= government.legislatureSeats, name);
+    assert.ok(parties.reduce((sum, party) => sum + party.support.percent, 0) <= 100, name);
+    for (const party of parties) assert.ok(IDEOLOGIES.find(({ id }) => id === party.ideologyFamily)?.subideologies.includes(party.subideology), `${name}: ${party.name}, ${party.subideology}`);
+    const vote = countElection(politics, { player: name, round: 1, date: "2027-01-01" });
+    assert.equal(vote.shares.reduce((sum, share) => sum + share.seats, 0), government.legislatureSeats, name);
+  }
 });

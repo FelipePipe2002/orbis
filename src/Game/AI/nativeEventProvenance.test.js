@@ -521,3 +521,10 @@ test("the game passes the queued orders and chats to every integrity screen of a
   assert.match(source, /screenSegmentPayload\(payload, \{[^}]*actions: bundle\.actions,\s+chats: bundle\.chats,/);
   assert.match(source, /const repairScreened = screenGeneratedWorldEvents\(\{[^}]*actions: baseActions,\s+chats: baseChats,/);
 });
+
+test("what an event does to the country's figures and parties is no act of its government", () => {
+  const dropped = (impacts) => screenQuietly({ events: [event("Poland Arrests Smuggling Ring", "Polish police dismantle a cigarette smuggling ring operating near the eastern border.", { playerRelated: true, impacts })] }).dropped.map(({ route }) => route);
+  assert.deepEqual(dropped({ polityChanges: [{ operation: "update", code: "Poland", stats: { stability: 48 } }] }), []);
+  assert.deepEqual(dropped({ politicalActorOps: [{ op: "set-party-support", polityKey: "Poland", argsJson: "{\"partyId\":\"a\",\"percent\":20}" }] }), []);
+  assert.deepEqual(dropped({ regionTransfers: [{ regionId: "a", from: "Poland", to: "Germany" }] }), ["PLAYER_AGENCY_AUTHORITY"], "land is not given away by the police");
+});

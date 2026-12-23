@@ -12,6 +12,10 @@ import { ChangeList } from "./orderResults.jsx";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { useUnseenEventIds } from "./useUnseenEvents.js";
 
+// What it means to the party that presses for it (runtime/homePolitics.js MEETS).
+const MEETS_TOLD = Object.freeze({
+    all: { text: "gets what it asks", color: "#86efac" }, part: { text: "gets a part of it", color: "#fde047" }, nothing: { text: "gets nothing, and may leave", color: "#fca5a5" },
+});
 const selectWorld = (world) => world;
 const selectCountry = (game) => game?.country ?? "";
 const selectDecision = (world) => world?.decision ?? null;
@@ -67,6 +71,11 @@ export const DecisionCard = ({ decision }) => {
             <span data-no-translate style={{ display: "block", fontSize: "0.8rem", fontWeight: 750 }}>{option.label}</span>
             <span data-no-translate style={{ color: "rgba(255,255,255,0.65)", display: "block", fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.15rem" }}>{option.text}</span>
             <ChangeList changes={changes.get(option.id)} />
+            {decision.forceName && option.meets && (
+                <span data-decision-meets={option.meets} style={{ color: MEETS_TOLD[option.meets].color, display: "block", fontSize: "0.72rem", fontWeight: 700, marginTop: "0.25rem" }}>
+                <span data-no-translate>{decision.forceName}</span>{": "}<span>{MEETS_TOLD[option.meets].text}</span>
+                </span>
+            )}
             </button>
         ))}
         {error && <div role="alert" style={{ color: "#fdba74", fontSize: "0.72rem" }}>{error}</div>}

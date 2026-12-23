@@ -280,10 +280,12 @@ export const mergeLocalHomeAffairs = (payload, answer, { sheetOf = () => null, a
     }
   };
   const seen = new Set();
+  // What an event did to who governs may be on it already, counted by the game (localHome.js).
+  const settled = new Set(events.filter((event) => list(event.impacts.politicalActorOps).length));
   for (const entry of list(answer?.politics)) {
     const event = events[Number(entry?.event) - 1];
     const country = countryOf(entry?.country);
-    if (!event || !country || !toldBy(entry, event) || (answer?.events?.[`event${Number(entry.event)}`] ?? "nothing") === "nothing") continue;
+    if (!event || settled.has(event) || !country || !toldBy(entry, event) || (answer?.events?.[`event${Number(entry.event)}`] ?? "nothing") === "nothing") continue;
     const said = JSON.stringify([entry.change, fold(country), entry.party ?? entry.person ?? entry.form ?? ""]);
     if (seen.has(said)) continue;
     seen.add(said);
@@ -291,6 +293,7 @@ export const mergeLocalHomeAffairs = (payload, answer, { sheetOf = () => null, a
   }
   // After an election the votes are the ones that were counted.
   const counted = new Set(list(answer?.politics).filter((entry) => entry?.change === "election_result").map((entry) => fold(entry.country)));
+  for (const event of settled) for (const { op, polityKey } of event.impacts.politicalActorOps) if (op === "set-party-support") counted.add(fold(polityKey));
   for (const [named, move] of Object.entries(answer?.government_support ?? {})) {
     const event = events[Number(move?.event) - 1];
     const country = countryOf(named);

@@ -39,6 +39,7 @@ import { normalizeInteractiveOffer } from "./interactiveOffer.js";
 import { normalizeDecision, normalizeDecisions } from "./decisions.js";
 import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
+import { normalizeHome } from "./homePolitics.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
 import { eventsFromLegacyChat, normalizeChatEvents, projectChatThread, withUnloggedMessages } from "./chatThreads.js";
 import { latestTurnEventIds, unseenEvents, withoutUnseenChats, withoutUnseenEvents, withoutUnseenReports } from "./unseenEvents.js";
@@ -105,6 +106,8 @@ export const WORLD_DEFAULTS = {
   decisions: [],
   // What other governments want, remember and hide, by country (courts.js).
   courts: {},
+  // The forces at home the player's government lives with, and its next election (homePolitics.js).
+  home: null,
   consolidatedHistory: [],
   // The living history document the AI is shown in place of the folded events
   // (AI/historyConsolidation.js); null until the first consolidation pass.
@@ -4542,6 +4545,7 @@ export const normalizeWorldState = (world) => {
     decision: normalizeDecision(nextWorld.decision),
     decisions: normalizeDecisions(nextWorld.decisions),
     courts: normalizeCourts(nextWorld.courts),
+    home: normalizeHome(nextWorld.home),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))
       : 0,

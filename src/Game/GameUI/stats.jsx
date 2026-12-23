@@ -36,6 +36,7 @@ import { warSettingsOf } from "../../runtime/warSettings.js";
 import { PeaceControls, ReparationsNote } from "./warAndPeace.jsx";
 import { WarReportsList } from "./afterAction.jsx";
 import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
+import { HomeFront, hasHomeFront } from "./homeFront.jsx";
 import { institutionPortfolioForPolity } from "../../runtime/institutionLifecycleCore.js";
 import { isSimulationBusy } from "../AI/simulationStatus.js";
 import { validateGameplayPayload } from "../AI/gameplaySchemas.js";
@@ -2502,6 +2503,13 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             </div>
 
             <div className="oh-country-content" data-view={statsView}>
+            {/* Who the player's government has to live with, and the next election (runtime/homePolitics.js). */}
+            {statsView === "politics" && targetCountry === player.code && hasHomeFront(worldSnapshot, targetCountry) && (
+                <section className="oh-country-ledger-section">
+                <div className="oh-country-ledger-header">At home</div>
+                <HomeFront world={worldSnapshot} country={targetCountry} gameDate={player.date} />
+                </section>
+            )}
             {statsView === "politics" && (
                 <PoliticalOverview
                     profile={publicPoliticalProfile}

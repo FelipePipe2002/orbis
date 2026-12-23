@@ -145,6 +145,42 @@ export const wars = [
     assessment: { pressure: 90, momentum: 68, state: "The understanding of 17 June has collapsed. American aircraft have struck southern Iran again after drone attacks on tankers, and since mid-July the American navy blockades Iran's ports once more." } },
 ];
 
+// Who governs, who does not and how the voters lean, where the figures were to be
+// had: the seats of July 2026 and the polls of that month (Spain: of the
+// spring). Elsewhere the game compiles a country's parties when it is asked to.
+const party = (id, name, leader, ideologyFamily, ideology, seats, percent, color, more = {}) => ({ id, name, leader, ideologyFamily, ideology, subideology: ideology, seats, support: { percent }, color, ...more });
+const country = (government, ruling, beside, parties) => ({
+  government: { ...government, rulingPartyIds: ruling, coalitionPartyIds: beside, rulingParties: ruling.map((id) => parties.find((entry) => entry.id === id).name), coalition: beside.map((id) => parties.find((entry) => entry.id === id).name) },
+  parties: parties.map((entry) => ({ ...entry, role: ruling.includes(entry.id) ? "governing" : beside.includes(entry.id) ? "coalition" : "opposition" })), powerBlocs: [],
+});
+export const politics = {
+  // (The PRO votes with the government in Congress; it holds no ministry.)
+  Argentina: country({ form: "Federal presidential republic", headOfState: "Javier Milei", legislature: "Chamber of Deputies", legislatureSeats: 257, nextElection: "2027-10-24" }, ["la-libertad-avanza"], ["pro"], [
+    party("la-libertad-avanza", "La Libertad Avanza", "Javier Milei", "marketLiberalism", "Libertarianism", 95, 35, "#ffb74d", { shortName: "LLA" }), party("pro", "Propuesta Republicana", "Mauricio Macri", "marketLiberalism", "Liberal Conservatism", 12, 5, "#f2e15a", { shortName: "PRO" }),
+    party("fuerza-patria", "Fuerza Patria", "Axel Kicillof", "socialDemocracy", "Left Nationalism", 93, 33, "#5aa9e6", { shortName: "FP" }), party("provincias-unidas", "Provincias Unidas", "Juan Schiaretti", "socialLiberalism", "Centrism", 18, 8, "#e8804a", { shortName: "PU" }),
+    party("union-civica-radical", "Unión Cívica Radical", "Leonel Chiarella", "socialLiberalism", "Social Liberalism", 6, 4, "#d0433b", { shortName: "UCR" }), party("frente-de-izquierda", "Frente de Izquierda", "Myriam Bregman", "radicalSocialism", "Broad Communism", 4, 5, "#b3261e", { shortName: "FIT-U" }),
+    party("provincial-parties", "Provincial parties", "", "socialLiberalism", "Centrism", 29, 10, "#8d99a6"),
+  ]),
+  "United States": country({ form: "Federal presidential republic", headOfState: "Donald Trump", legislature: "House of Representatives", legislatureSeats: 435, nextElection: "2026-11-03 (midterm: the House and a third of the Senate)" }, ["republican-party"], [], [
+    party("republican-party", "Republican Party", "Donald Trump", "nationalPopulism", "National Conservatism", 220, 44, "#d0433b", { shortName: "GOP" }), party("democratic-party", "Democratic Party", "Hakeem Jeffries", "socialLiberalism", "Social Liberalism", 215, 49, "#3f7fd0"),
+  ]),
+  "United Kingdom": country({ form: "Parliamentary monarchy", headOfState: "Charles III", headOfGovernment: "Keir Starmer", legislature: "House of Commons", legislatureSeats: 650, nextElection: "2029-08-15 at the latest" }, ["labour"], [], [
+    party("labour", "Labour Party", "Keir Starmer", "socialDemocracy", "Social Democracy", 403, 22, "#d0433b", { shortName: "Labour" }), party("conservatives", "Conservative Party", "Kemi Badenoch", "socialConservatism", "Liberal Conservatism", 116, 20, "#3f7fd0"),
+    party("reform-uk", "Reform UK", "Nigel Farage", "nationalPopulism", "National Populism", 8, 24, "#12b6cf"), party("liberal-democrats", "Liberal Democrats", "Ed Davey", "socialLiberalism", "Social Liberalism", 72, 12, "#faa61a"),
+    party("greens", "Green Party", "Zack Polanski", "radicalSocialism", "Eco-Socialism", 5, 14, "#4caf50"), party("snp", "Scottish National Party", "John Swinney", "socialDemocracy", "Left Nationalism", 9, 3, "#fdf38e", { shortName: "SNP" }),
+  ]),
+  Germany: country({ form: "Federal parliamentary republic", headOfState: "Frank-Walter Steinmeier", headOfGovernment: "Friedrich Merz", legislature: "Bundestag", legislatureSeats: 630, nextElection: "2029-02-25" }, ["cdu-csu"], ["spd"], [
+    party("cdu-csu", "CDU/CSU", "Friedrich Merz", "socialConservatism", "Christian Democracy", 208, 21, "#222222"), party("spd", "Social Democratic Party", "Lars Klingbeil", "socialDemocracy", "Social Democracy", 120, 13, "#d0433b", { shortName: "SPD" }),
+    party("afd", "Alternative for Germany", "Alice Weidel", "nationalPopulism", "National Conservatism", 151, 27, "#12a5e0", { shortName: "AfD" }), party("die-gruenen", "Alliance 90/The Greens", "Franziska Brantner", "socialLiberalism", "Progressive Democracy", 85, 13, "#4caf50", { shortName: "Greens" }),
+    party("die-linke", "The Left", "Heidi Reichinnek", "socialDemocracy", "Democratic Socialism", 64, 12, "#b0166d"),
+  ]),
+  Spain: country({ form: "Parliamentary monarchy", headOfState: "Felipe VI", headOfGovernment: "Pedro Sánchez", legislature: "Congress of Deputies", legislatureSeats: 350, nextElection: "2027-08-22 at the latest" }, ["psoe"], ["sumar"], [
+    party("psoe", "Spanish Socialist Workers' Party", "Pedro Sánchez", "socialDemocracy", "Social Democracy", 120, 27, "#d0433b", { shortName: "PSOE" }), party("sumar", "Sumar", "Yolanda Díaz", "radicalSocialism", "Eco-Socialism", 27, 6, "#e0457b"),
+    party("pp", "People's Party", "Alberto Núñez Feijóo", "socialConservatism", "Christian Democracy", 137, 31, "#3f7fd0", { shortName: "PP" }), party("vox", "Vox", "Santiago Abascal", "nationalPopulism", "National Conservatism", 33, 18, "#63be21"),
+    party("junts", "Junts per Catalunya", "Carles Puigdemont", "marketLiberalism", "National Liberalism", 7, 2, "#12c2b0"), party("erc", "Republican Left of Catalonia", "Oriol Junqueras", "socialDemocracy", "Left Nationalism", 7, 2, "#f2c94c", { shortName: "ERC" }),
+  ]),
+};
+
 // The front as it stands: both sides dug in along a line that hardly moves. As
 // many formations as the two have in the field beside each other, Russia with more.
 export const fronts = [

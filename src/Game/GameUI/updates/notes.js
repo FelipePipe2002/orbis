@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/homePolitics.js, AI/localHome.js, GameUI/homeFront.jsx.
+    id: "2026-12-consequences-at-home",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Consequences at home",
+        items: [
+          "With a model on your own computer, your government has people to live with: its partners, the opposition, the streets and the army. Each has something it wants, and only so much patience.",
+          "The streets march, then strike. A partner sets you a demand, which you meet, meet halfway or refuse, and leaves if it has had enough.",
+          "A government without a majority can be brought down, and then there is an early election. An army that sees a country fall apart warns before it moves.",
+          "Elections are held on their day and counted by how the voters stand. Lose, and another party governs your country, with you at its head.",
+          "Your country's Politics page shows how patient each of them is, what they want, and how far away the next election is.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/localChapters.js, AI/localStorylines.js, runtime/institutionBenefits.js, runtime/scenarioPrehistory.js.
     id: "2026-12-a-world-that-moves",
     kind: "minor",

@@ -514,6 +514,8 @@ import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
+import { LOCAL_HOME_TASK, buildLocalHomeRequest, readLocalHome } from "./localHome.js";
+import { normalizeHome, partiesOf, planHome, withHomeTurn } from "../../runtime/homePolitics.js";
 import { LOCAL_AGENT_REPORTS_TASK, buildLocalAgentReportsRequest, readLocalAgentReports } from "./localAgentReports.js";
 import { LOCAL_ROSTRA_TASK, buildLocalRostraRequest, readLocalRostra, rostraPlan } from "./localRostra.js";
 import { LOCAL_DECISION_TASK, buildLocalDecisionRequest, decisionEvents, readLocalDecision } from "./localDecision.js";
@@ -3225,6 +3227,42 @@ const localChapterEvents = async ({ chapters, state, period, before, world, game
   }
 };
 
+// How the forces at home took what the government did, what those did that have
+// had enough, and an election that falls in the period (localHome.js,
+// runtime/homePolitics.js): events of the period, and what is kept in
+// `state.home` for when the turn is written. Any failure leaves them as they were.
+const localHomeEvents = async ({ home, plan, state, period, before, world, game, signal }) => {
+  if (!home) return [];
+  const player = normalizeString(game?.country);
+  const sheet = world?.countryStats?.[player];
+  const known = normalizeHome(world?.home);
+  const onRecord = normalizeString(getPoliticalProfile(world, player)?.government?.nextElection);
+  try {
+    const answer = await askLocalModel(LOCAL_HOME_TASK, {
+      ...buildLocalHomeRequest(home, {
+        player, days: period.days, from: period.from, to: period.to, language: game?.language, rules: world?.simulationRules,
+        figures: isCompleteCountryStatSheet(sheet) ? describeFigures(player, sheet) : "",
+        parties: partiesOf(world, player).map((party) => `- ${party.name}: ${party.percent}% of the voters${party.seats === null ? "" : `, ${party.seats} seats`}${party.rules ? ", leads the government" : party.governs ? ", governs with it" : ""}`).join("\n"),
+        nextElection: known?.election?.date || onRecord,
+        known: Boolean(known?.election || known?.noElections),
+        orders: normalizeArray(plan.orders).map((order) => normalizeString(order.text) || normalizeString(order.title)),
+        events: before.slice(-40).filter((event) => event?.playerRelated === true || plan.isPlayerEvent?.(event)).slice(-10),
+      }), signal,
+    });
+    const read = readLocalHome(answer, home, {
+      world, player, to: period.to, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))), addDays: addGameDays,
+      addYears: (date, years) => addGameDays(date, Math.round(years * 365.25)), isDate: (date) => diffGameDays(period.to, date) > 0, onRecord: /\d{4}-\d{2}-\d{2}/.exec(onRecord)?.[0] ?? "", language: game?.language,
+    });
+    state.home = read;
+    logDebugEvent("turn", `At home: ${read.turn.acts.map(({ id, act }) => `${id} ${act}`).join(", ") || "nobody acted"}${read.turn.vote ? `; an election, ${read.turn.vote.kept ? "kept" : "lost"}` : ""}.`, read.turn);
+    return read.events;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "How the forces at home took the period could not be asked; they stand as they were.", error, { problem: true });
+    return [];
+  }
+};
+
 // The orders' own events, what follows at home and the news from elsewhere, in
 // the shares of the period that are theirs (localSkipPrompt.js shareOutEvents),
 // asked while the skip itself is being written: it is told to leave them out.
@@ -3247,6 +3285,9 @@ const startLocalEvents = async ({ plan, bundle, world, period, state, signal, se
       unseen: countriesUnseen(countries, before.slice(-40), { player: game?.country, round: Number(game?.round) || 0 }),
     }) : [];
     settled(chapters.map(({ story }) => story.title).filter(Boolean));
+    const home = state.home || !normalizeString(game?.country) ? null : planHome(world, { player: normalizeString(game?.country), round: Number(game?.round) || 0, from: period.from, to: period.to, days: period.days });
+    // (Those who act at home are some of what happens at home.)
+    if (home) plan.shares.home = Math.max(plan.shares.home ? 1 : 0, plan.shares.home - home.acts.length - (home.vote ? 1 : 0));
     const acts = courts ? courts.finished.length + courts.found.length + courts.guests.filter((guest) => ["open", "stance"].includes(guest.move)).length : 0;
     const news = Math.max(plan.shares.news ? 1 : 0, plan.shares.news - acts);
     const written = await Promise.all([
@@ -3254,6 +3295,7 @@ const startLocalEvents = async ({ plan, bundle, world, period, state, signal, se
       courts ? localCourtEvents({ ...common, plan, courts, countries, state }) : [],
       news ? withFreshEvents([], { ...common, wanted: news }) : [],
       localChapterEvents({ ...common, chapters, state }),
+      localHomeEvents({ ...common, home, plan, state }),
     ]);
     return written.flat();
   } catch {
@@ -10622,6 +10664,8 @@ const applySimulationResult = async ({
   // Those who went to war this turn are enemies, and their treaties with each other are over (runtime/warFallout.js).
   // What other governments made of the turn, and what they keep from it (runtime/courts.js).
   if (result.courts) worldWithImpacts = withCourtsTurn(worldWithImpacts, result.courts, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
+  // And how the forces at home stand after it (runtime/homePolitics.js).
+  if (result.home) worldWithImpacts = withHomeTurn(worldWithImpacts, result.home, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, days: turnDays(baseGame, nextGame), addDays: addGameDays });
   // Land held against its people costs whoever holds it (runtime/occupation.js).
   worldWithImpacts = withOccupationCosts(worldWithImpacts, { days: turnDays(baseGame, nextGame) });
   worldWithImpacts = withWarFallout(worldWithImpacts, { before: baseWorld, date: nextGame.gameDate, round: nextGame.round, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
@@ -12331,10 +12375,15 @@ const tellLocalDecision = async ({ context, state, signal } = {}) => {
   const { bundle, targetDate } = context;
   const { game, world } = bundle;
   const landing = (Number(game?.round) || 1) + 1;
-  if (!payloads.length || context.amend || normalizeString(state?.generation?.source) === "fallback" || !decisionDue(world, landing)) return;
+  if (!payloads.length || context.amend || normalizeString(state?.generation?.source) === "fallback") return;
+  // A party that threatens to leave the government is answered now, whenever the last decision was.
+  const all = payloads.flatMap((payload) => normalizeArray(payload?.events));
+  const threat = state.home?.ultimatum && all.some((event) => event?.title === state.home.ultimatum.title) ? state.home.ultimatum : null;
+  if (!threat && !decisionDue(world, landing)) return;
+  const pressed = threat ? { ...threat, wants: state.home.turn.said[threat.force]?.wants } : null;
   const player = normalizeString(game?.country);
   const focus = await readPlayerFocusContext(bundle);
-  const events = decisionEvents(payloads.flatMap((payload) => normalizeArray(payload?.events)), focus.isPlayerEvent);
+  const events = threat ? all.filter((event) => event?.title === threat.title) : decisionEvents(all, focus.isPlayerEvent);
   const sheet = isCompleteCountryStatSheet(world?.countryStats?.[player]) ? world.countryStats[player] : null;
   if (!events.length || !sheet) return;
   const governed = governmentSupport(getPoliticalProfile(world, player), 1).length > 0;
@@ -12343,11 +12392,11 @@ const tellLocalDecision = async ({ context, state, signal } = {}) => {
     const answer = await askLocalModel(LOCAL_DECISION_TASK, {
       ...buildLocalDecisionRequest(events, {
         ...about, figures: describeFigures(player, sheet), language: context.variables?.language || game?.language,
-        settled: normalizeArray(world?.decisions).map((entry) => entry?.title),
+        settled: normalizeArray(world?.decisions).map((entry) => entry?.title), pressed,
         countries: [...new Set(normalizeArray(world?.relations).flatMap((relation) => (relation?.a === player ? [relation.b] : relation?.b === player ? [relation.a] : [])))].slice(0, 12),
       }), signal,
     });
-    state.decision = readLocalDecision(answer, events, { ...about, round: landing, date: normalizeString(payloads.at(-1)?.stopDate) || targetDate });
+    state.decision = readLocalDecision(answer, events, { ...about, pressed, round: landing, date: normalizeString(payloads.at(-1)?.stopDate) || targetDate });
     logDebugEvent("turn", state.decision ? "A decision for the player was asked of a local model." : "The decision a local model wrote could not be put to the player.", state.decision ?? answer);
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -19228,6 +19277,7 @@ const finishTimelineJump = async ({ context, signal, state }) => {
     postsLanded: state.postsLanded ?? [],
     decision: state.decision ?? null,
     courts: state.courts ?? null,
+    home: state.home?.turn ?? null,
     // A canned turn is never held: the fallback page already says the model is
     // not answering. Nor once the player chose to keep the turn as it is.
     holdOnPlayerFailures: Boolean(context.stopOnPlayerFailures) && !state.playerFailuresAccepted

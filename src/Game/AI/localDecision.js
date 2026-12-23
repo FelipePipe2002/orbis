@@ -15,6 +15,8 @@ const fold = (value) => text(value, 1e6).toLowerCase();
 
 export const LOCAL_DECISION_TASK = "localDecision";
 const OPTIONS = 3;
+// How far an answer meets a force that pressed for it (runtime/homePolitics.js MEETS).
+const GIVES = Object.freeze({ "what it asks": "all", "a part of it": "part", nothing: "nothing" });
 const NOBODY = "no country";
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
 
@@ -27,7 +29,7 @@ const wordsFor = (sheet, governed) => new Map(DECISION_FIGURES.flatMap((what) =>
 }));
 
 // `events`: those of the player's country, of this period.
-export const buildLocalDecisionRequest = (events, { player = "", sheet = null, governed = false, countries = [], figures = "", settled = [], language = "" } = {}) => {
+export const buildLocalDecisionRequest = (events, { player = "", sheet = null, governed = false, countries = [], figures = "", settled = [], pressed = null, language = "" } = {}) => {
   const country = text(player, 80) || "the player's country";
   const words = [...wordsFor(sheet, governed).keys()];
   const effect = (description) => ({ type: "string", enum: words, description });
@@ -42,6 +44,7 @@ export const buildLocalDecisionRequest = (events, { player = "", sheet = null, g
         ...Object.fromEntries(Array.from({ length: OPTIONS }, (_, index) => [`option${index + 1}`, record({
           label: { type: "string", minLength: 4, maxLength: 50, description: "What the government does, two to six words, beginning with a verb." },
           what: { type: "string", minLength: 30, maxLength: 220, description: "How exactly: a sum, a law, a date, a promise." },
+          ...(pressed ? { gives: { type: "string", enum: Object.keys(GIVES), description: `What ${text(pressed.name, 80)} gets by it.` } } : {}),
           improves: effect("What gets better by it."),
           worsens: effect("What gets worse by it. Never the same as what improves."),
           size: { type: "string", enum: ["small", "large"], description: "large for a bold or costly choice." },
@@ -54,6 +57,7 @@ export const buildLocalDecisionRequest = (events, { player = "", sheet = null, g
       `You put hard choices to the government of ${country}, which a player leads in an alternate-history strategy game.`,
       "A good choice has no right answer: each option helps something and hurts something else, and somebody loses by it. The three are really different: one gives in, one finds a middle way at a price, one refuses. Improving inflation, unemployment or public debt means it falls.",
       "Keep to what the events say happened: nobody has answered, refused or threatened anything they do not tell of. People only by their office. Each option can be done at once by a government.",
+      pressed ? `It is ${text(pressed.name, 80)} that presses, and leaves the government if it is not met. It wants: ${text(pressed.wants, 220)} The three answers differ in how much of that it gets.` : "",
       figures ? `[${country} now]\n${text(figures, 900)}` : "",
       settled.length ? `Settled lately, so not to be asked again: ${settled.slice(-4).map((title) => text(title, 120)).join("; ")}.` : "",
       language && fold(language) !== "english" ? `Write in ${text(language, 40)}.` : "",
@@ -64,14 +68,14 @@ export const buildLocalDecisionRequest = (events, { player = "", sheet = null, g
 
 // The decision as the world keeps it, with the title of the event it comes from
 // (its id is given when the turn is written), or null.
-export const readLocalDecision = (answer, events, { player = "", sheet = null, governed = false, round = 0, date = "" } = {}) => {
+export const readLocalDecision = (answer, events, { player = "", sheet = null, governed = false, round = 0, date = "", pressed = null } = {}) => {
   const words = wordsFor(sheet, governed);
   const event = events[Number(answer?.event) - 1];
   const large = (option) => option?.size === "large";
   const decision = normalizeDecision({
-    id: `decision-${round}`, round, date, title: answer?.title, text: answer?.situation,
+    id: `decision-${round}`, round, date, title: answer?.title, text: answer?.situation, ...(pressed ? { force: pressed.force, forceName: pressed.name } : {}),
     options: Array.from({ length: OPTIONS }, (_, index) => answer?.[`option${index + 1}`]).map((option) => ({
-      label: option?.label, text: option?.what,
+      label: option?.label, text: option?.what, ...(pressed ? { meets: GIVES[option?.gives] } : {}),
       gain: { what: words.get(option?.improves), large: large(option) }, cost: { what: words.get(option?.worsens), large: large(option) },
       ...(option?.abroad && option.abroad !== NOBODY && fold(option.abroad) !== fold(player) ? { abroad: { country: option.abroad, better: option.abroad_feels === "pleased" } } : {}),
     })),
