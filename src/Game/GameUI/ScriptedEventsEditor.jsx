@@ -140,7 +140,7 @@ const eventRuleSummary = (event) => {
   const rules = rulesFromTrigger(event?.trigger);
   const conditions = array(rules.conditions);
   const percent = Math.max(0, Math.min(100, Number(rules.percent) || 0));
-  const wording = textModeOf(event) === "exact" ? " · EXACT WORDING" : "";
+  const wording = `${textModeOf(event) === "exact" ? " · EXACT WORDING" : ""}${clean(event?.needs) ? " · THE WORLD CAN MOVE IT" : ""}`;
   if (!conditions.length) return `NO CONDITIONS · ${percent}%${wording}`;
   if (rules.operator === "any") return `ANY · ${conditions.length} CONDITION${conditions.length === 1 ? "" : "S"} · ${percent}%${wording}`;
   if (rules.operator === "at_least") {
@@ -366,6 +366,7 @@ const ScriptedEventsEditor = ({
     if (filterMode === "unconditional" && conditions.length) return false;
     if (filterMode === "conditional" && !conditions.length) return false;
     if (filterMode === "chance" && Number(rules.percent) >= 100) return false;
+    if (filterMode === "movable" && !clean(event?.needs)) return false;
     if (!normalizedQuery) return true;
     return `${event?.date || ""} ${event?.text || ""} ${eventRuleSummary(event)}`.toLocaleLowerCase().includes(normalizedQuery);
   });
@@ -425,6 +426,25 @@ const ScriptedEventsEditor = ({
             onChange={(e) => patchEvent(index, { text: e.target.value })}
           />
         </div>
+
+        {/* With this filled in the world can move the event (runtime/futureEvents.js). */}
+        <section data-scripted-event-needs="true" style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", marginTop: "0.65rem", minWidth: 0, padding: "0.65rem" }}>
+          <label htmlFor={`scripted-needs-${index}`} style={{ color: "rgba(255,255,255,0.78)", display: "block", fontSize: "0.78rem", fontWeight: 800 }}>What it needs, in your own words</label>
+          <textarea
+            id={`scripted-needs-${index}`}
+            rows={2}
+            maxLength={600}
+            placeholder="The old king is alive, and his daughter has not married."
+            style={{ ...styles.inputStyle, boxSizing: "border-box", fontFamily: "inherit", lineHeight: 1.45, marginTop: "0.4rem", minWidth: 0, resize: "vertical", width: "100%" }}
+            value={event?.needs || ""}
+            onChange={(e) => patchEvent(index, { needs: e.target.value })}
+          />
+          <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.4rem" }}>
+            {clean(event?.needs)
+              ? "After each turn the AI looks whether this still holds. The event can come sooner, later or otherwise, or not at all, by what happens in the game. The player is never told of the plan."
+              : "Left empty, it happens on its day whatever comes. Fill it in for an event the player can hasten, delay, change or prevent."}
+          </div>
+        </section>
 
         <section style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", marginTop: "0.65rem", minWidth: 0, padding: "0.65rem" }}>
           <div style={{ color: "rgba(255,255,255,0.66)", fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>Event wording</div>
@@ -716,6 +736,7 @@ const ScriptedEventsEditor = ({
             <option style={optionStyle} value="unconditional">No conditions</option>
             <option style={optionStyle} value="conditional">Has conditions</option>
             <option style={optionStyle} value="chance">Chance below 100%</option>
+            <option style={optionStyle} value="movable">The world can move it</option>
           </select>
           <select aria-label="Sort scripted events" style={selectStyle(styles, { flex: "0 1 11rem", width: "auto" })} value={sortDirection} onChange={(event) => setSortDirection(event.target.value)}>
             <option style={optionStyle} value="asc">Date ↑</option>

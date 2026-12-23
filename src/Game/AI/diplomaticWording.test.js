@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { buildWordingRequest, readWording } from "./diplomaticWording.js";
+import { answersLeft, buildReplyRequest, buildWordingRequest, readReply, readWording } from "./diplomaticWording.js";
 
 test("the note is asked back in the leader's voice, with whom it goes to and what was said", () => {
   const draft = "Hi, we are interested in the proposal";
@@ -26,4 +26,17 @@ test("the chat only offers it: nothing but the player's own button sends", () =>
   const own = chat.slice(chat.indexOf("const proposeWording = "), chat.indexOf("const handlePlayerSubmit = "));
   assert.ok(own.length > 200);
   assert.doesNotMatch(own, /submitPlayerText|handlePlayerSubmit|pushMessages/);
+});
+
+test("with nothing typed a reply is suggested, and another one does something else", () => {
+  const request = (extra = {}) => buildReplyRequest({ speaker: "Argentina", leader: "Javier Milei", listeners: ["Brazil"], said: [{ speaker: "Brazil", text: "Pause your nuclear research." }], government: ["Governed by La Libertad Avanza"], pursuing: ["Build nuclear plants"], ...extra });
+  const { systemPrompt, userMessage, tool } = request();
+  assert.match(systemPrompt, /adviser of Javier Milei of Argentina[^]*Governed by La Libertad Avanza[^]*- Build nuclear plants/);
+  assert.match(userMessage, /Brazil: Pause your nuclear research\.[^]*What does Argentina say now\?/);
+  assert.equal(tool.schema.properties.answer.enum.length, 6);
+  assert.deepEqual(request({ tried: ["refuses firmly"] }).tool.schema.properties.answer.enum.filter((answer) => /declin|refus/.test(answer)), [], "after a no, no other no");
+  assert.equal(answersLeft(["agrees", "makes an offer of its own", "refuses firmly"]).length, 3);
+  assert.equal(answersLeft(answersLeft()).length, 6);
+  assert.match(request({ said: [] }).userMessage, /How does Argentina open the conversation with Brazil\?/);
+  assert.deepEqual([readReply({ answer: "agrees", reply: "\"We accept your proposal gladly.\"" }), readReply({ reply: "No." }), readReply(null)], [{ text: "We accept your proposal gladly.", answer: "agrees" }, null, null]);
 });

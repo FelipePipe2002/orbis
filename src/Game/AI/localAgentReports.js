@@ -13,13 +13,16 @@ const words = (minLength, maxLength, description) => ({ type: "string", minLengt
 
 export const LOCAL_AGENT_REPORTS_TASK = "localAgentReports";
 
-// `brief`: the rules and the agents' own, as a hosted skip is given them.
+// `brief`: the rules and the agents' own, as a hosted skip is given them. A job's
+// `others`: whom its country has to do with, but the player's: a talk with the
+// player's own country, which a small model wrote all the same, is no secret and is
+// not kept, and the agent was left with nothing overheard.
 export const buildLocalAgentReportsRequest = (jobs, { brief = "", events = [], from = "", to = "", language = "" } = {}) => ({
   tool: {
     name: "submit_agent_reports", description: "What each agent overheard.",
     schema: record(Object.fromEntries(jobs.map((job) => [job.key, record({
       exchanges: { type: "array", minItems: 1, maxItems: 2, items: record({
-        counterpart: words(2, 60, "The other polity in it."), date: words(8, 12, "YYYY-MM-DD, in the period."), subject: words(5, 90, "In a few words."),
+        counterpart: list(job.others).length ? { type: "string", enum: job.others.map((name) => text(name, 60)), description: "The other polity in it." } : words(2, 60, "The other polity in it."), date: words(8, 12, "YYYY-MM-DD, in the period."), subject: words(5, 90, "In a few words."),
         messages: { type: "array", minItems: 2, maxItems: 4, items: record({ speaker: words(2, 60, "The polity speaking."), text: words(20, 280, "What was said in private.") }) },
       }) },
       politicalAssessment: record({
@@ -40,5 +43,5 @@ export const buildLocalAgentReportsRequest = (jobs, { brief = "", events = [], f
 // As the skip's own answer has them: [{ agent, exchanges, politicalAssessment }].
 export const readLocalAgentReports = (answer, jobs) => jobs.flatMap((job) => {
   const said = answer?.[job.key];
-  return list(said?.exchanges).length ? [{ agent: job.key, ...said }] : [];
+  return list(said?.exchanges).length || text(said?.politicalAssessment?.summary) ? [{ agent: job.key, ...said }] : [];
 });

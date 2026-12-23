@@ -54,6 +54,24 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2026-12-the-future-is-open",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "The future is open",
+        items: [
+          "What a scenario has planned for later now depends on the world. After each turn the AI looks whether it can still come: it may come sooner, later or otherwise, or not at all, by what you do. You are not told of the plan; you see what happens.",
+          "Modern Day 2026 has nineteen such events, from Brazil's election to the G20 in Miami and the vote for a new president of France.",
+          "Making a scenario? Say in your own words what a scripted event needs, and the world can move it. Without that it happens on its day, as before.",
+          "Nothing to say in a diplomatic chat? Press the star with the box empty: the AI suggests a reply that suits your country and its government. Each further try takes another line.",
+          "A political assessment under Reports opens where it lies instead of leading you to the country.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-your-words-and-the-world",
     kind: "minor",
     date: "2026-12-23",

@@ -667,8 +667,10 @@ export const normalizeIntercepts = (raw) => {
     const exchanges = (Array.isArray(entry?.exchanges) ? entry.exchanges : [])
       .map((exchange, i) => normalizeExchange(exchange, i, name))
       .filter(Boolean);
-    if (!name || exchanges.length === 0) continue;
     const politicalAssessment = normalizeStoredPoliticalAssessment(entry?.politicalAssessment);
+    // An agent who overheard nothing may still report on the country: such a report was filed, and lost each time it
+    // was read ("i see one from bolivia but when i click it it takes me to the countries tab", a player, 2026-12-23).
+    if (!name || (exchanges.length === 0 && !politicalAssessment)) continue;
     out[name] = {
       reportId: String(entry?.reportId ?? "").trim(),
       spyId: String(entry?.spyId ?? "").trim(),

@@ -514,11 +514,13 @@ import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
+import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
+import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
 import { REVIEW_MONTHS, developmentsSince, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
-import { WORDING_TASK, buildWordingRequest, readWording } from "./diplomaticWording.js";
+import { REPLY_TASK, WORDING_TASK, buildReplyRequest, buildWordingRequest, readReply, readWording } from "./diplomaticWording.js";
 import { ALMANAC_BATCH, ALMANAC_TASK, buildAlmanacRequest, readAlmanac } from "./almanacRequest.js";
 import { almanacEntry, almanacFigure, missingFrom, startingBackend, startingSheet, startingValues, withAlmanac } from "../../runtime/almanac.js";
 import { NEWSPAPER_TASK, buildNewspaperRequest, readNewspaper } from "./newspaperRequest.js";
@@ -11181,6 +11183,8 @@ const applySimulationResult = async ({
   requestConflictSheets(nextWorld, nextGame);
   // And whoever took over a country governs it.
   followNewLeaders(nextGame.round);
+  // And what the scenario has planned for later stands as this turn left it.
+  followFutureEvents(nextGame.round);
   // And the figures of the world follow what happened in it, twice a year or when something great did.
   reviewDueFigures();
   // And the country's newspaper comes out, if it is time for one.
@@ -12362,6 +12366,20 @@ const tellLocalRostra = async ({ context, state, signal } = {}) => {
   }
 };
 
+// Whom a country has to do with, the closest and the most hostile first: those it has relations or treaties with, its
+// neighbours of the same continent, and the great economies. Never itself, nor a country a person plays.
+const whomItDealsWith = (world, country, players = []) => {
+  const out = new Set();
+  const add = (name) => { const known = normalizeString(name); if (known && known !== country && !players.includes(known)) out.add(known); };
+  normalizeArray(world?.relations).filter((relation) => [relation?.a, relation?.b].includes(country))
+    .sort((one, other) => Math.abs(other.score) - Math.abs(one.score)).slice(0, 10).forEach((relation) => { add(relation.a); add(relation.b); });
+  const lines = Object.entries(world?.almanac ?? {});
+  const continent = almanacEntry(world?.almanac, country)?.continent;
+  if (continent) lines.filter(([, entry]) => entry.continent === continent).sort(([, one], [, other]) => (other.gdp || 0) - (one.gdp || 0)).slice(0, 9).forEach(([name]) => add(name));
+  lines.sort(([, one], [, other]) => (other.gdp || 0) - (one.gdp || 0)).slice(0, 5).forEach(([name]) => add(name));
+  return out.size >= 4 ? [...out].slice(0, 22) : [];
+};
+
 // What the player's agents overheard, where their reports are due (localAgentReports.js),
 // handed on as if the skip had filed them (foldedTurnReview).
 const tellLocalAgentReports = async ({ context, state, signal } = {}) => {
@@ -12371,7 +12389,7 @@ const tellLocalAgentReports = async ({ context, state, signal } = {}) => {
   const { bundle, originDate, targetDate } = context;
   try {
     const answer = await askLocalModel(LOCAL_AGENT_REPORTS_TASK, {
-      ...buildLocalAgentReportsRequest(jobs, {
+      ...buildLocalAgentReportsRequest(jobs.map((job) => ({ ...job, others: whomItDealsWith(bundle?.world, job.name, humanCountriesOf(bundle?.game)) })), {
         brief: [buildFoldedAgentReportsBlock(jobs, normalizeString(bundle?.game?.country)), ...secretsFor(jobs, runningPlans(bundle?.world))].join("\n\n"), events: payloads.flatMap((payload) => normalizeArray(payload?.events)),
         from: normalizeString(originDate) || normalizeString(bundle?.game?.gameDate), to: normalizeString(payloads.at(-1)?.stopDate) || targetDate, language: context.variables?.language || bundle?.game?.language,
       }), signal,
@@ -15298,6 +15316,53 @@ const followNewLeaders = (round) => {
   });
 };
 
+// What the events of a turn did to those the scenario has planned (runtime/futureEvents.js): which were touched,
+// how each stands now, and once more whether that touches others. After the turn, as the leaders are, and behind them.
+const FUTURE_ROUNDS = 2;
+const followFutureEvents = (round) => {
+  const campaign = activeCampaignId();
+  const planned = normalizeArray(getActiveWorldDirection()?.scriptedEvents);
+  if (!planned.some((event) => normalizeString(event?.needs))) return;
+  leadersFollowed = leadersFollowed.then(async () => {
+    await waitForSimulationIdle();
+    if (activeCampaignId() !== campaign || !isFallbackListConfigured() || !(isAnsweredLocally() || backgroundAiAllowance().allowed)) return;
+    const bundle = await readGameStateBundle({ force: true });
+    let world = normalizeWorldState(bundle.world);
+    const turn = normalizeArray(world.simulationHistory).find((entry) => Number(entry?.round) === Number(round));
+    const ids = new Set(normalizeArray(turn?.eventIds));
+    const date = normalizeString(turn?.date || bundle.game?.gameDate);
+    const resolved = normalizeScriptedEventState(bundle.game?.scriptedEventState);
+    const about = { date, rules: normalizeString(world.simulationRules) };
+    let news = normalizeEvents(bundle.events).filter((event) => ids.has(event.id));
+    const judged = [];
+    for (let pass = 0; pass < FUTURE_ROUNDS && news.length; pass += 1) {
+      const upcoming = upcomingEvents(planned, world, { date, resolved }).filter(({ event }) => !judged.some((one) => one.id === event.id));
+      if (!upcoming.length) break;
+      const touched = readTouched(await askLocalModel(FUTURE_TASK, buildTouchedRequest(news, upcoming, about)), news, upcoming);
+      news = [];
+      for (const one of touched) {
+        if (activeCampaignId() !== campaign) return;
+        const now = readStanding(await askLocalModel(FUTURE_TASK, buildStandingRequest(one, about)), one, date);
+        if (!now) continue;
+        judged.push(now);
+        world = withJudgedEvents(world, [now], planned, { date });
+        news.push(asNews(now, one, date));
+      }
+    }
+    if (!judged.length || activeCampaignId() !== campaign) return;
+    await beginStatsWrite(campaign);
+    try {
+      await mutateWorldState((latest) => withJudgedEvents(latest, judged, planned, { date }), { emitEvents: false });
+    } finally {
+      endSimulation();
+    }
+    // (By their ids: what is to come is not for the player to read.)
+    logDebugEvent("turn", `The plan of what is to come: ${judged.map((one) => `${one.id} ${one.standing}`).join(", ")}.`, undefined, { verbose: true });
+  }).catch((error) => {
+    if (error?.name !== "AbortError") logDebugEvent("turn", `The plan of what is to come could not be looked over: ${error?.message || error}`, error, { problem: true });
+  });
+};
+
 // The figures of every country, moved by what happened since they last were
 // (runtime/worldFigures.js): one request to pick what was felt, and one for each of
 // those, three at most. Asked by the player, or due.
@@ -16531,6 +16596,41 @@ export const wordDiplomaticMessage = async ({ draft, listeners = [], messages = 
   const worded = readWording(answer, draft);
   if (!worded) throw new Error("The AI had no other wording for it.");
   return worded;
+};
+
+// And what the player's country could answer, where they have typed nothing: by its
+// government, what it is pursuing and what was said. As above, only offered.
+export const suggestDiplomaticReply = async ({ listeners = [], messages = [], tried = [], signal } = {}) => {
+  const [bundle, actions] = await Promise.all([readSeenGameStateBundle({ force: false }), readJson(JSON_URLS.actions, { defaultValue: [] }).catch(() => [])]);
+  const { world, game } = bundle;
+  const speaker = normalizeString(game?.country);
+  const actor = getPoliticalProfile(world, speaker);
+  const governing = [...normalizeArray(actor?.government?.rulingPartyIds), ...normalizeArray(actor?.government?.coalitionPartyIds)];
+  const parties = normalizeArray(actor?.parties).filter((party) => governing.includes(party.id));
+  const sheet = world?.countryStats?.[speaker];
+  const standing = listeners.map((country) => {
+    const relation = normalizeArray(world?.relations).find((one) => [one?.a, one?.b].includes(country) && [one?.a, one?.b].includes(speaker));
+    const shared = normalizeArray(world?.agreements).filter((one) => normalizeArray(one?.parties).includes(country) && normalizeArray(one?.parties).includes(speaker) && one?.status !== "ended").map((one) => one.title);
+    return Number.isFinite(relation?.score) || shared.length ? `With ${country}: ${Number.isFinite(relation?.score) ? `relations at ${relation.score} on a scale from -100 to 100` : ""}${shared.length ? `; agreements: ${shared.slice(0, 3).join(", ")}` : ""}.` : "";
+  }).filter(Boolean).slice(0, 4).join(" ");
+  const answer = await askLocalModel(REPLY_TASK, {
+    ...buildReplyRequest({
+      speaker, leader: governs(world, speaker)?.name ?? "", listeners, tried, standing,
+      readers: listeners.map((country) => ({ country, leader: governs(world, country)?.name })).filter(({ leader }) => leader),
+      said: normalizeArray(messages).filter((message) => normalizeString(message?.text) && ["user", "leader"].includes(message?.role)).slice(-8),
+      government: [
+        [normalizeString(actor?.government?.form || sheet?.government), normalizeString(actor?.government?.ideology)].filter(Boolean).join(", "),
+        parties.length ? `Governed by ${parties.map((party) => `${party.name} (${[party.ideology, party.subideology].map(normalizeString).filter(Boolean).join(", ")})`).join(" with ")}` : "",
+        normalizeArray(actor?.goals).length ? `Its aims: ${normalizeArray(actor.goals).slice(0, 4).map((goal) => normalizeString(typeof goal === "object" ? goal?.text || goal?.title : goal)).filter(Boolean).join("; ")}` : "",
+      ].filter(Boolean),
+      pursuing: normalizeActions(actions?.actions ?? actions).filter((action) => ["planned", "resolved"].includes(action.status)).slice(-6).map((action) => action.title || action.text),
+      figures: sheet ? buildCompactEconomicContext(sheet, { name: speaker }) : "",
+      date: normalizeString(game?.gameDate), rules: normalizeString(world?.simulationRules), language: normalizeString(world?.language || game?.language),
+    }), signal,
+  });
+  const reply = readReply(answer);
+  if (!reply) throw new Error("The AI had no reply to suggest.");
+  return reply;
 };
 
 // ---- One turn of a chat, for every AI participant, in ONE request -----------
@@ -18209,7 +18309,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         game: bundle.game, originDate: state.segmentOrigin, segmentIndex,
       });
       const authoredScriptedBeats = scriptedBeatsInSpan(
-        Array.isArray(direction?.scriptedEvents) ? direction.scriptedEvents : [],
+        // (As they stand now, where the world has moved them: runtime/futureEvents.js.)
+        asTheyStand(direction?.scriptedEvents, bundle.world),
         {
           originDate: state.segmentOrigin,
           targetDate: segmentTarget,

@@ -54,6 +54,7 @@ export const generateScenarioPrehistory = async (...args) => (await gameplay()).
 
 // --- Diplomacy: the player's message, worded for them ------------------------
 export const wordDiplomaticMessage = async (...args) => (await gameplay()).wordDiplomaticMessage(...args);
+export const suggestDiplomaticReply = async (...args) => (await gameplay()).suggestDiplomaticReply(...args);
 
 export const reviewWorldFigures = async (...args) => (await gameplay()).reviewWorldFigures(...args);
 export const setWorldFiguresEvery = async (...args) => (await gameplay()).setWorldFiguresEvery(...args);

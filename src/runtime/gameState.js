@@ -42,6 +42,7 @@ import { normalizeCourts } from "./courts.js";
 import { normalizeAlmanac } from "./almanac.js";
 import { normalizeWorldFigures } from "./worldFigures.js";
 import { normalizeLeaders } from "./leaders.js";
+import { normalizeFutureEvents } from "./futureEvents.js";
 import { normalizeHome } from "./homePolitics.js";
 import { normalizeNewspaper } from "./newspaper.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
@@ -118,6 +119,8 @@ export const WORLD_DEFAULTS = {
   worldFigures: { every: 6, last: "", moves: [] },
   // Since when, how and after whom somebody governs a country that changed hands (leaders.js).
   leaders: {},
+  // What has become of the events the scenario planned for later (futureEvents.js). Never shown to the player.
+  futureEvents: {},
   // The player's country's newspaper and its last editions (newspaper.js).
   newspaper: null,
   consolidatedHistory: [],
@@ -4561,6 +4564,7 @@ export const normalizeWorldState = (world) => {
     almanac: normalizeAlmanac(nextWorld.almanac),
     worldFigures: normalizeWorldFigures(nextWorld.worldFigures),
     leaders: normalizeLeaders(nextWorld.leaders),
+    futureEvents: normalizeFutureEvents(nextWorld.futureEvents),
     newspaper: normalizeNewspaper(nextWorld.newspaper),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))

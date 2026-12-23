@@ -13,6 +13,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+// The scenario's scripted events with what the data says of them: some left out, some
+// put right, what each needs (src/runtime/futureEvents.js), and more.
+export const plannedEvents = (events, data) => {
+  const own = events.filter((entry) => !data.scriptedAdded.some((added) => added.id === entry.id) && !data.scriptedLeftOut.some((pattern) => pattern.test(entry.text)))
+    .map((entry) => data.scriptedCorrections.reduce((said, [was, is]) => ({ ...said, title: said.title.replace(was, is), text: said.text.replace(was, is) }), entry))
+    .map((entry) => { const needs = data.scriptedNeeds.find(([pattern]) => pattern.test(entry.text))?.[1]; return needs ? { ...entry, needs } : entry; });
+  return [...own, ...data.scriptedAdded].sort((a, b) => a.date.localeCompare(b.date));
+};
+
+const asProgram = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (asProgram) await main();
+async function main() {
 const [folder, dataFile, out] = process.argv.slice(2);
 if (!folder || !dataFile || !out) { console.error("Usage: node scripts/presets/enrich-scenario.mjs <unpacked-bundle-folder> <world.data.mjs> <out.json>"); process.exit(2); }
 
@@ -48,10 +60,7 @@ for (const [was, is] of data.corrections) {
   world.startingTimelineText = world.startingTimelineText.replace(was, () => is);
 }
 const direction = bundle.scenario.features?.worldDirection;
-if (direction?.scriptedEvents) {
-  direction.scriptedEvents = direction.scriptedEvents.filter((entry) => !data.scriptedLeftOut.some((pattern) => pattern.test(entry.text)))
-    .map((entry) => data.scriptedCorrections.reduce((said, [was, is]) => ({ ...said, title: said.title.replace(was, is), text: said.text.replace(was, is) }), entry));
-}
+if (direction?.scriptedEvents) direction.scriptedEvents = plannedEvents(direction.scriptedEvents, data);
 const credit = "Map, borders and briefing by DarknightK197 (CC BY 4.0), changed: alliances, treaties, relations, wars and crises added, some facts corrected.";
 if (!bundle.scenario.description.includes(credit)) bundle.scenario.description = `${bundle.scenario.description}\n\n${credit}`;
 bundle.scenario.name = "Modern Day 2026";
@@ -66,3 +75,4 @@ for (const asset of Object.values(bundle.assets)) {
 }
 fs.writeFileSync(out, JSON.stringify(bundle));
 console.log(`${out}: ${data.institutions.length} institutions, ${data.agreements.length} treaties, ${data.relations.length} relations, ${data.wars.length} wars, ${data.crises.length} crises, ${data.events.length} events; ${direction?.scriptedEvents?.length ?? 0} scripted events kept.`);
+}

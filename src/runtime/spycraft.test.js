@@ -354,3 +354,8 @@ test("spy events name a polity grammatically and do not all read alike", () => {
   assert.ok(new Set(all.filter((title) => /Giants/.test(title)).map((title) => title.replace(/the Giants/, "X"))).size >= 2, "more than one wording");
   assert.ok(new Set(all.filter((title) => /Pentos/.test(title)).map((title) => title.replace(/Pentos|House Stark/g, "X"))).size >= 2, "more than one wording");
 });
+
+test("a report with an assessment and nothing overheard is kept, and an empty one is not", () => {
+  const kept = normalizeIntercepts({ Bolivia: { reportId: "r", exchanges: [], politicalAssessment: { cipher: "x" } }, Chile: { reportId: "r", exchanges: [] } });
+  assert.deepEqual([Object.keys(kept), kept.Bolivia.exchanges, kept.Bolivia.politicalAssessment], [["Bolivia"], [], { cipher: "x" }]);
+});

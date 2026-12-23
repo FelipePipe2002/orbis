@@ -8,7 +8,7 @@ import { useBackToClose } from "../../runtime/backToClose.js";
 import { dedupeByName, landHolderNames, pickableCountries } from "../../runtime/countryList.js";
 import ReactDOM from "react-dom";
 import { sendDiplomaticMessage, startDiplomaticChat, loadDiplomaticHistory } from "../AI/main.jsx";
-import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, processPendingEventOutreach, runChatActionBatch, wordDiplomaticMessage } from "../AI/gameplayLazy.js";
+import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, processPendingEventOutreach, runChatActionBatch, suggestDiplomaticReply, wordDiplomaticMessage } from "../AI/gameplayLazy.js";
 import { CallToArmsCard, PeaceOfferCard, PeaceTermsForm, sendPeaceAnswer } from "./warAndPeace.jsx";
 import { describeTerms, warBetween } from "../../runtime/peaceTerms.js";
 import { peaceOffersForThread, placePeaceOffers } from "./peacePlacement.js";
@@ -1184,7 +1184,9 @@ const selectPeaceOffers = (world) => (Array.isArray(world?.peaceOffers) ? world.
 const selectCallsToArms = (world) => (Array.isArray(world?.callsToArms) ? world.callsToArms : NO_PEACE_ROWS);
 const selectWars = (world) => (Array.isArray(world?.wars) ? world.wars : NO_PEACE_ROWS);
 
-const NO_WORDING = Object.freeze({ busy: false, text: "", error: "" });
+// `reply`: it is something to say, suggested where nothing was typed, and no other wording for what was.
+// `tried`: what the replies suggested so far did, so that the next does something else.
+const NO_WORDING = Object.freeze({ busy: false, text: "", error: "", reply: false, tried: [] });
 
 const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete, onBack, onMessagesUpdate, onThreadUpdate, unread = false, onToggleRead, draft = "", onDraftApplied, onInstitutionNavigate, onLifecycleResult, onInstitutionBusinessOpened, embeddedInstitution = false, puppetMarkers = {}, availableCountries = [] }) => {    // Two-step delete, matching the list row. Disarms on blur so a half-pressed
     // delete never sits waiting to catch a later click.
@@ -2055,20 +2057,25 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             return "";
         };
 
-        // The typed message, worded as a government would word it: shown above the
-        // box, and in it only if the player takes it. Never sent from here.
+        // The typed message, worded as a government would word it, or, with the box
+        // empty, something to say: shown above the box, and in it only if the player
+        // takes it. Never sent from here.
         const proposeWording = async () => {
             const typed = playerInput.trim();
-            if (!typed || wording.busy) return;
+            if (wording.busy) return;
+            const reply = !typed;
+            const tried = reply && wording.reply ? wording.tried : [];
             const controller = new AbortController();
             wordingAbortRef.current = controller;
-            setWording({ busy: true, text: "", error: "" });
+            setWording({ busy: true, text: "", error: "", reply, tried });
             try {
                 const listeners = isInstitutionCouncil && displayThreadTitle ? [displayThreadTitle] : counterparts.map((country) => country.name);
-                const worded = await wordDiplomaticMessage({ draft: typed, listeners, messages: messagesRef.current, demand: canDemand && makeDemand, signal: controller.signal });
-                if (wordingAbortRef.current === controller) setWording({ busy: false, text: worded, error: "" });
+                const worded = reply
+                    ? await suggestDiplomaticReply({ listeners, messages: messagesRef.current, tried, signal: controller.signal })
+                    : { text: await wordDiplomaticMessage({ draft: typed, listeners, messages: messagesRef.current, demand: canDemand && makeDemand, signal: controller.signal }) };
+                if (wordingAbortRef.current === controller) setWording({ busy: false, text: worded.text, error: "", reply, tried: [...tried, worded.answer].filter(Boolean) });
             } catch (error) {
-                if (wordingAbortRef.current === controller) setWording({ busy: false, text: "", error: error?.name === "AbortError" ? "" : error?.message || String(error) });
+                if (wordingAbortRef.current === controller) setWording({ busy: false, text: "", error: error?.name === "AbortError" ? "" : error?.message || String(error), reply, tried });
             } finally {
                 if (wordingAbortRef.current === controller) wordingAbortRef.current = null;
             }
@@ -2529,16 +2536,16 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     </div>
                 )}
                 {canProposePeace && peaceFormOpen && <PeaceTermsForm viewer={playerCountry} enemy={peaceCounterpart?.name} busy={isLoading} onSend={proposePeaceHere} onCancel={() => setPeaceFormOpen(false)} />}
-                {wording.error && <div role="alert" style={{ color: "#fca5a5", fontSize: ".72rem", lineHeight: 1.45, marginBottom: ".45rem" }}>{`Your message was left as you wrote it. ${wording.error}`}</div>}
+                {wording.error && <div role="alert" style={{ color: "#fca5a5", fontSize: ".72rem", lineHeight: 1.45, marginBottom: ".45rem" }}>{wording.reply ? `No reply could be suggested. ${wording.error}` : `Your message was left as you wrote it. ${wording.error}`}</div>}
                 {(wording.busy || wording.text) && (
                     <div data-worded-message="" role="status" style={{ background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, marginBottom: ".5rem", padding: ".6rem .7rem" }}>
-                        <div style={{ color: "rgba(255,255,255,.6)", fontSize: ".68rem", fontWeight: 700 }}>{wording.busy ? "Finding the words…" : "Suggested wording"}</div>
+                        <div style={{ color: "rgba(255,255,255,.6)", fontSize: ".68rem", fontWeight: 700 }}>{wording.reply ? (wording.busy ? "Thinking of a reply…" : "A possible reply") : wording.busy ? "Finding the words…" : "Suggested wording"}</div>
                         {wording.text && <div data-no-translate style={{ color: "rgba(255,255,255,.93)", fontSize: ".85rem", lineHeight: 1.5, marginTop: ".3rem", maxHeight: isTouch ? "30vh" : "14rem", overflowY: "auto", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{wording.text}</div>}
                         {wording.text && (
                             <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", marginTop: ".55rem" }}>
                                 <button type="button" className="oh-tap" onClick={takeWording} style={{ background: "#3b82f6", border: "1px solid #3b82f6", borderRadius: 9, color: "white", cursor: "pointer", fontSize: ".74rem", fontWeight: 760, minHeight: "2rem", padding: "0 .75rem" }}>Use this</button>
                                 <button type="button" className="oh-tap" onClick={proposeWording} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, color: "rgba(255,255,255,.88)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Try again</button>
-                                <button type="button" className="oh-tap" onClick={dropWording} style={{ background: "transparent", border: "1px solid transparent", borderRadius: 9, color: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Keep mine</button>
+                                <button type="button" className="oh-tap" onClick={dropWording} style={{ background: "transparent", border: "1px solid transparent", borderRadius: 9, color: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>{wording.reply ? "No, thanks" : "Keep mine"}</button>
                             </div>
                         )}
                     </div>
@@ -2566,7 +2573,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     placeholder={canDemand && makeDemand ? `Your demand of ${countries[0]?.name}…` : isInstitutionCouncil ? "Address the council…" : isLifecycleConversation ? "Address the accession table…" : "Send a diplomatic message…"}
                     rows={1} value={playerInput}
                     enterKeyHint="enter"
-                    onChange={e => { setPlayerInput(e.target.value); if (wording.error) setWording(NO_WORDING); }}
+                    onChange={e => { setPlayerInput(e.target.value); if (wording.error || wording.reply) dropWording(); }}
                     onKeyDown={e => { if (isComposerSendKey(e, { touch: isTouch })) { e.preventDefault(); handlePlayerSubmit(); } }}
                     onInput={fitComposer}
                     // On a touch screen the keyboard takes up to half the screen,
@@ -2582,9 +2589,9 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     type="button"
                     className="oh-tap"
                     onClick={wording.busy ? dropWording : proposeWording}
-                    title={wording.busy ? "Stop" : "Put it in diplomatic words"}
-                    aria-label={wording.busy ? "Stop" : "Put it in diplomatic words"}
-                    style={{ alignItems: "center", background: "none", border: "none", borderRadius: 8, color: wording.busy || playerInput.trim() ? "var(--oh-ui-accent, #e4e4e7)" : "rgba(255,255,255,.4)", cursor: wording.busy || playerInput.trim() ? "pointer" : "default", display: "flex", height: "1.8rem", justifyContent: "center", padding: 0, position: "absolute", right: isTouch ? ".125rem" : ".4rem", top: isTouch ? ".05rem" : ".45rem", width: "1.8rem" }}
+                    title={wording.busy ? "Stop" : playerInput.trim() ? "Put it in diplomatic words" : "Suggest a reply"}
+                    aria-label={wording.busy ? "Stop" : playerInput.trim() ? "Put it in diplomatic words" : "Suggest a reply"}
+                    style={{ alignItems: "center", background: "none", border: "none", borderRadius: 8, color: "var(--oh-ui-accent, #e4e4e7)", cursor: "pointer", display: "flex", height: "1.8rem", justifyContent: "center", padding: 0, position: "absolute", right: isTouch ? ".125rem" : ".4rem", top: isTouch ? ".05rem" : ".45rem", width: "1.8rem" }}
                     >{wording.busy ? <StopIcon /> : <SparkleIcon />}</button>
                     </div>
                     {/* An inline min-width beats the class's, so the icon-only
@@ -3636,7 +3643,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             <div style={{ fontSize: ".75rem", fontWeight: 750 }}>Recent intelligence</div>
                             <div style={{ marginTop: ".45rem", display: "flex", flexDirection: "column", gap: ".38rem" }}>
                                 {recentItems.length ? recentItems.slice(0, 4).map((item, index) => (
-                                    <button key={`${item.kind}-${item.title}-${index}`} className="oh-tap-row" onClick={() => { if (item.kind === "intercept") setOpen({ target: item.target, exchange: item.exchange }); else if (item.kind === "assessment") { setSelectedCountry(item.target); setSection("countries"); } else if (item.kind === "operation") setSection("operations"); else { setExpandedReport(item.report?.id || ""); setSection("reports"); } }} style={{ padding: ".42rem .5rem", borderRadius: 7, border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)", color: "white", cursor: "pointer", textAlign: "left", fontFamily: "sans-serif" }}>
+                                    <button key={`${item.kind}-${item.title}-${index}`} className="oh-tap-row" onClick={() => { if (item.kind === "intercept") setOpen({ target: item.target, exchange: item.exchange }); else if (item.kind === "assessment") { setExpandedReport(`assessment-${item.target}`); setSection("reports"); } else if (item.kind === "operation") setSection("operations"); else { setExpandedReport(item.report?.id || ""); setSection("reports"); } }} style={{ padding: ".42rem .5rem", borderRadius: 7, border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)", color: "white", cursor: "pointer", textAlign: "left", fontFamily: "sans-serif" }}>
                                         <div style={{ display: "flex", gap: ".45rem", alignItems: "baseline" }}><strong style={{ fontSize: ".65rem", flex: 1 }}>{item.title}</strong>{item.meta && <span style={{ fontSize: ".55rem", color: "rgba(255,255,255,.3)" }}>{item.meta}</span>}</div>
                                         <div style={{ marginTop: ".15rem", fontSize: ".59rem", color: "rgba(255,255,255,.4)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.text}</div>
                                     </button>
@@ -3768,12 +3775,25 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
             {section === "reports" && (
                 <div data-intelligence-section="reports" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: ".75rem .85rem", display: "flex", flexDirection: "column", gap: ".7rem" }}>
                     <div style={subhead}>Political assessments</div>
-                    {assessedEntries.length ? assessedEntries.map(([target, entry]) => (
-                        <button key={`assessment-${target}`} className="oh-tap-row" onClick={() => { setSelectedCountry(target); setSection("countries"); }} style={{ ...panel, padding: ".6rem .7rem", color: "white", textAlign: "left", cursor: "pointer", fontFamily: "sans-serif" }}>
-                            <div style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}><strong style={{ flex: 1, fontSize: ".7rem" }}>{target}</strong><span style={{ fontSize: ".57rem", color: "rgba(255,255,255,.3)" }}>{entry.politicalAssessment?.gatheredAt || entry.gatheredAt || ""}</span></div>
-                            <div style={{ marginTop: ".2rem", fontSize: ".62rem", color: "rgba(255,255,255,.47)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{entry.politicalAssessment?.summary || "Political assessment on file"}</div>
-                        </button>
-                    )) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No private political assessments are currently on file.</div>}
+                    {/* (Opened where it lies, as a document is: it used to lead to the country instead of what was reported.) */}
+                    {assessedEntries.length ? assessedEntries.map(([target, entry]) => {
+                        const key = `assessment-${target}`;
+                        const openAssessment = expandedReport === key;
+                        return (
+                            <div key={key} style={{ ...panel, color: "white", fontFamily: "sans-serif" }}>
+                                <button type="button" className="oh-tap-row" aria-expanded={openAssessment} onClick={() => setExpandedReport(openAssessment ? "" : key)} style={{ background: "none", border: 0, color: "inherit", cursor: "pointer", display: "block", fontFamily: "inherit", padding: ".6rem .7rem", textAlign: "left", width: "100%" }}>
+                                    <span style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}><strong style={{ flex: 1, fontSize: ".78rem" }}>{target}</strong><span style={{ fontSize: ".66rem", color: "rgba(255,255,255,.55)" }}>{entry.politicalAssessment?.gatheredAt || entry.gatheredAt || ""}</span></span>
+                                    {!openAssessment && <span style={{ display: "block", marginTop: ".2rem", fontSize: ".7rem", color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{entry.politicalAssessment?.summary || "Political assessment on file"}</span>}
+                                </button>
+                                {openAssessment && (
+                                    <div data-open-assessment="" style={{ borderTop: "1px solid rgba(255,255,255,.08)", padding: ".6rem .7rem .7rem" }}>
+                                        <IntelligenceAssessmentPanel assessment={buildPlayerPoliticalKnowledgeView(world, target, { viewerPolity: playerCountry, intercepts: openedAssessments })?.intelligence || entry.politicalAssessment} />
+                                        <button type="button" className="oh-tap-row" onClick={() => { setSelectedCountry(target); setSection("countries"); }} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, color: "rgba(255,255,255,.88)", cursor: "pointer", fontFamily: "inherit", fontSize: ".72rem", fontWeight: 700, marginTop: ".6rem", padding: ".4rem .7rem" }}>{`All we know of ${target}`}</button>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    }) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No private political assessments are currently on file.</div>}
 
                     <div style={{ ...subhead, marginTop: ".2rem" }}>Intercepted traffic</div>
                     {Object.values(intercepts).some((entry) => (entry?.exchanges || []).some((exchange) => !isDocumentExchange(exchange))) ? Object.entries(intercepts).flatMap(([target, entry]) => (entry.exchanges || []).filter((exchange) => !isDocumentExchange(exchange)).map((exchange) => (

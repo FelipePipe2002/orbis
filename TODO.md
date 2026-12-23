@@ -4,8 +4,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **Events of the future.** A scenario's scripted events have a fixed day and hard rules (`src/Game/AI/scriptedEventResolution.js`). Give each what it needs to be true in plain words ("Quirrell still teaches and the Stone is in the school"); from time to time, and when something that touches it happens, the AI marks it on course, sooner, later, changed or called off, and says why. By its day it happens as it now stands. The player sees only what happens, never the plan. For a world of books (Harry Potter) as for elections and summits of the real one.
-- **Playing a person.** A kind of entity beside countries: a person in the world, with a name, a background, a place, people they know, and the statistics the scenario chooses (money, salary, health). Turns of hours or days, events about their life while the world goes on around them, chats with people as with countries. "Hogwarts: Live Another Life" does it today by calling a wizard a country, with 268,000 characters of rules, which no local model can hold. Begin small: Carlos Gomez in the world of 2026, with money, a job and a few people he knows. It needs the events of the future first; leaders that change (`leaders.js`) are there.
+- **Playing a person.** A kind of entity beside countries: a person in the world, with a name, a background, a place, people they know, and the statistics the scenario chooses (money, salary, health). Turns of hours or days, events about their life while the world goes on around them, chats with people as with countries. "Hogwarts: Live Another Life" does it today by calling a wizard a country, with 268,000 characters of rules, which no local model can hold. Begin small: Carlos Gomez in the world of 2026, with money, a job and a few people he knows. Leaders that change (`leaders.js`) and events of the future (`futureEvents.js`) are there for it.
 - **Not in code:** promises in a campaign, breaking a trade deal, using a secret. The player writes an order or a chat, and the AI judges what comes of it.
 - **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.
@@ -49,6 +48,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- Events of the future: what a scenario planned comes sooner, later, otherwise or not at all, by the needs its author wrote (`futureEvents.js`). The Hogwarts scenario still keeps its canon in its rules; its events could be given needs instead.
 - Leaders abroad change with an election, a coup or a resignation, with aims and a view of the player of their own (`leaders.js`, `leadersRequest.js`).
 - The world's figures follow its events, one request for all countries (`worldFigures.js`); diplomatic wording for the player's own messages (`diplomaticWording.js`).
 - What each country begins with, set in the Scenario Editor by hand, from a spreadsheet or by the AI (`scenarioStartingStats.js`); real figures for 2026.

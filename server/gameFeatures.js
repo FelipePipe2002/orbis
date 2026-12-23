@@ -428,6 +428,9 @@ export const normalizeScriptedEvents = (value) => {
       textMode: normalizeScriptedTextMode(entry.textMode ?? entry.wordingMode ?? entry.presentationMode),
       trigger: normalizeScriptedTrigger(entry.trigger),
       ...(outcomes.length ? { outcomes } : {}),
+      // What it needs, in plain words: with it, the AI may move the event as the
+      // world goes (src/runtime/futureEvents.js).
+      ...(String(entry.needs ?? "").trim() ? { needs: String(entry.needs).replace(/\s+/g, " ").trim().slice(0, 600) } : {}),
       ...scriptedImpactFields(entry),
     });
   }
