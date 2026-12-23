@@ -72,7 +72,9 @@ test("a scenario's own sheet is asked for WITH its backend, in the same request"
   assert.match(statsBackendInstruction({ population: 5200000, gdp: 3e9 }), /Its backend as it stands \(campaign canon; move it only by what has happened since\): \{"population":5200000,"gdp":3000000000\}$/);
 
   const turn = read("../Game/AI/gameplay.js");
-  assert.ok(turn.includes("      statsBackendInstruction(statsBackendOf(previous)),"));
+  // (The backend it has, else the one its scenario gives it to begin with: almanac.js.)
+  assert.ok(turn.includes("const backendNow = statsBackendOf(previous) ?? startingBackend(worldAtStart, statCode, currentDate);"));
+  assert.ok(turn.includes("      statsBackendInstruction(backendNow),"));
   assert.ok(turn.includes("const sheet = mergeCountryStatPatch(previous, { customStats, ...statsBackendPatch(payload?.[STATS_BACKEND_FIELD]) }, {"));
   // (The periodic refresh of a scenario's own sheets moved it too, until that refresh went, 2026-11-07.)
   assert.equal(turn.includes("refreshTrackedCustomStatsIfDue"), false);

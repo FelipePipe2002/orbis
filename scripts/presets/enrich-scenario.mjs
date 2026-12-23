@@ -24,7 +24,7 @@ if (game.startDate !== data.startDate) { console.error(`The data is of ${data.st
 const countries = new Set(Object.keys(world.polityOverrides ?? {}));
 const unknown = new Set([
   ...data.institutions.flatMap((institution) => institution.members.map((member) => member.polity)), ...data.agreements.flatMap((agreement) => agreement.parties),
-  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(data.politics ?? {}), ...Object.keys(data.almanac ?? {}),
+  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(data.politics ?? {}), ...Object.keys(data.almanac ?? {}).filter((name) => !(data.lands ?? []).includes(name)),
 ].filter((name) => !countries.has(name)));
 if (unknown.size) { console.error(`Not in the scenario: ${[...unknown].join(", ")}`); process.exit(1); }
 

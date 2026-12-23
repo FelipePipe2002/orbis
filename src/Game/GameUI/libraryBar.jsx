@@ -57,6 +57,7 @@ import PrehistoryPanel from "./PrehistoryPanel.jsx";
 import ScenarioFrontsPanel from "./ScenarioFrontsPanel.jsx";
 import ScenarioWarSettings from "./ScenarioWarSettings.jsx";
 import ScenarioMilitaryPanel from "./ScenarioMilitaryPanel.jsx";
+import ScenarioStartingStatsPanel from "./ScenarioStartingStatsPanel.jsx";
 import { compactWarSettings } from "./scenarioWarSettings.js";
 import { militaryDefaultsFor } from "../../Editor/militaryForm.js";
 import ScenarioMusicPanel, { ScenarioMusicCredits } from "./ScenarioMusicPanel.jsx";
@@ -1921,7 +1922,7 @@ const EDITOR_SECTION_BLURBS = Object.freeze({
   world: "Where play begins: the player's country, the date, the troops and the story so far.",
   history: "The events that led to the start date.",
   politics: "Governments, parties and institutions.",
-  stats: "The national stats every country is measured by.",
+  stats: "The national stats every country is measured by, and what each country begins with.",
   features: "Which gameplay features are on, and under Wars how its wars are fought, every country's military and the fronts it begins with.",
   prompts: "The instructions the AI follows.",
   bundles: "Download it as one file to share or keep.",
@@ -2450,6 +2451,7 @@ const EditorDrawer = ({
       )}
 
       {editorSection === "stats" && kind === "scenario" && (
+        <>
         <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
           <div style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.92rem", fontWeight: 800, marginBottom: "0.2rem" }}>National Stats</div>
           <div style={{ color: "rgba(255,255,255,0.46)", fontSize: "0.7rem", lineHeight: 1.45, marginBottom: "0.8rem" }}>
@@ -2457,6 +2459,13 @@ const EditorDrawer = ({
           </div>
           <StatsSheetEditor value={statsValue} onChange={onStatsChange} />
         </div>
+        <ScenarioStartingStatsPanel
+          details={details}
+          onDetailsChange={onDetailsChange}
+          definition={statsValue}
+          gameDate={formState.gameDate}
+        />
+        </>
       )}
 
       {/* The Features tab. Under Wars, on a scenario, what was its War tab: how its wars are fought

@@ -1329,6 +1329,7 @@ export const buildTargetStatsTerritorialBasisKernel = async ({
         geography: member.geography,
         // Which slice of the geography a stored split was made for (gameplay.js).
         heldRegions: member.heldRegions,
+        totalRegions: member.totalRegions,
         weight: member.weight,
       })),
     })),

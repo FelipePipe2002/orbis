@@ -10,7 +10,7 @@
 // participant, and Armenia in the CSTO (froze its own part in 2024) is suspended.
 
 export const startDate = "2026-07-15";
-export { almanac } from "./modern-day-2026.almanac.mjs";
+export { almanac, lands } from "./modern-day-2026.almanac.mjs";
 
 const seats = (names, more = {}) => names.split(",").map((name) => ({ polity: name.trim(), status: "member", role: "member", ...more }));
 const since = (date, names) => seats(names, { sinceDate: date });

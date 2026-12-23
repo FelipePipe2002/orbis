@@ -515,7 +515,7 @@ import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourt
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
 import { ALMANAC_BATCH, ALMANAC_TASK, buildAlmanacRequest, readAlmanac } from "./almanacRequest.js";
-import { almanacFigure, missingFrom, withAlmanac } from "../../runtime/almanac.js";
+import { almanacEntry, almanacFigure, missingFrom, startingBackend, startingSheet, startingValues, withAlmanac } from "../../runtime/almanac.js";
 import { NEWSPAPER_TASK, buildNewspaperRequest, readNewspaper } from "./newspaperRequest.js";
 import { editionDue, editionFrom, figuresFor, newsSince, withEdition } from "../../runtime/newspaper.js";
 import { LOCAL_HOME_TASK, buildLocalHomeRequest, readLocalHome } from "./localHome.js";
@@ -15227,37 +15227,47 @@ const printDueNewspaper = () => {
 // while it is looked at. Background work, one run at a time, each country asked
 // of once a sitting. `onProgress(left)`: how many are still to come.
 const almanacTried = new Set();
+const writeAlmanac = async (campaign, added, date) => {
+  await beginStatsWrite(campaign);
+  try {
+    await mutateWorldState((latest) => ({ ...latest, almanac: withAlmanac(latest.almanac, added, date) }), { emitEvents: true });
+  } finally {
+    endSimulation();
+  }
+};
+// What the scenario knows of its countries, copied into a game made before it did
+// if one of `countries` is missing there. It needs no AI, so it is not kept behind
+// one (nor behind the day's cap on background requests).
 let almanacBrought = Promise.resolve();
-let almanacAuthored = { scenarioId: "", figures: null };
+let almanacAuthored = { key: "", figures: null };
+const bringAlmanac = (countries) => {
+  const campaign = activeCampaignId();
+  almanacBrought = almanacBrought.then(async () => {
+    const bundle = await readGameStateBundle({ force: true });
+    if (activeCampaignId() !== campaign || !missingFrom(bundle.world?.almanac, countries).length) return false;
+    const library = getLibraryState();
+    const scenarioId = normalizeString(library.activeGame?.scenarioId);
+    if (!scenarioId) return false;
+    const key = `${scenarioId}|${library.token ?? ""}`;
+    if (almanacAuthored.key !== key) almanacAuthored = { key, figures: (await loadScenarioDetails(scenarioId))?.data?.world?.almanac ?? null };
+    const figures = almanacAuthored.figures ?? {};
+    if (activeCampaignId() !== campaign || !missingFrom(bundle.world?.almanac, countries).some((name) => almanacEntry(figures, name))) return false;
+    await writeAlmanac(campaign, figures, normalizeString(bundle.game?.startDate));
+    return true;
+  }).catch((error) => {
+    logDebugEvent("ai", `The scenario's figures could not be read: ${error?.message || error}`);
+    return false;
+  });
+  return almanacBrought;
+};
 export const ensureAlmanac = (countries, { reason = "", onProgress = () => {} } = {}) => {
   const names = [...new Set(normalizeArray(countries).map(normalizeString).filter(Boolean))];
   if (!names.length) return Promise.resolve(null);
   const campaign = activeCampaignId();
-  const write = async (added, date) => {
-    await beginStatsWrite(campaign);
-    try {
-      await mutateWorldState((latest) => ({ ...latest, almanac: withAlmanac(latest.almanac, added, date) }), { emitEvents: true });
-    } finally {
-      endSimulation();
-    }
-  };
   const read = async () => {
     const bundle = await readGameStateBundle({ force: true });
     const world = normalizeWorldState(bundle.world);
-    return { world, date: normalizeString(bundle.game?.gameDate || bundle.game?.startDate), started: normalizeString(bundle.game?.startDate), missing: missingFrom(world.almanac, names).filter((name) => !almanacTried.has(`${campaign}|${name.toLowerCase()}`)) };
-  };
-  // What the scenario knows is only copied: it needs no AI, so it is not kept
-  // behind one (nor behind the day's cap on background requests).
-  const bring = async () => {
-    const { missing, started } = await read();
-    if (!missing.length) return;
-    const scenarioId = normalizeString(getLibraryState().activeGame?.scenarioId);
-    if (scenarioId && almanacAuthored.scenarioId !== scenarioId) {
-      almanacAuthored = { scenarioId, figures: (await loadScenarioDetails(scenarioId))?.data?.world?.almanac ?? null };
-    }
-    const authored = scenarioId ? almanacAuthored.figures : null;
-    const brought = Object.fromEntries(missing.filter((name) => authored?.[name]).map((name) => [name, authored[name]]));
-    if (Object.keys(brought).length && activeCampaignId() === campaign) await write(brought, started);
+    return { world, date: normalizeString(bundle.game?.gameDate || bundle.game?.startDate), missing: missingFrom(world.almanac, names).filter((name) => !almanacTried.has(`${campaign}|${name.toLowerCase()}`)) };
   };
   const ask = () => firstReading("almanac", "every country", reason, async () => {
     let { missing, ...state } = await read();
@@ -15272,14 +15282,13 @@ export const ensureAlmanac = (countries, { reason = "", onProgress = () => {} } 
       const answer = await askLocalModel(ALMANAC_TASK, buildAlmanacRequest(batch, { date: state.date, era: eraOf(state.date, warSettingsOf(state.world).era), rules: normalizeString(state.world.simulationRules), known }));
       if (activeCampaignId() !== campaign) break;
       const added = readAlmanac(answer, batch);
-      if (Object.keys(added).length) await write(added, state.date);
+      if (Object.keys(added).length) await writeAlmanac(campaign, added, state.date);
       ({ missing, ...state } = await read());
     }
     onProgress(0);
     return true;
   });
-  almanacBrought = almanacBrought.then(bring).catch((error) => logDebugEvent("ai", `The scenario's figures could not be read: ${error?.message || error}`));
-  return almanacBrought.then(ask);
+  return bringAlmanac(names).then(ask);
 };
 
 // `rateIntelligence`: a polity whose service is not rated either gets its rating
@@ -15458,7 +15467,19 @@ const generateScenarioCustomStatSheet = async ({
   const currentDate = normalizeString(bundle?.game?.gameDate || bundle?.game?.startDate);
   const currentRound = Math.max(0, Math.trunc(Number(bundle?.game?.round) || 0));
   const previous = normalizeCountryStatSheet(worldAtStart?.countryStats?.[statCode]);
-  const previousValues = normalizeCustomStatValues(previous?.customStats, definition, { partial: true });
+  // What the scenario says it begins with (runtime/almanac.js), where it has nothing of its own yet.
+  const started = normalizeCustomStatValues(startingValues(worldAtStart, statCode, statSheetKeys(definition), currentDate), definition, { partial: true });
+  const recorded = normalizeCustomStatValues(previous?.customStats, definition, { partial: true });
+  const previousValues = { ...started, ...recorded };
+  const backendNow = statsBackendOf(previous) ?? startingBackend(worldAtStart, statCode, currentDate);
+  const settled = !Object.keys(recorded).length && Object.keys(started).length > 0
+    && !happenedSince(bundle, worldAtStart, statCode, normalizeString(almanacEntry(worldAtStart.almanac, statCode)?.date) || normalizeString(bundle?.game?.startDate)).anything;
+  if (settled && backendNow && statSheetKeys(definition).every((key) => Object.hasOwn(started, key))) {
+    return persistStartingSheet({
+      campaign, code: statCode, sheet: mergeCountryStatPatch(previous, { customStats: started, ...statsBackendPatch(backendNow) }), date: currentDate, round: currentRound, signal,
+      continuity: { assessedDate: currentDate, assessedRound: currentRound },
+    });
+  }
   const dossier = await buildTargetDossier(bundle, target, worldAtStart, { statSheet: false });
   const variables = await buildTemplateVariables(bundle, {
     lookups: true,
@@ -15484,7 +15505,7 @@ ${dossier || "(nothing recorded)"}`,
 ${JSON.stringify(previousValues)}`
         : "No previous custom Stats baseline exists; establish scenario-appropriate initial values from the supplied canon.",
       // The layer under the scenario's own sheet (runtime/statsBackend.js).
-      statsBackendInstruction(statsBackendOf(previous)),
+      statsBackendInstruction(backendNow),
       rateIntelligence ? intelligenceRatingInstruction(target, currentDate) : "",
     ].filter(Boolean).join("\n\n"),
     variables: rateIntelligence ? { ...variables, statsRateIntelligence: true } : variables,
@@ -15492,7 +15513,7 @@ ${JSON.stringify(previousValues)}`
   if (rateIntelligence) onIntelligenceRating?.(payload?.[INTELLIGENCE_RATING_FIELD] ?? null);
 
   throwIfAborted(signal);
-  const customStats = normalizeCustomStatValues(payload?.customStats, definition);
+  const customStats = { ...normalizeCustomStatValues(payload?.customStats, definition), ...(settled ? started : {}) };
   const expectedKeys = statSheetKeys(definition);
   const missing = expectedKeys.filter((key) => !Object.prototype.hasOwnProperty.call(customStats, key));
   if (missing.length) {
@@ -15562,6 +15583,50 @@ ${JSON.stringify(previousValues)}`
   }
 };
 
+// Whether anything the game recorded since a country's starting figures were
+// noted (runtime/almanac.js) is about it. Its land changing hands is told apart:
+// then the figures are of another country than the one there is now.
+//   relevant   the ids of the events that bear on its economy, where the caller has
+//              read them (buildTargetEconomicEvidence); else any that names it counts
+const happenedSince = (bundle, world, country, since, relevant = null) => {
+  const aliases = statsPolityAliases(world, country);
+  const key = normalizeString(country).toLowerCase();
+  const isIt = (token) => normalizeString(canonicalStatsPolity(token, world)).toLowerCase() === key;
+  const told = { anything: false, land: false, before: [] };
+  for (const event of normalizeArray(bundle?.events)) {
+    if (normalizeString(event?.date) < since) { told.before.push(normalizeString(event?.id)); continue; }
+    const impacts = event?.impacts ?? {};
+    if (normalizeArray(impacts.regionTransfers).some((transfer) => isIt(transfer?.fromCode) || isIt(transfer?.toCode))) told.land = true;
+    if (told.land || normalizeArray(impacts.polityChanges).some((change) => isIt(change?.code || change?.name)) 
+      || (relevant ? relevant.includes(normalizeString(event?.id)) : statsTextMentionsTarget(`${normalizeString(event?.title)} ${normalizeString(event?.description)}`, aliases))) told.anything = true;
+  }
+  return told;
+};
+
+// A sheet written by the Stats worker, or here where it cannot.
+const persistStartingSheet = async ({ campaign, code, sheet, continuity, date, round, signal }) => {
+  await beginStatsWrite(campaign, signal);
+  try {
+    const persisted = await persistCountryStatsBackground({ code, sheet, continuity, date, round, signal }).catch((error) => {
+      if (signal?.aborted || error?.name === "AbortError") throw error;
+      return null;
+    });
+    let kept = persisted?.sheet ?? null;
+    if (kept) await primeCountryStatsWorkerCommit({ country: code, sheet: kept, historySeries: persisted.historySeries });
+    else {
+      await mutateWorldState((world) => {
+        kept = applyCountryStatPatchToWorld(world, code, sheet, { replaceComponents: true, continuity });
+        world.countryStatsHistory = appendCountryStatHistorySample(world.countryStatsHistory, code, kept, { date, round });
+        return world;
+      }, { emitEvents: false });
+    }
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("oh:country-stats-updated", { detail: { country: code, sheet: kept, source: "starting-figures" } }));
+    return kept;
+  } finally {
+    endSimulation();
+  }
+};
+
 // Structured national stat sheet for the Stats tab, grounded in the same
 // campaign context as the intelligence briefing.
 // `rateIntelligence` asks for the polity's intelligence rating in the same
@@ -15582,7 +15647,9 @@ export const generateCountryStatSheet = async ({ code, name, forceReassess = fal
   // rather than forcing every underlying state resource back through storage on each
   // inspection/refresh. Writers update the runtime cache at the canonical mutation
   // boundary, so this remains current while avoiding a large synchronous reload.
-  const bundle = await readCountryStatsBundle({ force: false });
+  let bundle = await readCountryStatsBundle({ force: false });
+  // (Where the scenario says how its countries begin and this game was made before it did.)
+  if (missingFrom(bundle.world?.almanac, [name || code]).length && await bringAlmanac([name || code])) bundle = await readCountryStatsBundle({ force: false });
   throwIfAborted(signal);
   // readCountryStatsBundle already supplies the stable normalized read-only world.
   // Re-normalizing it here was another full-campaign allocation on every country.
@@ -15758,6 +15825,32 @@ export const generateCountryStatSheet = async ({ code, name, forceReassess = fal
     territory: territorialFingerprint,
     economicEvents: rawEconomicEvidence.relevantIds,
   }))}`;
+
+  // A country whose starting figures are all known (runtime/almanac.js) has its
+  // sheet made from them, without the AI. What has happened to it since is the
+  // AI's to reckon, from that sheet; and where its land has changed hands the
+  // figures are only told to it (startingContext).
+  const starting = !previousComplete || forceReassess ? startingSheet(worldAtStart, statCode, { parts: territorialMacroPlan.flatMap((bucket) => normalizeArray(bucket?.members)), date: currentDate }) : null;
+  const noted = starting ? normalizeString(almanacEntry(worldAtStart.almanac, statCode)?.date) || campaignStartDate : "";
+  const since = starting ? happenedSince(bundle, worldAtStart, statCode, noted, rawEconomicEvidence.relevantIds) : null;
+  if (starting && !since.land && hasAuthoritativeTerritorialFingerprint && isCompleteCountryStatSheet(starting)) {
+    const sheet = await persistStartingSheet({
+      campaign, code: statCode, sheet: starting, date: currentDate, round: currentRound, signal,
+      continuity: {
+        assessedDate: currentDate, assessedRound: currentRound, territorialFingerprint, populationCalibrationVersion: COUNTRY_STATS_POPULATION_CALIBRATION_VERSION,
+        stateFingerprint: since.anything ? `starting-${noted}` : stateFingerprint,
+        accountedEventIds: since.anything ? rawEconomicEvidence.relevantIds.filter((id) => since.before.includes(id)) : rawEconomicEvidence.relevantIds,
+      },
+    });
+    if (!since.anything) return sheet;
+    // (With no AI to say what has changed, the country has the figures it began with.)
+    return generateCountryStatSheet({ code, name, signal, requestKind, agentKind, budget, onRequest, rateIntelligence, onIntelligenceRating }).catch((error) => {
+      if (signal?.aborted || error?.name === "AbortError") throw error;
+      logDebugEvent("ai", `${target}: what has happened since its starting figures could not be reckoned: ${error?.message || error}`);
+      return sheet;
+    });
+  }
+  const startingContext = starting ? `\nITS FIGURES AS THEY WERE ON ${noted} (settled: begin from them, and move them only by what has happened since): ${JSON.stringify({ ...starting, territorialComponents: undefined, population: almanacFigure(worldAtStart, statCode, "population", currentDate), gdp: almanacFigure(worldAtStart, statCode, "gdp", currentDate) })}` : "";
 
   // Only preserve the old zero-AI migration behavior when we have NO authoritative
   // map-derived territorial fingerprint at all (for example a landless/custom scenario).
@@ -15991,7 +16084,7 @@ export const generateCountryStatSheet = async ({ code, name, forceReassess = fal
       `TARGET DOSSIER:\n${dossier || "(nothing recorded)"}`,
       `AUTHORITATIVE TERRITORIAL BASIS:\n${territorialContext}`,
       previousContext ? `PREVIOUS PERSISTENT STATS:\n${previousContext}` : "",
-      `FRESH ECONOMIC / DEMOGRAPHIC EVIDENCE:\n${evidenceContext || "None newly unaccounted."}`,
+      `FRESH ECONOMIC / DEMOGRAPHIC EVIDENCE:\n${evidenceContext || "None newly unaccounted."}${startingContext}`,
       rateIntelligence ? intelligenceRatingInstruction(target, currentDate) : "",
     ].filter(Boolean).join("\n\n"),
     variables: {

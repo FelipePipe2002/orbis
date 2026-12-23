@@ -67,6 +67,8 @@ const NEW_UPDATES = [
           "Print an edition whenever something has happened since the last. With a model on your own computer one also comes out of itself about once a season, and when your government changes or your country goes to war.",
           "Leaf back through the last twelve editions.",
           "Rankings no longer wait for you to open every country: each has its people, economy, stability and reputation from the start, or looked up many at a time when you open the ranking. Estimates are marked with ~.",
+          "Modern Day 2026 begins with real figures: prices, jobs, debt and leaders of every country as they were in July 2026. Opening a country shows them at once.",
+          "Making a scenario? Under Stats you can now set what each country begins with: by hand, from a spreadsheet, or let the AI fill in what is missing.",
         ],
       },
     ],

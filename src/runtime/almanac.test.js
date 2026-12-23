@@ -2,10 +2,11 @@
 // Run: node --test src/runtime/almanac.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { almanac as authored } from "../../scripts/presets/modern-day-2026.almanac.mjs";
+import { almanac as authored, lands } from "../../scripts/presets/modern-day-2026.almanac.mjs";
 import { buildAlmanacRequest, readAlmanac } from "../Game/AI/almanacRequest.js";
 import { RANKING_METRICS, buildRanking } from "../Game/GameUI/countryRanking.js";
-import { almanacFigure, missingFrom, normalizeAlmanac, withAlmanac } from "./almanac.js";
+import { almanacFigure, missingFrom, normalizeAlmanac, startingComponents, startingSheet, withAlmanac } from "./almanac.js";
+import { finalizeCountryStatSheet, isCompleteCountryStatSheet } from "./countryStats.js";
 import { normalizeWorldState } from "./gameState.js";
 import { peopleFor } from "./militaryPower.js";
 
@@ -53,7 +54,30 @@ test("many are asked for at a time, and an answer in full units is read as one i
 test("the 2026 scenario has every country's, in an order of size nobody would dispute", () => {
   const world = { almanac: authored };
   const top = (key, most) => buildRanking({ world, countries: Object.keys(authored).map((name) => ({ key: name })), metric: metric(key) }).rows.slice(0, most).map((row) => row.key);
-  assert.deepEqual(top("gdp", 4), ["United States", "China", "Germany", "India"]);
+  assert.deepEqual(top("gdp", 4), ["United States", "China", "Germany", "Japan"]);
   assert.deepEqual(top("population", 4), ["India", "China", "United States", "Indonesia"]);
-  assert.equal(Object.keys(normalizeAlmanac(authored)).length, 202);
+  assert.equal(Object.keys(normalizeAlmanac(authored)).length, 204 + lands.length);
+});
+
+test("a country whose figures are all known has its whole sheet from them, and one without some has not", () => {
+  const world = { almanac: authored };
+  const whole = (name) => startingSheet(world, name, { parts: [{ geography: name, heldRegions: 5, totalRegions: 5, weight: 5 }] });
+  for (const name of Object.keys(authored)) if (!lands.includes(name)) assert.ok(isCompleteCountryStatSheet(whole(name)), name);
+  const sheet = finalizeCountryStatSheet(whole("Argentina"));
+  assert.deepEqual([sheet.leader, sheet.economy.inflation, sheet.population.total, sheet.gdpBreakdown.services, sheet.indices.foodAutonomy], ["Javier Milei", 32.5, 47950000, 67, 98]);
+  assert.ok(Math.abs(sheet.economy.gdp / authored.Argentina.gdp - 1) < 0.001);
+  assert.equal(isCompleteCountryStatSheet(startingSheet({ almanac: { Aland: entry() } }, "Aland", { parts: [{ geography: "Aland" }] })), false);
+  assert.equal(startingSheet({ ...world, politicalActors: { byPolity: { Argentina: { government: { headOfState: "Another" } } } } }, "Argentina").leader, "Another");
+  assert.equal(startingSheet(world, "Nowhere"), null);
+});
+
+test("a country's own total holds, whatever pieces the map draws it in", () => {
+  const world = { almanac: { Aland: entry({ population: 10e6 }), Bland: entry({ population: 100e6 }), Isle: { population: 1e5, gdp: 1e9 } } };
+  const people = (parts) => startingComponents(world, "Aland", parts).map((part) => [part.geography, part.group, part.population]);
+  assert.deepEqual(people([{ geography: "Bland", heldRegions: 1, totalRegions: 40, weight: 1 }]), [["Bland", "core", 10e6]], "drawn as a corner of another");
+  assert.deepEqual(people([{ geography: "Aland", heldRegions: 3, totalRegions: 3, weight: 3 }, { geography: "The Fens", heldRegions: 1, totalRegions: 1, weight: 1 }]), [["Aland", "core", 7.5e6], ["The Fens", "core", 2.5e6]]);
+  const pieces = people([{ geography: "Aland", heldRegions: 9, totalRegions: 9, weight: 9 }, { geography: "Bland", heldRegions: 1, totalRegions: 40, weight: 1 }, { geography: "Isle", heldRegions: 5, totalRegions: 5, weight: 5 }]);
+  assert.deepEqual(pieces.at(-1), ["Isle", "overseas/dependent", 1e5]);
+  assert.equal(pieces[0][2] + pieces[1][2], 10e6);
+  assert.equal(startingComponents(world, "Nowhere", [{ geography: "Aland" }]), null);
 });

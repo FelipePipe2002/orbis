@@ -49,6 +49,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- What each country begins with, set in the Scenario Editor by hand, from a spreadsheet or by the AI (`scenarioStartingStats.js`); real figures for 2026.
 - A newspaper on request and once a season (`newspaper.js`), and rankings that hold every country (`almanac.js`).
 - Consequences at home: forces with patience and demands, partners who leave, governments that fall, elections counted by the voters (`homePolitics.js`).
 - The world's long stories take a step in every skip (`localChapters.js`), and a scenario of 2026 with 28 institutions, 31 treaties, 165 relations, 2 wars and 26 crises.
