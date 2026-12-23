@@ -52,6 +52,12 @@ export const maybeOpenScenarioFronts = async (...args) => (await gameplay()).may
 // A scenario's own pre-history, written in the Workshop: not the game being played.
 export const generateScenarioPrehistory = async (...args) => (await gameplay()).generateScenarioPrehistory(...args);
 
+// --- Diplomacy: the player's message, worded for them ------------------------
+export const wordDiplomaticMessage = async (...args) => (await gameplay()).wordDiplomaticMessage(...args);
+
+export const reviewWorldFigures = async (...args) => (await gameplay()).reviewWorldFigures(...args);
+export const setWorldFiguresEvery = async (...args) => (await gameplay()).setWorldFiguresEvery(...args);
+
 // --- Rollback ---------------------------------------------------------------
 export const rollBackToSnapshot = async (...args) => (await gameplay()).rollBackToSnapshot(...args);
 // Intervene: stop the last turn after the events revealed so far (intervene.js).

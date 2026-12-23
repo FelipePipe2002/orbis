@@ -23,12 +23,13 @@ import { intelligenceOf } from "../../runtime/spycraft.js";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 import COUNTRY_NAMES from "../../runtime/generated/countryNames.js";
 import { REGION_SELECTED_EVENT } from "../Selection/Regions.jsx";
-import { assessPoliticalLandscape, ensureAlmanac, ensureCountryAssessed, ensureIntelligenceRated, ensureMilitaryFigures, generateCountryStatSheet, pendingCountryStatSheet, readOpenedIntercepts } from "../AI/gameplayLazy.js";
+import { assessPoliticalLandscape, ensureAlmanac, ensureCountryAssessed, ensureIntelligenceRated, ensureMilitaryFigures, generateCountryStatSheet, pendingCountryStatSheet, readOpenedIntercepts, reviewWorldFigures, setWorldFiguresEvery } from "../AI/gameplayLazy.js";
 import { wantsRating } from "../AI/militaryRating.js";
 import { militaryLookup } from "../../runtime/militaryStats.js";
 import PoliticalOverview from "./PoliticalOverview.jsx";
 import { filterAndSortCountryRelations } from "./countryDiplomacyView.js";
 import { buildRanking, openingMetric, rankingMetricsFor } from "./countryRanking.js";
+import { REVIEW_MONTHS, normalizeWorldFigures } from "../../runtime/worldFigures.js";
 import { MANPOWER_PERCENT, formatMilitaryPower, militaryProfile } from "../../runtime/militaryPower.js";
 import { RESOURCES_SHORT_FROM } from "../../runtime/warResources.js";
 import { attritionOf } from "../../runtime/attrition.js";
@@ -1528,7 +1529,61 @@ const formatRankingValue = (metric, value) => {
     return formatCompactNumber(value);
 };
 
-const RankingSection = ({ world, definition, index, playerCode, targetCountry, gameDate = "", onPick, flags, touch }) => {
+// When the figures of the whole world last followed its events (runtime/worldFigures.js), what moved them, and how often
+// that is done by itself.
+const EVERY_LABELS = Object.freeze({ 3: "Every 3 months", 6: "Every 6 months", 12: "Every year", 0: "Only when I ask" });
+const MOVE_LABELS = Object.freeze([["growth", "Growth"], ["inflation", "Prices"], ["unemployment", "Unemployment"], ["stability", "Stability"], ["reputation", "Reputation"]]);
+const WorldFiguresNote = ({ world, gameDate = "", startDate = "", touch }) => {
+    const { every, last, moves } = useMemo(() => normalizeWorldFigures(world?.worldFigures), [world]);
+    const [busy, setBusy] = useState(false);
+    const [said, setSaid] = useState("");
+    const [error, setError] = useState("");
+    const run = async (work) => {
+        setBusy(true); setError(""); setSaid("");
+        try { await work(); } catch (failure) { setError(failure?.message || String(failure)); } finally { setBusy(false); }
+    };
+    const update = () => run(async () => {
+        const state = await reviewWorldFigures();
+        const found = (state?.moves ?? []).filter((move) => move.date === state.last).length;
+        setSaid(found ? "Every country is up to date." : "Every country is up to date. Nothing that happened was felt beyond where it happened.");
+    });
+    const current = Boolean(gameDate) && last === gameDate;
+    const signed = (value) => `${value > 0 ? "+" : "−"}${Math.abs(value)}`;
+    return (
+        <section data-oh-world-figures="" style={{ borderTop: "1px solid rgba(255,255,255,0.1)", marginTop: "1rem", paddingTop: "0.9rem" }}>
+            <h3 style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.86rem", fontWeight: 750, margin: 0 }}>The world's figures</h3>
+            <p style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", lineHeight: 1.5, margin: "0.3rem 0 0.6rem" }}>
+                {last ? `Last updated on ${last}.` : `As they were on ${startDate || "the first day"}.`}{" "}
+                {every > 0 ? "A war, a blockade or another great event also updates the countries it reaches." : ""}
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                <select aria-label="How often every country is updated" className="oh-country-ranking-select" disabled={busy} value={String(every)} onChange={(event) => { const months = Number(event.target.value); void run(() => setWorldFiguresEvery(months)); }} style={{ flex: "1 1 10.5rem", fontSize: "0.78rem", minHeight: touch ? "2.75rem" : "2.3rem", width: "auto" }}>
+                    {REVIEW_MONTHS.map((months) => <option key={months} value={String(months)}>{EVERY_LABELS[months]}</option>)}
+                </select>
+                <button type="button" className="oh-tap" disabled={busy || current} onClick={update} style={{ ...refreshMenuButtonStyle, flex: "1 1 5.5rem", minHeight: "2.3rem", opacity: busy || current ? 0.5 : 1, textAlign: "center" }}>{busy ? "Updating…" : "Update now"}</button>
+            </div>
+            {error && <p role="alert" style={{ color: "#fca5a5", fontSize: "0.74rem", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{`The figures were left as they are. ${error}`}</p>}
+            {said && <p role="status" style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.74rem", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{said}</p>}
+            {moves.length > 0 && (
+                <ul style={{ display: "grid", gap: "0.65rem", listStyle: "none", margin: "0.85rem 0 0", padding: 0 }}>
+                    {[...moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6).map((move, index) => (
+                        <li key={`${move.date}-${index}`} style={{ fontSize: "0.76rem", lineHeight: 1.45 }}>
+                            <div data-no-translate style={{ color: "rgba(255,255,255,0.88)" }}>{move.what}</div>
+                            <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.7rem", marginTop: "0.12rem" }}>
+                                <span data-no-translate>{move.date} · {move.whom.join(", ")}</span>{` (${move.count} ${move.count === 1 ? "country" : "countries"})`}
+                            </div>
+                            <div style={{ color: "rgba(255,255,255,0.75)", display: "flex", flexWrap: "wrap", fontSize: "0.7rem", fontVariantNumeric: "tabular-nums", gap: "0.1rem 0.7rem", marginTop: "0.12rem" }}>
+                                {MOVE_LABELS.filter(([key]) => move[key]).map(([key, label]) => <span key={key}>{label} <b data-no-translate>{signed(move[key])}</b></span>)}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+};
+
+const RankingSection = ({ world, definition, index, playerCode, targetCountry, gameDate = "", startDate = "", onPick, flags, touch }) => {
     const [metricKey, setMetricKey] = useState("");
     const [showAll, setShowAll] = useState(false);
     const metrics = useMemo(
@@ -1665,6 +1720,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
                     {" "}<span data-no-translate>({ranking.rows.length}/{ranking.total})</span>
                 </p>
             )}
+            {!definition?.custom && <WorldFiguresNote world={world} gameDate={gameDate} startDate={startDate} touch={touch} />}
         </div>
     );
 };
@@ -2575,6 +2631,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             {statsView === "ranking" && (
                 <RankingSection
                     gameDate={player.date}
+                    startDate={player.startDate}
                     world={worldSnapshot}
                     definition={statSheetDefinition}
                     index={polityIndex}

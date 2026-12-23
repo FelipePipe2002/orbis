@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2026-12-your-words-and-the-world",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Say it like a head of state",
+        items: [
+          "Write a diplomatic message in your own words and press the star in the box: the AI suggests how a head of government would say it. Use it, ask for another, or keep yours. Nothing is sent until you send it.",
+          "The figures of every country now follow what happens in the world: every six months, and at once when a war or a blockade begins or another great event comes.",
+          "Under Ranking you can see what moved them, choose how often it happens, or update them yourself.",
+          "Delete a game from the menu on its card. It asks first, and you can restore it from Recently deleted.",
+        ],
+      },
+    ],
+  },
+  {
     // runtime/newspaper.js, GameUI/newspaper.jsx, runtime/almanac.js.
     id: "2026-12-the-news",
     kind: "minor",

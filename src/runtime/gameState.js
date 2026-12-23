@@ -40,6 +40,7 @@ import { normalizeDecision, normalizeDecisions } from "./decisions.js";
 import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
 import { normalizeAlmanac } from "./almanac.js";
+import { normalizeWorldFigures } from "./worldFigures.js";
 import { normalizeHome } from "./homePolitics.js";
 import { normalizeNewspaper } from "./newspaper.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
@@ -112,6 +113,8 @@ export const WORLD_DEFAULTS = {
   home: null,
   // A few figures of every country, for the rankings (almanac.js).
   almanac: {},
+  // When the figures of the whole world were last moved by its events, and by which (worldFigures.js).
+  worldFigures: { every: 6, last: "", moves: [] },
   // The player's country's newspaper and its last editions (newspaper.js).
   newspaper: null,
   consolidatedHistory: [],
@@ -4553,6 +4556,7 @@ export const normalizeWorldState = (world) => {
     courts: normalizeCourts(nextWorld.courts),
     home: normalizeHome(nextWorld.home),
     almanac: normalizeAlmanac(nextWorld.almanac),
+    worldFigures: normalizeWorldFigures(nextWorld.worldFigures),
     newspaper: normalizeNewspaper(nextWorld.newspaper),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))

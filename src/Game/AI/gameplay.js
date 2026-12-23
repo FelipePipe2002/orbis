@@ -514,6 +514,9 @@ import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
+import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
+import { REVIEW_MONTHS, developmentsSince, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
+import { WORDING_TASK, buildWordingRequest, readWording } from "./diplomaticWording.js";
 import { ALMANAC_BATCH, ALMANAC_TASK, buildAlmanacRequest, readAlmanac } from "./almanacRequest.js";
 import { almanacEntry, almanacFigure, missingFrom, startingBackend, startingSheet, startingValues, withAlmanac } from "../../runtime/almanac.js";
 import { NEWSPAPER_TASK, buildNewspaperRequest, readNewspaper } from "./newspaperRequest.js";
@@ -11174,6 +11177,8 @@ const applySimulationResult = async ({
   nextWorld = await citiesFollowCountries({ world: nextWorld, baseWorld, game: nextGame, campaignId, loadRegions: createRenderedRegionsReader() });
   // And a country the player has come into conflict with is asked for its sheet, so that the war has its people and its economy to go by.
   requestConflictSheets(nextWorld, nextGame);
+  // And the figures of the world follow what happened in it, twice a year or when something great did.
+  reviewDueFigures();
   // And the country's newspaper comes out, if it is time for one.
   printDueNewspaper();
 
@@ -15220,6 +15225,74 @@ const printDueNewspaper = () => {
   });
 };
 
+// The figures of every country, moved by what happened since they last were
+// (runtime/worldFigures.js): one request to pick what was felt, and one for each of
+// those, three at most. Asked by the player, or due.
+export const reviewWorldFigures = async ({ asked = true } = {}) => {
+  const campaign = activeCampaignId();
+  if (asked && isSimulationBusy()) throw new Error("Time is moving. The figures are updated when it stands still.");
+  await waitForSimulationIdle();
+  await bringAlmanac(null);
+  const bundle = await readGameStateBundle({ force: true });
+  const world = normalizeWorldState(bundle.world);
+  const events = normalizeEvents(bundle.events);
+  const [date, startDate] = [normalizeString(bundle.game?.gameDate), normalizeString(bundle.game?.startDate)];
+  if (!date || activeCampaignId() !== campaign) return null;
+  const { events: fresh, from } = developmentsSince(events, world, { date, startDate });
+  const going = [
+    ...normalizeArray(world.wars).filter((war) => war?.status === "active").map((war) => ({ title: normalizeString(war.name || war.title) || `The war of ${normalizeArray(war.sideA).join(", ")} against ${normalizeArray(war.sideB).join(", ")}` })),
+    ...normalizeArray(world.blockades).map((one) => ({ title: `The blockade of ${one.country}` })),
+    ...normalizeArray(world.storylines).filter((story) => story?.status === "active"),
+  ].slice(0, 30);
+  const found = [];
+  if (fresh.length) {
+    const when = { date, from, rules: normalizeString(world.simulationRules) };
+    // (What it began since the last review is what it is asked about, not what went on before.)
+    const answer = await askLocalModel(WORLD_FIGURES_TASK, buildJudgingRequest(fresh, { going: going.filter((one) => !(normalizeString(one.startedDate) >= from)), ...when }));
+    if (!answer) throw new Error("The AI gave no answer the game could use.");
+    const institutions = Object.values(world.institutions?.byId ?? {}).filter((one) => normalizeArray(one?.members).length > 2 && one?.status !== "dissolved").map((one) => normalizeString(one.shortName || one.name));
+    for (const { event, reach } of readJudging(answer, fresh)) {
+      if (activeCampaignId() !== campaign) return null;
+      found.push(...readEffects(await askLocalModel(WORLD_FIGURES_TASK, buildEffectsRequest(event, { institutions, wide: reach === 3, ...when })), event));
+    }
+  }
+  if (activeCampaignId() !== campaign) return null;
+  await beginStatsWrite(campaign);
+  try {
+    let state = null;
+    await mutateWorldState((latest) => {
+      const next = withReview(normalizeWorldState(latest), found, { date, startDate, players: humanCountriesOf(bundle.game), events, resolve: (name) => canonicalStatsPolity(name, world) });
+      state = next.worldFigures;
+      return captureCountryStatsHistory(next, { date, round: Number(bundle.game?.round) || 0 });
+    }, { emitEvents: true });
+    logDebugEvent("turn", `The figures of the world were reviewed (${from} to ${date}): ${found.length} group(s) of countries moved.`, found);
+    return state;
+  } finally {
+    endSimulation();
+  }
+};
+const reviewDueFigures = () => {
+  void firstReading("world figures", "every country", "", async () => {
+    // (A scenario with a sheet of its own measures its countries by other things.)
+    if ((await loadStatSheetDefinition()).custom) return null;
+    await waitForSimulationIdle();
+    const bundle = await readGameStateBundle({ force: true });
+    const due = reviewDue(normalizeEvents(bundle.events), normalizeWorldState(bundle.world), { date: normalizeString(bundle.game?.gameDate), startDate: normalizeString(bundle.game?.startDate) });
+    return due ? reviewWorldFigures({ asked: false }) : null;
+  });
+};
+// How often that is by itself: every so many months, or 0 for only when asked.
+export const setWorldFiguresEvery = async (months) => {
+  if (!REVIEW_MONTHS.includes(months)) return;
+  const campaign = activeCampaignId();
+  await beginStatsWrite(campaign);
+  try {
+    await mutateWorldState((latest) => ({ ...latest, worldFigures: { ...normalizeWorldFigures(latest.worldFigures), every: months } }), { emitEvents: true });
+  } finally {
+    endSimulation();
+  }
+};
+
 // The figures the rankings go by, of the countries that have none
 // (runtime/almanac.js): first those the game's scenario brings, which a game made
 // before it had any lacks, and what is left asked of the AI, twenty-five
@@ -15236,7 +15309,7 @@ const writeAlmanac = async (campaign, added, date) => {
   }
 };
 // What the scenario knows of its countries, copied into a game made before it did
-// if one of `countries` is missing there. It needs no AI, so it is not kept behind
+// if one of `countries` is missing there (null: if it has none at all). It needs no AI, so it is not kept behind
 // one (nor behind the day's cap on background requests).
 let almanacBrought = Promise.resolve();
 let almanacAuthored = { key: "", figures: null };
@@ -15244,14 +15317,15 @@ const bringAlmanac = (countries) => {
   const campaign = activeCampaignId();
   almanacBrought = almanacBrought.then(async () => {
     const bundle = await readGameStateBundle({ force: true });
-    if (activeCampaignId() !== campaign || !missingFrom(bundle.world?.almanac, countries).length) return false;
+    const wanted = (known) => (countries ? missingFrom(bundle.world?.almanac, countries).some((name) => !known || almanacEntry(known, name)) : !Object.keys(bundle.world?.almanac ?? {}).length);
+    if (activeCampaignId() !== campaign || !wanted()) return false;
     const library = getLibraryState();
     const scenarioId = normalizeString(library.activeGame?.scenarioId);
     if (!scenarioId) return false;
     const key = `${scenarioId}|${library.token ?? ""}`;
     if (almanacAuthored.key !== key) almanacAuthored = { key, figures: (await loadScenarioDetails(scenarioId))?.data?.world?.almanac ?? null };
     const figures = almanacAuthored.figures ?? {};
-    if (activeCampaignId() !== campaign || !missingFrom(bundle.world?.almanac, countries).some((name) => almanacEntry(figures, name))) return false;
+    if (activeCampaignId() !== campaign || !Object.keys(figures).length || !wanted(figures)) return false;
     await writeAlmanac(campaign, figures, normalizeString(bundle.game?.startDate));
     return true;
   }).catch((error) => {
@@ -16365,6 +16439,26 @@ export const refinePlayerAction = async (rawInput, { persist = true, signal } = 
     fallbackReason: fellBack ? normalizeString(generation.fallbackReason) || "The model did not return valid structured output." : "",
     rawResponse: fellBack ? normalizeString(generation.rawResponse) : "",
   };
+};
+
+// What the player typed in a diplomatic chat, worded as a government would word it
+// (diplomaticWording.js). It writes nothing: the chat offers it, and the player
+// takes it or keeps their own.
+export const wordDiplomaticMessage = async ({ draft, listeners = [], messages = [], demand = false, signal } = {}) => {
+  const bundle = await readSeenGameStateBundle({ force: false });
+  const speaker = normalizeString(bundle.game?.country);
+  const government = bundle.world?.politicalActors?.byPolity?.[speaker]?.government;
+  const head = government?.headOfGovernment || government?.headOfState || bundle.world?.countryStats?.[speaker]?.leader;
+  const answer = await askLocalModel(WORDING_TASK, {
+    ...buildWordingRequest({
+      draft, speaker, leader: normalizeString(typeof head === "object" ? head?.name : head), listeners, demand,
+      said: normalizeArray(messages).filter((message) => normalizeString(message?.text) && ["user", "leader"].includes(message?.role)).slice(-5),
+      date: normalizeString(bundle.game?.gameDate), rules: normalizeString(bundle.world?.simulationRules),
+    }), signal,
+  });
+  const worded = readWording(answer, draft);
+  if (!worded) throw new Error("The AI had no other wording for it.");
+  return worded;
 };
 
 // ---- One turn of a chat, for every AI participant, in ONE request -----------

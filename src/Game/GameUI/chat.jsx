@@ -7,7 +7,7 @@ import { useBackToClose } from "../../runtime/backToClose.js";
 import { dedupeByName, landHolderNames, pickableCountries } from "../../runtime/countryList.js";
 import ReactDOM from "react-dom";
 import { sendDiplomaticMessage, startDiplomaticChat, loadDiplomaticHistory } from "../AI/main.jsx";
-import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, processPendingEventOutreach, runChatActionBatch } from "../AI/gameplayLazy.js";
+import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, processPendingEventOutreach, runChatActionBatch, wordDiplomaticMessage } from "../AI/gameplayLazy.js";
 import { CallToArmsCard, PeaceOfferCard, PeaceTermsForm, sendPeaceAnswer } from "./warAndPeace.jsx";
 import { describeTerms, warBetween } from "../../runtime/peaceTerms.js";
 import { peaceOffersForThread, placePeaceOffers } from "./peacePlacement.js";
@@ -483,6 +483,19 @@ const EditPencilIcon = () => (
          strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
     <path d="m15 5 4 4" />
+    </svg>
+);
+
+// The composer's own words, worded for it (AI/diplomaticWording.js).
+const SparkleIcon = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 2L13.5 9.5L21 11L13.5 12.5L12 20L10.5 12.5L3 11L10.5 9.5L12 2Z" />
+    </svg>
+);
+
+const StopIcon = () => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6" y="6" width="12" height="12" rx="2" />
     </svg>
 );
 
@@ -1170,6 +1183,8 @@ const selectPeaceOffers = (world) => (Array.isArray(world?.peaceOffers) ? world.
 const selectCallsToArms = (world) => (Array.isArray(world?.callsToArms) ? world.callsToArms : NO_PEACE_ROWS);
 const selectWars = (world) => (Array.isArray(world?.wars) ? world.wars : NO_PEACE_ROWS);
 
+const NO_WORDING = Object.freeze({ busy: false, text: "", error: "" });
+
 const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete, onBack, onMessagesUpdate, onThreadUpdate, unread = false, onToggleRead, draft = "", onDraftApplied, onInstitutionNavigate, onLifecycleResult, onInstitutionBusinessOpened, embeddedInstitution = false, puppetMarkers = {}, availableCountries = [] }) => {    // Two-step delete, matching the list row. Disarms on blur so a half-pressed
     // delete never sits waiting to catch a later click.
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -1250,6 +1265,9 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const [stagedLifecycleSpeaker, setStagedLifecycleSpeaker] = useState(null);
     const [isEditingTitle, setIsEditingTitle]   = useState(false);
     const [titleDraft, setTitleDraft]           = useState("");
+    const [wording, setWording]                 = useState(NO_WORDING);
+    const wordingAbortRef = useRef(null);
+    useEffect(() => () => wordingAbortRef.current?.abort(new DOMException("Chat closed.", "AbortError")), []);
     const [showAddMemberModal, setShowAddMemberModal] = useState(false);
 
     const lifecycleState = useMemo(() => {
@@ -2034,10 +2052,40 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             return "";
         };
 
+        // The typed message, worded as a government would word it: shown above the
+        // box, and in it only if the player takes it. Never sent from here.
+        const proposeWording = async () => {
+            const typed = playerInput.trim();
+            if (!typed || wording.busy) return;
+            const controller = new AbortController();
+            wordingAbortRef.current = controller;
+            setWording({ busy: true, text: "", error: "" });
+            try {
+                const listeners = isInstitutionCouncil && displayThreadTitle ? [displayThreadTitle] : counterparts.map((country) => country.name);
+                const worded = await wordDiplomaticMessage({ draft: typed, listeners, messages: messagesRef.current, demand: canDemand && makeDemand, signal: controller.signal });
+                if (wordingAbortRef.current === controller) setWording({ busy: false, text: worded, error: "" });
+            } catch (error) {
+                if (wordingAbortRef.current === controller) setWording({ busy: false, text: "", error: error?.name === "AbortError" ? "" : error?.message || String(error) });
+            } finally {
+                if (wordingAbortRef.current === controller) wordingAbortRef.current = null;
+            }
+        };
+        const dropWording = () => {
+            wordingAbortRef.current?.abort(new DOMException("Wording cancelled.", "AbortError"));
+            wordingAbortRef.current = null;
+            setWording(NO_WORDING);
+        };
+        const takeWording = () => {
+            setPlayerInput(wording.text);
+            setWording(NO_WORDING);
+            if (!isTouch) requestAnimationFrame(() => composerRef.current?.focus());
+        };
+
         const handlePlayerSubmit = async () => {
             const text = playerInput.trim();
             if (!text || isLoading) return;
             setPlayerInput("");
+            dropWording();
             // "Make this a demand" — only offered to an Overlord writing to its
             // own Puppet, and only for this one message.
             const asDemand = canDemand && makeDemand;
@@ -2478,6 +2526,20 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     </div>
                 )}
                 {canProposePeace && peaceFormOpen && <PeaceTermsForm viewer={playerCountry} enemy={peaceCounterpart?.name} busy={isLoading} onSend={proposePeaceHere} onCancel={() => setPeaceFormOpen(false)} />}
+                {wording.error && <div role="alert" style={{ color: "#fca5a5", fontSize: ".72rem", lineHeight: 1.45, marginBottom: ".45rem" }}>{`Your message was left as you wrote it. ${wording.error}`}</div>}
+                {(wording.busy || wording.text) && (
+                    <div data-worded-message="" role="status" style={{ background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, marginBottom: ".5rem", padding: ".6rem .7rem" }}>
+                        <div style={{ color: "rgba(255,255,255,.6)", fontSize: ".68rem", fontWeight: 700 }}>{wording.busy ? "Finding the words…" : "Suggested wording"}</div>
+                        {wording.text && <div data-no-translate style={{ color: "rgba(255,255,255,.93)", fontSize: ".85rem", lineHeight: 1.5, marginTop: ".3rem", maxHeight: isTouch ? "30vh" : "14rem", overflowY: "auto", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{wording.text}</div>}
+                        {wording.text && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", marginTop: ".55rem" }}>
+                                <button type="button" className="oh-tap" onClick={takeWording} style={{ background: "#3b82f6", border: "1px solid #3b82f6", borderRadius: 9, color: "white", cursor: "pointer", fontSize: ".74rem", fontWeight: 760, minHeight: "2rem", padding: "0 .75rem" }}>Use this</button>
+                                <button type="button" className="oh-tap" onClick={proposeWording} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, color: "rgba(255,255,255,.88)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Try again</button>
+                                <button type="button" className="oh-tap" onClick={dropWording} style={{ background: "transparent", border: "1px solid transparent", borderRadius: 9, color: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Keep mine</button>
+                            </div>
+                        )}
+                    </div>
+                )}
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                     {canProposePeace && (
                         <button type="button" className="oh-tap" onClick={() => setPeaceFormOpen((open) => !open)} aria-pressed={peaceFormOpen} title={`Propose peace to ${peaceCounterpart?.name}`} style={{ background: peaceFormOpen ? "rgba(43,193,243,.16)" : "rgba(255,255,255,0.05)", border: `1px solid ${peaceFormOpen ? "rgba(43,193,243,.6)" : "rgba(255,255,255,0.15)"}`, borderRadius: "10px", color: peaceFormOpen ? "#2bc1f3" : "rgba(255,255,255,0.7)", cursor: "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: ".68rem", fontWeight: 760, height: "2.5rem", padding: "0 .62rem" }}>Peace</button>
@@ -2495,12 +2557,13 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         style={{ background: makeDemand ? "rgba(234,179,8,0.22)" : "rgba(255,255,255,0.05)", border: `1px solid ${makeDemand ? "rgba(234,179,8,0.7)" : "rgba(255,255,255,0.15)"}`, borderRadius: "10px", color: makeDemand ? "rgb(250,204,21)" : "rgba(255,255,255,0.7)", cursor: "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: "0.72rem", fontWeight: 700, height: "2.5rem", padding: "0 0.6rem" }}
                         >{makeDemand ? "⚑ Demand" : "⚑"}</button>
                     )}
+                    <div style={{ display: "flex", flex: 1, minWidth: 0, position: "relative" }}>
                     <textarea
                     ref={composerRef}
                     placeholder={canDemand && makeDemand ? `Your demand of ${countries[0]?.name}…` : isInstitutionCouncil ? "Address the council…" : isLifecycleConversation ? "Address the accession table…" : "Send a diplomatic message…"}
                     rows={1} value={playerInput}
                     enterKeyHint="enter"
-                    onChange={e => setPlayerInput(e.target.value)}
+                    onChange={e => { setPlayerInput(e.target.value); if (wording.error) setWording(NO_WORDING); }}
                     onKeyDown={e => { if (isComposerSendKey(e, { touch: isTouch })) { e.preventDefault(); handlePlayerSubmit(); } }}
                     onInput={fitComposer}
                     // On a touch screen the keyboard takes up to half the screen,
@@ -2508,10 +2571,19 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     // pushed the send button out of the bottom. There it stops at a
                     // quarter of the visible height (never under one line) and
                     // scrolls past that.
-                    style={{ flex: 1, backgroundColor: isInstitutionCouncil ? "rgba(0,0,0,0.2)" : "rgba(9,9,12,.58)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "12px", color: "white", fontSize: "0.875rem", padding: ".62rem .78rem", resize: "none", outline: "none", fontFamily: "sans-serif", lineHeight: "1.5", maxHeight: isTouch ? `max(2.75rem, min(12rem, calc(${APP_HEIGHT} / 4)))` : "12rem", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.22) transparent", boxShadow: "inset 0 1px 0 rgba(255,255,255,.025)", transition: "border-color 0.2s, background-color .2s" }}
+                    style={{ flex: 1, minWidth: 0, backgroundColor: isInstitutionCouncil ? "rgba(0,0,0,0.2)" : "rgba(9,9,12,.58)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "12px", color: "white", fontSize: "0.875rem", padding: isTouch ? ".62rem 2.9rem .62rem .78rem" : ".62rem 2.5rem .62rem .78rem", resize: "none", outline: "none", fontFamily: "sans-serif", lineHeight: "1.5", maxHeight: isTouch ? `max(2.75rem, min(12rem, calc(${APP_HEIGHT} / 4)))` : "12rem", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.22) transparent", boxShadow: "inset 0 1px 0 rgba(255,255,255,.025)", transition: "border-color 0.2s, background-color .2s" }}
                     onFocus={e => e.target.style.borderColor = isInstitutionCouncil ? "rgba(255,255,255,.42)" : "rgba(59,130,246,0.6)"}
                     onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.15)"}
                     />
+                    <button
+                    type="button"
+                    className="oh-tap"
+                    onClick={wording.busy ? dropWording : proposeWording}
+                    title={wording.busy ? "Stop" : "Put it in diplomatic words"}
+                    aria-label={wording.busy ? "Stop" : "Put it in diplomatic words"}
+                    style={{ alignItems: "center", background: "none", border: "none", borderRadius: 8, color: wording.busy || playerInput.trim() ? "var(--oh-ui-accent, #e4e4e7)" : "rgba(255,255,255,.4)", cursor: wording.busy || playerInput.trim() ? "pointer" : "default", display: "flex", height: "1.8rem", justifyContent: "center", padding: 0, position: "absolute", right: isTouch ? ".125rem" : ".4rem", top: isTouch ? ".05rem" : ".45rem", width: "1.8rem" }}
+                    >{wording.busy ? <StopIcon /> : <SparkleIcon />}</button>
+                    </div>
                     {/* An inline min-width beats the class's, so the icon-only
                         button is widened to a thumb here, not by oh-tap. */}
                     <button className="oh-tap" aria-label="Send message" onClick={handlePlayerSubmit} disabled={!playerInput.trim()}

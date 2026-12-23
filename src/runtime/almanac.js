@@ -53,6 +53,9 @@ const normalizeEntry = (raw) => {
   const stats = Object.fromEntries(Object.entries(raw?.stats && typeof raw.stats === "object" ? raw.stats : {})
     .map(([key, value]) => [clean(key, 40), number(value, -1e17, 1e17)]).filter(([key, value]) => key && value !== null).slice(0, STATS_MOST));
   if (Object.keys(stats).length) entry.stats = stats;
+  // What growth, prices and work come back to when what moved them wears off (worldFigures.js).
+  const usual = Object.fromEntries(["growth", "inflation", "unemployment"].map((figure) => [figure, number(raw?.usual?.[figure], ...LIMITS[figure])]).filter(([, value]) => value !== null));
+  if (Object.keys(entry).length && Object.keys(usual).length) entry.usual = usual;
   if (!Object.keys(entry).length) return null;
   return { ...entry, ...(clean(raw.date, 20) ? { date: clean(raw.date, 20) } : {}) };
 };

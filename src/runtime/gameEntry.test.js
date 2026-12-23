@@ -86,14 +86,15 @@ test("it is kept in the page and nowhere else, so every page load starts on the 
 
 // "when you archive or delete your current game it shouldnt auto open the next on the list";
 // "make a button to delete your game when it is archived next to the unarchive button" (the owner).
-test("archiving or deleting the open game leaves it, and an archived game's card can delete it", () => {
+test("archiving or deleting the open game leaves it, and every game's card can delete it, once it has asked", () => {
   const bar = read("../Game/GameUI/libraryBar.jsx");
   assert.match(bar, /await saveGame\(game\.id, \{ archived: !game\.archived \}\);\s+if \(!game\.archived && game\.id === activeGameId && hasEnteredGame\(\)\) leaveGame\(\);/);
   assert.match(bar, /const wasOpen = record\.id === activeGameId && hasEnteredGame\(\);\s+await removeGame\(record\.id\);\s+if \(wasOpen\) leaveGame\(\);/);
   assert.match(bar, /const handleGameDelete = async \(game\) => \{[\s\S]+?const wasOpen = game\.id === activeGameId && hasEnteredGame\(\);\s+await removeGame\(game\.id\);\s+if \(wasOpen\) leaveGame\(\);/);
-  // Delete is on an archived game's card only, in the archived branch of its buttons.
+  // Delete is in the menu of every game's card, and a button on an archived one's.
+  assert.match(bar, /\.\.\.\(onDelete && game\.canDelete \? \[\["Delete", \(\) => \{ setCardMenuOpen\(false\); onDelete\(game\); \}, busy\]\] : \[\]\),/);
   assert.match(bar, /\{game\.archived \? \([\s\S]+?\{onDelete && game\.canDelete && \(\s+<button[\s\S]+?onClick=\{\(\) => onDelete\(game\)\}[\s\S]+?\) : null\}/);
-  assert.match(bar, /const handleGameDelete = async \(game\) => \{\s+if \(!game\?\.canDelete\) return;/);
+  assert.match(bar, /const handleGameDelete = async \(game\) => \{\s+if \(!game\?\.canDelete \|\| !window\.confirm\(gameDeleteQuestion\(game\.name\)\)\) return;/);
   assert.equal(bar.match(/onDelete=\{handleGameDelete\}/g).length, 2);
   assert.match(bar, /const handleEmpty = \(\) => \{\s+setConfirmEmpty\(false\);\s+run\(\(\) => emptyTrash\(kind\)\);\s+\};/);
   assert.match(bar, /action=\{confirmEmpty \? \([\s\S]+?onClick=\{\(\) => setConfirmEmpty\(false\)\}[\s\S]+?onClick=\{handleEmpty\}[\s\S]+?onClick=\{\(\) => setConfirmEmpty\(true\)\}[\s\S]+?description=\{confirmEmpty \? question : description\}/);

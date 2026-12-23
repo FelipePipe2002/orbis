@@ -1315,9 +1315,10 @@ const ScenarioCard = ({ onClone, onEdit, onPlay, onSelect, onUpdate, scenario, s
 };
 
 // Edit, Clone and Export live behind the ⋮ in the corner rather than on the
-// face of the card. Three verbs compete for width with Play, and Play is the one a
-// player came to press; the other three are occasional, and none of them is
-// destructive, which is why Archive stays out here on its own.
+// face of the card: they compete for width with Play, and Play is the one a
+// player came to press. So does Delete, which asks first: it stood only on an
+// archived game's card and inside Edit, and a player could not find it ("add a way
+// to delete games, because i want to delete my 2026 one", 2026-12-23).
 const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete = null, onEdit, onExport }) => {
   const cardImageUrl = game.coverImageUrl || DEFAULT_SCENARIO_COVER;
   const touch = useTouchPrimary();
@@ -1376,6 +1377,7 @@ const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete
     // Offered everywhere, the Android app included: runtime/saveFile.js saves
     // the zip into Downloads/Open Historia there (runtime/native/fileSave.js).
     [exporting ? "Exporting…" : "Export", runExport, exporting],
+    ...(onDelete && game.canDelete ? [["Delete", () => { setCardMenuOpen(false); onDelete(game); }, busy]] : []),
   ];
 
   return (
@@ -1518,7 +1520,7 @@ const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete
                       working || hoveredMenuItem === label ? "rgba(255,255,255,0.16)" : "transparent",
                     border: "none",
                     borderRadius: 0,
-                    color: working || hoveredMenuItem === label ? "#fff" : "rgba(248,250,252,0.82)",
+                    color: label === "Delete" ? "#fca5a5" : working || hoveredMenuItem === label ? "#fff" : "rgba(248,250,252,0.82)",
                     cursor: working ? "progress" : undefined,
                     justifyContent: "flex-start",
                     minWidth: "8rem",
@@ -3473,7 +3475,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
       : `Delete the game "${name}"? You can restore it from Recently deleted for ${trash.keepDays} days.`);
 
   const handleGameDelete = async (game) => {
-    if (!game?.canDelete) return;
+    if (!game?.canDelete || !window.confirm(gameDeleteQuestion(game.name))) return;
     setEditorError(null);
     setIsBusy(true);
     try {
