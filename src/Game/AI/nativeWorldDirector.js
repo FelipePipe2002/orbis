@@ -3118,6 +3118,9 @@ export const buildWorldInitiativeContext = (
     // { [regionId]: name } for the regions the world's ledgers name
     // (directorRegionIds); a region it lacks is "an unnamed region".
     regionNames = {},
+    // The storylines are asked for after the skip (localStorylines.js): it is
+    // shown them, and not told to write their records.
+    storylinesFollow = false,
   } = {},
 ) => {
   const originDate = normalizeString(bundle?.game?.gameDate);
@@ -3409,10 +3412,12 @@ export const buildWorldInitiativeContext = (
 
   const text = [
     `[What Is in Motion — ${originDate || "unknown"} to ${horizonDate || "unknown"}]`,
-    "Storylines are this world's ongoing processes — wars, crises, standoffs, movements. Each one due this period gets one storylineUpdates record saying where it stands on the stop date, whether or not it produces a visible event:",
+    storylinesFollow
+      ? "Storylines are this world's ongoing processes — wars, crises, standoffs, movements. These are due to move this period:"
+      : "Storylines are this world's ongoing processes — wars, crises, standoffs, movements. Each one due this period gets one storylineUpdates record saying where it stands on the stop date, whether or not it produces a visible event:",
     attentionLines.length ? attentionLines.join("\n") : "None due this period.",
     "",
-    "Other open storylines (a record only when something material happens in one):",
+    storylinesFollow ? "Other open storylines:" : "Other open storylines (a record only when something material happens in one):",
     deferredLines.length
       ? deferredLines.join("\n") + (allDeferredStorylines.length > deferredLines.length ? `\n... and ${allDeferredStorylines.length - deferredLines.length} more.` : "")
       : "None.",
@@ -3435,12 +3440,12 @@ export const buildWorldInitiativeContext = (
     "",
     DIPLOMATIC_STATE_HEADING,
     diplomaticAttention.text,
-    "",
+    ...(storylinesFollow ? [] : ["",
     "[Storyline Records]",
     "storylineUpdates is ONE string: one record per line, at most 16, fields separated by ~ (never inside a field):",
     "id~status~pressure~momentum~startedDate~kind~title~participantsCSV~eventNumbersCSV~state",
     "status is active, dormant or resolved. pressure (how much is at stake) and momentum (how fast it is changing) run 0-100. startedDate is YYYY-MM-DD for a new storyline; an existing one may leave kind, title and participants blank; eventNumbersCSV may be blank; state says what is true on the stop date. Open a new storyline when an event starts something that will run over several turns — a crisis, an insurgency, a standoff, a war — never for a one-off announcement, and never for an effort on the Projects board.",
-    `An active war or high-pressure storyline with no visible development for ${STAGNATION_BACKSTOP_DAYS} days may not stand still: it must ${describeAntiStasisObjectiveRule()}.`,
+    `An active war or high-pressure storyline with no visible development for ${STAGNATION_BACKSTOP_DAYS} days may not stand still: it must ${describeAntiStasisObjectiveRule()}.`]),
   ].join("\n");
 
   lastAnalysis = {

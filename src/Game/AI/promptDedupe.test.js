@@ -64,7 +64,9 @@ test("an empty marker or prompt never claims the rule is present", () => {
 test("the jump's levers ride in its live records, not after its template", () => {
   const gameplay = readFileSync(new URL("./gameplay.js", import.meta.url), "utf8");
   // Pushed as they are, or without the groups lever while groups are off.
-  assert.match(gameplay, /blocks\.push\([^;]*JUMP_LEVERS/);
+  // Nor with the politics a local model is asked for on its own (localHomeAffairs.js).
+  assert.match(gameplay, /blocks\.push\(jumpLevers\(\)\);/);
+  assert.match(gameplay, /const jumpLevers = \(\) => \{\n {2}const levers = isAnsweredLocally\(\) \? JUMP_LEVERS\.replace\([\s\S]{0,400}: JUMP_LEVERS;\n {2}return isActiveFeatureEnabled\("groups"\) \? levers : withoutGroupOpsLines\(levers\);/);
   assert.doesNotMatch(gameplay, /ACTIONS_REFERENCE/);
   assert.doesNotMatch(gameplay, /\[Units on the Map\]/);
 });

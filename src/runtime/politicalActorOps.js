@@ -222,6 +222,34 @@ const result = ({ applied = false, op = "", actor = null, error = "", detail = "
 const objectPatch = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value || {}, key);
 
+// An operation's arguments out of argsJson, or a throw where there is no object
+// in it. JSON written inside a string is easily closed once too often: of 46
+// operations a small model wrote, ten were whole and right and had a bracket or
+// a comma after them, and were dropped for it. So the first whole object is read.
+export const parsePoliticalArgs = (value) => {
+  const raw = String(value ?? "").trim();
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    let depth = 0;
+    let quoted = false;
+    for (let index = 0; raw[0] === "{" && index < raw.length; index += 1) {
+      const char = raw[index];
+      if (quoted) {
+        if (char === "\\") index += 1;
+        else if (char === '"') quoted = false;
+      } else if (char === '"') quoted = true;
+      else if (char === "{" || char === "[") depth += 1;
+      else if ((char === "}" || char === "]") && (depth -= 1) === 0) {
+        // Only brackets, commas and spaces may be left over: words are another matter.
+        if (!/^[\s,}\]]*$/.test(raw.slice(index + 1))) throw error;
+        return JSON.parse(raw.slice(0, index + 1));
+      }
+    }
+    throw error;
+  }
+};
+
 // Provider-facing politicalActorOps deliberately use a compact argsJson envelope.
 // Validate the decoded native operation BEFORE it reaches canonical state so a GM
 // preview or generated event can never claim to be valid while carrying a native

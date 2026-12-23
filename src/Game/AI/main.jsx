@@ -10,6 +10,7 @@ import {
     getRateLimitPolicy,
     getReasoningEnabled,
     getResolvedFallbackList,
+    isLocalAiStudio,
     resolveTaskFallbackEntries,
     providerSupportsModelDiscovery,
     saveRecentModel,
@@ -3611,7 +3612,9 @@ ${lines.length ? lines.join("\n") : "No country is known to direct another."}`;
 // a key with a request limit gets: the names it needs instead of looking them up.
 // Neither while groups are switched off for the game (server/gameFeatures.js).
 const advisorGroupCount = (world) => (isActiveFeatureEnabled("groups") ? Object.keys(normalizeGroups(world?.groups)).length : 0);
-const advisorGroupFunctionsAllowed = () => !savingRequests() && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
+// Nor with Local AI Studio, which passes no functions on to its models: the advisor
+// would be told of functions it does not have.
+const advisorGroupFunctionsAllowed = () => !savingRequests() && !isLocalAiStudio(getResolvedFallbackList()[0]) && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
 // The map indexed for the lookups, the player's government asking, not the
 // narrator (audience.js).
 const advisorGroupContext = ({ world, player }) => loadRegionCatalog().catch(() => []).then((regions) => buildLookupContext({

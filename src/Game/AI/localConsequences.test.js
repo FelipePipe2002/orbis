@@ -92,6 +92,7 @@ test("a skip asked of a local model is bounded, and says where things happen", (
   assert.deepEqual(open, []);
   assert.equal(forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties.storylineUpdates, undefined, "asked for on their own (localStorylines.js)");
   assert.ok(JUMP_FORWARD_TOOL.schema.properties.storylineUpdates);
+  assert.equal(forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties.events.items.properties.impacts.properties.politicalActorOps, undefined, "asked for on their own (localHomeAffairs.js)");
   // What is prose has room to end its sentence. The history most of all: the
   // events it stands for are never shown to the model again.
   const { summary, history, events: { items } } = forLocalModel(foldJumpTool(JUMP_FORWARD_TOOL, { history: true }), 30).schema.properties;
@@ -109,4 +110,18 @@ test("a skip asked of a local model is bounded, and says where things happen", (
   assert.equal(JUMP_FORWARD_TOOL.schema.properties.events.maxItems, undefined, "the shared contract is not touched");
   assert.deepEqual([localEventLimit(1), localEventLimit(7), localEventLimit(365)], [5, 7, 16]);
   assert.deepEqual(dropTrailingPosts([event("A"), event("Social Media: B"), event("C"), event("Social Media: D")]).map((entry) => entry.title), ["A", "Social Media: B", "C"]);
+});
+
+test("those who sign together, and those of one bloc, are on better terms, every two of them", () => {
+  const pact = { events: [event("The Austral Pact is signed in Montevideo")], summary: "s" };
+  const relations = [{ a: "Argentina", b: "Chile", score: 55 }, { a: "Argentina", b: "Paraguay", score: 15 }, { a: "Chile", b: "Bolivia", score: -40 }];
+  const partners = [{ name: "Austral Pact", countries: ["Argentina", "Chile", "Paraguay", "Bolivia"] }];
+  const scores = ({ payload }) => Object.fromEntries(payload.relationUpdates.split("\n").filter(Boolean).map((line) => { const [a, b, score] = line.split("~"); return [`${a}-${b}`, Number(score)]; }));
+  assert.deepEqual(scores(mergeLocalConsequences(pact, null, { relations, partners })), { "Argentina-Paraguay": 45, "Argentina-Bolivia": 45, "Chile-Paraguay": 45, "Paraguay-Bolivia": 45 });
+  // One the events moved is left where they put it, and a bloc nobody mentions warms nobody.
+  const cold = { relations: [{ event: 1, countryA: "Paraguay", countryB: "Argentina", change: "worse", why: "a dispute" }] };
+  assert.equal(scores(mergeLocalConsequences(pact, cold, { relations, partners }))["Paraguay-Argentina"], 5);
+  assert.deepEqual(scores(mergeLocalConsequences({ ...pact, events: [event("A storm in Brazil")] }, null, { relations, partners })), {});
+  const signed = { agreements: [{ event: 1, stage: "signed", kind: "trade_economic", parties: ["Peru", "Ecuador", "Chile"], title: "Pacific Trade", terms: "t" }] };
+  assert.deepEqual(scores(mergeLocalConsequences(pact, signed, { relations: [] })), { "Peru-Ecuador": 25, "Peru-Chile": 25, "Ecuador-Chile": 25 });
 });

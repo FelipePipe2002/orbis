@@ -208,8 +208,8 @@ test("the day says whether there is a limit to count against", () => {
 test("the callers read the switch through the getters, and nothing reads the old keys", () => {
     const gameplay = source("./gameplay.js");
     const main = source("./main.jsx");
-    assert.match(gameplay, /const lookupFunctionsEnabled = \(\) => !savingRequests\(\) && getMapSettingDefaultOn\(MAP_SETTING_KEYS\.lookupFunctions\);/);
-    assert.match(main, /const advisorGroupFunctionsAllowed = \(\) => !savingRequests\(\) && getMapSettingDefaultOn\(MAP_SETTING_KEYS\.lookupFunctions\);/);
+    assert.match(gameplay, /const lookupFunctionsEnabled = \(\) => !savingRequests\(\) && !isAnsweredLocally\(\) && getMapSettingDefaultOn\(MAP_SETTING_KEYS\.lookupFunctions\);/);
+    assert.match(main, /const advisorGroupFunctionsAllowed = \(\) => !savingRequests\(\) && !isLocalAiStudio\(getResolvedFallbackList\(\)\[0\]\) && getMapSettingDefaultOn\(MAP_SETTING_KEYS\.lookupFunctions\);/);
     assert.match(gameplay, /const salvageFirst = \(salvage \|\| savingRequests\(\)\) && !strictFirst;/);
     assert.match(gameplay, /const unlimited = unlimitedRequests\(\);/);
     const settings = source("../GameUI/settings.jsx");

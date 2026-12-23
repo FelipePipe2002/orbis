@@ -953,6 +953,17 @@ const mergeComponentsByGeography = (base, patch) => {
 // editor/repair tools, and scripted events. It accepts legacy string values,
 // applies explicit component edits when supplied, and then recomputes every
 // derived population/GDP value from the component ledger.
+// What `days` of its own growth make of a country's economy: the GDP it has at
+// the end of them, or null when nothing is known or nothing moves. A sheet gave
+// a growth of 1.2% a year and the same GDP for as long as the campaign ran.
+export const grownGdp = (sheet, days) => {
+  const gdp = Number(sheet?.economy?.gdp);
+  const growth = Number(sheet?.economy?.gdpGrowth);
+  if (!(gdp > 0) || !Number.isFinite(growth) || !(days > 0) || growth === 0) return null;
+  // A year's growth no wilder than halving or doubling, however long the skip.
+  return gdp * (1 + clamp(growth, -50, 100) / 100) ** (Math.min(days, 3660) / 365.25);
+};
+
 export const mergeCountryStatPatch = (
   baseValue,
   patchValue,
@@ -1133,6 +1144,16 @@ export const mergeCountryStatPatch = (
   }
 
   return finalizeCountryStatSheet(merged);
+};
+
+// The world with every country's economy as `days` of growth leave it. A new
+// object where one moved, the same one where none did.
+export const withGrownEconomies = (world, days) => {
+  const grown = Object.entries(world?.countryStats ?? {})
+    .map(([name, sheet]) => [name, sheet, grownGdp(sheet, days)])
+    .filter(([, , gdp]) => gdp !== null)
+    .map(([name, sheet, gdp]) => [name, mergeCountryStatPatch(sheet, { economy: { gdp } })]);
+  return grown.length ? { ...world, countryStats: { ...world.countryStats, ...Object.fromEntries(grown) } } : world;
 };
 
 // ---------------------------------------------------------------------------

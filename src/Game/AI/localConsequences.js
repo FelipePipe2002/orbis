@@ -24,6 +24,8 @@ export const LOCAL_CONSEQUENCES_TASK = "localConsequences";
 
 const AGREEMENT_KINDS = ["trade_economic", "mutual_defense", "alliance", "non_aggression", "military_cooperation", "military_access", "friendship_consultation", "other"];
 const RELATION_STEPS = Object.freeze({ much_better: 25, better: 10, worse: -10, much_worse: -25 });
+// The least two countries think of each other that have signed such a thing together.
+const PARTNERS_LEAST = Object.freeze({ mutual_defense: 45, alliance: 45, trade_economic: 25, friendship_consultation: 30, other: 20 });
 const BUILDING_STATUSES = ["planned", "under_construction", "active"];
 const BUILDING_KINDS = ["naval base", "military base", "air base", "port", "airport", "factory", "power plant", "research centre", "space centre", "mine", "railway", "canal", "embassy", "monument"];
 // What makes the event that tells of it major. The model was asked to pick the
@@ -59,13 +61,17 @@ export const withLimits = (schema, key = "", prose = false) => {
   return out;
 };
 
+const withoutKey = (record, key) => Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+
 // And each event says where it happens, which it otherwise leaves out.
 export const forLocalModel = (tool, days) => {
   const events = tool?.schema?.properties?.events;
   if (!events?.items?.properties?.places) return tool;
   const { items } = events;
   // The storylines are a question of their own (localStorylines.js).
-  const { storylineUpdates: _storylines, ...properties } = tool.schema.properties;
+  // And so is what the events changed at home (localHomeAffairs.js); politicalClaims checks that against the text.
+  const { storylineUpdates: _storylines, politicalClaims: _claims, ...properties } = tool.schema.properties;
+  const { impacts } = items.properties;
   return {
     ...tool,
     schema: withLimits({
@@ -77,7 +83,11 @@ export const forLocalModel = (tool, days) => {
           maxItems: localEventLimit(days),
           items: {
             ...items,
-            properties: { ...items.properties, places: { ...items.properties.places, minItems: 1 } },
+            properties: {
+              ...items.properties,
+              places: { ...items.properties.places, minItems: 1 },
+              ...(impacts?.properties ? { impacts: { ...impacts, properties: withoutKey(impacts.properties, "politicalActorOps") } } : {}),
+            },
             required: [...new Set([...(items.required ?? []), "places"])],
           },
         },
@@ -181,7 +191,7 @@ const numbersIn = (lines, field) => new Set(lines.flatMap((line) => (line.split(
 // payload handed in is not touched. { payload, added } counts what was added.
 // `countries` are the names on the map: a party that is none of them
 // ("international partners") signs nothing. Empty, every name is taken.
-export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [] } = {}) => {
+export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], partners = [] } = {}) => {
   const onMap = new Map(list(countries).map((name) => [fold(name), text(name, 60)]));
   const countryOf = (name) => (onMap.size ? onMap.get(fold(name)) ?? "" : text(name, 60));
   const events = list(payload?.events).map((event) => {
@@ -228,6 +238,30 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
     moved.push([pair[0], pair[1], score, "", Number(entry.event), text(entry.why, 240)].join("~"));
     added.relations += 1;
     if (Math.abs(step) >= 25) makeMajor(at(entry));
+  }
+
+  // Those who have just signed something together, and those who sit in one bloc
+  // (`partners`: [{ name, countries }]), are on better terms for it, every two of
+  // them: a pact of four was three countries friendly with the player and
+  // strangers to each other. Only up, only where no event moved the two apart,
+  // and only by an event that tells of it.
+  const warm = (names, least, number, why) => names.forEach((one, index) => names.slice(index + 1).forEach((other) => {
+    const pair = [countryOf(one), countryOf(other)];
+    const key = pairKey(pair);
+    const score = scoreOf.get(key) ?? 0;
+    if (!pair[0] || !pair[1] || fold(pair[0]) === fold(pair[1]) || movedPairs.has(key) || score < 0 || score >= least) return;
+    movedPairs.add(key);
+    moved.push([pair[0], pair[1], least, "", number, text(why, 240)].join("~"));
+    added.relations += 1;
+  }));
+  for (const line of signed) {
+    const [, op, kind, parties, numbers, title] = line.split("~");
+    const number = Number(String(numbers).split(",")[0]);
+    if (fold(op) === "start" && events[number - 1]) warm(String(parties).split(",").map((party) => text(party, 60)), PARTNERS_LEAST[kind] ?? PARTNERS_LEAST.other, number, `Both signed ${title}.`);
+  }
+  for (const { name, countries: together } of list(partners)) {
+    const number = events.findIndex((event) => fold(`${event.title} ${event.description}`).includes(fold(name))) + 1;
+    if (number && text(name)) warm(list(together), PARTNERS_LEAST.alliance, number, `Fellow members of ${name}.`);
   }
 
   // One of a kind to a city: a base under construction for three months is told

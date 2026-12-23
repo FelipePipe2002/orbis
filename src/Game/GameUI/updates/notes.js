@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/localHomeAffairs.js, runtime/countryStats.js withGrownEconomies.
+    id: "2026-12-living-economies",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Economies and politics that move",
+        items: [
+          "Economies grow or shrink with time, at each country's own rate.",
+          "With a model on your own computer, what you spend and build now shows: growth, prices, jobs, debt, the budget and stability move with the events, a little at a time. It takes one more short request a turn.",
+          "Governments win and lose support with how the country fares, and elections, new leaders and new governments are recorded.",
+          "Countries that sign a pact together, or sit in one bloc, are on better terms with each other, not only with you.",
+          "When such a model tells a story again, news from a country you have not heard of lately takes its place. It is also shown the regions of the countries in play and the recent events in full.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/localStorylines.js, GameUI/storylines.jsx.
     id: "2026-12-long-stories",
     kind: "minor",

@@ -163,6 +163,7 @@ import { POLITICAL_TRAIT_KEYS } from "../../runtime/politicalTraitRegistry.js";
 import {
   applyPoliticalActorOperation,
   POLITICAL_ACTOR_GENERATED_ARG_GUIDANCE,
+  parsePoliticalArgs,
   validatePoliticalActorOperationShape,
 } from "../../runtime/politicalActorOps.js";
 import { RUNNER_VARIABLE_KEYS, buildPromptFingerprint, isContextDiagnosticsEnabled, logContextDiagnostics, resolveTemplateVariableDemand } from "./contextDiagnostics.js";
@@ -303,7 +304,7 @@ import {
   unassessedHighPriorityEntries,
 } from "../../runtime/projects.js";
 import { activeSpies, applySpyOps, espionageBrief, intelligenceOf, isIntelligenceRated, normalizeIntelligenceRating, normalizeIntercepts, normalizeSpies, planCovertOperations, redactText, resolveEspionage, signalClarity } from "../../runtime/spycraft.js";
-import { assertPoliticalLandscapeConsistency, describeElectionsDue, fitSupportShares, ideologyListText, normalizePoliticalLandscape, withFittedSupport } from "../../runtime/politics.js";
+import { IDEOLOGIES, assertPoliticalLandscapeConsistency, describeElectionsDue, fitSupportShares, ideologyListText, normalizePoliticalLandscape, withFittedSupport } from "../../runtime/politics.js";
 import { foldLandscapeIntoActor } from "../../runtime/politicalLandscapeFold.js";
 import { buildSpyOrdersDirective } from "./spyOrdersDirective.js";
 import { frontOrderLinesBlock } from "./frontPrompt.js";
@@ -464,6 +465,7 @@ import {
   finalizeCountryStatSheet,
   guardCountryStatContinuity,
   isCompleteCountryStatSheet,
+  withGrownEconomies,
   isCompleteCustomCountryStatSheet,
   mergeCountryStatPatch,
   normalizeCountryStatSheet,
@@ -496,6 +498,8 @@ import { endpointIsLocal } from "./localEndpoint.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
+import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen, freshEventsWanted, readLocalFreshEvents } from "./localFreshEvents.js";
+import { LOCAL_HOME_AFFAIRS_TASK, buildLocalHomeAffairsRequest, mergeLocalHomeAffairs } from "./localHomeAffairs.js";
 import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
@@ -1656,16 +1660,19 @@ const buildTemplateVariables = async (bundle, options = {}) => {
 // output function. Everything the function's own schema already says, and every
 // rule the jump template states (the map, units, diplomacy, orders), is left to
 // those; this is shapes and the few semantics nothing else carries.
+const POLITICS_LEVER = [
+  "• politicalActorOps {\"op\":\"<operation>\",\"polityKey\":\"<current full name; the new one if this event also renames it>\",\"argsJson\":\"<one JSON object, as a string>\"}: set-government, replace-leader, form-coalition / leave-coalition, create / update / set-party-*, create / update / set-power-bloc-*, set-political-system, set-strategy, set-traits, set-perceptions / remove-perception. Never guess the decoded argsJson shape: use the one given for the op below. Every change of government, leader or party carries these ops, or it changes only the story; stats.leader and stats.government never carry it.",
+  "• Always return politicalClaims: transient validation only, never world state. One line per event that COMPLETES a national Political World structural change: eventNumber~polity~effectsCSV. Effects: election (final national result), government, coalition, leadership, system, parties (founding/split/merger/reorganization). Use the same polityKey as that event's politicalActorOps (new key after a same-event rename). No line for campaigns, policy, subnational politics, references or later consequences. Empty string when none. Claims never replace politicalActorOps.",
+  POLITICAL_ACTOR_GENERATED_ARG_GUIDANCE,
+  `When an election or a new government is the first settled politics of a young polity, set up its parties, governing force, system, goals and traits in the same event; while results are still being counted, narrate the count, not a result. Traits use only these keys: ${POLITICAL_TRAIT_KEYS.join(", ")}. Never use set-political-pressures or set-behavioral-disposition.`,
+].join("\n");
 const JUMP_LEVERS = [
   "[Levers]",
   // Said where each change goes because models put them anywhere else (2026-11-03: Gemma, beam and an unheld
   // Gemini wrote client states, wars and relations into an event's impacts, and the check cut them out).
   "Every change to the map, the units, the structures, a country or its politics rides in an event's impacts object, and no event's text may claim a change its impacts do not make. Wars, relations, agreements, client states and storylines are not impacts: they are the answer's own lines (warUpdates, relationUpdates, agreementUpdates, puppetUpdates, storylineUpdates), beside the events and never inside an event, each naming its events by number (1 for the first). The output function describes each field; these need a word more, and every one of them is a list in an event's impacts:",
   "• polityChanges: after a rename the country IS the new name everywhere, so address the change to its current name, never the new one; stats carry only the fields that changed, tags the complete new list. A better intelligence service is built over time: open it as a project, never as an instant rating.",
-  "• politicalActorOps {\"op\":\"<operation>\",\"polityKey\":\"<current full name; the new one if this event also renames it>\",\"argsJson\":\"<one JSON object, as a string>\"}: set-government, replace-leader, form-coalition / leave-coalition, create / update / set-party-*, create / update / set-power-bloc-*, set-political-system, set-strategy, set-traits, set-perceptions / remove-perception. Never guess the decoded argsJson shape: use the one given for the op below. Every change of government, leader or party carries these ops, or it changes only the story; stats.leader and stats.government never carry it.",
-  "• Always return politicalClaims: transient validation only, never world state. One line per event that COMPLETES a national Political World structural change: eventNumber~polity~effectsCSV. Effects: election (final national result), government, coalition, leadership, system, parties (founding/split/merger/reorganization). Use the same polityKey as that event's politicalActorOps (new key after a same-event rename). No line for campaigns, policy, subnational politics, references or later consequences. Empty string when none. Claims never replace politicalActorOps.",
-  POLITICAL_ACTOR_GENERATED_ARG_GUIDANCE,
-  `When an election or a new government is the first settled politics of a young polity, set up its parties, governing force, system, goals and traits in the same event; while results are still being counted, narrate the count, not a result. Traits use only these keys: ${POLITICAL_TRAIT_KEYS.join(", ")}. Never use set-political-pressures or set-behavioral-disposition.`,
+  POLITICS_LEVER,
   "• institutionLifecycleOps: found, invite, apply, respond, withdraw, expel, suspend, reinstate or dissolve, each naming its actorPolity by exact current name; an existing institution by its exact institutionId, and respond with the pending caseId. Governments join, refuse or leave by their own interests and politics, never because relations are friendly, and never for the human player's own membership. An invitation or application is not membership: the institution's own rules decide it. A government that is already an observer, candidate, participant or associate may be invited to, or apply for, a higher status in the same institution; one that holds that status already, a full member and a suspended member may not.",
   "• markerOps: build (a specific name, a short kind such as city, military base, port, embassy or airfield, the owner's full name, `at`, a note), remove, rename (to newName) and population (the new total), each naming its place exactly. rename and population work on every city on the map.",
   "• strikes: a missile launch or a bombing run the event tells of, one line each: side~weapon~from~target~count~shot down. weapon: silo missile | submarine missile | nuclear bomber (these three are nuclear) | missile strike | bombing run. from: where it is launched (city: X, structure: X, unit: X) or blank for the game to pick; target: the place hit; count: how many missiles or aircraft; shot down: how many were intercepted on the way, a number or all | most | half | some | none, which an event telling of interceptions owes. It is drawn on the map and changes nothing itself: what it destroyed or took is the event's other operations. Example: A~missile strike~~city: X~12~some",
@@ -1674,6 +1681,13 @@ const JUMP_LEVERS = [
   "  To end claims on a whole country in one entry, never region by region: regionId \"country: <name>\", drop true, and the claimant's full name, or allClaimants true for every claimant's claims and disputes there.",
   "• actionIds: the ids of the player's orders an event resolves, so the game can clear them.",
 ].join("\n");
+
+// A local model's say nothing of a country's politics: what the events changed
+// in them is asked once they are written (localHomeAffairs.js).
+const jumpLevers = () => {
+  const levers = isAnsweredLocally() ? JUMP_LEVERS.replace(`${POLITICS_LEVER}\n`, "").replace("a country or its politics rides", "or a country rides").replace("client states and storylines are not impacts", "and client states are not impacts").replace(", puppetUpdates, storylineUpdates)", ", puppetUpdates)") : JUMP_LEVERS;
+  return isActiveFeatureEnabled("groups") ? levers : withoutGroupOpsLines(levers);
+};
 
 // ---- The folded skip's own rules -------------------------------------------------
 // A skip is ONE request (requestBudget.js): no second request reconciles its
@@ -1834,7 +1848,13 @@ const abortableWait = (ms, signal) => new Promise((resolve, reject) => {
 //
 // The player's own Agent calls them as tools of the game's MCP server while it
 // answers (ADR 0008), so they are on for it exactly as for an API entry.
-const lookupFunctionsEnabled = () => !savingRequests() && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
+//
+// Never for a model on the player's own machine that is held to a schema
+// (isAnsweredLocally): its request declares no function, so it was told to look
+// up every region it named with functions it did not have, and shown four recent
+// events and no region names because the functions would give it the rest. It
+// is given the full prompt instead.
+const lookupFunctionsEnabled = () => !savingRequests() && !isAnsweredLocally() && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
 
 // My key has no request limit (requestBudget.js): more rounds, and the
 // directive says how many. Off, the directive is the one it always was.
@@ -2878,29 +2898,117 @@ const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal 
 // own (localConsequences.js). Any failure leaves the answer as it was written.
 const withLocalConsequences = async (payload, { signal } = {}) => {
   const prior = await readJson(JSON_URLS.events, { defaultValue: [] }).catch(() => []);
-  const { events, retold } = withoutRetold(dropTrailingPosts(payload?.events), normalizeArray(prior?.events ?? prior));
+  const [world, game, colors] = await Promise.all([JSON_URLS.world, JSON_URLS.game, JSON_URLS.colors].map((url) => readJson(url, { defaultValue: {} }).catch(() => ({}))));
+  const before = normalizeArray(prior?.events ?? prior);
+  const { events: told, retold } = withoutRetold(dropTrailingPosts(payload?.events), before);
+  const events = told.length ? await withFreshEvents(told, { payload, before, retold: retold.length, world, game, signal }) : told;
   if (!events.length) return payload;
   if (retold.length) logDebugEvent("turn", `${retold.length} event(s) of the local model's answer told a story again and were left out.`, retold);
   // With an event gone, the numbers its coded lines name events by are off: the
   // question below records the treaties and relations again.
-  const written = { ...payload, ...(retold.length ? { agreementUpdates: "", relationUpdates: "", politicalClaims: "" } : {}), events };
+  let written = { ...payload, ...(retold.length ? { agreementUpdates: "", relationUpdates: "", politicalClaims: "" } : {}), events };
   try {
-    const [world, game, colors] = await Promise.all([
-      readJson(JSON_URLS.world, { defaultValue: {} }),
-      readJson(JSON_URLS.game, { defaultValue: {} }),
-      readJson(JSON_URLS.colors, { defaultValue: {} }),
-    ]);
     const { tool, systemPrompt, userMessage } = buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements });
     const { payload: merged, added } = mergeLocalConsequences(written, await askLocalModel(LOCAL_CONSEQUENCES_TASK, { tool, systemPrompt, userMessage, signal }), {
       relations: world?.relations, agreements: world?.agreements, markers: world?.markers, countries: Object.keys(colors ?? {}),
+      partners: recentPartners(world, normalizeString(payload?.stopDate) || normalizeString(game?.gameDate)),
     });
     logDebugEvent("turn", "The skip's consequences, asked on their own of a local model.", added);
-    return merged;
+    written = merged;
   } catch (error) {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "The question about the skip's consequences failed; its answer stands as written.", error, { problem: true });
+  }
+  try {
+    return await withLocalHomeAffairs(written, { world, game, colors, signal });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The question about what the skip changed at home failed; its answer stands as written.", error, { problem: true });
     return written;
   }
+};
+
+// The skip's events with news from countries out of the news in place of the
+// stories told again (localFreshEvents.js). Any failure leaves
+// them as they are.
+const withFreshEvents = async (events, { payload, before, retold, world, game, signal }) => {
+  const from = normalizeString(game?.gameDate);
+  const to = normalizeString(payload?.stopDate);
+  const days = diffGameDays(from, to) ?? 0;
+  const wanted = freshEventsWanted({ kept: events.length, retold, days });
+  if (!wanted || days < 1) return events;
+  try {
+    const sizes = new Map();
+    for (const region of filterToRenderedRegions(await loadRegionCatalog().catch(() => []), world)) {
+      const owner = normalizeString(world?.regionOwnershipOverrides?.[region.id]) || normalizeString(region.country);
+      if (owner) sizes.set(owner, (sizes.get(owner) ?? 0) + 1);
+    }
+    const bySize = [...sizes].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+    const countries = countriesUnseen(bySize, [...before.slice(-40), ...events], { player: game?.country, round: Number(game?.round) || 0 });
+    if (countries.length < wanted) return events;
+    const answer = await askLocalModel(LOCAL_FRESH_EVENTS_TASK, {
+      ...buildLocalFreshEventsRequest(wanted, { countries, days, from, to, language: game?.language, rules: world?.simulationRules }), signal,
+    });
+    const fresh = readLocalFreshEvents(answer, {
+      dateOf: (day) => addGameDays(from, Math.max(1, Math.min(days, day))),
+      toldBefore: (title) => [...before, ...events].some((event) => sameStory(event?.title, title)),
+    });
+    logDebugEvent("turn", `${fresh.length} event(s) from countries out of the news were written in place of ${retold} told before.`, fresh.map((event) => event.title));
+    // Last, so that the numbers by which the skip's lines name its own events
+    // stand; the timeline is put in date order when the answer is checked.
+    return [...events, ...fresh];
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "The events in place of those told before could not be written; the skip keeps its own.", error, { problem: true });
+    return events;
+  }
+};
+
+// Countries that joined one institution within a year of `date`: who is on
+// better terms for it (localConsequences.js). After that they are what they
+// have made of it.
+const recentPartners = (world, date) => normalizeArray(Object.values(world?.institutions?.byId ?? {}))
+  .filter((institution) => normalizeString(institution?.status) === "active")
+  .map((institution) => {
+    const members = normalizeArray(institution.members).filter((member) => normalizeString(member?.status) === "member");
+    const recent = members.some((member) => { const days = diffGameDays(normalizeString(member.sinceDate), date); return days !== null && days >= 0 && days <= 366; });
+    return { name: normalizeString(institution.name), countries: recent && members.length <= 12 ? members.map((member) => normalizeString(member.polity)) : [] };
+  });
+
+// And what its events changed at home: who governs, whom people support, and
+// the figures of a country's sheet (localHomeAffairs.js).
+const withLocalHomeAffairs = async (payload, { world, game, colors, signal }) => {
+  const player = normalizeString(game?.country);
+  const onMap = new Map(Object.keys(colors ?? {}).map((name) => [name.toLowerCase(), name]));
+  const countryOf = (name) => (onMap.size ? onMap.get(normalizeString(name).toLowerCase()) ?? "" : normalizeString(name));
+  const told = payload.events.map((event) => `${event?.title} ${event?.description}`).join("\n").toLowerCase();
+  const sheets = world?.countryStats ?? {};
+  const politics = world?.politicalActors?.byPolity ?? {};
+  // The player's country and those the events name, of the ones with something on record.
+  const countries = [...new Set([player, ...Object.keys(sheets), ...Object.keys(politics)])]
+    .filter((name) => name && (name === player || told.includes(name.toLowerCase().slice(0, Math.max(4, name.length - 2)))))
+    .map((name) => ({
+      name, sheet: isCompleteCountryStatSheet(sheets[name]) ? sheets[name] : null,
+      parties: normalizeArray(politics[name]?.parties).map((party) => ({
+        name: party.name, support: party.support?.percent,
+        governs: [...normalizeArray(politics[name].government?.rulingPartyIds), ...normalizeArray(politics[name].government?.coalitionPartyIds)].includes(party.id),
+      })),
+    }))
+    .filter((country) => country.sheet || country.parties.length)
+    .slice(0, 5);
+  const answer = await askLocalModel(LOCAL_HOME_AFFAIRS_TASK, {
+    ...buildLocalHomeAffairsRequest(payload.events, { player, countries, ideologies: IDEOLOGIES.map((ideology) => ideology.name) }), signal,
+  });
+  // The operations are tried on a copy, each on what the one before made.
+  const scratch = { politicalActors: structuredClone(world?.politicalActors ?? {}) };
+  const { payload: merged, added } = mergeLocalHomeAffairs(payload, answer, {
+    countryOf,
+    sheetOf: (name) => (isCompleteCountryStatSheet(sheets[name]) ? sheets[name] : null),
+    actorOf: (name) => getPoliticalProfile(scratch, name),
+    actorAfter: (name, operation) => { applyPoliticalActorOperation(scratch, operation); return getPoliticalProfile(scratch, name); },
+  });
+  logDebugEvent("turn", "What the skip's events changed at home, asked on its own of a local model.", added);
+  return merged;
 };
 
 const JUMP_LIVE_STATE_BANNER = [
@@ -2967,7 +3075,7 @@ const buildJumpStaticRules = async (variables = {}) => {
       "============================================================",
     ].join("\n"),
     // Groups switched off for this game: their lever goes with their rule.
-    isActiveFeatureEnabled("groups") ? JUMP_LEVERS : withoutGroupOpsLines(JUMP_LEVERS),
+    jumpLevers(),
     // One request, so the events finish themselves.
     variables?.foldedSkip ? FOLDED_SKIP_CONSEQUENCES : "",
     unitsOnTheMapBlock(game?.gameDate, eraSettingOf(world)),
@@ -3204,7 +3312,7 @@ ${brief}`);
 
   // Groups switched off for this game: their lever goes with their rule. Above,
   // with the rules, where the template has them (buildJumpStaticRules).
-  if (!rulesAbove) blocks.push(isActiveFeatureEnabled("groups") ? JUMP_LEVERS : withoutGroupOpsLines(JUMP_LEVERS));
+  if (!rulesAbove) blocks.push(jumpLevers());
   // One request, so the events finish themselves (FOLDED_SKIP_CONSEQUENCES), and
   // keep to the map's own rules for where a unit may go and a thing be built,
   // which only the directors were told.
@@ -8517,7 +8625,7 @@ export const validateGeneratedWorldChanges = async (candidate, world, {
       const operationPath = `${path}.politicalActorOps[${index}]`;
       let args = null;
       try {
-        args = JSON.parse(normalizeString(packed?.argsJson));
+        args = parsePoliticalArgs(packed?.argsJson);
       } catch (error) {
         const reason = `argsJson is not valid JSON: ${error?.message || error}`;
         if (strict) return `${operationPath} was refused: ${reason}`;
@@ -8544,7 +8652,7 @@ export const validateGeneratedWorldChanges = async (candidate, world, {
         drop(path, `the Political Actor operation ${normalizeString(packed?.op) || "(unknown)"} was dropped — ${reason}`, "politicalRefused");
         continue;
       }
-      keptPoliticalOps.push(packed);
+      keptPoliticalOps.push({ ...packed, argsJson: JSON.stringify(args) });
     }
     if (Array.isArray(impacts.politicalActorOps)) impacts.politicalActorOps = keptPoliticalOps;
   }
@@ -10169,6 +10277,8 @@ const applySimulationResult = async ({
     ...toldTreaties,
     ...playersWars.accepted.filter((entry) => !toldTreaties.some((line) => samePair(line, entry))).map(({ from, to }) => ({ from, to, terms: null })),
   ];
+  // Every economy with a sheet has grown, or shrunk, by the time that passed.
+  worldWithImpacts = withGrownEconomies(worldWithImpacts, turnDays(baseGame, nextGame));
   worldWithImpacts = turnWarAndPeace({
     world: worldWithImpacts,
     baseWorld,
@@ -11255,8 +11365,9 @@ const buildWorldInitiativePoliticalDecisionContext = ({ world, analysis, playerP
   ].join("\n");
 };
 
-const buildWorldInitiativeContextBackground = async (bundle, options = {}, signal) => {
+const buildWorldInitiativeContextBackground = async (bundle, given = {}, signal) => {
   throwIfAborted(signal);
+  const options = { ...given, storylinesFollow: isAnsweredLocally() };
   const worker = getWorldDirectorWorker();
 
   if (!worker) {
