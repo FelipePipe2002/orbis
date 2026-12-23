@@ -1741,13 +1741,21 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             // The campaign this turn belongs to: nothing is written after a switch.
             const campaignId = activeCampaignNow();
             try {
+                // Said now, whenever the last line was: an answer asked for months
+                // after it (Request response, Ask again) was dated from that line,
+                // and the table was not told that time had passed.
+                const moment = await readSeenChatMoment(gameDate);
+                const now = moment.date || gameDate;
+                const catchUp = asked?.role === "user" && asked.time === now
+                    ? asked.catchUp || ""
+                    : buildLeaderCatchUp(nextMessages, chat, playerCountry, moment).text;
                 const outcome = await runChatActionBatch({
                     agentKind: "diplomacy",
                     chat: { ...(chatOverride || chat), messages: nextMessages, actionFeedback: actionFeedbackRef.current },
                     playerMessage: text,
                     playerCountry,
-                    catchUp: asked?.catchUp || "",
-                    time: asked?.time || "",
+                    catchUp,
+                    time: now,
                     lifecycleResponseRequested,
                     formalBusinessRequested,
                     formalBusinessInteractive,
@@ -1776,7 +1784,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         fallbackReason: unreachable ? outcome.generation.fallbackReason || "" : "",
                     }, { problem: unreachable || refused > 0 });
                     pushMessages([...messagesRef.current, {
-                        role: "error", speaker: "System", text: why, time: asked?.time || gameDate,
+                        role: "error", speaker: "System", text: why, time: now,
                         ...(text ? { retry: { group: true, text } } : {}),
                     }]);
                     return false;

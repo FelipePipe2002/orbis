@@ -684,6 +684,8 @@ export const normalizeInstitutionLifecycleCase = (value = {}, fallbackId = "", w
     chatId: clean(value.chatId).slice(0, 160),
     reason: clean(value.reason || value.note).slice(0, 1200),
     terms: clean(value.terms || value.requestedTerms).slice(0, 2400),
+    // How often it has been put off (institutionLifecycleCore.js lifecycleAnswerDue).
+    ...(Number(value.delays) > 0 ? { delays: Math.trunc(Number(value.delays)) } : {}),
     sourceEventIds: unique(value.sourceEventIds, 24),
   };
 };

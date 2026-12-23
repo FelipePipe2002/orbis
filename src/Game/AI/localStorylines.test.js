@@ -33,6 +33,11 @@ test("a story moves on the events that tell of it, and a new one is opened from 
   assert.deepEqual([spain.startedDate, spain.endsBy, spain.participants], ["2016-05-08", "2016-09-17", ["Spain"]]);
 });
 
+test("a story's state given back as it was is told by the event that moved it", () => {
+  const copied = read({ ...own, running: { story1: said({ now: story().state }) }, opened: [] });
+  assert.equal(copied.updates[0].state, "The coast guard boards a British trawler in the disputed fishing grounds.");
+});
+
 test("an event that has nothing to do with a story does not move it, nor end it", () => {
   const { updates, links } = read({ events: { event2: "story1" }, running: { story1: said({ move: "ends", now: "It is all over." }) }, opened: [] });
   assert.deepEqual(links, []);

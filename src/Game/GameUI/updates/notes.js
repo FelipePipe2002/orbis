@@ -68,6 +68,7 @@ const NEW_UPDATES = [
           "With a model on your own computer, every time skip now moves the running stories on, opens new ones at home and abroad, and settles those that have run their course. It takes one more short request.",
           "Such a model no longer cuts its summaries and the campaign's history off in the middle of a sentence, so it remembers more of what happened.",
           "Compiling a country's government and parties again no longer stops because its support shares add up to more than 100%.",
+          "Governments you invite to an institution answer from today's date and remember what you granted them, in every conversation. After a season, or three delays, they decide.",
         ],
       },
     ],

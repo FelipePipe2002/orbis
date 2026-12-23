@@ -143,6 +143,15 @@ const lifecycleCaseId = (institutionId, kind, polity, date = "") => (
 const caseIsOpen = (entry) => ["pending", "negotiating", "pending-approval"].includes(lower(entry?.status));
 const caseNeedsDiplomaticResponse = (entry) => ["pending", "negotiating"].includes(lower(entry?.status));
 
+// Whether a government has had its time with an invitation: a season, or three
+// delays. "i accepted all their request and still delaying the decision" (a
+// player, 2026-12-22): free to put it off, one said "one last review" for good.
+export const LIFECYCLE_ANSWER_DAYS = 90;
+export const LIFECYCLE_ANSWER_DELAYS = 3;
+export const lifecycleAnswerDue = (entry, date) => caseNeedsDiplomaticResponse(entry)
+  && ((Number(entry?.delays) || 0) >= LIFECYCLE_ANSWER_DELAYS || caseOpenDays(entry, date) >= LIFECYCLE_ANSWER_DAYS);
+const caseOpenDays = (entry, date) => (isGameDate(clean(entry?.createdDate)) && isGameDate(clean(date)) ? Number(diffGameDays(clean(entry.createdDate), clean(date))) || 0 : 0);
+
 const setCase = (institution, entry, world) => {
   const normalized = normalizeInstitutionLifecycleCase(entry, entry?.id, world);
   if (!normalized) return null;
@@ -460,7 +469,7 @@ const lifecycleAuthority = ({ actor = "", player = "", authority = "" } = {}) =>
 
 // i18n-ignore: the model's context for a membership decision, never shown.
 export const buildInstitutionLifecycleDecisionContext = (world = {}, {
-  institutionId = "", caseIds = [], actorPolities = [], playerCountry = "",
+  institutionId = "", caseIds = [], actorPolities = [], playerCountry = "", date = "",
 } = {}) => {
   const institution = resolveInstitutionRecord(world, institutionId);
   if (!institution) return { text: "", institution: null, cases: [] };
@@ -489,7 +498,14 @@ export const buildInstitutionLifecycleDecisionContext = (world = {}, {
     }
     if (rows.length) relationLines.push(`- ${actor}: ${rows.slice(0, 8).join("; ")}`);
   }
-  const caseLines = cases.map((entry) => `- case ${entry.id}: ${entry.polity} | ${entry.kind} | requested=${entry.requestedStatus || "member"} | status=${entry.status}${entry.terms ? ` | terms=${entry.terms}` : ""}`);
+  const caseLines = cases.map((entry) => {
+    const days = caseOpenDays(entry, date);
+    return `- case ${entry.id}: ${entry.polity} | ${entry.kind} | requested=${entry.requestedStatus || "member"} | status=${entry.status}`
+      + (entry.createdDate ? ` | invited ${entry.createdDate}${days > 0 ? `, ${days} days ago` : ""}` : "")
+      + (entry.decision ? ` | last answer=${entry.decision}` : "")
+      + (entry.terms ? ` | terms=${entry.terms}` : "");
+  });
+  const due = cases.filter((entry) => !samePolity(entry.polity, playerCountry) && lifecycleAnswerDue(entry, date)).map((entry) => entry.polity);
   const scope = lifecycle.identity || {};
   const threatModels = list(scope.primaryThreatModel);
   const actorThreatNotes = actors.filter((actor) => threatModels.some((threat) => lower(threat) === lower(actor)))
@@ -505,6 +521,7 @@ export const buildInstitutionLifecycleDecisionContext = (world = {}, {
     `Current members/participants: ${members.length ? members.map((member) => `${member.polity} (${member.status}${member.role && member.role !== "member" ? `, ${member.role}` : ""})`).join(", ") : "none"}.`,
     `Accession rule: ${lifecycle.accession?.mode || "approval"}; allowed statuses: ${list(lifecycle.accession?.allowedStatuses).join(", ") || "member"}.`,
     ...actorThreatNotes.map((note) => `Compatibility warning: ${note}`),
+    clean(date) ? `Today is ${clean(date)}.` : "",
     "Open lifecycle cases:",
     ...caseLines,
     relationLines.length ? "Canonical bilateral climate with current members:" : "",
@@ -514,10 +531,12 @@ export const buildInstitutionLifecycleDecisionContext = (world = {}, {
     "- Consider the actor's PWv2 government, ideology, goals, fears, domestic pressure, leader disposition and current perceptions supplied elsewhere in this same request.",
     "- Consider geographic/political scope, obligations, current members, rivalries and the institution's stated threat model. A regional identity can make observer/partnership status more plausible than full accession.",
     "- If the actor itself is explicitly the institution's stated adversary/threat, full accession is ordinarily incompatible unless current canonical context clearly describes a transformation or negotiated change; do not accept just because an invitation exists.",
+    "- Before asking for anything, check whether it has been granted: in this conversation, in the charter, or in that government's other cables. What has been granted is settled, and is not asked for again. A delay or request-terms names one concrete thing nobody has granted yet; a wish to review, consult or be reassured once more is not one.",
+    due.length ? `- ${due.join(" and ")}: the time to decide has run out. The answer now is accept, reject or seek-observer, on the merits as they stand today, with the reason. Not delay, and not request-terms.` : "",
     `- Put membership decisions in the top-level lifecycleResponsesJson field as JSON array text. Each object must use the exact acting government and exact case id: {actorName, caseId, decision, reason?, terms?}. Valid decisions: ${INSTITUTION_LIFECYCLE_DECISIONS.join(", ")}. Use [] if nobody decides now. Never act for the human player.`,
     playerCountry ? `Human-controlled polity: ${playerCountry}.` : "",
   ].filter(Boolean).join("\n");
-  return { text: text.slice(0, 7000), institution, cases };
+  return { text: text.slice(0, 7000), institution, cases, due };
 };
 
 
@@ -837,7 +856,7 @@ export const applyInstitutionLifecycleCommandCore = ({
         return { lifecycleCase, resolutionAction: "rejected" };
       }
       if (["request-terms", "delay"].includes(decision)) {
-        lifecycleCase = { ...lifecycleCase, status: "negotiating" };
+        lifecycleCase = { ...lifecycleCase, status: "negotiating", ...(decision === "delay" ? { delays: (Number(current.delays) || 0) + 1 } : {}) };
         setCase(institution, lifecycleCase, localWorld);
         return { lifecycleCase, resolutionAction: decision };
       }

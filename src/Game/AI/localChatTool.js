@@ -13,24 +13,48 @@
 // inside a string. chatActions.js reads the answer as it reads any other.
 // Import-free, so it is tested.
 
-const DECISIONS = ["accept", "reject", "seek-observer", "request-terms", "delay"];
+const FINAL_DECISIONS = ["accept", "reject", "seek-observer"];
+const DECISIONS = [...FINAL_DECISIONS, "request-terms", "delay"];
 
-export const localChatTool = (tool, { speakers = [], caseIds = [], mustAnswer = false } = {}) => {
+export const localChatTool = (tool, { speakers = [], cases = [], mustAnswer = false, mustDecide = false } = {}) => {
+  // cases: [{ id, polity, due }], those of the governments that act here; one that is
+  // `due` has no more time (institutionLifecycleCore.js lifecycleAnswerDue).
   const actions = tool?.schema?.properties?.actions;
   const action = actions?.items;
   if (!action?.properties?.content || !speakers.length) return tool;
   const actorName = { ...action.properties.actorName, enum: [...speakers] };
   const { lifecycleResponsesJson: _asText, ...properties } = tool.schema.properties;
-  const invited = caseIds.length > 0;
+  const invited = cases.length > 0;
+  const decisionOf = ({ id, polity, due }) => ({
+    type: "object",
+    properties: {
+      actorName: { ...action.properties.actorName, enum: [polity] }, caseId: { type: "string", enum: [id], description: "That government's own case." },
+      decision: { type: "string", enum: due ? FINAL_DECISIONS : DECISIONS },
+      reason: { type: "string" },
+      ...(due ? {} : { terms: { type: "string", description: "request-terms: what it asks for that nobody has granted yet." } }),
+    },
+    required: ["actorName", "caseId", "decision", "reason"], additionalProperties: false,
+  });
   return {
     ...tool,
     schema: {
       ...tool.schema,
       properties: {
+        // Before what is said, so that the words follow from the decision.
+        ...(invited ? {
+          lifecycleResponsesJson: {
+            type: "array", maxItems: cases.length,
+            ...(mustDecide ? { minItems: cases.length } : {}),
+            description: mustDecide
+              ? "What each invited government decides now, one entry for each. What it says in actions agrees with it."
+              : "What each invited government decides now: one entry for each that has made up its mind or has a condition to state.",
+            items: cases.length > 1 ? { anyOf: cases.map(decisionOf) } : decisionOf(cases[0]),
+          },
+        } : {}),
         ...properties,
         actions: {
           ...actions,
-          ...(mustAnswer ? { minItems: 1, description: "The actions, in order. The player has just spoken: at least one government answers with send_message." } : {}),
+          ...(mustAnswer ? { minItems: 1, description: "The actions, in order. The player is waiting for an answer: at least one government answers with send_message." } : {}),
           maxItems: 8,
           items: {
             anyOf: [
@@ -46,21 +70,6 @@ export const localChatTool = (tool, { speakers = [], caseIds = [], mustAnswer = 
             ],
           },
         },
-        ...(invited ? {
-          lifecycleResponsesJson: {
-            type: "array", maxItems: caseIds.length,
-            description: "What each invited government decides now, beside what it says: one entry for each that has made up its mind or has a condition to state.",
-            items: {
-              type: "object",
-              properties: {
-                actorName, caseId: { type: "string", enum: [...caseIds], description: "That government's own case." },
-                decision: { type: "string", enum: DECISIONS },
-                reason: { type: "string" }, terms: { type: "string", description: "request-terms: what it asks for." },
-              },
-              required: ["actorName", "caseId", "decision", "reason"], additionalProperties: false,
-            },
-          },
-        } : {}),
       },
       required: [...new Set([...(tool.schema.required ?? []), ...(invited ? ["lifecycleResponsesJson"] : [])])],
     },

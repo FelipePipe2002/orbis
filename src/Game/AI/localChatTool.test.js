@@ -18,12 +18,23 @@ test("a message has its words, and only the governments at the table act", () =>
   assert.equal(lifecycleResponsesJson, undefined, "nobody has been invited anywhere");
 });
 
-test("an invited government decides on its own case, as an object", () => {
-  const { properties, required } = localChatTool(tool, { speakers: ["Chile"], caseIds: ["case-chile"] }).schema;
-  assert.deepEqual(properties.lifecycleResponsesJson.items.properties.caseId.enum, ["case-chile"]);
+test("an invited government decides on its own case, as an object, before it speaks", () => {
+  const chile = { id: "case-chile", polity: "Chile", due: false };
+  const { properties, required } = localChatTool(tool, { speakers: ["Chile"], cases: [chile] }).schema;
+  const one = properties.lifecycleResponsesJson;
+  assert.deepEqual([one.items.properties.caseId.enum, one.items.properties.actorName.enum], [["case-chile"], ["Chile"]]);
+  assert.ok(one.items.properties.decision.enum.includes("delay"));
+  assert.equal(one.minItems, undefined);
   assert.ok(required.includes("lifecycleResponsesJson"));
+  assert.ok(Object.keys(properties).indexOf("lifecycleResponsesJson") < Object.keys(properties).indexOf("actions"));
   assert.equal(properties.actions.minItems, undefined, "silence is an answer when nobody has just spoken");
   assert.equal(tool.schema.properties.lifecycleResponsesJson.type, "string", "the shared contract is not touched");
+  // Asked for its decision with no time left, it cannot put it off again.
+  const asked = localChatTool(tool, { speakers: ["Chile", "Paraguay"], cases: [chile, { id: "case-py", polity: "Paraguay", due: true }], mustDecide: true }).schema.properties.lifecycleResponsesJson;
+  assert.deepEqual([asked.minItems, asked.maxItems], [2, 2]);
+  const [first, second] = asked.items.anyOf;
+  assert.ok(first.properties.decision.enum.includes("request-terms"));
+  assert.deepEqual([second.properties.actorName.enum, second.properties.decision.enum, second.properties.terms], [["Paraguay"], ["accept", "reject", "seek-observer"], undefined]);
 });
 
 test("a government that sends its last message again is caught, a new one or a short one is not", () => {

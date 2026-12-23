@@ -180,6 +180,17 @@ const tellsOf = (event, { participants, title, question }, { begins = false } = 
   return named ? shared >= 1 : shared >= 2;
 };
 
+// Where a story stands after an event moved it. Handed how it stood, the model
+// gives that back word for word; then its newest event tells it better.
+const standingNow = (now, before, event) => {
+  const said = words(now);
+  const old = words(before);
+  const same = [...said].filter((word) => old.has(word)).length / Math.max(1, said.size);
+  if (text(now) && (same < 0.75 || !event)) return text(now, 400);
+  const sentences = text(event?.description, 2000).match(/[^.!?。]+[.!?。]+/gu) ?? [];
+  return text(sentences.slice(0, 2).join("") || event?.title || now || before, 400);
+};
+
 const slug = (value) => fold(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 50);
 const setKey = (names) => list(names).map(fold).sort().join("|");
 
@@ -211,7 +222,7 @@ export const readLocalStorylines = (answer, { events = [], storylines = [], coun
       pressure: clamp((Number(story.pressure) || 40) + stakes, 5, 90),
       momentum: clamp((Number(story.momentum) || 45) + pace, 5, 68),
       startedDate: story.startedDate, kind: story.kind, title: story.title, participants: list(story.participants), eventIndexes: [],
-      state: move === "quiet" ? text(story.state, 500) || text(said?.now, 400) : text(said?.now, 400) || text(story.state, 500),
+      state: move === "quiet" ? text(story.state, 500) || text(said?.now, 400) : standingNow(said?.now, story.state, events[told.at(-1) - 1]),
       question: move === "quiet" && story.question ? story.question : own.question,
       // A story an event moved after its time has some months more.
       endsBy: move !== "ends" && (!story.endsBy || isOver(story, stopDate)) ? addDays(stopDate, LENGTHS["a few months"]) : story.endsBy,

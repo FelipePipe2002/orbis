@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   applyInstitutionLifecycleCommandCore,
   buildInstitutionLifecycleDecisionContext,
+  lifecycleAnswerDue,
   ensureInstitutionLifecycleNegotiationChatCore,
   institutionLifecycleConfirmText,
   institutionLifecycleConversationState,
@@ -125,6 +126,28 @@ test("accession decision context carries institution identity, relations and thr
   assert.match(context.text, /Positive relations alone never imply/);
   assert.match(context.text, /regional identity can make observer\/partnership status more plausible/i);
   assert.match(context.text, /explicitly named in the institution's primary threat model/);
+});
+
+test("an invitation can be put off for a season or three times, and then has to be answered", () => {
+  let founded = foundBaltic(["Republic of Poland"]);
+  const { id: institutionId } = founded.institution;
+  const [caseId] = founded.caseIds;
+  const caseOf = (world) => world.institutions.byId[institutionId].lifecycleCases[caseId];
+  const { createdDate } = caseOf(founded.world);
+  const context = (world, date) => buildInstitutionLifecycleDecisionContext(world, { institutionId, caseIds: [caseId], actorPolities: ["Republic of Poland"], playerCountry: "Republic of Latvia", date });
+  assert.deepEqual(context(founded.world, createdDate).due, []);
+  assert.match(context(founded.world, createdDate).text, /What has been granted is settled/);
+  let world = founded.world;
+  for (const delays of [1, 2, 3]) {
+    assert.equal(lifecycleAnswerDue(caseOf(world), createdDate), false);
+    world = applyInstitutionLifecycleCommandCore({ world, playerCountry: "Republic of Latvia", date: createdDate, command: { type: "respond", institutionId, caseId, actorPolity: "Republic of Poland", decision: "delay" } }).world;
+    assert.equal(caseOf(world).delays, delays);
+  }
+  assert.equal(lifecycleAnswerDue(caseOf(world), createdDate), true);
+  const year = String(Number(createdDate.slice(0, 4)) + 1);
+  const late = context(founded.world, `${year}${createdDate.slice(4)}`);
+  assert.equal(late.due.length, 1);
+  assert.match(late.text, /365 days ago[\s\S]*time to decide has run out/);
 });
 
 test("an invited government can reject without mutating membership", () => {

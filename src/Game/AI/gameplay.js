@@ -589,7 +589,7 @@ import {
   resolveFallbackScriptedImpacts,
   scriptedBeatWrittenNote,
 } from "./scriptedEventImpacts.js";
-import { addGameDays, compareGameDates, diffGameDays, gameDateDayNumber, normalizeGameDate, parseGameDate } from "../../runtime/gameDates.js";
+import { addGameDays, compareGameDates, diffGameDays, gameDateDayNumber, normalizeGameDate, parseGameDate, formatGameDateReadable } from "../../runtime/gameDates.js";
 import {
   EMPTY_RESPONSE_BODY_NOTE,
   HELD_TURN,
@@ -15484,6 +15484,7 @@ export const runChatActionBatch = async ({
       caseIds: stored.lifecycleCaseIds,
       actorPolities: normalizeArray(stored.countries).map((country) => normalizeString(country?.name)).filter(Boolean),
       playerCountry: player,
+      date: normalizeString(time) || normalizeString((bundle.savedGame ?? bundle.game)?.gameDate),
     })
     : null;
   const institutionLifecyclePrompt = lifecycleDecisionContext?.text || "";
@@ -15553,7 +15554,9 @@ export const runChatActionBatch = async ({
     const knowledge = buildCrossChatKnowledge({
       threads: visible,
       polity: speaker,
-      cursors: nextCursors,
+      // A government asked for its decision has all its cables before it, read
+      // or not: what it was promised in them, once shown, was forgotten.
+      cursors: lifecycleResponseRequested && institutionLifecyclePrompt ? {} : nextCursors,
       projectAsSeenBy: threadAsSeenBy,
       compareTime: compareGameDates,
     });
@@ -15599,10 +15602,16 @@ export const runChatActionBatch = async ({
   };
   const shownMessages = withoutUnseenMessages(projected.messages, unseen);
   const recent = shownMessages.slice(-24);
+  // The day a line was said, where it changes: undated, a talk of months ago
+  // reads as this morning's.
+  let saidOn = "";
   const lines = recent.map((message) => {
     const absent = absentFrom(message);
+    const day = normalizeString(message.time);
+    const dated = day && day !== saidOn ? `(${formatGameDateReadable(day) || day})\n` : "";
+    if (day) saidOn = day;
     // A line with no name on it was written by the thread's own player.
-    return `[${message.id}] ${message.speaker || (message.role === "user" ? threadOwner || player : "someone")}: ${message.text}`
+    return `${dated}[${message.id}] ${message.speaker || (message.role === "user" ? threadOwner || player : "someone")}: ${message.text}`
       + (absent.length ? ` (not heard by ${absent.join(", ")})` : "");
   });
   const transcript = [
@@ -15713,7 +15722,7 @@ export const runChatActionBatch = async ({
             ? interactiveInstitutionBallotDirective(autonomousBallotWork)
             : autonomousInstitutionBallotDirective(autonomousBallotWork))
           : lifecycleResponseRequested && institutionLifecyclePrompt
-            ? "The player explicitly requested a response from this institution membership negotiation. Every AI-controlled government at this table that owns an open lifecycle case MUST now return exactly one lifecycle decision for its own exact case: accept, reject, seek-observer, request-terms, or delay. Use delay if that government is not ready to decide. This lifecycle turn is raw JSON: return an actions array (use send_message with actorName/content for any speech) and return lifecycleResponsesJson as an actual JSON array of response objects. Do not use a dialogue field. Prose alone is not a membership decision."
+            ? "The player explicitly requested a response from this institution membership negotiation. Every AI-controlled government at this table that owns an open lifecycle case MUST now return exactly one lifecycle decision for its own exact case: accept, reject, seek-observer, request-terms, or delay. Weigh first what has been granted since it last answered, here and in its own cables: a condition that was met is met. Use delay or request-terms only for one concrete thing that is still open, and never where the context below says the time to decide has run out. What a government says in its message agrees with its decision. This lifecycle turn is raw JSON: return an actions array (use send_message with actorName/content for any speech) and return lifecycleResponsesJson as an actual JSON array of response objects. Do not use a dialogue field. Prose alone is not a membership decision."
             : institutionDebateRequested && formalInstitutionPrompt && normalizeString(institutionProposalId)
               ? `A formal proposal has just been tabled for debate: ${normalizeString(institutionProposalId)}. Begin the Council's opening debate NOW in this same request. The proposal already exists in the formal agenda: do NOT lodge a duplicate and do NOT submit it for voting yet. Have 1-3 relevant AI member governments send concise, substantive opening positions using send_message; they may support, oppose, question, or propose an amendment when genuinely warranted. Do not wait for another player message before beginning the debate.`
               : "Nobody has spoken since your last turn; decide whether anyone would speak now.",
@@ -15748,8 +15757,11 @@ export const runChatActionBatch = async ({
     ...(isAnsweredLocally() ? {
       toolOverride: localChatTool(getGameplayTool("chatActions"), {
         speakers: aiParticipants,
-        caseIds: institutionLifecyclePrompt ? normalizeArray(stored.lifecycleCaseIds) : [],
-        mustAnswer: Boolean(playerMessage),
+        cases: normalizeArray(lifecycleDecisionContext?.cases)
+          .filter((entry) => aiParticipants.some((name) => regionKey(name) === regionKey(entry.polity)))
+          .map((entry) => ({ id: entry.id, polity: aiParticipants.find((name) => regionKey(name) === regionKey(entry.polity)), due: lifecycleDecisionContext.due.includes(entry.polity) })),
+        mustDecide: lifecycleResponseRequested,
+        mustAnswer: Boolean(playerMessage) || lifecycleResponseRequested,
       }),
       validatePayload: (payload, { finalAttempt }) => {
         const copied = finalAttempt ? [] : repeatedSpeakers(payload?.actions, shownMessages);
