@@ -48,7 +48,7 @@ test("news of a war this game never opened opens none", () => {
 });
 
 test("a country that joins stands beside whom it joins", () => {
-  const read = readLocalWar({ event3: fought("a country joins a war", ["Bolivia", "Paraguay"], ["Argentina"]) }, events, { player: "Argentina", wars: [war] });
+  const read = readLocalWar({ event3: fought("a country joins a war", ["Bolivia", "Paraguay"], ["Argentina"]) }, events.with(2, { ...events[2], title: "Bolivian Troops Enter the Chaco" }), { player: "Argentina", wars: [war] });
   assert.deepEqual(decodeWarUpdates(read.warUpdates).map((line) => [line.op, line.actors]), [["join-b", ["Bolivia"]]]);
 });
 
@@ -112,4 +112,16 @@ test("a place the troops have not taken is said to be the enemy's still", () => 
   assert.deepEqual(untaken, ["invade"]);
   const { tool } = buildLocalPlayerEventsRequest({ orders, player: "Argentina", unfinished: untaken, isOwnToGive: isWarOrder });
   assert.deepEqual(tool.schema.properties.order1.properties.outcome.enum, ["carried out in part", "begun: its first measures are in force"]);
+});
+
+test("nobody is put at war by an event that does not name them", () => {
+  const raid = { date: "2026-09-21", title: "Gang Assault on Port-au-Prince Convoy", description: "Gangs attack a convoy. The Haitian police strike back." };
+  const seizure = { date: "2026-08-28", title: "US Seizes Cuban Trawlers", description: "Cuba declares war." };
+  const said = (one_side, other_side) => ({ event1: { war: "a war begins", one_side, other_side } });
+  const starts = (answer, event, extra) => readLocalWar(answer, [event], { player: "Argentina", ...extra }).starts.map(({ sideA, sideB }) => [sideA, sideB]);
+  assert.deepEqual(starts(said(["Cuba", "United States", "Israel"], ["Haiti"]), raid), []);
+  assert.deepEqual(starts(said(["United States", "Israel"], ["Cuba"]), seizure), [[["United States"], ["Cuba"]]]);
+  const spanish = { date: "2026-08-28", title: "Estados Unidos invade una isla", description: "Comienza la guerra." };
+  assert.deepEqual(starts(said(["United States"], ["Haiti"]), spanish, { language: "Spanish" }), [[["United States"], ["Haiti"]]]);
+  assert.deepEqual(starts(said(["United States"], ["Haiti"]), spanish), []);
 });

@@ -31,6 +31,7 @@ if (unknown.size) { console.error(`Not in the scenario: ${[...unknown].join(", "
 const slug = (value) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 world.institutions = { schemaVersion: 1, ledgerVersion: 1, byId: Object.fromEntries(data.institutions.map((institution) => [institution.id, { status: "active", ...institution }])) };
 world.agreements = data.agreements.map((agreement) => ({ id: `treaty-${slug(agreement.title)}`, lastUpdatedDate: agreement.startedDate, ...agreement }));
+world.scenarioFronts = data.fronts ?? [];
 const from = (ref) => (data.sources[ref] ? { sourceEventRefs: data.sources[ref] } : {});
 world.prehistory = {
   version: 1, prompt: "", summary: data.summary, events: data.events,

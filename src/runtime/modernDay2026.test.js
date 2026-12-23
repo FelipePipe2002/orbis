@@ -7,6 +7,7 @@ import * as data from "../../scripts/presets/modern-day-2026.data.mjs";
 import { compilePregameBootstrapCandidate, PREGAME_BOOTSTRAP_CONTRACT_VERSION } from "../Game/AI/pregameBootstrapCompiler.js";
 import { defendersOf } from "./alliances.js";
 import { compareGameDates, parseGameDate } from "./gameDates.js";
+import { scenarioFrontWars } from "./fronts/scenarioFronts.js";
 import { normalizeWorldState } from "./gameState.js";
 import { INSTITUTION_KINDS } from "./institutions.js";
 import { prehistoryProblems } from "./scenarioPrehistory.js";
@@ -46,6 +47,7 @@ test("the wars and crises are taken as the facts of the first day, and all of it
   const compiled = compilePregameBootstrapCandidate({ candidate: { contractVersion: PREGAME_BOOTSTRAP_CONTRACT_VERSION, facts }, world, eventIdsByRef, startDate: data.startDate, round: 1 });
   assert.equal(compiled.ok, true, compiled.error);
   assert.deepEqual([compiled.projectedWorld.wars.length, compiled.projectedWorld.storylines.length], [data.wars.length, facts.length]);
+  assert.deepEqual(scenarioFrontWars(data.fronts, compiled.projectedWorld.wars, data.startDate), [], "each front is of a war on record");
   assert.deepEqual(prehistoryProblems({ events: data.events }, { startDate: data.startDate }), []);
   const dates = [...data.agreements, ...data.wars, ...data.crises].map(({ startedDate }) => startedDate).concat(data.institutions.flatMap(({ foundedDate, members }) => [foundedDate, ...members.map(({ sinceDate }) => sinceDate)])).filter(Boolean);
   for (const date of dates) assert.ok(parseGameDate(date) && compareGameDates(date, data.startDate) < 0, date);

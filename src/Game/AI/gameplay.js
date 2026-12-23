@@ -3023,7 +3023,7 @@ const withLocalWar = async (payload, { plan, period, world, game, colors, signal
   });
   try {
     const answer = await askLocalModel(LOCAL_WAR_TASK, { ...buildLocalWarRequest(events, { player, orders, countries, wars, enemies, language: game?.language }), signal });
-    const read = readLocalWar(answer, events, { player, orders, wars, enemies, battlefields: normalizeArray(world?.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true), date: period.to });
+    const read = readLocalWar(answer, events, { player, orders, wars, enemies, battlefields: normalizeArray(world?.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true), date: period.to, language: game?.language });
     logDebugEvent("turn", "The period's wars, asked on their own of a local model.", read);
     const marks = new Map(read.marks.map((mark) => [mark.index, mark]));
     // A member of an institution that is attacked by another asks the rest to suspend it: the council votes.

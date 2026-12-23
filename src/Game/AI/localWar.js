@@ -196,12 +196,22 @@ export const buildLocalWarRequest = (events, { player = "", orders = [], countri
   };
 };
 
+// Whether an event names a country: by its name, by how that begins ("Haitian"),
+// or by its initials ("US", "UK").
+const isNamed = (event, country) => {
+  const plain = (value) => ` ${fold(value).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const told = plain(`${event?.title ?? ""} ${String(event?.description ?? "").slice(0, 4000)}`);
+  const name = plain(country).trim();
+  const initials = name.split(" ").filter((word) => !["of", "the", "and"].includes(word)).map((word) => word[0]).join("");
+  return Boolean(name) && (told.includes(` ${name.includes(" ") ? name : name.slice(0, Math.max(4, name.length - 2))}`) || (initials.length > 1 && told.includes(` ${initials} `)));
+};
+
 const CHEAP = 2;
 // What the answer says, as the skip's own fields have it: { warUpdates,
 // frontOrders, peaceTreaties, outreach, marks }. `marks`: for each event that
 // tells of a war, { index, warId, combatants }. `battlefields`: those open, whose
 // names an order against the same enemy uses. The events are numbered as given.
-export const readLocalWar = (answer, events, { player = "", orders = [], wars = [], enemies = [], battlefields = [], date = "" } = {}) => {
+export const readLocalWar = (answer, events, { player = "", orders = [], wars = [], enemies = [], battlefields = [], date = "", language = "" } = {}) => {
   const ledger = list(wars).filter(active).map((war) => ({ ...war, sideA: [...list(war.sideA)], sideB: [...list(war.sideB)] }));
   const updates = [];
   const treaties = [];
@@ -216,6 +226,13 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
     if (!WARLIKE.includes(said?.war)) return;
     let one = names(said.one_side);
     let other = names(said.other_side).filter((name) => !one.some((member) => same(member, name)));
+    // Nobody is put at war by an event that does not name them: a gang's attack in
+    // Port-au-Prince became a war of five countries on Haiti (2026-12-23). In
+    // another language a country may go by a name not known here: then only
+    // where the event names one of them by the name that is. (Of a war on record,
+    // those who are in it need no naming.)
+    const told = (name) => same(name, player) || isNamed(event, name) || (said.war !== BEGINS && ledger.some((war) => sideOf(war, name) >= 0));
+    if (!language || fold(language) === "english" || [...one, ...other].some((name) => isNamed(event, name))) [one, other] = [one.filter(told), other.filter(told)];
     if (!one.length || !other.length) return;
     if (other.some((name) => same(name, player)) && one.some((name) => attacked.has(fold(name)))) [one, other] = [other, one];
     const known = one.flatMap((a) => other.map((b) => warBetween(ledger, a, b))).find(Boolean);

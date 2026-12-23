@@ -145,6 +145,12 @@ export const wars = [
     assessment: { pressure: 90, momentum: 68, state: "The understanding of 17 June has collapsed. American aircraft have struck southern Iran again after drone attacks on tankers, and since mid-July the American navy blockades Iran's ports once more." } },
 ];
 
+// The front as it stands: both sides dug in along a line that hardly moves. As
+// many formations as the two have in the field beside each other, Russia with more.
+export const fronts = [
+  { name: "Ukrainian Front", sides: [["Russia"], ["Ukraine"]], war: true, troops: [70, 60], stance: ["dig in", "dig in"], generals: [[], []] },
+];
+
 const crisis = (ref, processKind, title, participants, pressure, momentum, startedDate, state) => ({ ref, processKind, title, participants: participants.split(",").map((name) => name.trim()), pressure, momentum, startedDate, state });
 export const crises = [
   crisis("hormuz", "economy", "The Closed Strait of Hormuz", "Iran, Saudi Arabia, United Arab Emirates, Kuwait, Qatar, Iraq", 85, 65, "2026-03-01", "Iran claims the right to decide who passes the Strait of Hormuz. Few tankers dare it, the Gulf's oil and gas pile up behind it, and fuel and fertiliser are dear everywhere."),
