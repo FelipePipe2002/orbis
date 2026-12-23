@@ -39,6 +39,8 @@ import {
     writeGoalOpen,
     writePanelHeight,
 } from "./actionsPanelLayout.js";
+import { panelSizeCss } from "./panelSize.js";
+import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 
 dayjs.extend(advancedFormat);
 
@@ -839,6 +841,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     const showSuggested = hasRequestedSuggestions || isSuggesting || suggestions.length > 0;
     // The height the player dragged the panel to (null: the default), kept too.
     const panelRef = React.useRef(null);
+    const [panelSize, setPanelSize] = usePanelSize("actions");
     const [panelHeight, setPanelHeight] = React.useState(() => readPanelHeight(browserStorage()));
     const commitPanelHeight = React.useCallback((px) => {
         setPanelHeight(px);
@@ -1090,18 +1093,19 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             [PANEL_HEIGHT_VAR]: panelHeightCss(panelHeight, APP_HEIGHT),
             height: `var(${PANEL_HEIGHT_VAR})`,
             minHeight: "10rem",
-            left: "0rem",
+            left: "0.5rem",
             maxWidth: "calc(100vw - 1rem)",
             opacity: isOpen ? 1 : 0,
             overflow: "hidden",
             pointerEvents: isOpen ? "auto" : "none",
             position: "fixed",
             transition: "bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease",
-            width: "26.25rem",
+            width: panelSizeCss("actions", isTouch ? null : panelSize).width,
             zIndex: 9998,
         }}
         >
         <PanelResizeHandle panelRef={panelRef} height={panelHeight} onCommit={commitPanelHeight} touch={isTouch} shown={isOpen} />
+        {!isTouch && <PanelCorner panelRef={panelRef} size={panelSize} onCommit={setPanelSize} axis="width" shown={isOpen} />}
         <div
         style={{
             alignItems: "center",
@@ -1109,7 +1113,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             display: "flex",
             gap: "0.5rem",
             justifyContent: "space-between",
-            padding: isTouch ? "0.6rem 0.9rem 0.55rem" : "0.8rem 1rem 0.65rem",
+            padding: isTouch ? "0.6rem 0.9rem 0.55rem" : "0.8rem 1.75rem 0.65rem 1rem",
         }}
         >
         <div role="tablist" style={{ display: "flex", gap: ".35rem", minWidth: 0, overflowX: "auto", scrollbarWidth: "none" }}>

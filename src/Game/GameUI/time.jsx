@@ -63,6 +63,8 @@ import { foreseenFronts, onForeseenFronts } from "../AI/foreseenFronts.js";
 import { strikeBounds, strikesOfEvent } from "../../runtime/strikes.js";
 import { replayStrikes, showStrikesOfEvent } from "../Map/strikeStore.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
+import { panelSizeCss } from "./panelSize.js";
+import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { primeRuntimeValue } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { MAP_SETTING_KEYS, getMapSettingDefaultOn, useMapSetting, useMapSettingValue, useMotionSetting } from "../../runtime/mapSettings.js";
@@ -107,7 +109,7 @@ const ensureTimelineStyles = () => {
     }
 
     .timeline-markdown p {
-        margin: 0 0 0.45rem 0;
+        margin: 0 0 0.7rem 0;
     }
 
     .timeline-markdown p:last-child {
@@ -779,7 +781,8 @@ const FiledEventsSection = ({ events }) => {
     );
 };
 
-const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onToggleMapChanges = null }) => {
+// `folded` shows the headline alone; `onToggle`, where there is one, opens and folds it.
+const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onToggleMapChanges = null, folded = false, onToggle = null }) => {
     // The model's category tags, then what the event is about: links the map
     // can fly to when the card has them, the participants it names otherwise.
     const links = useMemo(
@@ -805,14 +808,21 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
     // A streamed card the engine's own checks will keep off the timeline, marked
     // while the model is still writing (AI/gameplay.js markStreamedEvents).
     const filed = event.filed && typeof event.filed === "object" ? event.filed : null;
+    const major = String(event.importance || "").toLowerCase() === "major";
+    const headline = (
+        <span data-no-translate={written} style={{ color: "rgba(255,255,255,0.97)", display: "block", fontSize: major && !folded ? "1.12rem" : "1rem", fontWeight: 720, lineHeight: 1.32, textWrap: "pretty" }}>
+        {event.title}
+        </span>
+    );
 
     return (
         <div
         style={{
             background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.045))",
             border: filed ? "1px dashed rgba(255,255,255,0.14)" : "1px solid rgba(255,255,255,0.08)",
-            borderRadius: "16px",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03)",
+            borderRadius: "12px",
+            // A major event is told from the rest by its edge, and by the word.
+            boxShadow: major ? "inset 3px 0 0 var(--oh-ui-accent, rgba(250,204,21,0.8))" : "none",
             opacity: filed ? 0.6 : 1,
             overflow: "hidden",
         }}
@@ -821,21 +831,21 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
         <div
         style={{
             alignItems: "center",
-            background: "var(--oh-ui-overlay-header, rgba(255,255,255,0.02))",
-            borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,0.05))",
             display: "flex",
             gap: "0.45rem",
             justifyContent: "space-between",
-            padding: "0.85rem 1rem 0.7rem",
+            padding: "0.8rem 1.1rem 0",
         }}
         >
-        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-        <MetricPill icon={<CalendarIcon />} tone="default">
+        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.65rem" }}>
+        <span style={{ alignItems: "center", color: "rgba(255,255,255,0.62)", display: "inline-flex", fontSize: "0.76rem", fontVariantNumeric: "tabular-nums", fontWeight: 600, gap: "0.35rem" }}>
+        <CalendarIcon />
         {formatDate(event.date)}
-        </MetricPill>
+        </span>
+        {major && <span style={{ color: "var(--oh-ui-text, #fde68a)", fontSize: "0.76rem", fontWeight: 750 }}>Major</span>}
         {mapChangeCount > 0 && (
-            <MetricPill icon={<MapIcon />} tone="accent" active={showMapChanges} onClick={toggleMapChanges}>
-            {mapChangeCount} map change{mapChangeCount === 1 ? "" : "s"}{showMapChanges ? " ▴" : " ▾"}
+            <MetricPill icon={<MapIcon />} tone="accent" active={showMapChanges && !folded} onClick={folded ? null : toggleMapChanges}>
+            {mapChangeCount} map change{mapChangeCount === 1 ? "" : "s"}{folded ? "" : showMapChanges ? " ▴" : " ▾"}
             </MetricPill>
         )}
         {event.source === "fallback" && (
@@ -844,18 +854,16 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
         </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem", padding: "0.95rem 1rem 1rem" }}>
-        {(tags.length > 0 || links?.length > 0 || struck) && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-            {struck && <StrikePill onWatch={() => lookups?.watchStrikes?.(event)} />}
-            {tags.map((tag) => (
-                <TagPill key={`${event.id}-${tag}`}>{tag}</TagPill>
-            ))}
-            {(links ?? []).map((link) => (
-                <LinkPill key={`${event.id}-link-${link.kind}-${link.label}`} link={link} onFocus={lookups?.focusLink} />
-            ))}
-            </div>
-        )}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem", padding: folded ? "0.35rem 1.1rem 0.8rem" : "0.35rem 1.1rem 1.1rem" }}>
+        {onToggle ? (
+            <button type="button" className="oh-tap-row" aria-expanded={!folded} onClick={onToggle}
+            style={{ alignItems: "baseline", background: "none", border: "none", color: "inherit", cursor: "pointer", display: "flex", font: "inherit", gap: "0.6rem", justifyContent: "space-between", padding: 0, textAlign: "left", width: "100%" }}>
+            {headline}
+            <span aria-hidden="true" style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }}>{folded ? "▾" : "▴"}</span>
+            </button>
+        ) : headline}
+        {!folded && (
+        <>
         {showMapChanges && mapChanges.length > 0 && (
             <div style={{ background: "rgba(96,165,250,0.06)", border: "1px solid rgba(96,165,250,0.18)", borderRadius: "12px", display: "grid", gap: "0.3rem", padding: "0.55rem 0.7rem" }}>
             <div style={{ color: "#bfdbfe", fontSize: "0.64rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>What changed on the map</div>
@@ -868,12 +876,8 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
             </div>
         )}
 
-        <div data-no-translate={written} style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.82rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>
-        {event.title}
-        </div>
-
         {event.description && (
-            <Markdown bare className="timeline-markdown" written={written !== undefined} style={{ color: "rgba(228,228,231,0.82)", fontSize: "0.77rem", lineHeight: "1.58" }}>
+            <Markdown bare className="timeline-markdown" written={written !== undefined} style={{ color: "rgba(236,236,239,0.88)", fontSize: "0.9rem", lineHeight: "1.62" }}>
             {event.description}
             </Markdown>
         )}
@@ -883,6 +887,21 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
             <div style={{ display: "grid", gap: "0.35rem" }}>
             {documents.map((report) => <EventDocument key={report.id} report={report} />)}
             </div>
+        )}
+
+        {/* What it is about and where, after the story: the player reads first. */}
+        {(tags.length > 0 || links?.length > 0 || struck) && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
+            {struck && <StrikePill onWatch={() => lookups?.watchStrikes?.(event)} />}
+            {tags.map((tag) => (
+                <TagPill key={`${event.id}-${tag}`}>{tag}</TagPill>
+            ))}
+            {(links ?? []).map((link) => (
+                <LinkPill key={`${event.id}-link-${link.kind}-${link.label}`} link={link} onFocus={lookups?.focusLink} />
+            ))}
+            </div>
+        )}
+        </>
         )}
 
         {footer}
@@ -940,7 +959,7 @@ const EngineChangesNote = ({ receipt }) => {
     const summary = useMemo(() => describeReceiptForPlayer(receipt), [receipt]);
     if (!summary) return null;
     return (
-        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", marginTop: "0.75rem", overflow: "hidden" }}>
+        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", flexShrink: 0, marginTop: "0.75rem", overflow: "hidden" }}>
         <button
         type="button"
         className="oh-tap-row"
@@ -1006,21 +1025,31 @@ const PanelChrome = ({
     title,
     topOffset,
     onClose,
+    // Which size it keeps (panelSize.js), what its header carries beside the
+    // title, and what stays in reach under the scrolled part.
+    sizeKey = "timeline",
+    headerTools = null,
+    footer = null,
 }) => {
     const hasHeaderText = Boolean(eyebrow || title || subtitle);
+    const panelRef = React.useRef(null);
+    const [size, setSize] = usePanelSize(sizeKey);
+    const isTouch = useTouchPrimary();
+    const sizeCss = panelSizeCss(sizeKey, isTouch ? null : size, { appHeight: APP_HEIGHT, tall: sizeKey === "events" });
 
     return (
         <div
+        ref={panelRef}
         style={{
             ...panelSurface,
-            bottom: isOpen ? `calc(4.9rem + ${SAFE_BOTTOM})` : "-34rem",
+            // Out below by its own height, whatever that is.
+            bottom: isOpen ? `calc(4.9rem + ${SAFE_BOTTOM})` : `calc(-1 * ${APP_HEIGHT})`,
             display: "flex",
             flexDirection: "column",
-            // Match the Actions/Chat panels: on short laptop screens the sliver
-            // calc(100vh - 33rem) collapsed to the 10rem floor, so grow to at
-            // least 30rem while still capping at calc(100vh - 9rem) to fit. (The
-            // min() already caps height, so no separate maxHeight is needed.)
-            height: `min(calc(${APP_HEIGHT} - 9rem), max(calc(${APP_HEIGHT} - 33rem), 30rem))`,
+            // Its own default or the size dragged to, never past the 9rem the
+            // top bar and the dock need (panelSize.js).
+            height: sizeCss.height,
+            width: sizeCss.width,
             left: `calc(0.5rem + ${SAFE_LEFT})`,
             maxWidth: `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})`,
             minHeight: "10rem",
@@ -1029,14 +1058,15 @@ const PanelChrome = ({
             transition: "bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease",
         }}
         >
+        {!isTouch && <PanelCorner panelRef={panelRef} size={size} onCommit={setSize} shown={isOpen} />}
         <div
         style={{
             borderBottom: hasHeaderText ? "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))" : "none",
             flexShrink: 0,
-            padding: hasHeaderText ? "1rem 1.25rem 0.75rem" : "0.7rem 0.75rem 0",
+            padding: hasHeaderText ? "0.9rem 1.75rem 0.75rem 1.25rem" : "0.7rem 1.75rem 0 0.75rem",
         }}
         >
-        <div style={{ alignItems: "center", display: "flex", justifyContent: hasHeaderText ? "space-between" : "flex-end" }}>
+        <div style={{ alignItems: "center", display: "flex", gap: "0.75rem", justifyContent: hasHeaderText ? "space-between" : "flex-end" }}>
         {hasHeaderText && (
             <div style={{ minWidth: 0 }}>
             {eyebrow && (
@@ -1049,13 +1079,9 @@ const PanelChrome = ({
                 {title}
                 </div>
             )}
-            {subtitle && (
-                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.75rem", lineHeight: "1.45", marginTop: "0.12rem" }}>
-                {subtitle}
-                </div>
-            )}
             </div>
         )}
+        {headerTools && <div style={{ marginLeft: "auto" }}>{headerTools}</div>}
         <button
         type="button"
         className="oh-tap"
@@ -1085,14 +1111,51 @@ const PanelChrome = ({
         <CloseIcon />
         </button>
         </div>
+        {/* A line of its own: beside the switch and the ✕ a phone broke it into five. */}
+        {subtitle && (
+            <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.76rem", lineHeight: "1.45", marginTop: "0.2rem" }}>
+            {subtitle}
+            </div>
+        )}
         </div>
 
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.85rem", minHeight: 0, overflowY: "auto", padding: "0.95rem 1.25rem 1.25rem", scrollbarWidth: "none" }}>
+        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.85rem", minHeight: 0, overflowY: "auto", padding: "0.95rem 1.25rem 1.25rem", scrollbarColor: "rgba(255,255,255,0.22) transparent", scrollbarWidth: "thin" }}>
         {children}
         </div>
+        {footer && (
+            <div style={{ borderTop: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", flexShrink: 0, padding: "0.7rem 1.25rem 0.8rem" }}>
+            {footer}
+            </div>
+        )}
         </div>
     );
 };
+
+// How the Events panel shows a turn: every story open, or its headlines alone
+// to pick from. Kept on this device.
+const EVENTS_VIEW_KEY = "oh-events-view";
+const readEventsView = () => {
+    try { return window.localStorage.getItem(EVENTS_VIEW_KEY) === "headlines" ? "headlines" : "stories"; } catch { return "stories"; }
+};
+const EventsViewSwitch = ({ view, onChange }) => (
+    <div role="group" aria-label="How events are shown" style={{ border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))", borderRadius: "9px", display: "flex", overflow: "hidden" }}>
+    {[["stories", "Stories"], ["headlines", "Headlines"]].map(([key, label]) => (
+        <button
+        key={key}
+        type="button"
+        className="oh-tap-row"
+        aria-pressed={view === key}
+        onClick={() => onChange(key)}
+        style={{
+            background: view === key ? "var(--oh-ui-active, rgba(255,255,255,0.14))" : "none", border: "none",
+            color: view === key ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.58)", cursor: "pointer", font: "inherit", fontSize: "0.74rem", fontWeight: 650, padding: "0.34rem 0.65rem",
+        }}
+        >
+        {label}
+        </button>
+    ))}
+    </div>
+);
 
 // What today has cost and what the next skip will, under the skip buttons
 // (AI/requestBudget.js). A player on a free key has a few hundred requests a
@@ -2085,6 +2148,18 @@ const TimelineHistoryPanel = ({
     ? filteredEvents.slice(0, Math.min(visibleEventCount, totalEvents))
     : [];
     const hasMoreEvents = visibleEvents.length < totalEvents;
+    const [view, setView] = useState(readEventsView);
+    const [opened, setOpened] = useState(() => new Set());
+    const chooseView = (next) => {
+        setView(next);
+        setOpened(new Set());
+        try { window.localStorage.setItem(EVENTS_VIEW_KEY, next); } catch { /* only a preference */ }
+    };
+    const toggleOpened = (id) => setOpened((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+    });
     const scrollAnchorRef = React.useRef(null);
     const scrollAnchorIndex = pastTurn ? 0 : visibleEvents.length - 1;
     // The reveal buttons pin a compact minHeight inline, which the finger-sized
@@ -2155,6 +2230,7 @@ const TimelineHistoryPanel = ({
             return;
         }
         handledFocusRef.current = focusRequest.seq;
+        setOpened((current) => new Set(current).add(focusId));
         const card = Array.from(listRef.current?.querySelectorAll("[data-event-id]") ?? [])
             .find((node) => node.dataset.eventId === focusId);
         card?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2165,6 +2241,109 @@ const TimelineHistoryPanel = ({
         const timer = setTimeout(() => setMarkedEventId(""), 2600);
         return () => clearTimeout(timer);
     }, [markedEventId]);
+
+    // Under the list and always in reach, however long the last story is.
+    const revealControls = (
+        <div style={{ display: "grid", gap: "0.45rem" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+                <button
+                type="button"
+                className="oh-tap-row"
+                onClick={() => onRevealNextEvent()}
+                style={{
+                    ...ghostButtonStyle,
+                    minHeight: isTouch ? undefined : "2.5rem",
+                    flex: "1 1 11rem",
+                    background: "var(--oh-ui-active, rgba(255,255,255,0.14))",
+                    fontSize: "0.82rem",
+                }}
+                >
+                <ChevronDownIcon />
+                <span>Next event</span>
+                </button>
+                {/* The interrupt: fast-forwards the reveal (and the staged map)
+                    to the final state. Nothing is truncated — every event stays. */}
+                <button
+                type="button"
+                className="oh-tap-row"
+                onClick={() => onRevealAll?.()}
+                style={{
+                    ...ghostButtonStyle,
+                    minHeight: isTouch ? undefined : "2.5rem",
+                    opacity: 0.75,
+                    flex: "0 1 auto",
+                }}
+                >
+                <span>Skip to end ({totalEvents - visibleEvents.length} more)</span>
+                </button>
+        </div>
+                {/* Intervene: stop the round HERE. The revealed events are canon,
+                    the rest never happened, and the game's date is the last
+                    revealed event's — so the player's orders go out before what
+                    came next. Costs no request (AI/intervene.js). Only offered
+                    with no category filter on: the count is by reveal order. */}
+                {canIntervene && !categoryFilter && typeof onIntervene === "function" && (
+                    intervening === "asking" ? (
+                        <div
+                        style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "0.4rem",
+                            padding: "0.6rem 0.7rem",
+                            borderRadius: "0.6rem",
+                            border: "1px solid rgba(251,191,36,0.55)",
+                            background: "rgba(251,191,36,0.10)",
+                            fontSize: "0.78rem",
+                            lineHeight: 1.4,
+                        }}
+                        >
+                        {/* One whole sentence per count, the date read as the event
+                            cards read it ("Mar 1, 218 BC"), never the stored text. */}
+                        <span>
+                            {totalEvents - visibleEvents.length === 1
+                                ? `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The 1 event not yet revealed will be discarded — it never happens — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`
+                                : `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The ${totalEvents - visibleEvents.length} events not yet revealed will be discarded — they never happen — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`}
+                        </span>
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                            <button
+                            type="button"
+                            className="oh-tap-row"
+                            onClick={handleInterveneClick}
+                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", border: "1px solid rgba(251,191,36,0.8)", background: "rgba(251,191,36,0.22)" }}
+                            >
+                            <span>Stop here</span>
+                            </button>
+                            <button
+                            type="button"
+                            className="oh-tap-row"
+                            onClick={() => setInterveneState({ recordId: record.id, state: "idle" })}
+                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", opacity: 0.8 }}
+                            >
+                            <span>Keep going</span>
+                            </button>
+                        </div>
+                        </div>
+                    ) : (
+                        <button
+                        type="button"
+                        className="oh-tap-row"
+                        onClick={handleInterveneClick}
+                        disabled={intervening === "working"}
+                        title="Stop the round here: what is revealed happened, what is not never does, and you act before it."
+                        style={{
+                            ...ghostButtonStyle,
+                            minHeight: isTouch ? undefined : "1.9rem",
+                            opacity: intervening === "working" ? 0.7 : 0.9,
+                            width: "100%",
+                            cursor: intervening === "working" ? "default" : "pointer",
+                        }}
+                        >
+                        <span>{intervening === "working" ? "Stopping the round…" : "✋ Intervene here"}</span>
+                        </button>
+                    )
+                )}
+        </div>
+    );
 
     return (
         <PanelChrome
@@ -2181,8 +2360,11 @@ const TimelineHistoryPanel = ({
             rangeLabel={record.rangeLabel || ""}
             />
         ) : (record?.rangeLabel || "")}
-        title="Events"
+        title={totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
         topOffset={topOffset}
+        sizeKey="events"
+        headerTools={totalEvents > 1 ? <EventsViewSwitch view={view} onChange={chooseView} /> : null}
+        footer={record && hasMoreEvents ? revealControls : null}
         >
         {/* The shared markdown sheet: tables in an event body or a document. */}
         <MarkdownStyleInjector />
@@ -2342,108 +2524,13 @@ const TimelineHistoryPanel = ({
                     lookups={lookups}
                     openMapChanges={openMapChanges ? openMapChanges.has(openKey) : null}
                     onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(openKey) : null}
+                    folded={view === "headlines" && !opened.has(event.id)}
+                    onToggle={view === "headlines" ? () => toggleOpened(event.id) : null}
                     footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : null}
                     />
                     </div>
                 );
             })}
-            {hasMoreEvents && (
-                <>
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => onRevealNextEvent()}
-                style={{
-                    ...ghostButtonStyle,
-                    minHeight: isTouch ? undefined : "2.5rem",
-                    width: "100%",
-                }}
-                >
-                <ChevronDownIcon />
-                <span>Next event</span>
-                </button>
-                {/* The interrupt: fast-forwards the reveal (and the staged map)
-                    to the final state. Nothing is truncated — every event stays. */}
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => onRevealAll?.()}
-                style={{
-                    ...ghostButtonStyle,
-                    minHeight: isTouch ? undefined : "1.9rem",
-                    opacity: 0.75,
-                    width: "100%",
-                }}
-                >
-                <span>Skip to end ({totalEvents - visibleEvents.length} more)</span>
-                </button>
-                {/* Intervene: stop the round HERE. The revealed events are canon,
-                    the rest never happened, and the game's date is the last
-                    revealed event's — so the player's orders go out before what
-                    came next. Costs no request (AI/intervene.js). Only offered
-                    with no category filter on: the count is by reveal order. */}
-                {canIntervene && !categoryFilter && typeof onIntervene === "function" && (
-                    intervening === "asking" ? (
-                        <div
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.4rem",
-                            padding: "0.6rem 0.7rem",
-                            borderRadius: "0.6rem",
-                            border: "1px solid rgba(251,191,36,0.55)",
-                            background: "rgba(251,191,36,0.10)",
-                            fontSize: "0.78rem",
-                            lineHeight: 1.4,
-                        }}
-                        >
-                        {/* One whole sentence per count, the date read as the event
-                            cards read it ("Mar 1, 218 BC"), never the stored text. */}
-                        <span>
-                            {totalEvents - visibleEvents.length === 1
-                                ? `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The 1 event not yet revealed will be discarded — it never happens — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`
-                                : `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The ${totalEvents - visibleEvents.length} events not yet revealed will be discarded — they never happen — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`}
-                        </span>
-                        <div style={{ display: "flex", gap: "0.4rem" }}>
-                            <button
-                            type="button"
-                            className="oh-tap-row"
-                            onClick={handleInterveneClick}
-                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", border: "1px solid rgba(251,191,36,0.8)", background: "rgba(251,191,36,0.22)" }}
-                            >
-                            <span>Stop here</span>
-                            </button>
-                            <button
-                            type="button"
-                            className="oh-tap-row"
-                            onClick={() => setInterveneState({ recordId: record.id, state: "idle" })}
-                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", opacity: 0.8 }}
-                            >
-                            <span>Keep going</span>
-                            </button>
-                        </div>
-                        </div>
-                    ) : (
-                        <button
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={handleInterveneClick}
-                        disabled={intervening === "working"}
-                        title="Stop the round here: what is revealed happened, what is not never does, and you act before it."
-                        style={{
-                            ...ghostButtonStyle,
-                            minHeight: isTouch ? undefined : "1.9rem",
-                            opacity: intervening === "working" ? 0.7 : 0.9,
-                            width: "100%",
-                            cursor: intervening === "working" ? "default" : "pointer",
-                        }}
-                        >
-                        <span>{intervening === "working" ? "Stopping the round…" : "✋ Intervene here"}</span>
-                        </button>
-                    )
-                )}
-                </>
-            )}
             {/* Once the whole turn is revealed: what was written but kept off
                 the timeline, so no card watched arriving just disappears. */}
             {!live && !hasMoreEvents && <FiledEventsSection events={record.filedEvents ?? []} />}

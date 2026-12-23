@@ -1465,6 +1465,8 @@ async function callOpenAIStyleChatCompletions({
             // Qwen3.5 9B left every optional list out of a whole campaign's
             // events. So the shape is written out for it (schemaOutline.js).
             : structuredMode === "json_schema" && isLocalEndpoint(normalizeEndpoint(endpoint))
+            // (Asked besides to write it on one line, to save the fifth of its answer
+            // that is spaces, it stopped after one to four events of fourteen.)
             ? `${systemPrompt}\n\n${buildAnswerFormatBlock(tool.schema)}`
             : systemPrompt;
         const requestSystemPrompt = insistedOnToolCall

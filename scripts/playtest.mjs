@@ -2,6 +2,7 @@
 /*! Open Historia — a scripted campaign played by a real model, and its score © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // Usage:
 //   node scripts/playtest.mjs <out-folder> [--turns 4] [--days 30] [--endpoint http://127.0.0.1:8808/v1] [--model qwen3.5:9b]
+//        [--from <data-folder> [--first-turn 2]]   go on from the game in a run's data folder, which is copied
 //   OH_PLAYTEST_KEY=<key> when the model server needs one
 //
 // Plays the same new game with the same orders every time, so that a change to
@@ -32,6 +33,8 @@ const days = Number(flag("days", 30));
 const endpoint = flag("endpoint", "http://127.0.0.1:8808/v1");
 const model = flag("model", "qwen3.5:9b");
 const port = Number(flag("port", 3177));
+const from = flag("from", "");
+const firstTurn = Number(flag("first-turn", 1));
 const ORIGIN = `http://127.0.0.1:${port}`;
 
 // Orders whose outcome belongs on the map or in a ledger, two a turn.
@@ -97,6 +100,7 @@ if (!process.env.PLAYTEST_VERBOSE) for (const level of ["log", "info", "warn", "
 
 // ---- A server and a new game of its own ---------------------------------------
 fs.mkdirSync(path.join(out, "data"), { recursive: true });
+if (from) fs.cpSync(path.resolve(from), path.join(out, "data"), { recursive: true });
 const server = spawn(process.execPath, [path.join(root, "server/server.js")], {
   env: { ...process.env, PORT: String(port), OH_DATA_DIR: path.join(out, "data"), OH_PLAYTEST_KEY: "" }, stdio: "ignore",
 });
@@ -109,8 +113,10 @@ const api = async (route, method = "GET", body) => {
 for (let tries = 0; ; tries += 1) {
   try { await api("/api/scenarios"); break; } catch (error) { if (tries > 60) throw error; await new Promise((done) => setTimeout(done, 500)); }
 }
-const created = await api("/api/games", "POST", { scenarioId: "default", name: "Playtest", setActive: true, gamePatch: { country: "Argentina", difficulty: "medium", language: "English" } });
-await api("/api/games/active", "PUT", { gameId: created.id ?? created.game?.id });
+if (!from) {
+  const created = await api("/api/games", "POST", { scenarioId: "default", name: "Playtest", setActive: true, gamePatch: { country: "Argentina", difficulty: "medium", language: "English" } });
+  await api("/api/games/active", "PUT", { gameId: created.id ?? created.game?.id });
+}
 
 const load = (file) => import(pathToFileURL(path.join(root, file)).href);
 const { LOCAL_AI_STUDIO_TEMPLATE, addConnection, addEntry, getFallbackList, removeEntry } = await load("src/Game/AI/providerConfig.js");
@@ -127,7 +133,8 @@ const opsOf = (event) => Object.entries(event.impacts ?? {}).filter(([key, value
 const seen = new Set();
 const played = [];
 let before = sizes(await api("/api/runtime/json/world"));
-for (let turn = 0; turn < turns; turn += 1) {
+for (const event of await api("/api/runtime/json/events").catch(() => [])) seen.add(event.id);
+for (let turn = firstTurn - 1; turn < firstTurn - 1 + turns; turn += 1) {
   const actions = await api("/api/runtime/json/actions").catch(() => []);
   const orders = (ORDERS[turn % ORDERS.length]).map((text, index) => ({ id: `action-playtest-${turn}-${index}`, kind: "action", source: "manual", status: "planned", title: text, text, rawInput: text, createdAt: new Date().toISOString(), invitees: [], participants: [], chatStarter: "", suggestionTopic: "" }));
   await api("/api/runtime/json/actions", "PUT", [...actions, ...orders]);
@@ -150,6 +157,8 @@ for (let turn = 0; turn < turns; turn += 1) {
     events: events.map((event) => ({ date: event.date, title: event.title, description: event.description, importance: event.importance, places: event.places ?? [], ops: opsOf(event), claims: CLAIMS.test(`${event.title} ${event.description}`) })),
   });
   before = after;
+  // Written as the run goes, so that one cut short still shows what it was sent.
+  fs.writeFileSync(path.join(out, "calls.json"), JSON.stringify(calls.map(({ done, ...call }) => call), null, 1));
   say(`turn ${turn + 1}: ${seconds}s, ${events.length} events, ops ${events.filter((event) => opsOf(event).length).length}, ledgers ${JSON.stringify(played.at(-1).ledgers)}, orders ${played.at(-1).ordersResolved}/2 ${failure || played.at(-1).fallback}`);
 }
 
@@ -165,12 +174,12 @@ const score = {
   ledgerChanges: played.reduce((sum, turn) => sum + Object.values(turn.ledgers).reduce((total, value) => total + Math.max(0, value), 0), 0),
   ops: all.flatMap((event) => event.ops).reduce((counts, op) => { const [key, n] = op.split(":"); return { ...counts, [key]: (counts[key] ?? 0) + Number(n) }; }, {}),
   ordersResolved: `${played.reduce((sum, turn) => sum + turn.ordersResolved, 0)}/${turns * 2}`,
+  cutOff: calls.filter((call) => /"finish_reason": ?"(?:length|error)"/.test(call.answer ?? "")).length,
   notMinorShare: share(all.filter((event) => event.importance !== "minor").length, all.length),
   withPlacesShare: share(all.filter((event) => event.places.length).length, all.length),
   fallbacks: played.filter((turn) => turn.fallback || turn.failure).length,
   secondsPerTurn: Math.round(played.reduce((sum, turn) => sum + turn.seconds, 0) / turns),
 };
 fs.writeFileSync(path.join(out, "report.json"), JSON.stringify({ score, played }, null, 1));
-fs.writeFileSync(path.join(out, "calls.json"), JSON.stringify(calls.map(({ done, ...call }) => call), null, 1));
 say(JSON.stringify(score, null, 1));
 process.exit(0);

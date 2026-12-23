@@ -35,6 +35,25 @@ const MAJOR_AGREEMENTS = new Set(["mutual_defense", "alliance"]);
 // cuts the answer off (one skip in four, two minutes each).
 export const localEventLimit = (days) => Math.min(16, Math.max(5, Math.ceil((Number(days) || 0) / 3) + 4));
 
+// The same for everything else in the answer. A grammar without a limit lets a
+// model that has begun to repeat itself go on until its output is cut off, and
+// an answer cut off is lost whole; with one, the list or the text is closed and
+// the answer goes on. Generous: what a good answer needs is well inside them.
+const LIST_LIMIT = 6;
+const TEXT_LIMIT = 500;
+const STORY_LIMIT = 1600;
+export const withLimits = (schema, key = "") => {
+  if (Array.isArray(schema)) return schema.map((entry) => withLimits(entry));
+  if (!schema || typeof schema !== "object") return schema;
+  const out = Object.fromEntries(Object.entries(schema).map(([name, value]) => [name,
+    name === "properties"
+      ? Object.fromEntries(Object.entries(value).map(([field, entry]) => [field, withLimits(entry, field)]))
+      : ["items", "anyOf", "oneOf"].includes(name) ? withLimits(value) : value]));
+  if (out.type === "array") out.maxItems = Math.min(out.maxItems ?? LIST_LIMIT, 16);
+  if (out.type === "string" && !out.enum) out.maxLength = Math.min(out.maxLength ?? Infinity, key === "description" || key.endsWith("Updates") ? STORY_LIMIT : TEXT_LIMIT);
+  return out;
+};
+
 // And each event says where it happens, which it otherwise leaves out.
 export const forLocalModel = (tool, days) => {
   const events = tool?.schema?.properties?.events;
@@ -42,7 +61,7 @@ export const forLocalModel = (tool, days) => {
   const { items } = events;
   return {
     ...tool,
-    schema: {
+    schema: withLimits({
       ...tool.schema,
       properties: {
         ...tool.schema.properties,
@@ -56,7 +75,7 @@ export const forLocalModel = (tool, days) => {
           },
         },
       },
-    },
+    }),
   };
 };
 
@@ -66,6 +85,24 @@ export const dropTrailingPosts = (events) => {
   const kept = list(events).slice();
   while (kept.length > 1 && /^social (?:media|post)\b/i.test(text(kept.at(-1)?.title))) kept.pop();
   return kept;
+};
+
+// The lines of a coded field that stand on their own. `problemOf(line)` says
+// what is wrong with one, or nothing. One storyline with its date written wrong
+// used to cost the whole skip: asked again, the model wrote the same answer, and
+// a month of fourteen events was lost for it. Of two lines with one id, the first.
+export const keepSoundLines = (value, problemOf) => {
+  const ids = new Set();
+  const dropped = [];
+  const kept = String(value ?? "").split(/\r?\n/).map((line) => line.trim()).filter((line) => {
+    if (!line || !line.includes("~")) return false;
+    const id = fold(line.split("~")[0]);
+    const problem = ids.has(id) ? "a second line with the same id" : problemOf(line);
+    if (problem) { dropped.push(problem); return false; }
+    ids.add(id);
+    return true;
+  });
+  return { text: kept.join("\n"), dropped };
 };
 
 export const buildLocalConsequencesRequest = (events, { player = "", agreements = [] } = {}) => {
@@ -224,3 +261,56 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
 
   return { payload: { ...payload, events, agreementUpdates: signed.join("\n"), relationUpdates: moved.join("\n") }, added };
 };
+
+// ---- The same story twice ----------------------------------------------------
+//
+// A small model takes the recent events in its prompt for a model answer and
+// writes them out again: "Uruguayan Economy Shows Resilience Amid Regional
+// Turmoil" in January and in February, a climate summit in Paris five times. Of
+// a player's first 31 events 6 were copies, of a test campaign's 54, 17.
+
+const COMMON_WORDS = new Set("a an the of in on to for and with at by from as its his her their over after amid between into new under during against near is are".split(" "));
+const stem = (word) => word.replace(/ies$/, "y").replace(/(?:es|ed|ing|s)$/, "");
+const titleWords = (title) => new Set(text(title).toLowerCase().replace(/['’]s\b/g, "").replace(/[^\p{L}\p{N}\s]+/gu, " ").split(/\s+/).filter((word) => word && !COMMON_WORDS.has(word)).map(stem));
+
+// Two headlines for one story: most of the words of both.
+export const sameStory = (one, other) => {
+  const a = titleWords(one);
+  const b = titleWords(other);
+  const shared = [...a].filter((word) => b.has(word)).length;
+  return shared >= 3 && shared / (a.size + b.size - shared) >= 0.65;
+};
+
+// The skip's events without those already told, before it or in it. One that is
+// the only answer to an order of the player's stays: they are owed its outcome
+// (only then, since the model puts order ids on events that have nothing to do
+// with them). A period
+// is never emptied: below `least`, the first copies stay.
+export const withoutRetold = (events, prior, { least = 3 } = {}) => {
+  const told = list(prior).map((event) => event?.title);
+  const fresh = [];
+  const copies = [];
+  for (const event of list(events)) {
+    const copy = [...told, ...fresh.map((entry) => entry.title)].some((title) => sameStory(title, event?.title));
+    (copy ? copies : fresh).push(event);
+  }
+  const answered = new Set(fresh.flatMap((event) => list(event?.impacts?.actionIds)));
+  const owed = copies.filter((event) => {
+    const orders = list(event?.impacts?.actionIds).filter((id) => !answered.has(id));
+    orders.forEach((id) => answered.add(id));
+    return orders.length > 0;
+  });
+  const kept = new Set([...fresh, ...owed]);
+  for (const event of copies) if (kept.size < least) kept.add(event);
+  return { events: list(events).filter((event) => kept.has(event)), retold: list(events).filter((event) => !kept.has(event)).map((event) => text(event?.title, 120)) };
+};
+
+// What a local model is told beside the skip's own message. The old headlines are
+// not listed for it: shown the list, one answer in three went down it copying.
+export const localSkipNote = (player = "") => [
+  "[New events only]",
+  "The events already in the history above are over. None of them happens again, under the same headline or another.",
+  "Before writing each event, ask what happened in it that had NOT happened by the start of this period. If a story in the event history goes on, write only its next step, one that changes something: a deal is broken or takes effect, a strike ends or spreads, a government falls, someone resigns, dies or is arrested, fighting starts or stops. A visit, a statement, a debate, \"markets react\" or \"tensions remain\" is not an event.",
+  `At most a third of the events concern ${text(player, 80) || "the player's country"}. The rest are spread over at least five other countries on at least three continents, most of them countries the event history does not mention.`,
+  "Name a head of state or government only when you are certain who held the office on that date; otherwise write the office (\"the president of Paraguay\").",
+].join("\n");

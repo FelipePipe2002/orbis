@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // "the events tab is small" (a player, 2026-12-22): GameUI/panelSize.js, panelResize.jsx, time.jsx EventCard.
+    id: "2026-12-events-panel",
+    kind: "minor",
+    date: "2026-12-22",
+    channel: "beta",
+    banners: [
+      {
+        title: "A larger, clearer Events panel",
+        items: [
+          "The Events panel is larger and uses the full height of the screen. Drag its top right corner to size it, and double-click the corner for the usual size.",
+          "Each story comes first, in larger text, with its places below it. Major events are marked.",
+          "Switch to Headlines to see a whole turn at a glance, and open only the stories you want.",
+          "Next event and Skip to end stay in reach at the bottom of the panel.",
+          "The Actions panel can be made wider the same way.",
+        ],
+      },
+    ],
+  },
+  {
     // providerConfig.js LOCAL_AI_STUDIO_TEMPLATE, GameUI/ServerModelPicker.jsx.
     id: "2026-12-local-ai-studio",
     kind: "minor",
@@ -64,11 +83,9 @@ const NEW_UPDATES = [
         title: "Play with Local AI Studio",
         items: [
           "Local AI Studio is a ready-made choice when you set up your AI: under Custom at the start of a game, or in the provider list in the AI settings.",
-          "Pick your model from a list of the ones on your computer. The list works for other local servers too.",
-          "Local AI Studio keeps your model loaded for an hour after each request, so it stays ready while you read the map.",
-          "What a local model's story says happened now happens: treaties, relations and new buildings it writes about are recorded in the world.",
-          "In group chats and pact negotiations, local models answer again instead of having their replies refused. A message nobody answered has an Ask again button, also after you close the chat.",
-          "A country's statistics, its economy among them, now load with local models instead of ending in an error.",
+          "Pick your model from a list of the ones on your computer; it stays loaded for an hour after each request, so it is ready while you read the map.",
+          "What a local model's story says happened now happens: treaties, relations and new buildings it writes about are recorded in the world. A story already told is not told again, and one mistake in its answer no longer loses the whole time skip.",
+          "Statistics, group chats and pact negotiations work with local models. A message nobody answered has an Ask again button, also after you close the chat.",
           "A time skip needs a model set to a large context window: 64,000 tokens to begin with, and more as a campaign grows.",
         ],
       },

@@ -2,7 +2,7 @@
 // Run: node --test src/Game/AI/localConsequences.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localEventLimit, mergeLocalConsequences } from "./localConsequences.js";
+import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { JUMP_FORWARD_TOOL } from "./gameplaySchemas.js";
 
 const event = (title, extra = {}) => ({ date: "2016-03-08", title, description: `${title}.`, importance: "minor", ...extra });
@@ -43,6 +43,33 @@ test("nobody called New Governor Name takes office", () => {
   assert.deepEqual(payload.events[0].impacts.politicalActorOps, ops.slice(3));
 });
 
+test("one bad storyline line is left out, and the rest of the month stands", () => {
+  const { text, dropped } = keepSoundLines("a~fine\nnone\nb~January~bad\na~again", (line) => (line.includes("January") ? "startedDate must be YYYY-MM-DD" : ""));
+  assert.equal(text, "a~fine");
+  assert.equal(dropped.length, 2);
+  assert.equal(keepSoundLines(undefined, () => "").text, "");
+});
+
+test("a story already told is left out, a new step of it and the player's own order are not", () => {
+  const prior = [event("Uruguayan Economy Shows Resilience Amid Regional Turmoil"), event("Chilean President Bachelet Visits Uruguay"), event("Argentine Infantry Brigade Deploys to Bahia Blanca")];
+  const next = [
+    event("Uruguayan Economy Shows Resilience Amid the Regional Turmoil"),
+    event("Chilean President Bachelet Visits Buenos Aires"),
+    event("Argentine Infantry Brigade Deploys to Bahia Blanca", { impacts: { actionIds: ["order-1"] } }),
+    event("Uruguayan Central Bank Governor Resigns"),
+    event("Uruguay's Central Bank Governor Resigns"),
+  ];
+  const { events, retold } = withoutRetold(next, prior);
+  assert.deepEqual(events.map((entry) => entry.title), [next[1].title, next[2].title, next[3].title]);
+  assert.deepEqual(retold, [next[0].title, next[4].title], "nor the same one twice in one period");
+  assert.equal(withoutRetold([prior[0], prior[1]], prior).events.length, 2, "a period is never emptied");
+  // An order some new event answers does not keep a copy that names it too.
+  const orders = (title) => event(title, { impacts: { actionIds: ["order-1"] } });
+  assert.deepEqual(withoutRetold([orders(prior[2].title), orders("Brigade Ambushed Outside Bahia Blanca"), event("Quake Hits Lima"), event("Coup Fails in Ankara")], prior).retold, [prior[2].title]);
+  assert.equal(sameStory("Global climate summit in Paris sees leaders commit", "Global Climate Summit in Paris Sees Leaders Commit"), true);
+  assert.match(localSkipNote("Argentina"), /At most a third of the events concern Argentina/);
+});
+
 test("what the skip recorded itself stands", () => {
   const own = "pact~start~mutual_defense~Argentina,Uruguay~2~Pact~Terms";
   const { payload } = mergeLocalConsequences({ ...story, agreementUpdates: own }, { agreements: [deal()] }, { countries });
@@ -61,6 +88,15 @@ test("a skip asked of a local model is bounded, and says where things happen", (
   const { events } = forLocalModel(JUMP_FORWARD_TOOL, 30).schema.properties;
   assert.equal(events.maxItems, 14);
   assert.ok(events.items.required.includes("places"));
+  // No list and no text is left without an end.
+  const open = [];
+  (function walk(node, path) {
+    if (Array.isArray(node)) { node.forEach((entry, index) => walk(entry, `${path}[${index}]`)); return; }
+    if (!node || typeof node !== "object") return;
+    if ((node.type === "array" && !node.maxItems) || (node.type === "string" && !node.enum && !node.maxLength)) open.push(path);
+    for (const [key, value] of Object.entries(node)) if (value && typeof value === "object") walk(value, `${path}.${key}`);
+  })(forLocalModel(JUMP_FORWARD_TOOL, 30).schema, "$");
+  assert.deepEqual(open, []);
   assert.equal(JUMP_FORWARD_TOOL.schema.properties.events.maxItems, undefined, "the shared contract is not touched");
   assert.deepEqual([localEventLimit(1), localEventLimit(7), localEventLimit(365)], [5, 7, 16]);
   assert.deepEqual(dropTrailingPosts([event("A"), event("Social Media: B"), event("C"), event("Social Media: D")]).map((entry) => entry.title), ["A", "Social Media: B", "C"]);

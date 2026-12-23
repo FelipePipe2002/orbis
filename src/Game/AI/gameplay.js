@@ -493,7 +493,7 @@ import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
-import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, mergeLocalConsequences } from "./localConsequences.js";
+import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, keepSoundLines, localSkipNote, mergeLocalConsequences, withoutRetold } from "./localConsequences.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
 import { getLibraryState, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
@@ -2861,9 +2861,18 @@ const isAnsweredLocally = () => {
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
 const withLocalConsequences = async (payload, { signal } = {}) => {
-  const events = dropTrailingPosts(payload?.events);
+  const prior = await readJson(JSON_URLS.events, { defaultValue: [] }).catch(() => []);
+  const { events, retold } = withoutRetold(dropTrailingPosts(payload?.events), normalizeArray(prior?.events ?? prior));
   if (!events.length) return payload;
-  const written = { ...payload, events };
+  if (retold.length) logDebugEvent("turn", `${retold.length} event(s) of the local model's answer told a story again and were left out.`, retold);
+  const storylines = keepSoundLines(payload?.storylineUpdates, (line) => validateWorldStorylinePayload(
+    { events, storylineUpdates: line },
+    { enforceAntiStasis: false, enforceSelectedCoverage: false },
+  ));
+  if (storylines.dropped.length) logDebugEvent("turn", `${storylines.dropped.length} storyline line(s) of the local model's answer were left out.`, storylines.dropped);
+  // With an event gone, the numbers its coded lines name events by are off: the
+  // question below records the treaties and relations again.
+  const written = { ...payload, ...(retold.length ? { agreementUpdates: "", relationUpdates: "", politicalClaims: "" } : {}), events, ...(payload?.storylineUpdates === undefined ? {} : { storylineUpdates: storylines.text }) };
   try {
     const [world, game, colors] = await Promise.all([
       readJson(JSON_URLS.world, { defaultValue: {} }),
@@ -4019,7 +4028,10 @@ const runJsonTask = async (taskKey, {
   // A local model's skip is bounded, or it can run on (localConsequences.js).
   const defaultTool = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally() ? forLocalModel(shapedTool, computeSimulatedDays(variables)) : shapedTool;
   const tool = toolOverride !== undefined ? toolOverride : defaultTool;
-  const history = [{ role: "user", parts: [{ text: userMessage }] }];
+  const asked = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally()
+    ? `${userMessage}\n\n${localSkipNote(variables?.playerPolity)}`
+    : userMessage;
+  const history = [{ role: "user", parts: [{ text: asked }] }];
   // Detailed mode follows every AI task, not only the ones that fail. Sizes and
   // shapes, never the prompt itself: a jump's system prompt is tens of thousands
   // of characters of campaign, which would fill the whole log budget in one
