@@ -23,6 +23,7 @@
 // no ids of its own and is shown no other.
 //
 // The plain data and rules, no React and no AI, so node can test them.
+import { countsOf } from "./fame.js";
 import { compareGameDates, gameDateDayNumber, isGameDate } from "./gameDates.js";
 import { derivePoliticalDecisionAuthority, getPoliticalProfile } from "./politicalActors.js";
 
@@ -208,6 +209,11 @@ export const normalizeSocialPost = (raw) => {
   if (kind === "player" && clean(raw.by)) post.by = clip(raw.by, COUNTRY_LIMIT);
   // What a player's post won or lost their government, in points of support, once people have answered it.
   if (kind === "player" && Number.isFinite(raw.landed)) post.landed = Math.max(-5, Math.min(5, Math.round(raw.landed * 10) / 10));
+  // What a post of one of the people came to, once it has been read (AI/personPost.js): counted by who follows them.
+  if (isRecord(raw.reach)) post.reach = { ...Object.fromEntries(["seen", "likes", "reposts", "replies"].map((key) => [key, Math.max(0, Math.round(Number(raw.reach[key]) || 0))])), gain: Math.round(Number(raw.reach.gain) || 0), lands: clip(raw.reach.lands, 12), ...(clean(raw.reach.sumsUp) ? { sumsUp: clip(raw.reach.sumsUp, CONSENSUS_LIMIT) } : {}) };
+  // An answer to it, shown under it and not by itself; and who paid for it.
+  if (raw.reply === true) post.reply = true;
+  if (clean(raw.paid)) post.paid = clip(raw.paid, AUTHOR_LIMIT);
   // Only a player asks a poll.
   const poll = kind === "player" ? normalizePoll(raw.poll) : null;
   if (poll) post.poll = poll;
@@ -288,7 +294,7 @@ export const playerAccount = (world, polity) => {
 // when the post asks one (its text is then the question). Returns { world,
 // post } or { error } (a sentence for the player), and never writes anything
 // itself.
-export const withPlayerPost = (world, { by = "", text = "", quote = "", date = "", round = 0, choices = null } = {}) => {
+export const withPlayerPost = (world, { by = "", text = "", quote = "", date = "", round = 0, choices = null, paid = "" } = {}) => {
   const country = clean(by);
   const body = postText(text, SOCIAL_POST_MAX_CHARS + 1);
   if (!country) return { error: "Nobody to post as." };
@@ -308,7 +314,7 @@ export const withPlayerPost = (world, { by = "", text = "", quote = "", date = "
     round,
     kind: "player",
     by: country,
-    quote: quoted,
+    quote: quoted, paid,
     ...(asked?.poll ? { poll: asked.poll } : {}),
   });
   return { world: { ...(isRecord(world) ? world : {}), socialFeed: normalizeSocialFeed([...feed, post]) }, post };
@@ -423,6 +429,24 @@ export const withPostsLanded = (feed, landed) => {
   return normalizeSocialFeed(list(feed).map((post) => (post?.kind === "player" && Number.isFinite(points.get(post.id)) ? { ...post, landed: points.get(post.id) } : post)));
 };
 
+// The feed once a post of the player's person has been read: { id, reach, replies: [{ author, role, text }], shares, votes }.
+export const withReactions = (feed, { id, reach, replies = [], shares = null, votes = 0, country = "" }, { date = "", round = 0 } = {}) => {
+  const posts = normalizeSocialFeed(feed);
+  let number = nextNumber(posts);
+  return normalizeSocialFeed([
+    ...posts.map((post) => (post.id !== id ? post : { ...post, reach, ...(post.poll && shares ? { poll: { ...post.poll, results: { shares, votes, consensus: reach?.sumsUp, round } } } : {}) })),
+    ...replies.map((reply) => ({ ...reply, id: `p${number++}`, country, date, round, kind: "voice", quote: id, reply: true })),
+  ]);
+};
+// What others post about something they did.
+export const withTalkOf = (feed, posts, { country = "", date = "", round = 0 } = {}) => {
+  const kept = normalizeSocialFeed(feed);
+  let number = nextNumber(kept);
+  return normalizeSocialFeed([...kept, ...list(posts).map((post) => ({ ...post, id: `p${number++}`, country, date, round, kind: "voice" }))]);
+};
+// The answers under a post, the first first.
+export const repliesTo = (feed, id) => list(feed).filter((post) => post?.quote === id && post.kind !== "player");
+
 // --- What the screen shows -------------------------------------------------------
 
 // A deterministic number from a post's id, so the counts under a post do not
@@ -440,9 +464,15 @@ const OFFICE = /\b(?:minister|secretary|senator|governor|general|admiral|ambassa
 // people who quoted it. Shown under a post as counts; nothing in the game reads
 // them. A player's post has none until a time skip has passed over it: the
 // world answers with the next one.
-export const postEngagement = (post, feed = [], round = 0) => {
+// `followers`: of the player's person, for a post nobody was asked about.
+export const postEngagement = (post, feed = [], round = 0, { followers = null } = {}) => {
   const quotes = list(feed).filter((entry) => entry?.quote === post?.id).length;
+  if (post?.reach) return { quotes: Math.max(quotes, post.reach.replies), reposts: post.reach.reposts, likes: post.reach.likes, seen: post.reach.seen };
+  // (An answer is seen by those who read what it answers.)
+  const answered = post?.reply ? findPost(feed, post.quote)?.reach : null;
+  if (answered) { const likes = Math.round(answered.likes * 0.06 * seeded(post.id)); return { quotes, reposts: Math.round(likes * 0.05), likes }; }
   if (!post || (post.kind === "player" && Number(round) <= Number(post.round))) return { quotes, reposts: 0, likes: 0 };
+  if (followers !== null) { const { likes, reposts } = countsOf({ followers, roll: seeded(post.id), other: seeded(`${post.id}:r`) }); return { quotes, reposts, likes }; }
   const role = `${post.role || ""}`;
   const reach = post.kind === "player" || HIGH_OFFICE.test(role)
     ? 180000
@@ -470,12 +500,13 @@ const same = (left, right) => Boolean(fold(left)) && fold(left) === fold(right);
 
 // Does this post speak to or of the player: does it quote one of theirs, or
 // name their country or their leader? Not the player's own posts.
-export const mentionsPlayer = (post, { feed = [], country = "", leader = "" } = {}) => {
+// `names`: what to look for, where the player is not their country's leader but one of its people.
+export const mentionsPlayer = (post, { feed = [], country = "", leader = "", names = null } = {}) => {
   if (!post || (post.kind === "player" && same(post.by || post.country, country))) return false;
   const quoted = post.quote ? findPost(feed, post.quote) : null;
   if (quoted?.kind === "player" && same(quoted.by || quoted.country, country)) return true;
   const text = fold(post.text);
-  return [country, leader].map(fold).some((name) => name.length >= 3 && text.includes(name));
+  return (names ?? [country, leader]).map(fold).some((name) => name.length >= 3 && text.includes(name));
 };
 
 // The feed as one of the app's tabs shows it, newest first:
@@ -484,13 +515,14 @@ export const mentionsPlayer = (post, { feed = [], country = "", leader = "" } = 
 //   mentions  posts that quote the player or name their country or leader
 //   mine      the player's own
 export const SOCIAL_TABS = Object.freeze(["all", "country", "mentions", "mine"]);
-export const socialFeedView = (feed, { tab = "all", country = "", leader = "" } = {}) => {
+export const socialFeedView = (feed, { tab = "all", country = "", leader = "", names = null } = {}) => {
   const posts = normalizeSocialFeed(feed);
   const keep = (post) => {
     if (tab === "mine") return post.kind === "player" && same(post.by || post.country, country);
     if (tab === "country") return same(post.country, country);
-    if (tab === "mentions") return mentionsPlayer(post, { feed: posts, country, leader });
-    return true;
+    if (tab === "mentions") return mentionsPlayer(post, { feed: posts, country, leader, names });
+    // (An answer to one of the player's own is read under it.)
+    return !post.reply;
   };
   return posts
     .filter(keep)
@@ -599,6 +631,9 @@ export const promptPosts = (feed, { round = 0 } = {}) => {
   return [...picked.values()];
 };
 
+// Of what one of the people posts (`person`, whom a player lives as), the world hears of what so many have seen.
+const HEARD_OF = 50000;
+
 // The [Social Media] block of a time skip's prompt: what was posted, as public
 // statements that can move events, and what the skip is to write in its
 // socialPosts field. `players` the polities people play (their leaders' posts
@@ -606,10 +641,12 @@ export const promptPosts = (feed, { round = 0 } = {}) => {
 // i18n-ignore: the model's instructions, never shown.
 // `write` false: the skip only reads them (a local model is asked for the
 // posts afterwards, AI/localRostra.js).
-export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0, write = true } = {}) => {
+export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0, write = true, person = "" } = {}) => {
   const people = list(players).map(clean).filter(Boolean);
   const playerNames = people.length ? people.join(", ") : "the player's polity";
-  const posts = normalizeSocialFeed(feed);
+  const all = normalizeSocialFeed(feed);
+  const small = new Set(person ? all.filter((post) => post.kind === "player" && !(post.reach?.seen >= HEARD_OF)).map((post) => post.id) : []);
+  const posts = small.size ? all.filter((post) => !small.has(post.id) && !small.has(post.quote)) : all;
   const kept = [];
   let used = 0;
   for (const post of promptPosts(posts, { round })) {
@@ -629,7 +666,7 @@ export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0, writ
   return [
     "[Social Media]",
     "Rostra is this world's social network, where the people who make the news post in public. Each post below is a public statement by the person who wrote it, and it can move events as a speech would: a leader's post can insult a neighbour or reassure an ally, calm a market or start a run on it, call people into the streets, embarrass a government or sink a negotiation. Where a post would really have consequences in this period, write them into the events, and let the people it concerns answer it.",
-    `Posts by the leader of ${playerNames} are the player's own words, made in public: carry their consequences like those of an order, and never treat them as private.`,
+    person ? `${person} is one of the people, whom a player lives as: their posts are the words of a private person, no order and no policy. Never write a post as ${person}.` : `Posts by the leader of ${playerNames} are the player's own words, made in public: carry their consequences like those of an order, and never treat them as private.`,
     lines.length ? lines.join("\n") : "Nothing has been posted yet.",
     ...(write ? [
     "Write socialPosts: what was posted during this period, in date order, about 6 to 12 posts for a month (fewer for a shorter period, a few more for a longer one).",

@@ -12,7 +12,8 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
-import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, TOUCHES, WENT, canPay, describePerson, planFor, splitWords, sumNamed } from "../../runtime/person.js";
+import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, TOUCHES, WENT, canPay, describePerson, meansThem, planFor, splitWords, sumNamed } from "../../runtime/person.js";
+import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 
 const ALONE = "they can do it alone";
@@ -70,6 +71,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       pay: pick(Object.keys(PAY), "Their pay beside that of other people in the country."),
       home_costs: pick(Object.keys(HOME_COSTS), "What the roof over their head costs."),
       savings: pick(Object.keys(SAVINGS), "What they have put by."),
+      known: pick(Object.keys(KNOWN), "Where people know their name, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not."),
       people: { type: "array", minItems: people, maxItems: people, description: "The people in their life: at home, at work, a friend, somebody difficult. Everybody they are said to know comes first.", items: record({
         name: words(3, 50, "First name and surname, as people there are called."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
         wants: words(10, 150, "What they want of this person now. Everyone wants something else."),
@@ -95,7 +97,7 @@ export const readBorn = (answer, person) => {
   if (!text(answer?.work) || !people.length) return null;
   return {
     age: Number(answer.age) || 0, work: opening(text(answer.work, 160)), town: person.town || text(answer.town, 80), lives: opening(text(answer.lives, 200)), trouble: opening(text(answer.trouble, 340)), people,
-    purse: { pay: answer.pay, home: answer.home_costs, savings: answer.savings },
+    known: answer.known, purse: { pay: answer.pay, home: answer.home_costs, savings: answer.savings },
   };
 };
 
@@ -119,7 +121,8 @@ export const buildPlansRequest = (person, { country = "", from = "", days = 1, f
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
       schema: record({
         ...Object.fromEntries(person.plans.map((plan, index) => [`plan${index + 1}`, record({
-          ...(notesOf(plan) ? { so: pick([text(notesOf(plan), 200)], "What has come true by the last day. All that follows agrees with it.") } : {}),
+          // (First in its own words, with names: see meansThem.)
+          ...(notesOf(plan) ? { so: words(10, 220, `What the player has settled, "${text(notesOf(plan), 200)}", as one sentence with names and no "he" or "she": who has done what by the last day. It is written in favour of ${name}: a win is a win of ${name}. All that follows agrees with it.`) } : {}),
           // (Asked what it depends on and how far out of reach it is, the 9B found "a dead end for now" in what the player had settled.)
           ...(notesOf(plan) ? {} : {
           alone: pick([ALONE, "others must agree"], "Alone: leaving a job, buying what they can pay for, going somewhere, saying something. Nobody can forbid it. Asking, borrowing, being hired and changing somebody's mind need others."),
@@ -127,9 +130,11 @@ export const buildPlansRequest = (person, { country = "", from = "", days = 1, f
           reach: pick(["easy for them", "hard for them", "out of their reach"]),
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
           }),
-          comes: words(20, 380, `${notesOf(plan) ? `It has come true, wholly and for good: ${text(notesOf(plan), 200)}. Tell what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."} Never what ${name} feels, answers or decides.`),
+          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."} Never what ${name} feels, answers or decides.`),
           others: pick(answersFor(plan), "What those it depends on said to it."),
           went: pick(endsFor(plan), `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
+          // (Asked of all the days at once, a second-hand car was the talk of the town.)
+          talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`),
           day: plan.day ? pick([dayName(plan.day)]) : when.schema,
           who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
@@ -155,7 +160,7 @@ export const buildPlansRequest = (person, { country = "", from = "", days = 1, f
       `What ${name} can do alone happens when they set out to do it, wise or not: leaving a job, spending money they have, going somewhere, telling somebody something. Then say what it leads to. What needs others depends on them: what is easy succeeds, what is hard may fail, and what is out of an ordinary person's reach does not happen. People have reasons of their own. How luck falls is said beside each plan and is not yours to change. What ${name} knows and can do, by the player's own words, is true, and shows: who is good at something is found good at it. Where a door closes, say which other stands open. Things take the time they take: an application is not an interview, and an interview is not a contract; but an answer comes to who waits for one. What somebody remembers has happened: who was shown or given a thing has it, and asks for it no more. Nobody knows what was not done or said before them.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `${when.told} ${name} sets out to:\n${person.plans.map((plan, index) => `${index + 1}. ${planFor(plan, person.money)}`).join("\n")}`,
+    userMessage: `${when.told} ${name} sets out to:\n${person.plans.map((plan, index) => `${index + 1}. ${planFor(plan, person.money, name)}`).join("\n")}`,
   };
 };
 
@@ -172,7 +177,7 @@ export const readPlans = (answer, person, { from = "", days = 1 } = {}) => {
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: one.paid ?? "nothing",
+      id: plan.id, text: plan.text, ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: one.paid ?? "nothing", ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       earned: went === "done" || went === "under way" ? one.earned ?? "nothing" : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes,
     };
   });
@@ -254,7 +259,7 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   const properties = {};
   for (const [index, plan] of plans.entries()) {
     properties[`plan${index + 1}`] = record({ title, ...shape("It goes by the facts given.", `${name} speaks twice at most, and only to say what the plan is about.`), ask: ask(plan.who, false), waits: urgent(plan.who) });
-    told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${plan.pursuit ? "What was begun earlier comes back" : `${name} set out to`}: ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\nIt is ${plan.went}. ${notesOf(plan) ? `It has come true: ${notesOf(plan)}. Nobody there takes it back or finds an obstacle. ` : ""}${plan.comes}`);
+    told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${plan.pursuit ? "What was begun earlier comes back" : `${name} set out to`}: ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\nIt is ${plan.went}. ${notesOf(plan) ? `It has come true: ${plan.so || notesOf(plan)} Nobody there takes it back or finds an obstacle. ` : ""}${plan.comes}`);
   }
   for (const [index, act] of acts.entries()) {
     const one = oneOf(act.who);

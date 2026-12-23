@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // Rostra for one of the people: runtime/fame.js, AI/personPost.js, GameUI/rostraProfile.jsx, runtime/person.js (withFame, inThePapers).
+    id: "2026-12-your-name-on-rostra",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "Your name on Rostra",
+        items: [
+          "Your posts have become your profile: who you are, how many follow you, and what won or lost you followers. Press anybody's name to see theirs.",
+          "Living as a person, your posts are read as soon as you write them, by as many as follow you. If nobody knows you, perhaps your mother answers. If you are famous, fans, critics and the press do.",
+          "Post a picture: *me holding the belt*. People see what it shows and answer it.",
+          "What you do can make you known. Win a title and people post about you, followers arrive and the newspaper may write about it.",
+          "Once your name is known, brands offer to pay you for a post.",
+          "On the map, a region's card now lets a person travel there.",
+        ],
+      },
+    ],
+  },
+  {
     // From a player's first days as a person: AI/personScene.js, runtime/person.js (splitWords, luckOf, pursuits, stoppedAt,
     // place), Map/PersonMarker.jsx, GameUI/life.jsx on the chat, Actions, Events and country panels.
     id: "2026-12-a-life-you-can-step-into",

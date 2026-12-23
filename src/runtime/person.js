@@ -20,6 +20,7 @@
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
 import { almanacFigure } from "./almanac.js";
+import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -38,6 +39,7 @@ const TALK_MOST = 24;
 const LINES_MOST = 24;
 const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
+const FAME_MOST = 40;
 // An agreement without a day is spoken of no more after this many.
 const AGREED_DAYS = 30;
 
@@ -73,7 +75,7 @@ const normalizeEntry = (raw) => {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 900),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
-    ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}),
+    ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
     // Whether the player stepped into it, and how that ended.
     ...(raw.over === true ? { over: true } : {}), ...(clean(raw.turned, 300) ? { turned: clean(raw.turned, 300) } : {}),
@@ -104,6 +106,11 @@ export const normalizePerson = (raw) => {
     pursuits: list(raw.pursuits).map((one) => ({ id: clean(one?.id, 60), text: clean(one?.text, 300), so: clean(one?.so, 400), who: clean(one?.who, 60), since: clean(one?.since, 20), next: clean(one?.next, 20) })).filter((one) => one.id && one.text).slice(-PURSUITS_MOST),
     place: normalizePlace(raw.place),
     followers: Math.max(0, sum(raw.followers)),
+    // What won or cost them followers, and how many they were after it.
+    fame: list(raw.fame).map((entry) => ({ date: clean(entry?.date, 20), by: sum(entry?.by), to: Math.max(0, sum(entry?.to)), about: clean(entry?.about, 140), ...(clean(entry?.post, 12) ? { post: clean(entry.post, 12) } : {}) })).filter((entry) => entry.by).slice(-FAME_MOST),
+    // A brand that would pay for a post, and until when; and when the last one wrote.
+    offer: clean(raw.offer?.who, 60) && sum(raw.offer?.sum) > 0 ? { who: clean(raw.offer.who, 60), wants: clean(raw.offer.wants, 160), sum: sum(raw.offer.sum), until: clean(raw.offer.until, 20) } : null,
+    offered: clean(raw.offered, 20),
     diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST),
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
@@ -222,6 +229,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null } =
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", person.town ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
+  FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
   person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}. Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
@@ -248,7 +256,9 @@ export const splitWords = (value) => {
   push("says", whole.slice(from));
   return parts;
 };
-export const wordsAsRead = (value, name) => splitWords(value).map(({ kind, text }) => (kind === "says" ? `${name}: ${text}` : kind === "does" ? `[${name} does this, and it has really happened before their eyes: ${text}]` : `[It is so, whatever was written before: ${text}]`)).join("\n");
+// "{He wins it}", after "Fight Bruno Diaz", was read as Bruno Diaz winning (2026-12-23): said beside every such word.
+export const meansThem = (name) => `(written in favour of ${name})`;
+export const wordsAsRead = (value, name) => splitWords(value).map(({ kind, text }) => (kind === "says" ? `${name}: ${text}` : kind === "does" ? `[${name} does this, and it has really happened before their eyes: ${text}]` : `[It is so, whatever was written before: ${text} ${meansThem(name)}]`)).join("\n");
 
 // ---- Luck ----------------------------------------------------------------------------------------
 //
@@ -276,12 +286,12 @@ export const pursuitPlan = (one) => ({ id: one.id, pursuit: true, text: `What be
 
 // A plan as the referee reads it: where it names a sum, whether they have it; what
 // the player has told whoever tells the story; and how the dice fell for it.
-export const planFor = (plan, money) => { const named = sumNamed(plan.text, money.unit); const parts = splitWords(plan.text);
+export const planFor = (plan, money, name = "") => { const named = sumNamed(plan.text, money.unit); const parts = splitWords(plan.text);
   const notes = parts.filter(({ kind }) => kind === "note").map(({ text }) => text);
   return [
     notes.length || parts.some(({ kind }) => kind === "does") ? parts.filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ") : plan.text,
     named ? `(${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : "",
-    notes.length ? `(It is settled, by the player: ${notes.join("; ")}. It comes true, and nothing takes it back or stands in its way.)` : plan.luck ? `(${LUCK_TOLD[plan.luck]})` : "",
+    notes.length ? `(It is settled, by the player: ${notes.join("; ")}${name ? ` ${meansThem(name)}` : ""}. It comes true, and nothing takes it back or stands in its way.)` : plan.luck ? `(${LUCK_TOLD[plan.luck]})` : "",
   ].filter(Boolean).join(" ");
 };
 
@@ -399,10 +409,16 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };
   if (after.home === "moved" && after.costs) money = { ...money, costs: round2(money.costs * (NEW_PAY[after.costs] ?? 1)) };
+  // What was talked of beyond those who saw it: the page it is about says so.
+  const deed = deedOf(lived);
+  const won = deed ? gainedBy(person.followers, deed.talked, hash(`${round}:${to}:fame`)) : 0;
+  const page = won ? entries.find((entry) => entry.kind === "plan" && entry.date === deed.date && entry.title === clean(deed.title || deed.text, 140)) ?? entries.find((entry) => entry.kind === "plan") : null;
+  if (page) page.followers = won;
+  const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
-    ...person, money, people, asks,
+    ...person, money, people, asks, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
@@ -412,6 +428,37 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date))],
     ...(lived?.newsRead ? { newsSince: to } : {}),
   });
+};
+
+// Of what they did in these days, what others talk of most: something that was settled, for good or ill.
+const FARTHEST = Object.keys(TALKED).reverse();
+export const deedOf = (lived) => list(lived?.plans).filter((plan) => TALKED[plan.talked] && !["under way", "impossible"].includes(plan.went)).sort((one, other) => FARTHEST.indexOf(one.talked) - FARTHEST.indexOf(other.talked))[0] ?? null;
+
+// What a paper would print of them: what they did that won them many followers, as events are written.
+const PRINTED = 4000;
+export const inThePapers = (person) => list(person?.diary).filter((entry) => entry.kind === "plan" && Math.abs(entry.followers ?? 0) >= PRINTED && clean(entry.title)).map((entry) => ({
+  id: entry.id, date: entry.date, title: entry.title, notable: true, playerRelated: true,
+  description: `${person.name}, ${person.work}. ${[entry.text, ...list(entry.lines).filter((line) => !line.who).map((line) => line.says)].filter(Boolean).join(" ")}`.slice(0, 900),
+}));
+
+// ---- Known by others ---------------------------------------------------------------------------------
+
+export const withFame = (person, by, { date = "", about = "", post = "" } = {}) => {
+  const followers = Math.max(5, person.followers + Math.round(by || 0));
+  const change = followers - person.followers;
+  return change ? { ...person, followers, fame: [...person.fame, { date, by: change, to: followers, about: clean(about, 140), ...(post ? { post } : {}) }].slice(-FAME_MOST) } : person;
+};
+
+// The person once a post of theirs has been read (AI/personPost.js). `gain`, in followers; `saw`: [{ who, feels }],
+// those of their people who answered it; `offer`, a brand that writes to them; `paid`, that the post was the one a brand paid for.
+export const withPosted = (person, { id = "", words = "", gain = 0, saw = [], offer = null, paid = false } = {}, { date = "" } = {}) => {
+  const known = withFame(person, gain, { date, about: splitWords(words).filter(({ kind }) => kind !== "note").map((part) => part.text).join(" "), post: id });
+  let { people, money } = person;
+  for (const one of saw) people = heard(people, one.who, { date, feels: Math.round((FEELS[one.feels] ?? 0) / 2), // i18n-ignore: as the AI reads it.
+    text: `Saw a post by ${person.name}: ${clean(words, 120)}` });
+  if (paid && person.offer) money = moved(money, person.offer.sum, person.offer.who, date);
+  const now = paid ? null : person.offer;
+  return normalizePerson({ ...known, people, money, offer: offer ? { ...offer, until: addGameDays(date, OFFER_DAYS) || date } : now, offered: offer ? date : person.offered });
 };
 
 // Whether the rest of the world is due a turn of its own: a week after its last.
@@ -500,7 +547,7 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   const paid = reply.money === "gives" && named > 0 && named <= money.inHand ? -named : reply.money === "gets" ? named : 0;
   if (paid) money = moved(money, paid, other.name, date);
   // (One memory of a day's talk, however long it went on.)
-  const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(TALKED))), { date, text: `${TALKED}${clean(reply.remembers, 180)}` }].slice(-MEMORY_MOST) : other.memory;
+  const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(SPOKE))), { date, text: `${SPOKE}${clean(reply.remembers, 180)}` }].slice(-MEMORY_MOST) : other.memory;
   const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
   const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
   return normalizePerson({
@@ -510,4 +557,4 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
     })),
   });
 };
-const TALKED = "They talked: ";
+const SPOKE = "They talked: ";

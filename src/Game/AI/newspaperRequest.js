@@ -19,7 +19,7 @@ const whole = (value, max) => {
 };
 export const NEWSPAPER_TASK = "newspaper";
 
-export const buildNewspaperRequest = (news, { player = "", date = "", name = "", motto = "", special = false, figures = "", home = "", before = [], language = "", rules = "" } = {}) => {
+export const buildNewspaperRequest = (news, { player = "", date = "", name = "", motto = "", special = false, figures = "", home = "", before = [], language = "", rules = "", person = "", leader = "" } = {}) => {
   const country = text(player, 80);
   const number = { type: "integer", minimum: 1, maximum: news.length, description: "The number of the event it is about. Each part another." };
   const story = (least, most, what) => record({ event: number, headline: words(12, 100, "In the present tense, as papers do. Not the event's own title."), text: words(least, most, what) });
@@ -38,7 +38,7 @@ export const buildNewspaperRequest = (news, { player = "", date = "", name = "",
     systemPrompt: [
       `You are the editor of ${name ? `${text(name, 60)}, the leading newspaper` : "the leading newspaper"} of ${country}, in an alternate-history strategy game. You write ${special ? "a special edition" : "the front page"} of ${text(date, 20)}, for readers at home: they want to know what it means for them.`,
       "Print what the events below say, and nothing against them: no other deaths, sums, results or decisions. What people feel, fear and joke about is yours to tell. Write as a paper does: plain, quick, with a detail one can see.",
-      "The government is led by the player: the paper neither serves it nor hates it.",
+      person ? `The government is led by ${leader || "its own leader"}: the paper neither serves it nor hates it. ${text(person, 200)} is no politician, and is written about only where an event is about them.` : "The government is led by the player: the paper neither serves it nor hates it.",
       figures ? `[${country} in figures]\n${text(figures, 500)}` : "", home ? `[At home]\n${text(home, 700)}` : "",
       before.length ? `Headlines of the last editions, not to be used again: ${before.slice(-4).map((headline) => text(headline, 100)).join("; ")}.` : "",
       text(rules, 500) ? `This world: ${text(rules, 500)}` : "",

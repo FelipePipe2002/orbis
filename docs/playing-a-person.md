@@ -93,3 +93,14 @@ Ten days of a player's own (Carlos Rivera, a system engineer looking for work, 2
 3. **The world reaches him (built).** News in his life, the home country governed by the AI, the world's turn once a week.
 4. **Scenarios with people.** A sheet for persons and ready characters in the Scenario Editor; Hogwarts made with it, its canon as planned events with needs.
 5. Parts of the day, then a person who comes to power, or a ruler who loses it and lives on as somebody.
+
+## Known by others
+
+"If i'm no one then no one will interact with my tweet, but if i'm a renown actor then i will see responses" (the same player, 2026-12-23). Fame belongs to a person alone; a country's leader posts as before.
+
+- **Words by the AI, figures by the game** (`runtime/fame.js`). The AI says how a post is taken (`LANDS`) and who would tell of a deed that was not there (`TALKED`, asked of each plan by itself: asked of all the days at once, a second-hand car was the talk of the town). Likes, reach and followers follow from those words and from how many follow already. Whether a post can go round at all is the dice's: without them everything did.
+- **A post is read at once** (`reactToPost`, `AI/personPost.js`), not at the next skip. Code settles who answers: for somebody unknown one of their own people or nobody, for a star fans, critics, colleagues and the press. Nothing is asked of the model where nobody answers. Whoever of their people answered remembers the post.
+- **`*A picture*`** is genuine and shows what it says; `{it goes round}` comes true, as everywhere.
+- **A deed the country talks of** is posted about by others (`talkOfDeed`) and offered to the newspaper (`inThePapers`).
+- **Paid posts**: from `known` on a brand writes now and then. The model makes up the brand, the game the sum.
+- The world's own turn hears of a person's post only where very many saw it, and never as an order.

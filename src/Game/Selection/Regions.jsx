@@ -15,6 +15,7 @@ import { toCountryName } from "../../runtime/ownerNames.js";
 import { bundledFlagUrl, countryGidFromIdentity } from "../../runtime/countryFlags.js";
 import { requestDiplomaticChat } from "../GameUI/chat.jsx";
 import { openRostraPlace } from "../GameUI/rostraOpen.js";
+import { livesAsPerson } from "../../runtime/person.js";
 import { OPEN_COUNTRY_STATS_EVENT, openCountryPanel } from "./CountryPanel.jsx";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { APP_HEIGHT, MAP_CARD_OPENED, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useShortTouchScreen, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -822,7 +823,14 @@ const RegionPopup = () => {
         </span>
         </div>
         <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-        {!isUnclaimed && <IconBtn title="Open diplomatic chat" onClick={handleOpenChat}>{"\uD83D\uDCAC"}</IconBtn>}
+        {/* One of the people writes to no government: they go and see (GameUI/life.jsx, Actions). */}
+        {livesAsPerson(getWorldStateSnapshot())
+            ? <IconBtn title="Travel here" onClick={(event) => {
+                event.stopPropagation();
+                window.dispatchEvent(new CustomEvent("oh:life-open", { detail: { panel: "actions", draft: `Travel to ${[displayRegionName, displayCountry].filter((name, index, all) => name && all.indexOf(name) === index).join(", ")}` } }));
+                _dismiss?.();
+            }}>{"\u2708"}</IconBtn>
+            : !isUnclaimed && <IconBtn title="Open diplomatic chat" onClick={handleOpenChat}>{"\uD83D\uDCAC"}</IconBtn>}
         <CopyNameBtn title="Copy name" text={displayCountry} />
         {!isUnclaimed && <IconBtn title="Country intel (AI)" onClick={handleToggleStats}>{"\u24D8"}</IconBtn>}
         </div>

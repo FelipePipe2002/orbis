@@ -19,6 +19,9 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { bringPersonToLife, locatePerson, stepIn, suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
 import { useTurnRunning } from "./useTurnRunning.js";
+import { fameOf } from "../../runtime/fame.js";
+import { openRostraProfile } from "./rostraOpen.js";
+import { RANK_TOLD } from "./rostraProfile.jsx";
 import "./life.css";
 
 const selectPerson = (world) => world?.person ?? null;
@@ -447,11 +450,12 @@ const Entry = ({ entry, unit, fresh, open, disabled }) => (
     <div className="oh-life-day" data-no-translate><span>{formatGameDateReadable(entry.date, "MMM") || ""}</span><strong>{formatGameDateReadable(entry.date, "D") || ""}</strong></div>
     {entry.kind === "vote" || entry.kind === "raise" ? <div><Told entry={entry} unit={unit} /></div> : <div>
     <h3 data-no-translate>{entry.title}</h3>
-    {(entry.went || entry.money || entry.feels || entry.what) && (
+    {(entry.went || entry.money || entry.followers || entry.feels || entry.what) && (
         <div className="oh-life-marks">
         {entry.went && <span data-went={entry.went}>{WENT_TOLD[entry.went]}</span>}
         {entry.what && TOUCH_TOLD[entry.what] && <span data-touch={entry.what}>{TOUCH_TOLD[entry.what]}</span>}
         {entry.money ? <span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span> : null}
+        {entry.followers ? <span><span data-no-translate>{entry.followers > 0 ? "+" : "−"}{Math.abs(entry.followers).toLocaleString("en-US")}</span>{" "}<span>followers</span></span> : null}
         {entry.feels && entry.who ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}
         </div>
     )}
@@ -514,7 +518,7 @@ export const PersonDossier = ({ active }) => {
             <div><dt>In hand</dt><dd data-no-translate className={money.inHand < 0 ? "is-low" : ""}>{moneyText(money.inHand, money.unit)}</dd></div>
             <div><dt>Health</dt><dd>{HEALTH_TOLD[healthWord(person.health)]}</dd><Meter value={person.health} label="Health" /></div>
             <div><dt>Mood</dt><dd>{MOOD_TOLD[moodWord(person.mood)]}</dd><Meter value={person.mood} label="Mood" /></div>
-            <div><dt>Followers</dt><dd data-no-translate>{person.followers.toLocaleString("en-US")}</dd></div>
+            <div><dt>Followers</dt><dd data-no-translate>{person.followers.toLocaleString("en-US")}</dd><button type="button" className="oh-life-link" onClick={openRostraProfile}>{RANK_TOLD[fameOf(person.followers)]}</button></div>
             </dl>
             <section>
             <h3>Where you are</h3>

@@ -22,6 +22,12 @@ export const takeRostraPlace = () => {
   return place;
 };
 
+// The player's own profile, from the country panel (life.jsx).
+export const openRostraProfile = () => {
+  waiting = { profile: true };
+  for (const listener of [...listeners]) listener(waiting);
+};
+
 export const onRostraPlace = (listener) => {
   listeners.add(listener);
   return () => {

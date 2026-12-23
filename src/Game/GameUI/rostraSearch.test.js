@@ -38,7 +38,7 @@ test("a search finds countries and regions, best first, accents and case aside",
 });
 
 test("Search stands where Your country was, and opens on the player's own", () => {
-  assert.match(panel, /const TABS = \[\n {2}\["all", "For you", HomeIcon\],\n {2}\["search", "Search", SearchIcon\],\n {2}\["mentions", "Mentions", BellIcon\],\n {2}\["mine", "Your posts", PersonIcon\],\n\];/);
+  assert.match(panel, /const TABS = \[\n {2}\["all", "For you", HomeIcon\],\n {2}\["search", "Search", SearchIcon\],\n {2}\["mentions", "Mentions", BellIcon\],\n {2}\["mine", "Profile", PersonIcon\],\n\];/);
   assert.doesNotMatch(panel, /"Your country", FlagIcon/);
   assert.match(panel, /tab === "search" \? \(\n {12}<RostraSearch/);
   assert.match(search, /const own = useMemo\(\(\) => placeFeedPlace\(\{ polity: country, polityKey: country \}\), \[country\]\);/);
@@ -57,6 +57,10 @@ test("a place's posts are one request, made on a pick or a press and never for t
     assert.doesNotMatch(source, /from "[^"]*(?:gameplayLazy|gameplay|main)\.jsx?"/);
     assert.doesNotMatch(source, /\b(?:callAI|runJsonTask|generatePlaceFeed)\(/);
   }
+  // But for a post of one of the people, read as it is written: never a leader's.
+  assert.equal(panel.match(/letThemRead\(/g).length, 1);
+  assert.match(panel, /if \(life\) \{[\s\S]{0,200}void askAround\(made\.post\.id\);\n {8}return;/);
+  assert.match(panel, /\{waiting && life \? \(/);
   // The feeds stay on the device, under a store of their own (not Listen in's,
   // which the game still deletes at start).
   assert.match(read("../../runtime/placeFeedStore.js"), /const DB_NAME = "oh-rostra-places";/);
@@ -108,7 +112,8 @@ test("the box is put away until the pen opens it, and Quote opens it too", () =>
   assert.match(panel, /\{composing && \(\n {10}<div style=\{\{ borderBottom/);
   assert.match(panel, /const startQuote = useCallback\(\(post\) => \{\n {4}setQuoting\(post\);\n {4}openComposer\(\);\n {2}\}, \[openComposer\]\);/);
   // A post sent puts it away again.
-  assert.match(panel, /setChoices\(null\);\n {6}setComposing\(false\);\n {6}setPosted\(true\);/);
+  assert.match(panel, /setPaidFor\(null\);\n {6}setComposing\(false\);/);
+  assert.match(panel, /return;\n {6}\}\n {6}setPosted\(true\);/);
   // And a poll goes with the post.
-  assert.match(panel, /withPlayerPost\(world, \{ by: country, text, quote: quoting\?\.id \|\| "", date: game\.gameDate, round: game\.round, choices: poll \}\)/);
+  assert.match(panel, /withPlayerPost\(world, \{ by: country, text, quote: quoting\?\.id \|\| "", date: game\.gameDate, round: game\.round, choices: poll, paid: paidFor\?\.who \|\| "" \}\)/);
 });
