@@ -550,6 +550,34 @@ export const turnWarAndPeace = ({ world = {}, baseWorld = {}, days = 0, date = "
   return next;
 };
 
+// The events of the calls answered this turn, by the countries nobody plays: those who came, and those who did not.
+// `before`: the calls as the turn found them. A person's own answer is theirs to have given, and is not news of this kind.
+export const newsOfCalls = ({ calls = [], before = [], players = [], date = "" } = {}) => {
+  const played = new Set(list(players).map(fold));
+  const known = new Map(normalizeCallsToArms(before).map((call) => [call.id, call.status]));
+  const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+  const answered = normalizeCallsToArms(calls).filter((call) => ["honoured", "refused"].includes(call.status) && known.get(call.id) !== call.status && !played.has(fold(call.ally)));
+  const groups = new Map();
+  for (const call of answered) groups.set(`${call.warId}|${call.status}`, [...(groups.get(`${call.warId}|${call.status}`) ?? []), call]);
+  return [...groups.values()].map((group) => {
+    const [{ warId, status, defender, attackers }] = group;
+    const allies = group.map((call) => call.ally);
+    const under = [...new Set(group.map((call) => clean(call.via?.title)).filter(Boolean))];
+    const against = listed(list(attackers).map((name) => clean(name)).filter(Boolean)) || "the attacker";
+    const came = status === "honoured";
+    const many = allies.length > 1;
+    return {
+      id: `call-${status}-${clean(warId).replace(/[^\p{L}\p{N}]+/gu, "-")}`, date: clean(date, 40), warId, kind: "military", importance: "major", notable: true, source: "treaty",
+      title: came ? `${listed(allies)} ${many ? "enter" : "enters"} the war for ${defender}` : `${listed(allies)} ${many ? "do" : "does"} not come to ${defender}'s aid`,
+      description: came
+        ? `Bound to defend ${defender}${under.length ? ` under ${listed(under)}` : ""}, ${listed(allies)} ${many ? "are" : "is"} at war with ${against} from this day. Their forces are on their way to the front.`
+        : `${defender} called on ${listed(allies)}${under.length ? ` under ${listed(under)}` : ""} against ${against}, and ${many ? "they stay" : "it stays"} out of the war. A treaty is broken, and the world has seen it.`,
+      playerRelated: [...allies, defender, ...list(attackers)].some((name) => played.has(fold(name))),
+      combatants: came ? [allies[0], clean(list(attackers)[0])].filter(Boolean) : [], places: allies.slice(0, 4).map((name) => ({ kind: "country", name })), impacts: {},
+    };
+  });
+};
+
 // "fully conquouring an enemy should end the war" (the owner, 2026-11-03): a war
 // in which every country of one side holds no land at all, and the other side
 // some, is over. A group is left out of the count (groups fight without land of

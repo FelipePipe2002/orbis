@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personTimes.js, runtime/person.js (withTimes, timesTold), GameUI/lifeDossier.jsx; voices: AI/personSkills.js VOICES.
+    id: "2026-12-the-times-you-live-in",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "The times you live in",
+        items: [
+          "What happens to your country now happens to you. A war, a default, money that melts or an epidemic is seen in the shops, at work and at your table.",
+          "It counts how big it is and who you are: a treaty passes most people by, and lands on a diplomat's desk.",
+          "Hard times cost money and spirits, stand in the way of your plans, and come up in what people tell you. They ease and pass, too.",
+          "Myself, under Life, shows what everybody lives with and what it is to you.",
+          "Everybody writes in their own way now: one in three words, one without a breath, one with the news at the very end.",
+          "Playing a country: when an ally enters a war, or stays away from one, the Events say so, and the story goes on from there.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/retoldEvents.js, AI/main.jsx (embedWithServer), AI/localConsequences.js (withoutRetold sameTale).
     id: "2026-12-told-once",
     kind: "minor",

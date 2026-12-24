@@ -43,6 +43,10 @@ export const DEFENSIVE_INSTITUTION_KINDS = Object.freeze(["security_alliance", "
 export const CALL_STATUSES = Object.freeze(["open", "honoured", "refused", "lapsed"]);
 export const TREATY_BROKEN_REPUTATION = 15;
 export const CALL_STANDS_ROUNDS = 2;
+// Who comes to whose aid is written in the game's log (Game/AI/warAndPeace.js newsOfCalls): six powers of
+// NATO had gone to war for Croatia, and a turn later the story still had them
+// "prepare a response", since no event had ever said it (2026-12-24).
+//
 // The most allies a war brings in on a side in one turn: the strongest first.
 export const ALLIES_CALLED_MOST = 6;
 // The most countries the war ledger keeps on a side (Game/AI/nativeWarLedger.js).

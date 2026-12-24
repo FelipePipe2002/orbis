@@ -18,7 +18,7 @@
 
 import { diffGameDays } from "../../runtime/gameDates.js";
 import { countsOf, followersOfRole } from "../../runtime/fame.js";
-import { AREAS, hash, whatTheyAre } from "../../runtime/person.js";
+import { AREAS, hash, voiceTold, whatTheyAre } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -44,7 +44,7 @@ export const nextStep = (matter, { count = 1, well = true } = {}) => {
 const LETTERS = "ABCDEFGHIJLMNOPRSTV";
 const initials = (seed) => { const at = Math.floor(hash(seed) * LETTERS.length); return [0, 5, 11].map((by) => LETTERS[(at + by) % LETTERS.length]); };
 const step = (description) => words(40, 210, `${description} One plain sentence of at most thirty words that begins with whoever does it: who does what, to whom, and what comes of it. Not when: the day is written beside it.`);
-export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], language = "" } = {}) => {
+export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", language = "" } = {}) => {
   const one = oneOf(person, move.who);
   const { name } = one;
   const good = describeSkills(list(one.skills).filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 40 }).slice(0, 2).map((line) => line.replace(/^-\s*/, "")).join("; ");
@@ -60,7 +60,7 @@ export const buildMatterRequest = (person, move, { country = "", facts = "", rul
     systemPrompt: [
       `You keep the record of what goes on in ordinary lives, for a life-simulation game. This one is of ${name}${person.town ? `, who lives in or near ${person.town}` : ""}.`, worldLine({ country, date: move.date, facts, rules }),
       [`Somebody who has no part in it and does not appear says of ${name}: "This is ${text(one.is, 80).replace(/^(?:his|her|their)\b/i, "my")}."`, one.manner ? one.manner.replace(/[.\s]*$/, ".") : "", good ? `Good at: ${good}` : ""].filter(Boolean).join(" "),
-      move.touched && news.length ? `[In the news there, and it touches ${name}]\n${text(news.at(-1), 140)}` : "",
+      move.touched && times ? `[What everybody there lives with; this comes from it]\n${times}` : move.touched && news.length ? `[In the news there, and it touches ${name}]\n${text(news.at(-1), 140)}` : "",
       // (Asked "as a good novelist would", it wrote of light, rain and silence, and nothing happened.)
       // (Of his own house, the player would have heard: his mother had been given two small children.)
       "Everybody else in it has a name nobody has heard yet, and is no nearer kin than a cousin. It is what comes to somebody of that age, trade and temper in that place: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money.", inLanguage(language),
@@ -89,14 +89,15 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
       name: "submit_words", description: `What ${one.name} writes.`,
       schema: record({
         ...(tells ? {
-          message: words(30, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use: it begins with what has happened to you, and says who the people in it are. Two or three short sentences, "I" and "you", ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}. You ask for nothing.`),
+          detail: words(8, 110, "One small thing about it that nobody else would mention: something you saw, held, heard or had to put up with."),
+          message: words(20, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use, ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}: what has happened to you, with that small thing in it, and who the people are. ${one.voice ? `Written ${one.voice.way}.` : ""} "I" and "you". Three sentences at most, no summary and no thanks at the end. You ask for nothing.`),
           title: words(8, 70, `That in a headline, as neighbours would put it: what has happened to ${one.name}.`),
         } : {}),
         ...(posts ? { post: words(8, 200, "What you put on Rostra, the social network, about it: as people type, one or two lines, no hashtags.") } : {}),
       }),
     },
     systemPrompt: [
-      `You are ${one.name} in a life-simulation game. ${person.name}${person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}`, worldLine({ country, date: move.date, rules }),
+      `You are ${one.name} in a life-simulation game. ${person.name}${person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}${voiceTold(one, person.name)}`, worldLine({ country, date: move.date, rules }),
       "You tell only what has happened by now, in plain words, as people write. No sums of money.", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: `Today, ${dayName(move.date)}, this has happened to you, ${one.name}, and none of it to ${person.name}: ${nextStep(move.matter, move).told}\n\n(What it belongs to: ${move.matter.text})`,

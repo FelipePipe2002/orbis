@@ -15,7 +15,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## War
 
-- Allies who join a war, and landings from the sea: written, never tested with a local model.
+- Landings from the sea: written, never tested with a local model. (Allies who join a war were, 2026-12-24: NATO came to Croatia's aid against Serbia. Not yet: the player asked to come to an ally's aid.)
 - Partisans and refugees as events of their own in occupied regions (today holding them costs money and security: `runtime/occupation.js`).
 - War crimes and how the world sees them: reputation moved by how a war is fought.
 - Peace terms typed as an order beyond "each keeps what it holds" and "the old borders": reparations, a region handed over.

@@ -18,7 +18,7 @@ import { normalizeWorldState } from "../../runtime/gameState.js";
 import { TERRITORY_AS_HELD, TERRITORY_RESTORED, readTermsLine } from "../../runtime/peaceTerms.js";
 import { WEARINESS_A_YEAR, wearinessOf } from "../../runtime/warWeariness.js";
 import { playerFronts } from "../GameUI/warRoomData.js";
-import {
+import { newsOfCalls,
   acceptPeaceOffer,
   answerCallToArms,
   answerPeaceProposal,
@@ -500,4 +500,15 @@ test("a skip's line accepting a player's offer is taken in whichever twin war th
   assert.deepEqual(refused, []);
   assert.deepEqual(made.wars.map((entry) => [entry.id, entry.status]).sort(), [["war-1", "ended"], ["war-2", "ended"]]);
   assert.equal(made.peaceOffers.find((entry) => entry.id === "peace:war-2:aland:3")?.status, "accepted");
+});
+
+test("who comes to an ally's aid, and who does not, is told once", () => {
+  const call = (ally, status, more = {}) => ({ id: `call:w1:${ally}`, warId: "w1", ally, defender: "Croatia", attackers: ["Serbia"], via: { kind: "institution", id: "nato", title: "NATO" }, date: "2026-07-25", round: 2, status, ...more });
+  const calls = [call("Turkey", "honoured"), call("Germany", "honoured"), call("Hungary", "refused"), call("Italy", "open")];
+  const [came, stayed, ...rest] = newsOfCalls({ calls, date: "2026-07-25", players: ["Serbia"] });
+  assert.deepEqual([came.title, stayed.title, rest.length], ["Turkey and Germany enter the war for Croatia", "Hungary does not come to Croatia's aid", 0]);
+  assert.match(came.description, /Bound to defend Croatia under NATO, Turkey and Germany are at war with Serbia/);
+  assert.deepEqual([came.warId, came.date, came.playerRelated, came.importance], ["w1", "2026-07-25", true, "major"]);
+  assert.deepEqual(newsOfCalls({ calls, before: calls, date: "2026-08-04" }), [], "and not again");
+  assert.deepEqual(newsOfCalls({ calls: [call("Italy", "honoured")], before: [call("Italy", "open")], players: ["Italy"] }), [], "a person's own answer is no news to them");
 });

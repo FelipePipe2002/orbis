@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { FEELS, NEW_PAY, healthWord, pageTold, pricesTold, sumNamed, toTell, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, healthWord, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -102,13 +102,14 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       }),
     },
     systemPrompt: [
-      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
+      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
       worldLine({ country, date, facts, rules }),
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and speak of it when the talk comes to it, not in answer to something else.` : "",
       ownLife(person, one),
+      timesTold(person) && !one.animal ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `[What things cost here]\n${pricesTold(person.money)}`,

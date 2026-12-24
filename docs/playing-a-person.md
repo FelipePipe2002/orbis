@@ -161,3 +161,16 @@ To play one again: the scripts are not kept; `gp.bringPersonToLife`, `simulateTi
 - What they have not told yet they know in a talk (`ownLife`), and which of it was told is asked with the answer (`told`). What they hide they hide there too, and no screen shows it.
 - **A wish that has come about is over** (`AI/personWants.js`, `wantsDue`). It had changed only by what was done or said with whoever wished it: a father wanted his son to find work for a week after the son had it, since the mother had gone along. Now, once something was done or said, every wish is held against it, and the line that shows it has to be named (`where`): without that a phone nobody had bought was bought. What they want next is asked by itself and without the old wish, which it repeated in other words; what kind of thing it is, the dice say. Some 6 s and 2 s.
 - **Days without a plan** have a page of their own (`ordinary`, `sideOf`), asked for by itself: beside a visit, it told the visit again.
+
+## The times they live in
+
+A country was at war and cut off by a blockade, and nobody in the life lived there said a word of it. "It should not be only war … small events like a treaty the character might not notice and that is right, unless he is a diplomat" (2026-12-24). `AI/personTimes.js`; `withTimes`, `timesTold`, `timesSign` in `runtime/person.js`.
+
+- **Gathered by the game** (`mattersOf`), once the world has moved: the country's own wars with their events, one matter for whatever is wrong with the economy, streets without patience, the events at home and the great ones abroad. Asked of prices, work and growth one by one, it was three crises.
+- **What is seen first, then how far it reaches** (`buildTimesRequest`). `least` holds it to the game's own figures: a war of their own is never "nobody notices", nor is 300% inflation mere talk.
+- **What is far away is asked about once more, alone** (`buildAfarRequest`): among ten others, a bombing in Kyiv had taken the rice off the tables of Tandil. Asked by what way it could reach a household there, a closed strait and an epidemic do and the bombing does not.
+- **Signs** (`buildSignsRequest`) only for what begins to change ordinary days, or changes them more: three, by corners of life the dice pick, what it is to this person, and what it does to their purse. It is looked at again each time the world has moved, and grows, eases or passes.
+- **Where it shows**: a page of its own when it comes, worsens, eases or ends; the referee of plans; the ground of every page and talk; what begins in the lives of others (`touched`); mood. On a single page or visit by the dice (`timesSign`): told of it everywhere, everybody speaks of nothing else.
+- **What changes nobody's days** is still asked about by itself (`buildNewsRequest`): the river treaty reached the diplomat "through their own work", and the clerk not at all.
+
+**Voices** (`VOICES` in `AI/personSkills.js`): how each writes and what they call the player's person, asked once with their skills. Told to write "in their own way", all wrote the same tidy three sentences.

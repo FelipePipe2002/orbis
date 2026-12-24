@@ -50,12 +50,13 @@ test("against somebody they know it goes by how good that one is, and only in a 
 });
 
 test("those they know are asked about once, share the names of skills, and can teach", () => {
-  const person = leo({ people: [{ name: "Raul Sosa", is: "his uncle", feels: 80 }, { name: "Eva Paz", is: "his mother", feels: 90, skills: general, manner: "Says little." }] });
+  const person = leo({ people: [{ name: "Raul Sosa", is: "his uncle", feels: 80 }, { name: "Eva Paz", is: "his mother", feels: 90, skills: general, manner: "Says little.", voice: { way: "dryly" } }] });
   const others = lackingSkills(person);
   assert.deepEqual(others.map((one) => one.name), ["Raul Sosa"]);
-  const found = readOthers({ person1: { being: "a person", manner: "Laughs at everything.", skill: "boxing", level: "professional", strong: "Strength", weak: "nothing stands out" } }, person, others);
+  const found = readOthers({ person1: { being: "a person", talks: "making a joke of the worst of it", calls: "\"Leo.\"", manner: "Laughs at everything.", skill: "boxing", level: "professional", strong: "Strength", weak: "nothing stands out" } }, person, others);
   assert.equal(found["Raul Sosa"].skills.at(-1).name, "Boxing");
   assert.equal(found["Raul Sosa"].manner, "Laughs at everything.");
+  assert.deepEqual(found["Raul Sosa"].voice, { way: "making a joke of the worst of it", calls: "Leo" });
   const taught = normalizePerson({ ...person, people: person.people.map((one) => ({ ...one, ...found[one.name] })) });
   assert.equal(teacherOf(taught, "Boxing").name, "Raul Sosa");
   const week = (who) => withDaysLived(normalizePerson({ ...who, skills: who.skills.map((one) => (one.name === "Boxing" ? { ...one, practice: "daily" } : one)) }), { plans: [], after: {} }, { from: "2026-07-18", to: "2026-07-25", round: 4 }).skills.at(-1).value;

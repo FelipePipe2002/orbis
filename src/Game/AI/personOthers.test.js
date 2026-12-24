@@ -48,7 +48,7 @@ test("only who tells or posts is asked for words, and nobody who hides it", () =
   assert.equal(needsWords({ ...move({ tells: false, posts: false }), matter: matter() }), false);
   assert.equal(needsWords({ ...move(), matter: { ...matter(), secret: true } }), false);
   const { tool, userMessage } = buildNewsOfRequest(carlos(), { ...move({ posts: false }), matter: matter() });
-  assert.deepEqual(Object.keys(tool.schema.properties), ["message", "title"]);
+  assert.deepEqual(Object.keys(tool.schema.properties), ["detail", "message", "title"]);
   assert.match(userMessage, /hands Nico a cracked pump/);
 });
 

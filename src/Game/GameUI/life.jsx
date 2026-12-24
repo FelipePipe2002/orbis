@@ -91,7 +91,7 @@ export const useLife = (active) => {
 // A life begun before there were skills is asked about once, wherever it is first looked at.
 let asking = null;
 export const useGifts = (person, turnRunning) => {
-    const lacking = Boolean(person?.ready && !turnRunning && (!hasSkills(person.skills) || person.people.some((one) => !one.skills?.length || !one.manner)));
+    const lacking = Boolean(person?.ready && !turnRunning && (!hasSkills(person.skills) || person.people.some((one) => !one.skills?.length || !one.manner || (!one.voice && !one.animal))));
     useEffect(() => {
         if (!lacking || asking) return;
         asking = findGifts().catch((failure) => console.warn("[life] what they are good at could not be asked.", failure)).finally(() => { asking = null; });

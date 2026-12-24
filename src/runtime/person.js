@@ -43,6 +43,10 @@ const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
 const FAME_MOST = 40;
 const OWN_MOST = 5;
+const TIMES_MOST = 4;
+const TALKED_MOST = 3;
+// What is only spoken of is spoken of for so long.
+const TALKED_DAYS = 30;
 // An agreement without a day is spoken of no more after this many.
 const AGREED_DAYS = 30;
 // And nobody waits for an answer to "tonight?" longer than this.
@@ -66,6 +70,8 @@ const normalizeKnown = (raw) => {
     talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true ? { animal: true } : {}),
+    // How they write and talk, and what they call the player's person.
+    ...(clean(raw.voice?.way) ? { voice: { way: clean(raw.voice.way, 120), calls: clean(raw.voice.calls, 40) } } : {}),
     // What they are good at, asked with it; none until then.
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
     // What has happened in their own life. `known`: the player's person has heard of it.
@@ -80,6 +86,12 @@ const normalizeKnown = (raw) => {
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
   };
 };
+// What goes on in the country and the world as it is lived with there (AI/personTimes.js). `level`: 1, people speak of it; 2, it
+// has changed ordinary days; 3, it has turned them upside down. `signs`: what one sees of it, as of `signed`; `them`: what it is to this person.
+const normalizeTime = (raw) => (clean(raw?.id) && clean(raw?.name) ? {
+  id: clean(raw.id, 120), name: clean(raw.name, 60), title: clean(raw.title, 200), since: clean(raw.since, 20), level: Math.max(1, Math.min(3, sum(raw.level))), seen: clean(raw.seen, 200),
+  signs: list(raw.signs).map((sign) => clean(sign, 200)).filter(Boolean).slice(0, 4), ...(clean(raw.signed, 20) ? { signed: clean(raw.signed, 20) } : {}), ...(clean(raw.them) ? { them: clean(raw.them, 260) } : {}),
+} : null);
 // A point on the map: where they are now.
 const normalizePlace = (raw) => {
   const [lng, lat] = [Number(raw?.lng), Number(raw?.lat)];
@@ -137,8 +149,12 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
+    times: list(raw.times).map(normalizeTime).filter(Boolean), timesSince: clean(raw.timesSince, 20),
   };
 };
+
+// As the AI is told how somebody writes and talks.
+export const voiceTold = (one, name) => (one?.voice ? ` You write and talk ${one.voice.way}.${one.voice.calls ? ` You call ${name} "${one.voice.calls}", now and then.` : ""}` : "");
 
 // What somebody is to the player, on a screen: "neighbour" (Lucia had read "his neighbour").
 export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|their)\s+/i, "");
@@ -384,6 +400,7 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
   const open = Object.keys(AREAS).filter((area) => !person.people.some((one) => one.matter?.area === area));
   const first = Math.floor(hash(`${round}:areas`) * open.length);
   let begun = 0;
+  const hard = Math.max(0, ...hardTimes(person).map((time) => time.level));
   return person.people.filter((one) => !one.animal).map((one) => ({ one, at: roll(one, "moves") * (one.matter ? 1 : 0.6) })).sort((a, b) => a.at - b.at)
     .filter(({ at }, index) => index === 0 || at < likely).filter(({ one }) => one.matter?.text || (begun += 1) <= BEGIN_MOST).slice(0, MOVES_MOST)
     .map(({ one }, index, all) => ({
@@ -392,7 +409,7 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
       // (Whom the player talks with has somebody beside them.)
       well: roll(one, "well") < (one.memory.some((entry) => entry.text.startsWith(SPOKE) && (diffGameDays(entry.date, to) ?? 99) <= 30) ? 0.75 : 0.5),
       // (Who likes them writes at once, or has it for when they next talk; who does not, hardly ever.)
-      hides: roll(one, "hides") < 0.18, touched: index === 0 && roll(one, "news") < 0.35, tells: !taken.has(fold(one.name)) && roll(one, "tells") < (one.feels < 35 ? 0.05 : one.feels < 60 ? 0.3 : 0.6), posts: roll(one, "posts") < 0.3,
+      hides: roll(one, "hides") < 0.18, touched: roll(one, "news") < (hard >= 3 ? 0.6 : hard ? 0.35 : index === 0 ? 0.25 : 0), tells: !taken.has(fold(one.name)) && roll(one, "tells") < (one.feels < 35 ? 0.05 : one.feels < 60 ? 0.3 : 0.6), posts: roll(one, "posts") < 0.3,
     })).sort((a, b) => compareGameDates(a.date, b.date));
 };
 // `lives`: what happened to them (AI/personOthers.js readLife).
@@ -407,6 +424,29 @@ export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).l
 // What they have not told yet and would, and that they have told it now.
 export const toTell = (one) => list(one?.own).filter((entry) => !entry.known && !entry.secret);
 export const withTold = (one, said) => (one.own ? { ...one, own: one.own.map((entry) => (clean(said) && entry.text === said ? { date: entry.date, text: entry.text, known: true } : entry)) } : one);
+
+// ---- The times they live in -------------------------------------------------------------------------
+//
+// Due once the world has moved since it was last asked.
+export const timesDue = (person) => !person.timesSince || compareGameDates(person.worldSince, person.timesSince) > 0;
+// `times`: AI/personTimes.js readTimes, the heaviest kept; what is only talked of goes with the weeks.
+export const withTimes = (person, times, { date = "" } = {}) => {
+  const heavier = (one, other) => other.level - one.level || compareGameDates(other.since || date, one.since || date);
+  const lived = list(times).filter((time) => time.level >= 2).sort(heavier).slice(0, TIMES_MOST);
+  const talked = list(times).filter((time) => time.level === 1 && !(time.since && (diffGameDays(time.since, date) ?? 0) > TALKED_DAYS)).sort(heavier).slice(0, TALKED_MOST);
+  return { ...person, timesSince: date || person.timesSince, times: [...lived, ...talked].map(normalizeTime).filter(Boolean) };
+};
+export const hardTimes = (person) => list(person.times).filter((time) => time.level >= 2);
+const LEVEL_TOLD = Object.freeze({ 2: "it has changed ordinary days there", 3: "it has turned life there upside down" });
+// As the AI is told of them.
+export const timesTold = (person, { signs = 2 } = {}) => hardTimes(person).map((time) => `- ${time.name}: ${time.title}${time.since ? `, since ${time.since}` : ""}; ${LEVEL_TOLD[time.level]}. ${time.signs.slice(0, signs).join(" ")}${time.them ? ` For ${person.name}: ${time.them}` : ""}`).join("\n");
+// One thing to be seen of them, where the dice say that it shows here (`often`, by how heavy it is); "" where it does not.
+export const timesSign = (person, seed, often = { 2: 0.35, 3: 0.7 }) => {
+  const hard = hardTimes(person);
+  const time = hard[Math.floor(hash(`${seed}:time`) * hard.length)];
+  if (!time || hash(`${seed}:shows`) >= often[time.level]) return "";
+  return `${time.name}. ${time.signs[Math.floor(hash(`${seed}:sign`) * time.signs.length)] ?? time.seen}`.trim();
+};
 
 // ---- What they want ------------------------------------------------------------------------------------
 //
@@ -547,6 +587,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   }
   // (Who does nothing else day and night pays for it.)
   const driven = person.skills.some((skill) => skill.practice === "all") ? Math.min(4, passed / 7) : 0;
+  // (Hard times weigh on everybody: spirits come back to less.)
+  const heavy = Math.min(26, hardTimes(person).reduce((all, time) => all + (time.level === 3 ? 14 : 6), 0));
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
@@ -559,7 +601,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     // a father who had been asked for some free mornings could not stand his son a month later.)
     ...(passed ? { people: people.map((other) => ({ ...other, feels: Math.round(other.feels + (other.base - other.feels) * Math.min(0.5, passed / 60)) })).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen,
-    health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) - driven * 4 + moodBy, person.mood),
+    health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date))],

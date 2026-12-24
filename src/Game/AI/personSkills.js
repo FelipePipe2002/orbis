@@ -57,23 +57,31 @@ export const readGifts = (answer, person) => {
 // an ordinary share, worked out here.
 
 const NONE_STANDS_OUT = "nothing stands out";
-export const lackingSkills = (person) => person.people.filter((one) => !one.skills?.length || !one.manner);
+// Asked for a message "in their own way", everybody wrote the same tidy three sentences.
+const VOICES = Object.freeze([
+  "in very few words, and leaves the rest to be guessed", "correctly, with a greeting, in whole sentences", "without a pause, one thing after another in a single breath", "with a question first, and the news behind it", "making a joke of the worst of it", "about something small first, and says the important thing last",
+  "dramatically, as if the walls came down", "dryly, as a report: what, where, when", "with a saying of their own for everything", "warmly, and asks after the other in between", "complaining, and enjoys it a little",
+]);
+// (A life begun before there were voices is asked again: what is known of them stays.)
+export const lackingSkills = (person) => person.people.filter((one) => !one.skills?.length || !one.manner || (!one.voice && !one.animal));
 export const buildOthersRequest = (person, others, { country = "", date = "", language = "", rules = "" } = {}) => ({
   tool: { name: "submit_people", description: "What each of them is good at.", schema: record(Object.fromEntries(others.map((one, index) => [`person${index + 1}`, record({
     // (A cat wrote on Rostra that hers was dreaming of the stew.)
     being: pick(["a person", "an animal"]),
     manner: words(15, 110, `How ${one.name} is with people, in one line: a temper, a habit, a way of talking. No two alike, and what is written of them holds.`),
+    talks: pick(VOICES, `How ${one.name} writes and talks. Each of them otherwise.`),
+    calls: words(0, 24, `What ${one.name} calls ${person.name} to their face: a first name, a short form, a pet name, a surname with Mr or Ms, or "boss". By how close they are.`),
     skill: words(3, SKILL_NAME_MOST, `What ${one.name} is best at, in one or two words: a trade, a craft, a sport, an art, a science. No trait of character.`),
     level: pick(LEVEL_WORDS.slice(1, -1), SCALE), strong: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have more of than most."), weak: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have less of than most."),
   }, `${one.name}, ${one.is}`)]))) },
   systemPrompt: ["You set up the people around somebody in a life-simulation game: how each is, and what each is good at. Real people: some are hard to bear, some are funny, some say little.", worldLine({ country, date, rules }), "Fit to who they are. Whoever has worked in a trade for years is a professional; a child or a pupil is a beginner or trained.", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[${person.name}] ${person.work}. ${person.about ? `In the player's words: ${text(person.about, 500)} ` : ""}${person.skills.some((skill) => !skill.general) ? `Skills of their own, to be named the same if somebody shares them: ${person.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}.` : ""}\n\n${others.map((one, index) => `person${index + 1}. ${one.name}, ${one.is}. Wants: ${text(one.wants, 120) || "nothing in particular"}`).join("\n")}`,
 });
-// { [name]: { skills, manner, animal } }.
+// { [name]: { skills, manner, voice, animal } }.
 export const readOthers = (answer, person, others) => Object.fromEntries(others.flatMap((one, index) => {
   const said = answer?.[`person${index + 1}`];
   if (!text(said?.skill)) return [];
-  const nature = { manner: text(said.manner, 140), ...(said.being === "an animal" ? { animal: true } : {}) };
+  const nature = { manner: text(said.manner, 140), ...(said.being === "an animal" ? { animal: true } : VOICES.includes(said.talks) ? { voice: { way: said.talks, calls: text(said.calls, 40).replace(/^["“”']+|["“”'.]+$/g, "") } } : {}) };
   const roll = (what) => hash(`${person.name}:${one.name}:${what}`);
   const general = Object.keys(GENERAL).map((name) => ({ name, talent: "ordinary", value: name === said.strong ? 66 + Math.round(20 * roll(name)) : name === said.weak ? 18 + Math.round(18 * roll(name)) : 40 + Math.round(20 * roll(name)) }));
   const own = person.skills.find((skill) => fold(skill.name) === fold(said.skill))?.name;

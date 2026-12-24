@@ -73,6 +73,9 @@ const Skills = ({ person, disabled }) => {
     );
 };
 
+// How far what goes on in the country and the world reaches (runtime/person.js times).
+const TIME_TOLD = Object.freeze({ 1: "People talk of it", 2: "It has changed your days", 3: "Life is upside down" });
+const TIME_COLOR = Object.freeze({ 1: "rgba(255,255,255,0.55)", 2: "#fb923c", 3: "#f87171" });
 const Life = ({ person }) => (
     <>
     <Gauge label="❤ Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
@@ -87,6 +90,20 @@ const Life = ({ person }) => (
     {person.place && <Link onClick={() => window.dispatchEvent(new CustomEvent(FIND_PERSON))}>Show on the map</Link>}
     </div>
     </Section>
+    {person.times.length > 0 && (
+        <Section title="What everybody lives with">
+        {person.times.map((time) => (
+            <div key={time.id} data-life-time={time.level} style={{ borderBottom: "1px solid rgba(156,188,211,0.13)", padding: "0.5rem 0.48rem" }}>
+            <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.6rem", justifyContent: "space-between" }}>
+            <span data-no-translate style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 750 }}>{time.name}</span>
+            <span style={{ color: TIME_COLOR[time.level], fontSize: "0.7rem", fontWeight: 700 }}>{TIME_TOLD[time.level]}</span>
+            </div>
+            {time.level > 1 && <p data-no-translate style={{ ...textStyle, marginTop: "0.25rem" }}>{time.them || time.seen}</p>}
+            {time.level > 1 && time.signs[0] && <p data-no-translate style={{ ...textStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem", marginTop: "0.2rem" }}>{time.signs[0]}</p>}
+            </div>
+        ))}
+        </Section>
+    )}
     {person.lives && <Section title="Home"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.lives}</p></Section>}
     {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
     {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.about}</p></Section>}
