@@ -2,29 +2,26 @@
 // The Actions panel of a person, in the parts of the country's (actions.jsx,
 // orderResults.jsx): their plans where a government has its orders, what came
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
-// saying who they are, the ballot, and letting days pass from here.
+// saying who they are and the ballot. Time passes from the Timeline (time.jsx).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { partNow } from "../../runtime/lifeClock.js";
 import { todoAt } from "../../runtime/lifeWorld.js";
 import { PLANS_MOST, ballotOf, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { suggestDeeds } from "../AI/gameplayLazy.js";
-import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, actionsPanelStyle, ensureActionsStyles } from "./actions.jsx";
+import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
+import { partTold } from "./lifeTime.jsx";
+import { keepPlanDraft, setPlanDraft, usePlanDraft } from "./planDraft.js";
 import { LifeProgress } from "./lifeProgress.jsx";
 import { LifeRewrite, useFirstWriting } from "./lifeRewrite.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
 
-// (Less than a day: some hours, runtime/lifeClock.js, so that a day has room for more than one thing.)
-const PASS = Object.freeze([{ days: 0.25, label: "A few hours" }, { days: 1, label: "One day" }, { days: 3, label: "Three days" }, { days: 7, label: "A week" }, { days: 30, label: "A month" }]);
 const linkStyle = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 650, padding: "0.1rem 0" };
-const PART_TOLD = Object.freeze({ morning: "in the morning", midday: "around midday", afternoon: "in the afternoon", evening: "in the evening", night: "at night" });
-const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 // (A word to the storyteller is no part of what they set out to do.)
 const asSetOut = (plan) => splitWords(plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ");
 const WENT_COLOR = Object.freeze({ done: RESULT_COLORS.better, part: RESULT_COLORS.part, going: RESULT_COLORS.begun, refused: RESULT_COLORS.worse, impossible: RESULT_COLORS.worse });
@@ -91,23 +88,12 @@ const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
     </div>
 );
 
-const Plans = ({ person, turnRunning, ballot, parties, ideas = null, date = "", onSave, onPass, onUntil }) => (
+const Plans = ({ person, turnRunning, ballot, parties, ideas = null, onSave }) => (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "none" }}>
     {!hasLived(person) && <Beginning person={person} />}
     {person.ready && (
         <>
         {ballot && parties.length > 1 && <Ballot parties={parties} day={ballot} vote={person.vote} disabled={turnRunning} onChange={(vote) => onSave((now) => ({ ...now, vote }))} />}
-        <div>
-        <PanelHeading>{turnRunning ? "Time is passing…" : "Let time pass"}</PanelHeading>
-        {!turnRunning && <p style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.78rem", lineHeight: 1.4, margin: "0 0 0.5rem" }}><span data-no-translate>{formatGameDateReadable(date, "D MMMM YYYY") || date}</span>{", "}<span>{PART_TOLD[partNow(person)]}</span></p>}
-        <div role="group" aria-label="Let time pass" className="oh-life-lengths">
-        {PASS.map(({ days, label }) => <PanelButton key={days} strong disabled={turnRunning} data-life-pass={days} onClick={() => onPass(days)}>{label}</PanelButton>)}
-        </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem", marginTop: "0.45rem" }}>
-        <button type="button" className="oh-tap-row" style={linkStyle} disabled={turnRunning} title="Week by week, for a month at most, until somebody waits for you or something is yours to decide" onClick={onUntil}>Until something needs me</button>
-        <button type="button" className="oh-tap-row" style={linkStyle} disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { choose: true } }))}>Another length of time…</button>
-        </div>
-        </div>
         <div>
         <PanelHeading>What you set out to do</PanelHeading>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
@@ -119,6 +105,14 @@ const Plans = ({ person, turnRunning, ballot, parties, ideas = null, date = "", 
         <p style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.45, margin: 0 }}>A word to the storyteller goes between braces: something that comes true, {"{I find one}"}, or where time is to stop, {"{stop when I arrive}"}.</p>
         </>
     )}
+    </div>
+);
+
+// The way on, under the box the plans are written in: time passes from the Timeline (time.jsx).
+const TimeOn = ({ person, date, turnRunning }) => (
+    <div className="oh-life-on">
+    <p><span data-no-translate>{formatGameDateReadable(date, "D MMMM YYYY") || date}</span>{", "}<span>{partTold(person)}</span></p>
+    <button type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
     </div>
 );
 
@@ -215,31 +209,28 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     const date = useRuntimeState("game", selectDate);
     const isTouch = useTouchPrimary();
     const [tab, setTab] = useState("actions");
-    const [draft, setDraft] = useState("");
+    const draft = usePlanDraft();
+    const setDraft = setPlanDraft;
+    useEffect(() => () => setPlanDraft(""), []);
     const [error, setError] = useState("");
+    const { panelRef, panelStyle, grips } = useActionsPanel({ isOpen, isTouch });
     const input = useRef(null);
     useEffect(() => { ensureActionsStyles(); }, []);
     useLifeOpened("actions", (detail) => { setTab("actions"); if (detail.draft) { setDraft(detail.draft); window.setTimeout(() => input.current?.focus(), 60); } });
     const ballot = ballotOf(world, country, date);
     const parties = useMemo(() => (ballot ? partiesOf(world, country) : []), [ballot, world, country]);
     const full = (person?.plans.length ?? 0) >= PLANS_MOST;
-    const save = async (change) => {
+    const attempt = async (work) => {
         setError("");
-        try { await changePerson(change); return true; } catch (failure) {
+        try { await work(); } catch (failure) {
             console.warn("[life] the plan could not be saved.", failure);
             setError("That could not be saved. Try again.");
-            return false;
         }
     };
+    const save = (change) => attempt(() => changePerson(change));
     const add = async () => {
-        const text = draft.trim();
-        if (!text || turnRunning || full) return;
-        if (await save((now) => ({ ...now, plans: [...(now.plans ?? []), { id: planId(), text }] }))) setDraft("");
-    };
-    // (A plan still in the box counts, as anyone would expect.)
-    const pass = async (days) => {
-        if (draft.trim() && !full) await add();
-        window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: days ? { days } : { until: true } }));
+        if (!draft.trim() || turnRunning || full) return;
+        await attempt(keepPlanDraft);
     };
     // (What the scenario offers for these days, but where the player has written themselves where it begins; and nothing done already.)
     const [thought, setThought] = useState([]);
@@ -262,15 +253,17 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     return (
         <>
         {person && (
-            <section aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} style={actionsPanelStyle({ isOpen })}>
+            <section aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
+            {grips}
             <PanelTabs tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, going]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
             {tab === "results" ? <Results person={person} /> : tab === "going" ? <Going person={person} disabled={turnRunning} onSave={save} /> : (
                 <>
-                <Plans person={person} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} onPass={pass} onUntil={() => pass(0)} date={date} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={pick} onAsk={think} />} />
+                <Plans person={person} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={pick} onAsk={think} />} />
                 {error && <div role="alert" style={{ color: "rgba(253,186,116,0.9)", fontSize: "0.72rem", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>{error}</div>}
                 {person.ready && <OrderComposer boxRef={input} value={draft} onChange={setDraft} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Set out to do this" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
+                {person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} />}
                 </>
             )}
             </section>

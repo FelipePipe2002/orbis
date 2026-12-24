@@ -34,7 +34,7 @@ test("a held turn's retry greys out every way of starting another turn", () => {
     assert.match(panel, /const blocked = busy \|\| sceneInProgress;/);
     // The duration buttons, Auto-jump and the custom amount all read `blocked`.
     assert.match(panel, /<JumpNode isLoading=\{blocked\} opt=\{opt\} onJump=\{onJump\} \/>/);
-    assert.match(panel, /if \(blocked\) \{\s*return;\s*\}\s*onAutoJump\(\);/);
+    assert.match(panel, /if \(blocked\) \{\s*return;\s*\}\s*\(person \? onUntil : onAutoJump\)\(\);/);
     assert.match(panel, /if \(!Number\.isFinite\(amount\) \|\| amount <= 0 \|\| blocked\) return;/);
     assert.match(panel, /disabled=\{blocked \|\| !customValue\}/);
     // Undo reads `busy`: a scene in progress does not stop an undo, a turn being made does.

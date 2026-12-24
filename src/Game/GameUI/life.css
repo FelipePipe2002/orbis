@@ -56,6 +56,15 @@
 .oh-life-ask b { color: rgba(234, 179, 8, 0.95); display: block; font-size: 0.72rem; }
 .oh-life-next { justify-self: start; }
 .oh-life-diary { padding: 0 0 1rem; }
+.oh-life-days.is-reading { align-content: space-between; flex: 1 0 auto; grid-template-rows: auto; }
+.oh-life-days.is-reading .oh-life-entry h3 { font-size: 1.08rem; }
+.oh-life-days.is-reading .oh-life-entry p { font-size: 0.88rem; }
+.oh-life-days { scroll-margin-top: 0.95rem; }
+.oh-life-diary.is-newest { padding: 0; }
+@media (max-width: 30rem) { .oh-life-turner.is-reading .is-main { flex: 1 0 100%; } }
+.oh-life-turner { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.oh-life-turner > span { color: var(--life-soft); flex: 1; font-size: 0.8rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.oh-life-turner.is-reading { background: #232a35; border: 1px solid var(--life-line); border-radius: 12px; bottom: 0; padding: 0.55rem 0.65rem; position: sticky; }
 .oh-life-chapter { border-top: 1px solid rgba(255, 255, 255, 0.14); padding: 1rem 0 0.4rem; }
 .oh-life-chapter > h3 { font-size: 1rem; font-weight: 750; line-height: 1.3; margin-top: 0.15rem !important; }
 .oh-life-chapter ul { display: grid; gap: 0.5rem; list-style: none; margin: 0.7rem 0; padding: 0 0 0 0.8rem; border-left: 2px solid rgba(96, 165, 250, 0.45); }
@@ -83,7 +92,9 @@
 .oh-life-entry .oh-life-scene .is-mine b { color: rgba(255, 255, 255, 0.75); }
 .oh-life-entry .oh-life-turned { border-left: 2px solid #60a5fa; padding-left: 0.75rem; }
 .oh-life-stepin { margin-top: 0.7rem; }
-.oh-life-lengths { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); }
+.oh-life-on { align-items: center; border-top: 1px solid var(--oh-ui-line, rgba(255, 255, 255, 0.1)); display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: space-between; padding: 0.65rem 1.25rem 0.8rem; }
+.oh-life-on > p { color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.4; margin: 0; }
+.oh-life-on > .oh-life-main { font-size: 0.84rem; min-height: 2.4rem; padding: 0 1.2rem; }
 .oh-life-end { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; }
 .oh-life-end > p { color: rgba(255, 255, 255, 0.75); flex: 1 1 12rem; font-size: 0.78rem; line-height: 1.45; margin: 0; }
 .oh-life-end.is-alone { border-left: 2px solid #7dd3fc; padding-left: 0.7rem; }

@@ -42,7 +42,7 @@ import {
     writePanelHeight,
 } from "./actionsPanelLayout.js";
 import { panelSizeCss } from "./panelSize.js";
-import { PanelCorner, usePanelSize } from "./panelResize.jsx";
+import { PanelCorner, remPx, usePanelSize } from "./panelResize.jsx";
 
 dayjs.extend(advancedFormat);
 
@@ -653,18 +653,16 @@ export const OrdersTabIcon = () => (
     </svg>
 );
 
-// The window the panel stands in. By default it grows to use the height a taller screen offers (leaving
-// ~16rem for the top bar), never dropping below a usable 30rem floor
-// for laptops/phones. Dragged by its top edge, between 20rem and the
+// The window the panel stands in. By default it has all the height the top bar leaves it. Dragged by its top edge, between 20rem and the
 // screen's height. Never past the 9rem the top UI needs (so it can't
 // overflow up) either way (actionsPanelLayout.js panelHeightCss). In
 // a variable, which the Projects tab sizes its tag menu by.
-export const actionsPanelStyle = ({ isOpen, panelHeight = null, width = panelSizeCss("actions", null).width }) => ({
+const actionsPanelStyle = ({ isOpen, panelHeight = null, width = panelSizeCss("actions", null).width }) => ({
     backdropFilter: "blur(8px)",
     backgroundColor: "var(--oh-ui-bg, rgba(24, 24, 27, 0.95))",
     border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
     borderRadius: "16px",
-    bottom: isOpen ? "4.25rem" : "-30rem",
+    bottom: isOpen ? "4.25rem" : `calc(-1 * ${APP_HEIGHT})`,
     boxShadow: "-4px 0 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06)",
     color: "white",
     display: "flex",
@@ -864,6 +862,32 @@ const PanelResizeHandle = ({ panelRef, height, onCommit, touch, shown = true }) 
     );
 };
 
+// The Actions panel's window and its handles, a country's and a person's alike: the size the player dragged it to (null: the usual one)
+// is one size for both.
+export const useActionsPanel = ({ isOpen, isTouch }) => {
+    const panelRef = React.useRef(null);
+    const [panelSize, setPanelSize] = usePanelSize("actions");
+    const [panelHeight, setPanelHeight] = React.useState(() => readPanelHeight(browserStorage()));
+    const commitPanelHeight = React.useCallback((px) => {
+        setPanelHeight(px);
+        writePanelHeight(browserStorage(), px);
+    }, []);
+    const commit = (next) => {
+        setPanelSize({ width: next.width, height: null });
+        commitPanelHeight(next.height ? Math.round(next.height * remPx()) : null);
+    };
+    return {
+        panelRef,
+        panelStyle: actionsPanelStyle({ isOpen, panelHeight, width: panelSizeCss("actions", isTouch ? null : panelSize).width }),
+        grips: (
+            <>
+            <PanelResizeHandle panelRef={panelRef} height={panelHeight} onCommit={commitPanelHeight} touch={isTouch} shown={isOpen} />
+            {!isTouch && <PanelCorner panelRef={panelRef} size={{ width: panelSize.width, height: panelHeight ? panelHeight / remPx() : null }} onCommit={commit} top={false} heightVar={PANEL_HEIGHT_VAR} shown={isOpen} />}
+            </>
+        ),
+    };
+};
+
 // `requestedTab`: { tab } from outside (the advisor's board card opens the
 // Projects tab); a new object each time, so the same tab can be asked for twice.
 const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = null }) => {
@@ -915,18 +939,11 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         writeGoalOpen(browserStorage(), layout.goalOpen);
     }, [layout.goalOpen]);
     const showSuggested = hasRequestedSuggestions || isSuggesting || suggestions.length > 0;
-    // The height the player dragged the panel to (null: the default), kept too.
-    const panelRef = React.useRef(null);
-    const [panelSize, setPanelSize] = usePanelSize("actions");
-    const [panelHeight, setPanelHeight] = React.useState(() => readPanelHeight(browserStorage()));
-    const commitPanelHeight = React.useCallback((px) => {
-        setPanelHeight(px);
-        writePanelHeight(browserStorage(), px);
-    }, []);
     const inputRef = React.useRef(null);
     const lastRoundRef = React.useRef(null);
     const isMobile = useIsMobile();
     const isTouch = useTouchPrimary();
+    const { panelRef, panelStyle, grips } = useActionsPanel({ isOpen, isTouch });
     // On a phone, either way up, the body scrolls as one. With only the orders
     // list scrolling, everything above it kept its full height and the list got
     // what was left: on a short screen, with suggestions showing, nothing.
@@ -1150,10 +1167,9 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     return (
         <div
         ref={panelRef}
-        style={actionsPanelStyle({ isOpen, panelHeight, width: panelSizeCss("actions", isTouch ? null : panelSize).width })}
+        style={panelStyle}
         >
-        <PanelResizeHandle panelRef={panelRef} height={panelHeight} onCommit={commitPanelHeight} touch={isTouch} shown={isOpen} />
-        {!isTouch && <PanelCorner panelRef={panelRef} size={panelSize} onCommit={setPanelSize} axis="width" shown={isOpen} />}
+        {grips}
         <PanelTabs
         tabs={ACTIONS_TABS.map(([key, label]) => [key, label, key === "projects" ? <ProjectsTabIcon key={key} /> : key === "results" ? <ResultsTabIcon key={key} /> : <OrdersTabIcon key={key} />, key === "projects" ? projectCount : 0])}
         tab={tab} onTab={setTab} onClose={onClose} closeLabel="Close actions" isTouch={isTouch}

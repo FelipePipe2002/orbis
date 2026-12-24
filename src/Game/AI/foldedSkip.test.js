@@ -572,7 +572,7 @@ test("the folded rules reach the prompt only for a folded skip", () => {
 // What the player is told a skip costs, under the skip buttons and in Settings.
 test("the time panel says one request, and three only while function calling can add to it", () => {
   const time = readFileSync(new URL("../GameUI/time.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const caption = time.slice(time.indexOf("const RequestsTodayCaption = () => {"), time.indexOf("const JumpNode ="));
+  const caption = time.slice(time.indexOf("const RequestsTodayCaption = ("), time.indexOf("const JumpNode ="));
   // Both switches are held as state. A value read from storage while rendering
   // is one the compiler keeps from the first render: seen in the app, where the
   // line went on saying "1 request" after Save AI requests was switched off.

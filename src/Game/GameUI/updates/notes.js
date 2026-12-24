@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // GameUI/time.jsx TimelineSkipPanel, lifeTime.jsx, planDraft.js, panelResize.jsx, panelSize.js.
+    id: "2026-12-bigger-panels",
+    kind: "minor",
+    date: "2026-12-25",
+    banners: [{
+      title: "A new Timeline, your days page by page, bigger panels",
+      items: [
+        "The Timeline is one line from today on: how long, and the day it takes you to, side by side.",
+        "Playing as a person, you let time pass from the Timeline too, from a few hours to a year. It shows what you set out to do, and the button under Actions takes you there.",
+        "What your new days bring is shown a page at a time, from where it began. The last page has who waits for you, what to do next, and the days before.",
+        "Events, Timeline and Actions open bigger. Drag the right edge, the top or the corner of a panel to size it; Conversations can be sized too, and Rostra by its top. Each keeps the size you gave it; a double-click brings the usual one back.",
+        "While time passes, how far it is stands at the top of the Timeline, and so does anything that went wrong.",
+        "A few hours let pass in the morning are told on that day, and no longer on the next.",
+      ],
+    }],
+  },
+  {
     // AI/personDeeds.js, AI/personOpening.js, GameUI/lifeActions.jsx, lifeRewrite.jsx, runtime/lifeWorld.js todoAt.
     id: "2026-12-what-could-i-do",
     kind: "minor",

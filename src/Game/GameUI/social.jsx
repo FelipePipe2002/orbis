@@ -31,6 +31,8 @@ import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { getLibraryState } from "../../runtime/library.js";
 import { logDebugEvent } from "../../runtime/debugLog.js";
+import { PanelCorner, usePanelSize } from "./panelResize.jsx";
+import { panelSizeCss } from "./panelSize.js";
 import { APP_HEIGHT, useShortTouchScreen, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { toCountryName } from "../../runtime/ownerNames.js";
 import {
@@ -494,6 +496,8 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
   const turnRunning = useTurnRunning(isOpen);
   const isMobile = useIsMobile();
   const isTouch = useTouchPrimary();
+  const panelRef = useRef(null);
+  const [size, setSize] = usePanelSize("rostra");
   const shortTouch = useShortTouchScreen();
   const framed = !isMobile && !shortTouch;
   const [tab, setTab] = useState("all");
@@ -684,6 +688,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
   const profile = viewing ?? (tab === "mine" ? { author, role, country, mine: true } : null);
   const shown = isOpen;
 
+  const sizeCss = panelSizeCss("rostra", isTouch ? null : size, { appHeight: APP_HEIGHT });
   // Where it rises from and how it goes, as the dock's other windows do
   // (actions.jsx): up from below the dock, fading in.
   const rising = {
@@ -709,7 +714,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
       borderRadius: "2.6rem",
       boxShadow: "0 0 0 1px #3a3a40, 0 0 0 3px #0e0e10, 0 24px 60px rgba(0,0,0,0.55)",
       boxSizing: "border-box",
-      height: `min(46rem, calc(${APP_HEIGHT} - 9rem))`,
+      height: `min(${size.height ? `${size.height}rem` : "46rem"}, calc(${APP_HEIGHT} - 9rem))`,
       minHeight: "24rem",
       minWidth: "min(17.5rem, calc(100vw - 1rem))",
       padding: "0.5rem",
@@ -721,14 +726,15 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
       border: "1px solid rgba(255,255,255,0.1)",
       borderRadius: "16px",
       boxShadow: "-4px 0 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06)",
-      height: `min(calc(${APP_HEIGHT} - 9rem), max(calc(${APP_HEIGHT} - 16rem), 30rem))`,
+      height: sizeCss.height,
       minHeight: "10rem",
       overflow: "hidden",
-      width: isMobile ? "calc(100vw - 1rem)" : "31rem",
+      width: isMobile ? "calc(100vw - 1rem)" : sizeCss.width,
     };
 
   return (
-    <div role="dialog" aria-label="Rostra" style={frameStyle}>
+    <div ref={panelRef} role="dialog" aria-label="Rostra" style={frameStyle}>
+      {!isTouch && <PanelCorner panelRef={panelRef} size={size} onCommit={setSize} axis={framed ? "height" : "both"} shown={shown} />}
       {framed && (
         <>
           {/* The side buttons, as the frame's only ornament. */}

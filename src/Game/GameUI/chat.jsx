@@ -1,5 +1,6 @@
 /*! Open Historia — portions (era diplomacy + mobile panel sizing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, isTouchPrimary, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { governs } from "../../runtime/leaders.js";
@@ -3047,14 +3048,18 @@ const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, un
 
 
 // The window a panel of conversations stands in (its measures are explained where ChatPanel draws it).
-export const chatPanelStyle = (isOpen, isTouch) => ({
-    position: "fixed", bottom: isOpen ? "4.25rem" : "-52rem", left: "0.5rem", width: "min(58rem, calc(100vw - 1rem - var(--oh-right-drawer-safe-offset, 0px)))", height: "min(50rem, calc(100vh - 8rem))", minHeight: "24rem", backgroundColor: "var(--oh-ui-overlay, rgba(24,24,27,0.95))", backdropFilter: "blur(8px)", borderRadius: "16px", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))", boxShadow: "-4px 0 24px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.06)", zIndex: 9998, overflow: "hidden", transition: "bottom 0.35s cubic-bezier(0.4,0,0.2,1),opacity 0.35s ease", opacity: isOpen ? 1 : 0, pointerEvents: isOpen ? "auto" : "none", fontFamily: "sans-serif", color: "white", display: "flex", flexDirection: "column",
-    ...(isTouch ? { width: `min(58rem, calc(100vw - 1.5rem - ${SAFE_LEFT} - ${SAFE_RIGHT}))`, height: `min(50rem, calc(${APP_HEIGHT} - 10.25rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`, minHeight: "10rem" } : {}),
+// A size the player dragged it to (panelResize.jsx) stands in for its own, and gives way to an open drawer in the same way.
+export const chatPanelStyle = (isOpen, isTouch, size = null) => ({
+    position: "fixed", bottom: isOpen ? "4.25rem" : "-100vh", left: "0.5rem", width: "min(58rem, calc(100vw - 1rem - var(--oh-right-drawer-safe-offset, 0px)))", height: "min(50rem, calc(100vh - 8rem))", minHeight: "24rem", backgroundColor: "var(--oh-ui-overlay, rgba(24,24,27,0.95))", backdropFilter: "blur(8px)", borderRadius: "16px", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))", boxShadow: "-4px 0 24px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.06)", zIndex: 9998, overflow: "hidden", transition: "bottom 0.35s cubic-bezier(0.4,0,0.2,1),opacity 0.35s ease", opacity: isOpen ? 1 : 0, pointerEvents: isOpen ? "auto" : "none", fontFamily: "sans-serif", color: "white", display: "flex", flexDirection: "column",
+    ...(isTouch ? { width: `min(58rem, calc(100vw - 1.5rem - ${SAFE_LEFT} - ${SAFE_RIGHT}))`, height: `min(50rem, calc(${APP_HEIGHT} - 10.25rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`, minHeight: "10rem" } : {
+        ...(size?.width ? { width: `min(${size.width}rem, calc(100vw - 1rem - var(--oh-right-drawer-safe-offset, 0px)))` } : {}),
+        ...(size?.height ? { height: `min(${size.height}rem, calc(100vh - 8rem))`, minHeight: "20rem" } : {}),
+    }),
 });
 
 // Its head: what it is, a line under that, the ✕, and the tabs where there are some.
 export const WorkspaceHeader = ({ title, subtitle, closeLabel, onClose, isTouch = false, children = null }) => (
-    <div data-diplomacy-workspace-header="modern" style={{ padding: isTouch ? ".35rem .85rem .3rem" : ".7rem .85rem .65rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", background: "var(--oh-ui-overlay-header, transparent)", flexShrink: 0 }}>
+    <div data-diplomacy-workspace-header="modern" style={{ padding: isTouch ? ".35rem .85rem .3rem" : ".7rem 1.9rem .65rem .85rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", background: "var(--oh-ui-overlay-header, transparent)", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: ".75rem" }}>
             <div style={{ display: "flex", alignItems: "center", gap: ".55rem", minWidth: 0 }}>
                 <div aria-hidden="true" style={{ width: "1.65rem", height: "1.65rem", borderRadius: 7, border: "1px solid var(--oh-grey-border-strong)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><WorkspaceTabIcon type="contacts" size={15} /></div>
@@ -3084,7 +3089,7 @@ export const ConversationBar = ({ backLabel, onBack, isTouch = false, face, chil
     <div data-diplomacy-header="modern" style={{ display: "flex", alignItems: "center",
         // On touch the gaps close up too: four thumb-sized buttons
         // .72rem apart left a phone's thread title under 60px.
-        gap: isTouch ? ".35rem" : ".72rem", padding: isTouch ? ".35rem 1rem" : ".72rem 1rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,.07))", background: "var(--oh-ui-header, rgba(15,15,18,.26))", flexShrink: 0 }}>
+        gap: isTouch ? ".35rem" : ".72rem", padding: isTouch ? ".35rem 1rem" : ".72rem 1.9rem .72rem 1rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,.07))", background: "var(--oh-ui-header, rgba(15,15,18,.26))", flexShrink: 0 }}>
         <button className="oh-tap" onClick={onBack} aria-label={backLabel} style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,.58)", display: "flex", padding: ".26rem", borderRadius: 7 }}><BackIcon /></button>
         {face}
         <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
@@ -4588,6 +4593,8 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
             if (activeDiplomaticChatId === activeChatIdForWatcher) activeDiplomaticChatId = "";
         };
     }, [isOpen, activeChatIdForWatcher]);
+    const panelRef = useRef(null);
+    const [panelSize, setPanelSize] = usePanelSize("chat");
 
         return (
             <>
@@ -4607,7 +4614,8 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                 frame), so the two meet with the same 0.5rem gap and never stack.
                 Nothing else is held back: the panel shrinks only once the drawer
                 would really reach it, not the moment the drawer opens. */}
-            <div style={chatPanelStyle(isOpen, isTouch)}>
+            <div ref={panelRef} style={chatPanelStyle(isOpen, isTouch, panelSize)}>
+            {!isTouch && <PanelCorner panelRef={panelRef} size={panelSize} onCommit={setPanelSize} shown={isOpen} />}
 
             {chatsLoadFailed ? (
                 <StorageProblemNotice title="Could not load your conversations." detail="Nothing new is saved until they load." onRetry={retryChatsLoad} retrying={chatsRetrying} retryIcon={<RetryIcon />} />

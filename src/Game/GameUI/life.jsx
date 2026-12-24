@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { CALLED_UP, canStepIn, chapterPages, hasLived, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
+import { daysOf, keepReading, newPages, readingAt } from "../../runtime/lifeReading.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, locatePerson, stepIn } from "../AI/gameplayLazy.js";
@@ -224,24 +225,60 @@ const Chapter = ({ chapter, pages, unit }) => {
     );
 };
 
+const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
+
 export const LifeDays = ({ active = true }) => {
     const { person, turnRunning, progress, ahead } = useLife(active);
     const date = useRuntimeState("game", selectDate);
     useGifts(person, turnRunning);
     const lost = Boolean(person?.ready && !person.place);
     useEffect(() => { if (lost) locatePerson().catch((failure) => console.warn("[life] they could not be put on the map.", failure)); }, [lost]);
+    const top = useRef(null);
+    // (Held here, and not read from storage while drawing: what is read there is kept from the first time.)
+    const [turned, setTurned] = useState(null);
     if (!person) return null;
+    // What has just passed is read a page at a time, from where it began; on its last page the rest is there again.
+    const pages = newPages(person);
+    const at = turned && turned.days === daysOf(pages) ? turned.at : readingAt(browserStorage(), person, pages);
+    const reading = at < pages.length - 1;
+    const turnTo = (next) => {
+        keepReading(browserStorage(), person, pages, next);
+        setTurned({ days: daysOf(pages), at: next });
+        window.requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+    };
     const diary = [...openPages(person)].reverse();
     const past = chapterPages(person);
     const last = diary[0]?.round ?? 0;
-    return (
-        <div className="oh-life-days">
-        {turnRunning && (
+    const told = (entry) => <Entry key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} fresh={hasLived(person) && entry.round === last} open={!ahead && canStepIn(person, entry, date)} disabled={turnRunning} />;
+    const running = turnRunning && (
             <div className="oh-life-pass" role="status">
             <span>{progress || "Time is passing…"}{ahead && <small>Your days are written. The rest of the world still has its turn.</small>}</span>
             <button type="button" className="oh-life-button" onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { cancel: true } }))}>Cancel</button>
             </div>
-        )}
+    );
+    const turner = pages.length > 1 && (
+        <nav className={reading ? "oh-life-turner is-reading" : "oh-life-turner"} aria-label="Your new days" data-life-page={at + 1}>
+        <button type="button" className="oh-life-button" disabled={at === 0} onClick={() => turnTo(at - 1)}><span aria-hidden="true">‹</span> <span>Back</span></button>
+        <span><span data-no-translate>{at + 1} / {pages.length}</span></span>
+        {reading && <button type="button" className="oh-life-button" onClick={() => turnTo(pages.length - 1)}>Skip to the end</button>}
+        {reading && <button type="button" className="oh-life-button is-main" onClick={() => turnTo(at + 1)}><span>Next page</span> <span aria-hidden="true">›</span></button>}
+        </nav>
+    );
+    if (reading) {
+        return (
+            <div ref={top} className="oh-life-days is-reading">
+            {running}
+            <div className="oh-life-diary">{told(pages[at])}</div>
+            {turner}
+            </div>
+        );
+    }
+    const [newest, ...before] = diary;
+    return (
+        <div ref={top} className="oh-life-days">
+        {running}
+        {hasLived(person) && newest && <div className="oh-life-diary is-newest">{told(newest)}</div>}
+        {turner}
         {!turnRunning && person.asks.map((ask) => (
             <div key={`${ask.who}-${ask.date}`} className="oh-life-ask">
             <p><b data-no-translate>{ask.who}</b><span data-no-translate>{ask.text}</span></p>
@@ -250,7 +287,7 @@ export const LifeDays = ({ active = true }) => {
         ))}
         {!turnRunning && <button type="button" className="oh-life-button is-main oh-life-next" onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</button>}
         <div className="oh-life-diary">
-        {diary.map((entry) => <Entry key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} fresh={hasLived(person) && entry.round === last} open={!ahead && canStepIn(person, entry, date)} disabled={turnRunning} />)}
+        {(hasLived(person) ? before : diary).map(told)}
         </div>
         {person.chapters.map((chapter, index) => <Chapter key={chapter.through} chapter={chapter} pages={past[index]} unit={person.money.unit} />).reverse()}
         </div>

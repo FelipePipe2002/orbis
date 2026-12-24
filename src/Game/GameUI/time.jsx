@@ -14,6 +14,9 @@ import {
     loadRollbackSnapshotIndex,
 } from "../../runtime/assets.js";
 import { undoableTurns } from "../../runtime/turnCommit.js";
+import { SetOut, hoursOn, partTold } from "./lifeTime.jsx";
+import { keepPlanDraft } from "./planDraft.js";
+import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
 import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
@@ -66,7 +69,7 @@ import { foreseenFronts, onForeseenFronts } from "../AI/foreseenFronts.js";
 import { strikeBounds, strikesOfEvent } from "../../runtime/strikes.js";
 import { replayStrikes, showStrikesOfEvent } from "../Map/strikeStore.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
-import { panelSizeCss } from "./panelSize.js";
+import { PANEL_CLEARANCE_REM, panelSizeCss } from "./panelSize.js";
 import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { StorylinesList } from "./storylines.jsx";
 import { primeRuntimeValue } from "../../runtime/runtimeStore.js";
@@ -285,8 +288,8 @@ const formatDate = (value, pattern = "MMM D, YYYY") => {
 // same way here as there (12 hours is tomorrow). addGameDays alone truncates:
 // the custom row read today for a 12-hour skip that landed on tomorrow.
 const jumpLandingLabel = (from, days) =>
-    formatGameDateReadable(jumpTargetDate(from, days), "M/D/YYYY")
-    || dayjs(from).add(jumpDayStep(days), "day").format("M/D/YYYY");
+    formatGameDateReadable(jumpTargetDate(from, days), "D MMMM YYYY")
+    || dayjs(from).add(jumpDayStep(days), "day").format("D MMMM YYYY");
 
 const formatRange = (fromDate, toDate) => {
     if (!fromDate && !toDate) {
@@ -1056,6 +1059,7 @@ const PanelChrome = ({
             // Its own default or the size dragged to, never past the 9rem the
             // top bar and the dock need (panelSize.js).
             height: sizeCss.height,
+            maxHeight: `calc(${APP_HEIGHT} - ${PANEL_CLEARANCE_REM}rem)`,
             width: sizeCss.width,
             left: `calc(0.5rem + ${SAFE_LEFT})`,
             maxWidth: `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})`,
@@ -1172,7 +1176,7 @@ const EventsViewSwitch = ({ view, onChange, life = false }) => (
 // What today has cost and what the next skip will, under the skip buttons
 // (AI/requestBudget.js). A player on a free key has a few hundred requests a
 // day and, until this line, no way to see them going.
-const RequestsTodayCaption = () => {
+const RequestsTodayCaption = ({ person = false }) => {
     const [day, setDay] = useState(() => requestDay());
     // Held as state, like the day: a value read from storage while rendering is
     // one the compiler keeps from the first render, so this line went on saying
@@ -1205,33 +1209,37 @@ const RequestsTodayCaption = () => {
     return (
         <div
         title="Counted on this device since midnight Pacific time. Change what the game spends in Settings → AI → AI requests."
-        style={{ color: nearlyOut ? "#fbbf24" : "rgba(255,255,255,0.42)", fontSize: "0.68rem", lineHeight: 1.45, marginTop: "0.45rem", textAlign: "center", width: "12.5rem" }}
+        className={nearlyOut ? "oh-tl-requests is-low" : "oh-tl-requests"}
         >
             {day.noLimit
                 ? <><span data-no-translate>{day.used}</span> AI requests used today</>
                 : <><span data-no-translate>{day.used}</span> of <span data-no-translate>{day.limit}</span> AI requests used today</>}
-            <br />
             {/* A whole line, one string, in an element of its own, so a language
-                pack translates the sentence and not its pieces (docs/i18n.md). */}
-            <span>
+                pack translates the sentence and not its pieces (docs/i18n.md).
+                (Somebody's own days ask as often as something happens in them: no number to promise.) */}
+            {!person && <><br /><span>
                 {cost.lookups
                     ? (segmented
                         ? `a skip uses 1 request, at most ${cost.max} when the model looks things up, plus one per extra segment`
                         : `a skip uses 1 request, at most ${cost.max} when the model looks things up`)
                     : (segmented ? "a skip uses 1 request, plus one per extra segment" : "a skip uses 1 request")}
-            </span>
+            </span></>}
             {day.lastJump ? <> · the last used <span data-no-translate>{day.lastJump.used}</span></> : null}
         </div>
     );
 };
 
+// A stop on the line: how long, and the day it is then. `opt.more`: a word more, "in the evening".
 const JumpNode = ({ isLoading, opt, onJump }) => {
     const [hovered, setHovered] = useState(false);
 
     return (
         <button
         type="button"
-        className="oh-tap-row"
+        className="oh-tap-row oh-tl-stop"
+        aria-disabled={isLoading || undefined}
+        data-days={opt.days}
+        title={opt.title}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onClick={() => {
@@ -1242,23 +1250,14 @@ const JumpNode = ({ isLoading, opt, onJump }) => {
             onJump(opt.days);
         }}
         style={{
-            background: hovered ? "var(--oh-ui-hover, rgba(255,255,255,0.1))" : "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))",
-            border: hovered ? "1px solid var(--oh-ui-accent, rgba(255,255,255,0.28))" : "1px solid var(--oh-ui-line, rgba(255,255,255,0.18))",
-            borderRadius: "10px",
-            color: "white",
-            cursor: "pointer",
-            opacity: isLoading ? 0.7 : 1,
-            outline: "none",
-            padding: "0.38rem 0",
-            textAlign: "center",
-            transition: "all 0.12s ease",
-            width: "12.5rem",
+            background: hovered ? "var(--oh-ui-hover, rgba(255,255,255,0.12))" : "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))",
+            border: hovered ? "1px solid var(--oh-ui-accent, rgba(255,255,255,0.34))" : "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
+            cursor: isLoading ? "default" : "pointer",
+            opacity: isLoading ? 0.6 : 1,
         }}
         >
-        <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>{opt.sublabel}</div>
-        <div style={{ color: "#e4e4e7", fontSize: "0.7rem" }}>
-        {opt.label}
-        </div>
+        <b>{opt.label}</b>
+        <span><span data-no-translate>{opt.sublabel}</span>{opt.more && <>{", "}<span>{opt.more}</span></>}</span>
         </button>
     );
 };
@@ -1600,6 +1599,8 @@ const TimelineSkipPanel = ({
     offeredInteractive = null,
     onAcceptModeSuggestion,
     onAutoJump,
+    onUntil = null,
+    person = null,
     onCancel,
     onClose,
     onDeclineModeSuggestion,
@@ -1662,6 +1663,11 @@ const TimelineSkipPanel = ({
         { label: "6 months", sublabel: jumpLandingLabel(currentDate, 180), days: 180 },
         { label: "1 year", sublabel: jumpLandingLabel(currentDate, 365), days: 365 },
     ];
+    // Some hours of somebody's own day end in its next part, and not on another date (runtime/lifeClock.js).
+    if (person) {
+        const { days, told } = hoursOn(person);
+        jumpOptions[0] = { label: "A few hours", sublabel: jumpLandingLabel(currentDate, days), more: told, days: 0.25 };
+    }
 
     return (
         <PanelChrome
@@ -1670,208 +1676,22 @@ const TimelineSkipPanel = ({
         onClose={onClose}
         title="Timeline"
         topOffset={topOffset}
-        >
-        <div
-        style={{
-            alignItems: "center",
-            display: "flex",
-            flexDirection: "column",
-            gap: 0,
-        }}
-        >
-        {sceneInProgress && (
-            <div style={{ background: "rgba(250,204,21,0.1)", border: "1px solid rgba(250,204,21,0.5)", borderRadius: "10px", color: "#fef08a", fontSize: "0.72rem", lineHeight: 1.45, marginBottom: "0.6rem", padding: "0.5rem 0.6rem", textAlign: "center", width: "12.5rem" }}>
-                ⚡ A scene is in progress. Time stands still until it ends or is set aside.
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={openInteractiveEvent}
-                style={{ background: "#facc15", border: "none", borderRadius: "8px", color: "#1c1917", cursor: "pointer", display: "block", fontSize: "0.72rem", fontWeight: 800, margin: "0.4rem auto 0", padding: "0.3rem 0.7rem" }}
-                >
-                Return to the scene
-                </button>
-            </div>
-        )}
-        {/* The offer outlives the reveal until the next skip replaces it; this
-            says so where the skip is pressed. */}
-        {!sceneInProgress && offeredInteractive && (
-            <div style={{ background: "rgba(250,204,21,0.07)", border: "1px solid rgba(250,204,21,0.35)", borderRadius: "10px", color: "#fef08a", fontSize: "0.72rem", lineHeight: 1.45, marginBottom: "0.6rem", padding: "0.5rem 0.6rem", textAlign: "center", width: "12.5rem" }}>
-                ⚡ An interactive event is on offer: <span data-no-translate style={{ fontWeight: 800 }}>{offeredInteractive.title}</span>. The next time skip lets it pass.
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={openInteractiveEvent}
-                style={{ background: "#facc15", border: "none", borderRadius: "8px", color: "#1c1917", cursor: "pointer", display: "block", fontSize: "0.72rem", fontWeight: 800, margin: "0.4rem auto 0", padding: "0.3rem 0.7rem" }}
-                >
-                Play it out
-                </button>
-            </div>
-        )}
-        {canUndo && (
-            <>
+        headerTools={canUndo && (
             <button
             type="button"
-            className="oh-tap-row"
+            className="oh-tap-row oh-tl-undo"
+            title={undoCount === 1 ? "1 turn can be undone" : `${undoCount} turns can be undone`}
             disabled={busy}
             onClick={() => { if (!busy) onUndo(); }}
-            style={{
-                background: "rgba(180,83,9,0.18)",
-                border: "1px solid rgba(245,158,11,0.5)",
-                borderRadius: "10px",
-                color: "#fcd9a8",
-                cursor: busy ? "default" : "pointer",
-                opacity: busy ? 0.7 : 1,
-                padding: "0.38rem 0",
-                textAlign: "center",
-                width: "12.5rem",
-            }}
+            style={{ cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1 }}
             >
-            <div style={{ fontSize: "0.85rem", fontWeight: 700 }}>↩ Undo last turn</div>
-            <div style={{ color: "rgba(252,211,77,0.72)", fontSize: "0.7rem" }}>
-            {undoCount} turn{undoCount === 1 ? "" : "s"} can be undone
-            </div>
+            <span aria-hidden="true">↩</span> <span>Undo last turn</span>
             </button>
-            <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
-            </>
         )}
-        <div
-        style={{
-            background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.07))",
-            border: "2px solid var(--oh-ui-line, rgba(255,255,255,0.28))",
-            borderRadius: "999px",
-            color: "#e4e4e7",
-            fontSize: "0.7rem",
-            fontWeight: 700,
-            letterSpacing: "0.04em",
-            padding: "0.35rem 0",
-            textAlign: "center",
-            width: "5.5rem",
-        }}
+        footer={<RequestsTodayCaption person={Boolean(person)} />}
         >
-        {formatGameDateReadable(currentDate, "M/D/YYYY") || dayjs(currentDate).format("M/D/YYYY")}
-        </div>
-
-        {jumpOptions.map((opt) => (
-            <React.Fragment key={opt.label}>
-            <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
-            <JumpNode isLoading={blocked} opt={opt} onJump={onJump} />
-            </React.Fragment>
-        ))}
-
-        <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
-{onAutoJump && (<button
-        type="button"
-        className="oh-tap-row"
-        onClick={() => {
-            if (blocked) {
-                return;
-            }
-
-            onAutoJump();
-        }}
-        style={{
-            background: "var(--oh-ui-active, rgba(37,99,235,0.2))",
-            border: "1px solid var(--oh-ui-accent, rgba(96,165,250,0.45))",
-            borderRadius: "12px",
-            color: "white",
-            cursor: blocked ? "default" : "pointer",
-            opacity: blocked ? 0.72 : 1,
-            padding: "0.55rem 0.7rem",
-            textAlign: "center",
-            width: "12.5rem",
-        }}
-        >
-        <div style={{ fontSize: "0.85rem", fontWeight: 700 }}>Auto-jump</div>
-        </button>)}
-
-        <div style={{ background: "rgba(255,255,255,0.1)", height: "1.25rem", width: "2px" }} />
-        <div
-        style={{
-            alignItems: "center",
-            background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-            borderRadius: "12px",
-            display: "flex",
-            gap: "0.35rem",
-            padding: "0.45rem 0.5rem",
-            width: "12.5rem",
-        }}
-        >
-        <input
-        type="number"
-        className="oh-tap-row"
-        min="1"
-        step="any"
-        value={customValue}
-        onChange={(event) => setCustomValue(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Enter") runCustomJump(); }}
-        placeholder="Custom"
-        disabled={blocked}
-        style={{
-            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
-            borderRadius: "8px",
-            color: "#fff",
-            fontSize: "0.8rem",
-            minWidth: 0,
-            outline: "none",
-            padding: "0.3rem 0.4rem",
-            width: "3.4rem",
-        }}
-        />
-        <select
-        className="oh-tap-row"
-        value={customUnit}
-        onChange={(event) => setCustomUnit(event.target.value)}
-        disabled={blocked}
-        style={{
-            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
-            borderRadius: "8px",
-            color: "#fff",
-            cursor: "pointer",
-            flex: 1,
-            fontSize: "0.8rem",
-            minWidth: 0,
-            outline: "none",
-            padding: "0.3rem 0.2rem",
-        }}
-        >
-        <option value="hours" style={{ color: "black" }}>hours</option>
-        <option value="days" style={{ color: "black" }}>days</option>
-        <option value="weeks" style={{ color: "black" }}>weeks</option>
-        <option value="months" style={{ color: "black" }}>months</option>
-        <option value="years" style={{ color: "black" }}>years</option>
-        </select>
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={runCustomJump}
-        disabled={blocked || !customValue}
-        style={{
-            background: "var(--oh-ui-active, rgba(255,255,255,0.1))",
-            border: "1px solid var(--oh-ui-accent, rgba(255,255,255,0.28))",
-            borderRadius: "8px",
-            color: "#fff",
-            cursor: blocked || !customValue ? "default" : "pointer",
-            fontSize: "0.8rem",
-            fontWeight: 700,
-            opacity: blocked || !customValue ? 0.5 : 1,
-            padding: "0.3rem 0.6rem",
-        }}
-        >
-        Go
-        </button>
-        </div>
-        {customLanding && (
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.72rem", marginTop: "0.3rem", textAlign: "center", width: "12.5rem" }}>
-            Lands on {customLanding}
-            </div>
-        )}
-        <RequestsTodayCaption />
-        </div>
-
-        {/* The events are in the Events panel; this is for a player who came back to cancel.
+        {/* First, over the days: under them nobody saw it.
+            The events are in the Events panel; this is for a player who came back to cancel.
             A held turn's retry shows it too: it can run for minutes, and its
             Cancel is the skip's (the notice below offers the same one). */}
         {isLoading && (
@@ -2041,6 +1861,109 @@ const TimelineSkipPanel = ({
             </div>
             </div>
         )}
+
+        {sceneInProgress && (
+            <div className="oh-tl-notice">
+                <div>⚡ A scene is in progress. Time stands still until it ends or is set aside.</div>
+                <button type="button" className="oh-tap-row" onClick={openInteractiveEvent}>Return to the scene</button>
+            </div>
+        )}
+        {/* The offer outlives the reveal until the next skip replaces it; this
+            says so where the skip is pressed. */}
+        {!sceneInProgress && offeredInteractive && (
+            <div className="oh-tl-notice">
+                <div>⚡ An interactive event is on offer: <span data-no-translate style={{ fontWeight: 800 }}>{offeredInteractive.title}</span>. The next time skip lets it pass.</div>
+                <button type="button" className="oh-tap-row" onClick={openInteractiveEvent}>Play it out</button>
+            </div>
+        )}
+        {person && <SetOut person={person} />}
+        <ol className="oh-tl" aria-label={person ? "Let time pass" : "Skip ahead"}>
+        <li className="is-now">
+        <h3 className="oh-tl-now" data-no-translate>{formatGameDateReadable(currentDate, "D MMMM YYYY") || dayjs(currentDate).format("D MMMM YYYY")}</h3>
+        <p>{person ? <><span>Now,</span>{" "}<span>{partTold(person)}</span></> : "Today"}</p>
+        </li>
+        {/* First: it has no day of its own, and at the end of the line a short screen hid it. */}
+        {(onAutoJump || onUntil) && (
+            <li>
+            <button
+            type="button"
+            className="oh-tap-row oh-tl-stop"
+            data-until={person ? "needed" : "auto"}
+            onClick={() => {
+                if (blocked) {
+                    return;
+                }
+
+                (person ? onUntil : onAutoJump)();
+            }}
+            style={{
+                background: "var(--oh-ui-active, rgba(37,99,235,0.2))",
+                border: "1px solid var(--oh-ui-accent, rgba(96,165,250,0.45))",
+                cursor: blocked ? "default" : "pointer",
+                opacity: blocked ? 0.6 : 1,
+            }}
+            >
+            <b>{person ? "Until something needs me" : "Auto-jump"}</b>
+            <small>{person ? "Week by week, for a month at most, until somebody waits for you or something is yours to decide" : "The AI chooses where to stop"}</small>
+            </button>
+            </li>
+        )}
+        {jumpOptions.map((opt) => (
+            <li key={opt.label}><JumpNode isLoading={blocked} opt={opt} onJump={onJump} /></li>
+        ))}
+        <li>
+        <div className="oh-tl-own">
+        <label htmlFor="oh-tl-amount">Another length of time</label>
+        <input
+        id="oh-tl-amount"
+        type="number"
+        className="oh-tap-row"
+        min="1"
+        step="any"
+        value={customValue}
+        onChange={(event) => setCustomValue(event.target.value)}
+        onKeyDown={(event) => { if (event.key === "Enter") runCustomJump(); }}
+        disabled={blocked}
+        style={{
+            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
+            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
+        }}
+        />
+        <select
+        className="oh-tap-row"
+        aria-label="Days, weeks, months or years"
+        value={customUnit}
+        onChange={(event) => setCustomUnit(event.target.value)}
+        disabled={blocked}
+        style={{
+            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
+            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
+        }}
+        >
+        {!person && <option value="hours">hours</option>}
+        <option value="days">days</option>
+        <option value="weeks">weeks</option>
+        <option value="months">months</option>
+        <option value="years">years</option>
+        </select>
+        <button
+        type="button"
+        className="oh-tap-row"
+        onClick={runCustomJump}
+        disabled={blocked || !customValue}
+        style={{
+            background: "var(--oh-ui-active, rgba(255,255,255,0.1))",
+            border: "1px solid var(--oh-ui-accent, rgba(255,255,255,0.28))",
+            cursor: blocked || !customValue ? "default" : "pointer",
+            opacity: blocked || !customValue ? 0.5 : 1,
+        }}
+        >
+        Go
+        </button>
+        {customLanding && <p>Lands on <span data-no-translate>{customLanding}</span></p>}
+        </div>
+        </li>
+        </ol>
         </PanelChrome>
     );
 };
@@ -3123,9 +3046,21 @@ const DateWidget = ({
         }
         goesOn.current = false;
     };
-    // The Life panel lets time pass, and calls it off, from where the plans are written.
+    // Actions leads here once the plans are written, and My days calls it off.
+    // For somebody living in it, what is still in the box of their plans counts (planDraft.js).
+    const person = livesAsPerson(worldState) ? worldState.person : null;
+    const passFor = async (begin) => {
+        if (person) {
+            try { await keepPlanDraft(); } catch (failure) {
+                console.warn("[life] the plan could not be saved.", failure);
+                setError("That could not be saved. Try again.");
+                return;
+            }
+        }
+        void begin();
+    };
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ days, cancel, choose, until }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (choose) setPanel("skip"); else if (until) void passUntil(); else void runJump(days); };
+    letTimePass.current = ({ cancel }) => { if (cancel) { goesOn.current = false; cancelJump(); } else setPanel("skip"); };
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);
@@ -4037,7 +3972,7 @@ const DateWidget = ({
         isRetryingHeld={isRetryingHeld}
         modeSuggestion={modeSuggestion}
         onAcceptModeSuggestion={acceptModeSuggestion}
-        onAutoJump={livesAsPerson(worldState) ? null : () => runJump(365, "auto")}
+        onAutoJump={person ? null : () => runJump(365, "auto")}
         onCancel={cancelJump}
         onClose={() => setPanel(null)}
         onDeclineModeSuggestion={declineModeSuggestion}
@@ -4046,7 +3981,9 @@ const DateWidget = ({
         onApplyParked={applyHeldParked}
         onDiscardParked={discardHeldParked}
         parkedHeld={parkedHeld}
-        onJump={(days) => runJump(days, "jump")}
+        onJump={(days) => passFor(() => latestJump.current(days, "jump"))}
+        onUntil={person ? () => passFor(passUntil) : null}
+        person={person}
         onRetryHeld={retryHeld}
         onRetryWholeSkip={retryWholeSkip}
         onUndo={runUndo}

@@ -4,6 +4,7 @@
 // what somebody is to them, who waits for an answer, words that are deeds, and
 // a talk that can be begun anew. AI/personTalk.js answers.
 import React, { useEffect, useRef, useState } from "react";
+import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isFar } from "../../runtime/lifeWorld.js";
 import { normalizePerson, whatTheyAre, withTalkBegunAnew } from "../../runtime/person.js";
@@ -137,6 +138,8 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     const isTouch = useTouchPrimary();
     const [who, setWho] = useState("");
     const [waitingOnly, setWaitingOnly] = useState(false);
+    const panelRef = useRef(null);
+    const [panelSize, setPanelSize] = usePanelSize("chat");
     useLifeOpened("chat", (detail) => { if (detail.who) setWho(detail.who); });
     const people = person?.people ?? [];
     const waiting = new Set((person?.asks ?? []).map((ask) => ask.who));
@@ -152,7 +155,8 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     return (
         <>
         {person && (
-            <section aria-label="Conversations" aria-hidden={!isOpen} inert={isOpen ? undefined : true} style={chatPanelStyle(isOpen, isTouch)}>
+            <section aria-label="Conversations" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={chatPanelStyle(isOpen, isTouch, panelSize)}>
+            {!isTouch && <PanelCorner panelRef={panelRef} size={panelSize} onCommit={setPanelSize} shown={isOpen} />}
             {one ? <Talk key={one.name} person={person} one={one} disabled={turnRunning} isTouch={isTouch} onBack={() => setWho("")} /> : (
                 <>
                 <WorkspaceHeader title="Conversations" subtitle="The people in your life" closeLabel="Close panel" onClose={onToggle} isTouch={isTouch} />

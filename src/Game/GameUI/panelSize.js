@@ -7,7 +7,7 @@
 // kept on this device, per panel. Sizes are kept in rem, so they follow the
 // interface's own scale. Import-free; panelResize.jsx is the handle.
 
-export const PANEL_LIMITS = Object.freeze({ minWidth: 22, maxWidth: 60, minHeight: 20 });
+export const PANEL_LIMITS = Object.freeze({ minWidth: 22, maxWidth: 90, minHeight: 20 });
 // The room the top bar and the dock need above and below a panel.
 export const PANEL_CLEARANCE_REM = 9;
 // An arrow key on the focused handle; with Shift, four times.
@@ -15,10 +15,12 @@ export const PANEL_STEP_REM = 1;
 
 export const PANEL_DEFAULTS = Object.freeze({
     // Text to read: as tall as the screen allows, and never over half the map.
-    events: { width: 36, height: null, share: 46 },
-    // Buttons and dates: as it was.
-    timeline: { width: 26.25, height: null, share: 100 },
-    actions: { width: 28, height: null, share: 100 },
+    events: { width: 44, height: null, share: 48 },
+    // "Make them bigger at least, or let me resize them" (a player, 2026-12-24).
+    timeline: { width: 34, height: null, share: 44 },
+    actions: { width: 38, height: null, share: 44 },
+    chat: { width: 58, height: null, share: 100 },
+    rostra: { width: 34, height: null, share: 100 },
 });
 
 const keyOf = (panel) => `oh-panel-size-${panel}`;
@@ -48,7 +50,7 @@ export const clampPanelSize = (size, screen) => ({
     height: finite(size?.height) && between(size.height, PANEL_LIMITS.minHeight, screen.height - PANEL_CLEARANCE_REM),
 });
 
-// The size as CSS. A dragged size is kept as it is, but the screen still caps
+// The size as CSS. A panel that is not `tall` is as high as what it holds, up to the room there is. A dragged size is kept as it is, but the screen still caps
 // it, so a smaller window or a phone never cuts the panel off.
 export const panelSizeCss = (panel, size, { appHeight = "100vh", tall = true } = {}) => {
     const base = PANEL_DEFAULTS[panel] ?? PANEL_DEFAULTS.timeline;
@@ -57,7 +59,7 @@ export const panelSizeCss = (panel, size, { appHeight = "100vh", tall = true } =
         width: finite(size?.width)
             ? `min(${size.width}rem, calc(100vw - 1rem))`
             : `min(max(${PANEL_LIMITS.minWidth}rem, min(${base.width}rem, ${base.share}vw)), calc(100vw - 1rem))`,
-        height: finite(size?.height) ? `min(${room}, ${size.height}rem)` : tall ? room : `min(${room}, max(calc(${appHeight} - 33rem), 30rem))`,
+        height: finite(size?.height) ? `min(${room}, ${size.height}rem)` : tall ? room : "auto",
     };
 };
 

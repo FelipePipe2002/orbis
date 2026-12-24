@@ -96,13 +96,12 @@ export const clampPanelHeight = (px, { viewport, rem = 16 }) => {
     return Math.round(Math.min(Math.max(Number(px) || 0, min), max));
 };
 
-// The panel's height as CSS. The default grows with a tall screen (never below
-// 30rem); a dragged one is kept, but the screen's own height still caps it, so
+// The panel's height as CSS. The default is all the room there is; a dragged one is kept, but the screen's own height still caps it, so
 // a rising keyboard or a smaller window never pushes the panel off the top.
 export const panelHeightCss = (px, appHeight) => (
     Number.isFinite(px) && px > 0
         ? `min(calc(${appHeight} - ${PANEL_TOP_CLEARANCE_REM}rem), max(${Math.round(px)}px, ${PANEL_MIN_HEIGHT_REM}rem))`
-        : `min(calc(${appHeight} - ${PANEL_TOP_CLEARANCE_REM}rem), max(calc(${appHeight} - 16rem), 30rem))`
+        : `calc(${appHeight} - ${PANEL_TOP_CLEARANCE_REM}rem)`
 );
 
 // What an arrow key, Home or End does to the height (the handle is on the

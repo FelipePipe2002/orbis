@@ -20368,7 +20368,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const storyEvents = [];
   // (The first days begin with the day itself; and where it began, they are only until they go on: runtime/person.js `back`.)
   // (So they do where time stood still for them.)
-  const since = isFirstTurn(person) || person.stopped?.date === from || person.clock ? addGameDays(from, -1) || from : from;
+  // (Some hours are of the day they are in: from a fresh morning they were dated tomorrow.)
+  const since = hours || isFirstTurn(person) || person.stopped?.date === from || person.clock ? addGameDays(from, -1) || from : from;
   // What is between braces is not always a part of the story: "{stop when I arrive}" (personDeeds.js).
   let halt = null;
   if (hours && !person.plans.length) person = { ...person, plans: [{ id: `hours-${round}`, text: USUAL_HOURS }] };

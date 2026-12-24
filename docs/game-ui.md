@@ -372,6 +372,10 @@ It holds no copy of the game: `game`, `events` and `world` come from the shared 
 
 ### 6.2 Timeline skip panel (`»`)
 
+One line from today on (`timeline.css`), every stop a length and the day it lands on; the skip's progress, errors and held turns stand over it. For a person it also shows the hour and their plans, and Auto-jump is "Until something needs me" ([playing a person](playing-a-person.md)).
+
+**Sizes.** Events, Timeline, Actions, Chat (a person's Conversations) and Rostra have a usual size in `panelSize.js` and are dragged by the right edge, the top or the corner between them (`panelResize.jsx` `PanelCorner`, `usePanelSize`); the size is kept per panel on this device. Not on a touch screen, where Actions alone has its top handle.
+
 | Control | Effect | Connects to |
 |---|---|---|
 | Fixed jumps (6h…1yr) | `runJump(days, "jump")` → `simulateTimelineJump` | `src/Game/AI/gameplay.js` |

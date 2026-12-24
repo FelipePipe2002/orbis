@@ -130,7 +130,7 @@ test("the arrow keys, Home and End move the edge; other keys do not", () => {
 
 test("the panel's height as CSS: the old rule by default, a dragged height capped by the screen", () => {
     const app = "var(--oh-app-height, 100vh)";
-    assert.equal(panelHeightCss(null, app), `min(calc(${app} - 9rem), max(calc(${app} - 16rem), 30rem))`);
+    assert.equal(panelHeightCss(null, app), `calc(${app} - 9rem)`);
     assert.equal(panelHeightCss(480.4, app), `min(calc(${app} - 9rem), max(480px, 20rem))`);
     assert.equal(panelHeightCss(0, app), panelHeightCss(null, app));
 });
