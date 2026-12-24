@@ -182,6 +182,7 @@ const Entry = ({ entry, unit, fresh, open, disabled }) => (
     {entry.plan && <p className="oh-life-faint"><span>You set out to:</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
     {entry.lines ? <Scene lines={entry.lines} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="oh-life-turned">{entry.turned}</p>}
+    {entry.kind === "heard" && <button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</button>}
     {open && <StepIn entry={entry} disabled={disabled} />}
     </div>}
     </article>

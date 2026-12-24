@@ -5,7 +5,7 @@
 // a talk that can be begun anew. AI/personTalk.js answers.
 import React, { useEffect, useRef, useState } from "react";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { normalizePerson, withTalkBegunAnew } from "../../runtime/person.js";
+import { normalizePerson, whatTheyAre, withTalkBegunAnew } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { BarTool, ChatDateSeparator, ChatGroupHeader, Composer, ComposerNote, ConversationBar, FilterPill, MessageBubble, RetryIcon, ThreadRow, TypingBubble, WorkspaceHeader, chatPanelStyle, composerFootStyle, formatChatDateLabel, threadStyle, wordingCardStyle } from "./chat.jsx";
@@ -19,7 +19,7 @@ const Row = ({ one, asks, onOpen }) => {
     return (
         <div data-life-contact={one.name} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} style={{ position: "relative" }}>
         <ThreadRow plain hovered={hovered} unread={asks} room="2rem" onClick={onOpen} face={<Face name={one.name} />} title={one.name} marked={asks}
-            meta={asks ? "Asks you" : <span data-no-translate>{one.is}</span>} preview={last ? `${last.me ? "› " : ""}${plainWords(last.text)}` : one.is} />
+            meta={asks ? "Asks you" : <span data-no-translate>{whatTheyAre(one)}</span>} preview={last ? `${last.me ? "› " : ""}${plainWords(last.text)}` : whatTheyAre(one)} />
         <span aria-hidden="true" style={{ color: "rgba(255,255,255,.2)", fontSize: "1rem", lineHeight: 1, position: "absolute", right: ".72rem", top: "50%", transform: "translateY(-50%)" }}>›</span>
         </div>
     );
@@ -82,7 +82,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
         <ConversationBar backLabel="Back to conversations" onBack={onBack} isTouch={isTouch} face={<Face name={one.name} size="1.9rem" />}
             tools={talkedToday && <BarTool title="What was said and agreed today is forgotten" disabled={working || disabled} onBlur={() => setSure(false)} onClick={beginAnew}><RetryIcon /> {sure ? "Forget what was said today?" : isTouch ? "Start over" : "Start this talk over"}</BarTool>}>
             <div data-no-translate style={{ fontWeight: 750, fontSize: ".93rem", color: "rgba(255,255,255,.95)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{one.name}</div>
-            <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.42)", fontSize: ".66rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span data-no-translate>{one.is}</span>{" · "}<span>{feelingTold(one.feels)}</span></div>
+            <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.42)", fontSize: ".66rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span data-no-translate>{whatTheyAre(one)}</span>{" · "}<span>{feelingTold(one.feels)}</span></div>
         </ConversationBar>
         <div role="log" aria-live="polite" data-life-talk={one.name} style={threadStyle}>
             {one.talk.length === 0 && !said && <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.55, margin: "2rem auto 0", maxWidth: "30rem", textAlign: "center" }}>You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>}

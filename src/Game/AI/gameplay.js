@@ -518,17 +518,18 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  actAbout, dayName, isTold, newsFor, readBorn, readNews, readPlans, readStories,
+  ABOUT, TALKED_OF, actAbout, dayName, isTold, newsFor, readBorn, readNews, readPlans, readStories, sideOf,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
+import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
 import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
 import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
 import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, usualPay, whoActs, withBallot, withDaysLived, withPosted, withSceneBeat, withTalk, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, toTell, usualPay, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, withPosted, withSceneBeat, withTalk, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -19969,31 +19970,61 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   const waited = due.filter((one) => one.broken && person.people.some((other) => other.name === one.who))
     .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
+  const acting = whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) });
+  // Those they know have lives of their own, which go on once a week whatever the player does (personOthers.js).
+  let others = [];
+  const moves = whoMoves(person, { from, to: targetDate, round, busy: acting.map((one) => one.who) });
+  if (moves.length) phases.enter("living", { label: "Seeing how the people you know are" });
+  for (const move of moves) {
+    try {
+      const about = { ...context, facts: context.season, news: around };
+      const matter = move.area ? readMatter(await askLocalModel(PERSON_MATTER_TASK, { ...buildMatterRequest(person, move, about), signal }), move) : person.people.find((one) => one.name === move.who)?.matter;
+      if (!matter) continue;
+      const step = { ...move, matter };
+      others.push(readLife(needsWords(step) ? await askLocalModel(PERSON_NEWSOF_TASK, { ...buildNewsOfRequest(person, step, about), signal }) : null, step));
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", `What happens to ${move.who} could not be asked; nothing does.`, error, { problem: true });
+    }
+  }
+  if (moves.length) logDebugEvent("turn", "What goes on in the lives of those they know.", others.map((one) => `${one.date} ${one.text}${one.secret ? " (kept to themselves)" : one.message ? " (told)" : ""}`), { verbose: true });
+  const meanwhile = withOwnLives(person, others);
   // Whoever still waits for an answer comes for that; the others with something they did not come with last time.
-  const comesWith = (who) => {
-    const one = person.people.find((other) => other.name === who);
+  const comesWith = (who, date) => {
+    const one = meanwhile.people.find((other) => other.name === who);
     const open = person.asks.find((ask) => ask.who === who && (diffGameDays(ask.date, from) ?? 0) >= 2)?.text;
-    return open ? { about: "a question of theirs that has had no answer", open } : { about: actAbout(hash(`${round}:${who}:about`), one?.feels ?? 50, one?.came) };
+    if (open) return { about: "a question of theirs that has had no answer", open };
+    const about = actAbout(hash(`${round}:${who}:about`), one?.feels ?? 50, one?.came);
+    // (Who comes with what has happened to them comes once it has.)
+    const own = about === ABOUT.own ? toTell(one).at(-1) : null;
+    return { about, ...(own ? { own: own.text, ...(diffGameDays(date, own.date) > 0 ? { date: own.date } : {}) } : {}) };
   };
-  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from, ...comesWith(who) }))];
+  const acts = [...waited, ...acting.map(({ who, day }) => { const date = days < 1 ? from : addGameDays(from, day) || from; return { who, date, ...comesWith(who, date) }; })];
   // Some pages are told and some are scenes (personRequest.js isTold).
   const toldFor = (id, what) => isTold(what, hash(`${round}:${id}:told`));
   const period = {
     plans: judged.plans.map((plan) => ({ ...plan, told: toldFor(plan.id, { alone: !plan.who, days }) })),
     acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }) })), news: reached,
   };
-  let told = { plans: period.plans, acts: [], news: [] };
-  if (period.plans.length || acts.length || reached.length) {
+  const tell = async (pages) => {
     phases.enter("living", { label: "Writing your days" });
     try {
-      told = readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...person, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, facts: context.season, ...period, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal }), period, person);
+      return readStories(await askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...meanwhile, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, facts: context.season, ...pages, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal }), pages, person);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "The stories of these days could not be written; the diary keeps what came of each plan.", error, { problem: true });
+      return null;
     }
-  }
-  const { lived, to: stop } = stoppedAt({ ...told, after: judged.after, newsRead }, { from, to: targetDate });
+  };
+  const told = (period.plans.length || acts.length || reached.length ? await tell(period) : null) ?? { plans: period.plans, acts: [], news: [] };
+  const { lived, to: stop } = stoppedAt({ ...told, others, after: judged.after, newsRead }, { from, to: targetDate });
   const to = stop || targetDate;
+  // Where they set out to do nothing, the days themselves are told: always from three days on, and where nothing else came.
+  // (By itself: beside a visit, the page told the visit again.)
+  if (!stop && !judged.plans.length && (days >= 3 || !(told.acts.length || told.news.length || others.some((one) => one.message)))) {
+    const side = sideOf(round);
+    lived.days = (await tell({ ordinary: { date: targetDate, side, ...(side === TALKED_OF ? { talk: around.slice(-1) } : {}) } }))?.days;
+  }
   // Where they are on the last day, if they have gone somewhere.
   if (lived.after?.where) lived.after = { ...lived.after, place: await placeOf(bundle.world, context.country, lived.after.where, { capital: false }) ?? undefined };
   const next = withDaysLived(person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
@@ -20001,7 +20032,7 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
-  return { person: next, to, posts: await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.season }, signal, phases }) };
+  return { person: next, to, posts: [...(isActiveFeatureEnabled("socialMedia") ? postsOf(person, lived.others, to) : []), ...await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.season }, signal, phases })] };
 };
 
 // The titles somebody would have seen in the papers lately: their country's own before others.

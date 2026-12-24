@@ -248,7 +248,7 @@ export const readNews = (answer, news, { days = 1 } = {}) => {
 //
 // Told only what they want, everybody came with the same demand each time, and a
 // father nagged for a job that was already his son's (2026-12-23).
-const ABOUT = Object.freeze({
+export const ABOUT = Object.freeze({
   chance: "a chance for them: an offer, an opening, somebody they should meet", good: "something good: a present, thanks, good news", own: "something in this person's own life, which has nothing to do with them", asks: "a favour this person needs, small or large",
   invites: "an invitation: a meal, a match, an evening, a journey", wants: "what this person wants of them", quarrel: "something that has annoyed this person",
 });
@@ -260,9 +260,18 @@ export const actAbout = (roll, feels, last = "") => {
   return ABOUT[open[Math.min(open.length - 1, Math.floor(roll * open.length))]];
 };
 
+// Days on which they set out to do nothing are lived all the same ("things advance if you do nothing", a
+// player, 2026-12-24): one page of them, from another side of that life each time.
+export const TALKED_OF = "where people there shop, eat or drink, and what is talked of there";
+const SIDES = Object.freeze([
+  "their work: what comes in, who is there, what goes wrong and how it is put right", "the street or the road they live on, and something that is changing there", "an evening at home, with whoever lives there, and something that needs mending",
+  TALKED_OF, "a day of rest, as people there spend it", "somebody they have never seen before and will not see again, for a few minutes", "the way to work and back, and what is different on it by the last day",
+]);
+export const sideOf = (round) => SIDES[(Math.max(0, Math.round(Number(round) || 0)) * 3) % SIDES.length];
+
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], atWar = false, season = "", country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], ordinary = null, atWar = false, season = "", country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // A scene, not a summary: "they show as summary of what happened, like no conversation" (a player, 2026-12-23).
   // Asked for one list of lines, the 9B put the whole family in one room and let them recite what they want.
@@ -289,7 +298,7 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   const told = [];
   // (Said once for all of them, one story in four was still "in the heat of July" in Tandil.)
   const sky = season ? `, ${text(season, 60).match(/spring|summer|autumn|winter/i)?.[0] ?? ""}`.replace(/, $/, "") : "";
-  const lately = person.diary.filter((entry) => entry.kind !== "start").slice(-8);
+  const lately = person.diary.filter((entry) => !["start", "heard"].includes(entry.kind)).slice(-8);
   const properties = {};
   for (const [index, plan] of plans.entries()) {
     properties[`plan${index + 1}`] = record({ title, ...(plan.told ? chronicle("It goes by the facts given.", `${name} says nothing in it but what the plan is about.`, !plan.who, plan.who) : shape("It goes by the facts given.", `${name} speaks twice at most, and only to say what the plan is about.`, !plan.who)), ask: ask(plan.who, false), waits: urgent(plan.who) });
@@ -298,13 +307,17 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   for (const [index, act] of acts.entries()) {
     const one = oneOf(act.who);
     properties[`act${index + 1}`] = record({ title, ...(act.told ? chronicle(`${act.who} comes to ${name}, or calls, and there is a reason that it is now.`, `${name} says nothing: that is the player's.`, false, act.who) : shape(`${act.who} comes to ${name}, or calls, and there is a reason that it is now.`, `${name} does not speak: that is the player's.`, false, true)), ask: ask(act.who, true), waits: urgent(act.who), wants: words(0, 150, `Empty, unless this has changed for good what ${act.who} wants of ${name} in life, which is: ${text(one?.wants, 120) || "nothing in particular"}. Never what they come for today.`), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} after it.`) });
-    told.push(`[act${index + 1}] ${dayName(act.date)}${sky}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : `comes to ${name} of their own accord. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}`}${act.because || /^what this person wants/.test(act.about ?? "") || !act.about ? ` What they want: ${one?.wants || "something of their own"}` : ""}${one?.manner ? ` How they are: ${one.manner}` : ""}${one?.animal ? " It is an animal: it does not say a word, and asks nothing." : ""}`);
+    told.push(`[act${index + 1}] ${dayName(act.date)}${sky}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : `comes to ${name} of their own accord. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}`}${act.because || /^what this person wants/.test(act.about ?? "") || !act.about ? ` What they want: ${one?.wants || "something of their own"}` : ""}${act.own ? ` It is this, and it is told now: ${act.own}` : ""}${one?.manner ? ` How they are: ${one.manner}` : ""}${one?.animal ? " It is an animal: it does not say a word, and asks nothing." : ""}`);
   }
   for (const [index, piece] of news.entries()) {
     properties[`news${index + 1}`] = record({
       does: pick([...Object.keys(TOUCHES), ...(atWar && person.age >= 17 && person.age <= 50 ? [CALLED_UP] : [])], `What it does to ${name} within these days, for one with this work in this town. Most news is nothing but talk; money comes only from somebody who has a reason to pay ${name}.`),
       title, story: words(120, 800, `Three sentences: how ${name} notices it on an ordinary day, ${piece.way}, and how it does just that.`), mood: pick(MOVE_WORDS) });
     told.push(`[news${index + 1}] ${dayName(piece.date)}. In the news: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)} It reaches ${name} ${piece.way}.`);
+  }
+  if (ordinary) {
+    properties.days = record({ thing: words(30, 180, `The one thing in these days that was not as it always is, in ${ordinary.side}. What it is, who is in it, by what one notices it.`), title, ...chronicle(`These days as they went by, not one day alone and not day by day: what is always done is done, and that one thing runs through it, from how it is first noticed to how it stands on the last day.`, `${name} says nothing in it, and does nothing but the usual.`, true) });
+    told.push(`[days] ${days <= 1 ? dayName(ordinary.date) : `${dayName(addGameDays(from, 1))} to ${dayName(ordinary.date)}`}${sky}. ${name} set out to do nothing in particular, and life went on: ${person.work}. The page looks at ${ordinary.side}.${ordinary.talk?.length ? ` What the town talks of, by the way: ${ordinary.talk.map((line) => text(line, 120)).join(" / ")}` : ""}`);
   }
   return {
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
@@ -357,10 +370,11 @@ const chronicleOf = (one, person) => {
   if (!story || !line || !by || (person && fold(by) === fold(person.name)) || /["“«]/.test(story)) return story;
   return `${story} "${/[.!?…]$/.test(line) ? line : `${line}.`}"${by === ELSE ? "" : ` — ${by}`}`;
 };
-export const readStories = (answer, { plans = [], acts = [], news = [] } = {}, person = null) => ({
+export const readStories = (answer, { plans = [], acts = [], news = [], ordinary = null } = {}, person = null) => ({
   plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: text(one?.title, 140), story: chronicleOf(one, person), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), plan.who, person) }; }),
   acts: acts.map((act, index) => { const one = answer?.[`act${index + 1}`]; return { ...act, title: text(one?.title, 140), story: chronicleOf(one, person), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
   news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: text(one?.title, 140), story: text(one?.story, 900), does: one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
+  ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: text(answer.days.title, 140), story: chronicleOf(answer.days, person) } } : {}),
 });
 
 // ---- Where a town is -----------------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 
 import { FAME_SAID, LANDS, fameOf, isAtLeast } from "../../runtime/fame.js";
 import { describeSkills } from "../../runtime/skills.js";
-import { FEELS, meansThem, splitWords } from "../../runtime/person.js";
+import { FEELS, meansThem, splitWords, whatTheyAre } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_POST_TASK = "personPost";
@@ -118,7 +118,7 @@ export const readVoices = (answer, slots, person) => {
     const body = whole(one?.text, 240, 280).replace(/^["“”«]+|["“”»]+$/g, "").trim();
     if (!body || !author.replace(/\s/g, "") || NOBODYS.test(author) || fold(author) === fold(person.name) || said.has(fold(body))) return [];
     said.add(fold(body));
-    return [{ author, role: text(one?.known_as, 60) || slot.role, text: body, ...(slot.known ? { known: true, feels: one?.feels in FEELS ? one.feels : "the same" } : {}) }];
+    return [{ author, role: text(one?.known_as, 60) || (slot.known ? whatTheyAre({ is: slot.role }) : slot.role), text: body, ...(slot.known ? { known: true, feels: one?.feels in FEELS ? one.feels : "the same" } : {}) }];
   });
 };
 

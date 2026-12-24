@@ -1,0 +1,122 @@
+/*! Open Historia — the lives of the people around the player's person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run the tests: node --test src/Game/AI/personOthers.test.js
+//
+// "Other characters does not advance in their life … make it feel that the world
+// is real and things advance if you do nothing" (a player, 2026-12-24). Those they
+// know only ever moved when they came to the player, and stood still in between.
+// So each has a matter of their own that has nothing to do with the player and
+// moves on once a week. They write of it, tell it when they next talk, put it on
+// Rostra or keep it to themselves.
+//
+// Asked week by week what comes next, the 9B told the week before again. So a
+// matter is laid out once, when it begins, from its first step to a good and a
+// bad end; the dice say who moves and which end it is (runtime/person.js
+// whoMoves). From then on the model is asked only for their words about the step
+// whose turn it is, where they write of it: told a second time, a step came out
+// thinner. Each life is asked about by itself: in one answer, the first one's
+// generator stood in every house. What it leaves behind: withOwnLives.
+
+import { diffGameDays } from "../../runtime/gameDates.js";
+import { countsOf, followersOfRole } from "../../runtime/fame.js";
+import { AREAS, hash, whatTheyAre } from "../../runtime/person.js";
+import { describeSkills } from "../../runtime/skills.js";
+import { dayName, inLanguage, record, text, whole, words, worldLine } from "./personRequest.js";
+
+export const PERSON_MATTER_TASK = "personMatter";
+export const PERSON_NEWSOF_TASK = "personNewsOf";
+
+const list = (value) => (Array.isArray(value) ? value : []);
+const oneOf = (person, name) => person.people.find((other) => other.name === name);
+
+// The next steps of a matter, `count` of them, and its end after the last: { told, ends, ahead }.
+export const nextStep = (matter, { count = 1, well = true } = {}) => {
+  const all = [...matter.ahead, well ? matter.well : matter.ill];
+  const taken = all.slice(0, Math.max(1, count));
+  return { told: taken.join(" "), ends: taken.length === all.length, ahead: matter.ahead.slice(taken.length) };
+};
+
+// ---- What begins in a life ----------------------------------------------------------------------------
+//
+// The player's person is not named there at all: told of a man over a bakery with a cat and a rent to pay, the 9B gave
+// his mother a sick cat, his boss a bakery's debt and his friend the rent; told his name, it had him lend the money.
+
+// (Left to itself, it called a Mateo into every house.)
+const LETTERS = "ABCDEFGHIJLMNOPRSTV";
+const initials = (seed) => { const at = Math.floor(hash(seed) * LETTERS.length); return [0, 5, 11].map((by) => LETTERS[(at + by) % LETTERS.length]); };
+const step = (description) => words(40, 210, `${description} One plain sentence of at most thirty words that begins with whoever does it: who does what, to whom, and what comes of it. Not when: the day is written beside it.`);
+export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], language = "" } = {}) => {
+  const one = oneOf(person, move.who);
+  const { name } = one;
+  const good = describeSkills(list(one.skills).filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 40 }).slice(0, 2).map((line) => line.replace(/^-\s*/, "")).join("; ");
+  return {
+    tool: {
+      name: "submit_matter", description: `What goes on in the life of ${name}.`,
+      schema: record({
+        matter: words(30, 210, `What it is about, in one plain sentence: who else is in it, by a name of their own, where it is, and what hangs on it for ${name}.`),
+        first: step("What sets it going, on one day."), second: step("What comes of that some weeks later and makes it harder: somebody does something about it."), third: step("What nobody had reckoned with, some weeks after that."),
+        well: step(`Then the good end for ${name}: what is there afterwards that was not there before.`), ill: step(`Or the bad end instead: what is gone, and what ${name} does then. ${name} does not die.`),
+      }),
+    },
+    systemPrompt: [
+      `You keep the record of what goes on in ordinary lives, for a life-simulation game. This one is of ${name}${person.town ? `, who lives in or near ${person.town}` : ""}.`, worldLine({ country, date: move.date, facts, rules }),
+      [`Somebody who has no part in it and does not appear says of ${name}: "This is ${text(one.is, 80).replace(/^(?:his|her|their)\b/i, "my")}."`, one.manner ? one.manner.replace(/[.\s]*$/, ".") : "", good ? `Good at: ${good}` : ""].filter(Boolean).join(" "),
+      move.touched && news.length ? `[In the news there, and it touches ${name}]\n${text(news.at(-1), 140)}` : "",
+      // (Asked "as a good novelist would", it wrote of light, rain and silence, and nothing happened.)
+      // (Of his own house, the player would have heard: his mother had been given two small children.)
+      "Everybody else in it has a name nobody has heard yet, and is no nearer kin than a cousin. It is what comes to somebody of that age, trade and temper in that place: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money.", inLanguage(language),
+    ].filter(Boolean).join("\n\n"),
+    userMessage: `Something begins for ${name}. It is about ${AREAS[move.area]}. The others in it are called by a whole first name, or first name and family name, as people have there; their first names begin with ${initials(`${name}:${move.date}`).join(", ")}.`,
+  };
+};
+
+const LATER = /^(?:(?:about|some|a few|several|many|a|one|two|three|four|five|six) )?(?:days?|weeks?|months?) (?:later|after(?: that)?|afterwards)\s*,?\s*/i;
+const sentence = (value) => { const said = whole(value, 210, 240).replace(LATER, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()); return !said || /[.!?…"”]$/.test(said) ? said : `${said}.`; };
+export const readMatter = (answer, move) => {
+  const laid = Object.fromEntries(["matter", "first", "second", "third", "well", "ill"].map((key) => [key, sentence(answer?.[key])]));
+  return Object.values(laid).every(Boolean) ? { area: move.area, text: laid.matter, ahead: [laid.first, laid.second, laid.third], well: laid.well, ill: laid.ill, steps: 0, ...(move.hides ? { secret: true } : {}) } : null;
+};
+
+// ---- What they say of it -------------------------------------------------------------------------------
+
+// `move`, with the `matter` it belongs to. A step that nobody hears of needs no words.
+const speaks = (move) => ({ tells: move.tells === true && !move.matter.secret, posts: move.posts === true && !move.matter.secret });
+export const needsWords = (move) => Object.values(speaks(move)).some(Boolean);
+export const buildNewsOfRequest = (person, move, { country = "", rules = "", language = "" } = {}) => {
+  const one = oneOf(person, move.who);
+  const { tells, posts } = speaks(move);
+  return {
+    tool: {
+      name: "submit_words", description: `What ${one.name} writes.`,
+      schema: record({
+        ...(tells ? {
+          message: words(30, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use: it begins with what has happened to you, and says who the people in it are. Two or three short sentences, "I" and "you", ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}. You ask for nothing.`),
+          title: words(8, 70, `That in a headline, as neighbours would put it: what has happened to ${one.name}.`),
+        } : {}),
+        ...(posts ? { post: words(8, 200, "What you put on Rostra, the social network, about it: as people type, one or two lines, no hashtags.") } : {}),
+      }),
+    },
+    systemPrompt: [
+      `You are ${one.name} in a life-simulation game. ${person.name}${person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}`, worldLine({ country, date: move.date, rules }),
+      "You tell only what has happened by now, in plain words, as people write. No sums of money.", inLanguage(language),
+    ].filter(Boolean).join("\n\n"),
+    userMessage: `Today, ${dayName(move.date)}, this has happened to you, ${one.name}, and none of it to ${person.name}: ${nextStep(move.matter, move).told}\n\n(What it belongs to: ${move.matter.text})`,
+  };
+};
+
+// What the days bring in that life: { who, date, matter, text, title, secret, message, post }. `answer`, null where nobody was asked.
+export const readLife = (answer, move) => {
+  const next = nextStep(move.matter, move);
+  const { tells, posts } = speaks(move);
+  const quoted = (key, asked) => whole(answer?.[key], asked).replace(/^["“”«]+|["“”»]+$/g, "").trim();
+  return {
+    who: move.who, date: move.date, matter: next.ends ? { area: move.matter.area } : { ...move.matter, ahead: next.ahead, steps: move.matter.steps + 1 }, text: next.told, title: text(answer?.title, 90).replace(/[.\s]+$/, ""),
+    secret: move.matter.secret === true, message: tells ? quoted("message", 300) : "", post: posts ? quoted("post", 200) : "",
+  };
+};
+
+// What they put on Rostra, as posts others have written (runtime/socialFeed.js withTalkOf): read by those who follow them.
+export const postsOf = (person, lives, to) => list(lives).filter((one) => one.post && (diffGameDays(one.date, to) ?? 0) >= 0).map((one) => {
+  const role = whatTheyAre(oneOf(person, one.who));
+  const { gain: _gain, ...reach } = countsOf({ followers: followersOfRole(role, hash(one.who)), lands: "many", roll: hash(`${one.who}:${one.date}`), other: hash(`${one.date}:${one.who}`) });
+  return { author: one.who, role, text: one.post, date: one.date, reach };
+});

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { healthWord, moneyText, moodWord } from "../../runtime/person.js";
+import { healthWord, moneyText, moodWord, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
@@ -100,7 +100,8 @@ const People = ({ person }) => {
         <Section title="People you know">
         <div style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
         {[...person.people].sort((one, other) => one.feels - other.feels).map((one) => (
-            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{one.is}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={one.wants}>
+            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={one.wants}>
+            {one.own?.some((entry) => entry.known) && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known).text}</span></p>}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
             <Link onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : "Talk"}</Link>
             <Link onClick={() => openLife("actions", { draft: `Go with ${one.name} to ` })}>Do something with them</Link>

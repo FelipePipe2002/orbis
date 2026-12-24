@@ -12,7 +12,7 @@ import { fameOf, followersOfRole } from "../../runtime/fame.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { governmentStanding } from "../../runtime/homePolitics.js";
-import { hash, moneyText, normalizePerson, splitWords } from "../../runtime/person.js";
+import { hash, moneyText, normalizePerson, splitWords, whatTheyAre } from "../../runtime/person.js";
 import { compactCount, repliesTo } from "../../runtime/socialFeed.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import "./rostraProfile.css";
@@ -116,7 +116,7 @@ export const ProfileView = ({ who, life, date, posts, face, flagUrl, canPost, re
         <h3 data-no-translate>{who.author}</h3>
         <p className="oh-profile-role" data-no-translate>{[who.role, who.country !== who.author ? who.country : ""].filter(Boolean).join(" · ")}</p>
         {person?.about && <p className="oh-profile-bio" data-no-translate>{person.about.length > 180 ? `${person.about.slice(0, 180).trimEnd()}…` : person.about}</p>}
-        {knows && <p className="oh-profile-bio"><span>You know them:</span>{" "}<span data-no-translate>{knows.is}</span></p>}
+        {knows && <p className="oh-profile-bio"><span>You know them:</span>{" "}<span data-no-translate>{whatTheyAre(knows)}</span></p>}
         {person && <div className="oh-profile-where">{person.place?.name && <span data-no-translate>{person.place.name}</span>}{began && <span><span>Here since</span>{" "}<span data-no-translate>{formatGameDateReadable(began, "MMMM YYYY")}</span></span>}</div>}
         <dl>
           <div><dt>followers</dt><dd data-no-translate title={followers.toLocaleString("en-US")}>{compactCount(followers)}</dd></div>

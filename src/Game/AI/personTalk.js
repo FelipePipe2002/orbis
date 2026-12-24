@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { FEELS, NEW_PAY, healthWord, pageTold, pricesTold, sumNamed, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, healthWord, pageTold, pricesTold, sumNamed, toTell, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -63,11 +63,19 @@ const spokenOf = (papers, one, said) => {
 const TAKEN = Object.freeze({ none: "nobody offered them work, or it is they who have work to give", open: "it was offered, and they have asked about it or not said yes", yes: "they have said yes to it in their own words, instead of the work they have", beside: "they have said yes to it in their own words, beside the work they have" });
 const WANTS = Object.freeze({ same: "it is still what they wanted before", other: "they have had it, or it has come to nothing: they want something else now" });
 
+// What goes on in the life of whoever speaks: what they have told, what they would tell, and what they would rather not.
+const ownLife = (person, one) => (!one.own?.length ? "" : [
+  `[Your own life, apart from ${person.name}]`, one.matter?.text ? `What it is about: ${one.matter.text}` : "",
+  ...(one.own ?? []).slice(-3).map((entry) => `- ${entry.date}: ${entry.text} (${entry.known ? `${person.name} knows` : entry.secret ? `${person.name} does not know, and you would rather it stayed so` : `${person.name} does not know yet: tell it when there is room for it`})`),
+].filter(Boolean).join("\n"));
+const TOLD_NOTHING = "nothing of it";
+
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [] } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
+  const untold = one.animal ? [] : toTell(one);
   // (An animal agrees to nothing and gives no work.)
   return {
     tool: {
@@ -79,6 +87,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
         says: one.animal ? words(8, 260, `What ${one.name} does now, as anybody sees it, in one or two sentences. Not a single spoken word.`) : words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`),
+        ...(untold.length ? { told: pick([TOLD_NOTHING, ...untold.map((entry) => entry.text)], `Which of what is new in the life of ${one.name} was told in these very words.`) } : {}),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
         // (Written anew after every line, a landlord's wish became that he stop asking.)
@@ -99,6 +108,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       whatTheyKnow(person, one),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and speak of it when the talk comes to it, not in answer to something else.` : "",
+      ownLife(person, one),
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `[What things cost here]\n${pricesTold(person.money)}`,
@@ -127,6 +137,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   return {
     // (Work somebody only speaks of is not given yet.)
     ...(text(answer.new_work).length > 7 && [TAKEN.yes, TAKEN.beside].includes(answer.work) && !refused ? { work: text(answer.new_work, 160), pay: answer.pay, ...(answer.work === TAKEN.beside ? { beside: true } : {}) } : {}),
+    ...(toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),

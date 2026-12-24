@@ -645,7 +645,7 @@ export const socialFeedPromptBlock = ({ feed = [], players = [], round = 0, writ
   const people = list(players).map(clean).filter(Boolean);
   const playerNames = people.length ? people.join(", ") : "the player's polity";
   const all = normalizeSocialFeed(feed);
-  const small = new Set(person ? all.filter((post) => post.kind === "player" && !(post.reach?.seen >= HEARD_OF)).map((post) => post.id) : []);
+  const small = new Set(person ? all.filter((post) => (post.kind === "player" || post.reach) && !(post.reach?.seen >= HEARD_OF)).map((post) => post.id) : []);
   const posts = small.size ? all.filter((post) => !small.has(post.id) && !small.has(post.quote)) : all;
   const kept = [];
   let used = 0;

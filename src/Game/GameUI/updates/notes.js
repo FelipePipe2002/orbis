@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personOthers.js (matters, news of them), runtime/person.js (whoMoves, withOwnLives), AI/personRequest.js (ordinary days).
+    id: "2026-12-lives-of-their-own",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "Lives of their own",
+        items: [
+          "The people you know now live without you. Each has a matter of their own, at work, in love, over a debt or a piece of land, that moves on every week and comes to a good or a bad end.",
+          "Some write to you about it, and you can write back. Others tell you when you next talk, post it on Rostra, or keep it to themselves.",
+          "Under Myself, People shows what you last heard of each of them.",
+          "Do nothing for a week and the week is still lived: a page tells of your work, your street or your evenings, another side each time.",
+          "Who has somebody to talk to fares better. Now and then, ask how they are.",
+        ],
+      },
+    ],
+  },
+  {
     // From lives played to judge them: AI/personRequest.js (isTold, chronicle, times), runtime/person.js (stoppedAt, base), AI/personSkills.js (manner).
     id: "2026-12-weeks-worth-telling",
     kind: "minor",

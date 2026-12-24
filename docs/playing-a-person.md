@@ -147,3 +147,16 @@ Four lives on the real 9B (a cook, a guitarist, an actress, a village doctor; 20
 - **Feelings go back to what lies between two people** (`base`), slowly. Pay does not fall without new work.
 
 To play one again: the scripts are not kept; `gp.bringPersonToLife`, `simulateTimelineJump`, `talkWith`, `stepIn` and `reactToPost` run under Node as in `scripts/playtest.mjs`. (There, with no map drawn, the first look for a town waits a minute for the map's catalogue; in the game it does not.)
+
+## Lives of their own
+
+"Other characters does not advance in their life … make it feel that the world is real and things advance if you do nothing" (2026-12-24). `AI/personOthers.js`, `whoMoves` and `withOwnLives` in `runtime/person.js`.
+
+- **Each has one matter at a time** (`matter`), in a part of life the dice pick (`AREAS`), so that not everybody has the same. Left to choose, the 9B gave everybody a loaf of bread and a wet fuse box.
+- **It is laid out once, from its first step to a good and a bad end** (`buildMatterRequest`, some 5 s). Asked week by week what comes next, the 9B told the last week again, whatever it was told of not doing so. From then on the game takes the next step by itself, about every other week, and the dice choose the end; whoever the player has talked with lately fares better.
+- **Only their words are asked for after that** (`buildNewsOfRequest`, some 2 s), and only where they write or post. A step told a second time by the model came out thinner, so its own sentence is kept as it is.
+- **The player is not named where it is laid out**, nor is their home or trouble: told of a man over a bakery with a cat and a rent to pay, it gave his mother a sick cat, his boss the bakery's debt and his friend the rent. Told his name, it had him lend the money.
+- **One life a request.** In one answer for all, the first one's generator stood in every house, and one piece of news swallowed them all; the news now touches one of them at most.
+- **"As a good novelist would" brought light, rain and silence**, and nothing happened. The steps are asked for as a record: who does what, to whom, and what comes of it.
+- What they have not told yet they know in a talk (`ownLife`), and which of it was told is asked with the answer (`told`). What they hide they hide there too, and no screen shows it.
+- **Days without a plan** have a page of their own (`ordinary`, `sideOf`), asked for by itself: beside a visit, it told the visit again.
