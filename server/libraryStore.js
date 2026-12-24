@@ -572,6 +572,8 @@ const TEMPLATE_WORLD_OVERRIDE_KEYS = [
   // A scenario map's own named seas, for placing fleets (placement.js declaredSeas).
   "seas",
   "simulationRules",
+  // How a life is told there (src/runtime/lifeGuide.js).
+  "lifeGuide",
   "startingTimelineText",
   // The scenario's pre-history (src/runtime/scenarioPrehistory.js): applied by
   // the game the first time it is opened, then dropped from its world.

@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/personImport.js, AI/personOpening.js, runtime/lifeGuide.js, GameUI/PersonCreator.jsx, LifeGuideEditor.jsx, scripts/presets/wizarding-world/told.mjs.
+    id: "2026-12-begin-where-you-want",
+    kind: "minor",
+    date: "2026-12-25",
+    banners: [{
+      title: "Begin a life where and when you want",
+      items: [
+        "In the Wizarding World a new life can begin on any day you choose, such as 1 September, when the school year starts.",
+        "Write where it begins, who is there and what is about to happen. The AI makes it your first scene, and you step right into it.",
+        "\"Import from JSON\" fills in the whole form at once. \"Copy an example for another AI\" gives you what to paste elsewhere so that another AI writes one for you.",
+        "The Wizarding World has richer rules, a history of its own in Events, and another story so far for each year you can begin in.",
+        "Scenario authors: under Prompts you can now write how somebody's life is told in your world, from how people talk to what may succeed.",
+        "Skills with long names, such as Defence Against the Dark Arts, are no longer cut short, and lessons improve them again.",
+      ],
+    }],
+  },
+  {
     // runtime/kept.js, AI/keptRequest.js, GameUI/keptRules.jsx, runtime/lore.js withSecretsTold.
     id: "2026-12-your-own-rules",
     kind: "minor",

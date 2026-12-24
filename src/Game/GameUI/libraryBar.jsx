@@ -91,6 +91,8 @@ import PersonCreator from "./PersonCreator.jsx";
 import CastPicker from "./CastPicker.jsx";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { worldWithPerson } from "../../runtime/person.js";
+import { normalizeLifeGuide } from "../../runtime/lifeGuide.js";
+import { LifeGuideEditor } from "./LifeGuideEditor.jsx";
 import { buildScenarioCountryOptions, isOfferedCountry, seededWorldOf, worldWithFaction, worldWithPlayerGroup } from "../../runtime/newGameWorld.js";
 import { saveBlobToDisk } from "../../runtime/saveFile.js";
 import { acceptFor } from "../../runtime/fileAccept.js";
@@ -590,6 +592,8 @@ const buildScenarioEditorState = (details) => {
     labelTextColor: world.labelTextColor ?? "",
     simulationRules: world.simulationRules ?? "",
     startingTimelineText: world.startingTimelineText ?? "",
+    // How somebody's life is told there (the Prompts tab: LifeGuideEditor.jsx).
+    lifeGuide: normalizeLifeGuide(world.lifeGuide),
     subtitle: scenario.subtitle ?? "",
     // How its wars are fought (the Fronts tab: ScenarioWarSettings.jsx), compact:
     // null for a scenario that sets nothing (scenarioWarSettings.js).
@@ -621,6 +625,8 @@ const buildGameEditorState = (details) => {
     labelTextColor: world.labelTextColor ?? "",
     simulationRules: world.simulationRules ?? "",
     startingTimelineText: world.startingTimelineText ?? "",
+    // How somebody's life is told there (the Prompts tab: LifeGuideEditor.jsx).
+    lifeGuide: normalizeLifeGuide(world.lifeGuide),
     subtitle: gameMeta.subtitle ?? "",
   };
 };
@@ -2513,6 +2519,7 @@ const EditorDrawer = ({
         />
       )}
 
+      {editorSection === "prompts" && <LifeGuideEditor value={formState.lifeGuide} cardStyle={editorCardStyle} fieldStyle={textareaStyle} labelStyle={fieldLabelStyle} onChange={(value) => onChange("lifeGuide", value)} />}
       {editorSection === "prompts" && (
         <PromptSectionEditor
           onChangeBypassLimit={kind === "scenario" ? (on) => onChange("prompts", { ...formState.prompts, bypassLengthLimit: on }) : null}
@@ -3808,6 +3815,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
             language: editorState.language,
             simulationRules: editorState.simulationRules,
             startingTimelineText: editorState.startingTimelineText,
+            ...(currentWorld.lifeGuide || Object.keys(normalizeLifeGuide(editorState.lifeGuide)).length ? { lifeGuide: normalizeLifeGuide(editorState.lifeGuide) } : {}),
             // How its wars are fought (runtime/warSettings.js). A scenario that
             // never set any is written none; one whose author took every
             // setting back has its old ones cleared.
@@ -3851,6 +3859,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
           "language",
           "simulationRules",
           "startingTimelineText",
+          ...(JSON.stringify(editorState.lifeGuide) !== JSON.stringify(baseline.lifeGuide) ? ["lifeGuide"] : []),
         ]);
         const details = await saveGame(editorDetails.game.id, {
           accentColor: editorState.accentColor,
@@ -5077,7 +5086,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                 {pickerTab === "person" && !playGameId ? (
                   <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                     {pickerLife ? (
-                      <CastPicker life={pickerLife} isMobile={isMobile} busy={isBusy} onCreate={(person) => setDifficultyPick({ person })} onCancel={() => { closeCountryPicker(); setPickerTab("country"); }} />
+                      <CastPicker life={pickerLife} world={countryPicker.name} isMobile={isMobile} busy={isBusy} onCreate={(person) => setDifficultyPick({ person })} onCancel={() => { closeCountryPicker(); setPickerTab("country"); }} />
                     ) : (
                       <PersonCreator
                         countryOptions={countryOptions}

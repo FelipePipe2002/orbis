@@ -48,7 +48,7 @@ const Detail = ({ life, one, busy, onBegin, onBack }) => {
 };
 
 const NEW = "new";
-const CastPicker = ({ life, isMobile, busy, onCreate, onCancel }) => {
+const CastPicker = ({ life, world = "", isMobile, busy, onCreate, onCancel }) => {
   const [chosen, setChosen] = useState("");
   // By the year a life begins in: from the year the scenario begins on, then what lies before it.
   const years = useMemo(() => {
@@ -59,7 +59,7 @@ const CastPicker = ({ life, isMobile, busy, onCreate, onCancel }) => {
   }, [life]);
   const one = years.flatMap(([, people]) => people).find((entry) => entry.id === chosen);
   const begin = ({ id, name, play }) => onCreate({ castId: id, name, country: play.country || life.country, date: play.from });
-  const creator = <PersonCreator life={life} busy={busy} onCreate={onCreate} onCancel={isMobile ? () => setChosen("") : onCancel} />;
+  const creator = <PersonCreator life={life} world={world} busy={busy} onCreate={onCreate} onCancel={isMobile ? () => setChosen("") : onCancel} />;
   const list = (
     <div style={{ display: "grid", gap: "0.9rem" }} data-cast-list="">
       <button type="button" className="oh-tap-row" aria-pressed={chosen === NEW} onClick={() => setChosen(NEW)} style={{ ...CARD, borderColor: chosen === NEW ? "#e8c37a" : "rgba(232,195,122,0.45)" }}>

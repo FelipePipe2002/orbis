@@ -5,7 +5,10 @@
 import { useMemo, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
 import { LORE_MOST } from "../../runtime/lore.js";
-import { ABOUT_MOST } from "../../runtime/person.js";
+import { copyToClipboard } from "../../runtime/clipboard.js";
+import { compareGameDates, formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
+import { ABOUT_MOST, OPENING_MOST } from "../../runtime/person.js";
+import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, personFromJson } from "../../runtime/personImport.js";
 import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
 
@@ -16,14 +19,56 @@ const OPTION = { background: "#1c1c20", color: "#fff" };
 const PAIR = { display: "grid", gap: "0.8rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" };
 const BUTTON = { border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, color: "#fff", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.86rem", fontWeight: 700, minHeight: "2.6rem", padding: "0 1.1rem" };
 
+const LINK = { background: "none", border: "none", color: "#e8c37a", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.8rem", fontWeight: 700, minHeight: "2rem", padding: 0 };
+const PROBLEM_TOLD = Object.freeze({
+  [NO_JSON]: "There is no JSON in that which can be read. It begins with { and ends with }.",
+  [NO_NAME]: "It has no name: write one.",
+  [ODD_DATE]: "Its day could not be used: choose one.",
+  [TOO_LONG]: "Something in it was too long and has been cut.",
+  [MANY_SKILLS]: "It has more skills than there is room for: the last ones were left out.",
+});
+// The whole form out of a JSON, and what to give another AI so that it writes one (runtime/personImport.js).
+const FromJson = ({ life, world, first, busy, onRead }) => {
+  const [open, setOpen] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [told, setTold] = useState([]);
+  const [copied, setCopied] = useState("");
+  const read = (text) => {
+    const { person, problems } = personFromJson(text, { first });
+    setTold(person ? ["Everything is filled in. Look it over, then begin.", ...problems.map((problem) => PROBLEM_TOLD[problem])] : problems.map((problem) => PROBLEM_TOLD[problem]));
+    if (!person) return;
+    onRead(person);
+    setPasted("");
+    setOpen(false);
+  };
+  const copy = async () => setCopied(await copyToClipboard(personExample({ life, world })) ? "Copied. Paste it to any AI and write your idea at the end." : "That could not be copied.");
+  return (
+    <div data-person-json="" style={{ background: "rgba(232,195,122,0.07)", border: "1px solid rgba(232,195,122,0.32)", borderRadius: 8, padding: "0.35rem 0.8rem 0.45rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.4rem" }}>
+        <button type="button" className="oh-tap-row" aria-expanded={open} disabled={busy} style={LINK} onClick={() => { setOpen(!open); setTold([]); }}>Import from JSON</button>
+        <button type="button" className="oh-tap-row" disabled={busy} style={LINK} onClick={copy}>Copy an example for another AI</button>
+      </div>
+      {open && (
+        <div style={{ display: "grid", gap: "0.5rem", margin: "0.3rem 0 0.4rem" }}>
+          <textarea aria-label="The JSON" autoFocus={!isTouchPrimary()} value={pasted} rows={5} placeholder="Paste it here" style={{ ...FIELD, fontFamily: "ui-monospace, monospace", fontSize: "0.76rem", lineHeight: 1.45, resize: "vertical" }} onChange={(event) => setPasted(event.target.value)}
+            onPaste={(event) => { const text = event.clipboardData?.getData("text") ?? ""; if (!pasted.trim() && personFromJson(text).person) { event.preventDefault(); read(text); } }} />
+          <button type="button" className="oh-tap-row" disabled={!pasted.trim()} style={{ ...BUTTON, background: "rgba(255,255,255,0.08)", justifySelf: "start", minHeight: "2.2rem", opacity: pasted.trim() ? 1 : 0.5 }} onClick={() => read(pasted)}>Fill in the form</button>
+        </div>
+      )}
+      <div role="status">{[...told, copied].filter(Boolean).map((line) => <p key={line} style={{ ...HINT, margin: "0.2rem 0 0" }}>{line}</p>)}</div>
+    </div>
+  );
+};
+
 // `life`: a scenario's own world to live in (runtime/lifeWorld.js), which has its own country, money and days to begin on.
-const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, onCreate, onCancel, busy }) => {
+const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, world = "", onCreate, onCancel, busy }) => {
   const [start, setStart] = useState(life?.starts?.[0]?.date ?? "");
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [loreText, setLoreText] = useState("");
   const [trueName, setTrueName] = useState("");
   const [rules, setRules] = useState("");
+  const [opening, setOpening] = useState("");
   const [country, setCountry] = useState("");
   const [town, setTown] = useState("");
   const [pay, setPay] = useState("");
@@ -32,23 +77,38 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
   const chosen = life ? life.country : country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
   const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
-  const ready = Boolean(name.trim() && chosen) && !busy;
+  // (On any day from the first the scenario knows: 1 September, for whoever wants to begin with the train to school.)
+  const first = useMemo(() => (life?.starts ?? []).map((entry) => entry.date).sort(compareGameDates)[0] ?? "", [life]);
+  const isDay = !life || !first || (isGameDate(start) && compareGameDates(start, first) >= 0);
+  const ready = Boolean(name.trim() && chosen && isDay) && !busy;
+  const fill = (person) => {
+    setName(person.name); setAbout(person.about); setLoreText(person.loreText); setTrueName(person.trueName); setTown(person.town); setRules(person.rules); setOpening(person.opening); setSkills(person.skills);
+    if (person.date && life) setStart(person.date);
+    if (life) return;
+    setPay(person.pay); setUnit(person.unit);
+    const land = person.country.toLowerCase();
+    setCountry(options.find((entry) => [entry.name, entry.code].some((said) => String(said).toLowerCase() === land))?.code ?? "");
+  };
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), rules: rules.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), rules: rules.trim(), opening: opening.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
       {!life && <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>}
+      <FromJson life={life} world={world} first={first} busy={busy} onRead={fill} />
       <div style={PAIR}>
         <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={life ? "" : "Carlos Gomez"} style={FIELD} /></label>
-        {life ? life.starts?.length > 1 && <label><span style={LABEL}>When it begins</span>
-          <select value={start} onChange={(event) => setStart(event.target.value)} style={FIELD}>
+        {life ? life.starts?.length > 1 && <div style={{ display: "grid", gap: "0.4rem" }}><label><span style={LABEL}>When it begins</span>
+          <select value={life.starts.some((entry) => entry.date === start) ? start : ""} onChange={(event) => { if (event.target.value) setStart(event.target.value); }} style={FIELD}>
+            {!life.starts.some((entry) => entry.date === start) && <option value="" style={OPTION}>A day of my own</option>}
             {life.starts.map((entry) => <option key={entry.date} value={entry.date} style={OPTION} data-no-translate>{entry.says}</option>)}
-          </select>
-        </label> : <label><span style={LABEL}>Your country</span>
+          </select></label>
+          <input type="date" aria-label="The day it begins" value={start} min={first} onChange={(event) => setStart(event.target.value)} style={{ ...FIELD, colorScheme: "dark" }} />
+          {isDay ? life.stages?.day && <span style={{ ...HINT, marginTop: 0 }}><span>The school year begins on</span>{" "}<span data-no-translate>{formatGameDateReadable(`${start.slice(0, 4)}-${life.stages.day}`, "D MMMM")}</span></span> : <span role="alert" style={{ ...HINT, color: "#fca5a5", marginTop: 0 }}><span>Choose a day from this one on:</span>{" "}<span data-no-translate>{formatGameDateReadable(first, "D MMMM YYYY")}</span></span>}
+        </div> : <label><span style={LABEL}>Your country</span>
           <select value={chosen} onChange={(event) => setCountry(event.target.value)} style={FIELD}>
             <option value="" style={OPTION}>Choose a country…</option>
             {options.map((entry) => <option key={entry.code} value={entry.code} style={OPTION} data-no-translate>{entry.name}</option>)}
@@ -58,6 +118,10 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
       <label><span style={LABEL}>Who you are</span>
         <textarea value={about} rows={4} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Age, work, family, what you want. Whatever you leave out, the AI fills in.</span>
+      </label>
+      <label><span style={LABEL}>Where it begins (optional)</span>
+        <textarea value={opening} rows={3} maxLength={OPENING_MOST} onChange={(event) => setOpening(event.target.value)} placeholder={life?.stages?.place ? "I sit alone in the last compartment of the train to school. It is raining, and somebody opens the door…" : "I stand at the counter of the bank. It is Monday morning, and the clerk has just read my letter…"} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+        <span style={{ ...HINT, display: "block" }}>Where you are, who is there, what is about to happen. It becomes your first scene, and you step into it.</span>
       </label>
       <details open={Boolean(life)}>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>The story behind you: family, past, secrets (optional)</summary>

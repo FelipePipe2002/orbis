@@ -4,7 +4,7 @@
 // What a player writes of their person's past stays in their words (runtime/lore.js). A model is asked two things of
 // it: who may know each passage, and what somebody would take this person for who knew none of the secrets.
 
-import { NAME_TOLD, hasSecrets, isFamily } from "../../runtime/lore.js";
+import { NAME_TOLD, hasSecrets, isFamily, saysTrueName } from "../../runtime/lore.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -16,12 +16,17 @@ const OPEN = "no: anybody may know it, or could find it out";
 const HIDDEN = "yes: it is hidden from the world";
 const FAMILY = "the family knows it";
 const ALONE = "not even the family knows it";
-export const buildLoreRequest = (person, passages, { before = "", country = "", date = "", rules = "", language = "" } = {}) => ({
+// What is hidden by the player's own words, whatever is made of them: who alone knows it is said, or the name nobody may hear stands
+// in it. (Of a war of which "only three men know", the 35B once said that anybody may know it.)
+const SAID_HIDDEN = /\b(?:only|nobody|no one|none|not even|apart from|outside)\b[^.!?]{0,140}\bknows?\b|\bknows?\b[^.!?]{0,40}\bonly\b|\bknown only\b|\b(?:told|tell) (?:nobody|no one)\b/i;
+export const isSaidHidden = (person, passage) => SAID_HIDDEN.test(passage.text) || saysTrueName(person, passage.text);
+// `hidden`: that they are secrets is certain; asked is only who knows them.
+export const buildLoreRequest = (person, passages, { hidden = false, before = "", country = "", date = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_lore", description: "Who may know each passage.", schema: record(Object.fromEntries(passages.map((passage, index) => [`passage${index + 1}`, record({
     title: words(3, 60, "What it is about, in two to six words."),
     // (Asked in one who knows it, the world, some or nobody, "the world believes the line has ended" was known to nobody, not to the
     // family whose line it is.)
-    secret: pick([OPEN, HIDDEN], "Whether it is a secret, by what the player wrote, here or before. Whatever only makes sense together with a secret is one too."),
+    secret: pick(hidden ? [HIDDEN] : [OPEN, HIDDEN], "Whether it is a secret, by what the player wrote, here or before. Whatever only makes sense together with a secret is one too."),
     family: pick([FAMILY, ALONE], `What the family is, has done, owns or plans, the family knows, and what it has taught or told ${text(person.name, 40)}. Not even the family: only what ${text(person.name, 40)} hides from them as well.`),
     who: words(0, 200, "If some know it: who else but the family, by the names given, with commas between them. Only those of whom it is written that they know it or were told, or who did it together with them. Else empty."),
   })]))) },

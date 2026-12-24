@@ -170,10 +170,14 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
   const entered = chosen.stage && stage && day ? `${year}-${life.stages.day}` : "";
   // What the story has still to settle for them is not known yet: what was picked is what it means to say.
   const meant = { ...picked };
+  // (Only where the story comes to it soon: whoever begins in October has been put somewhere in September.)
+  const soon = (key, sheet) => pointsBetween(life, addGameDays(date, -1) || date, addGameDays(date, HOLIDAYS + 20)).some((point) => point.sets?.key === key && nearness(point, { tags: chosen.tags, entered, sheet }, life) !== "far");
   for (const line of lines) {
     const { unset } = list(life.sheet).find((one) => one.key === line.key);
-    if (!unset || !entered || !pointsBetween(life, date, addGameDays(date, 400)).some((point) => point.sets?.key === line.key && nearness(point, { tags: chosen.tags, entered }, life) !== "far")) continue;
-    if (line.value !== unset) meant[line.key] = line.value;
+    if (!unset || !entered) continue;
+    if (line.value === unset) { if (picked[line.key] && !soon(line.key, [line])) { line.value = picked[line.key]; delete meant[line.key]; } continue; }
+    if (!soon(line.key, [])) continue;
+    meant[line.key] = line.value;
     line.value = unset;
   }
   return {

@@ -44,6 +44,7 @@ import { normalizeWorldFigures } from "./worldFigures.js";
 import { normalizeLeaders } from "./leaders.js";
 import { normalizeFutureEvents } from "./futureEvents.js";
 import { normalizeKept } from "./kept.js";
+import { normalizeLifeGuide } from "./lifeGuide.js";
 import { normalizePerson } from "./person.js";
 import { livesInWorld, normalizeStoryNow } from "./lifeWorld.js";
 import { normalizeHome } from "./homePolitics.js";
@@ -4571,6 +4572,8 @@ export const normalizeWorldState = (world) => {
     leaders: normalizeLeaders(nextWorld.leaders),
     futureEvents: normalizeFutureEvents(nextWorld.futureEvents),
     person: normalizePerson(nextWorld.person),
+    // How a life is told there, by the scenario's author (runtime/lifeGuide.js).
+    ...(nextWorld.lifeGuide ? { lifeGuide: normalizeLifeGuide(nextWorld.lifeGuide) } : {}),
     // The player's own rules for this game, and the records kept by them (runtime/kept.js).
     ...(nextWorld.kept?.rules?.length ? { kept: normalizeKept(nextWorld.kept) } : {}),
     ...(livesInWorld(nextWorld) ? { storyNow: normalizeStoryNow(nextWorld.storyNow) } : {}),

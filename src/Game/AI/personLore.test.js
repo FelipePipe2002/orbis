@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
-import { buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
+import { buildLoreRequest, isSaidHidden, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
 import { buildPostRequest } from "./personPost.js";
 import { buildBornRequest, readStories } from "./personRequest.js";
 import { buildSceneRequest } from "./personScene.js";
@@ -24,6 +24,13 @@ test("each passage is asked about in the player's words, and keeps them", () => 
   assert.deepEqual([one.known, one.family, one.who], ["some", false, ["her friend Pim"]], "told to a friend, and not to the family");
   assert.deepEqual(readLore({ passage1: said(1, 0, "Mara, Mara Reed and Pim") }, passages.slice(0, 1), { own: ["Mara Reed", "Mara Vance"] })[0].who, ["Pim"]);
   assert.deepEqual(readLore({}, passages.slice(0, 1))[0].known, "all");
+});
+
+test("what the player says is known to few is a secret, whatever is made of it", () => {
+  const said = (text) => isSaidHidden(person, { text });
+  for (const text of ["Outside the family only three men know of it.", "Nobody will ever know.", "None of them knows for whom they work; only my family knows.", "I have told nobody of it.", "Lord Vance is my father."]) assert.equal(said(text), true, text);
+  for (const text of ["I was taught at home by my aunt.", "The only shop in the village sold bread.", "Everybody knows the old mill."]) assert.equal(said(text), false, text);
+  assert.equal(buildLoreRequest(person, passages, { hidden: true }).tool.schema.properties.passage1.properties.secret.enum.length, 1);
 });
 
 test("what people take them for does not say what is hidden, nor the name", () => {
@@ -54,6 +61,8 @@ test("a life is set up from all that was written", () => {
   const typed = normalizePerson({ name: "Mara Reed", trueName: "Mara Vance", loreText: `${"The Vances are old. ".repeat(300)}Her aunt Ilse keeps the light.` });
   const { userMessage, tool } = buildBornRequest(typed, { country: "Nowhere", date: "2001-01-01" });
   assert.match(userMessage, /Her aunt Ilse keeps the light/);
+  const told = readStories({ story1: { title: "Tuesday. Mara set out to (in her own words:", opens: "Rain.", talk: [{ who: "A teacher", says: "Vance, Mara." }] }, story2: { title: "The hall", opens: "Rain falls on the lake.", talk: [{ who: "A teacher", says: "Vance, Mara." }] } }, { points: [{ id: "a", title: "The quay" }, { id: "b" }] }, person).story;
+  assert.deepEqual(told.map((one) => [one.title, one.lines.at(-1).says]), [["The quay", "Reed, Mara."], ["The hall", "Reed, Mara."]], "in the scenario's own story, too, nobody says the name; and a question is no headline");
   assert.match(userMessage, /The real name is Mara Vance: a secret/);
   assert.equal(tool.schema.properties.people.minItems, 7);
 });

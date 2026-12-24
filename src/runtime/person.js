@@ -68,7 +68,12 @@ export const WENT = Object.freeze({ done: "done", "done in part": "part", "under
 // "heard": somebody they know tells them of their own life; "days": an ordinary stretch of it, when they set out to do nothing.
 // "story": something of the scenario's own story, where they were (lifeWorld.js).
 // "raise": their pay followed prices; "vote": an election, `what` being the party they voted for ("" where they did not).
-export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill", "heard", "days", "story"]);
+export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill", "heard", "days", "story", "opening"]);
+// Whether days have passed for them, or they have acted in the scene it begins with: until then who they are can still be written anew.
+export const hasLived = (person) => list(person?.diary).some((entry) => entry.kind !== "start" && !(entry.kind === "opening" && !list(entry.lines).some((line) => line.me)));
+export const isFirstTurn = (person) => list(person?.diary).every((entry) => ["start", "opening"].includes(entry.kind));
+// Where and how it begins, in the player's words (AI/personOpening.js).
+export const OPENING_MOST = 1500;
 
 // ---- The record ----------------------------------------------------------------------------
 
@@ -154,7 +159,7 @@ export const normalizePerson = (raw) => {
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
     // The story behind them, in the player's words, and who may know it (runtime/lore.js). `loreText`: as it was typed, until it
     // has been gone through; `seems`: what people take them for; `trueName`: where they live under another.
-    ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(list(raw.nameTo).length ? { nameTo: normalizeTold(raw.nameTo) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
+    ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(clean(raw.opening) ? { opening: String(raw.opening).trim().slice(0, OPENING_MOST) } : {}), ...(raw.back?.name ? { back: raw.back } : {}), ...(list(raw.nameTo).length ? { nameTo: normalizeTold(raw.nameTo) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
@@ -255,12 +260,18 @@ export const lastingTold = (one) => list(one.lasting).map((entry) => `${entry.da
 // Whether the game is one person's life. (Read before a world is normalised, too.)
 export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
 
+// (What the scenario says of the time before, where a life begins on another of its days than its own first: lifeWorld.js starts.)
+const behindDay = (life, date) => {
+  const starts = list(life?.starts);
+  const last = starts.filter((one) => date && compareGameDates(one.date, date) <= 0).sort((one, other) => compareGameDates(other.date, one.date))[0];
+  return last?.behind && last !== starts[0] ? { startingTimelineText: last.behind } : {};
+};
 // The world of a game begun as somebody: what was typed about them, to be
 // filled in when the game is opened. The scenario is not touched.
 // `castId`: somebody of the scenario's own cast (lifeWorld.js), who is all written already.
-export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [], rules = "" } = {}, { date = "" } = {}) => ({
-  ...(world ?? {}), ...(clean(rules) ? { kept: withRules(world?.kept, rules) } : {}),
-  person: normalizePerson((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
+export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [], rules = "", opening = "" } = {}, { date = "" } = {}) => ({
+  ...(world ?? {}), ...behindDay(livesInWorld(world), date), ...(clean(rules) ? { kept: withRules(world?.kept, rules) } : {}),
+  person: normalizePerson((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, opening, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
 });
 
 // ---- Money ---------------------------------------------------------------------------------
@@ -378,6 +389,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
+  person.diary.at(-1)?.kind === "opening" ? `\n[Where it has begun, on ${person.diary.at(-1).date}: there ${person.name} is, and this has just been]\n${pageTold(person.diary.at(-1), 1600)}` : "",
   diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry) => `- ${entry.date} ${entry.title}`).join("\n")}` : "",
 ].filter(Boolean).join("\n");
 
@@ -843,7 +855,7 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;
-export const canStepIn = (person, entry, date) => ["plan", "people", "news", "story"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+export const canStepIn = (person, entry, date) => ["plan", "people", "news", "story", "opening"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
 
 // `reply`: { says, feels, remembers, agreed: { text, day }, money: "gives" | "gets" } — whether
 // the player's person hands over the sum named in the talk, or is given it.

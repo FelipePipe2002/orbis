@@ -148,6 +148,7 @@ import { describeReportsForPrompt, normalizeReports } from "../../runtime/report
 import { describeDocumentsForAdvisor } from "../../runtime/reportDelivery.js";
 import { viewAsSeen } from "../../runtime/gameState.js";
 import { withKeptRules } from "../../runtime/kept.js";
+import { withLifeGuide } from "../../runtime/lifeGuide.js";
 import { withCatchUp } from "./conversationCatchUp.js";
 import { ADVISOR_MEMORY_DIRECTIVE, advisorMemoryContextEntry, latestAdvisorMemory, splitAdvisorMemory } from "./advisorMemory.js";
 import { ADVISOR_RECIPIENT_TYPES, advisorOfficeStatus, advisorRecipientForReply, advisorRecipientType, assertAdvisorRecipientCanReply, chiefAdvisorProfile } from "../../runtime/advisorThreads.js";
@@ -3003,7 +3004,9 @@ export async function callAI(systemPrompt, history, opts = {}) {
         // Without the save the call goes out as it was built.
     }
     // The player's own rules for this game, and the records kept by them: at the end, so that the prefix stays as it was.
-    systemPrompt = withKeptRules(systemPrompt, (await readJson(JSON_URLS.world, { defaultValue: {} }).catch(() => null))?.kept, providerOpts.taskKey);
+    // (And before them how a life is told in this scenario, by its author.)
+    const savedWorld = await readJson(JSON_URLS.world, { defaultValue: {} }).catch(() => null);
+    systemPrompt = withKeptRules(withLifeGuide(systemPrompt, savedWorld, providerOpts.taskKey), savedWorld?.kept, providerOpts.taskKey);
     const directive = languageMode === "none" ? ""
         : languageMode === "chat" ? chatLanguageDirective()
         : languageDirective();

@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, chapterPages, moneyText, normalizePerson, openPages, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, chapterPages, hasLived, moneyText, normalizePerson, openPages, splitWords } from "../../runtime/person.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, locatePerson, stepIn } from "../AI/gameplayLazy.js";
@@ -101,7 +101,6 @@ export const useGifts = (person, turnRunning) => {
         asking = findGifts().catch((failure) => console.warn("[life] what they are good at could not be asked.", failure)).finally(() => { asking = null; });
     }, [lacking]);
 };
-export const hasLived = (person) => person.diary.some((entry) => entry.kind !== "start");
 
 // What the player wrote, with what they do set apart from what they say.
 export const Words = ({ text }) => {

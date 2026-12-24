@@ -65,8 +65,10 @@ const daysOf = (from, days) => {
   };
 };
 
+// (Some seven hundred tokens: what a scenario's author has written of its world in five paragraphs.)
+const RULES_READ = 3400;
 export const worldLine = ({ country = "", date = "", facts = "", rules = "" }) => [
-  `It is ${[weekdayOf(date), formatGameDateReadable(date, "D MMMM YYYY") || date].filter(Boolean).join(", ")}${country ? `, in ${text(country, 80)}` : ""}.`, text(facts, 900), text(rules, 1100) ? `This world: ${text(rules, 1100)}` : "",
+  `It is ${[weekdayOf(date), formatGameDateReadable(date, "D MMMM YYYY") || date].filter(Boolean).join(", ")}${country ? `, in ${text(country, 80)}` : ""}.`, text(facts, 900), text(rules, RULES_READ) ? `This world: ${text(rules, RULES_READ)}` : "",
 ].filter(Boolean).join(" ");
 
 // ---- Somebody is born -------------------------------------------------------------------------
@@ -89,7 +91,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       pay: pick(Object.keys(PAY), "Their pay beside that of other people in the country."),
       home_costs: pick(Object.keys(HOME_COSTS), "What the roof over their head costs."),
       savings: pick(Object.keys(SAVINGS), "What they have put by."),
-      known: pick(Object.keys(KNOWN), "Where people know their name, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not."),
+      known: pick(Object.keys(KNOWN), `Where people know the name ${text(person.name, 60)}, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not.${person.trueName ? " That name is not the real one: whoever lives hidden is known to hardly anybody, however famous their family is." : ""}`),
       people: { type: "array", minItems: people, maxItems: people, description: "The people in their life: at home, at work, a friend, somebody difficult. Everybody they are said to know comes first.", items: record({
         // (Asked for in one, the names were "Father" and "Bar Manager".)
         first_name: words(2, 24, "A first name as people there have, or an animal's. Never what they are: no \"Father\", no \"Boss\"."), family_name: words(0, 24, "Their family name; the player's own for close family. Empty for an animal."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
@@ -391,6 +393,8 @@ const there = (all, who, person, speaks = true) => {
   return present(near, who, person, speaks && heard);
 };
 const present = (lines, who, person, speaks) => (person ? lines.filter((line) => !line.who || (fold(line.who) === fold(person.name) ? speaks : fold(line.who) === fold(who) || !person.people.some((one) => fold(one.name) === fold(line.who)))) : lines);
+// (Now and then what was asked is given back in place of a headline: "Tuesday 1 September. Michael set out to (in his own words: …")
+const titleOf = (one, instead = "") => { const said = text(one?.title, 140); return instead && /\bown words\b|\bset out to\b.*[(:]/i.test(said) ? text(instead, 140) : said; };
 const waitsNow = (one) => /^they stand/.test(String(one?.waits ?? "")) && Boolean(spoken(one?.ask));
 const wordsOnly = (value) => splitWords(value).filter(({ kind }) => kind !== "note").map(({ text: said }) => said).join(" ");
 
@@ -415,11 +419,11 @@ const chronicleOf = (one, person, who = "") => {
 const saidOn = (page) => (page.lines?.length ? page.lines.filter((line) => line.who).map((line) => line.says) : String(page.story ?? "").split(/(?<=[.!?])\s+/)).map((line) => fold(line).replace(/[^\p{L}\s]/gu, "")).filter((line) => line.length > 24);
 export const isEcho = (page, other) => { const [mine, theirs] = [saidOn(page), new Set(saidOn(other))]; return mine.length > 1 && mine.filter((line) => theirs.has(line)).length >= mine.length / 2; };
 export const readStories = (answer, { plans = [], acts = [], news = [], points = [], ordinary = null } = {}, person = null) => ({
-  plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: text(one?.title, 140), story: chronicleOf(one, person), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), plan.who, person) }; }),
-  acts: acts.map((act, index) => { const said = answer?.[`act${index + 1}`]; const one = act.letter && text(said?.letter, 800) ? { ...said, story: `${whole(said.comes, 160, 200)} “${whole(said.letter, 700, 780).replace(/^["“”]+|["“”]+$/g, "")}”` } : said; return { ...act, title: text(one?.title, 140), story: chronicleOf(one, person, act.who), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
-  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: text(one?.title, 140), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
-  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, title: text(one?.title, 140), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
-  ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: text(answer.days.title, 140), story: chronicleOf(answer.days, person) } } : {}),
+  plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: titleOf(one, wordsOnly(plan.text)), story: chronicleOf(one, person), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), plan.who, person) }; }),
+  acts: acts.map((act, index) => { const said = answer?.[`act${index + 1}`]; const one = act.letter && text(said?.letter, 800) ? { ...said, story: `${whole(said.comes, 160, 200)} “${whole(said.letter, 700, 780).replace(/^["“”]+|["“”]+$/g, "")}”` } : said; return { ...act, title: titleOf(one, act.who), story: chronicleOf(one, person, act.who), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
+  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
+  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, title: titleOf(one, point.title), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
+  ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });
 
 // ---- Where a town is -----------------------------------------------------------------------------------

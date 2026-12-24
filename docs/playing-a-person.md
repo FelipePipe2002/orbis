@@ -195,7 +195,7 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **A great moment moves** with the player (`story` in `personScene.js`): with his friends told only to be people, a boy who had to save somebody was held on his chair until the exam was over.
 - **Where people are.** In term a pupil lives at the school (`termAt`); whoever is not there writes letters (`isFar`) and says nothing on a page. Whom nobody can find (`gone`) neither comes nor writes, and cannot be talked to. Before that, an uncle came shouting into a kitchen four hundred miles away.
 - **The everyday** (`scenes`): a lesson, a corridor, an evening, one or two in a stretch of days, by the dice, none twice in a row.
-- **The preset** in `scripts/presets/wizarding-world/` is made of these: `life.mjs` (the world), `cast.mjs`, `story-*.mjs` with `needs.mjs`, `scenes.mjs`. `node scripts/presets/wizarding-world/build.mjs [data folder]` writes it as a scenario of its own. It is a fan's work on somebody else's world: for one's own library, not for the game's.
+- **The preset** in `scripts/presets/wizarding-world/` is made of these: `life.mjs` (school, money, days), `told.mjs` (its rules, how it is told, what lies behind each day a life can begin on, its history), `cast.mjs`, `story-*.mjs` with `needs.mjs`, `scenes.mjs`. `node scripts/presets/wizarding-world/build.mjs [data folder]` writes it as a scenario of its own. It is a fan's work on somebody else's world: for one's own library, not for the game's.
 
 ## How much a model is told
 
@@ -224,3 +224,15 @@ Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.
 - **A rule to a line**, in their words, kept in `world.kept.rules`. `callAI` (`AI/main.jsx`) puts them at the end of every request that tells, judges, remembers or shortens (`TELLS`), and of those in which somebody of the story speaks (`SPEAKS`); a new task that writes for the player belongs in one of the two.
 - **Records.** Each rule is gone through once: does it only hold, or does it ask for something to be written down? "Keep a list of who knows my real name" becomes a record, begun from what is known that day. After every talk, scene and turn, what happened is put in `world.kept.news`, and the records are gone through by it in the background (`noteKept`), before time moves on again. If that fails, the news wait for the next time.
 - **A record may be a secret.** Whoever speaks as somebody of the story is not told it, nor a rule that has not been gone through yet.
+
+## Where a life begins
+
+"In Harry Potter the school year starts on 1 September, so it would be good to be able to set the date … maybe a starting scenario, so it starts the game and the AI knows where we are … allow to use a JSON to import all of that" (a player, 2026-12-25).
+
+- **The day.** Where a scenario has a world to live in, any day from its first known one on (`GameUI/PersonCreator.jsx`). What the scenario says of the time before is that of the last start before it (`starts[].behind`, `worldWithPerson`), and what everybody has read since comes out of the story's public points (`withPublicPast` in `gameplay.js`). The first days include the day itself. Whoever is new and begins long after the Sorting has been sorted (`placeInWorld`). Elsewhere a life begins on the scenario's own day: its map and its countries are of that day.
+- **The first scene** (`AI/personOpening.js`). What the player writes of where and how it begins becomes a page of the kind `opening`, which can be stepped into and stops where they would act. The writer is told what the story brings that day by itself, so that two boys who come by flying car are not on the train. Who they are can be written anew until they have acted in it (`hasLived`). For as long as no days have passed they are where it began (`back` is their place).
+- **As JSON** (`runtime/personImport.js`). Read kindly: words around it, commas too many, lists for texts. `personExample` is what another AI is given; a test reads it back.
+
+## How a life is told in a scenario
+
+`world.lifeGuide` (`runtime/lifeGuide.js`): five passages by the scenario's author, for the pages, the talk, what succeeds, the people and the paper. `callAI` adds each to the requests that do that thing. The rules of the world are the scenario's Simulation Rules, as for a country's game; `life.world` stands in only where there are none. Edited in the scenario editor under Prompts (`GameUI/LifeGuideEditor.jsx`).

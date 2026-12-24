@@ -8,11 +8,11 @@ import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { ABOUT_MOST, PLANS_MOST, ballotOf, moneyText, pageTold, splitWords } from "../../runtime/person.js";
+import { ABOUT_MOST, PLANS_MOST, ballotOf, hasLived, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { bringPersonToLife } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, actionsPanelStyle, ensureActionsStyles } from "./actions.jsx";
-import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, hasLived, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
+import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
 
@@ -67,6 +67,7 @@ const Beginning = ({ person }) => {
             </div>
             </>
         )}
+        {!working && person.diary.at(-1)?.kind === "opening" && <p>Your first scene is written: it waits for you in Events, under "My days".</p>}
         {working && <div role="status" className="oh-life-working">Writing who you are…</div>}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </section>
