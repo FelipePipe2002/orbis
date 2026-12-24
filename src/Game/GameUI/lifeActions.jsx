@@ -8,7 +8,7 @@ import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { PLANS_MOST, ballotOf, moneyText, pageTold, splitWords } from "../../runtime/person.js";
+import { ABOUT_MOST, PLANS_MOST, ballotOf, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { bringPersonToLife } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, actionsPanelStyle, ensureActionsStyles } from "./actions.jsx";
@@ -60,7 +60,7 @@ const Beginning = ({ person }) => {
         {person.castId && <PanelButton onClick={() => openLife("me")}>Who you are</PanelButton>}
         {!person.castId && (person.ready || error) && (
             <>
-            <textarea aria-label="Who you are" value={about} maxLength={1200} rows={3} disabled={working} onChange={(event) => setAbout(event.target.value)} />
+            <textarea aria-label="Who you are" value={about} maxLength={ABOUT_MOST} rows={3} disabled={working} onChange={(event) => setAbout(event.target.value)} />
             <div style={{ display: "flex", gap: "0.5rem" }}>
             <PanelButton strong disabled={working} onClick={() => write(about)}>{working ? "Writing…" : "Write it again"}</PanelButton>
             {person.ready && !working && <PanelButton onClick={() => openLife("me")}>What you are good at</PanelButton>}

@@ -14,6 +14,7 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
 import { StandingCard } from "./homeFront.jsx";
 import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
+import { LifeLore } from "./lifeLore.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
 import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
@@ -80,7 +81,7 @@ const TIME_TOLD = Object.freeze({ 1: "People talk of it", 2: "It has changed you
 const TIME_COLOR = Object.freeze({ 1: "rgba(255,255,255,0.55)", 2: "#fb923c", 3: "#f87171" });
 // (What a scenario shows beside health and mood, runtime/lifeWorld.js gauges, in the words of its own.)
 const GAUGE_TOLD = [[20, "Spent"], [40, "Low"], [60, "Strained"], [80, "Good"], [101, "Strong"]];
-const Life = ({ person, life, date }) => {
+const Life = ({ person, life, date, disabled }) => {
     const stage = life ? stageTold(life, person.entered, date) : "";
     const facts = [...(stage ? [{ key: "School", value: stage }] : []), ...(person.sheet ?? [])];
     return (
@@ -127,6 +128,7 @@ const Life = ({ person, life, date }) => {
     {person.lives && <Section title={person.term ? "Home in the holidays" : "Home"}><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.lives}</p></Section>}
     {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
     {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.about}</p></Section>}
+    <Section title="The story behind you"><LifeLore person={person} disabled={disabled} /></Section>
     </>
     );
 };
@@ -219,7 +221,7 @@ export const PersonDossier = ({ active }) => {
             {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
             </div>
             <div className="oh-country-content" data-view={view}>
-            {view === "skills" ? <Skills person={person} disabled={turnRunning} /> : view === "people" ? <People person={person} life={life} date={date} /> : view === "money" ? <Money person={person} date={date} /> : <Life person={person} life={life} date={date} />}
+            {view === "skills" ? <Skills person={person} disabled={turnRunning} /> : view === "people" ? <People person={person} life={life} date={date} /> : view === "money" ? <Money person={person} date={date} /> : <Life person={person} life={life} date={date} disabled={turnRunning} />}
             </div>
             </>
         )}

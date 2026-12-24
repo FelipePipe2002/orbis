@@ -4,6 +4,8 @@
 // the game is open (life.jsx, runtime/person.js), so nothing is asked of the AI here.
 import { useMemo, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
+import { LORE_MOST } from "../../runtime/lore.js";
+import { ABOUT_MOST } from "../../runtime/person.js";
 import { SkillEditor, editedSkills } from "./skills.jsx";
 
 const LABEL = { color: "rgba(255,255,255,0.75)", display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.3rem" };
@@ -18,6 +20,8 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const [start, setStart] = useState(life?.starts?.[0]?.date ?? "");
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
+  const [loreText, setLoreText] = useState("");
+  const [trueName, setTrueName] = useState("");
   const [country, setCountry] = useState("");
   const [town, setTown] = useState("");
   const [pay, setPay] = useState("");
@@ -29,7 +33,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const ready = Boolean(name.trim() && chosen) && !busy;
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
@@ -50,9 +54,21 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
         </label>}
       </div>
       <label><span style={LABEL}>Who you are</span>
-        <textarea value={about} rows={4} maxLength={1200} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+        <textarea value={about} rows={4} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Age, work, family, what you want. Whatever you leave out, the AI fills in.</span>
       </label>
+      <details open={Boolean(life)}>
+        <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>The story behind you: family, past, secrets (optional)</summary>
+        <div style={{ display: "grid", gap: "0.7rem" }}>
+          <label>
+            <textarea aria-label="The story behind you" value={loreText} rows={9} maxLength={LORE_MOST} onChange={(event) => setLoreText(event.target.value)} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+            <span style={{ ...HINT, display: "flex", gap: "1rem", justifyContent: "space-between" }}><span>Write as much as you like; it is kept in your words. Say what is a secret and who knows it: nobody else will.</span><span data-no-translate style={{ whiteSpace: "nowrap" }}>{loreText.length.toLocaleString("en-US")} / {LORE_MOST.toLocaleString("en-US")}</span></span>
+          </label>
+          <label><span style={LABEL}>Your real name, if you live under another</span><input value={trueName} maxLength={60} onChange={(event) => setTrueName(event.target.value)} style={FIELD} />
+            <span style={{ ...HINT, display: "block" }}>Everybody calls you by the name above. Only your family and those who know your secret use this one.</span>
+          </label>
+        </div>
+      </details>
       <div style={PAIR}>
         <label><span style={LABEL}>Town (optional)</span><input value={town} maxLength={80} onChange={(event) => setTown(event.target.value)} style={FIELD} /></label>
         {!life && <div>

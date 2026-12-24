@@ -10,6 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
+import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -30,6 +31,12 @@ const WARMTH = [[15, "You would rather not talk to them at all."], [35, "You are
 
 // So many of the last pages with somebody are before them when they talk.
 export const PAGES_LATELY = 3;
+const loreShared = (person, one, shared) => [
+  // (Only what was written down as seen by strangers: what the player wrote of themselves is theirs.)
+  person.seems && !isFamily(one) ? `As people see ${person.name}: ${person.seems}` : "",
+  knowsTrueName(person, one) ? `You know that the real name of ${person.name} is ${person.trueName}. Before others you say ${person.name}.` : "",
+  shared.length ? `[What you know of the story behind ${person.name}]\n${shared.map((passage) => `- ${passage.known === "all" ? "" : "(a secret you share) "}${passage.text}`).join("\n")}\n${shared.some((passage) => passage.known !== "all") ? `A secret you speak of with ${person.name} alone, plainly, as somebody who was there or was told.` : ""}` : "",
+].filter(Boolean).join("\n");
 const list = (value) => (Array.isArray(value) ? value : []);
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
 
@@ -75,7 +82,7 @@ const ownLife = (person, one) => (!one.own?.length ? "" : [
 ].filter(Boolean).join("\n"));
 const TOLD_NOTHING = "nothing of it";
 
-export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "" } = {}) => {
+export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [] } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
@@ -114,6 +121,8 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       keeps ? `[What you know and keep to yourself: you do not say it, hint at it, or say that there is something you do not say. Asked for it, you turn the talk as you would, or lie]\n${keeps}` : "",
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one, recalled),
+      // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
+      loreShared(person, one, shared),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and speak of it when the talk comes to it, not in answer to something else.` : "",
       ownLife(person, one),
@@ -136,7 +145,7 @@ const plain = (value, name) => text(value, 700).replace(new RegExp(`^${name.repl
 
 export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
-  const told = plain(answer?.says, who);
+  const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
   if (!one || !told) return null;
   const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
@@ -157,7 +166,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
 // ---- What the player could say ------------------------------------------------------------------------
 
 // Three things to say, each another way to go; the player picks one, changes it or writes their own.
-export const buildLinesRequest = (person, who, { country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildLinesRequest = (person, who, { lore = [], country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const line = (description) => words(8, 260, `${description} One or two sentences, as spoken to ${one.name}: "I" and "you".`);
   const answering = one.talk.at(-1) && !one.talk.at(-1).me;
@@ -165,7 +174,7 @@ export const buildLinesRequest = (person, who, { country = "", date = "", facts 
     tool: { name: "submit_lines", description: "Three things to say.", schema: record(answering
       ? { warm: line("Going along with what was just said, or part of it."), curious: line("Asking for more: why, how, on what terms."), firm: line("Saying no to it, or setting a limit.") }
       : { warm: line("Something for the other: about them, or what they want."), curious: line("A favour or a proposal of their own."), firm: line("Something difficult that should be said.") }) },
-    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ country, date, facts, rules }), whatTheyKnow(person, one), person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ country, date, facts, rules }), whatTheyKnow(person, one), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: one.talk.length ? `${conversation(person, one, "", date)}\n\nWhat could ${person.name} say now?` : `Nothing has been said yet. How could ${person.name} begin?`,
   };
 };

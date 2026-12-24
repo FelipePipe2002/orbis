@@ -20,6 +20,7 @@
 //   life (`matter`, `own`: AI/personOthers.js, weekly since `othersSince`); what the two agreed on is
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
+import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
@@ -32,6 +33,8 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const mark = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Math.max(0, Math.min(100, Math.round(Number(value)))) : fallback);
 const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
 
+// So much is written of them in short; what lies behind it has a place of its own (lore.js).
+export const ABOUT_MOST = 4000;
 export const PEOPLE_MOST = 16;
 export const PLANS_MOST = 4;
 // Every page is kept: twenty years of days, as players let them pass. What the AI reads of them: AI/personMemory.js.
@@ -145,9 +148,12 @@ export const normalizePerson = (raw) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !name) return null;
   const names = new Set();
   return {
-    name, about: clean(raw.about, 1200), town: clean(raw.town, 80), ready: raw.ready === true,
+    name, about: clean(raw.about, ABOUT_MOST), town: clean(raw.town, 80), ready: raw.ready === true,
     // How far north they live, for the season (null: not known).
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
+    // The story behind them, in the player's words, and who may know it (runtime/lore.js). `loreText`: as it was typed, until it
+    // has been gone through; `seems`: what people take them for; `trueName`: where they live under another.
+    ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
@@ -251,9 +257,9 @@ export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
 // The world of a game begun as somebody: what was typed about them, to be
 // filled in when the game is opened. The scenario is not touched.
 // `castId`: somebody of the scenario's own cast (lifeWorld.js), who is all written already.
-export const worldWithPerson = (world, { castId = "", name, about = "", town = "", pay = 0, unit = "", skills = [] } = {}, { date = "" } = {}) => ({
+export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [] } = {}, { date = "" } = {}) => ({
   ...(world ?? {}),
-  person: normalizePerson((castId && personFromCast(livesInWorld(world), castId)) || { name, about, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
+  person: normalizePerson((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
 });
 
 // ---- Money ---------------------------------------------------------------------------------
@@ -354,12 +360,14 @@ export const moneyWord = (money) => {
 const bestOf = (one) => { const [best] = (one.skills ?? []).filter((skill) => !skill.general && skill.value >= 20).sort((a, b) => b.value - a.value); return best ? ` ${best.name}: ${levelOf(best.value).word}.` : ""; };
 
 // No sums: a small model copies them wrong.
-// `only`: those of their people to speak of (all of them where it is not given).
-export const describePerson = (person, { diary = 5, asks = true, only = null } = {}) => [
-  `[${person.name}]`,
+// `only`: those of their people to speak of (all of them where it is not given). `lore`: the passages of the story behind them
+// that have to do with what is asked (runtime/lore.js).
+export const describePerson = (person, { diary = 5, asks = true, only = null, lore = [] } = {}) => [
+  `[${person.name}]`, nameTold(person),
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night, and has done for weeks: ${person.term.lives || person.term.town}. Whoever comes to them comes there.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
-  person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
+  person.about ? `In the player's words: ${clean(person.about, 1200)}` : "",
+  lore.length ? `\n[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${lore.some((one) => one.known !== "all") ? `${SECRETS_KEPT}\n` : ""}` : "",
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",

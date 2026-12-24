@@ -41,6 +41,7 @@ export const locatePerson = async (...args) => (await gameplay()).locatePerson(.
 export const stepIn = async (...args) => (await gameplay()).stepIn(...args);
 export const reactToPost = async (...args) => (await gameplay()).reactToPost(...args);
 export const findGifts = async (...args) => (await gameplay()).findGifts(...args);
+export const addLore = async (...args) => (await gameplay()).addLore(...args);
 export const suggestLines = async (...args) => (await gameplay()).suggestLines(...args);
 export const simulateAutoJump = async (...args) => (await gameplay()).simulateAutoJump(...args);
 export const retryPendingJumpSegment = async (...args) => (await gameplay()).retryPendingJumpSegment(...args);

@@ -48,6 +48,7 @@
 // date } }, open, scenes, fallen: [{ fact, words, date }], changes }. A point is reached once, as written or, where the
 // player has changed what it needs, otherwise or not at all.
 
+import { isFamily } from "./lore.js";
 import { addGameDays, compareGameDates, diffGameDays, isGameDate, parseGameDate } from "./gameDates.js";
 
 // So many of the everyday moments are remembered, so that others come first.
@@ -157,7 +158,7 @@ export const personFromCast = (life, id) => {
 
 // Somebody new in that world, by what was picked for them (AI/personRequest.js readBorn): { tags, entered, gauges, sheet }.
 // `stage`: which year of the school they begin in; `sheet`, what was set down of them ({ key: value }).
-export const placeInWorld = (life, { role = "", stage = 0, sheet = {} } = {}, date = "") => {
+export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: picked = {} } = {}, date = "") => {
   const chosen = list(life?.roles).find((one) => one.id === role || one.says === role) ?? list(life?.roles)[0] ?? {};
   const lines = list(life?.sheet).filter((line) => !list(line.for).length || line.for.some((tag) => list(chosen.tags).includes(tag))).map(({ key }) => ({ key, value: clean(sheet[key], 160) })).filter((line) => line.value);
   const day = parseGameDate(date);
@@ -168,7 +169,7 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {} } = {}, da
   const year = !day ? 0 : (next ? parseGameDate(next).year : day.year - (day.month < month || (day.month === month && day.day < first) ? 1 : 0)) - Math.max(0, stage - 1);
   const entered = chosen.stage && stage && day ? `${year}-${life.stages.day}` : "";
   // What the story has still to settle for them is not known yet: what was picked is what it means to say.
-  const meant = {};
+  const meant = { ...picked };
   for (const line of lines) {
     const { unset } = list(life.sheet).find((one) => one.key === line.key);
     if (!unset || !entered || !pointsBetween(life, date, addGameDays(date, 400)).some((point) => point.sets?.key === line.key && nearness(point, { tags: chosen.tags, entered }, life) !== "far")) continue;
@@ -198,10 +199,12 @@ export const normalizeStoryNow = (raw) => (isRecord(raw) ? {
 // (`{name}` in `seen` and `opens` is the player's person.)
 const named = (point, person) => ({ ...point, ...Object.fromEntries(["seen", "opens"].filter((key) => point[key]).map((key) => [key, String(point[key]).replaceAll("{name}", person?.name ?? "")])) });
 // How near somebody is to a point: "mine", one of those it is about; "near", where it can be seen; "far".
+export const isUnsettled = (life, person, key) => { const { unset } = list(life?.sheet).find((line) => line.key === key) ?? {}; return Boolean(unset) && list(person?.sheet).some((line) => line.key === key && line.value === unset); };
 export const nearness = (point, person, life = null) => {
   const isOf = (names) => list(names).some((name) => fold(name) === fold(person?.name));
   if (isOf(point.who)) return "mine";
-  if (isOf(point.but) || (list(point.stages).length && !point.stages.includes(stageAt(life, person?.entered, point.date)))) return "far";
+  // (Whoever comes to the school in a later year has still to be settled there as the first-years are.)
+  if (isOf(point.but) || (list(point.stages).length && !point.stages.includes(stageAt(life, person?.entered, point.date)) && !isUnsettled(life, person, point.sets?.key))) return "far";
   return tagsOn(life, person, point.date).some((tag) => list(point.for).includes(tag)) ? (point.own ? "mine" : "near") : "far";
 };
 // What is set down of somebody, with a line of it settled: their tags go with it.
@@ -242,7 +245,7 @@ export const termAt = (life, person, date) => {
   const line = (key) => { const { unset } = list(life.sheet).find((one) => one.key === key) ?? {}; const value = list(person.sheet).find((one) => one.key === key)?.value ?? ""; return value === unset ? "" : value; };
   return { town: clean(place.town, 60), lives: clean(String(place.lives ?? "").replace(/\{(\w+)\}/g, (_, key) => line(key)), 160) };
 };
-const HOUSEHOLD = /\b(?:mother|father|brother|sister|twin|grandmother|grandfather|uncle|aunt|cousin|wife|husband|guardian)\b/i;
+// (`isFamily`: runtime/lore.js.)
 // (`while`: a fact of the story without which they are not there any more.)
 const isFallenFact = (fact, storyNow) => Boolean(fact) && list(storyNow?.fallen).some((one) => one.fact === fact);
 export const isGone = (one, date, storyNow = null) => list(one?.gone).some((entry) => within(entry, date) && cameSo(entry.by, storyNow));
@@ -254,7 +257,7 @@ export const isFar = (life, person, one, date, storyNow = null) => {
   if (person?.company) return !one.animal && !list(person.company.with).some((name) => fold(name) === fold(one.name));
   if (!life?.stages?.place || !isGameDate(person?.entered) || one.animal) return false;
   const other = castOf(life, one.name);
-  return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow) : one.at === "school") : !HOUSEHOLD.test(one.is);
+  return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow) : one.at === "school") : !isFamily(one);
 };
 // Whether somebody they know is a pupil there on that day: one of the cast by their years, somebody else by what they are to them.
 const GROWN = 19;

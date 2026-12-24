@@ -6,6 +6,7 @@
 // teaches, so that a beginner who challenges a champion meets one. The AI picks
 // words; runtime/skills.js knows what they are worth.
 
+import { seemsOf } from "../../runtime/lore.js";
 import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
 import { hash, personNamed, splitWords } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -38,7 +39,7 @@ export const buildGiftsRequest = (person, { country = "", date = "", facts = "",
     }) },
     systemPrompt: ["You set up one person of a life-simulation game: what they are good at.", worldLine({ country, date, facts, rules }), "What the player wrote is true. Somebody who has worked in a trade for years is a professional at it; whoever has just begun is a beginner; a hobby of some years is trained. Only the famous are world class.", inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: [
-      `${person.name}${person.age ? `, ${person.age}` : ""}. ${person.work}`, person.about ? `In the player's words: ${text(person.about, 900)}` : "", person.lives ? `Home: ${person.lives}` : "",
+      `${person.name}${person.age ? `, ${person.age}` : ""}. ${person.work}`, person.about ? `In the player's words: ${text(person.about, 1200)}` : "", person.lore?.length ? `The story behind them: ${text(person.lore.map((one) => one.text).join(" "), 3000)}` : "", person.lives ? `Home: ${person.lives}` : "",
       person.diary.length > 1 ? `[Lately]\n${person.diary.filter((entry) => entry.kind === "plan").slice(-8).map((entry) => `- ${text(entry.plan || entry.title, 140)}: ${text(entry.title, 90)}`).join("\n")}` : "",
       person.skills.length ? `[Known already]\n${describeSkills(person.skills).join("\n")}` : "",
     ].filter(Boolean).join("\n"),
@@ -80,7 +81,7 @@ export const buildOthersRequest = (person, others, { country = "", date = "", la
     level: pick(LEVEL_WORDS.slice(1, -1), SCALE), strong: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have more of than most."), weak: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have less of than most."),
   }, `${one.name}, ${one.is}`)]))) },
   systemPrompt: ["You set up the people around somebody in a life-simulation game: how each is, and what each is good at. Real people: some are hard to bear, some are funny, some say little.", worldLine({ country, date, rules }), "Fit to who they are. Whoever has worked in a trade for years is a professional; a child or a pupil is a beginner or trained.", inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[${person.name}] ${person.work}. ${person.about ? `In the player's words: ${text(person.about, 500)} ` : ""}${person.skills.some((skill) => !skill.general) ? `Skills of their own, to be named the same if somebody shares them: ${person.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}.` : ""}\n\n${others.map((one, index) => `person${index + 1}. ${one.name}, ${one.is}. Wants: ${text(one.wants, 120) || "nothing in particular"}`).join("\n")}`,
+  userMessage: `[${person.name}] ${person.work}. ${seemsOf(person) ? `As people see them: ${text(seemsOf(person), 500)} ` : ""}${person.skills.some((skill) => !skill.general) ? `Skills of their own, to be named the same if somebody shares them: ${person.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}.` : ""}\n\n${others.map((one, index) => `person${index + 1}. ${one.name}, ${one.is}. Wants: ${text(one.wants, 120) || "nothing in particular"}`).join("\n")}`,
 });
 // { [name]: { skills, manner, voice, animal } }.
 export const readOthers = (answer, person, others) => Object.fromEntries(others.flatMap((one, index) => {

@@ -9,6 +9,7 @@
 //
 // The same people speak where a deed is talked of beyond those who saw it.
 
+import { seemsOf } from "../../runtime/lore.js";
 import { FAME_SAID, LANDS, fameOf, isAtLeast } from "../../runtime/fame.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, meansThem, splitWords, whatTheyAre } from "../../runtime/person.js";
@@ -69,7 +70,7 @@ const whoTheyAre = (person, slots) => {
   const rank = fameOf(person.followers);
   const known = person.diary.filter((entry) => entry.followers).slice(-3).map((entry) => text(entry.title, 90));
   return [
-    `[${person.name}]`, [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In their own words: ${text(person.about, 260)}` : ""].filter(Boolean).join(" "),
+    `[${person.name}]`, [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", seemsOf(person) ? `${person.lore || person.trueName ? "What people take them for" : "In their own words"}: ${text(seemsOf(person), 260)}` : ""].filter(Boolean).join(" "),
     rank === "unknown" ? "Hardly anybody knows them but the people around them." : `${person.name} ${FAME_SAID[rank]}.`,
     ...describeSkills(person.skills.filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 60 }),
     known.length ? `What everybody has heard of them lately: ${known.join("; ")}.` : "",

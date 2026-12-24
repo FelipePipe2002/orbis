@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/lore.js, AI/personLore.js, GameUI/lifeLore.jsx, PersonCreator.jsx.
+    id: "2026-12-the-story-behind-you",
+    kind: "minor",
+    date: "2026-12-24",
+    banners: [{
+      title: "The story behind you",
+      items: [
+        "Write the past of your person at length: family, home, lore, secrets. It is kept in your own words.",
+        "Say who knows a secret. They will speak of it with you when you are alone; nobody else will know that there is one.",
+        "Live under another name. Only your family and those who know your secret use the real one.",
+        "What you wrote comes into your plans, your days and your talks where it matters.",
+        "Under \"Myself\" you can read it, say who may know what, and write more of it at any time.",
+      ],
+    }],
+  },
+  {
     // AI/personMemory.js PAGE_READ, runtime/person.js wasThere, runtime/lifeWorld.js elsewhere.
     id: "2026-12-remembered-whole",
     kind: "minor",

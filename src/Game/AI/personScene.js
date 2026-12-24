@@ -7,6 +7,7 @@
 // another way than it was told, or not. What is changed by it is written back
 // to that page (runtime/person.js withSceneBeat).
 
+import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, NEW_PAY, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
@@ -18,7 +19,7 @@ const NOBODY = "nobody they know";
 const NEWCOMER = "somebody who comes in now";
 const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
 
-export const buildSceneRequest = (person, entry, said, { luck = "even", behind = "", story = null, absent = [], country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildSceneRequest = (person, entry, said, { luck = "even", behind = "", story = null, absent = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // (Free to, the 9B ended every second scene badly: only bad luck does.)
   const beats = (entry.lines ?? []).filter((line) => line.me).length;
@@ -55,7 +56,8 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
     }) },
     systemPrompt: [
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 400)}` : ""].filter(Boolean).join(" "),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 900)}` : "", nameTold(person)].filter(Boolean).join(" "),
+      lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       // (Given how it ends, the 9B ended it with the first word: a troll was beaten before it had come in.)
       behind ? `[For you alone: what is really so, and how it would go by itself. Nobody says or shows it who would not. Nothing of it that the page does not tell has happened yet${last ? "" : `: it comes one step at a time, never the end of it at once, and ${name} is in the middle of it`}]\n${text(behind, 1500)}` : "",
       // (With his friends told to be people, a boy who shouted that they had to go was held on his chair until the exam was over.)
@@ -90,7 +92,7 @@ export const readScene = (answer, person, said, entry = null) => {
   // (Nor what the page already has, word for word, nor the player's words given back.)
   const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
   const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));
-  const fresh = lines.filter((line) => !before.has(bare(line))).map((line) => (line.who === NEWCOMER ? { ...line, who: "A newcomer" } : line));
+  const fresh = lines.filter((line) => !before.has(bare(line))).map((line) => (line.who === NEWCOMER ? { ...line, who: "A newcomer" } : line)).map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says, [...(entry?.lines ?? []).filter((other) => other.me).map((other) => other.says), said].join(" ")) } : line));
   if (!fresh.length) return null;
   // (Where they are by now is told first, so that the next line begins there.)
   const then = text(answer?.then, 260);

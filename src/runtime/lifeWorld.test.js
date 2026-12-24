@@ -218,3 +218,12 @@ test("whom nobody can find is not at the school, not named, and out of reach but
   assert.equal(atSchool(away.cast.orr, "2000-11-05"), false);
   assert.deepEqual(castNamed(away, "I look for Orr", "2000-11-05"), []);
 });
+
+test("whoever comes in a later year is settled as the first ones are, by who they are", () => {
+  const late = placeInWorld(life, { role: "a student", stage: 2, sheet: { Hall: "Not chosen" } }, "2000-08-31");
+  assert.equal(late.entered, "1999-09-01");
+  const choice = { ...life.story[0], for: ["student"], stages: [1] };
+  assert.equal(nearness(choice, { name: "Pim", ...late }, life), "mine");
+  assert.equal(nearness(choice, { name: "Pim", ...late, sheet: [{ key: "Hall", value: "Ash" }] }, life), "far");
+  assert.deepEqual(settles(life, choice, { name: "Pim", ...late }), { key: "Hall", of: ["Oak", "Ash"], meant: "" });
+});
