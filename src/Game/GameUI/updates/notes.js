@@ -54,6 +54,21 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/appRoute.js, GameUI/appRouteSync.js, runtime/lifeProgress.js.
+    id: "2026-12-back-and-forward",
+    kind: "minor",
+    date: "2026-12-25",
+    banners: [{
+      title: "Reload, Back and Forward",
+      items: [
+        "Reload the page in the middle of a game and you are back in that game, with the same panels open.",
+        "Back and Forward go where you were: the menu, a scenario's editor, a game, and the panels in it.",
+        "Every game and scenario has an address of its own, which you can bookmark.",
+        "While the AI writes the person you live as, you see what it is at and how much is left.",
+      ],
+    }],
+  },
+  {
     // runtime/personImport.js, AI/personOpening.js, runtime/lifeGuide.js, GameUI/PersonCreator.jsx, LifeGuideEditor.jsx, scripts/presets/wizarding-world/told.mjs.
     id: "2026-12-begin-where-you-want",
     kind: "minor",

@@ -22,6 +22,7 @@ import {
 } from "./runtime/preload.js";
 import { ensureLibraryCatalog, useLibraryState } from "./runtime/library.js";
 import { hasEnteredGame, useGameEntered } from "./runtime/gameEntry.js";
+import { gameInAddress } from "./runtime/appRoute.js";
 import { VaultDoor } from "./Game/GameUI/VaultDoor.jsx";
 import { holdMusicBehindDoor } from "./runtime/ambientMusic.js";
 import { vaultDoorAlways } from "./runtime/mapSettings.js";
@@ -90,6 +91,8 @@ function GameApp() {
   // menu, and its music is never held.
   const [door, setDoor] = useState(() => {
     if (isWebsiteBuild(import.meta.env)) return "open";
+    // Nor is there one before a game the page was opened on (a reload in the middle of it): the door is the menu's.
+    if (gameInAddress()) return "open";
     holdMusicBehindDoor(true);
     return "deciding";
   });

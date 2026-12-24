@@ -43,6 +43,8 @@ export const announceGameOpening = (gameId) => {
 // The game the library last began to open ("" before any): the music asks
 // whether it is the one already drawn (runtime/ambientMusic.js reopensDrawnGame).
 export const openingGameId = () => String(store().opening?.gameId ?? "");
+// Which opening that was, told from any other of the same game (GameUI/main.jsx, for the address).
+export const openingMark = () => (store().opening ? `${store().opening.gameId}@${store().opening.at}` : "");
 
 // The same game drawn again from scratch — the 3D globe switched on or off,
 // which replaces the MapLibre instance. The opening screen covers it until the

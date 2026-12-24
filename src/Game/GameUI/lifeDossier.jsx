@@ -16,6 +16,7 @@ import { StandingCard } from "./homeFront.jsx";
 import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
 import { KeptRules } from "./keptRules.jsx";
 import { LifeLore } from "./lifeLore.jsx";
+import { LifeProgress } from "./lifeProgress.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
 import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
@@ -217,6 +218,12 @@ export const PersonDossier = ({ active }) => {
         <div data-no-translate style={{ color: "#fbbf24", fontSize: "0.76rem", fontWeight: 650, marginTop: "0.1rem" }}>{person.work}</div>
         </div>
         </div>
+        {!person.ready && (
+            <div className="oh-country-content" data-life-unwritten="">
+            <Section title="The AI is writing your life"><div style={{ padding: "0.6rem 0.48rem 0" }}><LifeProgress /></div></Section>
+            {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0", whiteSpace: "pre-line" }}>{person.about}</p></Section>}
+            </div>
+        )}
         {person.ready && (
             <>
             <div className="oh-country-dossier-tabs" role="navigation" aria-label="Myself" style={{ display: "flex", gap: 0, marginTop: 0 }}>

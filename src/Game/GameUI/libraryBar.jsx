@@ -45,6 +45,8 @@ import {
   writeGameSnapshotsText,
 } from "../../runtime/library.js";
 import { enterGame, hasEnteredGame, leaveGame, useGameEntered } from "../../runtime/gameEntry.js";
+import { gameInAddress } from "../../runtime/appRoute.js";
+import { menuPlace, setMenuPlace } from "../../runtime/menuPlace.js";
 import { loadCountryNames, normalizeOwnBasemaps, readJson, writeJson, JSON_URLS } from "../../runtime/assets.js";
 import { ownBasemapsFromGame } from "../../Editor/ownBasemaps.js";
 import { LABEL_FONT_SUGGESTIONS } from "../../runtime/mapSettings.js";
@@ -149,6 +151,12 @@ const gameShelfMemory = { search: "", sort: "recent", view: "active" };
 
 // Set by the mounted LibraryTopBar; lets outside callers open the main menu
 // on a specific tab.
+// The same for an address (GameUI/appRouteSync.js): a place in the menu, and a game. The first answers false where the player stays,
+// over work they have not saved.
+let _goToMenuPlace = null;
+let _openGame = null;
+export const goToMenuPlace = (route) => _goToMenuPlace?.(route);
+export const openGameFromAddress = (gameId) => _openGame?.(gameId);
 let _openLibraryTab = null;
 export const openLibraryTab = (tab) => {
   _openLibraryTab?.(tab);
@@ -161,6 +169,9 @@ export const openLibraryTab = (tab) => {
 // with no game loaded behind it: one is loaded when the player opens it
 // (runtime/gameEntry.js), which is also the only way the menu closes.
 let menuOpenDefault = true;
+// But for a page opened on a game's own address (a reload in the middle of it, runtime/appRoute.js): it is opened straight away
+// (openGameFromAddress), under the cover every game opens under.
+if (gameInAddress()) menuOpenDefault = false;
 // For background work that should not run for a game the player hasn't
 // actually entered (e.g. pre-game history generation while browsing the menu).
 export const isMainMenuOpen = () => menuOpenDefault;
@@ -2688,7 +2699,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     scenarios,
     selectedScenarioId,
   } = useLibraryState();
-  const [activeTab, setActiveTab] = useState("games");
+  const [activeTab, setActiveTab] = useState(() => menuPlace().tab);
   // The history of the game's updates, opened from the menu's mark (updates/UpdateHistory.jsx).
   const [historyOpen, setHistoryOpen] = useState(false);
   const [gameSearch, setGameSearch] = useState(() => gameShelfMemory.search);
@@ -2793,6 +2804,12 @@ const LibraryTopBar = ({ onOpenSettings }) => {
       ensureLibraryCatalog().catch(() => {});
     }
   }, [loaded]);
+
+  // A library that cannot be read has no game to open: the menu, which says so, instead of a cover over nothing.
+  useEffect(() => {
+    if (error && !loaded && !menuOpen && !hasEnteredGame()) setMenuOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error, loaded, menuOpen]);
 
   // Read each time the menu opens: a delete, a restore and the startup purge
   // all change it.
@@ -4232,6 +4249,43 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     setPickerOwnerOverrides(null);
     setPickerColors(null);
     setPickerBackground(null);
+  };
+
+  // Where the player is in the menu, for the address, and what puts them there when they come back to one.
+  const editorId = editorKind === "scenario" ? editorDetails?.scenario?.id : editorDetails?.game?.id;
+  const menuWork = editorKind && editorId ? { tab: editorKind === "scenario" ? "scenarios" : "games", work: "edit", id: editorId, section: editorSection === "overview" ? "" : editorSection }
+    : countryPicker && !playGameId ? { tab: "scenarios", work: "new", id: countryPicker.id } : { tab: activeTab };
+  const menuWorkKey = JSON.stringify(menuWork);
+  useEffect(() => { if (mountedRef.current) setMenuPlace(JSON.parse(menuWorkKey)); }, [menuWorkKey]);
+  _goToMenuPlace = async (route) => {
+    // (The Workshop asks and saves for itself when it is closed.)
+    if (isMapEditorOpen) return false;
+    const here = menuPlace();
+    const sameWork = here.work === route.work && here.id === route.id;
+    if (here.work === "edit" && !sameWork && closeEditor() === false) return false;
+    if (here.work === "new" && !sameWork) closeCountryPicker();
+    // (By a step back, not over the game: a phone's next Back goes on back, and not into the game again.)
+    if (!menuOpenDefault) setMenuOpen(true);
+    setActiveTab(route.tab);
+    if (route.work === "edit") {
+      const known = (route.tab === "scenarios" ? scenarios : games).some((entry) => entry.id === route.id);
+      if (known && !sameWork) await (route.tab === "scenarios" ? openScenarioEditor : openGameEditor)(route.id);
+      if (known) setEditorSection(route.section || "overview");
+    }
+    if (route.work === "new" && !sameWork) { const scenario = scenarios.find((entry) => entry.id === route.id); if (scenario) handleScenarioPlay(scenario); }
+    return true;
+  };
+  // (null: there is no such game any more.)
+  _openGame = (gameId) => {
+    if (isMapEditorOpen || (menuPlace().work === "edit" && closeEditor() === false)) return false;
+    if (countryPicker) closeCountryPicker();
+    // The one behind the menu is only gone back to.
+    if (gameId === activeGameId && hasEnteredGame()) { enterActiveGame(); return true; }
+    const game = games.find((entry) => entry.id === gameId && !entry.archived);
+    if (!game || game.scenarioMissing) setMenuOpen(true);
+    if (!game) return null;
+    void handleGameActivate(gameId);
+    return true;
   };
 
   // On a phone, Back closes what is on top (runtime/backToClose.js; with a

@@ -47,13 +47,17 @@ export const createBackStack = (win) => {
             // A sandboxed frame without history: Back simply does nothing here.
         }
     };
-    const onPop = () => {
+    const onPop = (event) => {
+        // (Marked, so that the address does not follow a step that was a panel's: GameUI/appRouteSync.js.)
+        const taken = () => { if (event) event.ohBackTaken = true; };
         if (ignore > 0) {
             ignore -= 1;
+            taken();
             return;
         }
         const top = open.pop();
         if (!top) return;
+        taken();
         top.done = true;
         // A close may be refused: the Workshop asks before it drops unsaved work,
         // and "stay" answers false (at once, or once the question is answered).
@@ -93,6 +97,8 @@ export const createBackStack = (win) => {
 };
 
 let shared = null;
+// How many panels have a step of their own now.
+export const openBackSteps = () => shared?.size ?? 0;
 
 // While `open` is true (and on a touch screen), Back calls `onClose`. An
 // `onClose` that returns false (or a promise of false) keeps the panel open.

@@ -3,7 +3,10 @@ import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo
 import { GenerationRatingToast } from "./generationRatingToast.jsx";
 import { SettingsButton, SettingsMenu } from "./settings";
 import { Presence } from "./presence.jsx";
-import { LibraryTopBar, TOP_BAR_OFFSET, openLibraryTab, useMainMenuOpen } from "./libraryBar";
+import { LibraryTopBar, TOP_BAR_OFFSET, goToMenuPlace, isMainMenuOpen, openGameFromAddress, openLibraryTab, useMainMenuOpen } from "./libraryBar";
+import { panelsWaitingFor, useAppRoute } from "./appRouteSync.js";
+import { FOOT_PANELS } from "../../runtime/appRoute.js";
+import { openingGameId, openingMark } from "../../runtime/mapReadiness.js";
 import { ApiSetupPrompt } from "./apiSetupPrompt.jsx";
 import { GameLoadingScreen, LOADING_CEILING_MS, useGameLoading } from "./gameLoadingScreen.jsx";
 import { setOpenGameCountry, useLibraryState } from "../../runtime/library.js";
@@ -685,7 +688,9 @@ const Main = ({
   const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
   // Their days open with the game; who has not said yet who they are says it under Actions (life.jsx).
   const born = useRuntimeState("world", (world) => world?.person?.ready === true) === true;
-  useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel(born ? "history" : "actions"); /* (Not again when they are born: they go on from there.) */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  // (Not over what is open already, or was when the page was left; and it is the game that opens them, which is no step to go back over.)
+  const openedByGame = useRef(false);
+  useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel((now) => { if (now || panelsWaitingFor(activeGame?.id)?.length) return now; openedByGame.current = true; return born ? "history" : "actions"; }); /* (Not again when they are born: they go on from there.) */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asPerson, mainMenuOpen]);
   useEffect(() => {
     const showMe = () => { setIsAdvisorOpen(false); setIsCountryOpen(true); };
@@ -770,6 +775,42 @@ const Main = ({
     setIsSettingsOpen(false);
   });
 
+  // Every screen has an address, so that a reload stays where it was and Back and Forward go where they say (appRouteSync.js).
+  // The library's game is the one on the screen where this UI was made for it (with the menu shut), and otherwise where nothing else
+  // has begun to open since: while another is fetched the old one is still there, and its map says that it is drawn.
+  const madeForGame = useRef(!isMainMenuOpen());
+  const openedAs = useRef("");
+  useEffect(() => { if (mainMenuOpen) madeForGame.current = false; }, [mainMenuOpen]);
+  const gameOnScreen = gameEntered && !mainMenuOpen && (madeForGame.current || openingMark() === openedAs.current || (!gameLoading.active && openingGameId() === String(activeGame?.id ?? "")));
+  useEffect(() => { if (gameOnScreen) openedAs.current = openingMark(); }, [gameOnScreen]);
+  const showPanels = (names) => {
+    const foot = Object.keys(FOOT_PANELS).find((name) => names.includes(name));
+    setActiveBottomPanel(foot ? FOOT_PANELS[foot] : null);
+    setIsAdvisorOpen(names.includes("advisor"));
+    setIsCountryOpen(names.includes("country"));
+    setIsForcesOpen(names.includes("forces"));
+    setShouldLoadWarRoom((loadedOnce) => loadedOnce || names.includes("war-room"));
+    setIsWarRoomOpen(names.includes("war-room"));
+    if (names.includes("settings") !== isSettingsOpen) { setSettingsScope("game"); setSettingsInitialSection(null); setIsSettingsOpen(names.includes("settings")); }
+  };
+  // The panels a game was left with, where opening it has made this UI anew.
+  useEffect(() => {
+    const names = gameEntered && !isMainMenuOpen() ? panelsWaitingFor(activeGame?.id) : null;
+    if (names?.length) showPanels(names);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameEntered, activeGame?.id]);
+
+  useAppRoute({
+    ready: loaded,
+    menuOpen: mainMenuOpen,
+    gameId: gameEntered ? activeGame?.id ?? "" : "",
+    settled: gameOnScreen,
+    panels: [Object.keys(FOOT_PANELS).find((name) => FOOT_PANELS[name] === activeBottomPanel), isAdvisorOpen && "advisor", isCountryOpen && "country", isWarRoomOpen && "war-room", isForcesOpen && "forces", isSettingsOpen && "settings"].filter(Boolean),
+    quietly: openedByGame,
+    onMenu: (route) => { setIsSettingsOpen(false); return goToMenuPlace(route); },
+    onGame: openGameFromAddress,
+    onPanels: showPanels,
+  });
   // On a phone a map card and a bottom panel take turns (runtime/mobileUi.js):
   // both sit at the bottom of the screen, and a card opened by a tap on the
   // strip of map above an open panel came up underneath it, unseen. A panel

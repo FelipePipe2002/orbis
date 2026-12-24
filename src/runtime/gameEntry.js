@@ -33,8 +33,10 @@
 // It is unset only when the open game is archived or deleted (leaveGame): the
 // next game is not opened in its place, and waits for a Play like the first.
 // Leaving a game for the menu keeps that game loaded behind the menu.
-// It lives in this module and nowhere else (no storage), so every page load
-// starts on the menu again.
+// It lives in this module and nowhere else (no storage), so a page that is
+// opened starts on the menu again. One opened on a game's own address, a reload
+// in the middle of it above all, opens that game at once (appRoute.js; the
+// menu's openGameFromAddress, by the same way as Play).
 import { useSyncExternalStore } from "react";
 
 let entered = false;

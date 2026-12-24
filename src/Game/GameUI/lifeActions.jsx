@@ -14,6 +14,7 @@ import { bringPersonToLife } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, actionsPanelStyle, ensureActionsStyles } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
+import { LifeProgress } from "./lifeProgress.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
 
 const PASS = Object.freeze([{ days: 1, label: "One day" }, { days: 3, label: "Three days" }, { days: 7, label: "A week" }, { days: 30, label: "A month" }]);
@@ -44,7 +45,11 @@ const Beginning = ({ person }) => {
     const write = useCallback(async (words) => {
         setWorking(true);
         setError("");
-        try { await bringPersonToLife({ about: words }); } catch (failure) {
+        try {
+            const written = await bringPersonToLife({ about: words });
+            // (The life begins with it: there it is.)
+            if (written?.diary?.at(-1)?.kind === "opening") openLife("history");
+        } catch (failure) {
             setError(failure?.message || "The AI could not tell who this is. Try again.");
         } finally { setWorking(false); }
     }, []);
@@ -68,7 +73,7 @@ const Beginning = ({ person }) => {
             </>
         )}
         {!working && person.diary.at(-1)?.kind === "opening" && <p>Your first scene is written: it waits for you in Events, under "My days".</p>}
-        {working && <div role="status" className="oh-life-working">Writing who you are…</div>}
+        {working && <LifeProgress />}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </section>
     );

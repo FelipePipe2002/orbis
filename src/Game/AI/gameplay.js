@@ -537,6 +537,7 @@ import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtL
 import { LORE_AT_ONCE, PERSON_LORE_TASK, isSaidHidden, TOLD_AT_ONCE, buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
 import { isFamily, isShortLore, knowTrueName, knowsOf, knowsTrueName, loreKnownTo, passagesOf, saysTrueName, withKnowingShown, withSecretsPassed, withSecretsTold } from "../../runtime/lore.js";
 import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping, readSort } from "./keptRequest.js";
+import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
 import { PERSON_OPENING_TASK, buildOpeningRequest, readOpening } from "./personOpening.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
@@ -19912,12 +19913,13 @@ const secretsHeard = (heardNow, context) => {
 };
 
 // The story behind them, as it was typed: in passages, word for word, and of each who may know it (personLore.js).
-const loreOf = async (person, passages, context, { signal } = {}) => {
+const loreOf = async (person, passages, context, { onPart = null, signal } = {}) => {
   const nameOf = (said) => castOf(context.life, said)?.name ?? person.people.find((one) => one.name.toLowerCase().split(" ").includes(said.toLowerCase()))?.name ?? said;
   const found = [];
   let before = (person.lore ?? []).map((one) => one.text).join("\n");
   for (let index = 0; index < passages.length; index += LORE_AT_ONCE) {
     const some = passages.slice(index, index + LORE_AT_ONCE);
+    onPart?.(index, passages.length);
     const ask = async (asked, hidden = false) => readLore(await askLocalModel(PERSON_LORE_TASK, { ...buildLoreRequest(person, asked, { ...context, before, hidden }), signal }), asked, { nameOf, own: [person.name, person.trueName] });
     const judged = await ask(some);
     const slipped = judged.filter((one) => one.known === "all" && isSaidHidden(person, one));
@@ -19998,13 +20000,15 @@ const withOpening = async ({ back: _, ...person }, { bundle, context, date }, { 
 };
 // Fills in who the player is from what they typed: at the start, and again as
 // often as they like until their first day has passed.
-export const bringPersonToLife = async ({ about = null, signal } = {}) => {
+export const bringPersonToLife = async (args = {}) => { try { return await writeLife(args); } finally { endLifeProgress(); } };
+const writeLife = async ({ about = null, signal } = {}) => {
   const campaign = activeCampaignId();
   const bundle = await readGameStateBundle({ force: true });
   const known = normalizePerson(bundle.world?.person);
   if (!known) throw new Error("Nobody lives in this game.");
   if (known.castId || hasLived(known)) return known;
   const person = { ...known, about: about === null ? known.about : normalizeString(about) };
+  beginLifeProgress(["who", "skills", ...(person.loreText || person.trueName ? ["story", "seems"] : []), ...(person.opening ? ["opening"] : [])]);
   const date = normalizeString(bundle.game?.gameDate);
   const country = normalizeString(bundle.game?.country);
   const at = await placeOf(bundle.world, country, person.town);
@@ -20029,10 +20033,13 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
     ...person, ...who, ...(placed ? { tags: placed.tags, entered: placed.entered, meant: placed.meant, sheet: placed.sheet, gauges: placed.gauges, term: termAt(life, placed, date) } : {}), ...(await (async () => { const term = placed ? termAt(life, placed, date) : null; if (term) who.town ||= person.town; const home = term ? await placeOf(bundle.world, country, term.town) : person.town || !who.town ? at : await placeOf(bundle.world, country, who.town); return { latitude: home?.lat ?? null, place: home ? { ...home, name: term?.town || who.town || home.name } : null }; })()), ready: true, money, followers: followersFrom(who.known, hash(`${person.name}:${date}:followers`)), worldSince: known.worldSince || date, newsSince: known.newsSince || date,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: who.work, text: [who.lives, who.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }],
   });
+  moveLifeProgress("skills");
   const gifted = await withGifts(somebody, { ...context, date, ...(life ? { subjects: life.subjects ?? [], cap: capAt(life, stageAt(life, somebody.entered, date) || (placed.paid ? 99 : 0)) } : {}) }, { signal });
   let next = life ? normalizePerson({ ...gifted, skills: asTaught(life, gifted.skills, gifted.tags) }) : gifted;
   if (person.loreText || person.trueName) {
-    const lore = await loreOf(next, passagesOf(person.loreText), { ...context, date }, { signal });
+    moveLifeProgress("story");
+    const lore = await loreOf(next, passagesOf(person.loreText), { ...context, date }, { signal, onPart: (done, of) => moveLifeProgress("story", done, of) });
+    moveLifeProgress("seems");
     next = normalizePerson(await withSeems({ ...next, lore }, context, { signal }));
   }
   // (Whoever comes to the school for the first time has met nobody there, whatever they have heard of them; but for those who know their secret.)
@@ -20040,6 +20047,7 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
     const isThere = (one) => { const other = castOf(life, one.name); return other ? atSchool(other, addGameDays(date, 45) || date) : one.at === "school"; };
     next = { ...next, people: next.people.filter((one) => isFamily(one) || !isThere(one) || loreKnownTo(next, one).some((passage) => passage.known === "some")) };
   }
+  moveLifeProgress("opening");
   next = await withOpening(next, { bundle, context, date }, { signal });
   if (activeCampaignId() !== campaign) throw new Error("Another game was opened.");
   await mutateWorldState((latest) => ({ ...latest, person: next }));
