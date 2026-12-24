@@ -56,7 +56,7 @@ const loaded = (() => {
     stdin: {
       contents: [
         'export * from "./src/Game/GameUI/apiSetupPrompt.jsx";',
-        'export { callAI, listServerChatModels } from "./src/Game/AI/main.jsx";',
+        'export { callAI, embedWithServer, listServerChatModels } from "./src/Game/AI/main.jsx";',
         'export { LOCAL_AI_STUDIO_TEMPLATE, isLocalAiStudio, chooseConnectionProvider, updateEntry, COMMANDCODE_TEMPLATE, COMMANDCODE_BASE_URL, COMMANDCODE_MODEL, COMMANDCODE_KEYS_URL, COMMANDCODE_PRICING_URL, CONNECTION_TEMPLATES, GEMINI_DEFAULT_CHAIN, getResolvedFallbackList, getConnections } from "./src/Game/AI/providerConfig.js";',
       ].join("\n"),
       resolveDir: ROOT,
@@ -396,4 +396,32 @@ test("a connection turned from Local AI Studio into another provider leaves its 
   loaded.chooseConnectionProvider(connectionId, "local-ai-studio");
   const back = loaded.getConnections().find((candidate) => candidate.id === connectionId);
   assert.deepEqual([back.name, back.endpoint, loaded.isLocalAiStudio(back)], ["Local AI Studio", "http://127.0.0.1:8808/v1", true]);
+});
+
+test("its embedding model is asked for vectors, and a server without one is not", async () => {
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  let models = [{ id: "qwen3.5:9b", type: "chat" }, { id: "qwen3-embedding:0.6b", type: "embedding" }];
+  globalThis.fetch = async (url, init = {}) => {
+    sent.push({ url: String(url), method: init.method, key: init.headers?.Authorization, body: init.body ? JSON.parse(init.body) : null });
+    return Response.json(String(url).endsWith("/models") ? { data: models } : { data: [{ index: 1, embedding: [0, 1] }, { index: 0, embedding: [1, 0] }] });
+  };
+  const choose = (list) => { const found = list.find((entry) => entry.type === "embedding"); return found ? { id: found.id, same: 0.9 } : null; };
+  try {
+    studio({ apiKey: "fake-studio-key" });
+    const { model, vectors } = await loaded.embedWithServer(["one", "two"], { choose });
+    assert.deepEqual([model.id, ...vectors.map((vector) => [...vector])], ["qwen3-embedding:0.6b", [1, 0], [0, 1]], "in the order they were sent");
+    const { url, method, key, body } = sent.at(-1);
+    assert.deepEqual([url, method, key, body.model, body.input], ["http://127.0.0.1:8808/v1/embeddings", "POST", "Bearer fake-studio-key", "qwen3-embedding:0.6b", ["one", "two"]]);
+    models = models.slice(0, 1);
+    studio({ apiKey: "fake-studio-key", endpoint: "http://127.0.0.1:9999/v1" });
+    assert.equal(await loaded.embedWithServer(["one"], { choose }), null);
+    // A provider in the cloud is never sent the events for this.
+    store.clear(); store.set("ai_gemini_default_chain_v3", "1");
+    saveSetupChoice("custom", { provider: "openai", apiKey: "sk-fake-key-for-the-test-000" });
+    const before = sent.length;
+    assert.deepEqual([await loaded.embedWithServer(["one"], { choose }), sent.length], [null, before]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -1,6 +1,6 @@
 /*! Open Historia — portions (briefing dossiers + timeout/fallback hardening) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { nextTask } from "../../runtime/nextTask.js";
-import { callAI, geminiDeclaresTaskFunction, providerSupportsBatch, restoreAIBatch, retrieveAIBatch, sendDiplomaticMessageOnceOff, submitAIBatch } from "./main.jsx";
+import { callAI, embedWithServer, geminiDeclaresTaskFunction, providerSupportsBatch, restoreAIBatch, retrieveAIBatch, sendDiplomaticMessageOnceOff, submitAIBatch } from "./main.jsx";
 import { forgetBatch, readStoredBatches, rememberBatch } from "./batchRegistry.js";
 import { jumpDayStep, jumpTargetDate } from "../../runtime/jumpDates.js";
 import { clampTimelineDates, validatePregameEvents, validateTimelineDates } from "./timelineDates.js";
@@ -500,6 +500,7 @@ import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
+import { createTales, earlierOf, embeddingModelFrom } from "./retoldEvents.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
@@ -2945,6 +2946,13 @@ const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal 
   return response?.toolInput ?? extractJsonPayload(typeof response === "string" ? response : normalizeString(response?.rawText));
 };
 
+// Whether two events tell one story, by what they mean (retoldEvents.js).
+const tales = createTales({
+  ask: (texts, { signal } = {}) => embedWithServer(texts, { choose: embeddingModelFrom, signal }),
+  carried: async (texts) => (await import("../../runtime/embeddingModel.js")).embedTexts(texts),
+  log: (message, error) => logDebugEvent("turn", message, error, { verbose: true }),
+});
+
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
 const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
@@ -2957,7 +2965,7 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   const { events: claimed, taken } = withoutFalseAnswers(dropTrailingPosts(payload?.events), plan?.orders, { leaveOut: names });
   if (taken.length) logDebugEvent("turn", `${taken.length} event(s) named an order they do not tell of; the order is asked about on its own.`, taken);
   // (None are kept to fill the period: others are written in their place below.)
-  const { events: told, retold } = withoutRetold(claimed, before, { least: 0 });
+  const { events: told, retold } = withoutRetold(claimed, before, { least: 0, sameTale: await tales.compare([...earlierOf(before), ...claimed], { signal }) });
   const period = { from: normalizeString(plan?.from) || normalizeString(game?.gameDate), to: normalizeString(payload?.stopDate) };
   // An answer that ends where it began is of the whole period all the same.
   if (!(diffGameDays(period.from, period.to) >= 1) && normalizeString(plan?.to)) period.to = normalizeString(plan.to);
@@ -3119,10 +3127,12 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
         }), signal,
       });
       if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders, { days: period.days }));
-      written.push(...readLocalPlayerEvents(answer, {
+      const read = readLocalPlayerEvents(answer, {
         orders, player, units: ownUnits, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
         toldBefore: (title) => [...before, ...events, ...written].some((event) => sameStory(event?.title, title)),
-      }));
+      });
+      // (What answers an order stays, whatever it is like.)
+      written.push(...withoutRetold(read, [...before, ...events, ...written], { least: 0, sameTale: await tales.compare([...earlierOf(before), ...events, ...written, ...read], { signal }) }).events);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "What the player's orders brought could not be asked on its own; an order without an outcome stays queued.", error, { problem: true });
@@ -3213,10 +3223,11 @@ const withFreshEvents = async (events, { period: { from, to, days }, before, ret
     const answer = await askLocalModel(LOCAL_FRESH_EVENTS_TASK, {
       ...buildLocalFreshEventsRequest(wanted, { countries, days, from, to, language: game?.language, rules: world?.simulationRules }), signal,
     });
-    const fresh = readLocalFreshEvents(answer, {
+    const read = readLocalFreshEvents(answer, {
       dateOf: (day) => addGameDays(from, Math.max(1, Math.min(days, day))),
       toldBefore: (title) => [...before, ...events].some((event) => sameStory(event?.title, title)),
     });
+    const { events: fresh } = withoutRetold(read, [...before, ...events], { least: 0, sameTale: await tales.compare([...earlierOf(before), ...events, ...read], { signal }) });
     logDebugEvent("turn", `${fresh.length} event(s) from countries out of the news were written, ${retold} of the skip's own having been told before.`, fresh.map((event) => event.title));
     // Last, so that the numbers by which the skip's lines name its own events
     // stand; the timeline is put in date order when the answer is checked.
@@ -3297,6 +3308,8 @@ const localHomeEvents = async ({ home, plan, state, period, before, world, game,
 const startLocalEvents = async ({ plan, bundle, world, period, state, signal, settled = () => {} }) => {
   try {
     const before = normalizeArray(bundle.events);
+    // (Read while the model writes: what it tells again is found at once when it is done.)
+    void tales.compare(earlierOf(before), { signal });
     const { game } = bundle;
     const common = { period, before, world, game, signal };
     const countries = await countriesBySize(world);

@@ -1113,6 +1113,32 @@ export async function listServerChatModels({ endpoint = "", apiKey = "", signal 
     return chatModelsFrom((await response.json())?.data);
 }
 
+// Vectors of some texts from an embedding model the player's own server offers (Local AI Studio, whose list says
+// what each model is for): { model, vectors }, or null where it offers none that `choose` knows. The server
+// that answers the game, and only one on the player's computer or network.
+const EMBEDDERS_TTL_MS = 5 * 60 * 1000;
+const embeddersCache = new Map(); // endpoint -> { at, model }
+export async function embedWithServer(texts, { choose, signal } = {}) {
+    const top = getResolvedFallbackList()[0];
+    if (top?.provider !== "openai-compatible" || !endpointIsLocal(top.endpoint)) return null;
+    const endpoint = normalizeEndpoint(top.endpoint);
+    const headers = { "Content-Type": "application/json", ...(String(top.apiKey ?? "").trim() ? { Authorization: `Bearer ${top.apiKey}` } : {}) };
+    let known = embeddersCache.get(endpoint);
+    if (!known || Date.now() - known.at > EMBEDDERS_TTL_MS) {
+        const response = await providerFetch(`${endpoint}/models`, { method: "GET", headers, signal });
+        known = { at: Date.now(), model: response.ok ? choose((await response.json())?.data) : null };
+        embeddersCache.set(endpoint, known);
+    }
+    if (!known.model) return null;
+    const response = await providerFetch(`${endpoint}/embeddings`, { method: "POST", headers, payload: { model: known.model.id, input: texts, keep_alive: "10m" }, signal });
+    if (!response.ok) {
+        embeddersCache.delete(endpoint);
+        throw new Error(extractErrorMessage(await readErrorPayload(response), `The server answered ${response.status}.`));
+    }
+    const rows = [...((await response.json())?.data ?? [])].sort((one, other) => one.index - other.index);
+    return { model: known.model, vectors: rows.map((row) => Float32Array.from(row.embedding)) };
+}
+
 async function matchServedModel(provider, configuredModel, { endpoint = "", headers = {}, providerLabel = provider, signal } = {}) {
     if (!providerSupportsModelDiscovery(provider) || !looksLikeModelFilePath(configuredModel)) return configuredModel;
     const normalizedEndpoint = normalizeEndpoint(endpoint);

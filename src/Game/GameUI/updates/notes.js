@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/retoldEvents.js, AI/main.jsx (embedWithServer), AI/localConsequences.js (withoutRetold sameTale).
+    id: "2026-12-told-once",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "Told once",
+        items: [
+          "With a model on your own computer, the world no longer holds the same summit three times. A story told again in other words is recognised and left out; its next step still comes.",
+          "Local AI Studio 1.0.23 or later does it best: install qwen3-embedding:0.6b in Ollama, and the game finds it by itself. It runs on the processor, beside the model that writes.",
+          "Without it, the small model the game carries takes its place and catches the plainest repeats.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/personOthers.js (matters, news of them), runtime/person.js (whoMoves, withOwnLives), AI/personRequest.js (ordinary days).
     id: "2026-12-lives-of-their-own",
     kind: "minor",

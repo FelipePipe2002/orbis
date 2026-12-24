@@ -336,13 +336,13 @@ export const sameStory = (one, other) => {
 // the only answer to an order of the player's stays: they are owed its outcome
 // (only then, since the model puts order ids on events that have nothing to do
 // with them). A period
-// is never emptied: below `least`, the first copies stay.
-export const withoutRetold = (events, prior, { least = 3 } = {}) => {
-  const told = list(prior).map((event) => event?.title);
+// is never emptied: below `least`, the first copies stay. `sameTale(event, other)`:
+// whether they tell one story by what they mean (retoldEvents.js).
+export const withoutRetold = (events, prior, { least = 3, sameTale = () => false } = {}) => {
   const fresh = [];
   const copies = [];
   for (const event of list(events)) {
-    const copy = [...told, ...fresh.map((entry) => entry.title)].some((title) => sameStory(title, event?.title));
+    const copy = [...list(prior), ...fresh].some((other) => sameStory(other?.title, event?.title) || sameTale(event, other));
     (copy ? copies : fresh).push(event);
   }
   const answered = new Set(fresh.flatMap((event) => list(event?.impacts?.actionIds)));
