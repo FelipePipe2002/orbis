@@ -18,7 +18,7 @@ const NOBODY = "nobody they know";
 const NEWCOMER = "somebody who comes in now";
 const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
 
-export const buildSceneRequest = (person, entry, said, { luck = "even", country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildSceneRequest = (person, entry, said, { luck = "even", behind = "", country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // (Free to, the 9B ended every second scene badly: only bad luck does.)
   const beats = (entry.lines ?? []).filter((line) => line.me).length;
@@ -48,6 +48,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", country 
     systemPrompt: [
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 400)}` : ""].filter(Boolean).join(" "),
+      behind ? `[For you alone: what is really so. Nobody says or shows it who would not, and nothing in the scene goes against it]\n${text(behind, 900)}` : "",
       describeSkills(person.skills).join("\n"),
       known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. The page was how it would have gone without this: now it can go another way.`,

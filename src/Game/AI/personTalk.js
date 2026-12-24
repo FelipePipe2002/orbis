@@ -73,7 +73,7 @@ const ownLife = (person, one) => (!one.own?.length ? "" : [
 ].filter(Boolean).join("\n"));
 const TOLD_NOTHING = "nothing of it";
 
-export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [] } = {}) => {
+export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
@@ -107,6 +107,8 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
       worldLine({ country, date, facts, rules }),
+      note ? `[Who you are]\n${note}` : "",
+      keeps ? `[What you know and keep to yourself: you do not say it, hint at it, or say that there is something you do not say. Asked for it, you turn the talk as you would, or lie]\n${keeps}` : "",
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one, recalled),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)

@@ -44,6 +44,7 @@ import { normalizeWorldFigures } from "./worldFigures.js";
 import { normalizeLeaders } from "./leaders.js";
 import { normalizeFutureEvents } from "./futureEvents.js";
 import { normalizePerson } from "./person.js";
+import { livesInWorld, normalizeStoryNow } from "./lifeWorld.js";
 import { normalizeHome } from "./homePolitics.js";
 import { normalizeNewspaper } from "./newspaper.js";
 import { normalizeSpyOp, spyTasking } from "./spycraft.js";
@@ -4569,6 +4570,7 @@ export const normalizeWorldState = (world) => {
     leaders: normalizeLeaders(nextWorld.leaders),
     futureEvents: normalizeFutureEvents(nextWorld.futureEvents),
     person: normalizePerson(nextWorld.person),
+    ...(livesInWorld(nextWorld) ? { storyNow: normalizeStoryNow(nextWorld.storyNow) } : {}),
     newspaper: normalizeNewspaper(nextWorld.newspaper),
     lastInteractiveOfferRound: Number.isFinite(Number(nextWorld.lastInteractiveOfferRound))
       ? Math.max(0, Math.trunc(Number(nextWorld.lastInteractiveOfferRound)))

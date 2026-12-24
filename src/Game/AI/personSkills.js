@@ -21,14 +21,17 @@ const SCALE = "none: has never done it; beginner: knows the first steps; trained
 // ---- What they are good at ------------------------------------------------------------------------
 
 const SKILLS_ASKED = 3;
-export const buildGiftsRequest = (person, { country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+// `subjects`: what everybody learns there, and `cap`, how far somebody of their stage can have come (runtime/lifeWorld.js).
+const levelsTo = (cap) => LEVEL_WORDS.filter((word) => valueOf(word, false, 0) <= cap);
+export const buildGiftsRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", subjects = [], cap = 100 } = {}) => {
   const set = new Set(person.skills.map((skill) => fold(skill.name)));
   const own = person.skills.filter((skill) => !skill.general);
   // (Skills the player has named are the player's; only where there is none are some made up.)
   return {
     tool: { name: "submit_gifts", description: "What this person is good at.", schema: record({
       ...Object.fromEntries(Object.entries(GENERAL).filter(([name]) => !set.has(fold(name))).map(([name, what]) => [name.toLowerCase(), pick(GENERAL_WORDS, `${name}: ${what}. Two or three of all these stand out, for better or worse; the others are average.`)])),
-      ...(own.length ? {} : { skills: { type: "array", minItems: 1, maxItems: SKILLS_ASKED, description: "What they have learned: their trade first, then a sport, an art, a craft, a science or a language they are said to know. No habits, and nothing made up to fill the list.", items: record({
+      ...Object.fromEntries(subjects.filter((subject) => !set.has(fold(subject.name))).map((subject, index) => [`subject${index + 1}`, pick(levelsTo(cap), `${subject.name}: ${subject.what}. How far they have come in it. They are better at two or three and worse at others.`)])),
+      ...(own.length || subjects.length ? {} : { skills: { type: "array", minItems: 1, maxItems: SKILLS_ASKED, description: "What they have learned: their trade first, then a sport, an art, a craft, a science or a language they are said to know. No habits, and nothing made up to fill the list.", items: record({
         name: words(3, SKILL_NAME_MOST, "In one or two words: \"Welding\"."), level: pick(LEVEL_WORDS.slice(1), SCALE), talent: pick(Object.keys(TALENTS), "Ordinary, unless what is written shows otherwise."),
       }) } }),
       ...Object.fromEntries(own.map((skill, index) => [`talent${index + 1}`, pick(Object.keys(TALENTS), `How gifted they are at ${text(skill.name, 40)}. Ordinary, unless what is written shows otherwise.`)])),
@@ -42,11 +45,13 @@ export const buildGiftsRequest = (person, { country = "", date = "", facts = "",
   };
 };
 
-export const readGifts = (answer, person) => {
+export const readGifts = (answer, person, { subjects = [], cap = 100 } = {}) => {
   const roll = (name) => hash(`${person.name}:${name}`);
   const known = new Map(person.skills.map((skill) => [fold(skill.name), skill]));
   const own = person.skills.filter((skill) => !skill.general);
   const general = Object.keys(GENERAL).map((name) => known.get(fold(name)) ?? { name, value: valueOf(answer?.[name.toLowerCase()], true, roll(name)), talent: "ordinary" });
+  const taught = subjects.filter((subject) => !known.has(fold(subject.name))).map((subject, index) => ({ name: subject.name, value: Math.min(cap, valueOf(answer?.[`subject${index + 1}`], false, roll(subject.name))), talent: "ordinary" }));
+  if (subjects.length) return [...general, ...taught, ...own.map((skill, index) => ({ ...skill, talent: answer?.[`talent${index + 1}`] ?? skill.talent }))];
   if (own.length) return [...general, ...own.map((skill, index) => ({ ...skill, talent: answer?.[`talent${index + 1}`] ?? skill.talent }))];
   return [...general, ...list(answer?.skills).filter((one) => text(one?.name) && !known.has(fold(one.name)) && !Object.hasOwn(GENERAL, text(one.name))).map((one) => ({ name: text(one.name, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()), value: valueOf(one.level, false, roll(one.name)), talent: one.talent }))];
 };
