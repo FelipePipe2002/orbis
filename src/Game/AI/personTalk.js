@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -28,6 +28,8 @@ const SETTLED = Object.freeze({ nothing: "nothing is settled yet", day: "they wi
 // How warm somebody is, by what they feel: without it a wife haggled over a gift.
 const WARMTH = [[15, "You would rather not talk to them at all."], [35, "You are short with them, and give nothing away."], [55, "You are fair and a little careful, as with anybody."], [75, "You like them and are glad to help where it costs you little."], [101, "You love them: you listen first, you give without counting, and you are honest even when it hurts."]];
 
+// So many of the last pages with somebody are before them when they talk.
+export const PAGES_LATELY = 3;
 const list = (value) => (Array.isArray(value) ? value : []);
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
 
@@ -35,13 +37,13 @@ const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index
 // (`recalled`: the older pages lived with them that what is said now has to do with, personMemory.js.)
 const whatTheyKnow = (person, one, recalled = []) => [
   `[What ${one.name} knows of ${person.name}]`,
-  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
+  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
   ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
   ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${page}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
-  ...person.diary.filter((entry) => entry.who === one.name && (entry.text || entry.lines)).slice(-2).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 900 : 320)}`),
+  ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 1200 : 700)}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
 ].filter(Boolean).join("\n");
 

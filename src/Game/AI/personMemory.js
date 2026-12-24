@@ -16,7 +16,7 @@
 // - And the page that has to do with what is said or set out to do is looked for
 //   by what it means (pagesAbout, vectorReader.js).
 
-import { pageTold, splitWords } from "../../runtime/person.js";
+import { pageTold, splitWords, wasThere } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_CHAPTER_TASK = "personChapter";
@@ -115,8 +115,11 @@ export const readSift = (answer, ones) => ones.map((one, index) => {
 // ---- The page it has to do with ------------------------------------------------------------------------------
 
 export const PAGES_ASKED = "Given what somebody says or sets out to do, find the pages of a diary it has to do with";
+// (Whole: read to 320 letters, a page was not found by anything that stood further down in it, and came back without it. Of five
+// questions about the end of a page none found it among sixty; read whole, all five did, first of all, 2026-12-24.)
+const PAGE_READ = 900;
 // The pages that may come back, as they are read: [{ id, text, told }]. `who`: only those lived with them. `skip`: the ids told anyway.
-export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => ["plan", "people", "heard"].includes(entry.kind) && (!who || entry.who === who) && !skip.has(entry.id)).map((entry) => {
+export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => ["plan", "people", "heard", "story"].includes(entry.kind) && (!who || wasThere(entry, who)) && !skip.has(entry.id)).map((entry) => {
   const other = person.people.find((one) => one.name === entry.who);
-  return { id: entry.id, text: `${other ? `${other.name}, ${other.is}. ` : ""}${entry.plan ? `${text(saidOf(entry), 160)}. ` : ""}${entry.title}. ${pageTold(entry, 320)}`, told: `${pageLine(entry, 300)}${entry.turned ? ` ${entry.turned}` : ""}` };
+  return { id: entry.id, text: `${other ? `${other.name}, ${other.is}. ` : ""}${entry.plan ? `${text(saidOf(entry), 160)}. ` : ""}${entry.title}. ${pageTold(entry, PAGE_READ)}`, told: `${pageLine(entry, PAGE_READ)}${entry.turned && !entry.lines?.length ? ` ${entry.turned}` : ""}` };
 });

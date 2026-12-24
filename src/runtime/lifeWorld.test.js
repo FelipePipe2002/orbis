@@ -166,6 +166,7 @@ test("who dies in a point lives on where it came otherwise", () => {
   assert.deepEqual(castNamed(life, "Orr, the Shade and Mara", "2000-10-01").map((one) => one.name), ["Mara Voss", "Edmund Orr"]);
   assert.deepEqual(castNamed(life, "Mara", "1980-01-01"), [], "not born yet");
   assert.deepEqual(thereIn(life, life.story[1], mara()).map((one) => one.name), ["Edmund Orr"]);
+  assert.deepEqual(thereIn(life, { ...life.story[1], elsewhere: ["Edmund Orr"] }, mara()), [], "who is still to come is not given away");
 });
 
 test("those who were in it together know each other after it", () => {

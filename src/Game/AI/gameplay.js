@@ -535,8 +535,8 @@ import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js"
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
-import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, chapterDue, forLife, eraDue, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, pageTold, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
+import { agreedDue, agreedPlan, chapterDue, forLife, eraDue, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20172,7 +20172,7 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   const setOut = { ...person, plans: [...own.map((plan, index) => ({ ...plan, ...asks[index] })).map((plan) => ({ ...plan, luck: luck(plan) })), ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
   // What lies long back and has to do with it is there for the referee, too.
   const recalled = [];
-  for (const plan of setOut.plans.slice(0, 4)) for (const page of await recallPages(person, plan.origin ?? plan.text, { skip: new Set(person.diary.slice(-8).map((entry) => entry.id)), most: 1, signal })) if (!recalled.includes(page)) recalled.push(page);
+  for (const plan of setOut.plans.slice(0, 4)) for (const page of await recallPages(person, plan.origin ?? plan.text, { skip: new Set(person.diary.slice(-8).map((entry) => entry.id)), most: 2, signal })) if (!recalled.includes(page)) recalled.push(page);
   // (Of the scenario's cast, whoever a plan names can be gone to: that is how one comes to know them.)
   const named = life ? castNamed(life, own.map((plan) => plan.text).join(" . "), from, storyNow).filter((one) => one.name !== person.name && !person.people.some((other) => other.name === one.name)).slice(0, 4) : [];
   const judged = setOut.plans.length
@@ -20354,8 +20354,8 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const campaign = activeCampaignId();
   const { person, context } = await talkOf(who);
   // (The last two pages with them are told anyway: personTalk.js whatTheyKnow.)
-  const lived = person.diary.filter((entry) => entry.who === who && (entry.text || entry.lines)).slice(-2).map((entry) => entry.id);
-  const recalled = await recallPages(person, words, { who, skip: new Set(lived), signal });
+  const lived = person.diary.filter((entry) => wasThere(entry, who) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry) => entry.id);
+  const recalled = await recallPages(person, words, { who, skip: new Set(lived), most: 3, signal });
   const reply = readTalk(await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, { ...context, recalled }), signal }), person, who, words, context);
   if (!reply) throw new Error("They did not answer. Try again.");
   // (What one of the scenario's own people wants in life is not changed by a talk.)

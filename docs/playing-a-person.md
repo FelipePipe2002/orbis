@@ -196,3 +196,11 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **Where people are.** In term a pupil lives at the school (`termAt`); whoever is not there writes letters (`isFar`) and says nothing on a page. Whom nobody can find (`gone`) neither comes nor writes, and cannot be talked to. Before that, an uncle came shouting into a kitchen four hundred miles away.
 - **The everyday** (`scenes`): a lesson, a corridor, an evening, one or two in a stretch of days, by the dice, none twice in a row.
 - **The preset** in `scripts/presets/wizarding-world/` is made of these: `life.mjs` (the world), `cast.mjs`, `story-*.mjs` with `needs.mjs`, `scenes.mjs`. `node scripts/presets/wizarding-world/build.mjs [data folder]` writes it as a scenario of its own. It is a fan's work on somebody else's world: for one's own library, not for the game's.
+
+## How much a model is told
+
+Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.6-35B-A3B, RTX 3060).
+
+- **The window was never the limit.** A request of a person's turn is 2,000 to 5,000 tokens. Given a diary of 120 pages whole (14,000 tokens), both models answered ten questions of ten about it; given only the pages the search found, ten of ten as well, in the same time.
+- **What was cut was.** An old page was read by the search to its 320th letter and handed on to its 300th: asked about the end of a page, it came 10th to 48th among sixty. Read whole (`PAGE_READ`), it came first five times of five; small talk then scores up to 0.32, so the bar with one person is 0.33. Three older and three late pages come with a talk, story pages too, and whoever spoke in a page was there (`wasThere`).
+- **The 35B is as fast as the 9B there** (about 50 tokens a second; a turn takes some 15% longer), judges as well, and leads a scene better: one step at a time, with what each step costs.

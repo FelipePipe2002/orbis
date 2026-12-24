@@ -192,6 +192,9 @@ export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|thei
 // no longer what: "the very delivery route you need to take to pay your rent", 2026-12-24.)
 export const pageTold = (entry, most = 600) => clean(entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
 
+// Whether somebody was in a page: it is about them, or they speak in it.
+export const wasThere = (entry, name) => entry?.who === name || list(entry?.lines).some((line) => !line.me && line.who === name);
+
 // What things cost there, for whoever is asked for a price: about, by what people earn.
 export const pricesTold = (money) => { const about = (share) => moneyText(round2(money.usual * share), money.unit); return `An ordinary month's pay is ${about(1)}; a small flat costs about ${about(0.33)} a month, a room ${about(0.16)}, a week's food ${about(0.09)}, an evening out ${about(0.03)}, a day's casual work brings ${about(0.045)}.`; };
 

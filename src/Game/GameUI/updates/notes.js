@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personMemory.js PAGE_READ, runtime/person.js wasThere, runtime/lifeWorld.js elsewhere.
+    id: "2026-12-remembered-whole",
+    kind: "minor",
+    date: "2026-12-24",
+    banners: [{
+      title: "They remember the whole of it",
+      items: [
+        "When you talk about something from long ago, people remember all of that day, not only how it began.",
+        "Great moments come back too, to everybody who was there with you.",
+        "In a world with a story of its own, nobody is named in a scene before they have come into it.",
+      ],
+    }],
+  },
+  {
     // runtime/lifeWorld.js, AI/personStory.js, GameUI/CastPicker.jsx.
     id: "2026-12-worlds-to-live-in",
     kind: "minor",

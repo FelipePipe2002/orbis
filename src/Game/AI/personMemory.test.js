@@ -84,3 +84,16 @@ test("a life without anything to look back on is as it was", () => {
   assert.deepEqual([person.chapters, chapterDue(person), siftDue(person), chapterPages(person)], [[], null, [], []]);
   assert.equal(withDaysLived(person, {}, { from: START, to: "2026-07-22" }).diary.length, 3);
 });
+
+test("a page can come back by what stands at its end, whole, and to whoever spoke in it", () => {
+  const long = `${"It rained and nobody said a word about it. ".repeat(12)}The key is inside the plaster saint.`;
+  const person = normalizePerson({ name: "Carlos Rivera", ready: true, people: [{ name: "Ana Lopez", is: "a friend" }, { name: "Lucho Benitez", is: "his partner" }], diary: [
+    { id: "a", date: "2026-01-01", kind: "people", who: "Lucho Benitez", title: "Rain", text: long },
+    { id: "b", date: "2026-01-02", kind: "story", title: "The fire", lines: [{ who: "Ana Lopez", says: "Get out!" }, { who: "", says: "Smoke." }] },
+  ] });
+  const [page] = pagesAbout(person, { who: "Lucho Benitez" });
+  assert.match(page.text, /plaster saint/);
+  assert.match(page.told, /plaster saint/);
+  assert.deepEqual(pagesAbout(person, { who: "Ana Lopez" }).map((one) => one.id), ["b"]);
+  assert.equal(pagesAbout(person).length, 2);
+});

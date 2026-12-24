@@ -32,9 +32,10 @@
 //   story     [point]: what is to come. See below.
 //
 // A POINT of the story: { id, date, title, truth, seen, public, opens, where, who,
-// for, needs, rests?, otherwise?, meets, but?, stages?, own?, sets?, leaves?, returns? }. `needs`: [fact], what has to be so for it, each by itself;
+// for, needs, rests?, otherwise?, elsewhere?, meets, but?, stages?, own?, sets?, leaves?, returns? }. `needs`: [fact], what has to be so for it, each by itself;
 // `rests`: [id], earlier points without which it is not the same;
-// `otherwise`: [text], what would really turn it round (beside who dies in it). It is there for whoever has a tag of
+// `otherwise`: [text], what would really turn it round (beside who dies in it);
+// `elsewhere`: [name], who of `who` is not there yet where it opens. It is there for whoever has a tag of
 // `for` (`but` those), of one of those years (`stages`) if it says so, and with `own`
 // it is theirs to act in; with `yearly` { from, to, except } its date is a day of every
 // year; `sets` { key, meant: { name: value } } is what it settles of the sheet. `truth` is what happens and why, and is told to nobody but
@@ -227,7 +228,7 @@ export const withLeft = (life, point, person) => {
 };
 // Those of the cast who are in a point besides the player: whoever tells it has to know who they are.
 export const thereIn = (life, point, person, storyNow = null) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...list(point.who).map((name) => castOf(life, name))])]
-  .filter((one) => one && fold(one.name) !== fold(person?.name) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map(({ name, is, manner }) => ({ name, is, manner }));
+  .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map(({ name, is, manner }) => ({ name, is, manner }));
 // Whom somebody named in a point knows after it: those it names, and the others who are in it with them, unless it is half the world.
 const MET_MOST = 8;
 export const metIn = (life, point) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...(list(point.who).length <= MET_MOST ? list(point.who).map((name) => castOf(life, name)) : [])])].filter((one) => one && !one.apart);

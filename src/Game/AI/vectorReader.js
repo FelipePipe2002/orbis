@@ -13,7 +13,7 @@ const KEPT_MOST = 2400;
 
 // `same`: how alike two tellings of one event are (retoldEvents.js); `near`: from where a page has to do with what is asked,
 // out of all, and out of those lived with one person, who is spoken to (personMemory.js; measured on a life of forty pages), `asks`: what stands before a question. Another model's figures mean something else.
-const MEASURED = Object.freeze([{ names: /qwen3[-_ ]?embedding/i, same: 0.905, near: [0.38, 0.27], asks: (what) => `Instruct: ${what}\nQuery: ` }]);
+const MEASURED = Object.freeze([{ names: /qwen3[-_ ]?embedding/i, same: 0.905, near: [0.38, 0.33], asks: (what) => `Instruct: ${what}\nQuery: ` }]);
 export const CARRIED = Object.freeze({ id: "carried", same: 0.96, near: [0.4, 0.3], asks: () => "" });
 export const embeddingModelFrom = (models) => {
   for (const { names, ...figures } of MEASURED) {
