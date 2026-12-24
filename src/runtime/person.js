@@ -33,9 +33,14 @@ const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value
 
 export const PEOPLE_MOST = 12;
 export const PLANS_MOST = 4;
-const DIARY_MOST = 150;
+// Every page is kept: twenty years of days, as players let them pass. What the AI reads of them: AI/personMemory.js.
+const DIARY_MOST = 4000;
+const CHAPTERS_MOST = 12;
 const LOG_MOST = 40;
 const MEMORY_MOST = 6;
+// What has gone out of `memory` waits here to be sifted (siftDue), and the few things that stay for good.
+const OLDER_MOST = 24;
+const LASTING_MOST = 4;
 const ASKS_MOST = 5;
 const TALK_MOST = 24;
 const LINES_MOST = 24;
@@ -61,12 +66,21 @@ export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "st
 
 // ---- The record ----------------------------------------------------------------------------
 
+const asMemory = (raw) => list(raw).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 200), ...(entry?.life === true ? { life: true } : {}) })).filter((entry) => entry.text);
+// (`life`: for good, and not only for some years.)
+const remembered = (raw) => {
+  const all = asMemory(raw.memory);
+  const [older, lasting] = [[...asMemory(raw.older), ...all.slice(0, -MEMORY_MOST)].slice(-OLDER_MOST), asMemory(raw.lasting).slice(-LASTING_MOST)];
+  return { memory: all.slice(-MEMORY_MOST), ...(older.length ? { older } : {}), ...(lasting.length ? { lasting } : {}) };
+};
+// (Asked to leave it empty, a small model writes "empty".)
+const NO_WISH = /^(?:empty|none|nothing(?: in particular)?|n\/a|no change|unchanged)[.!]?$/i;
 const normalizeKnown = (raw) => {
   const name = clean(raw?.name, 60);
   if (!name) return null;
   return {
-    name, is: clean(raw.is, 80), wants: clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
-    memory: list(raw.memory).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 200) })).filter((entry) => entry.text).slice(-MEMORY_MOST),
+    name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
+    ...remembered(raw),
     talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true ? { animal: true } : {}),
@@ -86,6 +100,10 @@ const normalizeKnown = (raw) => {
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
   };
 };
+// Months gone by, told once: `lines`, a sentence for each of the pages that mattered, in the order of their dates; `through`, the last page in it.
+const normalizeChapter = (raw) => (clean(raw?.title) && list(raw?.lines).length && clean(raw?.through, 80) ? {
+  from: clean(raw.from, 20), to: clean(raw.to, 20), title: clean(raw.title, 90), lines: list(raw.lines).map((line) => ({ date: clean(line?.date, 20), text: clean(line?.text, 250) })).filter((line) => line.text), pages: Math.max(1, sum(raw.pages)), through: clean(raw.through, 80),
+} : null);
 // What goes on in the country and the world as it is lived with there (AI/personTimes.js). `level`: 1, people speak of it; 2, it
 // has changed ordinary days; 3, it has turned them upside down. `signs`: what one sees of it, as of `signed`; `them`: what it is to this person.
 const normalizeTime = (raw) => (clean(raw?.id) && clean(raw?.name) ? {
@@ -145,7 +163,7 @@ export const normalizePerson = (raw) => {
     // A brand that would pay for a post, and until when; and when the last one wrote.
     offer: clean(raw.offer?.who, 60) && sum(raw.offer?.sum) > 0 ? { who: clean(raw.offer.who, 60), wants: clean(raw.offer.wants, 160), sum: sum(raw.offer.sum), until: clean(raw.offer.until, 20) } : null,
     offered: clean(raw.offered, 20),
-    diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST),
+    diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST), chapters: list(raw.chapters).map(normalizeChapter).filter(Boolean).slice(-CHAPTERS_MOST),
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
@@ -166,6 +184,53 @@ export const pageTold = (entry, most = 600) => clean(entry?.lines?.length ? `${e
 
 // What things cost there, for whoever is asked for a price: about, by what people earn.
 export const pricesTold = (money) => { const about = (share) => moneyText(round2(money.usual * share), money.unit); return `An ordinary month's pay is ${about(1)}; a small flat costs about ${about(0.33)} a month, a room ${about(0.16)}, a week's food ${about(0.09)}, an evening out ${about(0.03)}, a day's casual work brings ${about(0.045)}.`; };
+
+// ---- What is not forgotten --------------------------------------------------------------------------
+//
+// The story so far, as the AI is told it: the first things of what lies far back, and all of the last two chapters.
+export const storyTold = (person) => person.chapters.flatMap((chapter, index, all) => (index >= all.length - 2 ? chapter.lines : chapter.lines.slice(0, 2))).slice(-18).map((line) => `- ${line.date} ${line.text}`).join("\n");
+// The pages no chapter holds yet.
+export const openPages = (person) => {
+  const last = list(person.chapters).at(-1);
+  if (!last) return person.diary;
+  const at = person.diary.findLastIndex((entry) => entry.id === last.through);
+  return at >= 0 ? person.diary.slice(at + 1) : person.diary.filter((entry) => compareGameDates(entry.date, last.to) > 0);
+};
+// The pages of each chapter, as many lists as there are chapters.
+export const chapterPages = (person) => {
+  let from = 0;
+  return list(person.chapters).map((chapter) => {
+    const at = person.diary.findLastIndex((entry) => entry.id === chapter.through);
+    const pages = at >= from ? person.diary.slice(from, at + 1) : [];
+    from = Math.max(from, at + 1);
+    return pages;
+  });
+};
+// The pages the next chapter is made of, or null: once so many are open, all but the latest.
+export const CHAPTER_AT = 34;
+const LEFT_OPEN = 14;
+const CHAPTER_PAGES = 30;
+export const chapterDue = (person) => {
+  const open = openPages(person);
+  if (open.length < CHAPTER_AT) return null;
+  const pages = open.slice(0, Math.min(CHAPTER_PAGES, open.length - LEFT_OPEN));
+  return pages.some((entry) => entry.id) ? pages : null;
+};
+export const withChapter = (person, pages, chapter) => ({ ...person, chapters: [...list(person.chapters), { ...chapter, from: pages[0].date, to: pages.at(-1).date, pages: pages.length, through: pages.findLast((entry) => entry.id).id }] });
+// And the first chapters as one, once there are many.
+const CHAPTERS_TOLD = 8;
+const ERA_OF = 4;
+export const eraDue = (person) => (list(person.chapters).length > CHAPTERS_TOLD ? person.chapters.slice(0, ERA_OF) : null);
+export const withEra = (person, chapters, era) => ({ ...person, chapters: [{ ...era, from: chapters[0].from, to: chapters.at(-1).to, pages: chapters.reduce((all, one) => all + one.pages, 0), through: chapters.at(-1).through }, ...person.chapters.slice(chapters.length)] });
+// Those who have begun to forget, and what they never will (AI/personMemory.js readSift): it stays word for word, and may
+// move for good what they come back to feeling (`base`).
+const SIFT_AT = 5;
+export const siftDue = (person) => person.people.filter((one) => list(one.older).length >= SIFT_AT);
+export const withSifted = (person, found) => ({
+  ...person, people: person.people.map((one) => { const said = list(found).find((entry) => fold(entry.who) === fold(one.name)); return said ? { ...one, older: [], lasting: said.lasting, base: mark(one.base + said.after * 5, one.base) } : one; }),
+});
+export const forLife = (one) => list(one?.lasting).filter((entry) => entry.life);
+export const lastingTold = (one) => list(one.lasting).map((entry) => `${entry.date} ${entry.text}`).join(" / ");
 
 // Whether the game is one person's life. (Read before a world is normalised, too.)
 export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
@@ -280,10 +345,11 @@ export const describePerson = (person, { diary = 5, asks = true, only = null } =
   `[${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", person.town ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
+  person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
   FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
-  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In their own life, lately: ${one.own.at(-1).text}` : ""}`).join("\n")}` : "",
+  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}${one.lasting?.length ? ` Never forgets: ${lastingTold(one)}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In their own life, lately: ${one.own.at(-1).text}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
@@ -461,7 +527,7 @@ export const withWants = (person, found, { date = "", since = date } = {}) => ({
   ...person, wantsSince: since,
   people: person.people.map((one) => {
     const now = list(found).find((entry) => fold(entry.who) === fold(one.name));
-    return now ? { ...one, wants: clean(now.wants, 200), ...(now.met ? { feels: mark(one.feels + 5, one.feels), memory: clean(now.so) ? [...one.memory, { date, text: clean(now.so, 200) }].slice(-MEMORY_MOST) : one.memory } : {}) } : one;
+    return now ? { ...one, wants: clean(now.wants, 200), ...(now.met ? { feels: mark(one.feels + 5, one.feels), memory: clean(now.so) ? [...one.memory, { date, text: clean(now.so, 200) }] : one.memory } : {}) } : one;
   }),
 });
 
@@ -493,7 +559,7 @@ export const FEELS = Object.freeze({ "the same": 0, closer: 7, colder: -8 });
 
 const heard = (people, name, { date = "", feels = 0, text = "", wants = "", says = "" }) => people.map((one) => (fold(one.name) !== fold(name) ? one : {
   ...one, feels: mark(one.feels + feels, one.feels), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
-  memory: text ? [...one.memory, { date, text: clean(text, 200) }].slice(-MEMORY_MOST) : one.memory,
+  memory: text ? [...one.memory, { date, text: clean(text, 200) }] : one.memory,
   talk: clean(says) ? [...one.talk, { me: false, text: clean(says, 600), date }].slice(-TALK_MOST) : one.talk,
 }));
 
@@ -741,7 +807,7 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   const paid = reply.money === "gives" && named > 0 && named <= money.inHand ? -named : reply.money === "gets" ? named : 0;
   if (paid) money = moved(money, paid, other.name, date);
   // (One memory of a day's talk, however long it went on.)
-  const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(SPOKE))), { date, text: `${SPOKE}${clean(reply.remembers, 180)}` }].slice(-MEMORY_MOST) : other.memory;
+  const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(SPOKE))), { date, text: `${SPOKE}${clean(reply.remembers, 180)}` }] : other.memory;
   const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
   const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
   return normalizePerson({

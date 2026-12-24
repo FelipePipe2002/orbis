@@ -501,6 +501,8 @@ import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
 import { createTales, earlierOf, embeddingModelFrom } from "./retoldEvents.js";
+import { createVectorReader, nearestTo } from "./vectorReader.js";
+import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift } from "./personMemory.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
@@ -532,7 +534,7 @@ import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, rea
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
 import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, chapterDue, forLife, eraDue, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -2948,11 +2950,12 @@ const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal 
 };
 
 // Whether two events tell one story, by what they mean (retoldEvents.js).
-const tales = createTales({
+const vectors = createVectorReader({
   ask: (texts, { signal } = {}) => embedWithServer(texts, { choose: embeddingModelFrom, signal }),
   carried: async (texts) => (await import("../../runtime/embeddingModel.js")).embedTexts(texts),
   log: (message, error) => logDebugEvent("turn", message, error, { verbose: true }),
 });
+const tales = createTales({ reader: vectors, log: (message, error) => logDebugEvent("turn", message, error, { verbose: true }) });
 
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
@@ -19868,6 +19871,39 @@ export const locatePerson = async () => {
   await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, place, latitude, followers } } : null));
 };
 
+// The older pages of their life that something has to do with (personMemory.js), as they are told; [] where there are none.
+const recallPages = async (person, about, { who = "", skip = new Set(), most = 2, signal } = {}) => {
+  const found = await nearestTo(vectors, about, pagesAbout(person, { who, skip }), { what: PAGES_ASKED, most, narrow: Boolean(who), signal });
+  if (found.length) logDebugEvent("turn", "From long ago.", found.map((page) => `${page.score.toFixed(2)} ${page.told.slice(0, 120)}`), { verbose: true });
+  return found.map((page) => page.told);
+};
+// Months gone by become a chapter, many chapters one, and what somebody never forgets is told apart from what they do.
+const withLongMemory = async (person, context, { date, signal, phases } = {}) => {
+  let next = person;
+  const step = async (what, work) => {
+    try { next = await work() ?? next; } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", what, error, { problem: true });
+    }
+  };
+  const about = { ...context, date };
+  const [pages, ones] = [chapterDue(next), siftDue(next)];
+  if (pages || ones.length) phases?.enter("living", { label: "Looking back" });
+  if (pages) await step("The months gone by could not be told as a chapter; they stay open.", async () => {
+    const chapter = readChapter(await askLocalModel(PERSON_CHAPTER_TASK, { ...buildChapterRequest(next, pages, about), signal }), pages);
+    if (chapter) logDebugEvent("turn", `A chapter of ${pages.length} pages: ${chapter.title}`, chapter);
+    return chapter && withChapter(next, pages, chapter);
+  });
+  const first = eraDue(next);
+  if (first) await step("The first chapters could not be made one.", async () => { const era = readEra(await askLocalModel(PERSON_CHAPTER_TASK, { ...buildEraRequest(next, first, about), signal }), first); return era && withEra(next, first, era); });
+  if (ones.length) await step("What they never forget could not be asked; it waits.", async () => {
+    const found = readSift(await askLocalModel(PERSON_SIFT_TASK, { ...buildSiftRequest(next, ones, about), signal }), ones);
+    logDebugEvent("turn", "What they never forget.", found.map((one) => `${one.who}: ${one.lasting.map((entry) => entry.text).join(" / ") || "nothing"}`));
+    return withSifted(next, found);
+  });
+  return next === person ? person : normalizePerson(next);
+};
+
 // What others post of their own accord about something they did that is talked of (personPost.js).
 const talkOfDeed = async ({ bundle, person, lived, context, signal, phases }) => {
   const deed = deedOf(lived);
@@ -20021,8 +20057,11 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   logDebugEvent("turn", "What the plans come down to.", asks.map(({ skill, needs, learned }) => [skill && `${skill.name} ${Math.round(skill.value)}: ${needs}`, learned && `practises ${learned.name} ${learned.hours}`].filter(Boolean).join("; ") || "nothing"), { verbose: true });
   const setOut = { ...person, plans: [...own.map((plan, index) => ({ ...plan, ...asks[index] })).map((plan) => ({ ...plan, luck: luck(plan) })), ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
+  // What lies long back and has to do with it is there for the referee, too.
+  const recalled = [];
+  for (const plan of setOut.plans.slice(0, 4)) for (const page of await recallPages(person, plan.origin ?? plan.text, { skip: new Set(person.diary.slice(-8).map((entry) => entry.id)), most: 1, signal })) if (!recalled.includes(page)) recalled.push(page);
   const judged = setOut.plans.length
-    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" "), times: timesTold(person, { signs: 1 }) }), signal }), setOut, context)
+    ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" "), times: timesTold(person, { signs: 1 }), recalled }), signal }), setOut, context)
     : { plans: [], after: {} };
   if (!judged) throw new Error("The AI could not say what came of your plans. They are kept: try again.");
   // (Where the days stop before their end, what was to be done after that has not been: see below.)
@@ -20076,10 +20115,12 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   };
   const acts = [...waited, ...acting.map(({ who, day }) => { const date = days < 1 ? from : addGameDays(from, day) || from; return { who, date, ...comesWith(who, date) }; })];
   // Some pages are told and some are scenes (personRequest.js isTold).
+  // Now and then something old between them is touched.
+  const oldThing = (who) => { const old = forLife(person.people.find((one) => one.name === who)); return old.length && hash(`${round}:${who}:back`) < 0.25 ? old[Math.floor(hash(`${round}:${who}:which`) * old.length)] : null; };
   const toldFor = (id, what) => isTold(what, hash(`${round}:${id}:told`));
   const period = {
     plans: judged.plans.map((plan) => ({ ...plan, told: toldFor(plan.id, { alone: !plan.who, days }) })),
-    acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }), times: act.because ? "" : timesSign(person, `${round}:${act.who}`) })),
+    acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }), times: act.because ? "" : timesSign(person, `${round}:${act.who}`), back: oldThing(act.who) })),
     // What has come over everybody has a page of its own.
     news: [...changed.map((time, index) => ({ time, date: addGameDays(from, Math.max(1, Math.min(Math.round(days), 2 + index * 2))) || from })), ...reached],
   };
@@ -20104,7 +20145,9 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   // Where they are on the last day, if they have gone somewhere.
   if (lived.after?.where) lived.after = { ...lived.after, place: await placeOf(bundle.world, context.country, lived.after.where, { capital: false }) ?? undefined };
-  const next = withDaysLived(stop ? before : person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
+  const next = await withLongMemory(withDaysLived(stop ? before : person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 }), context, { date: to, signal, phases });
+  // (Their pages are read while the model writes on, so that the next talk finds them at once.)
+  void vectors.read(pagesAbout(next).slice(-300).map((page) => page.text), { signal }).catch(() => {});
   // Their diary can be read while the rest of the world has its turn (GameUI/life.jsx).
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
@@ -20131,7 +20174,10 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   if (!words) return null;
   const campaign = activeCampaignId();
   const { person, context } = await talkOf(who);
-  const reply = readTalk(await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, context), signal }), person, who, words, context);
+  // (The last two pages with them are told anyway: personTalk.js whatTheyKnow.)
+  const lived = person.diary.filter((entry) => entry.who === who && (entry.text || entry.lines)).slice(-2).map((entry) => entry.id);
+  const recalled = await recallPages(person, words, { who, skip: new Set(lived), signal });
+  const reply = readTalk(await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, { ...context, recalled }), signal }), person, who, words, context);
   if (!reply) throw new Error("They did not answer. Try again.");
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
   let next = null;

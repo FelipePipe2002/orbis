@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, moneyText, normalizePerson, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, chapterPages, moneyText, normalizePerson, openPages, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, locatePerson, stepIn } from "../AI/gameplayLazy.js";
 import { useTurnRunning } from "./useTurnRunning.js";
@@ -188,6 +188,20 @@ const Entry = ({ entry, unit, fresh, open, disabled }) => (
     </article>
 );
 
+// Months gone by (AI/personMemory.js): what mattered, a line each, and all the pages on request.
+const Chapter = ({ chapter, pages, unit }) => {
+    const [open, setOpen] = useState(false);
+    return (
+        <section className="oh-life-chapter" data-life-chapter>
+        <small data-no-translate>{formatGameDateReadable(chapter.from, "MMMM YYYY")}{formatGameDateReadable(chapter.from, "MMMM YYYY") === formatGameDateReadable(chapter.to, "MMMM YYYY") ? "" : ` – ${formatGameDateReadable(chapter.to, "MMMM YYYY")}`}</small>
+        <h3 data-no-translate>{chapter.title}</h3>
+        <ul>{chapter.lines.map((line, index) => <li key={index}><span data-no-translate>{formatGameDateReadable(line.date, "D MMM")}</span><span data-no-translate>{line.text}</span></li>)}</ul>
+        {pages.length > 0 && <button type="button" className="oh-life-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Close the pages" : `Read all ${pages.length} pages`}</button>}
+        {open && <div className="oh-life-diary">{[...pages].reverse().map((entry) => <Entry key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={unit} />)}</div>}
+        </section>
+    );
+};
+
 export const LifeDays = ({ active = true }) => {
     const { person, turnRunning, progress, ahead } = useLife(active);
     const date = useRuntimeState("game", selectDate);
@@ -195,7 +209,8 @@ export const LifeDays = ({ active = true }) => {
     const lost = Boolean(person?.ready && !person.place);
     useEffect(() => { if (lost) locatePerson().catch((failure) => console.warn("[life] they could not be put on the map.", failure)); }, [lost]);
     if (!person) return null;
-    const diary = [...person.diary].reverse();
+    const diary = [...openPages(person)].reverse();
+    const past = chapterPages(person);
     const last = diary[0]?.round ?? 0;
     return (
         <div className="oh-life-days">
@@ -215,6 +230,7 @@ export const LifeDays = ({ active = true }) => {
         <div className="oh-life-diary">
         {diary.map((entry) => <Entry key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} fresh={hasLived(person) && entry.round === last} open={!ahead && canStepIn(person, entry, date)} disabled={turnRunning} />)}
         </div>
+        {person.chapters.map((chapter, index) => <Chapter key={chapter.through} chapter={chapter} pages={past[index]} unit={person.money.unit} />).reverse()}
         </div>
     );
 };

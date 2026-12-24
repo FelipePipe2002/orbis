@@ -174,3 +174,11 @@ A country was at war and cut off by a blockade, and nobody in the life lived the
 - **What changes nobody's days** is still asked about by itself (`buildNewsRequest`): the river treaty reached the diplomat "through their own work", and the clerk not at all.
 
 **Voices** (`VOICES` in `AI/personSkills.js`): how each writes and what they call the player's person, asked once with their skills. Told to write "in their own way", all wrote the same tidy three sentences.
+
+## A life remembered
+
+The diary was kept for half a year and then lost, everybody remembered six things, and the model was told the last eight titles. `AI/personMemory.js`, `AI/vectorReader.js`; `openPages`, `chapterDue`, `siftDue` in `runtime/person.js`.
+
+- **Every page is kept** (`DIARY_MOST`). Once `CHAPTER_AT` pages are open, all but the latest become a chapter: up to five pages that mattered, a line each and in the order of their dates, and a title. The lines are also what the model is told later (`storyTold`): in one sentence for all of it, a father's crushed fingers became "a brother's hand". Told as a story, a van somebody had been lent money for was the borrowed van and the end came first; asked which page and then for its line, it holds. More than eight chapters: the first four become one, by choosing which lines stay, word for word.
+- **What somebody never forgets** (`lasting`, four at most) is chosen from what falls out of their memory (`older`), each thing weighed by itself. Asked for the numbers of the great ones, the 9B kept a cup of tea and forgot a loan. Good or bad for life moves for good what they come back to feeling (`base`), and now and then a visit touches it (`oldThing`).
+- **The right page at the right time** (`pagesAbout`, `nearestTo`): what is said or planned is held against the older pages by sentence vectors, those lived with whoever is spoken to only. On a life of forty pages Qwen3-Embedding put the right one first for twelve of twelve questions, also in another language; from 0.27 with one person and 0.38 among all, small talk brings nothing back. The model the game carries finds fewer and none that are wrong. Without either, nothing comes back, and nothing else changes.

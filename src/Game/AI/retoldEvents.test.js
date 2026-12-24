@@ -16,7 +16,8 @@ const QWEN = { id: "qwen3-embedding:0.6b", same: 0.905 };
 const server = (calls = []) => async (texts) => { calls.push(texts); return { model: QWEN, vectors: texts.map(vectorOf) }; };
 
 test("only a model whose figures were measured is asked", () => {
-  assert.deepEqual(embeddingModelFrom([{ id: "qwen3.5:9b", type: "chat" }, { id: "nomic-embed-text:latest", type: "embedding" }, { id: "qwen3-embedding:0.6b", type: "embedding" }]), QWEN);
+  const found = embeddingModelFrom([{ id: "qwen3.5:9b", type: "chat" }, { id: "nomic-embed-text:latest", type: "embedding" }, { id: "qwen3-embedding:0.6b", type: "embedding" }]);
+  assert.deepEqual([found.id, found.same], [QWEN.id, QWEN.same]);
   assert.equal(embeddingModelFrom([{ id: "nomic-embed-text:latest", type: "embedding" }]), null);
   assert.equal(embeddingModelFrom(undefined), null);
 });

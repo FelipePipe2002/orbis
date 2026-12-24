@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { FEELS, NEW_PAY, healthWord, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -32,11 +32,14 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
 
 // What this one knows of the other: what they lived through together, and what anybody sees.
-const whatTheyKnow = (person, one) => [
+// (`recalled`: the older pages lived with them that what is said now has to do with, personMemory.js.)
+const whatTheyKnow = (person, one, recalled = []) => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
   ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
+  one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
+  ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${page}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => entry.who === one.name && (entry.text || entry.lines)).slice(-2).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 900 : 320)}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
@@ -70,7 +73,7 @@ const ownLife = (person, one) => (!one.own?.length ? "" : [
 ].filter(Boolean).join("\n"));
 const TOLD_NOTHING = "nothing of it";
 
-export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [] } = {}) => {
+export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [] } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
@@ -105,7 +108,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
       worldLine({ country, date, facts, rules }),
       WARMTH.find(([most]) => one.feels < most)[1],
-      whatTheyKnow(person, one),
+      whatTheyKnow(person, one, recalled),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and speak of it when the talk comes to it, not in answer to something else.` : "",
       ownLife(person, one),

@@ -54,6 +54,24 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personMemory.js, AI/vectorReader.js, runtime/person.js (chapterDue, siftDue), GameUI/life.jsx Chapter.
+    id: "2026-12-a-life-remembered",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "A life remembered",
+        items: [
+          "Every page of your days is kept now, however long you live. The months gone by become chapters under My days: what mattered in a few lines, and all the pages when you want them.",
+          "The people you know keep some things for good: help when it counted, a promise, a debt that was never paid. It shows in how they feel about you, and it can come up years later.",
+          "Say something about an old day, and they remember that day. Plans that go back to something long ago are judged with it in mind.",
+          "Myself, under People, shows what each of them does not forget.",
+        ],
+      },
+    ],
+  },
+  {
     // AI/personTimes.js, runtime/person.js (withTimes, timesTold), GameUI/lifeDossier.jsx; voices: AI/personSkills.js VOICES.
     id: "2026-12-the-times-you-live-in",
     kind: "minor",

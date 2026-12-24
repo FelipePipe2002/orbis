@@ -1,0 +1,86 @@
+/*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift } from "./personMemory.js";
+import { buildTalkRequest } from "./personTalk.js";
+import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
+import { createVectorReader, nearestTo } from "./vectorReader.js";
+import { addGameDays } from "../../runtime/gameDates.js";
+
+const START = "2026-07-15";
+const page = (index, more = {}) => ({ id: `life-${index}-p1`, date: addGameDays(START, index * 5), round: index, kind: "people", who: "Nico Paz", title: `Page ${index}`, text: `Tea number ${index}.`, ...more });
+const carlos = (pages, more = {}) => normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 500, pay: 490 }, people: [{ name: "Nico Paz", is: "his friend", feels: 60, base: 60 }, { name: "Elena Rivera", is: "his mother", feels: 90 }], diary: Array.from({ length: pages }, (_, index) => page(index + 1)), ...more });
+const LOAN = "a debt or a word never kept";
+
+test("every page is kept, and those of the months gone by become a chapter", () => {
+  assert.equal(carlos(900).diary.length, 900);
+  assert.equal(chapterDue(carlos(CHAPTER_AT - 1)), null);
+  const person = carlos(CHAPTER_AT);
+  const pages = chapterDue(person);
+  assert.deepEqual([pages.length, pages[0].title], [20, "Page 1"]);
+  const { tool, userMessage } = buildChapterRequest(person, pages, { date: START });
+  assert.match(userMessage, /^\[The pages\]\n1\. .*Page 1\./);
+  assert.equal(tool.schema.properties.thing1.properties.page.enum.includes("none"), false, "something is always kept");
+  assert.deepEqual(readChapter({ thing1: { page: "4", line: "Carlos drank tea with Nico Paz, page seven, number 7000." }, title: "T" }, pages.map((entry, index) => (index === 6 ? { ...entry, text: "Tea number 7000, and seven more." } : entry))).lines[0].date, pages[6].date, "by what it says, where the number is a neighbour's");
+  const answer = { thing1: { page: "12", line: "Nico sold the van." }, thing2: { page: "3", line: "Carlos lent Nico the money." }, thing3: { page: "12", line: "Again." }, thing4: { page: "none", line: "Nothing at all." }, title: "\"The Van.\"" };
+  const chapter = readChapter(answer, pages);
+  assert.deepEqual(chapter, { title: "The Van", lines: [{ date: pages[2].date, text: "Carlos lent Nico the money." }, { date: pages[11].date, text: "Nico sold the van." }] }, "in the order of their dates, each page once");
+  assert.equal(readChapter({ ...answer, thing1: null, thing2: null, thing3: null }, pages), null);
+  const next = normalizePerson(withChapter(person, pages, chapter));
+  assert.deepEqual([openPages(next).length, chapterPages(next)[0].length, next.chapters[0].pages, chapterDue(next)], [14, 20, 20, null]);
+  assert.deepEqual(normalizePerson(next), next);
+  assert.match(describePerson(next), /\[The story of Carlos Rivera so far\]\n- .*Carlos lent Nico the money\.\n- .*Nico sold the van\./);
+});
+
+test("many chapters become one, by the lines that stay as they are", () => {
+  let person = carlos(90);
+  for (let index = 1; index <= 9; index += 1) person = withChapter(person, person.diary.slice((index - 1) * 9, index * 9), { title: `T${index}`, lines: [{ date: person.diary[(index - 1) * 9].date, text: `Line ${index}.` }] });
+  const first = eraDue(person);
+  assert.deepEqual([first.length, buildEraRequest(person, first).userMessage.split("\n").length], [4, 4]);
+  const next = normalizePerson(withEra(person, first, readEra({ keep1: "3", keep2: "1", keep3: "none", title: "Early days" }, first)));
+  assert.deepEqual([next.chapters.length, next.chapters[0].lines.map((line) => line.text), next.chapters[0].pages, eraDue(next)], [6, ["Line 1.", "Line 3."], 36, null]);
+  assert.deepEqual([chapterPages(next)[0].length, chapterPages(next)[1].length, openPages(next).length], [36, 9, 9]);
+});
+
+test("what falls out of somebody's memory is sifted, and what they never forget stays word for word", () => {
+  const talked = (person, index) => withTalk(person, { who: "Nico Paz", said: "Hi", reply: { says: "Hi.", feels: "the same", remembers: index === 2 ? "Carlos lent him the money for the van." : `Tea ${index}.` } }, { date: addGameDays(START, index) });
+  let person = carlos(1);
+  for (let index = 1; index <= 10; index += 1) person = talked(person, index);
+  assert.deepEqual([person.people[0].memory.length, person.people[0].older.length, siftDue(person).length], [6, 4, 0]);
+  person = talked(person, 11);
+  const ones = siftDue(person);
+  assert.deepEqual(ones.map((one) => one.name), ["Nico Paz"]);
+  const lines = buildSiftRequest(person, ones).tool.schema.properties.person1.properties;
+  const [life] = lines.line2.enum.filter((weight) => weight.includes(LOAN));
+  const [found] = readSift({ person1: { line2: life, line3: "everyday, gone by next month: a visit, a chat, the weather" } }, ones);
+  assert.deepEqual([found.lasting.map((entry) => entry.text), found.after], [["They talked: Carlos lent him the money for the van."], -1]);
+  const next = normalizePerson(withSifted(person, [found]));
+  assert.deepEqual(forLife(next.people[0]).length, 1);
+  assert.deepEqual([next.people[0].older, next.people[0].base, siftDue(next).length], [undefined, 55, 0]);
+  assert.match(buildTalkRequest(next, "Nico Paz", "Hi", { date: "2027-07-15" }).systemPrompt, /Never forgotten: 2026-07-17 They talked: Carlos lent him/);
+  const years = Object.keys(Object.fromEntries(lines.line1.enum.map((weight) => [weight, 1]))).filter((weight) => /after years/.test(weight))[0];
+  assert.equal(readSift({ person1: Object.fromEntries(Object.keys(lines).map((line) => [line, years])) }, ones)[0].lasting.length, 2, "of what is only remembered for years, two");
+});
+
+const WORDS = ["money", "hand", "phone"];
+const vectorOf = (text) => { const raw = [...WORDS.map((word) => (text.toLowerCase().includes(word) ? 1 : 0)), 0.2]; const norm = Math.hypot(...raw); return Float32Array.from(raw.map((value) => value / norm)); };
+const model = { id: "fake", near: [0.7, 0.5], asks: () => "" };
+const reader = (ask = async (texts) => ({ model, vectors: texts.map(vectorOf) })) => createVectorReader({ ask, carried: async () => { throw new Error("no worker"); } });
+
+test("the page that has to do with what is said comes back, of those lived with them, and none for small talk", async () => {
+  const person = carlos(0, { diary: [page(1, { title: "Three Hundred", text: "He lends Nico money." }), page(2, { who: "Elena Rivera", title: "Rent", text: "She counts the money." }), page(3), page(4, { kind: "days", text: "money" })] });
+  assert.deepEqual(pagesAbout(person).map((doc) => doc.id), ["life-1-p1", "life-2-p1", "life-3-p1"]);
+  const pages = pagesAbout(person, { who: "Nico Paz", skip: new Set(["life-3-p1"]) });
+  const [found, ...rest] = await nearestTo(reader(), "Where is my money?", pages, { narrow: true });
+  assert.deepEqual([found.id, rest.length], ["life-1-p1", 0]);
+  assert.match(found.told, /with Nico Paz: Three Hundred\. He lends Nico money\./);
+  assert.deepEqual(await nearestTo(reader(), "My phone rang", pages), []);
+  assert.deepEqual(await nearestTo(reader(async () => null), "Where is my money?", pages), [], "and without a model nothing comes back");
+  assert.match(buildTalkRequest(person, "Nico Paz", "Where is my money?", { date: START, recalled: [found.told] }).systemPrompt, /Comes back to Nico Paz now, from long ago: .*Three Hundred/);
+});
+
+test("a life without anything to look back on is as it was", () => {
+  const person = carlos(3);
+  assert.deepEqual([person.chapters, chapterDue(person), siftDue(person), chapterPages(person)], [[], null, [], []]);
+  assert.equal(withDaysLived(person, {}, { from: START, to: "2026-07-22" }).diary.length, 3);
+});
