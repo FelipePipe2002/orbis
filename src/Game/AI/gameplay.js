@@ -523,13 +523,14 @@ import {
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
+import { PERSON_NEXT_WANTS_TASK, PERSON_WANTS_TASK, buildNextWantsRequest, buildWantsRequest, readWants, withNextWants } from "./personWants.js";
 import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
 import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
 import { PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, toTell, usualPay, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, withPosted, withSceneBeat, withTalk, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, toTell, usualPay, wantsDue, whoActs, whoMoves, withBallot, withDaysLived, withOwnLives, withPosted, withSceneBeat, withTalk, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -19910,6 +19911,20 @@ export const reactToPost = async ({ postId, signal } = {}) => {
   return { reach, person: next };
 };
 
+// Whether those they know have got what they wanted (personWants.js): by what was done, whoever was there.
+const withWantsHeld = async (person, context, { date, since = date, judged = {}, signal } = {}) => {
+  try {
+    const settled = readWants(await askLocalModel(PERSON_WANTS_TASK, { ...buildWantsRequest(person, { ...context, ...judged, date }), signal }), person);
+    const found = settled.length ? withNextWants(settled, await askLocalModel(PERSON_NEXT_WANTS_TASK, { ...buildNextWantsRequest(person, settled, { ...context, facts: context.season, date }), signal })) : [];
+    if (found.length) logDebugEvent("turn", "What they wanted has changed.", found.map((one) => `${one.who}: ${one.so} ${one.wants ? `Now: ${one.wants}` : ""}`));
+    return withWants(person, found, { date, since });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "Whether their wishes have come about could not be asked; they stay as they were.", error, { problem: true });
+    return person;
+  }
+};
+
 // The person as these days leave them. Throws where the plans could not be
 // judged; a story or a piece of news that failed is only missing.
 const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
@@ -19921,6 +19936,8 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   const from = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
+  // (Before anything else, what was said and done since: the day after, so that it is held against it once.)
+  if (wantsDue(person)) person = await withWantsHeld(person, context, { date: from, since: addGameDays(from, 1) || from, signal });
   // (What goes on in the country is there for the referee: a plan may be about it.)
   const around = homeNews(bundle, context.country, 3).map((event) => normalizeString(event.title));
   phases.enter("living", { label: "Seeing what comes of your plans" });
@@ -19953,6 +19970,9 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
     ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" ") }), signal }), setOut, context)
     : { plans: [], after: {} };
   if (!judged) throw new Error("The AI could not say what came of your plans. They are kept: try again.");
+  // (Where the days stop before their end, what was to be done after that has not been: see below.)
+  const before = person;
+  if (judged.plans.some((plan) => ["done", "done in part"].includes(plan.went))) person = await withWantsHeld(person, context, { date: targetDate, judged, signal });
   // (A look at the news every few days: most of it reaches nobody.)
   const news = (diffGameDays(person.newsSince, targetDate) ?? 3) >= 3 ? newsFor(normalizeEvents(bundle.events), { country: context.country, since: person.newsSince }) : [];
   let reached = [];
@@ -20027,7 +20047,7 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   // Where they are on the last day, if they have gone somewhere.
   if (lived.after?.where) lived.after = { ...lived.after, place: await placeOf(bundle.world, context.country, lived.after.where, { capital: false }) ?? undefined };
-  const next = withDaysLived(person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
+  const next = withDaysLived(stop ? before : person, lived, { from, to, round, country: context.country, inflation: person.typedPay > 0 ? context.inflation : 0 });
   // Their diary can be read while the rest of the world has its turn (GameUI/life.jsx).
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));

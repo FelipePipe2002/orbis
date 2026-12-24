@@ -67,6 +67,7 @@ const NEW_UPDATES = [
           "Some write to you about it, and you can write back. Others tell you when you next talk, post it on Rostra, or keep it to themselves.",
           "Under Myself, People shows what you last heard of each of them.",
           "Do nothing for a week and the week is still lived: a page tells of your work, your street or your evenings, another side each time.",
+          "Everybody notices what you have done, also when they were not there: once you have the job, your father wants something else.",
           "Who has somebody to talk to fares better. Now and then, ask how they are.",
         ],
       },

@@ -136,7 +136,7 @@ export const normalizePerson = (raw) => {
     diary: list(raw.diary).map(normalizeEntry).filter(Boolean).slice(-DIARY_MOST),
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
-    worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20),
+    worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
   };
 };
 
@@ -407,6 +407,23 @@ export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).l
 // What they have not told yet and would, and that they have told it now.
 export const toTell = (one) => list(one?.own).filter((entry) => !entry.known && !entry.secret);
 export const withTold = (one, said) => (one.own ? { ...one, own: one.own.map((entry) => (clean(said) && entry.text === said ? { date: entry.date, text: entry.text, known: true } : entry)) } : one);
+
+// ---- What they want ------------------------------------------------------------------------------------
+//
+// Whether something was done or said since everybody's wish was last held against it (AI/personWants.js).
+export const wantsDue = (person) => {
+  const fresh = (date) => !person.wantsSince || compareGameDates(date, person.wantsSince) >= 0;
+  return person.people.some((one) => one.wants && !one.animal)
+    && (person.diary.some((entry) => fresh(entry.date) && (["done", "part"].includes(entry.went) || entry.lines?.some((line) => line.me))) || person.people.some((one) => one.talk.some((line) => line.me && fresh(line.date))));
+};
+// `found`: [{ who, met, so, wants }]. Who has had what they wanted is glad of it, remembers it, and wants something else.
+export const withWants = (person, found, { date = "", since = date } = {}) => ({
+  ...person, wantsSince: since,
+  people: person.people.map((one) => {
+    const now = list(found).find((entry) => fold(entry.who) === fold(one.name));
+    return now ? { ...one, wants: clean(now.wants, 200), ...(now.met ? { feels: mark(one.feels + 5, one.feels), memory: clean(now.so) ? [...one.memory, { date, text: clean(now.so, 200) }].slice(-MEMORY_MOST) : one.memory } : {}) } : one;
+  }),
+});
 
 // ---- Time that stops ------------------------------------------------------------------------------
 //

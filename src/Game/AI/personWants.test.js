@@ -1,0 +1,42 @@
+/*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildNextWantsRequest, buildWantsRequest, readWants, withNextWants } from "./personWants.js";
+import { normalizePerson, wantsDue, withWants } from "../../runtime/person.js";
+
+const carlos = (more = {}) => normalizePerson({
+  name: "Carlos Rivera", ready: true, town: "Tandil", work: "Data entry clerk", money: { unit: "$", inHand: 500, pay: 490 },
+  people: [{ name: "Elena Rivera", is: "his mother", feels: 95, wants: "him to start working" }, { name: "Roberto Rivera", is: "his father", feels: 77, wants: "him to find a stable job" }, { name: "Sofia Rivera", is: "his sister", feels: 66 }, { name: "Volta", is: "his cat", animal: true, wants: "the oven" }],
+  diary: [{ id: "a", date: "2026-07-27", kind: "plan", plan: "Accept the data entry job {he gets it}", went: "done", title: "The Badge", who: "Elena Rivera" }], ...more,
+});
+const MET = "it has happened, wholly or in what matters";
+
+test("wishes are held against what was done, once", () => {
+  assert.equal(wantsDue(carlos()), true, "a life begun before this was asked is asked about");
+  assert.equal(wantsDue(carlos({ wantsSince: "2026-07-28" })), false);
+  assert.equal(wantsDue(carlos({ diary: [] })), false, "nothing was done");
+  const talked = carlos({ wantsSince: "2026-07-28" });
+  talked.people[1].talk = [{ me: true, text: "I have a job now.", date: "2026-07-28" }];
+  assert.equal(wantsDue(talked), true);
+  talked.people[1].talk[0].me = false;
+  assert.equal(wantsDue(talked), false, "what they write by themselves is no answer to their wish");
+});
+
+test("everybody who wishes for something is asked about, with what was done, whoever was there", () => {
+  const { systemPrompt, userMessage, tool } = buildWantsRequest(carlos(), { plans: [{ date: "2026-08-02", text: "Buy a phone", went: "done", comes: "He buys it." }], date: "2026-08-03" });
+  assert.deepEqual(Object.keys(tool.schema.properties), ["wish1", "wish2"]);
+  assert.match(systemPrompt, /2\. 2026-07-27 Carlos Rivera set out to: Accept the data entry job \(done\)[\s\S]*3\. 2026-08-02 .*Buy a phone \(done\)/);
+  assert.match(userMessage, /Roberto Rivera, his father, .* wants: him to find a stable job/);
+  assert.deepEqual(tool.schema.properties.wish1.properties.where.enum, ["none of them", "1", "2", "3"]);
+});
+
+test("a wish is over only where a line shows it, and another comes in its place", () => {
+  const answer = { wish1: { where: "none of them", so: "He bought it.", stands: MET }, wish2: { where: "2", so: "Carlos Rivera accepted the job.", stands: MET } };
+  const settled = readWants(answer, carlos());
+  assert.deepEqual(settled, [{ who: "Roberto Rivera", met: true, so: "Carlos Rivera accepted the job." }]);
+  assert.doesNotMatch(JSON.stringify(buildNextWantsRequest(carlos(), settled, { date: "2026-08-03" })), /stable job/, "the old wish is not shown");
+  const after = withWants(carlos(), withNextWants(settled, { wish1: "to help him clean the garage," }), { date: "2026-08-03" });
+  const [mother, father] = after.people;
+  assert.deepEqual([mother.wants, father.wants, father.feels, father.memory.at(-1).text, after.wantsSince], ["him to start working", "to help him clean the garage", 82, "Carlos Rivera accepted the job.", "2026-08-03"]);
+  assert.deepEqual(normalizePerson(after), after);
+});
