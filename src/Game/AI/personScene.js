@@ -9,6 +9,7 @@
 
 import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
+import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, NEW_PAY, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
@@ -67,6 +68,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 900)}` : "", nameTold(person)].filter(Boolean).join(" "),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
+      oddTold(person, entry.date),
       // (Given how it ends, the 9B ended it with the first word: a troll was beaten before it had come in.)
       behind ? `[For you alone: what is really so, and how it would go by itself. Nobody says or shows it who would not. Nothing of it that the page does not tell has happened yet${last ? "" : `: it comes one step at a time, never the end of it at once, and ${name} is in the middle of it`}]\n${text(behind, 1500)}` : "",
       // (With his friends told to be people, a boy who shouted that they had to go was held on his chair until the exam was over.)

@@ -242,6 +242,23 @@ export const withLeft = (life, point, person) => {
 // Those of the cast who are in a point besides the player: whoever tells it has to know who they are.
 export const thereIn = (life, point, person, storyNow = null) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...list(point.who).map((name) => castOf(life, name))])]
   .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map(({ name, is, manner }) => ({ name, is, manner }));
+// Those of the cast who share a line of what is set down of them, one that puts people together (a House), and are where they are:
+// the nearest in age first.
+export const peersOf = (life, person, date, storyNow = null) => {
+  const lines = list(life?.sheet).filter((line) => line.tag).map((line) => ({ key: line.key, value: list(person?.sheet).find((one) => one.key === line.key)?.value })).filter((line) => line.value && !isUnsettled(life, person, line.key));
+  if (!lines.length) return [];
+  const born = (one) => parseGameDate(one?.born)?.year ?? 0;
+  return Object.values(life.cast ?? {}).filter((one) => fold(one.name) !== fold(person.name) && lines.some(({ key, value }) => fold(one.play?.meant?.[key] ?? one.play?.sheet?.[key]) === fold(value)) && isPupil(life, one, date) && atSchool(one, date, storyNow) && isAlive(one, date, storyNow))
+    .sort((one, other) => Math.abs(born(one) - born(person)) - Math.abs(born(other) - born(person))).slice(0, 5).map(({ name, is, manner }) => ({ name, is, manner }));
+};
+// Whom a part of the story that is not theirs has somewhere else on that day: a boy who had crashed a flying car sat at the feast.
+export const busyOn = (life, storyNow, person, date, but = "") => [...new Set(pointsBetween(life, addGameDays(date, -1) || date, date).filter((point) => !point.yearly && point.id !== but && cameSo(point.id, storyNow) && nearness(point, person, life) !== "mine").flatMap((point) => list(point.who)))].filter((name) => fold(name) !== fold(person?.name));
+// What they are while they are at the school: a plan to look after somebody there is no other work.
+export const schoolWork = (life, person, date) => {
+  const at = isGameDate(person?.entered) ? stageAt(life, person.entered, date) : 0;
+  if (at < 1 || at > list(life?.stages?.names).length || person.company) return "";
+  return clean(life.stages.work, 160) || clean(list(person.diary).find((entry) => entry.kind === "start")?.title, 160);
+};
 // Whom somebody named in a point knows after it: those it names, and the others who are in it with them, unless it is half the world.
 const MET_MOST = 8;
 export const metIn = (life, point) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...(list(point.who).length <= MET_MOST ? list(point.who).map((name) => castOf(life, name)) : [])])].filter((one) => one && !one.apart);

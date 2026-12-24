@@ -44,6 +44,7 @@ export const journalTurn = ({
     mode = "jump",
     receipt = null,
     covertOperations = [],
+    lifeDays = null,
 } = {}) => {
     const excluded = new Set(asArray(excludeEventIds).map(asText).filter(Boolean));
     return {
@@ -71,6 +72,8 @@ export const journalTurn = ({
         // still true of the kept prefix, and told again with the intervention.
         receipt: receipt && typeof receipt === "object" ? receipt : null,
         covertOperations: asArray(covertOperations),
+        // The days of the player's person, as they were landed (runtime/lifeBack.js cutDays).
+        ...(lifeDays ? { lifeDays } : {}),
     };
 };
 
@@ -108,15 +111,16 @@ export const closingDateAfterIntervene = ({ keptEvents = [], originDate = "", mi
 // The journal cut down to its first `keptCount` events — the ones revealed —
 // as the result a turn is applied from. `dropped` is what never happened, for
 // the receipt and the log.
-export const truncateTurn = (journal, keptCount, { originDate = "", minimumDate = "" } = {}) => {
+// `stopDate`: the round ends on that day instead, with whatever had happened by then.
+export const truncateTurn = (journal, keptCount, { originDate = "", minimumDate = "", stopDate = "" } = {}) => {
     const events = asArray(journal?.events);
-    const count = Math.max(1, Math.min(events.length, Math.round(Number(keptCount) || 0)));
+    const count = stopDate ? events.filter((event) => compareGameDates(event?.date, stopDate) <= 0).length : Math.max(1, Math.min(events.length, Math.round(Number(keptCount) || 0)));
     const kept = events.slice(0, count);
     const dropped = events.slice(count);
     const journalIds = events.map((event) => asText(event?.id));
     const keptIds = new Set(kept.map((event) => asText(event?.id)).filter(Boolean));
     const keepUpdates = (updates) => asArray(updates).filter((update) => referencesKept(update, journalIds, keptIds));
-    const closingDate = closingDateAfterIntervene({ keptEvents: kept, originDate, minimumDate });
+    const closingDate = stopDate || closingDateAfterIntervene({ keptEvents: kept, originDate, minimumDate });
     return {
         result: {
             events: kept,

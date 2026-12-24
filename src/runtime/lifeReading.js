@@ -17,17 +17,17 @@ export const newPages = (person) => {
   return open.filter((entry) => entry.round === last);
 };
 const lifeOf = (person) => `${person.name}|${person.diary[0]?.date ?? ""}`;
-// (By their titles too: a turn taken back and lived again has the same ids and other days.)
-export const daysOf = (pages) => [pages[0]?.round, pages.length, pages[0]?.title, pages.at(-1)?.title].join("|");
+// (By its title too: a turn taken back and lived again has the same ids and other days.)
+export const markOf = (page) => `${page?.id}|${page?.title}`;
 const kept = (storage) => { try { const all = JSON.parse(storage?.getItem(KEY) ?? "[]"); return Array.isArray(all) ? all : []; } catch { return []; } };
 
 // Which of them is open: 0 for the first, up to the last.
 export const readingAt = (storage, person, pages) => {
   if (pages.length < 2) return 0;
-  const [, days, at] = kept(storage).find((one) => one?.[0] === lifeOf(person)) ?? [];
-  return days === daysOf(pages) && Number.isInteger(at) ? Math.max(0, Math.min(pages.length - 1, at)) : 0;
+  const [, mark] = kept(storage).find((one) => one?.[0] === lifeOf(person)) ?? [];
+  return Math.max(0, pages.findIndex((page) => markOf(page) === mark));
 };
-export const keepReading = (storage, person, pages, at) => {
+export const keepReading = (storage, person, page) => {
   const life = lifeOf(person);
-  try { storage?.setItem(KEY, JSON.stringify([[life, daysOf(pages), at], ...kept(storage).filter((one) => one?.[0] !== life)].slice(0, LIVES_KEPT))); } catch { /* It is only a place in a book. */ }
+  try { storage?.setItem(KEY, JSON.stringify([[life, markOf(page)], ...kept(storage).filter((one) => one?.[0] !== life)].slice(0, LIVES_KEPT))); } catch { /* It is only a place in a book. */ }
 };

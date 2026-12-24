@@ -22,6 +22,7 @@
 
 import { withRules } from "./kept.js";
 import { isPart } from "./lifeClock.js";
+import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
@@ -69,7 +70,7 @@ export const WENT = Object.freeze({ done: "done", "done in part": "part", "under
 // "heard": somebody they know tells them of their own life; "days": an ordinary stretch of it, when they set out to do nothing.
 // "story": something of the scenario's own story, where they were (lifeWorld.js).
 // "raise": their pay followed prices; "vote": an election, `what` being the party they voted for ("" where they did not).
-export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill", "heard", "days", "story", "opening"]);
+export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill", "heard", "days", "story", "opening", "next"]);
 // Whether days have passed for them, or they have acted in the scene it begins with: until then who they are can still be written anew.
 export const hasLived = (person) => list(person?.diary).some((entry) => entry.kind !== "start" && !(entry.kind === "opening" && !list(entry.lines).some((line) => line.me)));
 export const isFirstTurn = (person) => list(person?.diary).every((entry) => ["start", "opening"].includes(entry.kind));
@@ -163,6 +164,8 @@ export const normalizePerson = (raw) => {
     // The story behind them, in the player's words, and who may know it (runtime/lore.js). `loreText`: as it was typed, until it
     // has been gone through; `seems`: what people take them for; `trueName`: where they live under another.
     ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(clean(raw.opening) ? { opening: String(raw.opening).trim().slice(0, OPENING_MOST) } : {}), ...(raw.back?.name ? { back: raw.back } : {}), ...(list(raw.nameTo).length ? { nameTo: normalizeTold(raw.nameTo) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
+    // What people there find unusual about them (runtime/lifeOdd.js).
+    ...(normalizeOdd(raw.odd) ? { odd: normalizeOdd(raw.odd) } : {}),
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
@@ -387,6 +390,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
   person.about ? `In the player's words: ${clean(person.about, 1200)}` : "",
   lore.length ? `\n[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${lore.some((one) => one.known !== "all") ? `${SECRETS_KEPT}\n` : ""}` : "",
+  oddTold(person, person.diary.at(-1)?.date) ? `\n${oddTold(person, person.diary.at(-1)?.date)}\n` : "",
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
@@ -871,7 +875,7 @@ export const withSceneClosed = (person, entryId) => {
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;
-export const canStepIn = (person, entry, date) => ["plan", "people", "news", "story", "opening"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+export const canStepIn = (person, entry, date) => ["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
 
 // `reply`: { says, feels, remembers, agreed: { text, day }, money: "gives" | "gets" } — whether
 // the player's person hands over the sum named in the talk, or is given it.

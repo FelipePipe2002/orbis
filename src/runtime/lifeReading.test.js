@@ -19,12 +19,14 @@ test("the days that have just passed are read from their first page", () => {
 test("the place is kept, and new days begin at their first page again", () => {
   const store = storage();
   const person = life(page(2, 3), page(2, 4), page(2, 5));
-  keepReading(store, person, newPages(person), 2);
+  keepReading(store, person, newPages(person)[2]);
   assert.equal(readingAt(store, person, newPages(person)), 2);
   assert.equal(readingAt(store, { ...person, name: "Somebody else" }, newPages(person)), 0);
   const next = life(...person.diary.slice(1), page(3, 6), page(3, 7));
   assert.equal(readingAt(store, next, newPages(next)), 0);
-  const again = life(page(2, 3, "Another day"), page(2, 4), page(2, 5));
+  const added = life(page(2, 3), { ...page(2, 3), id: "added" }, page(2, 4), page(2, 5));
+  assert.equal(readingAt(store, added, newPages(added)), 3, "a page put in before it does not lose the place");
+  const again = life(page(2, 3), page(2, 4), page(2, 5, "Another day"));
   assert.equal(readingAt(store, again, newPages(again)), 0, "a turn taken back and lived again");
 });
 

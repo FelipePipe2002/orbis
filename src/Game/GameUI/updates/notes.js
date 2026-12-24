@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/lifeBack.js, AI/personNext.js, runtime/lifeOdd.js, GameUI/life.jsx After.
+    id: "2026-12-take-it-back",
+    kind: "minor",
+    date: "2026-12-26",
+    banners: [{
+      title: "Take it back, or see what happens next",
+      items: [
+        "In a scene, take back what you said: it and all that followed is undone, and your words are there to be changed.",
+        "Go back to an earlier page of your last days and play on from there. What came after it never happened.",
+        "\"See what happens next\" adds one more event to a page, such as the table cheering for its new pupil. You can say what you want to see, or take the event back.",
+        "People notice what is unusual about you, and wonder: somebody who joins a school a year late is talked about for some weeks.",
+        "What a scene decides about you, such as your House, stands on your page at once.",
+        "A pupil stays a pupil, whatever they set out to do, and a quiet evening with a book stays quiet.",
+      ],
+    }],
+  },
+  {
     // GameUI/time.jsx TimelineSkipPanel, lifeTime.jsx, planDraft.js, panelResize.jsx, panelSize.js.
     id: "2026-12-bigger-panels",
     kind: "minor",

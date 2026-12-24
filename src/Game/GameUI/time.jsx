@@ -19,7 +19,7 @@ import { keepPlanDraft } from "./planDraft.js";
 import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
-import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
+import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
 import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
 import { checksHeldError } from "../AI/turnChecks.js";
 import { describePlayerTurnFailures } from "../AI/playerTurnFailures.js";
@@ -3060,7 +3060,7 @@ const DateWidget = ({
         void begin();
     };
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ cancel }) => { if (cancel) { goesOn.current = false; cancelJump(); } else setPanel("skip"); };
+    letTimePass.current = ({ cancel, backTo }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (backTo) void runIntervene({ page: backTo }); else setPanel("skip"); };
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);
@@ -3356,15 +3356,16 @@ const DateWidget = ({
     // Stop the round after the events revealed so far. The engine rolls back to
     // the turn's snapshot and applies the kept prefix again, without a request;
     // the panel then shows the shorter turn, fully revealed.
-    const runIntervene = async () => {
+    // (`page`: a page of the days of the player's person, with which they end instead.)
+    const runIntervene = async ({ page = "" } = {}) => {
         const keep = Math.max(1, visibleEventCount);
-        if (isLoading || jumpAbortRef.current || !canInterveneTurn) return false;
+        if (isLoading || jumpAbortRef.current || !(canInterveneTurn || page)) return false;
         setIsLoading(true);
         setError("");
         setFallbackWarning("");
         logDebugEvent("turn", `Intervening after event ${keep} of the last turn.`, { round: gameData?.round ?? 0 });
         try {
-            const result = await interveneAfterEvent(keep);
+            const result = page ? await goBackTo({ entryId: page }) : await interveneAfterEvent(keep);
             if (result) {
                 logDebugEvent("turn", `Intervention complete — the round now stops on ${result.closingDate}.`, {
                     kept: result.kept,
@@ -3382,6 +3383,7 @@ const DateWidget = ({
         } catch (interveneError) {
             console.error("Failed to intervene:", interveneError);
             setError(interveneError.message || "Failed to stop the round.");
+            if (page) setPanel("skip");
         } finally {
             setIsLoading(false);
         }
@@ -4011,7 +4013,7 @@ const DateWidget = ({
         canRollbackTurn={undoCount > 0 && !isLoading && !skipInFlight && !isRetryingHeld && !olderTurnRecord}
         onRollbackTurn={() => runUndo({ stayOnHistory: true })}
         canIntervene={canInterveneTurn && undoCount > 0 && !isLoading && !skipInFlight && !isRetryingHeld && !olderTurnRecord}
-        onIntervene={runIntervene}
+        onIntervene={() => runIntervene()}
         // The last written turn's offer, never on a skip still being written:
         // that skip replaces it.
         offeredInteractiveId={!skipInFlight && !olderTurnRecord && shownOffer ? shownOffer.id : ""}

@@ -46,7 +46,7 @@ test("behind the buttons, nothing that writes a turn starts while a skip or a re
     assert.match(slice("const runJump = async (", "const cancelJump = "), /if \(!gameData \|\| days == null \|\| isLoading \|\| jumpAbortRef\.current\) \{\s*return;/);
     assert.match(slice("const retryHeld = async (", "const discardHeld = "), /if \(isRetryingHeld \|\| isLoading \|\| jumpAbortRef\.current \|\| !held\) return;/);
     assert.match(slice("const runUndo = async (", "const runIntervene = async"), /if \(isLoading \|\| jumpAbortRef\.current \|\| undoCount <= 0\) \{\s*return false;/);
-    assert.match(slice("const runIntervene = async", "const polityLookup = "), /if \(isLoading \|\| jumpAbortRef\.current \|\| !canInterveneTurn\) return false;/);
+    assert.match(slice("const runIntervene = async", "const polityLookup = "), /if \(isLoading \|\| jumpAbortRef\.current \|\| !\(canInterveneTurn \|\| page\)\) return false;/);
     // Both the skip and the retry hold it for exactly as long as they run.
     for (const [start, end] of [["const runJump = async (", "const cancelJump = "], ["const retryHeld = async (", "const discardHeld = "]]) {
         const body = slice(start, end);
