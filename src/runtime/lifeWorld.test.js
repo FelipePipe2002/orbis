@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, withLeft, withSheet, withStory } from "./lifeWorld.js";
 import { normalizePerson, worldWithPerson } from "./person.js";
 
 const life = {
@@ -205,4 +205,15 @@ test("a pupil is one of the cast of that age who is there, or somebody else who 
   assert.equal(isPupil(life, { name: "Pim", is: "a friend from her year", at: "school" }, "2000-10-01"), true);
   assert.equal(isPupil(life, { name: "Hild", is: "her Head of House", at: "school" }, "2000-10-01"), false);
   assert.equal(isPupil(life, { name: "Ina Voss", is: "her mother" }, "2000-10-01"), false);
+});
+
+test("whom nobody can find is not at the school, not named, and out of reach but for those they hide with", () => {
+  const away = { ...life, cast: { ...life.cast, orr: { ...life.cast.orr, gone: [{ from: "2000-11-01", to: "2000-11-30", by: "fire" }] } } };
+  const one = mara();
+  const lost = (date, person = one, now = null) => isLost(away, person, { name: "Edmund Orr" }, date, now);
+  assert.deepEqual([lost("2000-10-31"), lost("2000-11-05"), lost("2000-12-01")], [false, true, false]);
+  assert.equal(lost("2000-11-05", one, { points: { fire: { standing: "off" } } }), false, "it never came to that");
+  assert.equal(lost("2000-11-05", { ...one, company: { with: ["Edmund Orr"] } }), false);
+  assert.equal(atSchool(away.cast.orr, "2000-11-05"), false);
+  assert.deepEqual(castNamed(away, "I look for Orr", "2000-11-05"), []);
 });

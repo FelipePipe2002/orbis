@@ -25,6 +25,7 @@ export const selectCountry = (game) => game?.country ?? "";
 export const selectWorld = (world) => world;
 // A scenario's own world to live in (runtime/lifeWorld.js), or null.
 export const selectLife = (world) => livesInWorld(world);
+export const selectStory = (world) => world?.storyNow ?? null;
 // What a piece of news did, as the diary marks it (runtime/person.js TOUCHES).
 const TOUCH_TOLD = Object.freeze({
     "it costs them something once": "Cost you", "somebody pays them something for it, once": "Brought you", "work stops for some days, unpaid": "Days without pay", "living gets dearer for them": "Living is dearer now",

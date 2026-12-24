@@ -24,8 +24,10 @@ test("whether what a point rests on has fallen is held against the report alone,
   const found = { fact1: { against: "Mara set out to take the lantern from Orr", now: "it is still true after that", words: "" } };
   assert.equal(readTouchedFacts(found, fire.needs, report).length, 1, "it was let stand all the same: asked once more");
   assert.deepEqual(readTouchedFacts({ fact1: { ...found.fact1, now: "the report does not touch it" } }, fire.needs, report), []);
-  const { both: sure } = buildFallenRequest({ fact: "Orr has the lantern", words: "Take the lantern from Orr" }).tool.schema.properties;
-  assert.deepEqual([isFallen({ both: sure.enum[1] }), isFallen({ both: sure.enum[0] })], [true, false]);
+  const { which: sure } = buildFallenRequest({ fact: "Orr has the lantern", words: "Take the lantern from Orr" }).tool.schema.properties;
+  assert.deepEqual([isFallen({ which: sure.enum[1] }), isFallen({ which: sure.enum[0] })], [true, false]);
+  assert.deepEqual(buildFallenRequest({ fact: "Orr is free", words: "He is in the hills", undone: ["Orr has been caught", "Orr has died"] }).tool.schema.properties.which.enum, ["none of these", "Orr has been caught", "Orr has died"]);
+  assert.equal(buildFallenRequest({ fact: "Orr is alive", words: "x", undone: "Orr has died" }).tool.schema.properties.which.enum[1], "Orr has died");
 });
 
 test("a point that has lost what it rested on does not come, or comes as its page was mended", () => {
@@ -43,7 +45,12 @@ test("how a point ended is as it was written unless something is told to differ"
   const other = readSettled({ told: "They came down in time.", ended: schema.ended.enum[1], differs: "Orr lives." }, fire);
   assert.equal(other.how, "Orr lives.");
   assert.deepEqual(other.dead, []);
-  assert.deepEqual(other.changes, ['"The fire": Orr lives.']);
+  const same = readSettled({ told: "It was Orr.", ended: schema.ended.enum[1], differs: "Orr died in the fire.", dies1: "dies in it all the same" }, fire);
+  assert.equal(same.how, AS_WRITTEN, "whoever was to die has died: that it is told in other words is nothing new");
+  const fair = { ...fire, dead: [], otherwise: ["the tower still stands"] };
+  const { turned } = buildSettleRequest(mara, fair, page).tool.schema.properties;
+  const ended = (which) => readSettled({ told: "So it was.", ended: schema.ended.enum[1], differs: "Orr wore a red hat.", turned: which }, fair).changes.length;
+  assert.deepEqual([ended(turned.enum[0]), ended(turned.enum[1])], [0, 1]);
 });
 
 test("what a page settles is what is called out on it, and what was meant where the player left it alone", () => {

@@ -34,3 +34,16 @@ test("nobody speaks for the player, and work is given only where a scene ends so
   assert.equal(readScene({ ...answer, stands: "it ends badly for them" }, carlos, "x").work, undefined);
   assert.equal(readScene({ scene: [] }, carlos, "x"), null);
 });
+
+test("a great moment goes where the player goes, and whoever is far away does not speak in it", () => {
+  const request = buildSceneRequest(carlos, page(), "I run. Ana!", { story: { along: [] }, absent: ["Ana Lopez"] });
+  const { then, scene } = request.tool.schema.properties;
+  assert.ok(then);
+  assert.ok(!scene.items.properties.who.enum.includes("Ana Lopez"));
+  const later = buildSceneRequest(carlos, page([mine]), "I run.", { story: { along: ["Ana Lopez"] } });
+  assert.match(later.userMessage, /\[Ana Lopez is in it with Carlos Rivera/);
+  assert.equal(later.tool.schema.properties.stands.enum.length, 1, "it is not over with the second word");
+  assert.equal("then" in buildSceneRequest(carlos, page(), "I run.", {}).tool.schema.properties, false);
+  const beat = readScene({ then: "Carlos stands in the street.", scene: [{ who: "a driver", says: "Get in, then." }], stands: "it goes on" }, carlos, "I run.", page());
+  assert.deepEqual(beat.lines.map((line) => line.says), ["Carlos stands in the street.", "Get in, then."]);
+});

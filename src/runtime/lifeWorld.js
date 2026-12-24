@@ -20,8 +20,11 @@
 //   gauges    [{ name, what, usual }]: what is shown beside health and mood
 //   roles     [{ id, says, tags, stage?, paid? }]: what a new person can be there
 //   things    [name]: objects the story turns on
+//   undone    { fact: text or [text] }: how a fact the story rests on (`needs`) would have come to an end,
+//             each way by itself
 //   cast      { id: … }: the people of that world. Whoever has `play` can be lived as.
-//             `school` [{ from, to }]: when they are where the school is, `while` a fact of the story holds.
+//             `school` [{ from, to }]: when they are where the school is, `while` a fact of the story holds;
+//             `gone` [{ from, to, by? }]: when nobody can find them or hear from them.
 //   letters   how those who are apart hear of each other there: "by owl post"
 //   scenes    [{ id, for, stages?, from?, to?, skip?, weekday?, where, with?, seen, opens }]: everyday
 //             moments of which one or two come into a stretch of days; `with`: the first of
@@ -29,8 +32,9 @@
 //   story     [point]: what is to come. See below.
 //
 // A POINT of the story: { id, date, title, truth, seen, public, opens, where, who,
-// for, needs, rests?, meets, but?, stages?, own?, sets?, leaves?, returns? }. `needs`: [fact], what has to be so for it, each by itself;
-// `rests`: [id], earlier points without which it is not the same. It is there for whoever has a tag of
+// for, needs, rests?, otherwise?, meets, but?, stages?, own?, sets?, leaves?, returns? }. `needs`: [fact], what has to be so for it, each by itself;
+// `rests`: [id], earlier points without which it is not the same;
+// `otherwise`: [text], what would really turn it round (beside who dies in it). It is there for whoever has a tag of
 // `for` (`but` those), of one of those years (`stages`) if it says so, and with `own`
 // it is theirs to act in; with `yearly` { from, to, except } its date is a day of every
 // year; `sets` { key, meant: { name: value } } is what it settles of the sheet. `truth` is what happens and why, and is told to nobody but
@@ -117,7 +121,7 @@ export const castNow = (one, date, storyNow = null) => ({ about: list(one?.about
 export const isAlive = (one, date, storyNow = null) => !one?.dies || compareGameDates(one.dies, date) > 0 || (Boolean(one.diesIn) && !cameSo(one.diesIn, storyNow) && !list(storyNow?.points?.[one.diesIn]?.dead).includes(one.name));
 
 // Those of the cast a text names who are about on that day, and can be come upon (`apart`: they cannot).
-export const castNamed = (life, text, date, storyNow = null) => { const said = ` ${fold(String(text ?? "").replace(/[^\p{L}\p{N}'’ -]+/gu, " ").replace(/['’]s\b/g, " ")).slice(0, 4000)} `; return Object.values(life?.cast ?? {}).filter((one) => !one.apart && isAlive(one, date, storyNow) && (!one.born || compareGameDates(one.born, date) <= 0) && (!one.from || compareGameDates(one.from, date) <= 0) && [one.name, ...list(one.aliases)].some((name) => said.includes(` ${fold(name)} `))); };
+export const castNamed = (life, text, date, storyNow = null) => { const said = ` ${fold(String(text ?? "").replace(/[^\p{L}\p{N}'’ -]+/gu, " ").replace(/['’]s\b/g, " ")).slice(0, 4000)} `; return Object.values(life?.cast ?? {}).filter((one) => !one.apart && !isGone(one, date, storyNow) && isAlive(one, date, storyNow) && (!one.born || compareGameDates(one.born, date) <= 0) && (!one.from || compareGameDates(one.from, date) <= 0) && [one.name, ...list(one.aliases)].some((name) => said.includes(` ${fold(name)} `))); };
 
 // Somebody of the cast as one the player's person knows (runtime/person.js people).
 // (`to`: the name of the player's person; `one.feels` { name: 0-100, all }, how they feel from the first.)
@@ -240,7 +244,10 @@ export const termAt = (life, person, date) => {
 const HOUSEHOLD = /\b(?:mother|father|brother|sister|twin|grandmother|grandfather|uncle|aunt|cousin|wife|husband|guardian)\b/i;
 // (`while`: a fact of the story without which they are not there any more.)
 const isFallenFact = (fact, storyNow) => Boolean(fact) && list(storyNow?.fallen).some((one) => one.fact === fact);
-export const atSchool = (one, date, storyNow = null) => !isFallenFact(one?.while, storyNow) && list(one?.school).some((entry) => within(entry, date));
+export const isGone = (one, date, storyNow = null) => list(one?.gone).some((entry) => within(entry, date) && cameSo(entry.by, storyNow));
+// Whether somebody the player's person knows is out of reach (not for those they are hiding with).
+export const isLost = (life, person, one, date, storyNow = null) => !list(person?.company?.with).some((name) => fold(name) === fold(one?.name)) && isGone(castOf(life, one?.name), date, storyNow);
+export const atSchool = (one, date, storyNow = null) => !isGone(one, date, storyNow) && !isFallenFact(one?.while, storyNow) && list(one?.school).some((entry) => within(entry, date));
 // Whether somebody a pupil knows is somewhere else: at school, whoever is not there; at home, whoever is not of the family.
 export const isFar = (life, person, one, date, storyNow = null) => {
   if (person?.company) return !one.animal && !list(person.company.with).some((name) => fold(name) === fold(one.name));

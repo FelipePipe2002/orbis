@@ -60,15 +60,20 @@ export const readTouchedFacts = (answer, facts, report) => facts.flatMap((fact, 
 });
 export const reportOf = (pages, name) => pages.map((entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `${name} set out to (in ${name}'s own words): "${text(saidOf(entry, (kind) => kind !== "note"), 240)}". It is ${entry.went === "part" ? "done in part" : entry.went === "done" ? "done" : "not done"}. ` : ""}${settledIn(entry) ? `This has really happened: ${text(settledIn(entry), 300)}. ` : ""}${pageTold(entry, 700)}${entry.turned ? ` ${entry.turned}` : ""}`);
 
-// One of them once more, by itself: a yes that comes easily among others does not always come twice.
-const BOTH = "yes, both can be so on the same evening";
-const MAKES = "no, if this has happened it cannot be so any more";
-export const buildFallenRequest = ({ fact, words: said }, { language = "" } = {}) => ({
-  tool: { name: "submit_answer", description: "Whether both can be so.", schema: record({ happened: words(4, 120, "What has happened by these words, and to whom or to what."), both: pick([BOTH, MAKES], `Whether it can be so all the same that ${text(fact, 160)}.`) }) },
-  systemPrompt: ["Something has happened. You are asked whether something else can still be so. Only what the words plainly say has happened: a visit, a talk, a question, help or a kindness takes nothing away from anybody.", inLanguage(language)].filter(Boolean).join(" "),
-  userMessage: `[It has happened] ${said}\n[Is it still so?] ${text(fact, 160)}.`,
-});
-export const isFallen = (answer) => answer?.both === MAKES;
+// One of them once more, by itself, and by the ways it could have come to an end, in the author's own words (`undone`): which of
+// them has happened? (Asked whether a statement can still be so, the 9B had a man in the Highlands be dead; asked for all the ways
+// in one sentence with "or" between them, it said yes to a rat that had been fed.)
+const NONE = "none of these";
+// `report`: all that was done. (By the words it had found alone, which were now and then only half a sentence, it missed some.)
+export const buildFallenRequest = ({ fact, words: said, undone = [], report = [] }, { language = "" } = {}) => {
+  const ways = [undone].flat().map((way) => text(way, 140)).filter(Boolean);
+  return {
+    tool: { name: "submit_answer", description: "What has happened.", schema: record({ happened: words(4, 140, "What has happened by these words, and to whom or to what."), which: pick([NONE, ...(ways.length ? ways : [`it is no longer so that ${text(fact, 140)}`])], "Which of these the words say has happened, or describe happening. A guess, a likelihood or something like it is none.") }) },
+    systemPrompt: ["You are given what was done, and are asked whether one of a few things has come about by it. Mostly none has.", inLanguage(language)].filter(Boolean).join(" "),
+    userMessage: `[What was done]\n${report.length ? report.join("\n") : said}`,
+  };
+};
+export const isFallen = (answer) => Boolean(text(answer?.which)) && answer.which !== NONE;
 
 // Who was to die in it: whether they do, where it goes otherwise.
 const DIES = "dies in it all the same";
@@ -122,9 +127,10 @@ export const buildSettleRequest = (person, point, page, { settles = null, storyN
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     did: words(4, 220, `What ${person.name} did in it, by the page. "Nothing" if they did not act.`),
     ...(settles?.of?.length && !settles.is ? { settled: pick(settles.of, `${settles.key}: what it comes to for ${person.name}, by who they are and what they said there.`) } : {}),
-    ended: pick([AS_MEANT, DIFFERENT], `As written, unless what ${person.name} did makes that impossible. Where they did nothing, it ends as written, with ${person.name} doing in it what is written of them.`),
+    ended: pick([AS_MEANT, DIFFERENT], `As written, unless what ${person.name} did makes that impossible. Where they did nothing, or the page stops before the end, it goes on from there and ends as written, with ${person.name} doing in it what is written of them: that somebody was afraid, objected or was slow is no reason for another end.`),
     told: words(80, 620, `How it ended, for ${person.name}: three to five sentences in the past tense of what ${person.name} did, saw and was told, up to the end of it. Nothing they could not know, and no hint that there is more to it.`),
     differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
+    ...(list(point.otherwise).length ? { turned: pick([NONE, ...point.otherwise.map((way) => text(way, 140))], "Which of these it has come to, by the page. Mostly none.") } : {}),
     ...askDying(point),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
@@ -134,8 +140,12 @@ export const buildSettleRequest = (person, point, page, { settles = null, storyN
 export const readSettled = (answer, point, { settles = null } = {}) => {
   const told = whole(answer?.told, 620, 680);
   if (!told) return null;
-  const differs = answer.ended === DIFFERENT ? whole(answer.differs, 260, 300) : "";
-  return { told, ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || AS_MEANT, dead: differs ? readDying(answer, point) : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
+  // (Said by it to have ended otherwise, a death that was written was "otherwise" too, in other words, and compared again it was no
+  // surer: it is otherwise where somebody lives or dies who was not to, or where one of the author's own turns has come about.)
+  const dead = readDying(answer, point);
+  const turned = list(point.dead).length ? dead.length !== list(point.dead).slice(0, 9).length : Boolean(text(answer?.turned)) && answer.turned !== NONE;
+  const differs = answer.ended === DIFFERENT && turned ? whole(answer.differs, 260, 300) || text(answer.turned, 160) : "";
+  return { told, ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || AS_MEANT, dead: differs ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
 };
 
 // ---- The paper ------------------------------------------------------------------------------------------------------

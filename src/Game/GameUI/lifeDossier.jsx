@@ -7,13 +7,13 @@ import { isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { isFar, stageTold } from "../../runtime/lifeWorld.js";
+import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
 import { forLife, healthWord, moneyText, moodWord, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
 import { StandingCard } from "./homeFront.jsx";
-import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, useGifts, useLife } from "./life.jsx";
+import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
 import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
@@ -133,6 +133,7 @@ const Life = ({ person, life, date }) => {
 
 // The coldest first, as at home: that is where the next trouble comes from.
 const People = ({ person, life, date }) => {
+    const storyNow = useRuntimeState("world", selectStory);
     const waiting = new Set(person.asks.map((ask) => ask.who));
     return (
         <>
@@ -142,10 +143,10 @@ const People = ({ person, life, date }) => {
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={one.wants}>
             {one.own?.some((entry) => entry.known) && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known).text}</span></p>}
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
+            {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
             <Link onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : isFar(life, person, one, date) ? "Write to them" : "Talk"}</Link>
             {!isFar(life, person, one, date) && <Link onClick={() => openLife("actions", { draft: `Go with ${one.name} to ` })}>Do something with them</Link>}
-            </div>
+            </div>}
             </StandingCard>
         ))}
         </div>

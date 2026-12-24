@@ -354,7 +354,7 @@ const bestOf = (one) => { const [best] = (one.skills ?? []).filter((skill) => !s
 // `only`: those of their people to speak of (all of them where it is not given).
 export const describePerson = (person, { diary = 5, asks = true, only = null } = {}) => [
   `[${person.name}]`,
-  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night: ${person.term.lives || person.term.town}.` : "", person.lives ? `${person.term ? "Home in the holidays, far away" : "Home"}: ${person.lives}` : "", person.town ? `${person.term ? "It is in" : "Town:"} ${person.town}.` : ""].filter(Boolean).join(" "),
+  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night, and has done for weeks: ${person.term.lives || person.term.town}. Whoever comes to them comes there.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
