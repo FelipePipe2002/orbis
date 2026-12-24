@@ -505,7 +505,7 @@ export const withPosted = (person, { id = "", words = "", gain = 0, saw = [], of
 
 // Who among those they know can show them how: somebody who likes them and is clearly better at it.
 export const TEACHES_FROM = 55;
-export const teacherOf = (person, name) => person.people.map((one) => ({ one, skill: one.skills?.find((skill) => fold(skill.name) === fold(name)) }))
+export const teacherOf = (person, name) => person.people.map((one) => ({ one, skill: one.skills?.find((skill) => !skill.general && fold(skill.name) === fold(name)) }))
   .filter(({ one, skill }) => skill && one.feels >= TEACHES_FROM && skill.value >= (person.skills.find((own) => fold(own.name) === fold(name))?.value ?? 0) + 12)
   .sort((a, b) => b.skill.value - a.skill.value)[0]?.one ?? null;
 

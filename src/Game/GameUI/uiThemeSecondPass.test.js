@@ -37,7 +37,7 @@ test("Community reuses upstream themed cards while tinting neutral inputs", () =
 test("Actions and Settings controls use opt-in palettes with original color fallbacks", () => {
   assert.match(actions, /background: "var\(--oh-ui-overlay-card, rgba\(255,255,255,0\.05\)\)"/);
   assert.match(actions, /event\.currentTarget\.style\.background = "var\(--oh-ui-hover,/);
-  assert.match(actions, /background: inputValue\.trim\(\) && !isSubmitting && !isImproving \? "var\(--oh-ui-active, #3b82f6\)"/);
+  assert.match(actions, /background: ready \? "var\(--oh-ui-active, #3b82f6\)"/);
   assert.match(actions, /boxShadow: "inset 0 0 0 1px var\(--oh-ui-accent, transparent\)"/);
   assert.match(settings, /const primaryButtonStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-active,/);
   assert.match(settings, /backgroundColor: enabled \? \(inactive \? "var\(--oh-ui-hover,/);

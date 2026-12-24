@@ -1,187 +1,76 @@
 /*! Open Historia — the life of the person the player is © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-.oh-life, .oh-life-days, .oh-life-dossier, .oh-life-tabs {
+/* The chat, Actions and Myself are drawn with the country's own parts (chat.jsx, actions.jsx, stats.jsx);
+   here is what is a person's alone, in the same colours. */
+.oh-life-days, .oh-life-tabs, .oh-life-begin, .oh-life-ballot {
   --life-line: var(--oh-ui-line, rgba(255, 255, 255, 0.12));
   --life-soft: rgba(255, 255, 255, 0.76);
-  --life-faint: rgba(255, 255, 255, 0.58);
-  --life-ink: #f3efe6;
-  --life-warm: #e8c37a;
+  --life-faint: rgba(255, 255, 255, 0.55);
+  --life-accent: var(--oh-ui-accent, #7dd3fc);
 }
-.oh-life {
-  backdrop-filter: var(--oh-hud-blur);
-  background: var(--oh-ui-bg, rgba(22, 23, 27, 0.97));
-  border: 1px solid var(--life-line);
-  border-radius: 14px;
-  bottom: calc(-1 * 100dvh);
-  box-shadow: var(--oh-hud-shadow);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  font-family: sans-serif;
-  height: calc(100dvh - 9rem);
-  left: calc(0.5rem + env(safe-area-inset-left, 0px));
-  opacity: 0;
-  overflow: hidden;
-  pointer-events: none;
-  position: fixed;
-  text-align: left;
-  transition: bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease;
-  width: min(30rem, calc(100vw - 6.5rem));
-  z-index: 9998;
-}
-.oh-life.is-open { bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px)); opacity: 1; pointer-events: auto; }
-.oh-life.is-wide { width: min(56rem, calc(100vw - 6.5rem)); }
-.oh-life.is-narrow { width: calc(100vw - 1rem); }
-:is(.oh-life, .oh-life-days, .oh-life-dossier) :is(h2, h3, p, dl, dd, ol, ul) { margin: 0; padding: 0; }
-:is(.oh-life, .oh-life-days, .oh-life-dossier) :is(ol, ul) { list-style: none; }
-
-.oh-life > header { align-items: center; border-bottom: 1px solid var(--life-line); display: flex; flex-shrink: 0; min-height: 3.2rem; padding: 0 3.25rem 0 1.25rem; position: relative; }
-.oh-life > header h2 { font-size: 1.02rem; font-weight: 750; }
-.oh-life-who { flex: 1 1 14rem; min-width: 0; }
-.oh-life-who h2 { font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.45rem; font-weight: 700; line-height: 1.15; }
-.oh-life-who small { color: var(--life-faint); font-size: 0.95rem; font-weight: 400; margin-left: 0.5rem; }
-.oh-life-who p { color: var(--life-soft); font-size: 0.8rem; line-height: 1.4; margin-top: 0.2rem; }
-.oh-life-dossier dl { display: grid; gap: 0.8rem 1.25rem; grid-template-columns: 1fr 1fr; }
-.oh-life-dossier dt { color: var(--life-faint); font-size: 0.7rem; }
-.oh-life-dossier dd { font-size: 0.9rem; font-variant-numeric: tabular-nums; font-weight: 700; margin-top: 0.1rem; }
-.oh-life-dossier dd.is-low { color: #fca5a5; }
-.oh-life-close { background: none; border: 0; color: rgba(255, 255, 255, 0.7); cursor: pointer; font-size: 1rem; height: 2.5rem; position: absolute; right: 0.4rem; top: 0.35rem; width: 2.5rem; }
-.oh-life-close:hover { color: #fff; }
-.oh-life-meter { background: rgba(255, 255, 255, 0.14); border-radius: 2px; display: block; height: 0.22rem; margin-top: 0.3rem; min-width: 4.5rem; overflow: hidden; }
-.oh-life-meter i { background: var(--life-warm); display: block; height: 100%; }
-
-.oh-life-body { display: grid; flex: 1; grid-template-columns: 15rem minmax(0, 1fr); min-height: 0; }
-.oh-life-contacts { border-right: 1px solid var(--life-line); min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem; scrollbar-width: thin; }
-.oh-life-contacts button { background: none; border: 0; border-radius: 8px; color: #fff; cursor: pointer; display: block; font: inherit; padding: 0.6rem 0.7rem; text-align: left; width: 100%; }
-.oh-life-contacts button > span { display: block; }
-.oh-life-contacts button > .oh-life-row { display: flex; }
-.oh-life-contacts button:hover { background: rgba(255, 255, 255, 0.05); }
-.oh-life-contacts button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.1); }
-.oh-life-contacts i { color: var(--life-warm); font-size: 0.7rem; font-style: normal; white-space: nowrap; }
-.oh-life-contacts b { white-space: normal; }
-.oh-life-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.oh-life-part { border-bottom: 1px solid var(--life-line); display: grid; gap: 0.6rem; padding: 1rem 1.25rem; }
-.oh-life-part h3 { font-size: 0.92rem; }
-.oh-life-dossier { display: grid; align-content: start; flex: 1; gap: 1.4rem; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow-y: auto; padding: 1.1rem 1.2rem 2rem; scrollbar-width: thin; text-align: left; }
-.oh-life-dossier h3 { font-size: 0.88rem; font-weight: 750; margin-bottom: 0.4rem; }
-.oh-life-dossier section p { color: var(--life-soft); font-size: 0.8rem; line-height: 1.45; }
+:is(.oh-life-days, .oh-life-begin) :is(h3, p) { margin: 0; padding: 0; }
+.oh-life-face { align-items: center; border: 1px solid; border-radius: 999px; box-sizing: border-box; color: #fff; display: inline-flex; flex-shrink: 0; font-family: sans-serif; font-weight: 800; justify-content: center; letter-spacing: 0.02em; line-height: 1; }
 .oh-life-tabs { border: 1px solid var(--life-line); border-radius: 8px; display: flex; overflow: hidden; }
-.oh-life-tabs button { background: none; border: 0; color: rgba(255, 255, 255, 0.62); cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 650; min-height: 2rem; padding: 0 0.8rem; }
-.oh-life-tabs button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; }
-.oh-life-faint, .oh-life-dossier section .oh-life-faint, .oh-life-entry .oh-life-faint { color: rgba(255, 255, 255, 0.58); font-family: sans-serif; font-size: 0.75rem; line-height: 1.4; margin-top: 0.2rem; }
-.oh-life-row { align-items: baseline; display: flex; font-size: 0.78rem; gap: 0.6rem; justify-content: space-between; line-height: 1.55; }
-.oh-life-row b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.oh-life-log { border-top: 1px solid var(--life-line); margin-top: 0.4rem !important; padding-top: 0.35rem !important; }
-.oh-life-log .oh-life-row { color: var(--life-soft); font-size: 0.73rem; }
-.oh-life-log .oh-life-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oh-life-log b { font-weight: 600; }
-.oh-life-people { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
-.oh-life-people .oh-life-row b { font-size: 0.82rem; white-space: normal; }
-.oh-life-people p { margin-top: 0.35rem; }
-.oh-life-feels { color: var(--life-faint); font-size: 0.7rem; white-space: nowrap; }
-.oh-life-feels.is-cold { color: #fca5a5; }
-.oh-life-feels.is-close { color: var(--life-warm); }
-.oh-life-link { background: none; border: 0; color: var(--life-soft); cursor: pointer; font: inherit; font-size: 0.74rem; min-height: 1.9rem; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; }
-.oh-life-link:hover { color: #fff; }
-
-.oh-life-plans { border-bottom: 1px solid var(--life-line); display: grid; gap: 0.6rem; padding: 1rem 1.25rem; }
-.oh-life-plans > label { font-size: 0.92rem; font-weight: 750; }
-.oh-life-plans ol { display: grid; gap: 0.3rem; }
-.oh-life-plans li { align-items: center; border-left: 2px solid var(--life-warm); display: flex; font-size: 0.84rem; gap: 0.5rem; justify-content: space-between; line-height: 1.4; padding-left: 0.7rem; }
-.oh-life-plans li button { background: none; border: 0; color: var(--life-faint); cursor: pointer; min-height: 2rem; min-width: 2rem; }
-.oh-life-write { align-items: stretch; display: flex; gap: 0.5rem; }
-.oh-life-write textarea, .oh-life-begin textarea { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; box-sizing: border-box; color: #fff; flex: 1; font: inherit; font-size: 0.86rem; line-height: 1.4; min-width: 0; padding: 0.55rem 0.7rem; resize: vertical; width: 100%; }
-.oh-life-write textarea::placeholder { color: rgba(255, 255, 255, 0.5); }
-.oh-life-button { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-size: 0.8rem; font-weight: 650; min-height: 2.4rem; padding: 0 0.9rem; white-space: nowrap; }
-.oh-life-button:not(:disabled):hover { background: rgba(255, 255, 255, 0.16); }
-.oh-life-button:disabled { cursor: default; opacity: 0.45; }
-.oh-life-button.is-main { background: var(--life-warm); border-color: var(--life-warm); color: #221a0a; }
-.oh-life-button.is-main:not(:disabled):hover { background: #f2d397; }
-.oh-life-pass { align-items: center; display: flex; flex-wrap: wrap; gap: 0.45rem; }
-.oh-life-pass > span { color: var(--life-soft); flex: 1 1 8rem; font-size: 0.8rem; }
-.oh-life-ask { align-items: center; background: rgba(232, 195, 122, 0.1); border-radius: 8px; display: flex; gap: 0.75rem; justify-content: space-between; padding: 0.6rem 0.75rem; }
-.oh-life-ask p { font-size: 0.82rem; line-height: 1.45; }
-.oh-life-ask b { color: var(--life-warm); display: block; font-size: 0.75rem; }
-.oh-life-error { color: #fdba74; font-size: 0.78rem; }
-.oh-life-begin { border-bottom: 1px solid var(--life-line); display: grid; gap: 0.55rem; justify-items: start; padding: 1rem 1.25rem; }
-.oh-life-begin h3 { font-size: 0.92rem; }
-.oh-life-begin p { color: var(--life-soft); font-size: 0.8rem; line-height: 1.45; }
-.oh-life-working { color: var(--life-warm); font-size: 0.82rem; }
-
-.oh-life-links { display: flex; flex-wrap: wrap; gap: 0 1rem; }
-.oh-life-link.is-strong { color: var(--life-warm); font-weight: 700; }
-.oh-life-link:disabled { cursor: default; opacity: 0.45; }
-.oh-life-agreements { display: grid; gap: 0.35rem; }
-.oh-life-agreements h3 { font-size: 0.92rem; }
-.oh-life-agreed { align-items: center; border-left: 2px solid rgba(255, 255, 255, 0.4); display: flex; gap: 0.75rem; justify-content: space-between; padding-left: 0.7rem; }
-.oh-life-agreed p { display: grid; font-size: 0.84rem; gap: 0.1rem; line-height: 1.4; }
-.oh-life-agreed .oh-life-faint { margin: 0; }
-.oh-life-agreed.is-broken p { opacity: 0.55; text-decoration: line-through; }
-.oh-life-agreed button { flex-shrink: 0; }
-
-.oh-life-headlines { border-top: 1px solid var(--life-line); display: grid; gap: 0.35rem; margin: 0.45rem 0 0.1rem !important; padding-top: 0.45rem !important; }
-.oh-life-headlines li { color: var(--life-soft); font-size: 0.76rem; line-height: 1.4; }
-.oh-life-ballot { border: 1px solid var(--life-line); border-radius: 8px; display: grid; gap: 0.35rem; margin: 0; min-width: 0; padding: 0.35rem 0.8rem 0.75rem; }
-.oh-life-ballot legend { color: var(--life-warm); font-size: 0.8rem; font-weight: 700; padding: 0 0.35rem; }
-.oh-life-ballot label { font-size: 0.84rem; }
-.oh-life-ballot select { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; color: #fff; font: inherit; font-size: 0.84rem; min-height: 2.5rem; padding: 0 0.6rem; width: 100%; }
+.oh-life-tabs button { background: none; border: 0; color: rgba(255, 255, 255, 0.62); cursor: pointer; font: inherit; font-size: 0.72rem; font-weight: 750; min-height: 1.9rem; padding: 0 0.75rem; }
+.oh-life-tabs button[aria-pressed="true"] { background: rgba(134, 201, 231, 0.18); color: #eaf7fd; }
+.oh-life-line { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; color: rgba(255, 255, 255, 0.93); cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.45; padding: 0.5rem 0.7rem; text-align: left; }
+.oh-life-line:hover { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.5); }
+.oh-life-main { background: #3b82f6; border: 1px solid #3b82f6; border-radius: 9px; color: #fff; cursor: pointer; font: 750 0.76rem sans-serif; min-height: 2.1rem; padding: 0 0.9rem; }
+.oh-life-main:disabled { cursor: default; opacity: 0.5; }
+.oh-life-error { color: #fca5a5; font-size: 0.74rem; line-height: 1.45; }
+.oh-life-working { color: var(--life-accent, #7dd3fc); font-size: 0.78rem; }
+.oh-life-begin { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; display: grid; gap: 0.55rem; padding: 0.8rem 0.9rem; }
+.oh-life-begin h3 { font-size: 0.84rem; }
+.oh-life-begin p { color: var(--life-soft); font-size: 0.76rem; line-height: 1.5; }
+.oh-life-begin textarea, .oh-life-write textarea { background: rgba(9, 9, 12, 0.58); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px; box-sizing: border-box; color: #fff; flex: 1; font: inherit; font-size: 0.84rem; line-height: 1.5; min-width: 0; outline: none; padding: 0.62rem 0.78rem; resize: vertical; width: 100%; }
+:is(.oh-life-begin, .oh-life-write) textarea:focus { border-color: rgba(59, 130, 246, 0.6); }
+.oh-life-ballot { border: 1px solid var(--life-line); border-radius: 10px; display: grid; gap: 0.35rem; margin: 0; min-width: 0; padding: 0.35rem 0.8rem 0.75rem; }
+.oh-life-ballot legend { color: #fde047; font-size: 0.76rem; font-weight: 700; padding: 0 0.35rem; }
+.oh-life-ballot label { font-size: 0.8rem; }
+.oh-life-ballot select { background: rgba(9, 9, 12, 0.58); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; color: #fff; font: inherit; font-size: 0.8rem; min-height: 2.4rem; padding: 0 0.6rem; width: 100%; }
 .oh-life-ballot option { background: #1c1c20; color: #fff; }
 
-/* A talk: their words on the left as they are, the player's own set in on the right. */
-.oh-life-body > main.is-talking { display: flex; min-height: 0; min-width: 0; overflow: hidden; }
-.oh-life-talk { display: flex; flex: 1; flex-direction: column; gap: 0.7rem; min-height: 0; min-width: 0; padding: 0.9rem 1.25rem 1rem; }
-.oh-life-talk-head { align-items: center; display: flex; flex-shrink: 0; gap: 0.9rem; }
-.oh-life-talk-head h3 { font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.25rem; line-height: 1.2; }
-.oh-life-talk-head .oh-life-faint { margin: 0; }
-.oh-life-lines { display: flex; flex: 1; flex-direction: column; gap: 0.55rem; min-height: 6rem; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.4rem; scrollbar-width: thin; }
-.oh-life-lines > :first-child { margin-top: auto; }
-.oh-life-lines > p:not(.oh-life-faint) { border-left: 2px solid rgba(255, 255, 255, 0.28); color: rgba(255, 255, 255, 0.9); font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.02rem; align-self: flex-start; line-height: 1.5; max-width: 85%; overflow-wrap: anywhere; padding: 0.1rem 0 0.1rem 0.8rem; }
-.oh-life-lines > p.is-mine { background: rgba(232, 195, 122, 0.12); border: 0; border-radius: 8px; align-self: flex-end; padding: 0.4rem 0.8rem; }
-.oh-life-lines > p.is-thinking { color: var(--life-faint); font-style: italic; }
-.oh-life-date { color: var(--life-faint); font-size: 0.72rem; align-self: center; }
-.oh-life-suggested { display: grid; flex-shrink: 0; gap: 0.35rem; max-height: 11rem; overflow-y: auto; }
-.oh-life-suggested button { background: none; border: 1px solid rgba(232, 195, 122, 0.5); border-radius: 8px; color: #fff; cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.4; min-height: 2.4rem; padding: 0.45rem 0.75rem; text-align: left; }
-.oh-life-suggested button:hover { background: rgba(232, 195, 122, 0.12); }
-.oh-life-talk .oh-life-write { flex-shrink: 0; }
-.oh-life-stack { display: grid; gap: 0.35rem; }
-.oh-life-sr { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
-
-/* A pocket diary: the day in the margin, the words beside it. */
+/* My days, in the Events panel. */
 .oh-life-days { color: #fff; display: grid; font-family: sans-serif; gap: 0.7rem; grid-template-columns: minmax(0, 1fr); text-align: left; }
 .oh-life-days small { color: var(--life-faint); display: block; font-size: 0.74rem; }
+.oh-life-button { background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; color: rgba(255, 255, 255, 0.9); cursor: pointer; font: inherit; font-size: 0.76rem; font-weight: 700; min-height: 2.2rem; padding: 0 0.8rem; white-space: nowrap; }
+.oh-life-button:not(:disabled):hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.oh-life-button:disabled { cursor: default; opacity: 0.45; }
+.oh-life-button.is-main { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+.oh-life-button.is-main:not(:disabled):hover { background: #2563eb; }
+.oh-life-pass { align-items: center; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 0.45rem; padding: 0.6rem 0.75rem; }
+.oh-life-pass > span { color: var(--life-soft); flex: 1 1 8rem; font-size: 0.78rem; }
+.oh-life-ask { align-items: center; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 10px; display: flex; gap: 0.75rem; justify-content: space-between; padding: 0.6rem 0.75rem; }
+.oh-life-ask p { font-size: 0.8rem; line-height: 1.45; }
+.oh-life-ask b { color: rgba(234, 179, 8, 0.95); display: block; font-size: 0.72rem; }
 .oh-life-next { justify-self: start; }
 .oh-life-diary { padding: 0 0 1rem; }
-.oh-life-scene { display: grid; gap: 0.4rem; margin-top: 0.45rem; }
-.oh-life-entry .oh-life-scene p { margin: 0; }
-.oh-life-entry .oh-life-scene b { color: var(--life-warm); display: block; font-family: sans-serif; font-size: 0.72rem; font-weight: 700; }
-.oh-life-entry .oh-life-scene .is-told { color: var(--life-soft); font-style: italic; }
-.oh-life-entry .oh-life-scene .is-mine { background: rgba(232, 195, 122, 0.12); border-radius: 8px; padding: 0.4rem 0.75rem; }
-.oh-life-entry .oh-life-turned { border-left: 2px solid var(--life-warm); padding-left: 0.75rem; }
+.oh-life-entry { display: grid; gap: 0.9rem; grid-template-columns: 2.3rem minmax(0, 1fr); padding: 0.9rem 0; }
+.oh-life-entry + .oh-life-entry { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.oh-life-day { color: var(--life-faint); font-size: 0.66rem; font-weight: 700; line-height: 1.2; text-align: right; text-transform: uppercase; }
+.oh-life-day strong { color: rgba(255, 255, 255, 0.85); display: block; font-size: 1.25rem; font-weight: 800; }
+.oh-life-entry.is-new .oh-life-day strong { color: #60a5fa; }
+.oh-life-entry h3 { color: rgba(255, 255, 255, 0.96); font-size: 0.92rem; font-weight: 750; line-height: 1.35; }
+.oh-life-entry p { color: rgba(255, 255, 255, 0.8); font-size: 0.82rem; line-height: 1.55; margin-top: 0.35rem; max-width: 65ch; }
+.oh-life-entry .oh-life-faint { color: var(--life-faint); font-size: 0.74rem; line-height: 1.45; margin-top: 0.2rem; }
+.oh-life-marks { color: var(--life-faint); display: flex; flex-wrap: wrap; font-size: 0.72rem; font-variant-numeric: tabular-nums; font-weight: 650; gap: 0.15rem 0.9rem; margin-top: 0.25rem; }
+.oh-life-marks [data-went="done"] { color: #86efac; }
+.oh-life-marks [data-went="part"] { color: #fde047; }
+.oh-life-marks [data-went="going"] { color: #7dd3fc; }
+.oh-life-marks [data-went="refused"], .oh-life-marks [data-went="impossible"] { color: #fca5a5; }
+/* A scene: people talk as they do in the chat. */
+.oh-life-scene { display: grid; gap: 0.5rem; justify-items: start; margin-top: 0.6rem; }
+.oh-life-entry .oh-life-scene p { background: rgba(35, 35, 39, 0.96); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 13px 13px 13px 3px; box-sizing: border-box; color: rgba(255, 255, 255, 0.93); margin: 0; max-width: 88%; overflow-wrap: anywhere; padding: 0.5rem 0.75rem; }
+.oh-life-entry .oh-life-scene b { color: rgba(255, 255, 255, 0.55); display: block; font-size: 0.68rem; font-weight: 650; }
+.oh-life-entry .oh-life-scene .is-told { background: none; border: 0; border-radius: 0; color: var(--life-faint); font-style: italic; max-width: 65ch; padding: 0.1rem 0; }
+.oh-life-entry .oh-life-scene .is-mine { background: var(--oh-ui-active, rgba(59, 130, 246, 0.92)); border-color: rgba(147, 197, 253, 0.2); border-radius: 13px 13px 3px 13px; justify-self: end; }
+.oh-life-entry .oh-life-scene .is-mine b { color: rgba(255, 255, 255, 0.75); }
+.oh-life-entry .oh-life-turned { border-left: 2px solid #60a5fa; padding-left: 0.75rem; }
 .oh-life-stepin { margin-top: 0.7rem; }
 .oh-life-step { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
-.oh-life-days em, .oh-life-lines em { color: var(--life-warm); }
-.oh-life-entry { display: grid; gap: 1rem; grid-template-columns: 2.6rem minmax(0, 1fr); padding: 0.9rem 0; }
-.oh-life-entry + .oh-life-entry { border-top: 1px solid var(--life-line); }
-.oh-life-day { color: var(--life-faint); font-size: 0.7rem; line-height: 1.1; text-align: right; }
-.oh-life-day strong { display: block; font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.6rem; font-weight: 400; }
-.oh-life-entry.is-new .oh-life-day { color: var(--life-warm); }
-.oh-life-entry h3 { color: var(--life-ink); font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.05rem; line-height: 1.3; }
-.oh-life-entry p { color: rgba(255, 255, 255, 0.84); font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 0.92rem; line-height: 1.58; margin-top: 0.35rem; max-width: 65ch; }
-.oh-life-marks { color: var(--life-faint); display: flex; flex-wrap: wrap; font-size: 0.74rem; font-variant-numeric: tabular-nums; gap: 0.15rem 0.9rem; margin-top: 0.25rem; }
-.oh-life-marks [data-went="done"] { color: #a3d9a5; }
-.oh-life-marks [data-went="going"], .oh-life-marks [data-went="part"] { color: var(--life-warm); }
-.oh-life-marks [data-went="refused"], .oh-life-marks [data-went="impossible"] { color: #fca5a5; }
+.oh-life-write { align-items: center; display: flex; gap: 0.5rem; }
+:is(.oh-life-days, .oh-life-tabs, .oh-life-begin, .oh-life-ballot) :focus-visible, .oh-life-launch:focus-visible, .oh-life-line:focus-visible, .oh-life-main:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
-.oh-life.is-narrow .oh-life-body { grid-template-columns: minmax(0, 1fr); }
-.oh-life.is-narrow .oh-life-contacts { border-right: 0; }
-.oh-life.is-narrow .oh-life-entry { gap: 0.75rem; grid-template-columns: 2.1rem minmax(0, 1fr); }
-.oh-life.is-narrow .oh-life-button { min-height: 2.75rem; }
-.oh-life.is-narrow .oh-life-pass > span { flex-basis: 100%; }
-:is(.oh-life, .oh-life-days, .oh-life-dossier, .oh-life-tabs) :focus-visible, .oh-life-launch:focus-visible { outline: 2px solid var(--life-warm, #e8c37a); outline-offset: 2px; }
-
-.oh-life-launch { align-items: center; background: var(--oh-ui-glass-chip, rgba(255, 255, 255, 0.04)); border: 1px solid var(--oh-ui-glass-line, rgba(255, 255, 255, 0.1)); border-radius: 10px; color: #fff; cursor: pointer; display: flex; height: 3.3rem; justify-content: center; position: relative; width: 3.3rem; }
+.oh-life-launch { align-items: center; background: var(--oh-ui-glass-chip, rgba(255, 255, 255, 0.04)); border: 1px solid var(--oh-ui-glass-line, rgba(255, 255, 255, 0.1)); border-radius: 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); color: #fff; cursor: pointer; display: flex; height: 3.3rem; justify-content: center; position: relative; width: 3.3rem; }
 .oh-life-launch:hover { background: var(--oh-ui-glass-hover, rgba(255, 255, 255, 0.08)); }
-.oh-life-launch.is-open { background: var(--oh-ui-glass-active, rgba(255, 255, 255, 0.14)); border-color: var(--oh-ui-glass-active-line, rgba(255, 255, 255, 0.34)); }
-.oh-life-launch span { align-items: center; background: #e8c37a; border-radius: 999px; color: #221a0a; display: flex; font-size: 0.68rem; font-weight: 800; height: 1.15rem; justify-content: center; position: absolute; right: -0.25rem; top: -0.25rem; width: 1.15rem; }
-@media (prefers-reduced-motion: reduce) { .oh-life { transition: none; } }
-.oh-life-dossier dl .oh-life-link { text-align: left; }
-.oh-life-talk-head .oh-life-anew { flex: 0 0 auto; margin-left: auto; }
+.oh-life-launch.is-open { background: var(--oh-ui-glass-active, rgba(59, 130, 246, 0.16)); border-color: var(--oh-ui-glass-active-line, rgba(96, 165, 250, 0.34)); }
+.oh-life-launch > span { align-items: center; background: #dc2626; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); color: #fff; display: flex; font-size: 0.62rem; font-weight: 700; height: 1.05rem; justify-content: center; line-height: 1; min-width: 1.05rem; padding: 0 0.2rem; position: absolute; right: 0.2rem; top: 0.3rem; }

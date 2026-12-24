@@ -22,24 +22,28 @@ const Bar = ({ value, color, label }) => (
     </div>
 );
 
+// Somebody the player has to live with: their name, how they stand to the player, and what they want.
+export const StandingCard = ({ name, plain = false, note = null, mood, color, value, wants = "", because = "", children = null, ...rest }) => (
+    <div {...rest} style={{ ...CARD, display: "grid", gap: "0.32rem" }}>
+    <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.5rem", justifyContent: "space-between" }}>
+    <span style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 750 }}>
+    {plain ? <span>{name}</span> : <span data-no-translate>{name}</span>}
+    {note && <span style={{ ...LABEL, marginLeft: "0.4rem" }}>{note}</span>}
+    </span>
+    <span style={{ color, fontSize: "0.7rem", fontWeight: 700 }}>{mood}</span>
+    </div>
+    <Bar value={value} color={color} label={mood} />
+    {wants && <p style={BODY}><span style={LABEL}>Wants: </span><span data-no-translate>{wants}</span></p>}
+    {because && <p data-no-translate style={{ ...BODY, color: "rgba(255,255,255,0.6)" }}>{because}</p>}
+    {children}
+    </div>
+);
+
 const Force = ({ force }) => {
     const [, mood, color] = moodOf(force.patience);
     const own = force.name === NAMES[force.kind];
-    return (
-        <div data-home-force={force.id} style={{ ...CARD, display: "grid", gap: "0.32rem" }}>
-        <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.5rem", justifyContent: "space-between" }}>
-        <span style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 750 }}>
-        {own ? <span>{force.name}</span> : <span data-no-translate>{force.name}</span>}
-        {!own && force.kind === "opposition" && <span style={{ ...LABEL, marginLeft: "0.4rem" }}>Opposition</span>}
-        {force.kind === "partner" && <span style={{ ...LABEL, marginLeft: "0.4rem" }}>Governs with you</span>}
-        </span>
-        <span style={{ color, fontSize: "0.7rem", fontWeight: 700 }}>{mood}</span>
-        </div>
-        <Bar value={force.patience} color={color} label={mood} />
-        {force.wants && <p style={BODY}><span style={LABEL}>Wants: </span><span data-no-translate>{force.wants}</span></p>}
-        {force.because && <p data-no-translate style={{ ...BODY, color: "rgba(255,255,255,0.6)" }}>{force.because}</p>}
-        </div>
-    );
+    const note = !own && force.kind === "opposition" ? "Opposition" : force.kind === "partner" ? "Governs with you" : null;
+    return <StandingCard data-home-force={force.id} name={force.name} plain={own} note={note} mood={mood} color={color} value={force.patience} wants={force.wants} because={force.because} />;
 };
 
 export const hasHomeFront = (world, country) => normalizeHome(world?.home)?.country === country;

@@ -7,6 +7,7 @@
 import { useState } from "react";
 
 import { CUSTOM_MOST, GENERAL, SKILL_NAME_MOST, levelOf } from "../../runtime/skills.js";
+import { Bar, cardStyle } from "./statParts.jsx";
 import "./skills.css";
 
 export const LEVEL_TOLD = Object.freeze({
@@ -19,6 +20,11 @@ const MEANS_TOLD = Object.freeze({
 });
 const GENERAL_TOLD = Object.freeze({
   Strength: "Lifting, hitting, hard work.", Agility: "Speed, balance, clever hands.", Intelligence: "Learning, reasoning, seeing through things.", Charisma: "Being liked, persuading, leading.", Willpower: "Keeping at it, resisting, bearing pain.", Creativity: "Ideas, art, finding another way.",
+});
+// From red to green and gold, as the country's indices go.
+const LEVEL_COLOR = Object.freeze({
+  none: "#94a3b8", beginner: "#fb923c", trained: "#fde047", skilled: "#a3e635", professional: "#4ade80", expert: "#22c55e", "world class": "#06b6d4", legend: "#38bdf8",
+  "very low": "#f87171", low: "#fb923c", average: "#fde047", high: "#a3e635", exceptional: "#4ade80", extraordinary: "#38bdf8",
 });
 const NAME_TOLD = Object.freeze({ Strength: "Strength", Agility: "Agility", Intelligence: "Intelligence", Charisma: "Charisma", Willpower: "Willpower", Creativity: "Creativity" });
 const TALENT_TOLD = Object.freeze({ "no gift for it": "No gift for it", gifted: "Gifted", "a prodigy": "A prodigy" });
@@ -72,29 +78,7 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
 // What the editor leaves behind: skills without a name are none.
 export const editedSkills = (skills) => skills.filter((one) => one.name.trim()).map(({ custom, ...one }) => ({ ...one, name: one.name.trim() }));
 
-// Somebody else's: what stands out, or all of it.
-export const SkillsOf = ({ skills = [] }) => {
-  const [all, setAll] = useState(false);
-  const own = skills.filter((skill) => !skill.general);
-  const telling = skills.filter((skill) => skill.general && levelOf(skill.value, true).word !== "average");
-  if (!skills.length) return null;
-  return (
-    <div className="oh-skills is-others">
-      {[...own, ...(all ? skills.filter((skill) => skill.general) : telling)].map((skill) => (
-        <div key={skill.name} className={`oh-skill${skill.general ? " is-general" : ""}`}>
-          <SkillName skill={skill} />
-          <span className="oh-skill-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, skill.value)}%` }} /></span>
-          <output data-no-translate>{Math.floor(skill.value)}</output>
-          <small>{LEVEL_TOLD[levelOf(skill.value, skill.general).word]}</small>
-        </div>
-      ))}
-      {!all && telling.length < Object.keys(GENERAL).length && <button type="button" className="oh-skills-all" onClick={() => setAll(true)}>Show everything</button>}
-    </div>
-  );
-};
-
-// `teacher(name)`: who of those they know shows them how.
-export const SkillList = ({ skills, disabled = false, teacher = () => "", onPractice, onLearn }) => {
+export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => {
   const [open, setOpen] = useState("");
   const [fresh, setFresh] = useState("");
   const row = (skill) => {
@@ -103,12 +87,10 @@ export const SkillList = ({ skills, disabled = false, teacher = () => "", onPrac
     const talent = skill.general ? "" : TALENT_TOLD[skill.talent];
     const more = skill.was !== undefined && skill.value - skill.was >= 0.05 ? Math.round((skill.value - skill.was) * 10) / 10 : 0;
     return (
-      <div key={skill.name} data-life-skill={skill.name}>
-        <button type="button" className={`oh-skill${skill.general ? " is-general" : ""}`} style={{ width: "calc(100% + 0.8rem)" }} aria-expanded={shown} onClick={() => setOpen(shown ? "" : skill.name)}>
-          <SkillName skill={skill} />
-          <span className="oh-skill-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, skill.value)}%` }} /></span>
-          <output data-no-translate>{Math.floor(skill.value)}</output>
-          <small>{LEVEL_TOLD[word]}</small>
+      <div key={skill.name} data-life-skill={skill.name} style={{ ...cardStyle, padding: 0 }}>
+        <button type="button" className="oh-skill" aria-expanded={shown} onClick={() => setOpen(shown ? "" : skill.name)}>
+          <span className="oh-skill-head"><SkillName skill={skill} /><span><small>{LEVEL_TOLD[word]}</small><output data-no-translate>{Math.floor(skill.value)}<i>/100</i></output></span></span>
+          <Bar value={Math.max(1, skill.value)} color={LEVEL_COLOR[word]} />
           {(skill.practice || talent || more > 0) && <em>{[talent && <span key="talent">{talent}</span>, skill.practice && <span key="practice">{PRACTICE_TOLD[skill.practice]}</span>, more > 0 && <span key="more"><span data-no-translate>+{more}</span>{" "}<span>lately</span></span>].filter(Boolean).flatMap((part, index) => (index ? [" · ", part] : [part]))}</em>}
         </button>
         {shown && (
@@ -118,7 +100,6 @@ export const SkillList = ({ skills, disabled = false, teacher = () => "", onPrac
               {Object.entries(PRACTICE_TOLD).map(([key, label]) => <button key={key} type="button" aria-pressed={skill.practice === key} disabled={disabled} onClick={() => onPractice(skill.name, key)}>{label}</button>)}
             </div>
             <p>{skill.practice === "all" ? "Nothing else exists: you learn fastest, and your health and mood pay for it." : "You practise it by yourself while time passes. What you set out to do teaches you too."}</p>
-            {teacher(skill.name) && <p><span data-no-translate>{teacher(skill.name)}</span>{" "}<span>shows you how: you learn faster.</span></p>}
           </div>
         )}
       </div>
@@ -128,16 +109,20 @@ export const SkillList = ({ skills, disabled = false, teacher = () => "", onPrac
   const custom = skills.filter((skill) => !skill.general);
   return (
     <div className="oh-skills">
-      <h4>What everybody has</h4>
-      {skills.filter((skill) => skill.general).map(row)}
-      <h4>Custom skills</h4>
-      {custom.sort((one, other) => other.value - one.value).map(row)}
+      <section className="oh-country-ledger-section">
+      <div className="oh-country-ledger-header">What everybody has</div>
+      <div className="oh-skills-list">{skills.filter((skill) => skill.general).map(row)}</div>
+      </section>
+      <section className="oh-country-ledger-section">
+      <div className="oh-country-ledger-header">Custom skills</div>
+      <div className="oh-skills-list">{custom.sort((one, other) => other.value - one.value).map(row)}</div>
       {custom.length < CUSTOM_MOST && (
         <div className="oh-skills-new">
           <input aria-label="Begin to learn" placeholder="Begin to learn…" value={fresh} maxLength={SKILL_NAME_MOST} disabled={disabled} onChange={(event) => setFresh(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); learn(); } }} />
           <button type="button" className="oh-skills-add" aria-label="Add this skill" disabled={disabled || !fresh.trim()} onClick={learn}>+</button>
         </div>
       )}
+      </section>
     </div>
   );
 };

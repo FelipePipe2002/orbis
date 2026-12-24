@@ -1,7 +1,7 @@
 /*! Open Historia — standalone country panel */
 import React, { useCallback, useEffect, useState } from "react";
 import StatsPane from "./stats.jsx";
-import { PersonDossier } from "./life.jsx";
+import { PersonDossier } from "./lifeDossier.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import "./countryDossier.css";

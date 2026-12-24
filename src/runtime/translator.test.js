@@ -51,8 +51,10 @@ test("text shown with data-no-translate is left as written, however deep", () =>
 test("a queued order and the Game Master's preview are shown with data-no-translate", () => {
   const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
   const actions = read("../Game/GameUI/actions.jsx");
-  assert.match(actions, /<div data-no-translate[^>]*>\s*\{normalized\.title\}/);
-  assert.match(actions, /<div data-no-translate[^>]*>\s*\{label\}/);
+  // (A queued order is a row of actions.jsx OrderRow: its title and its words stay as they were typed.)
+  assert.match(actions, /<OrderRow title=\{showTitle \? normalized\.title : ""\}/);
+  assert.match(actions, /<div data-no-translate[^>]*>\{title\}<\/div>/);
+  assert.match(actions, /<div data-no-translate[^>]*>\{children\}<\/div>/);
   const console = read("../Game/GameUI/cheats.jsx");
   assert.match(console, /<div data-no-translate[^>]*>\{event\.title\}<\/div>/);
   assert.match(console, /<div data-no-translate[^>]*>\{event\.description\}<\/div>/);

@@ -129,3 +129,7 @@ A landlord had come to offer a neighbourhood delivery job. Asked about it, he sp
 `withTalkBegunAnew` takes back a day's talk.
 
 **Everybody has skills.** Each person they know is asked about once, all together (some 4 s for five): one skill, its level, what stands out. The rest is worked out. After that a talk or a plan carries a line about whoever it is with. `teacherOf`: who likes them and is clearly better makes them learn 1.4 times as fast. In a contest (`rival`) the other's value takes the place of what the plan asks for.
+
+## One look
+
+A person's screens are the country's, with something added ("reuse the diplomacy chat, and add things to it for the player", 2026-12-24). The parts are exported where they are used: bubbles, rows, heads and the box in `chat.jsx`, rows, tabs and the box in `actions.jsx`, a result in `orderResults.jsx`, cards in `homeFront.jsx`, `stats.jsx` and `statParts.jsx`. `lifeChat.jsx`, `lifeActions.jsx` and `lifeDossier.jsx` put them together for a person; `Face` stands where a country has its flag. Change a part there and both change; `lifeSharedParts.test.js` holds them to it. What others are good at counts, and is not shown.

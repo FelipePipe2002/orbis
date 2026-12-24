@@ -61,7 +61,7 @@ test("Diplomacy list, tabs, unread filter, thread controls and workspace use the
   assert.match(diplomacy, /data-diplomacy-thread-row="modern"[\s\S]*?background: hovered \? "var\(--oh-ui-hover,/);
   assert.match(diplomacy, /backgroundColor: "var\(--oh-ui-overlay, rgba\(24,24,27,0\.95\)\)"/);
   assert.match(diplomacy, /background: currentView === key \? "var\(--oh-ui-active,/);
-  assert.match(diplomacy, /background: showUnreadOnly \? "var\(--oh-ui-active,/);
+  assert.match(diplomacy, /background: on \? "var\(--oh-ui-active,/);
   assert.match(diplomacy, /Start New Chat/);
   assert.match(diplomacy, /onMouseLeave=\{e => e\.currentTarget\.style\.background = "var\(--oh-ui-overlay-card,/);
 });

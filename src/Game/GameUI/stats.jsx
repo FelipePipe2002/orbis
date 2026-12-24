@@ -67,6 +67,7 @@ import {
 } from "../../runtime/statsSheet.js";
 import { formatCustomStatValue } from "./customStatFormatting.js";
 import { onMemoryPressure } from "../../runtime/memoryPressure.js";
+import { Bar, cardStyle } from "./statParts.jsx";
 
 // Sheets are regenerated when the game date moves; within a date they persist
 // across reloads so flipping between countries stays instant.
@@ -208,19 +209,6 @@ const sectionTitleStyle = {
     textTransform: "uppercase",
 };
 
-const cardStyle = {
-    backgroundColor: "rgba(18,32,47,0.44)",
-    border: "1px solid rgba(151,190,214,0.11)",
-    borderRadius: "8px",
-    padding: "0.6rem 0.7rem",
-};
-
-const Bar = ({ value, color }) => (
-    <div style={{ backgroundColor: "rgba(255,255,255,0.1)", borderRadius: "999px", height: "6px", overflow: "hidden" }}>
-    <div style={{ backgroundColor: color, borderRadius: "999px", height: "100%", width: `${clamp01(value)}%`, transition: "width 0.4s" }} />
-    </div>
-);
-
 // The AI writes economic figures however it likes — "30000000000",
 // "$30,000,000,000", "2.1%", "1.2 trillion caps". Raw long numbers overflow
 // the card, so purely numeric values from a million up render compactly
@@ -282,7 +270,7 @@ const customMetricUnitLabel = (stat) => {
     return display || "Value";
 };
 
-const EconomyCard = ({ label, value, sub, tone }) => (
+export const EconomyCard = ({ label, value, sub, tone }) => (
     <div className="oh-country-economic-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid rgba(156,188,211,0.13)", borderRadius: 0, padding: "0.64rem 0.48rem" }}>
     <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
     {label}
@@ -294,7 +282,7 @@ const EconomyCard = ({ label, value, sub, tone }) => (
 
 // All 0–100 indices share one compact treatment. The surrounding section grid
 // retains each scenario author's exact section and metric order.
-const IndexMetricCard = ({ icon = "", label, value, color = "#a1a1aa" }) => {
+export const IndexMetricCard = ({ icon = "", label, value, color = "#a1a1aa" }) => {
     const numeric = readCustomStatNumber(value);
     const bounded = clamp01(numeric);
     return (
@@ -1039,7 +1027,7 @@ const usePartiesCompile = (targetCountry) => {
 };
 
 // `touch`: a thumb-sized tab. The inline minHeight would beat the tap class.
-const statsSubtabStyle = (selected, touch = false) => ({
+export const statsSubtabStyle = (selected, touch = false) => ({
     alignItems: "center",
     backgroundColor: "transparent",
     border: 0,

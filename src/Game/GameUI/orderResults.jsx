@@ -56,22 +56,20 @@ export const ChangeList = ({ changes }) => {
 
 const ORDER_LINES = 2;
 
-const OrderRow = ({ order, story }) => {
+// What came of one order: `outcome` { label, color }, the line that tells of it, what it changed, and its story.
+export const ResultRow = ({ title, outcome = null, line = "", changes = null, story = null, missing = null }) => {
     const [open, setOpen] = useState(false);
-    const outcome = OUTCOMES[order.result?.outcome];
-    const long = Boolean(story) || order.title.length > 110;
+    const long = Boolean(story) || title.length > 110;
     return (
         <li style={{ borderTop: "1px solid rgba(255,255,255,0.08)", listStyle: "none", padding: "0.65rem 0" }}>
-        <div data-no-translate style={{ color: "#fff", display: open ? "block" : "-webkit-box", fontSize: "0.8rem", fontWeight: 700, lineHeight: 1.4, overflow: "hidden", overflowWrap: "anywhere", WebkitBoxOrient: "vertical", WebkitLineClamp: ORDER_LINES }}>{order.title}</div>
-        {order.result ? (
+        <div data-no-translate style={{ color: "#fff", display: open ? "block" : "-webkit-box", fontSize: "0.8rem", fontWeight: 700, lineHeight: 1.4, overflow: "hidden", overflowWrap: "anywhere", WebkitBoxOrient: "vertical", WebkitLineClamp: ORDER_LINES }}>{title}</div>
+        {missing ?? (
             <>
             {outcome && <div style={{ color: outcome.color, fontSize: "0.72rem", fontWeight: 750, marginTop: "0.2rem" }}>{outcome.label}</div>}
-            <div data-no-translate style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.76rem", lineHeight: 1.45, marginTop: "0.15rem" }}>{order.result.title}</div>
-            <ChangeList changes={order.result.changes} />
+            <div data-no-translate style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.76rem", lineHeight: 1.45, marginTop: "0.15rem" }}>{line}</div>
+            {changes}
             {open && story && <div data-no-translate style={{ color: PLAIN, fontSize: "0.76rem", lineHeight: 1.55, marginTop: "0.4rem" }}>{story}</div>}
             </>
-        ) : (
-            <div style={{ color: FAINT, fontSize: "0.74rem", fontStyle: "italic", marginTop: "0.2rem" }}>No event tells what came of it. Give the order again if you still want it.</div>
         )}
         {long && (
             <button type="button" className="oh-tap-row" aria-expanded={open} onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 650, marginTop: "0.25rem", padding: "0.1rem 0" }}>
@@ -81,6 +79,15 @@ const OrderRow = ({ order, story }) => {
         </li>
     );
 };
+
+const OrderRow = ({ order, story }) => (
+    <ResultRow title={order.title} outcome={OUTCOMES[order.result?.outcome]} line={order.result?.title} changes={<ChangeList changes={order.result?.changes} />} story={order.result ? story : null}
+        missing={order.result ? null : <div style={{ color: FAINT, fontSize: "0.74rem", fontStyle: "italic", marginTop: "0.2rem" }}>No event tells what came of it. Give the order again if you still want it.</div>} />
+);
+
+export const resultsStyle = { display: "flex", flex: 1, flexDirection: "column", gap: "1.1rem", minHeight: 0, overflowY: "auto", padding: "0.9rem 1.25rem 1.2rem", scrollbarWidth: "thin" };
+export const resultsHeading = { color: "rgba(255,255,255,0.92)", fontSize: "0.8rem", fontWeight: 750, margin: "0 0 0.35rem" };
+export const RESULT_COLORS = Object.freeze({ better: BETTER, worse: WORSE, plain: PLAIN, part: "#fde047", begun: "#7dd3fc", faint: FAINT });
 
 const selectDecisions = (world) => world?.decisions ?? null;
 
@@ -95,9 +102,9 @@ export const OrderResults = ({ isOpen }) => {
     );
     const stories = useMemo(() => new Map((Array.isArray(events) ? events : []).map((event) => [event?.id, event?.description])), [events]);
     const settled = useMemo(() => [...(decisions ?? [])].reverse(), [decisions]);
-    const heading = { color: "rgba(255,255,255,0.92)", fontSize: "0.8rem", fontWeight: 750, margin: "0 0 0.35rem" };
+    const heading = resultsHeading;
     return (
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "1.1rem", minHeight: 0, overflowY: "auto", padding: "0.9rem 1.25rem 1.2rem", scrollbarWidth: "thin" }}>
+        <div style={resultsStyle}>
         {!turns.length && !settled.length && (
             <p style={{ color: FAINT, fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>Nothing yet. Give an order, move time forward, and what came of it is listed here.</p>
         )}
