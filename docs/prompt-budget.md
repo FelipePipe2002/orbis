@@ -302,7 +302,7 @@ five saves, gemini-3.5-flash-lite). What it was asked to look at, change by chan
   the round-130 skip is 806 characters smaller (nineteen groups' areas lose
   their ids), New Dawn 23 smaller, Battle of Europe 15 larger, Poland
   unchanged.
-- **Related past events** (`92e3f141`) adds at most about 2,000 characters to a
+- **Related past events** (`92e3f141`) adds at most about 4,000 characters to a
   skip, once the model has loaded (opt-in then, built in and always on since
   2026-11-07); the runs above
   are without it.

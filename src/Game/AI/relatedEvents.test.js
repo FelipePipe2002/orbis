@@ -119,7 +119,7 @@ test("the block: at most six, in date order, within the budget, one line each", 
   assert.equal(lines.length - 1, RELATED_EVENTS_LIMIT);
   assert.ok(block.length <= RELATED_EVENTS_MAX_CHARS, `${block.length} characters`);
   assert.deepEqual(lines.slice(1).map((line) => line.match(/Event (\d+)/)[1]), ["9", "10", "11", "12", "13", "14"]);
-  assert.ok(lines.slice(1).every((line) => line.length <= 240));
+  assert.ok(lines.slice(1).every((line) => line.length > 240 && line.length <= 660), "told to its end, not cut at 200 characters");
   assert.match(lines[1], /^- 1940-05-01: Event 9 — What happened/);
   // A digest is used where the event has one.
   const digested = renderRelatedPastEvents([{ id: "e1" }], { events: [{ ...events[0], digest: "One line." }], unfolded: [], shown: [] });
@@ -135,7 +135,7 @@ test("a tight budget drops lines rather than cutting one", () => {
   assert.ok(block.split("\n").length >= 2);
 });
 
-test("the skip's history carries the related events, never one it already shows, within 2,000 characters", async () => {
+test("the skip's history carries the related events, never one it already shows, within 4,000 characters", async () => {
   const bundle = { game: { gameDate: "1940-10-20", country: "Italy" }, world, events, actions: [], chats: [], advisor: [] };
   const relatedEvents = events.map((event) => ({ id: event.id, score: 0.5 })).reverse();
   const { recentEventsLong } = await buildPromptContext(bundle, { requiredKeys: ["recentEventsLong"], relatedEvents, longEventLimit: 4 });

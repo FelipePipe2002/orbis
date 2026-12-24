@@ -500,7 +500,7 @@ import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
 import { endpointIsLocal } from "./localEndpoint.js";
-import { createTales, earlierOf, embeddingModelFrom } from "./retoldEvents.js";
+import { createTales, earlierOf, embeddingModelFrom, taleOf } from "./retoldEvents.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift } from "./personMemory.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
@@ -3097,6 +3097,7 @@ const inquiryNoteOf = (inquiries, order) => (!inquiries || !(order.id in inquiri
 // for each order nothing tells of yet, and, while their country is short of the
 // share they set, what came of what it did before. `plan`: the segment's, made
 // by the skip (runJumpSegments). Any failure leaves the events as they are.
+const PAST_ASKED = "Given an order of a government, find the earlier events it has to do with";
 const withPlayerEvents = async (events, { plan, period, before, world, game, signal }) => {
   if (!plan || period.days < 1) return events;
   const player = normalizeString(game?.country);
@@ -3121,15 +3122,21 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
   ].filter(Boolean).join("\n");
   // The formations an order can move: not those a battlefield has.
   const ownUnits = normalizeArray(world?.units).filter((unit) => normalizeString(unit?.ownerCode).toLowerCase() === player.toLowerCase() && !unit?.committedTo).map((unit) => unit.name).slice(0, 30);
+  // What an order goes back to, out of all that has happened (vectorReader.js). The same words are read for tales.compare below.
+  // (The first time in a session a long campaign takes twenty seconds to read; the chapters of the world are written meanwhile.)
+  const pastOf = new Map();
+  const past = open.length ? earlierOf(before).map((event) => ({ text: taleOf(event), told: `${event.date}, ${normalizeString(event.title)}. ${normalizeString(event.description)}` })) : [];
+  for (const order of open) pastOf.set(order.id, (await nearestTo(vectors, normalizeString(order.text || order.rawInput || order.title), past, { what: PAST_ASKED, most: 2, above: 0.09, waitMs: 45000, signal })).map((found) => found.told));
+  if ([...pastOf.values()].some((found) => found.length)) logDebugEvent("turn", "What the orders go back to.", open.map((order) => `${normalizeString(order.title)}: ${pastOf.get(order.id).map((told) => told.slice(0, 90)).join(" / ") || "nothing"}`), { verbose: true });
   const written = [];
   const batches = open.length ? Array.from({ length: Math.ceil(open.length / ORDERS_EACH) }, (_, index) => open.slice(index * ORDERS_EACH, (index + 1) * ORDERS_EACH)) : [[]];
   for (const [index, orders] of batches.entries()) {
     try {
       const answer = await askLocalModel(LOCAL_PLAYER_EVENTS_TASK, {
         ...buildLocalPlayerEventsRequest({
-          orders, home: index === batches.length - 1 ? home : 0, sources, told: [...events, ...written].map((event) => event.title),
+          orders, home: index === batches.length - 1 ? home : 0, sources, told: [...orders.flatMap((order) => pastOf.get(order.id) ?? []).map((told) => told.slice(0, 110)), ...[...events, ...written].map((event) => event.title)],
           player, state, war: plan.war, isOwnToGive: (order) => isWarOrder(order) || isCovertOrder(order) || Boolean(peaceNoteOf(order, { wars: world?.wars, player })), unfinished: plan.unfinished,
-          noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "), units: ownUnits, ...period, language: game?.language, rules: world?.simulationRules,
+          noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "), pastOf: (order) => pastOf.get(order.id) ?? [], units: ownUnits, ...period, language: game?.language, rules: world?.simulationRules,
         }), signal,
       });
       if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders, { days: period.days }));

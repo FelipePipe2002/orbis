@@ -95,3 +95,12 @@ test("what by the model's own word takes longer than the period is begun, not do
   assert.deepEqual(outcomesOf(said, orders, { days: 30 }), { road: "begun", tax: "done" });
   assert.deepEqual(outcomesOf(said, orders, { days: 200 }), { road: "done", tax: "done" });
 });
+
+test("an order is told with what it goes back to, and that this is over", () => {
+  const orders = [{ id: "a", text: "Publish the evidence of the hidden tariff" }, { id: "b", text: "Build a zoo" }];
+  const { userMessage } = buildLocalPlayerEventsRequest({ orders, player: "Argentina", pastOf: (order) => (order.id === "a" ? ["2027-01-24, Hidden tariff on nuclear fuel. Twelve percent since March."] : []) });
+  assert.match(userMessage, /order1\. Publish[^\n]*\n {3}Before it, and known: 2027-01-24, Hidden tariff on nuclear fuel\. Twelve percent/);
+  assert.match(userMessage, /order2\. Build a zoo\n/);
+  assert.match(userMessage, /is over and is not told again/);
+  assert.doesNotMatch(buildLocalPlayerEventsRequest({ orders, player: "Argentina" }).userMessage, /Before it|is over/);
+});

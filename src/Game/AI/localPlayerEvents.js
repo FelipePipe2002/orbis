@@ -144,8 +144,9 @@ const eventFields = (days, headline) => ({
 });
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 
-// `unfinished`: ids of orders the game knows not to be fulfilled yet.
-export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", units = [], days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
+// `unfinished`: ids of orders the game knows not to be fulfilled yet. `pastOf(order)`: [text], the earlier events it has to do with
+// (told to publish the evidence of a hidden tariff, whoever wrote of it did not know which, 2026-12-24).
+export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", pastOf = () => [], units = [], days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
   const country = text(player, 80) || "the player's country";
   const asked = sources.length ? home : 0;
   const properties = {
@@ -180,7 +181,8 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
       language && fold(language) !== "english" ? `Write in ${text(language, 40)}.` : "",
     ].filter(Boolean).join("\n\n"),
     userMessage: [
-      orders.length ? `[Orders]\n${orders.map((order, index) => `order${index + 1}. ${text(order.text || order.rawInput || order.title, 1200)}${noteOf(order) ? ` (${noteOf(order)})` : ""}`).join("\n")}` : "",
+      orders.length ? `[Orders]\n${orders.map((order, index) => `order${index + 1}. ${text(order.text || order.rawInput || order.title, 1200)}${noteOf(order) ? ` (${noteOf(order)})` : ""}${list(pastOf(order)).map((past) => `\n   Before it, and known: ${text(past, 700)}`).join("")}`).join("\n")}` : "",
+      orders.some((order) => list(pastOf(order)).length) ? "What was before is over and is not told again: the event goes on from it, with its names, places and figures, where the order is about them." : "",
       told.length ? `[Written already for this period: do not tell these again]\n${told.slice(0, 16).map((title) => `- ${text(title, 110)}`).join("\n")}` : "",
       `Write ${[orders.length ? `the outcome of ${orders.length === 1 ? "the order" : `each of the ${orders.length} orders`}` : "", asked ? `${asked} event${asked === 1 ? "" : "s"} at home` : ""].filter(Boolean).join(", and ")}.`,
     ].filter(Boolean).join("\n\n"),

@@ -64,6 +64,7 @@ const NEW_UPDATES = [
         "When you talk about something from long ago, people remember all of that day, not only how it began.",
         "Great moments come back too, to everybody who was there with you.",
         "In a world with a story of its own, nobody is named in a scene before they have come into it.",
+        "When you lead a country, what comes of an order goes on from what happened before it: the tariff, the protest or the treaty it is about.",
       ],
     }],
   },

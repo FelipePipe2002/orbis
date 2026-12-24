@@ -9,7 +9,7 @@
 // device (runtime/embeddingModels.js, embeddingWorker.js), and a time skip is
 // given the six past events nearest to what this turn is about: the player's
 // orders, the live wars, the storylines and the powers in focus. They go
-// beside the history as "RELATED PAST EVENTS", in about 2,000 characters,
+// beside the history as "RELATED PAST EVENTS", in about 4,000 characters,
 // never one the prompt already shows. No AI request is made for any of it.
 //
 // Pure: the search (relatedEventsSearch.js), the prompt (promptContext.js) and
@@ -19,10 +19,14 @@ import { cosine, eventEmbeddingText } from "../../runtime/embeddingModels.js";
 import { compareGameDates } from "../../runtime/gameDates.js";
 
 export const RELATED_EVENTS_LIMIT = 6;
-export const RELATED_EVENTS_MAX_CHARS = 2000;
+export const RELATED_EVENTS_MAX_CHARS = 4000;
 // Each event's line: its digest (a one-line summary a newer skip writes), or
-// the start of its description.
-export const RELATED_LINE_CHARS = 200;
+// its description. (Cut at 200 characters it was not told how the event ended:
+// half of a real campaign's descriptions are longer than 530, and a local model
+// writes no digests, 2026-12-24.)
+export const RELATED_LINE_CHARS = 600;
+// A list to choose from (similar_events), and a line of a tight budget.
+const SHORT_LINE_CHARS = 200;
 // How many candidates the search hands the prompt, best first: the prompt
 // drops those it shows and keeps the first six of the rest.
 export const RELATED_CANDIDATES = 30;
@@ -178,8 +182,9 @@ export const renderRelatedPastEvents = (candidates, {
   picked.sort((a, b) => compareGameDates(clean(a.date), clean(b.date)));
   const lines = [RELATED_EVENTS_HEADER];
   let length = RELATED_EVENTS_HEADER.length;
+  const lineChars = Math.max(SHORT_LINE_CHARS, Math.min(RELATED_LINE_CHARS, Math.floor((maxChars - length) / picked.length) - 60));
   for (const event of picked) {
-    const line = relatedLine(event);
+    const line = relatedLine(event, { lineChars });
     if (length + 1 + line.length > maxChars) continue;
     lines.push(line);
     length += 1 + line.length;
@@ -199,7 +204,7 @@ export const similarEventsAnswer = (ranked, events, { limit = SIMILAR_EVENTS_DEF
   for (const { id, score } of list(ranked)) {
     const event = byId.get(clean(id));
     if (!event) continue;
-    const summary = clean(event.digest) || cut(clean(event.description), RELATED_LINE_CHARS);
+    const summary = clean(event.digest) || cut(clean(event.description), SHORT_LINE_CHARS);
     found.push({ date: clean(event.date) || "undated", title: clean(event.title), ...(summary ? { summary } : {}), similarity: Math.round(score * 100) / 100 });
     if (found.length >= limit) break;
   }

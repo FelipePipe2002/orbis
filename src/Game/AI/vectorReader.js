@@ -72,7 +72,7 @@ const BEHIND = 0.07;
 const wordsOf = (value) => new Set(String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3));
 // The nearest of `docs` ([{ text, … }]) to what is asked, the nearest first: by meaning, and a little by the words they share,
 // for a name says more than its sense. [] where nothing is near, or nothing could be read.
-export const nearestTo = async (reader, question, docs, { what = "", most = 2, narrow = false, waitMs = 4000, signal } = {}) => {
+export const nearestTo = async (reader, question, docs, { what = "", most = 2, narrow = false, above = 0, waitMs = 4000, signal } = {}) => {
   if (!docs.length || !String(question).trim()) return [];
   try {
     const model = await inTime(reader.read(docs.map((doc) => doc.text), { signal }), waitMs);
@@ -82,7 +82,7 @@ export const nearestTo = async (reader, question, docs, { what = "", most = 2, n
     const at = reader.vectorOf(model, asked);
     const said = wordsOf(question);
     const found = docs.map((doc) => ({ doc, score: cosine(at, reader.vectorOf(model, doc.text)) + 0.04 * Math.min(3, [...wordsOf(doc.text)].filter((word) => said.has(word)).length) }))
-      .filter(({ score }) => score >= model.near[narrow ? 1 : 0]).sort((one, two) => two.score - one.score).slice(0, most);
+      .filter(({ score }) => score >= model.near[narrow ? 1 : 0] + above).sort((one, two) => two.score - one.score).slice(0, most);
     // (What is much further than the nearest is only there because something has to be second.)
     return found.filter(({ score }) => score >= found[0].score - BEHIND).map(({ doc, score }) => ({ ...doc, score }));
   } catch (error) {
