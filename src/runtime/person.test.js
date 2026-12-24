@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -175,11 +175,14 @@ test("what is under way comes back by itself, until it ends", () => {
 test("time stops where somebody waits, and what was still to come is kept", () => {
   const plan = (id, date, more = {}) => ({ id, text: id, date, went: "done", who: "Ana Ruiz", comes: "x", ...more });
   const period = { from: "2026-07-15", to: "2026-07-22" };
-  const { to, lived } = stoppedAt({ plans: [plan("a", "2026-07-20")], acts: [{ who: "Sergio Paz", date: "2026-07-17", title: "He waits", ask: "Will you come?", waits: true }], news: [], after: { work: "new", workNow: "x", mood: "better" } }, period);
-  assert.deepEqual([to, lived.plans.length, lived.acts.length, lived.after.work], ["2026-07-17", 0, 1, undefined]);
+  const { to, lived } = stoppedAt({ plans: [plan("b", "2026-07-17", { who: "Sergio Paz", ask: "Will you come?", waits: true }), plan("a", "2026-07-20")], acts: [], news: [{ date: "2026-07-21" }], after: { work: "new", workNow: "x", mood: "better" } }, period);
+  assert.deepEqual([to, lived.plans.length, lived.news.length, lived.after.work], ["2026-07-17", 1, 0, undefined]);
   const after = withDaysLived(carlos(), lived, { from: period.from, to, round: 2 });
-  assert.deepEqual([after.plans.length, after.work], [2, "Electrician"]);
-  assert.equal(stoppedAt({ acts: [{ who: "Sergio Paz", date: "2026-07-17", ask: "Will you come?", waits: false }] }, period).to, "");
+  assert.deepEqual([after.plans.length, after.work], [1, "Electrician"]);
+  const visit = { who: "Sergio Paz", date: "2026-07-17", ask: "Will you come?", waits: true };
+  assert.equal(stoppedAt({ acts: [visit] }, period).to, "2026-07-17");
+  assert.equal(stoppedAt({ plans: [plan("a", "2026-07-20")], acts: [visit] }, period).to, "", "a visit does not hold up what they set out to do");
+  assert.equal(stoppedAt({ acts: [{ ...visit, waits: false }] }, period).to, "");
 });
 
 test("a page stepped into can end another way", () => {
@@ -211,4 +214,31 @@ test("what is done again and again brings its money each time, and a new job is 
   const cook = normalizePerson({ name: "Lucia", ready: true, work: "Line cook at a busy restaurant", money: { unit: "$", inHand: 1, usual: 800, pay: 500 }, people: [{ name: "Mateo Ruiz", is: "her boss", feels: 50 }] });
   const said = withTalk(cook, { who: "Mateo Ruiz", said: "Yes.", reply: { says: "Good.", feels: "closer", work: "Keep cooking as line cook at the restaurant", pay: "the same", beside: true }, sum: 0 }, { date: "2026-07-15" });
   assert.deepEqual([said.work, said.money.pay], [cook.work, 500]);
+});
+
+test("a match stops where it can still go either way, and ends by itself where it is left alone", () => {
+  const person = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ron", is: "a friend", feels: 50 }], diary: [{ id: "s", date: "2026-01-01", round: 0, kind: "start", title: "Begun" }] });
+  const plan = { id: "a", text: "I play the match", date: "2026-01-03", went: "turned down", hangs: true, comes: "They lose by a goal.", title: "The match", lines: [{ who: "", says: "One to two." }], could: ["I shoot"], earned: "a week's pay" };
+  const lived = { plans: [plan], acts: [{ who: "Ron", date: "2026-01-05", title: "Later", story: "x" }] };
+  const { to, lived: cut } = stoppedAt(lived, { from: "2026-01-01", to: "2026-01-07" });
+  assert.deepEqual([to, cut.acts.length], ["2026-01-03", 0]);
+  const next = withDaysLived(person, cut, { from: "2026-01-01", to, round: 1 });
+  const entry = next.diary.at(-1);
+  assert.deepEqual([entry.went, entry.hangs, next.money.inHand, next.pursuits.length], [undefined, { went: "refused", comes: "They lose by a goal." }, 100, 0]);
+  assert.equal(canStepIn(next, entry, to), true);
+  assert.ok(withSceneClosed(next, entry.id).diary.at(-1).hangs, "walking away does not decide it");
+  const alone = withHangSettled(next, entry.id).diary.at(-1);
+  assert.deepEqual([alone.went, alone.turned, alone.over, alone.hangs], ["refused", "They lose by a goal.", true, undefined]);
+  assert.equal(withHangSettled(next, entry.id, { went: "done", told: "She saved it." }).diary.at(-1).went, "done");
+  const won = withSceneBeat(next, { entryId: entry.id, said: "*I shoot*", beat: { lines: [{ who: "", says: "Goal." }], ends: "well", changed: "They win.", who: "", feels: "the same" } }, { date: to }).diary.at(-1);
+  assert.deepEqual([won.went, won.hangs, won.over], ["done", undefined, true]);
+});
+
+test("whoever is hurt in a scene is not well the next day", () => {
+  const person = normalizePerson({ name: "Nell", ready: true, health: 80, trouble: "No money.", diary: [{ id: "r", date: "2026-01-03", round: 1, kind: "plan", title: "The race", text: "x" }] });
+  const beat = (hurt) => ({ lines: [{ who: "", says: "She falls." }], ends: "", changed: "She has broken her arm.", who: "", feels: "the same", hurt });
+  const hurt = withSceneBeat(person, { entryId: "r", said: "*I turn*", beat: beat("hurt: it needs somebody to look after it") }, { date: "2026-01-03" });
+  assert.equal(hurt.health, 52);
+  assert.match(hurt.trouble, /broken her arm/);
+  assert.deepEqual([withSceneBeat(person, { entryId: "r", said: "x", beat: beat("nothing") }, {}).health, withSceneBeat(person, { entryId: "r", said: "x", beat: beat("a scratch or a bruise") }, {}).trouble], [80, "No money."]);
 });

@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personRequest.js `turns`, AI/personScene.js reply and stand, runtime/person.js hangs and HURTS.
+    id: "2026-12-it-is-up-to-you",
+    kind: "minor",
+    date: "2026-12-26",
+    banners: [{
+      title: "It can still go either way",
+      items: [
+        "A race, a match, an exam or a duel now stops at the moment it hangs on, with the score as it stands. Step in, and what you do decides it.",
+        "Leave it alone and it ends by itself. Either way, people talk about how it went in the days after.",
+        "Whoever you speak to in a scene answers you, whether the page gives them a name or not.",
+        "If you get hurt, you feel it for a while, and others see it.",
+        "A plan to talk to somebody is played as a scene, and one day keeps its order from morning to night.",
+        "Friends and family write now and then, no longer several on one day, and nobody waits at your side for a small question.",
+      ],
+    }],
+  },
+  {
     // runtime/lifeBack.js, AI/personNext.js, runtime/lifeOdd.js, GameUI/life.jsx After.
     id: "2026-12-take-it-back",
     kind: "minor",

@@ -241,7 +241,7 @@ export const withLeft = (life, point, person) => {
 };
 // Those of the cast who are in a point besides the player: whoever tells it has to know who they are.
 export const thereIn = (life, point, person, storyNow = null) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...list(point.who).map((name) => castOf(life, name))])]
-  .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map(({ name, is, manner }) => ({ name, is, manner }));
+  .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map((one) => ({ name: one.name, is: one.is, manner: one.manner, about: castNow(one, point.date, storyNow).about }));
 // Those of the cast who share a line of what is set down of them, one that puts people together (a House), and are where they are:
 // the nearest in age first.
 export const peersOf = (life, person, date, storyNow = null) => {

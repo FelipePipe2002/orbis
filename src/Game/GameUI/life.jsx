@@ -201,10 +201,13 @@ const StepIn = ({ entry, disabled, again = "" }) => {
             setError("That could not be saved. Try again.");
         }
     };
-    if (!open) return <>{could}<button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => setOpen(true)}>Step in</button></>;
+    // (A match, an exam, a duel: it can still go either way, and what they do now decides it.)
+    const hangs = entry.hangs && !said ? <p className="oh-life-hangs">{(entry.lines ?? []).some((line) => line.me) ? "It is not decided yet. What do you do now?" : "It can still go either way, and it is up to you. What do you do?"}</p> : null;
+    if (!open) return <>{hangs}{could}<button type="button" className={`oh-life-button oh-life-stepin${entry.hangs ? " is-main" : ""}`} disabled={disabled} onClick={() => setOpen(true)}>Step in</button></>;
     return (
         <div className="oh-life-step">
         {said && <><Scene lines={[{ who: "", says: "" }, { who: "…", says: said, me: true }].slice(1)} /><p role="status" className="oh-life-working">What happens now…</p></>}
+        {hangs}
         {could}
         <div className="oh-life-write">
         <textarea ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => setDraft(event.target.value)}
@@ -213,7 +216,7 @@ const StepIn = ({ entry, disabled, again = "" }) => {
         </div>
         {!said && (entry.alone
             ? <div className="oh-life-end is-alone"><p>Nobody is with you any more. You can still do something here, or go on with your day.</p><button type="button" className="oh-life-button is-main" disabled={disabled} onClick={end}>End this scene and choose what to do next</button></div>
-            : <div className="oh-life-end"><button type="button" className="oh-life-button" disabled={disabled} onClick={end}>End this scene and choose what to do next</button></div>)}
+            : <div className="oh-life-end"><button type="button" className="oh-life-button" disabled={disabled} onClick={end}>{entry.hangs ? "Let it go its way, and choose what to do next" : "End this scene and choose what to do next"}</button></div>)}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </div>
     );

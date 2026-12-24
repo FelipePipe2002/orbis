@@ -144,6 +144,9 @@ const normalizeEntry = (raw) => {
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
     // What the player could do there (AI/personDeeds.js), for as long as they have not.
     ...(list(raw.could).length && raw.over !== true ? { could: list(raw.could).map((one) => clean(one, 220)).filter(Boolean).slice(0, 3) } : {}),
+    // A match, an exam, a duel: the page stops where it can still go either way, and how it ends by itself is kept for when the player
+    // leaves it alone (AI/personRequest.js `turns`).
+    ...(raw.over !== true && Object.values(WENT).includes(raw.hangs?.went) ? { hangs: { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400) } } : {}),
     // Whether the player stepped into it, and how that ended.
     ...(raw.over === true ? { over: true } : raw.alone === true ? { alone: true } : {}), ...(clean(raw.turned, 300) ? { turned: clean(raw.turned, 300) } : {}),
   };
@@ -384,6 +387,9 @@ const bestOf = (one) => { const [best] = (one.skills ?? []).filter((skill) => !s
 // No sums: a small model copies them wrong.
 // `only`: those of their people to speak of (all of them where it is not given). `lore`: the passages of the story behind them
 // that have to do with what is asked (runtime/lore.js).
+// How it ended, in what others know of it.
+const ENDED = Object.freeze({ done: "it went well", part: "it went half and half", refused: "it went badly", impossible: "nothing came of it" });
+export const endedTold = (entry) => (entry.turned ? `: ${clean(entry.turned, 200)}` : entry.lines?.some((line) => line.me) && ENDED[entry.went] ? `: ${ENDED[entry.went]}` : "");
 export const describePerson = (person, { diary = 5, asks = true, only = null, lore = [] } = {}) => [
   `[${person.name}]`, nameTold(person),
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night, and has done for weeks: ${person.term.lives || person.term.town}. Whoever comes to them comes there.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
@@ -403,7 +409,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   person.clock ? `\nIt is ${person.clock} now.` : "",
   person.stopped ? `\n[Where time stands still, on ${person.stopped.date}] ${person.stopped.until} From there it goes on.` : "",
   diary && person.diary.at(-1)?.kind === "opening" ? `\n[Where it has begun, on ${person.diary.at(-1).date}: there ${person.name} is. This has been, and none of it happens again]\n${pageTold(person.diary.at(-1), 1600)}` : "",
-  diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry) => `- ${entry.date} ${entry.title}`).join("\n")}` : "",
+  diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry, index, all) => `- ${entry.date} ${entry.title}${index >= all.length - 5 ? endedTold(entry) : ""}`).join("\n")}` : "",
 ].filter(Boolean).join("\n");
 
 // ---- What the player writes ---------------------------------------------------------------------
@@ -513,7 +519,9 @@ export const OTHERS_EVERY = 7;
 const MOVES_MOST = 5;
 const BEGIN_MOST = 3;
 export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = {}) => {
-  const since = person.othersSince ? diffGameDays(person.othersSince, to) ?? OTHERS_EVERY : OTHERS_EVERY;
+  // (Nor in the first week: whoever has just left home gets no letter of a new roof on the same evening.)
+  const known = person.othersSince || list(person.diary)[0]?.date;
+  const since = known ? diffGameDays(known, to) ?? OTHERS_EVERY : OTHERS_EVERY;
   if (since < OTHERS_EVERY) return [];
   const days = Math.max(0, diffGameDays(from, to) ?? 0);
   const taken = new Set(busy.map(fold));
@@ -523,6 +531,8 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
   const open = Object.keys(AREAS).filter((area) => !person.people.some((one) => one.matter?.area === area));
   const first = Math.floor(hash(`${round}:areas`) * open.length);
   let begun = 0;
+  // (Of a few days one of them writes, and nobody of hours: two letters stood between the boat and the castle.)
+  let letters = days < 3 ? 0 : days <= 10 ? 1 : 2;
   const hard = Math.max(0, ...hardTimes(person).map((time) => time.level));
   return person.people.filter((one) => !one.animal).map((one) => ({ one, at: roll(one, "moves") * (one.matter ? 1 : 0.6) })).sort((a, b) => a.at - b.at)
     .filter(({ at }, index) => index === 0 || at < likely).filter(({ one }) => one.matter?.text || (begun += 1) <= BEGIN_MOST).slice(0, MOVES_MOST)
@@ -533,7 +543,7 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
       well: roll(one, "well") < (one.memory.some((entry) => entry.text.startsWith(SPOKE) && (diffGameDays(entry.date, to) ?? 99) <= 30) ? 0.75 : 0.5),
       // (Who likes them writes at once, or has it for when they next talk; who does not, hardly ever.)
       hides: roll(one, "hides") < 0.18, touched: roll(one, "news") < (hard >= 3 ? 0.6 : hard ? 0.35 : index === 0 ? 0.25 : 0), tells: !taken.has(fold(one.name)) && roll(one, "tells") < (one.feels < 35 ? 0.05 : one.feels < 60 ? 0.3 : 0.6), posts: roll(one, "posts") < 0.3,
-    })).sort((a, b) => compareGameDates(a.date, b.date));
+    })).sort((a, b) => compareGameDates(a.date, b.date)).map((one) => (one.tells && (letters -= 1) < 0 ? { ...one, tells: false } : one));
 };
 // `lives`: what happened to them (AI/personOthers.js readLife).
 export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).length ? person : {
@@ -615,7 +625,10 @@ export const withWants = (person, found, { date = "", since = date } = {}) => ({
 export const STOPS_WITHIN = 7;
 export const stoppedAt = (lived, { from = "", to = "" } = {}) => {
   if ((diffGameDays(from, to) ?? 0) > STOPS_WITHIN) return { lived, to: "" };
-  const waiting = [...list(lived?.plans), ...list(lived?.acts)].filter((one) => one.waits && one.who && clean(one.ask) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
+  // (Whoever only comes by does not hold them up while what they set out to do is still ahead: a race on the fifth day was not run,
+  // because a friend had asked on the first whether they would sit together at dinner.)
+  const ahead = (one) => list(lived?.plans).some((plan) => compareGameDates(plan.date, one.date) > 0);
+  const waiting = [...list(lived?.plans), ...list(lived?.acts).filter((act) => !ahead(act))].filter((one) => (one.hangs || (one.waits && one.who && clean(one.ask))) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
   if (!waiting) return { lived, to: "" };
   const until = (one) => compareGameDates(one.date, waiting.date) <= 0;
   const plans = list(lived.plans).filter(until);
@@ -627,10 +640,13 @@ export const stoppedAt = (lived, { from = "", to = "" } = {}) => {
 
 const MOVES = Object.freeze({ "the same": 0, "much better": 14, better: 6, worse: -6, "much worse": -15 });
 export const MOVE_WORDS = Object.freeze(Object.keys(MOVES));
+// What a scene can do to them, and what of it they feel for some time.
+export const HURTS = Object.freeze({ "nothing": 0, "a scratch or a bruise": 6, "hurt: it needs somebody to look after it": 28, "badly hurt": 50 });
 export const FEELS = Object.freeze({ "the same": 0, closer: 7, colder: -8 });
 
 const heard = (people, name, { date = "", feels = 0, text = "", wants = "", says = "" }) => people.map((one) => (fold(one.name) !== fold(name) ? one : {
-  ...one, feels: mark(one.feels + feels, one.feels), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
+  // (The more they like them, the less one more hour adds: a boy she had met that morning was as close to her as her father.)
+  ...one, feels: mark(one.feels + (feels > 0 ? Math.max(1, Math.round(feels * Math.min(1, (100 - one.feels) / 50))) : feels), one.feels), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
   memory: text ? [...one.memory, { date, text: clean(text, 200) }] : one.memory,
   talk: clean(says) ? [...one.talk, { me: false, text: clean(says, 600), date }].slice(-TALK_MOST) : one.talk,
 }));
@@ -664,6 +680,11 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   }
   for (const [index, plan] of list(lived?.plans).entries()) {
     // (A sum the plan names is asked about by itself: it is paid, received, or neither.)
+    if (plan.hangs) {
+      pursuits = pursuits.filter((one) => one.id !== plan.id);
+      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, who: plan.who, hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
+      continue;
+    }
     const named = plan.named ? sumNamed(plan.text, money.unit) : 0;
     const none = plan.went === "impossible" || plan.named === "neither" || (named > 0 && plan.went !== "done") || (plan.named === "pays" && named > money.inHand);
     const spent = none || plan.named === "receives" ? 0 : Math.min(Math.max(0, money.inHand), named || sizeOf(money, plan.paid));
@@ -744,7 +765,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
-    diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date))],
+    // (What hangs is the last of its day: the days stand still in it.)
+    diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
     ...(lived?.newsRead ? { newsSince: to } : {}), ...(list(lived?.others).length ? { othersSince: to } : {}),
   });
 };
@@ -852,8 +874,9 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
   const went = { well: "done", part: "part", ill: "refused" }[beat.ends];
   // (A page before there were scenes had only its text: that opens it.)
   const lines = [...(entry.lines ?? (entry.text ? [{ who: "", says: entry.text }] : [])), { who: person.name, says: said, me: true }, ...beat.lines];
+  const { hangs, ...stood } = entry;
   const next = {
-    ...entry, lines, could: over ? [] : list(beat.could), alone: beat.alone === true, ...(entry.kind === "plan" && over ? { went } : {}), ...(over ? { over: true, turned: beat.changed } : {}), ...(paid ? { money: (entry.money ?? 0) + paid } : {}),
+    ...stood, ...(hangs && !over ? { hangs } : {}), lines, could: over ? [] : list(beat.could), alone: beat.alone === true, ...(entry.kind === "plan" && over ? { went } : {}), ...(over ? { over: true, turned: beat.changed } : {}), ...(paid ? { money: (entry.money ?? 0) + paid } : {}),
     ...(beat.who && !entry.who ? { who: beat.who } : {}), feels: Math.max(-20, Math.min(20, (entry.feels ?? 0) + (beat.who && (!entry.who || entry.who === beat.who) ? feels : 0))),
   };
   return normalizePerson({
@@ -863,15 +886,27 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
     asks: [...person.asks.filter((ask) => !(fold(ask.who) === fold(beat.who || entry.who) && ask.date === entry.date)), ...(beat.ask && (beat.who || entry.who) && over ? [{ who: beat.who || entry.who, text: beat.ask, date }] : [])],
     // (What ended well or badly is no longer waited for.)
     pursuits: over && entry.kind === "plan" && beat.ends !== "part" ? person.pursuits.filter((one) => fold(one.text) !== fold(splitWords(entry.plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "))) : person.pursuits,
+    // (Whoever is hurt lies in bed, limps or is bandaged, and those who write the next days know it: healthWord.)
+    ...(HURTS[beat.hurt] ? { health: mark(Math.max(8, person.health - HURTS[beat.hurt]), person.health), ...(HURTS[beat.hurt] > 20 ? { trouble: clean(`Hurt on ${date || entry.date}: ${beat.changed || entry.title} It has to heal.`, 340) } : {}) } : {}),
     mood: person.mood + (beat.ends === "well" ? 8 : beat.ends === "ill" ? -6 : beat.ends === "part" ? 3 : 0),
   });
+};
+// What still hung in the balance has ended: { went, told } (AI/personScene.js readEnd), or, where they left it alone, as it would have.
+export const hangingPages = (person) => list(person?.diary).filter((entry) => entry.hangs);
+export const withHangSettled = (person, entryId, { went = "", told = "" } = {}) => {
+  const entry = person.diary.find((one) => one.id === entryId && one.hangs);
+  if (!entry) return person;
+  const { hangs, could, alone, ...rest } = entry;
+  const ended = { ...rest, over: true, went: went || hangs.went, turned: clean(told || hangs.comes, 300) };
+  return normalizePerson({ ...person, diary: person.diary.map((one) => (one === entry ? ended : one)), people: heard(person.people, entry.who, { date: entry.date, text: ended.turned }), mood: person.mood + (ended.went === "done" ? 6 : ended.went === "part" ? 1 : -5) });
 };
 // The player has had enough of it: it stands as it is, and nobody waits for a word of theirs there any more.
 export const withSceneClosed = (person, entryId) => {
   const entry = person.diary.find((one) => one.id === entryId);
   if (!entry || entry.over) return person;
   const { could, alone, ...rest } = entry;
-  return normalizePerson({ ...person, diary: person.diary.map((one) => (one === entry ? { ...rest, over: true } : one)), asks: person.asks.filter((ask) => !(ask.date === entry.date && fold(ask.who) === fold(entry.who))) });
+  // (How it ends, where that is open, is told when time goes on, and with it the page is over.)
+  return normalizePerson({ ...person, diary: person.diary.map((one) => (one === entry ? { ...rest, ...(entry.hangs ? {} : { over: true }) } : one)), asks: person.asks.filter((ask) => !(ask.date === entry.date && fold(ask.who) === fold(entry.who))) });
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;

@@ -8,7 +8,7 @@ import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.j
 import { splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { couldField, readCould } from "./personDeeds.js";
-import { dayName, inLanguage, linesOf, pick, record, text, words, worldLine } from "./personRequest.js";
+import { dayName, inLanguage, linesOf, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_OPENING_TASK = "personOpening";
 export const OPENING_ID = "life-opening";
@@ -22,7 +22,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
     tool: { name: "submit_opening", description: "The first page.", schema: record({
       where: words(2, 80, `The town it begins in or nearest to, as "town, country".`),
       title: words(6, 80, "A headline for this page."),
-      opens: words(160, 620, `Where ${name} is and what is seen, heard and smelled there, in three to five sentences, in the present tense: all the player has written of it, and true details of the place and the day beside it.`),
+      opens: words(160, 620, `Where ${name} is and what is seen, heard and smelled there, in three to five sentences, in the present tense and never as "I": ${name} is told of by name. All the player has written of it, and true details of the place and the day beside it.`),
       talk: { type: "array", minItems: 0, maxItems: 5, description: `What the others there say, in the order it goes. Empty where ${name} is alone. ${name} has not said a word yet: no line answers, thanks or agrees with ${name}.`, items: record({
         who: words(1, 40, `Who speaks, by the name given above, or by what they do there. Never ${name}.`), says: words(4, 240, "Their very words, without quotation marks."),
       }) },
@@ -53,7 +53,7 @@ export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
   if (text(answer?.opens).length < 40) return null;
   const who = [...person.people, ...named].some((one) => one.name === answer.who) ? answer.who : "";
   // (What is seen first is longer than a line of a scene.)
-  lines[0] = { who: "", says: text(answer.opens, 700) };
+  lines[0] = { who: "", says: whole(answer.opens, 620, 700) };
   return {
     where: text(answer.where, 80),
     entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines, could: readCould(answer.could), ...(who ? { who } : {}) },

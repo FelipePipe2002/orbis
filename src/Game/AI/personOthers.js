@@ -91,7 +91,7 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
         ...(tells ? {
           detail: words(8, 110, "One small thing about it that nobody else would mention: something you saw, held, heard or had to put up with."),
           message: words(20, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use, ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}: what has happened to you, with that small thing in it, and who the people are. ${one.voice ? `Written ${one.voice.way}.` : ""} "I" and "you". Three sentences at most, no summary and no thanks at the end. You ask for nothing.`),
-          title: words(8, 70, `That in a headline, as neighbours would put it: what has happened to ${one.name}.`),
+          title: words(6, 60, `What ${person.name} would call this message, in a few plain words: "Tom has sold the boat". Never as a newspaper would.`),
         } : {}),
         ...(posts ? { post: words(8, 200, "What you put on Rostra, the social network, about it: as people type, one or two lines, no hashtags.") } : {}),
       }),
