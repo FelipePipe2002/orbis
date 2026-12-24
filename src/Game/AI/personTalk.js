@@ -12,6 +12,7 @@
 
 import { FEELS, NEW_PAY, healthWord, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
+import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_TALK_TASK = "personTalk";
@@ -34,6 +35,8 @@ const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index
 const whatTheyKnow = (person, one) => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
+  // (What anybody sees of them: what they have hardly begun to learn, nobody.)
+  ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => entry.who === one.name && entry.text).slice(-2).map((entry) => `- ${entry.date}: ${text(entry.text, 320)}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),

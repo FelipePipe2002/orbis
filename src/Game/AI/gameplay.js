@@ -522,6 +522,8 @@ import {
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
+import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, buildGiftsRequest, buildNeedsRequest, readGifts, readNeeds } from "./personSkills.js";
+import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
@@ -19696,6 +19698,31 @@ const personContextOf = ({ world, game }, latitude = normalizePerson(world?.pers
   };
 };
 
+// What they are good at, where the player has not said it all (personSkills.js). Without an answer they are
+// as they were, and are asked about again.
+const withGifts = async (person, context, { signal } = {}) => {
+  // (Only the player's own figures are kept when a life is written again.)
+  const asked = { ...person, skills: person.skillsOpen || !hasSkills(person.skills) ? person.skills.filter((skill) => skill.set) : person.skills };
+  try {
+    return normalizePerson({ ...person, skills: readGifts(await askLocalModel(PERSON_GIFTS_TASK, { ...buildGiftsRequest(asked, context), signal }), asked), skillsOpen: true });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "What the player's person is good at could not be asked.", error, { problem: true });
+    return person;
+  }
+};
+// For a life begun before there were skills, or whose question failed.
+export const findGifts = async ({ signal } = {}) => {
+  if (isSimulationBusy()) return;
+  const campaign = activeCampaignId();
+  const bundle = await readGameStateBundle({ force: true });
+  const person = normalizePerson(bundle.world?.person);
+  if (!person?.ready || hasSkills(person.skills)) return;
+  const { skills, skillsOpen } = await withGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
+  if (!hasSkills(skills) || activeCampaignId() !== campaign || isSimulationBusy()) return;
+  await mutateWorldState((latest) => (latest?.person && !hasSkills(latest.person.skills) ? { ...latest, person: { ...latest.person, skills, skillsOpen } } : null));
+};
+
 // Fills in who the player is from what they typed: at the start, and again as
 // often as they like until their first day has passed.
 export const bringPersonToLife = async ({ about = null, signal } = {}) => {
@@ -19714,10 +19741,11 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
   if (!born) throw new Error("The AI could not tell who this is. Try again.");
   const { purse, ...who } = born;
   const money = purseOf(purse, { typed: known.typedPay, unit: known.money.unit, usual: usualPay(bundle.world, context.country, date) });
-  const next = normalizePerson({
+  const somebody = normalizePerson({
     ...person, ...who, ...(await (async () => { const home = person.town || !who.town ? at : await placeOf(bundle.world, country, who.town); return { latitude: home?.lat ?? null, place: home ? { ...home, name: who.town || home.name } : null }; })()), ready: true, money, followers: followersFrom(who.known, hash(`${person.name}:${date}:followers`)), worldSince: known.worldSince || date, newsSince: known.newsSince || date,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: who.work, text: [who.lives, who.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }],
   });
+  const next = await withGifts(somebody, { ...context, date }, { signal });
   if (activeCampaignId() !== campaign) throw new Error("Another game was opened.");
   await mutateWorldState((latest) => ({ ...latest, person: next }));
   logDebugEvent("turn", `${next.name} is somebody: ${next.work}, with ${next.people.length} people in their life.`);
@@ -19866,6 +19894,7 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   let person = normalizePerson(bundle.world.person);
   if (!person.ready) throw new Error("First let the AI fill in who you are.");
   person = await placedPerson(bundle, person);
+  if (!hasSkills(person.skills)) person = await withGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
   const from = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
@@ -19875,10 +19904,27 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   // What was agreed on for these days is one more thing they set out to do; where
   // the player let it drop, somebody waited for them.
   const due = agreedDue(person, targetDate);
-  const luck = ({ id, text: said }) => luckOf(`${round}:${id}`, normalizeString(bundle.game?.difficulty), leanFor(person, said));
+  // How good they are at what it comes down to weighs on it, and too far below it there is no luck to be had.
+  const luck = ({ id, text: said, skill, needs, trains }) => {
+    // (To practise is anybody's: no bad luck keeps them from it.)
+    if (trains) return "with";
+    const gap = gapOf(skill, needs);
+    return gap !== null && gap <= FAR_BELOW ? "beyond" : luckOf(`${round}:${id}`, normalizeString(bundle.game?.difficulty), leanFor(person, said) + leanOfGap(gap));
+  };
   // And what they began earlier and wait to hear of comes back.
   const back = pursuitsDue(person, targetDate).map((one) => ({ ...pursuitPlan(one), origin: one.text, since: one.since }));
-  const setOut = { ...person, plans: [...[...person.plans, ...back].map((plan) => ({ ...plan, luck: luck(plan) })), ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
+  const own = [...person.plans, ...back];
+  let asks = [];
+  if (own.length && hasSkills(person.skills)) {
+    try {
+      asks = readNeeds(await askLocalModel(PERSON_NEEDS_TASK, { ...buildNeedsRequest(person, own, { days }), signal }), person, own);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "What the plans ask for could not be asked; they are judged without it.", error, { problem: true });
+    }
+  }
+  logDebugEvent("turn", "What the plans come down to.", asks.map(({ skill, needs, learned }) => [skill && `${skill.name} ${Math.round(skill.value)}: ${needs}`, learned && `practises ${learned.name} ${learned.hours}`].filter(Boolean).join("; ") || "nothing"), { verbose: true });
+  const setOut = { ...person, plans: [...own.map((plan, index) => ({ ...plan, ...asks[index] })).map((plan) => ({ ...plan, luck: luck(plan) })), ...due.filter((one) => !one.broken).map((one) => agreedPlan(one, dayName(one.day)))] };
   const judged = setOut.plans.length
     ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" ") }), signal }), setOut, context)
     : { plans: [], after: {} };

@@ -21,6 +21,7 @@
 
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
+import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -45,8 +46,9 @@ const AGREED_DAYS = 30;
 
 // How each plan went, as the diary keeps it.
 export const WENT = Object.freeze({ done: "done", "done in part": "part", "under way": "going", "turned down": "refused", impossible: "impossible" });
+// "skill": they have come a level further in something (`what`: which level).
 // "raise": their pay followed prices; "vote": an election, `what` being the party they voted for ("" where they did not).
-export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote"]);
+export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill"]);
 
 // ---- The record ----------------------------------------------------------------------------
 
@@ -76,6 +78,7 @@ const normalizeEntry = (raw) => {
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
+    ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 10) / 10 } : {}),
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
     // Whether the player stepped into it, and how that ended.
     ...(raw.over === true ? { over: true } : {}), ...(clean(raw.turned, 300) ? { turned: clean(raw.turned, 300) } : {}),
@@ -105,6 +108,8 @@ export const normalizePerson = (raw) => {
     // What they have begun and wait to hear of: it comes back by itself (pursuitsDue).
     pursuits: list(raw.pursuits).map((one) => ({ id: clean(one?.id, 60), text: clean(one?.text, 300), so: clean(one?.so, 400), who: clean(one?.who, 60), since: clean(one?.since, 20), next: clean(one?.next, 20) })).filter((one) => one.id && one.text).slice(-PURSUITS_MOST),
     place: normalizePlace(raw.place),
+    // What they are good at (runtime/skills.js). `skillsOpen`: the player may still say otherwise, until days have passed with them.
+    skills: normalizeSkills(raw.skills), skillsOpen: raw.skillsOpen === true,
     followers: Math.max(0, sum(raw.followers)),
     // What won or cost them followers, and how many they were after it.
     fame: list(raw.fame).map((entry) => ({ date: clean(entry?.date, 20), by: sum(entry?.by), to: Math.max(0, sum(entry?.to)), about: clean(entry?.about, 140), ...(clean(entry?.post, 12) ? { post: clean(entry.post, 12) } : {}) })).filter((entry) => entry.by).slice(-FAME_MOST),
@@ -123,9 +128,9 @@ export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
 
 // The world of a game begun as somebody: what was typed about them, to be
 // filled in when the game is opened. The scenario is not touched.
-export const worldWithPerson = (world, { name, about = "", town = "", pay = 0, unit = "" } = {}, { date = "" } = {}) => ({
+export const worldWithPerson = (world, { name, about = "", town = "", pay = 0, unit = "", skills = [] } = {}, { date = "" } = {}) => ({
   ...(world ?? {}),
-  person: normalizePerson({ name, about, town, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
+  person: normalizePerson({ name, about, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
 });
 
 // ---- Money ---------------------------------------------------------------------------------
@@ -229,6 +234,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null } =
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", person.town ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
+  hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
   FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
   person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}. Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
@@ -276,7 +282,9 @@ export const leanFor = (person, said) => {
   const one = person.people.find(({ name }) => heardOf.includes(fold(name))) ?? person.people.find(({ name }) => { const first = fold(name).split(" ")[0]; return first.length > 2 && heardOf.split(/[^\p{L}\p{N}]+/u).includes(first); });
   return one ? Math.max(-0.2, Math.min(0.2, (one.feels - 50) / 200)) + (one.memory.length ? 0.1 : 0) : 0;
 };
-const LUCK_TOLD = Object.freeze({ with: "luck is with them: if it can come off at all, it does, or a real door opens", even: "luck stays out of it: they get a part of it, or get it on a condition they can really meet", against: "luck is against them: something goes wrong that nobody could foresee" });
+const LUCK_TOLD = Object.freeze({ with: "luck is with them: if it can come off at all, it does, or a real door opens", even: "luck stays out of it: they get a part of it, or get it on a condition they can really meet", against: "luck is against them: something goes wrong that nobody could foresee", beyond: "it is far beyond them: they fail at it before everybody's eyes, or nobody lets them try" });
+// How good they are at what a plan comes down to, beside what it asks for (AI/personSkills.js readNeeds).
+const skillTold = ({ skill, needs }) => (skill && needs ? `(It comes down to ${skill.name}. It asks for ${needs}; they are ${levelOf(skill.value, skill.general).word} at it, and it goes by that.)` : "");
 
 // ---- What is under way ----------------------------------------------------------------------------
 
@@ -290,6 +298,7 @@ export const planFor = (plan, money, name = "") => { const named = sumNamed(plan
   const notes = parts.filter(({ kind }) => kind === "note").map(({ text }) => text);
   return [
     notes.length || parts.some(({ kind }) => kind === "does") ? parts.filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ") : plan.text,
+    notes.length ? "" : skillTold(plan),
     named ? `(${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : "",
     notes.length ? `(It is settled, by the player: ${notes.join("; ")}${name ? ` ${meansThem(name)}` : ""}. It comes true, and nothing takes it back or stands in its way.)` : plan.luck ? `(${LUCK_TOLD[plan.luck]})` : "",
   ].filter(Boolean).join(" ");
@@ -377,7 +386,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     const feels = FEELS[plan.feels] ?? 0;
     // (What has only begun is waited for, and comes back; what ended is over.)
     pursuits = pursuits.filter((one) => one.id !== plan.id);
-    if ((plan.went === "under way" || plan.went === "done in part") && !plan.day) pursuits.push({ id: plan.pursuit ? plan.id : `pursuit-${round}-${index + 1}`, text: plan.pursuit ? plan.origin : splitWords(plan.text).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "), so: plan.comes, who: plan.who, since: plan.since || plan.date, next: addGameDays(plan.date || to, COMES_BACK[plan.takes] ?? 6) });
+    if ((plan.went === "under way" || plan.went === "done in part") && !plan.day && !keptUp(plan)) pursuits.push({ id: plan.pursuit ? plan.id : `pursuit-${round}-${index + 1}`, text: plan.pursuit ? plan.origin : splitWords(plan.text).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "), so: plan.comes, who: plan.who, since: plan.since || plan.date, next: addGameDays(plan.date || to, COMES_BACK[plan.takes] ?? 6) });
     // (Whoever was waiting for an answer has had one, once something was done with them.)
     if (plan.who) {
       const at = asks.findIndex((ask) => fold(ask.who) === fold(plan.who));
@@ -415,6 +424,16 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const page = won ? entries.find((entry) => entry.kind === "plan" && entry.date === deed.date && entry.title === clean(deed.title || deed.text, 140)) ?? entries.find((entry) => entry.kind === "plan") : null;
   if (page) page.followers = won;
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
+  // What they practised: by themselves, day by day, and by what they set out to do and were let do.
+  const passed = Math.max(0, diffGameDays(from, to) ?? 0);
+  const { skills, grew } = withPractice(person.skills, { days: passed, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })) });
+  for (const one of grew) {
+    const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
+    if (at >= 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.by });
+    if (one.rose) entries.push({ id: `life-${round}-s${entries.length}`, date: to, round, kind: "skill", title: one.name, what: one.word });
+  }
+  // (Who does nothing else day and night pays for it.)
+  const driven = person.skills.some((skill) => skill.practice === "all") ? Math.min(4, passed / 7) : 0;
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
@@ -422,7 +441,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
-    health: mark(drift(person.health, 80) + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) + moodBy, person.mood),
+    skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen,
+    health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date))],
@@ -430,6 +450,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   });
 };
 
+// Training they keep up is their practice from then on (runtime/skills.js), and nothing they wait to hear of.
+const keptUp = (plan) => plan.learned?.keeps && !["once", "not at all"].includes(plan.learned.hours);
 // Of what they did in these days, what others talk of most: something that was settled, for good or ill.
 const FARTHEST = Object.keys(TALKED).reverse();
 export const deedOf = (lived) => list(lived?.plans).filter((plan) => TALKED[plan.talked] && !["under way", "impossible"].includes(plan.went)).sort((one, other) => FARTHEST.indexOf(one.talked) - FARTHEST.indexOf(other.talked))[0] ?? null;

@@ -183,3 +183,4 @@
 .oh-life-launch.is-open { background: var(--oh-ui-glass-active, rgba(255, 255, 255, 0.14)); border-color: var(--oh-ui-glass-active-line, rgba(255, 255, 255, 0.34)); }
 .oh-life-launch span { align-items: center; background: #e8c37a; border-radius: 999px; color: #221a0a; display: flex; font-size: 0.68rem; font-weight: 800; height: 1.15rem; justify-content: center; position: absolute; right: -0.25rem; top: -0.25rem; width: 1.15rem; }
 @media (prefers-reduced-motion: reduce) { .oh-life { transition: none; } }
+.oh-life-dossier dl .oh-life-link { text-align: left; }

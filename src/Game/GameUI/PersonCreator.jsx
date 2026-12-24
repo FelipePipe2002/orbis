@@ -4,6 +4,7 @@
 // the game is open (life.jsx, runtime/person.js), so nothing is asked of the AI here.
 import { useMemo, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
+import { SkillEditor, editedSkills } from "./skills.jsx";
 
 const LABEL = { color: "rgba(255,255,255,0.75)", display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.3rem" };
 const FIELD = { background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 8, boxSizing: "border-box", color: "#fff", fontFamily: "sans-serif", fontSize: "0.88rem", minHeight: "2.5rem", padding: "0.55rem 0.7rem", width: "100%" };
@@ -19,13 +20,14 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onC
   const [town, setTown] = useState("");
   const [pay, setPay] = useState("");
   const [unit, setUnit] = useState("");
+  const [skills, setSkills] = useState([]);
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
   const chosen = country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
   const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
   const ready = Boolean(name.trim() && chosen) && !busy;
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim() });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
@@ -56,6 +58,10 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onC
           <span style={{ ...HINT, display: "block" }}>Left empty, it is worked out in dollars from your country&apos;s wealth.</span>
         </div>
       </div>
+      <details>
+        <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>What you are good at (optional)</summary>
+        <SkillEditor skills={skills} disabled={busy} onChange={setSkills} />
+      </details>
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <button type="submit" className="oh-tap-row" disabled={!ready} style={{ ...BUTTON, background: "#e8c37a", borderColor: "#e8c37a", color: "#221a0a", cursor: ready ? "pointer" : "default", flex: 1, opacity: ready ? 1 : 0.5 }}>{busy ? "Creating…" : "Begin this life"}</button>
         <button type="button" className="oh-tap-row" onClick={onCancel} style={{ ...BUTTON, background: "rgba(255,255,255,0.06)" }}>Cancel</button>

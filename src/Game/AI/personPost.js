@@ -10,6 +10,7 @@
 // The same people speak where a deed is talked of beyond those who saw it.
 
 import { FAME_SAID, LANDS, fameOf, isAtLeast } from "../../runtime/fame.js";
+import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, meansThem, splitWords } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
@@ -70,6 +71,7 @@ const whoTheyAre = (person, slots) => {
   return [
     `[${person.name}]`, [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In their own words: ${text(person.about, 260)}` : ""].filter(Boolean).join(" "),
     rank === "unknown" ? "Hardly anybody knows them but the people around them." : `${person.name} ${FAME_SAID[rank]}.`,
+    ...describeSkills(person.skills.filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 60 }),
     known.length ? `What everybody has heard of them lately: ${known.join("; ")}.` : "",
     ...slots.filter((slot) => slot.known).map((slot) => { const one = person.people.find((other) => other.name === slot.name); return one?.memory.length ? `Only ${one.name} knows, and does not tell it in public: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""; }),
   ].filter(Boolean).join("\n");

@@ -16,12 +16,14 @@ import { governs } from "../../runtime/leaders.js";
 import { CALLED_UP, PLANS_MOST, ballotOf, canStepIn, healthWord, moneyText, moodWord, normalizePerson, splitWords } from "../../runtime/person.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { bringPersonToLife, locatePerson, stepIn, suggestLines, talkWith } from "../AI/gameplayLazy.js";
+import { bringPersonToLife, findGifts, locatePerson, stepIn, suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { fameOf } from "../../runtime/fame.js";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
+import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
+import { LEVEL_TOLD, SkillEditor, SkillList, editedSkills } from "./skills.jsx";
 import "./life.css";
 
 const selectPerson = (world) => world?.person ?? null;
@@ -75,7 +77,12 @@ const Known = ({ one, waiting, onTalk, onPlan }) => (
 );
 
 // An election, and their pay following prices: the game's own words, not the AI's.
-const Told = ({ entry, unit }) => (entry.kind === "vote" ? (
+const Told = ({ entry, unit }) => (entry.kind === "skill" ? (
+    <>
+    <h3><span data-no-translate>{entry.title}</span>{": "}<span>{LEVEL_TOLD[entry.what] ?? entry.what}</span></h3>
+    <p>Practice pays: you have come a level further.</p>
+    </>
+) : entry.kind === "vote" ? (
     <>
     <h3><span data-no-translate>{entry.title}</span>{" "}<span>wins the election</span></h3>
     <p>{entry.what ? <><span>You voted for</span>{" "}<span data-no-translate>{entry.what}.</span></> : <span>You did not vote.</span>}{" "}<span>{entry.went ? "The government stays." : "A new government takes office."}</span></p>
@@ -106,6 +113,15 @@ const useLife = (active) => {
     // (A life begun before a part of the record existed has it from here on.)
     const person = useMemo(() => normalizePerson(turnRunning && ahead ? ahead : saved), [saved, ahead, turnRunning]);
     return { person, turnRunning, progress, ahead: Boolean(turnRunning && ahead) };
+};
+// A life begun before there were skills is asked about once, wherever it is first looked at.
+let asking = null;
+const useGifts = (person, turnRunning) => {
+    const lacking = Boolean(person?.ready && !turnRunning && !hasSkills(person.skills));
+    useEffect(() => {
+        if (!lacking || asking) return;
+        asking = findGifts().catch((failure) => console.warn("[life] what they are good at could not be asked.", failure)).finally(() => { asking = null; });
+    }, [lacking]);
 };
 const hasLived = (person) => person.diary.some((entry) => entry.kind !== "start");
 
@@ -276,6 +292,7 @@ const Beginning = ({ person }) => {
             <>
             <textarea aria-label="Who you are" value={about} maxLength={1200} rows={3} disabled={working} onChange={(event) => setAbout(event.target.value)} />
             <button type="button" className="oh-life-button" disabled={working} onClick={() => write(about)}>{working ? "Writing…" : "Write it again"}</button>
+            {person.ready && !working && <button type="button" className="oh-life-link" onClick={() => openLife("me")}>What you are good at</button>}
             </>
         )}
         {working && <div role="status" className="oh-life-working">Writing who you are…</div>}
@@ -448,14 +465,15 @@ const StepIn = ({ entry, disabled }) => {
 const Entry = ({ entry, unit, fresh, open, disabled }) => (
     <article className={`oh-life-entry${fresh ? " is-new" : ""}`} data-life-entry={entry.kind}>
     <div className="oh-life-day" data-no-translate><span>{formatGameDateReadable(entry.date, "MMM") || ""}</span><strong>{formatGameDateReadable(entry.date, "D") || ""}</strong></div>
-    {entry.kind === "vote" || entry.kind === "raise" ? <div><Told entry={entry} unit={unit} /></div> : <div>
+    {["vote", "raise", "skill"].includes(entry.kind) ? <div><Told entry={entry} unit={unit} /></div> : <div>
     <h3 data-no-translate>{entry.title}</h3>
-    {(entry.went || entry.money || entry.followers || entry.feels || entry.what) && (
+    {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what) && (
         <div className="oh-life-marks">
         {entry.went && <span data-went={entry.went}>{WENT_TOLD[entry.went]}</span>}
         {entry.what && TOUCH_TOLD[entry.what] && <span data-touch={entry.what}>{TOUCH_TOLD[entry.what]}</span>}
         {entry.money ? <span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span> : null}
         {entry.followers ? <span><span data-no-translate>{entry.followers > 0 ? "+" : "−"}{Math.abs(entry.followers).toLocaleString("en-US")}</span>{" "}<span>followers</span></span> : null}
+        {entry.skill ? <span data-no-translate>{entry.skill} +{entry.grew}</span> : null}
         {entry.feels && entry.who ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}
         </div>
     )}
@@ -470,6 +488,7 @@ const Entry = ({ entry, unit, fresh, open, disabled }) => (
 export const LifeDays = ({ active = true }) => {
     const { person, turnRunning, progress, ahead } = useLife(active);
     const date = useRuntimeState("game", selectDate);
+    useGifts(person, turnRunning);
     const lost = Boolean(person?.ready && !person.place);
     useEffect(() => { if (lost) locatePerson().catch((failure) => console.warn("[life] they could not be put on the map.", failure)); }, [lost]);
     if (!person) return null;
@@ -499,8 +518,45 @@ export const LifeDays = ({ active = true }) => {
 
 // ---- The country panel: themselves -----------------------------------------------------------
 
+// What they are good at: the player's to set until days have passed with it, and to practise from then on.
+const Skills = ({ person, disabled }) => {
+    const [draft, setDraft] = useState(null);
+    const [error, setError] = useState("");
+    const save = async (change) => {
+        setError("");
+        try { await changePerson((now) => ({ ...now, skills: normalizeSkills(change(now.skills ?? [])) })); return true; } catch (failure) {
+            console.warn("[life] the skills could not be saved.", failure);
+            setError("That could not be saved. Try again.");
+            return false;
+        }
+    };
+    const settle = async () => {
+        const chosen = editedSkills(draft);
+        // (One given back to the AI stays as it was: it is asked only when a life is written.)
+        if (await save((now) => [...chosen, ...normalizeSkills(now).filter((one) => one.general && !chosen.some((other) => other.name === one.name))])) setDraft(null);
+    };
+    return (
+        <section data-life-skills="">
+        <h3>What you are good at</h3>
+        {!hasSkills(person.skills) ? <p role="status" className="oh-life-faint">Finding out what you are good at…</p> : draft ? (
+            <>
+            <SkillEditor life skills={draft} disabled={disabled} onChange={setDraft} />
+            <div className="oh-life-links"><button type="button" className="oh-life-button is-main" disabled={disabled} onClick={settle}>Keep these</button><button type="button" className="oh-life-link" onClick={() => setDraft(null)}>Cancel</button></div>
+            </>
+        ) : (
+            <>
+            <SkillList skills={person.skills} disabled={disabled} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
+            {person.skillsOpen && <p className="oh-life-faint">Not who you had in mind? Until days have passed you can still change it.{" "}<button type="button" className="oh-life-link" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Change it</button></p>}
+            </>
+        )}
+        {error && <div role="alert" className="oh-life-error">{error}</div>}
+        </section>
+    );
+};
+
 export const PersonDossier = ({ active }) => {
-    const { person } = useLife(active);
+    const { person, turnRunning } = useLife(active);
+    useGifts(person, turnRunning);
     const world = useRuntimeState("world", selectWorld);
     const country = useRuntimeState("game", selectCountry) ?? "";
     const date = useRuntimeState("game", selectDate);
@@ -520,6 +576,7 @@ export const PersonDossier = ({ active }) => {
             <div><dt>Mood</dt><dd>{MOOD_TOLD[moodWord(person.mood)]}</dd><Meter value={person.mood} label="Mood" /></div>
             <div><dt>Followers</dt><dd data-no-translate>{person.followers.toLocaleString("en-US")}</dd><button type="button" className="oh-life-link" onClick={openRostraProfile}>{RANK_TOLD[fameOf(person.followers)]}</button></div>
             </dl>
+            <Skills person={person} disabled={turnRunning} />
             <section>
             <h3>Where you are</h3>
             <p data-no-translate>{person.place?.name || person.town}</p>

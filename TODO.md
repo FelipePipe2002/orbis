@@ -48,6 +48,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- Skills for a person: general abilities, custom skills, talent, daily practice, and what a plan asks for (`skills.js`, `personSkills.js`, `skills.jsx`).
 - Fame for a person: a profile, posts read at once by who follows them, deeds people post about, paid posts (`fame.js`, `personPost.js`, `rostraProfile.jsx`).
 - Living as one person: plans judged and told, money by code, people who feel and remember, talk back and keep appointments (`person.js`, `personRequest.js`, `personTalk.js`, `life.jsx`).
 - Events of the future: what a scenario planned comes sooner, later, otherwise or not at all, by the needs its author wrote (`futureEvents.js`). The Hogwarts scenario still keeps its canon in its rules; its events could be given needs instead.

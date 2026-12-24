@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // Skills of the player's person: runtime/skills.js, AI/personSkills.js, GameUI/skills.jsx.
+    id: "2026-12-what-you-are-good-at",
+    kind: "minor",
+    date: "2026-12-23",
+    channel: "beta",
+    banners: [
+      {
+        title: "What you are good at",
+        items: [
+          "A person now has strength, agility, intelligence, charisma, willpower and creativity, and skills of their own, each from 0 to 100.",
+          "Set them when you begin a life, or let the AI find them in what you write. In the country panel under Myself you see every one with its bar and its level, from No experience to Legend.",
+          "It decides how things go. A beginner who challenges a champion is sent home; a professional has a chance.",
+          "Practise a skill now and then, every day, or day and night, or simply set out to learn something. It grows slowly: weeks for the first steps, years to live from it.",
+          "Talent counts. Few people are gifted, and hardly anybody is a prodigy.",
+        ],
+      },
+    ],
+  },
+  {
     // Rostra for one of the people: runtime/fame.js, AI/personPost.js, GameUI/rostraProfile.jsx, runtime/person.js (withFame, inThePapers).
     id: "2026-12-your-name-on-rostra",
     kind: "minor",
