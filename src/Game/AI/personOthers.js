@@ -18,7 +18,7 @@
 
 import { diffGameDays } from "../../runtime/gameDates.js";
 import { countsOf, followersOfRole } from "../../runtime/fame.js";
-import { AREAS, hash, voiceTold, whatTheyAre } from "../../runtime/person.js";
+import { AREAS, YOUNG_AREAS, hash, voiceTold, whatTheyAre } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -44,7 +44,7 @@ export const nextStep = (matter, { count = 1, well = true } = {}) => {
 const LETTERS = "ABCDEFGHIJLMNOPRSTV";
 const initials = (seed) => { const at = Math.floor(hash(seed) * LETTERS.length); return [0, 5, 11].map((by) => LETTERS[(at + by) % LETTERS.length]); };
 const step = (description) => words(40, 210, `${description} One plain sentence of at most thirty words that begins with whoever does it: who does what, to whom, and what comes of it. Not when: the day is written beside it.`);
-export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", stays = false, language = "" } = {}) => {
+export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", stays = false, young = false, language = "" } = {}) => {
   const one = oneOf(person, move.who);
   const { name } = one;
   const good = describeSkills(list(one.skills).filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 40 }).slice(0, 2).map((line) => line.replace(/^-\s*/, "")).join("; ");
@@ -65,7 +65,7 @@ export const buildMatterRequest = (person, move, { country = "", facts = "", rul
       // (Of his own house, the player would have heard: his mother had been given two small children.)
       "Everybody else in it has a name nobody has heard yet, and is no nearer kin than a cousin. It is what comes to somebody of that age, trade and temper in that place: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money.", stays ? `It is something small beside the great things of this world: at its end ${name} is still where ${name} belongs, at the same school or work, with the same family and the same friends, and no secret of this world has been touched.` : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `Something begins for ${name}. It is about ${AREAS[move.area]}. The others in it are called by a whole first name, or first name and family name, as people have there; their first names begin with ${initials(`${name}:${move.date}`).join(", ")}.`,
+    userMessage: `Something begins for ${name}. It is about ${(young ? YOUNG_AREAS : AREAS)[move.area]}. The others in it are called by a whole first name, or first name and family name, as people have there; their first names begin with ${initials(`${name}:${move.date}`).join(", ")}.`,
   };
 };
 
@@ -97,7 +97,7 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
       }),
     },
     systemPrompt: [
-      `You are ${one.name} in a life-simulation game. ${person.name}${person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}${voiceTold(one, person.name)}`, worldLine({ country, date: move.date, rules }),
+      `You are ${one.name} in a life-simulation game. ${person.name}${person.term ? `, who is at ${person.term.town} now,` : person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}${voiceTold(one, person.name)}`, worldLine({ country, date: move.date, rules }),
       "You tell only what has happened by now, in plain words, as people write. No sums of money.", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: `Today, ${dayName(move.date)}, this has happened to you, ${one.name}, and none of it to ${person.name}: ${nextStep(move.matter, move).told}\n\n(What it belongs to: ${move.matter.text})`,

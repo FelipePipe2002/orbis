@@ -4,7 +4,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Next
 
-- **Playing a person, the next parts.** Built: a life with plans, money, a diary, people to talk with and a country that governs itself. Next, persons in the Scenario Editor, and Hogwarts made with them; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
+- **Playing a person, the next parts.** Built: a life with plans, money, a diary, people to talk with and a country that governs itself. A scenario can have a world of its own to live in, with a cast and a hidden story (`runtime/lifeWorld.js`). Next, that world in the Scenario Editor, which so far is written by hand; parts of the day. [docs/playing-a-person.md](docs/playing-a-person.md) has the design.
 - **Not in code:** promises in a campaign, breaking a trade deal, using a secret. The player writes an order or a chat, and the AI judges what comes of it.
 - **More pages in the newspaper.** Letters from readers, a page for the war, other countries' papers on the same event.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); the others change governments only by the news.
@@ -48,6 +48,7 @@ What could come next, in rough order of value. Move an entry to *Done* when it l
 
 ## Done
 
+- A world to live in: a scenario's own people to live as, a hidden story whose days the game keeps and the player can change, school years, letters, everyday scenes (`lifeWorld.js`, `personStory.js`, `CastPicker.jsx`), and a preset made with it.
 - Skills for a person: general abilities, custom skills, talent, daily practice, and what a plan asks for (`skills.js`, `personSkills.js`, `skills.jsx`).
 - Fame for a person: a profile, posts read at once by who follows them, deeds people post about, paid posts (`fame.js`, `personPost.js`, `rostraProfile.jsx`).
 - Living as one person: plans judged and told, money by code, people who feel and remember, talk back and keep appointments (`person.js`, `personRequest.js`, `personTalk.js`, `life.jsx`).

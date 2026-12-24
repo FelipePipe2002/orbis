@@ -1,0 +1,208 @@
+/*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { normalizePerson, worldWithPerson } from "./person.js";
+
+const life = {
+  world: "An academy on an island.", letters: "by boat",
+  facts: [{ text: "It rains." }, { from: "09-01", to: "05-31", for: ["student"], text: "It is term." }, { from: "2001-01-10", by: "fire", text: "The tower is a ruin." }],
+  money: { unit: "crowns", usual: 100 }, things: ["lantern"],
+  sheet: [{ key: "Hall", of: ["Oak", "Ash", "Not chosen"], unset: "Not chosen", tag: true, asks: "Their hall." }, { key: "Boat", asks: "Their boat." }],
+  subjects: [{ name: "Sailing", what: "boats" }], gauges: [{ name: "Breath", usual: 70 }],
+  stages: { day: "09-01", names: ["a first-year", "a second-year"], before: "about to begin", after: "done with it", caps: [10, 30, 50, 90], tags: ["student"], place: { town: "The Island", lives: "the {Hall} hall", from: "09-01", to: "05-31" } },
+  roles: [{ id: "student", says: "a student", tags: ["student"], stage: true, paid: false }, { id: "cook", says: "a cook", tags: ["staff"] }],
+  cast: {
+    mara: { name: "Mara Voss", aliases: ["Mara"], born: "1989-03-01", is: "a student", school: [{ from: "2000-09-01", to: "2002-05-31" }], manner: "Quick.", skills: { Sailing: 20 },
+      play: { from: "2000-08-31", work: "Student", tags: ["student"], entered: "2000-09-01", meant: { Hall: "Oak" }, sheet: { Hall: "Not chosen" }, town: "Port", lives: "a loft", trouble: "The sea", about: "Eleven.", people: [{ id: "orr", is: "her teacher", feels: 60 }, { name: "Ina Voss", is: "her mother", feels: 90 }] } },
+    orr: { name: "Edmund Orr", aliases: ["Orr"], born: "1950-01-01", is: "a teacher", school: [{ from: "1980-01-01", to: "2001-01-09" }], dies: "2001-01-09", diesIn: "fire", skills: { Sailing: 80 } },
+    shade: { name: "The Shade", apart: true, is: "nobody knows" },
+  },
+  story: [
+    { id: "choice", date: "2000-09-02", title: "The choosing", who: ["Mara Voss"], for: ["first-2000"], own: true, sets: { key: "Hall", meant: { "Mara Voss": "Oak" } }, truth: "Everybody is given a hall.", seen: "A bowl of leaves.", opens: "Draw one.", needs: "" },
+    { id: "fire", date: "2001-01-09", title: "The fire", who: ["Edmund Orr"], for: ["student"], dead: ["Edmund Orr"], truth: "Orr drops the lantern in the tower.", seen: "The tower burns.", needs: ["Orr has the lantern"] },
+    { id: "war", date: "2001-04-01", title: "The war", who: ["Mara Voss"], for: ["port"], leaves: { who: ["Mara Voss"], as: "At sea" }, truth: "Ships come.", seen: "Ships.", opens: "They land.", needs: ["There is a fleet"], rests: ["fire"] },
+    { id: "fair", date: "05-05", yearly: { from: 1990, to: 2010, except: [2002] }, title: "The fair", for: ["student"], stages: [2], but: ["Mara Voss"], seen: "Stalls.", truth: "", needs: "" },
+  ],
+  scenes: [{ id: "knots", for: ["student"], from: "09-05", to: "05-20", skip: ["12-20", "01-05"], weekday: true, with: ["orr"], where: "the quay", seen: "Rope.", opens: "Tie it." }, { id: "beds", for: ["student"], where: "the hall", seen: "Beds.", opens: "Who snores?" }],
+};
+const mara = () => normalizePerson(personFromCast(life, "mara"));
+
+test("a world to live in is known by its story or its people", () => {
+  assert.equal(livesInWorld({ life }), life);
+  assert.equal(livesInWorld({ life: { world: "x" } }), null);
+  assert.deepEqual(playable(life).map((one) => one.id), ["mara"]);
+});
+
+test("a life begins as one of the cast, with their people and what is still to be settled", () => {
+  const one = mara();
+  assert.equal(one.age, 11);
+  assert.deepEqual(one.people.map((other) => other.name), ["Edmund Orr", "Ina Voss"]);
+  assert.deepEqual(one.meant, { Hall: "Oak" });
+  assert.deepEqual(one.gauges, { Breath: 70 });
+  assert.equal(worldWithPerson({ life }, { castId: "mara" }, { date: "2000-08-31" }).person.name, "Mara Voss");
+});
+
+test("the years are counted from the day of entering, and what belongs to the school ends with it", () => {
+  assert.equal(stageAt(life, "2000-09-01", "2000-08-31"), 0);
+  assert.equal(stageTold(life, "2000-09-01", "2000-08-31"), "about to begin");
+  assert.equal(stageTold(life, "2000-09-01", "2001-09-01"), "a second-year");
+  assert.equal(stageTold(life, "2000-09-01", "2002-09-01"), "done with it");
+  assert.equal(stageTold(life, "", "2002-09-01"), "");
+  assert.deepEqual(tagsOn(life, mara(), "2000-10-01"), ["student", "first-2000"]);
+  assert.deepEqual(tagsOn(life, mara(), "2003-10-01"), []);
+  assert.equal(leavesSchool(life, mara(), "2002-08-20", "2002-09-03"), "done with it");
+  assert.equal(leavesSchool(life, mara(), "2001-08-20", "2001-09-03"), "");
+});
+
+test("somebody new who comes in the holidays begins the year that is ahead, and does not know yet what a point will settle", () => {
+  const first = placeInWorld(life, { role: "a student", stage: 1, sheet: { Hall: "Ash", Boat: "a skiff" } }, "2000-08-31");
+  assert.equal(first.entered, "2000-09-01");
+  assert.deepEqual(first.meant, { Hall: "Ash" });
+  assert.deepEqual(first.tags, ["student"]);
+  assert.equal(first.sheet[0].value, "Not chosen");
+  const second = placeInWorld(life, { role: "a student", stage: 2, sheet: { Hall: "Ash" } }, "2000-10-05");
+  assert.equal(second.entered, "1999-09-01");
+  assert.equal(second.meant, undefined);
+  assert.deepEqual(second.tags, ["student", "ash"]);
+  assert.equal(placeInWorld(life, { role: "a cook" }, "2000-08-31").paid, true);
+});
+
+test("facts hold in their days, for whom they are meant, and not where what they come of came otherwise", () => {
+  assert.equal(factsAt(life, "2000-10-01", ["student"]), "It rains. It is term.");
+  assert.equal(factsAt(life, "2001-07-01", ["student"]), "It rains. The tower is a ruin.");
+  assert.equal(factsAt(life, "2001-07-01", [], { points: { fire: { standing: "off" } } }), "It rains.");
+  assert.equal(factsAt(life, "2001-07-01", [], { points: { fire: { standing: "done", how: "Orr was stopped." } } }), "It rains.");
+});
+
+test("a point is theirs, near or far, and the days stop at the first that is theirs", () => {
+  const due = storyDue(life, null, mara(), { from: "2000-08-31", to: "2001-06-01" });
+  assert.deepEqual(due.map((point) => [point.id, point.near]), [["choice", "mine"], ["fire", "near"], ["war", "mine"], ["fair@2001", "far"]]);
+  assert.equal(storyHolds(due).id, "choice");
+  const other = { name: "Pim", tags: ["student"], entered: "2000-09-01" };
+  assert.equal(nearness(life.story[0], other, life), "mine");
+  assert.equal(nearness({ ...life.story[0], own: false }, other, life), "near");
+  assert.equal(nearness(life.story[2], other, life), "far");
+  assert.deepEqual(storyDue(life, { points: { fire: { standing: "off" } } }, other, { from: "2000-09-03", to: "2002-08-01" }).filter((point) => point.near !== "far").map((point) => point.id), []);
+});
+
+test("what comes every year has an id of its own for each, and is found by it", () => {
+  assert.equal(pointOf(life, "fair@2001").date, "2001-05-05");
+  assert.equal(pointOf(life, "fair"), null);
+  assert.equal(pointOf(life, "fire@2001"), null);
+  assert.equal(pointOf(life, "fire").id, "fire");
+});
+
+test("only what names somebody or something the player had to do with can be touched, each fact once", () => {
+  const more = { ...life, story: [...life.story, { id: "later", date: "2001-03-01", needs: ["Orr has the lantern", "Orr is alive"], truth: "", seen: "x" }] };
+  const ahead = (said, now = null) => factsAhead(more, now, "2000-10-01", { said, but: "Mara Voss" });
+  assert.deepEqual(ahead("I write a long letter to my mother"), []);
+  assert.deepEqual(ahead("I ask Orr's opinion of the wind"), ["Orr has the lantern", "Orr is alive"]);
+  assert.deepEqual(ahead("I hide the lantern under my bed"), ["Orr has the lantern"]);
+  assert.deepEqual(ahead("I tell Mara the truth"), [], "their own name is no reason");
+  more.story.push({ id: "after", date: "2001-05-01", needs: ["Orr is dead"], rests: ["fire"], truth: "", seen: "x" });
+  assert.deepEqual(ahead("I ask Orr"), ["Orr has the lantern", "Orr is alive"], "what is only so later is not held against today");
+  const now = withStory(null, { fallen: [{ fact: "Orr has the lantern", words: "I hide it" }] }, { date: "2000-10-02" });
+  assert.deepEqual(ahead("I ask Orr", now), ["Orr is alive"], "what has fallen is not asked again");
+  assert.deepEqual(fallenOf(more.story.find((point) => point.id === "later"), now).map((one) => one.words), ["I hide it"]);
+  assert.deepEqual(restless(more.story.filter((point) => !point.yearly), now).map((point) => point.id), ["fire", "later"]);
+  assert.deepEqual(factsAhead(more, null, "2001-02-01", { said: "Orr's grave" }), [], "whoever is dead is not there to be named");
+});
+
+test("what rests on something that came otherwise is thought over, and comes as it was mended", () => {
+  const due = (now) => storyDue(life, now, mara(), { from: "2001-03-01", to: "2001-04-02" });
+  assert.deepEqual(restless(due(null), null), []);
+  const changed = withStory(null, { points: [{ id: "fire", standing: "off" }] }, { date: "2001-01-09" });
+  assert.deepEqual(restless(due(changed), changed).map((point) => point.id), ["war"]);
+  const mended = withStory(changed, { points: [{ id: "war", standing: "changed", how: "One ship came.", seen: "A ship.", opens: "It lands." }] }, { date: "2001-03-01" });
+  assert.deepEqual(restless(due(mended), mended), [], "once is enough");
+  assert.deepEqual([due(mended)[0].seen, due(mended)[0].opens], ["A ship.", "It lands."]);
+});
+
+test("a point settles a line of the sheet, and the tag goes with it", () => {
+  assert.deepEqual(settles(life, life.story[0], mara()), { key: "Hall", of: ["Oak", "Ash"], meant: "Oak" });
+  assert.equal(settles(life, life.story[1], mara()), null);
+  const one = withSheet(life, mara(), "Hall", "Ash");
+  assert.equal(one.sheet[0].value, "Ash");
+  assert.deepEqual(one.tags, ["student", "ash"]);
+  assert.equal(one.meant, undefined);
+  assert.deepEqual(withSheet(life, one, "Hall", "Oak").tags, ["student", "oak"]);
+  const gone = withLeft(life, life.story[2], one);
+  assert.deepEqual([gone.work, gone.entered, gone.tags], ["At sea", undefined, ["ash"]]);
+});
+
+test("on the run only those who came along are there, until it is over", () => {
+  const away = withLeft(life, { leaves: { who: ["Mara Voss"], as: "On the run", lives: "a boat", company: ["Mara Voss", "Edmund Orr"] } }, normalizePerson({ ...mara(), lives: "a loft" }));
+  assert.deepEqual([away.work, away.lives, normalizePerson(away).company.home], ["On the run", "a boat", "a loft"]);
+  const [orr, mother] = away.people;
+  assert.deepEqual([isFar(life, away, orr, "2001-04-10"), isFar(life, away, mother, "2001-04-10")], [false, true]);
+  const back = withLeft(life, { returns: { who: ["Mara Voss"], as: "Home again" } }, away);
+  assert.deepEqual([back.work, back.lives, back.company], ["Home again", "a loft", undefined]);
+});
+
+test("in term they live at the school, and who is not there can only write", () => {
+  const one = withSheet(life, mara(), "Hall", "Oak");
+  assert.deepEqual(termAt(life, one, "2000-10-01"), { town: "The Island", lives: "the Oak hall" });
+  assert.equal(termAt(life, one, "2001-07-01"), null);
+  const [orr, mother] = one.people;
+  assert.deepEqual([isFar(life, one, orr, "2000-10-01"), isFar(life, one, mother, "2000-10-01")], [false, true]);
+  assert.deepEqual([isFar(life, one, orr, "2001-07-01"), isFar(life, one, mother, "2001-07-01")], [true, false]);
+  assert.equal(isFar(life, { ...one, entered: "" }, mother, "2000-10-01"), false);
+});
+
+test("somebody is at the school while what keeps them there holds", () => {
+  const orr = { ...life.cast.orr, while: "Orr has the lantern" };
+  const now = withStory(null, { fallen: [{ fact: "Orr has the lantern", words: "x" }] }, { date: "2000-10-01" });
+  assert.deepEqual([atSchool(orr, "2000-10-05"), atSchool(orr, "2000-10-05", now)], [true, false]);
+  assert.equal(factsAt({ facts: [{ text: "Orr teaches.", while: "Orr has the lantern" }] }, "2000-10-05", [], now), "");
+});
+
+test("who dies in a point lives on where it came otherwise", () => {
+  const { orr } = life.cast;
+  assert.equal(isAlive(orr, "2001-02-01"), false);
+  assert.equal(isAlive(orr, "2001-02-01", { points: { fire: { standing: "done", how: "Orr was stopped." } } }), true);
+  assert.equal(isAlive(orr, "2001-02-01", { points: { fire: { standing: "done", how: "as it was written" } } }), false);
+  assert.equal(isAlive(orr, "2001-02-01", { points: { fire: { standing: "done", how: "It was the boathouse.", dead: ["Edmund Orr"] } } }), false);
+  assert.deepEqual(castNamed(life, "Orr, the Shade and Mara", "2000-10-01").map((one) => one.name), ["Mara Voss", "Edmund Orr"]);
+  assert.deepEqual(castNamed(life, "Mara", "1980-01-01"), [], "not born yet");
+  assert.deepEqual(thereIn(life, life.story[1], mara()).map((one) => one.name), ["Edmund Orr"]);
+});
+
+test("those who were in it together know each other after it", () => {
+  assert.deepEqual(metIn(life, { who: ["Mara Voss"], meets: ["orr", "shade"] }).map((one) => one.name), ["Edmund Orr", "Mara Voss"]);
+  assert.deepEqual(metIn(life, { who: Array(9).fill("Mara Voss") }), []);
+});
+
+test("pupils of the cast learn on with the years", () => {
+  const sails = (date) => asKnown(life.cast.mara, { date }).skills.find((skill) => skill.name === "Sailing").value;
+  assert.equal(sails("2000-08-31"), 20);
+  assert.equal(sails("2002-09-10"), 36);
+});
+
+test("everyday moments come on their days, with whoever is there, and others before the same again", () => {
+  const one = mara();
+  const found = scenesFor(life, null, one, { from: "2000-10-01", to: "2000-10-22", roll: () => 0 });
+  assert.deepEqual(found.map((scene) => scene.scene), ["knots", "beds"]);
+  assert.deepEqual(found[0].meets, ["orr"]);
+  assert.equal(found[0].near, "mine");
+  assert.deepEqual(scenesFor(life, null, one, { from: "2000-12-22", to: "2000-12-29", roll: () => 0 }).map((scene) => scene.scene), ["beds"], "none of term in the holidays");
+  assert.deepEqual(scenesFor(life, null, one, { from: "2001-01-20", to: "2001-01-29", roll: () => 0 }).map((scene) => scene.scene), ["beds"], "the teacher is dead");
+  assert.deepEqual(scenesFor(life, { scenes: ["beds"] }, one, { from: "2000-10-01", to: "2000-10-08", roll: () => 0.5 }).map((scene) => scene.scene), ["knots"]);
+  assert.deepEqual(scenesFor(life, null, one, { from: "2000-10-01", to: "2000-10-01" }), []);
+});
+
+test("what has become of the story is kept, and nothing else", () => {
+  const now = withStory(null, { points: [{ id: "fire", standing: "changed", how: "The boathouse burns." }], open: "war", scenes: ["beds"], changes: ["Orr has lost the lantern."] }, { date: "2000-11-01" });
+  assert.deepEqual(now.points.fire, { standing: "changed", how: "The boathouse burns.", date: "2000-11-01" });
+  assert.equal(now.open, "war");
+  assert.deepEqual(now.scenes, ["beds"]);
+  assert.deepEqual(normalizeStoryNow({ points: { x: { standing: "odd" } }, open: 3, junk: 1 }), { points: {}, open: "3", scenes: [], fallen: [], changes: [] });
+});
+
+test("a pupil is one of the cast of that age who is there, or somebody else who is one", () => {
+  assert.equal(isPupil(life, { name: "Mara Voss" }, "2000-10-01"), true);
+  assert.equal(isPupil(life, { name: "Edmund Orr" }, "2000-10-01"), false);
+  assert.equal(isPupil(life, { name: "Pim", is: "a friend from her year", at: "school" }, "2000-10-01"), true);
+  assert.equal(isPupil(life, { name: "Hild", is: "her Head of House", at: "school" }, "2000-10-01"), false);
+  assert.equal(isPupil(life, { name: "Ina Voss", is: "her mother" }, "2000-10-01"), false);
+});

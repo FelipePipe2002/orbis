@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { CALLED_UP, canStepIn, chapterPages, moneyText, normalizePerson, openPages, splitWords } from "../../runtime/person.js";
+import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, locatePerson, stepIn } from "../AI/gameplayLazy.js";
 import { useTurnRunning } from "./useTurnRunning.js";
@@ -22,6 +23,8 @@ export const selectPerson = (world) => world?.person ?? null;
 export const selectDate = (game) => game?.gameDate ?? "";
 export const selectCountry = (game) => game?.country ?? "";
 export const selectWorld = (world) => world;
+// A scenario's own world to live in (runtime/lifeWorld.js), or null.
+export const selectLife = (world) => livesInWorld(world);
 // What a piece of news did, as the diary marks it (runtime/person.js TOUCHES).
 const TOUCH_TOLD = Object.freeze({
     "it costs them something once": "Cost you", "somebody pays them something for it, once": "Brought you", "work stops for some days, unpaid": "Days without pay", "living gets dearer for them": "Living is dearer now",

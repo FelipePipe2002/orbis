@@ -94,6 +94,8 @@ const normalizeKnown = (raw) => {
     // `matter`: what it is about, in which part of their life, the steps still ahead and its two ends; the `area` alone once that is over.
     ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
     ...(list(raw.own).length ? { own: list(raw.own).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(entry?.known === true ? { known: true } : entry?.secret === true ? { secret: true } : {}) })).filter((entry) => entry.text).slice(-OWN_MOST) } : {}),
+    // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
+    ...(raw.at === "school" ? { at: "school" } : {}),
     // What they came with last, so that it is something else the next time (AI/personRequest.js actAbout).
     ...(clean(raw.came, 120) ? { came: clean(raw.came, 120) } : {}),
     // What they felt and wanted before the last talk, to begin it anew.
@@ -149,7 +151,7 @@ export const normalizePerson = (raw) => {
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
-    ...(clean(raw.born, 20) ? { born: clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
+    ...(clean(raw.born, 20) ? { born: clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.term?.town, 60) ? { term: { town: clean(raw.term.town, 60), lives: clean(raw.term.lives, 160) } } : {}), ...(list(raw.company?.with).length ? { company: { with: list(raw.company.with).map((name) => clean(name, 60)).filter(Boolean).slice(0, 8), home: clean(raw.company.home, 200) } } : {}), ...(raw.meant && typeof raw.meant === "object" && Object.keys(raw.meant).length ? { meant: Object.fromEntries(Object.entries(raw.meant).slice(0, 5).map(([key, value]) => [clean(key, 30), clean(value, 80)])) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
     ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),
@@ -352,14 +354,14 @@ const bestOf = (one) => { const [best] = (one.skills ?? []).filter((skill) => !s
 // `only`: those of their people to speak of (all of them where it is not given).
 export const describePerson = (person, { diary = 5, asks = true, only = null } = {}) => [
   `[${person.name}]`,
-  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.lives ? `Home: ${person.lives}` : "", person.town ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
+  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night: ${person.term.lives || person.term.town}.` : "", person.lives ? `${person.term ? "Home in the holidays, far away" : "Home"}: ${person.lives}` : "", person.town ? `${person.term ? "It is in" : "Town:"} ${person.town}.` : ""].filter(Boolean).join(" "),
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
   person.about ? `In the player's words: ${clean(person.about, 500)}` : "",
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
   FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
-  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${one.note}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}${one.lasting?.length ? ` Never forgets: ${lastingTold(one)}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In their own life, lately: ${one.own.at(-1).text}` : ""}`).join("\n")}` : "",
+  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.far ? " Not there now: only letters go between them." : ""}${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${one.note}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}${one.lasting?.length ? ` Never forgets: ${lastingTold(one)}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In their own life, lately: ${one.own.at(-1).text}` : ""}`).join("\n")}` : "",
   person.lost?.length ? `\n[Dead]\n${person.lost.map((one) => `- ${one.name}, ${one.is}, since ${one.date}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
@@ -438,13 +440,14 @@ export const hash = (value) => { let state = 2166136261; for (const letter of St
 
 // Who of their people does something in the period, and on which of its days:
 // the longer they were silent and the stronger they feel, the likelier.
-export const whoActs = (person, { days = 1, round = 0, date = "", busy = [] } = {}) => {
+export const whoActs = (person, { days = 1, round = 0, date = "", busy = [], far = [] } = {}) => {
+  // `far`: those who can only write, which nobody does who does not care for them.
   const wanted = days < 1 ? 0 : days < 3 ? (hash(`${round}:any`) < 0.4 * days ? 1 : 0) : days < 14 ? 1 : days < 25 ? 2 : days < 70 ? 3 : 4;
   const taken = new Set(busy.map(fold));
-  return person.people.filter((one) => !taken.has(fold(one.name)))
+  return person.people.filter((one) => !taken.has(fold(one.name)) && !(far.includes(one.name) && one.feels < 45))
     .map((one) => {
       const silent = one.since && date ? Math.max(0, Math.min(60, diffGameDays(one.since, date) ?? 30)) : 30;
-      return { one, weight: hash(`${round}:${one.name}`) + silent / 60 + Math.abs(one.feels - 50) / 100 };
+      return { one, weight: hash(`${round}:${one.name}`) - (far.includes(one.name) ? 0.7 : 0) + silent / 60 + Math.abs(one.feels - 50) / 100 };
     })
     .sort((a, b) => b.weight - a.weight).slice(0, wanted)
     .map(({ one }, index) => ({ who: one.name, day: 1 + Math.floor(((index + hash(`${round}:${one.name}:day`)) / Math.max(1, wanted)) * Math.max(1, Math.floor(days))) }));
@@ -455,6 +458,12 @@ export const whoActs = (person, { days = 1, round = 0, date = "", busy = [] } = 
 // Asked what happens to them, a small model gave everybody a loaf of bread and a wet fuse box, and the
 // same again a week later (2026-12-24). So each has one matter at a time, in a part of life the dice pick,
 // which moves on by itself, takes weeks and comes to an end; then it is something else.
+// (Of a boy of eleven at a school it was a fence his neighbour would not move: at that age it is another kind of trouble.)
+export const YOUNG_AREAS = Object.freeze({
+  work: "a subject or a teacher they cannot get on with, an exam, a prize", love: "somebody they like and would never say so, or a friend who has other friends now", family: "news from home: a brother or a sister, a grandparent, parents who quarrel",
+  home: "the room they share with others: a room-mate, a thing that has gone, a noise at night", means: "pocket money, a debt to another pupil, something swapped or bought second-hand", health: "their health, or that of a friend or an animal of theirs", craft: "something they practise in secret or train for: a game, an instrument, a trick, a team",
+  quarrel: "a quarrel with another pupil, or a rule they have broken", past: "something from their childhood that comes back: a person, a letter, an old promise", circle: "a club, a team or a circle of friends who have a plan",
+});
 export const AREAS = Object.freeze({
   work: "their work: a rival, a new master, something that must be finished, a place that may close", love: "love: somebody new, somebody who is leaving, a wedding, a secret", family: "their wider family: an aunt, a cousin, a nephew, somebody by marriage",
   home: "their home: a roof, a neighbour, a piece of land, a move", means: "a debt, an inheritance, a purchase or a gamble", health: "health: their own, or that of a neighbour or a friend they look after", craft: "something they make, learn or train for by themselves",

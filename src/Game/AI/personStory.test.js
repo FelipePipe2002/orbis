@@ -1,0 +1,104 @@
+/*! Open Historia — tests for a scenario's hidden story in one life © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { AS_WRITTEN } from "../../runtime/lifeWorld.js";
+import { normalizePerson } from "../../runtime/person.js";
+import { buildStoriesRequest, isEcho, readStories } from "./personRequest.js";
+import { buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
+
+const mara = normalizePerson({ name: "Mara Voss", ready: true, age: 11, work: "Student", town: "Port", people: [{ name: "Edmund Orr", is: "her teacher", feels: 60 }, { name: "Ina Voss", is: "her mother", feels: 90 }], diary: [] });
+const fire = { id: "fire", date: "2001-01-09", title: "The fire", who: ["Edmund Orr"], truth: "Orr drops the lantern in the tower because he is a traitor.", seen: "The tower burns.", opens: "The stairs are still free.", needs: ["Orr has the lantern"], dead: ["Edmund Orr"], public: "The tower has burnt down.", headline: "Fire", great: true };
+const page = { date: "2001-01-02", title: "The quay", plan: "Take the lantern from Orr", went: "done", lines: [{ who: "Edmund Orr", says: "Give it back." }] };
+
+test("whether what a point rests on has fallen is held against the report alone, by words that are in it", () => {
+  const report = reportOf([page], "Mara Voss");
+  assert.match(report[0], /Mara Voss set out to .*Take the lantern/);
+  const request = buildTouchedRequest(report, fire.needs);
+  assert.doesNotMatch(JSON.stringify(request), /traitor/, "nothing is said of what is to come");
+  const [, , untrue] = request.tool.schema.properties.fact1.properties.now.enum;
+  const read = (now, words) => readTouchedFacts({ fact1: { against: "x", now, words } }, fire.needs, report);
+  assert.deepEqual(read(untrue, "Take the lantern from Orr"), [{ fact: "Orr has the lantern", words: "Take the lantern from Orr" }]);
+  assert.deepEqual(read(untrue, "Orr has the lantern"), [], "the statement given back");
+  assert.deepEqual(read(untrue, "She sank the lantern in the harbour"), [], "not in the report");
+  assert.deepEqual(read("it is still true after that", "Take the lantern from Orr"), [], "nothing was found against it");
+  const found = { fact1: { against: "Mara set out to take the lantern from Orr", now: "it is still true after that", words: "" } };
+  assert.equal(readTouchedFacts(found, fire.needs, report).length, 1, "it was let stand all the same: asked once more");
+  assert.deepEqual(readTouchedFacts({ fact1: { ...found.fact1, now: "the report does not touch it" } }, fire.needs, report), []);
+  const { both: sure } = buildFallenRequest({ fact: "Orr has the lantern", words: "Take the lantern from Orr" }).tool.schema.properties;
+  assert.deepEqual([isFallen({ both: sure.enum[1] }), isFallen({ both: sure.enum[0] })], [true, false]);
+});
+
+test("a point that has lost what it rested on does not come, or comes as its page was mended", () => {
+  const fallen = [{ fact: "Orr has the lantern", words: "Take the lantern" }];
+  const { can } = buildInsteadRequest(fire, fallen).tool.schema.properties;
+  assert.deepEqual(readInstead({ can: can.enum[0], seen: "x" }, fire, fallen), { points: [{ id: "fire", standing: "off" }], changes: ['"The fire" will not come: it is no longer so that Orr has the lantern.'] });
+  const [other] = readInstead({ can: can.enum[1], seen: "The boathouse burns.", opens: "The stairs are free.", how: "Orr set fire to the boathouse.", dies1: "dies in it all the same" }, fire, fallen).points;
+  assert.deepEqual(other, { id: "fire", standing: "changed", how: "Orr set fire to the boathouse.", seen: "The boathouse burns.", opens: "The stairs are free.", dead: ["Edmund Orr"] });
+});
+
+test("how a point ended is as it was written unless something is told to differ", () => {
+  const schema = buildSettleRequest(mara, fire, page).tool.schema.properties;
+  assert.equal(readSettled({ told: "" }, fire), null);
+  assert.deepEqual(readSettled({ told: "The tower was gone.", ended: schema.ended.enum[0], differs: "Orr lives." }, fire), { told: "The tower was gone.", how: AS_WRITTEN, dead: ["Edmund Orr"], changes: [] });
+  const other = readSettled({ told: "They came down in time.", ended: schema.ended.enum[1], differs: "Orr lives." }, fire);
+  assert.equal(other.how, "Orr lives.");
+  assert.deepEqual(other.dead, []);
+  assert.deepEqual(other.changes, ['"The fire": Orr lives.']);
+});
+
+test("what a page settles is what is called out on it, and what was meant where the player left it alone", () => {
+  const settles = { key: "Hall", of: ["Oak", "Ash"], meant: "Oak" };
+  assert.equal(settledOn(settles, { lines: [{ who: "Orr", says: "Somebody goes to Ash." }] }), "Oak");
+  assert.equal(settledOn(settles, { lines: [{ who: "Orr", says: "Oak!" }, { me: true, says: "Not Oak, please." }, { who: "Orr", says: "Not Oak? Then Ash." }, { who: "Ina", says: "Ash has a new one!" }] }), "Ash");
+  assert.equal(settledOn(settles, { lines: [{ me: true, says: "Hm." }, { who: "Orr", says: "Hm." }] }), "");
+  assert.equal(settledOn(null, null), "");
+  assert.equal(buildSettleRequest(mara, fire, page, { settles: { ...settles, is: "Ash" } }).tool.schema.properties.settled, undefined);
+  assert.equal(readSettled({ told: "Done." }, fire, { settles: { ...settles, is: "Ash" } }).settled, "Ash");
+  assert.equal(readSettled({ told: "Done.", settled: "Oak" }, fire, { settles }).settled, "Oak");
+  assert.equal(readSettled({ told: "Done.", settled: "Elm" }, fire, { settles }).settled, undefined);
+});
+
+test("whoever tells a point is given what can be seen of it, and never what lies behind it", () => {
+  const points = [{ ...fire, near: "mine", sight: fire.seen, there: [{ name: "Edmund Orr", is: "her teacher", manner: "Gruff." }] }];
+  const request = buildStoriesRequest(mara, { from: "2001-01-08", days: 1, points });
+  const all = JSON.stringify(request);
+  assert.match(all, /The tower burns/);
+  assert.match(all, /The stairs are still free/);
+  assert.match(all, /Edmund Orr, her teacher \(Gruff\.\)/);
+  assert.doesNotMatch(all, /traitor/);
+});
+
+test("somebody who is somewhere else writes a letter, and says nothing where they are not", () => {
+  const act = { who: "Ina Voss", date: "2001-01-08", letter: "by boat", about: "news" };
+  const request = buildStoriesRequest(mara, { from: "2001-01-08", days: 1, acts: [act] });
+  assert.ok(request.tool.schema.properties.act1.properties.letter);
+  const told = readStories({ act1: { title: "A letter from home", comes: "The boat is late.", letter: "Dear Mara, the roof leaks. Your mother", ask: "Are you warm?", feels: "the same" } }, { acts: [act] }, mara);
+  assert.equal(told.acts[0].story, "The boat is late. “Dear Mara, the roof leaks. Your mother”");
+  assert.equal(told.acts[0].waits, false);
+  const far = { ...mara, people: mara.people.map((one) => (one.name === "Ina Voss" ? { ...one, far: true } : one)) };
+  const plan = { id: "p", text: "Write home", date: "2001-01-08", who: "Ina Voss" };
+  const scene = readStories({ plan1: { title: "Ink", talk: [{ who: "Ina Voss", says: "I read every line." }, { who: "Edmund Orr", says: "Lights out." }] } }, { plans: [plan] }, { ...far, people: far.people.filter((one) => one.far) });
+  assert.deepEqual(scene.plans[0].lines.map((line) => line.who), ["Edmund Orr"]);
+});
+
+test("a surname is enough to know who speaks, and one visit is not told twice", () => {
+  const act = { who: "Edmund Orr", date: "2001-01-08" };
+  const told = readStories({ act1: { title: "The knock", opens: "Rain.", talk: [{ who: "Orr", says: "May I come in for a moment?" }, { who: "Voss", says: "Of course you may, sit down." }], ask: "May I?" } }, { acts: [act] }, { ...mara, people: mara.people.slice(0, 1) });
+  assert.deepEqual(told.acts[0].lines.map((line) => line.who), ["", "Edmund Orr"], "what the player's person says is theirs to say");
+  const page = (who) => ({ lines: [{ who, says: "I am so afraid of the shadows, Professor." }, { who, says: "Could you show me a trick or two?" }] });
+  assert.equal(isEcho(page("Orr"), page("Ina")), true);
+  assert.equal(isEcho(page("Orr"), { lines: [{ who: "Ina", says: "I have brought you some bread." }] }), false);
+  assert.equal(isEcho({ story: "He came in the rain and stood there. He said nothing at all for a while." }, { story: "He came in the rain and stood there. Nobody spoke." }), true);
+});
+
+test("the paper has its small news on the days it covers, and a point of the story its own", () => {
+  const life = { paper: { name: "the Gull", about: "Small.", kinds: ["boats", "weather"] } };
+  const { item1, item2 } = buildPaperRequest({ paper: { ...life.paper, places: ["Port", "Quay"] } }, { from: "2001-01-01", days: 7, roll: () => 0 }).tool.schema.properties;
+  assert.deepEqual([item1.properties.about.enum, item1.properties.where.enum, item2.properties.about.enum], [["boats"], ["Port"], ["weather"]]);
+  assert.deepEqual(readPaper({ item1: { title: "Boat found.", text: "It was found.", day: 3 } }, { told: ["Boat Found"] }), [], "printed already");
+  const news = readPaper({ item1: { title: "Boat found.", text: "It was found.,", day: 3 }, item2: { title: "", text: "x" }, item3: { title: "Rain", text: "It rained.", day: 40 } }, { from: "2001-01-01", days: 7 });
+  assert.deepEqual(news.map((one) => [one.date, one.title, one.description]), [["2001-01-04", "Boat found", "It was found."], ["2001-01-08", "Rain", "It rained."]]);
+  assert.deepEqual(readPaper({ item1: { title: "The Shade seen", text: "In the lane.", day: 1 } }, { from: "2001-01-01", days: 7, never: ["shade"] }), []);
+  assert.deepEqual([publicEvent(fire).title, publicEvent(fire).importance], ["Fire", "major"]);
+  assert.equal(publicEvent({ ...fire, public: "" }), null);
+});

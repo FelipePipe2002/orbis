@@ -13,7 +13,9 @@ const OPTION = { background: "#1c1c20", color: "#fff" };
 const PAIR = { display: "grid", gap: "0.8rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" };
 const BUTTON = { border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, color: "#fff", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.86rem", fontWeight: 700, minHeight: "2.6rem", padding: "0 1.1rem" };
 
-const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onCancel, busy }) => {
+// `life`: a scenario's own world to live in (runtime/lifeWorld.js), which has its own country, money and days to begin on.
+const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, onCreate, onCancel, busy }) => {
+  const [start, setStart] = useState(life?.starts?.[0]?.date ?? "");
   const [name, setName] = useState("");
   const [about, setAbout] = useState("");
   const [country, setCountry] = useState("");
@@ -22,41 +24,45 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", onCreate, onC
   const [unit, setUnit] = useState("");
   const [skills, setSkills] = useState([]);
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
-  const chosen = country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
+  const chosen = life ? life.country : country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
   const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
   const ready = Boolean(name.trim() && chosen) && !busy;
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills) });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
-      <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
+      {!life && <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
-      </p>
+      </p>}
       <div style={PAIR}>
-        <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="Carlos Gomez" style={FIELD} /></label>
-        <label><span style={LABEL}>Your country</span>
+        <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={life ? "" : "Carlos Gomez"} style={FIELD} /></label>
+        {life ? life.starts?.length > 1 && <label><span style={LABEL}>When it begins</span>
+          <select value={start} onChange={(event) => setStart(event.target.value)} style={FIELD}>
+            {life.starts.map((entry) => <option key={entry.date} value={entry.date} style={OPTION} data-no-translate>{entry.says}</option>)}
+          </select>
+        </label> : <label><span style={LABEL}>Your country</span>
           <select value={chosen} onChange={(event) => setCountry(event.target.value)} style={FIELD}>
             <option value="" style={OPTION}>Choose a country…</option>
             {options.map((entry) => <option key={entry.code} value={entry.code} style={OPTION} data-no-translate>{entry.name}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
       <label><span style={LABEL}>Who you are</span>
-        <textarea value={about} rows={4} maxLength={1200} onChange={(event) => setAbout(event.target.value)} placeholder="34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own." style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+        <textarea value={about} rows={4} maxLength={1200} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Age, work, family, what you want. Whatever you leave out, the AI fills in.</span>
       </label>
       <div style={PAIR}>
         <label><span style={LABEL}>Town (optional)</span><input value={town} maxLength={80} onChange={(event) => setTown(event.target.value)} style={FIELD} /></label>
-        <div>
+        {!life && <div>
           <span style={LABEL}>Pay a month (optional)</span>
           <div style={{ display: "grid", gap: "0.4rem", gridTemplateColumns: "1fr 6.5rem" }}>
             <input aria-label="Pay a month" inputMode="numeric" value={pay} maxLength={15} onChange={(event) => setPay(event.target.value)} style={FIELD} />
             <input aria-label="Currency" value={unit} maxLength={20} placeholder="pesos" onChange={(event) => setUnit(event.target.value)} style={FIELD} />
           </div>
           <span style={{ ...HINT, display: "block" }}>Left empty, it is worked out in dollars from your country&apos;s wealth.</span>
-        </div>
+        </div>}
       </div>
       <details>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>What you are good at (optional)</summary>

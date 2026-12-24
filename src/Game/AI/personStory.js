@@ -3,91 +3,164 @@
 //
 // The story is the author's, and its days are the game's to keep
 // (runtime/lifeWorld.js). A model is asked for three things only: what the
-// player's doings have made of the points still to come (buildTouchedRequest),
+// player's doings have made of the points still to come (buildTouchedRequest, buildInsteadRequest),
 // how one ended that was theirs to act in (buildSettleRequest), and the small
 // news of the week (buildPaperRequest). Whoever tells a page is given what can be
 // seen there and never what lies behind it, so nothing is given away.
 
 import { pageTold, splitWords } from "../../runtime/person.js";
-import { changesTold } from "../../runtime/lifeWorld.js";
+import { AS_WRITTEN, changesTold } from "../../runtime/lifeWorld.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { dayName, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const STORY_TOUCHED_TASK = "storyTouched";
+export const STORY_INSTEAD_TASK = "storyInstead";
 export const STORY_SETTLES_TASK = "storySettles";
 export const STORY_PAPER_TASK = "storyPaper";
 
 const list = (value) => (Array.isArray(value) ? value : []);
-const saidOf = (entry) => (entry.plan ? splitWords(entry.plan).map((part) => part.text).join(" ") : "");
+const saidOf = (entry, kinds = null) => (entry.plan ? splitWords(entry.plan).filter((part) => !kinds || kinds(part.kind)).map((part) => part.text).join(" ") : "");
+// (What the player has settled between braces has happened, whatever the page made of it.)
+const settledIn = (entry) => saidOf(entry, (kind) => kind === "note");
 const pageOf = (entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `(Set out to: ${text(saidOf(entry), 200)}; ${entry.went}.) ` : ""}${pageTold(entry, 420)}${entry.turned ? ` ${entry.turned}` : ""}`;
+const fold = (value) => String(value ?? "").trim().toLowerCase();
 const NOTHING = /^(?:nothing|none|no\b)/i;
 
 // ---- What their doings change --------------------------------------------------------------------------------
 
-const STAYS = "it comes as it is written";
-const OTHERWISE = "it comes, but otherwise";
-const GONE = "it cannot come any more";
-export const buildTouchedRequest = (person, pages, ahead, { storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
-  tool: { name: "submit_story", description: "What has become of what is to come.", schema: record(Object.fromEntries(ahead.map((point, index) => [`point${index + 1}`, record({
-    // (The cause first: asked at once how it stands, half of what is to come was off by a chat at breakfast.)
-    because: words(4, 150, `What ${person.name} has really done, by the pages, that takes away or changes what this needs: "${text(point.needs, 200)}". "Nothing" where nothing does.`),
-    stands: pick([STAYS, OTHERWISE, GONE]),
-    how: words(0, 320, "Only where it comes otherwise: what happens on that day instead, by the same people and out of the same wishes, in two sentences. Else empty."),
+// A point rests on plain facts (its `needs`), and those alone are held against what was done: is this now untrue, and by which
+// words? Nothing is said of what is to come. (Shown the story, the 9B took what was written for what had happened: feeding a rat undid
+// two years of it, 2026-12-24.) Only where a fact has fallen is asked what comes of the point.
+const SILENT = "the report does not touch it";
+const TRUE = "it is still true after that";
+const UNTRUE = "it is not true any more after that";
+// `report`: [text], what has been done or has come otherwise.
+export const buildTouchedRequest = (report, facts, { language = "" } = {}) => ({
+  tool: { name: "submit_check", description: "Which of the statements are untrue now.", schema: record(Object.fromEntries(facts.map((fact, index) => [`fact${index + 1}`, record({
+    // (Asked what the report says of it, it gave the statement back; asked for its opposite, it looks.)
+    against: words(4, 160, `The strongest thing the report has against the statement "${text(fact, 160)}": what was done, to whom or with what, and where that person or thing is now. "Nothing", if the report does not touch it.`),
+    now: pick([SILENT, TRUE, UNTRUE], `"${text(fact, 160)}": how it is on the last day of the report. Whoever has given a thing away does not have it any more; whoever is bound, dead or gone is not free.`),
+    words: words(0, 160, "Where it is untrue now: the words of the report by which it is, copied. Else empty."),
   })]))) },
-  systemPrompt: [
-    `You keep the hidden story of a world in which a player lives as ${person.name}. What is to come is written, and comes: everybody in it has their own reasons and goes on with them. It changes only by what somebody has really done to it.`, worldLine({ country, date, rules }),
-    changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "",
-    "Friendship, talk, lessons, suspicion and good advice change nothing by themselves. What does: something that was needed is taken, broken, given away, found or made known to somebody who acts on it; somebody who was to act is stopped, warned, hurt or won over; or the player takes a place that was somebody else's.", inLanguage(language),
-  ].filter(Boolean).join("\n\n"),
-  userMessage: `[What ${person.name} has done]\n${pages.map(pageOf).join("\n")}\n\n[What is to come]\n${ahead.map((point, index) => `point${index + 1}. ${point.date}: ${text(point.title, 120)}. ${text(point.truth, 420)}`).join("\n")}`,
+  systemPrompt: ["You hold statements against a report. Before the report, all of them were true. A statement is untrue now only if the report says in plain words that something has happened which makes it so. What somebody hopes, plans, asks, fears or believes makes nothing untrue; nor does what might come of it later; nor what the report does not speak of. Most reports make no statement untrue.", inLanguage(language)].filter(Boolean).join("\n\n"),
+  userMessage: `[The report]\n${report.join("\n")}\n\n[The statements]\n${facts.map((fact, index) => `fact${index + 1}. ${text(fact, 160)}.`).join("\n")}`,
 });
-// { points: [{ id, standing, how }], changes: [text] }
-export const readTouched = (answer, ahead) => {
-  const points = ahead.flatMap((point, index) => {
-    const one = answer?.[`point${index + 1}`];
-    if (!one || one.stands === STAYS || NOTHING.test(text(one.because)) || ![OTHERWISE, GONE].includes(one.stands)) return [];
-    const how = whole(one.how, 320, 360);
-    return one.stands === OTHERWISE && !how ? [] : [{ id: point.id, standing: one.stands === GONE ? "off" : "changed", how: one.stands === GONE ? "" : how, because: whole(one.because, 150, 180), title: point.title }];
-  });
-  return { points: points.map(({ id, standing, how }) => ({ id, standing, how })), changes: points.map((one) => (one.standing === "off" ? `"${one.title}" will not come: ${one.because}` : `"${one.title}" will come otherwise: ${one.because}`)) };
+// (The words have to be the report's own: asked to copy them, it now and then gave the statement back.)
+const wordsIn = (value) => String(value ?? "").toLowerCase().match(/\p{L}{3,}/gu) ?? [];
+const isCopied = (said, report, fact) => {
+  const [mine, theirs, own] = [wordsIn(said), new Set(wordsIn(report.join(" "))), new Set(wordsIn(fact))];
+  return mine.length > 1 && mine.filter((word) => theirs.has(word)).length >= mine.length * 0.6 && mine.some((word) => !own.has(word));
+};
+// The facts that may have fallen: [{ fact, words }], each of which is asked about once more (buildFallenRequest). Also where
+// something was found against one and it was let stand: with a man bound in ropes, one time in four he was still free.
+export const readTouchedFacts = (answer, facts, report) => facts.flatMap((fact, index) => {
+  const one = answer?.[`fact${index + 1}`];
+  const said = [one?.now === UNTRUE ? text(one.words, 200) : "", one?.now === SILENT ? "" : text(one?.against, 200)].find((words) => words && !NOTHING.test(words) && isCopied(words, report, fact));
+  return said ? [{ fact, words: said }] : [];
+});
+export const reportOf = (pages, name) => pages.map((entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `${name} set out to (in ${name}'s own words): "${text(saidOf(entry, (kind) => kind !== "note"), 240)}". It is ${entry.went === "part" ? "done in part" : entry.went === "done" ? "done" : "not done"}. ` : ""}${settledIn(entry) ? `This has really happened: ${text(settledIn(entry), 300)}. ` : ""}${pageTold(entry, 700)}${entry.turned ? ` ${entry.turned}` : ""}`);
+
+// One of them once more, by itself: a yes that comes easily among others does not always come twice.
+const BOTH = "yes, both can be so on the same evening";
+const MAKES = "no, if this has happened it cannot be so any more";
+export const buildFallenRequest = ({ fact, words: said }, { language = "" } = {}) => ({
+  tool: { name: "submit_answer", description: "Whether both can be so.", schema: record({ happened: words(4, 120, "What has happened by these words, and to whom or to what."), both: pick([BOTH, MAKES], `Whether it can be so all the same that ${text(fact, 160)}.`) }) },
+  systemPrompt: ["Something has happened. You are asked whether something else can still be so. Only what the words plainly say has happened: a visit, a talk, a question, help or a kindness takes nothing away from anybody.", inLanguage(language)].filter(Boolean).join(" "),
+  userMessage: `[It has happened] ${said}\n[Is it still so?] ${text(fact, 160)}.`,
+});
+export const isFallen = (answer) => answer?.both === MAKES;
+
+// Who was to die in it: whether they do, where it goes otherwise.
+const DIES = "dies in it all the same";
+const LIVES = "lives";
+const askDying = (point) => Object.fromEntries(list(point.dead).slice(0, 9).map((name, index) => [`dies${index + 1}`, pick([LIVES, DIES], `${name}, as it goes now.`)]));
+const readDying = (answer, point) => list(point.dead).slice(0, 9).filter((name, index) => answer?.[`dies${index + 1}`] === DIES);
+
+const CAN = "yes, in another way that is open to them";
+const CANNOT = "no, that is over";
+// (Asked what comes instead, the 9B dreamt; given the page of that day to mend, it mends.)
+export const buildInsteadRequest = (point, fallen, { storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
+  tool: { name: "submit_instead", description: "What comes of it now.", schema: record({
+    who: words(3, 160, "Who wanted this to come, or brought it about, and what for."),
+    can: pick([CANNOT, CAN], "Whether they are still free and able to reach the same thing on that day, as things stand now."),
+    by: words(0, 120, "If they can: whom or what they use for it instead, out of what is there. Else empty."),
+    seen: words(0, 620, "If they can: the page of that day, mended. Take it over word for word, and change only what cannot be so any more. Else empty."),
+    ...(point.opens ? { opens: words(0, 260, "If they can: its last lines, mended in the same way. Else empty.") } : {}),
+    how: words(0, 220, "If they can: what happened on that day, in one plain sentence in the past tense with names. Else empty."),
+    ...askDying(point),
+  }) },
+  systemPrompt: [
+    "You keep the hidden story of a world in which a player lives. Something that was written to come has lost what it rested on, and you say what comes of it. Whoever is dead, caught, sent away or without the thing they needed cannot do it.", worldLine({ country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language),
+  ].filter(Boolean).join("\n\n"),
+  userMessage: `[It was written for ${point.date}: ${text(point.title, 120)}]\n${text(point.truth, 700)}\n\n[The page of that day, as one there would see it]\n${text(point.seen, 700)}${point.opens ? `\n\n[Its last lines]\n${text(point.opens, 300)}` : ""}\n\n[No longer so]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}`,
+});
+// { points: [{ id, standing, how, seen, opens }], changes: [text] }
+export const readInstead = (answer, point, fallen) => {
+  const seen = answer?.can === CAN ? whole(answer.seen, 620, 700) : "";
+  const so = text(fallen[0]?.fact, 160).replace(/^The /, "the ").replace(/^Nobody /, "nobody ");
+  return { points: [seen ? { id: point.id, standing: "changed", how: whole(answer.how, 220, 260) || seen, seen, opens: point.opens ? whole(answer.opens, 260, 300) : "", dead: readDying(answer, point) } : { id: point.id, standing: "off" }], changes: [`"${text(point.title, 100)}" ${seen ? "will come otherwise" : "will not come"}: it is no longer so that ${so}.`] };
 };
 
 // ---- How it ended -----------------------------------------------------------------------------------------------
 
-const AS_MEANT = "as it was written";
+const AS_MEANT = AS_WRITTEN;
 const DIFFERENT = "otherwise, by what was done";
-export const buildSettleRequest = (person, point, page, { storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
+// What a page itself settles of the sheet: the one of its `of` that is named most after the player stepped in, the last of them where
+// it is a tie. (Read by the model, a boy whom three people had welcomed to Hufflepuff was a Slytherin.) Where they left it alone, it is
+// as it was meant.
+export const settledOn = (settles, page) => {
+  if (!settles?.of?.length) return "";
+  const lines = list(page?.lines);
+  const first = lines.findIndex((line) => line.me);
+  if (first < 0) return settles.meant;
+  const said = lines.slice(first).filter((line) => !line.me).map((line) => line.says).join(" ").toLowerCase();
+  const counted = settles.of.map((one) => ({ one, times: said.split(one.toLowerCase()).length - 1, last: said.lastIndexOf(one.toLowerCase()) })).filter((entry) => entry.times).sort((a, b) => b.times - a.times || b.last - a.last);
+  return counted[0]?.one ?? "";
+};
+// `settles`: { key, of, meant, is? }: what it settles of what is set down of them (lifeWorld.js); `is`, where that is known.
+export const buildSettleRequest = (person, point, page, { settles = null, storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     did: words(4, 220, `What ${person.name} did in it, by the page. "Nothing" if they did not act.`),
+    ...(settles?.of?.length && !settles.is ? { settled: pick(settles.of, `${settles.key}: what it comes to for ${person.name}, by who they are and what they said there.`) } : {}),
     ended: pick([AS_MEANT, DIFFERENT], `As written, unless what ${person.name} did makes that impossible. Where they did nothing, it ends as written, with ${person.name} doing in it what is written of them.`),
     told: words(80, 620, `How it ended, for ${person.name}: three to five sentences in the past tense of what ${person.name} did, saw and was told, up to the end of it. Nothing they could not know, and no hint that there is more to it.`),
     differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
+    ...askDying(point),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[As it is written, ${point.date}: ${text(point.title, 120)}]\n${text(point.now?.how || point.truth, 900)}\n\n[Where it stood when it was ${person.name}'s to act]\n${text(point.opens, 400)}\n\n[The page]\n${page ? pageOf(page) : "Nothing is written of it."}`,
+  userMessage: `[As it is written, ${point.date}: ${text(point.title, 120)}]\n${text(point.now?.how || point.truth, 900)}\n\n[Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}\n\n[The page]\n${page ? pageOf(page) : "Nothing is written of it."}`,
 });
-// { told, how, standing: "done", changes }, or null.
-export const readSettled = (answer, point) => {
+// { told, how, settled?, dead: [name], changes }, or null.
+export const readSettled = (answer, point, { settles = null } = {}) => {
   const told = whole(answer?.told, 620, 680);
   if (!told) return null;
   const differs = answer.ended === DIFFERENT ? whole(answer.differs, 260, 300) : "";
-  return { told, how: differs || AS_MEANT, changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
+  return { told, ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || AS_MEANT, dead: differs ? readDying(answer, point) : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
 };
 
 // ---- The paper ------------------------------------------------------------------------------------------------------
 
+// What each is about and where it was are the dice's (`roll`: (of) => 0..1): shown what had been printed, so that it would be
+// something else, the 9B printed that again.
 const ITEMS = 3;
-export const buildPaperRequest = (life, { from = "", days = 7, facts = "", rules = "", told = [], language = "" } = {}) => ({
-  tool: { name: "submit_paper", description: `The small news of ${text(life.paper?.name, 60)}.`, schema: record(Object.fromEntries(Array.from({ length: ITEMS }, (_, index) => [`item${index + 1}`, record({
-    about: pick(list(life.paper?.kinds).length ? life.paper.kinds : ["people", "trade", "sport", "the law", "the weather"], "Each of them another."),
+const FRONT = Object.freeze(["people", "trade", "sport", "the law", "the weather"]);
+const drawn = (all, roll, of) => { const left = [...all]; return Array.from({ length: ITEMS }, (_, index) => left.splice(Math.floor(roll(`${of}${index}`) * left.length), 1)[0] ?? all[0]); };
+export const buildPaperRequest = (life, { from = "", days = 7, facts = "", rules = "", roll = () => 0.5, language = "" } = {}) => {
+  const about = drawn(list(life.paper?.kinds).length ? life.paper.kinds : FRONT, roll, "about");
+  const where = list(life.paper?.places).length ? drawn(life.paper.places, roll, "where") : [];
+  return ({
+  tool: { name: "submit_paper", description: `The small news of ${text(life.paper?.name, 60)}.`, schema: record(Object.fromEntries(about.map((kind, index) => [`item${index + 1}`, record({
+    about: pick([kind]), ...(where[index] ? { where: pick([where[index]]) } : {}),
     day: { type: "integer", minimum: 1, maximum: Math.max(1, Math.round(days)) },
-    title: words(12, 90, "The headline: who, and what happened."), text: words(90, 420, "The story under it, two or three sentences, with names nobody has heard yet and a place."),
+    title: words(12, 90, "The headline: who, and what happened."), text: words(90, 420, "The story under it, two or three sentences, with names nobody has heard yet and one detail that makes one smile."),
   })]))) },
   systemPrompt: [`You write the small news of ${text(life.paper?.name, 60)}. ${text(life.paper?.about, 700)}`, worldLine({ date: from, facts, rules }), "Something that happened, was sold, won, lost, opened, broken or decided, and is over by the next week. Nobody famous, nothing about a war, a crime that is not solved, a prophecy or a secret, and no hint that anything greater is behind it.", inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `The days ${dayName(addGameDays(from, 1))} to ${dayName(addGameDays(from, Math.max(1, Math.round(days))))}.${told.length ? `\n\n[Printed already]\n${told.slice(-8).map((title) => `- ${text(title, 100)}`).join("\n")}` : ""}`,
-});
-export const readPaper = (answer, { from = "", days = 7 } = {}) => Array.from({ length: ITEMS }, (_, index) => answer?.[`item${index + 1}`]).filter((one) => text(one?.title) && text(one?.text)).map((one) => ({
-  date: addGameDays(from, Math.max(1, Math.min(Math.round(days) || 1, Number(one.day) || 1))), title: text(one.title, 110).replace(/[.\s]+$/, ""), description: whole(one.text, 420, 460), importance: "minor", kind: "world",
+  userMessage: `The days ${dayName(addGameDays(from, 1))} to ${dayName(addGameDays(from, Math.max(1, Math.round(days))))}. ${about.map((kind, index) => `item${index + 1}: ${kind}${where[index] ? `, ${where[index]}` : ""}.`).join(" ")}`,
+  });
+};
+// (`life.paper.never`: words that have no place in small news. The owner of a house nobody can find had a quarrel over sunflowers.)
+export const readPaper = (answer, { from = "", days = 7, never = [], told = [] } = {}) => Array.from({ length: ITEMS }, (_, index) => answer?.[`item${index + 1}`]).filter((one) => text(one?.title) && text(one?.text) && !told.some((title) => fold(title) === fold(text(one.title, 110).replace(/[.\s]+$/, ""))) && !list(never).some((word) => `${one.title} ${one.text}`.toLowerCase().includes(String(word).toLowerCase()))).map((one) => ({
+  date: addGameDays(from, Math.max(1, Math.min(Math.round(days) || 1, Number(one.day) || 1))), title: text(one.title, 110).replace(/[.\s]+$/, ""), description: whole(one.text, 420, 460).replace(/([.!?])[,;]+$/, "$1"), importance: "minor", kind: "world",
 }));
 // What the papers or the talk say of a point, as an event of the log.
 export const publicEvent = (point) => (text(point.public) ? { id: `story-${point.id}`, date: point.date, title: text(point.headline || point.title, 120), description: String(point.public).trim(), importance: point.great ? "major" : "minor", notable: point.great === true, kind: "world" } : null);

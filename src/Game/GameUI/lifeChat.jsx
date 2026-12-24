@@ -5,11 +5,12 @@
 // a talk that can be begun anew. AI/personTalk.js answers.
 import React, { useEffect, useRef, useState } from "react";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
+import { isFar } from "../../runtime/lifeWorld.js";
 import { normalizePerson, whatTheyAre, withTalkBegunAnew } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { BarTool, ChatDateSeparator, ChatGroupHeader, Composer, ComposerNote, ConversationBar, FilterPill, MessageBubble, RetryIcon, ThreadRow, TypingBubble, WorkspaceHeader, chatPanelStyle, composerFootStyle, formatChatDateLabel, threadStyle, wordingCardStyle } from "./chat.jsx";
-import { Face, Launcher, Words, changePerson, faceColor, feelingTold, selectDate, useGifts, useLife, useLifeOpened } from "./life.jsx";
+import { Face, Launcher, Words, changePerson, faceColor, feelingTold, selectDate, selectLife, useGifts, useLife, useLifeOpened } from "./life.jsx";
 
 const plainWords = (value) => String(value ?? "").replace(/[*{}]/g, "").replace(/\s+/g, " ").trim();
 
@@ -37,6 +38,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
     const box = useRef(null);
     const end = useRef(null);
     const today = useRuntimeState("game", selectDate);
+    const life = useRuntimeState("world", selectLife);
     const talkedToday = one.talk.findLast((line) => line.me)?.date === today;
     const working = Boolean(said) || thinking;
     useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [one.talk.length, said, lines.length]);
@@ -77,12 +79,14 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
         }
     };
     const face = <Face name={one.name} size="1.05rem" />;
+    // (Somebody who is not where they are is written to: runtime/lifeWorld.js.)
+    const byLetter = life && isFar(life, person, one, today) ? life.letters : "";
     return (
         <>
         <ConversationBar backLabel="Back to conversations" onBack={onBack} isTouch={isTouch} face={<Face name={one.name} size="1.9rem" />}
             tools={talkedToday && <BarTool title="What was said and agreed today is forgotten" disabled={working || disabled} onBlur={() => setSure(false)} onClick={beginAnew}><RetryIcon /> {sure ? "Forget what was said today?" : isTouch ? "Start over" : "Start this talk over"}</BarTool>}>
             <div data-no-translate style={{ fontWeight: 750, fontSize: ".93rem", color: "rgba(255,255,255,.95)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{one.name}</div>
-            <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.42)", fontSize: ".66rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span data-no-translate>{whatTheyAre(one)}</span>{" · "}<span>{feelingTold(one.feels)}</span></div>
+            <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.42)", fontSize: ".66rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span data-no-translate>{whatTheyAre(one)}</span>{" · "}<span>{feelingTold(one.feels)}</span>{byLetter && <>{" · "}<span data-no-translate>{byLetter}</span></>}</div>
         </ConversationBar>
         <div role="log" aria-live="polite" data-life-talk={one.name} style={threadStyle}>
             {one.talk.length === 0 && !said && <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.55, margin: "2rem auto 0", maxWidth: "30rem", textAlign: "center" }}>You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>}

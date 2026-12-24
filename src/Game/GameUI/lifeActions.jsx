@@ -55,9 +55,10 @@ const Beginning = ({ person }) => {
     }, [person.ready, person.about, write]);
     return (
         <section className="oh-life-begin" aria-busy={working}>
-        <h3>{person.ready ? "Is this who you want to be?" : "Filling in your life"}</h3>
-        <p>{person.ready ? "Change the words and have it written again, as often as you like, until your first day has passed." : "The AI writes your work, your home and the people you know from what you told about yourself."}</p>
-        {(person.ready || error) && (
+        <h3>{person.castId ? "Your life begins" : person.ready ? "Is this who you want to be?" : "Filling in your life"}</h3>
+        <p>{person.castId ? "It is all there: your home, the people you know, what you can do. Write what you set out to do, and let the first day pass." : person.ready ? "Change the words and have it written again, as often as you like, until your first day has passed." : "The AI writes your work, your home and the people you know from what you told about yourself."}</p>
+        {person.castId && <PanelButton onClick={() => openLife("me")}>Who you are</PanelButton>}
+        {!person.castId && (person.ready || error) && (
             <>
             <textarea aria-label="Who you are" value={about} maxLength={1200} rows={3} disabled={working} onChange={(event) => setAbout(event.target.value)} />
             <div style={{ display: "flex", gap: "0.5rem" }}>
@@ -228,7 +229,7 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
                 <Plans person={person} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} onPass={pass} />
                 {error && <div role="alert" style={{ color: "rgba(253,186,116,0.9)", fontSize: "0.72rem", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>{error}</div>}
                 {person.ready && <OrderComposer boxRef={input} value={draft} onChange={setDraft} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Set out to do this" onSubmit={add}
-                    placeholder={full ? "Four plans are enough for now. Let some time pass." : "Ask my boss for a raise, visit my mother on Sunday…"}
+                    placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
                 </>
             )}

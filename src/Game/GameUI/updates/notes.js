@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/lifeWorld.js, AI/personStory.js, GameUI/CastPicker.jsx.
+    id: "2026-12-worlds-to-live-in",
+    kind: "minor",
+    date: "2026-12-24",
+    banners: [{
+      title: "Worlds to live in",
+      items: [
+        "A scenario can now have people of its own. Choose one of them to live as, or somebody new, and the year your life begins.",
+        "Such a world has a story that is still to come. Its days are kept by the game, so nothing is forgotten; you are told only what you could see, and what is yours to decide waits for you.",
+        "What you do can change it. Take away what an event rests on, and it comes otherwise or not at all.",
+        "School years, houses, lessons and everyday moments you can step into. In term you live at the school, and those at home write you letters.",
+        "The people there have secrets. They will not tell you, but they act on them.",
+        "\"Myself\" shows who you are there, how you are holding up, and those you have lost.",
+      ],
+    }],
+  },
+  {
     // AI/personMemory.js, AI/vectorReader.js, runtime/person.js (chapterDue, siftDue), GameUI/life.jsx Chapter.
     id: "2026-12-a-life-remembered",
     kind: "minor",

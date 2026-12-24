@@ -8,32 +8,47 @@
 // author wrote it. Nothing in the app knows what world it is.
 //
 //   world     what everybody there takes for granted, told with every question
-//   facts     [{ from, to?, for?, text }]: what holds publicly in those days
+//   facts     [{ from, to?, for?, by?, while?, text }]: what holds publicly in those days; as "09-01", on
+//             those days of every year. `by`: a point of the story it comes of, without which it is not so
 //   money     { unit, usual, prices }: what an ordinary month's work brings
-//   paper     { name, about }: the newspaper, which has its small news weekly
-//   sheet     [{ key, asks, of? }]: what is set down of a person there
+//   paper     { name, about, kinds, places, never }: the newspaper, which has its small news weekly
+//   sheet     [{ key, asks, of?, unset? }]: what is set down of a person there; `unset`,
+//             what stands there until a point of the story settles it (its `sets`)
 //   subjects  [{ name, what }]: what everybody learns there; `caps`, how far by stage
-//   stages    { names, day }: years of a school or the like, moved up on that day
+//   stages    { names, day, caps, tags, before, after }: years of a school or the like, moved
+//             up on that day; `place` { town, lives, from, to }, where they are in those days; `tags`, what only those have who are there now
 //   gauges    [{ name, what, usual }]: what is shown beside health and mood
 //   roles     [{ id, says, tags, stage?, paid? }]: what a new person can be there
+//   things    [name]: objects the story turns on
 //   cast      { id: … }: the people of that world. Whoever has `play` can be lived as.
+//             `school` [{ from, to }]: when they are where the school is, `while` a fact of the story holds.
+//   letters   how those who are apart hear of each other there: "by owl post"
+//   scenes    [{ id, for, stages?, from?, to?, skip?, weekday?, where, with?, seen, opens }]: everyday
+//             moments of which one or two come into a stretch of days; `with`: the first of
+//             these of the cast who is at the school then
 //   story     [point]: what is to come. See below.
 //
 // A POINT of the story: { id, date, title, truth, seen, public, opens, where, who,
-// for, needs, meets }. `truth` is what happens and why, and is told to nobody but
+// for, needs, rests?, meets, but?, stages?, own?, sets?, leaves?, returns? }. `needs`: [fact], what has to be so for it, each by itself;
+// `rests`: [id], earlier points without which it is not the same. It is there for whoever has a tag of
+// `for` (`but` those), of one of those years (`stages`) if it says so, and with `own`
+// it is theirs to act in; with `yearly` { from, to, except } its date is a day of every
+// year; `sets` { key, meant: { name: value } } is what it settles of the sheet. `truth` is what happens and why, and is told to nobody but
 // the one question that needs it (AI/personStory.js); `seen`, what somebody there
 // sees of it; `public`, what the papers or the talk say afterwards; `opens`, where
-// it stands when it is the player's to act. The game keeps the days: a point is
+// it stands when it is the player's to act (`{name}` in them is the player's person). The game keeps the days: a point is
 // not remembered by a model, and so is not forgotten.
 //
 // What has become of it is in `world.storyNow`: { points: { id: { standing, how,
-// date } }, open, changes }. A point is reached once, as written or, where the
+// date } }, open, scenes, fallen: [{ fact, words, date }], changes }. A point is reached once, as written or, where the
 // player has changed what it needs, otherwise or not at all.
 
 import { addGameDays, compareGameDates, diffGameDays, isGameDate, parseGameDate } from "./gameDates.js";
 
+// So many of the everyday moments are remembered, so that others come first.
+const SCENES_KEPT = 40;
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
-const fold = (value) => clean(value, 200).toLowerCase();
+const fold = (value) => clean(value, 4000).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -41,10 +56,17 @@ export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(
 
 // ---- Facts and stages ----------------------------------------------------------------------------------
 
-const within = (entry, date) => (!entry.from || compareGameDates(entry.from, date) <= 0) && (!entry.to || compareGameDates(entry.to, date) >= 0);
+const YEARLY = /^\d\d-\d\d$/;
+const within = (entry, date) => {
+  if (YEARLY.test(entry.from ?? "") && YEARLY.test(entry.to ?? "")) { const day = String(date).slice(-5); return entry.from <= entry.to ? day >= entry.from && day <= entry.to : day >= entry.from || day <= entry.to; }
+  return (!entry.from || compareGameDates(entry.from, date) <= 0) && (!entry.to || compareGameDates(entry.to, date) >= 0);
+};
+// Whether what comes of a point of the story is so: not, where the player has made it come otherwise or not at all.
+export const AS_WRITTEN = "as it was written";
+const cameSo = (id, storyNow) => { const now = id ? storyNow?.points?.[id] : null; return !now || (now.standing !== "off" && (!now.how || now.how === AS_WRITTEN)); };
 const meant = (entry, tags) => !list(entry.for).length || entry.for.some((tag) => tags.includes(tag));
 // What somebody there knows of these days, the player's person by their `tags`.
-export const factsAt = (life, date, tags = []) => list(life?.facts).filter((entry) => within(entry, date) && meant(entry, tags)).map((entry) => clean(entry.text, 400)).join(" ");
+export const factsAt = (life, date, tags = [], storyNow = null) => list(life?.facts).filter((entry) => within(entry, date) && meant(entry, tags) && cameSo(entry.by, storyNow) && !isFallenFact(entry.while, storyNow)).map((entry) => clean(entry.text, 400)).join(" ");
 
 // Which year of the school (or whatever it is) somebody is in, by the day they entered: 0 before, and past the last once they have left.
 export const stageAt = (life, entered, date) => {
@@ -55,7 +77,30 @@ export const stageAt = (life, entered, date) => {
   const turned = (at) => at.year - (at.month < month || (at.month === month && at.day < first) ? 1 : 0);
   return turned(b) - turned(a) + 1;
 };
-export const stageTold = (life, entered, date) => { const names = list(life?.stages?.names); const at = stageAt(life, entered, date); return at < 1 ? "" : at > names.length ? clean(life.stages.after) : clean(names[at - 1]); };
+export const stageTold = (life, entered, date) => {
+  const names = list(life?.stages?.names);
+  const at = stageAt(life, entered, date);
+  if (!names.length || !isGameDate(entered)) return "";
+  return at < 1 ? clean(life.stages.before) : at > names.length ? clean(life.stages.after) : clean(names[at - 1]);
+};
+// The year they begin next, where it begins within the holidays before it.
+const HOLIDAYS = 70;
+const nextStart = (life, date) => {
+  const day = parseGameDate(date);
+  if (!day || !life?.stages?.day) return "";
+  const on = (year) => `${year}-${life.stages.day}`;
+  const next = compareGameDates(on(day.year), date) >= 0 ? on(day.year) : on(day.year + 1);
+  return (diffGameDays(date, next) ?? 999) <= HOLIDAYS ? next : "";
+};
+// What somebody can be found by on a day: their tags, without those of a school they are not at (yet, or any more), and
+// `first-1991` for all who entered it that year.
+export const tagsOn = (life, person, date) => {
+  const tags = list(person?.tags);
+  if (!isGameDate(person?.entered)) return tags;
+  const at = stageAt(life, person.entered, date);
+  const there = at >= 1 && at <= list(life?.stages?.names).length;
+  return [...tags.filter((tag) => there || !list(life?.stages?.tags).includes(tag)), ...(there ? [`first-${parseGameDate(person.entered).year}`] : [])];
+};
 // How far somebody of that stage can have come in what is learned there.
 export const capAt = (life, stage) => { const caps = list(life?.stages?.caps); return caps.length ? caps[Math.max(0, Math.min(caps.length - 1, stage))] : 100; };
 
@@ -67,13 +112,24 @@ export const castOf = (life, name) => { const said = fold(name); return said ? O
 // Those one can live as: [{ id, name, play }].
 export const playable = (life) => Object.entries(life?.cast ?? {}).filter(([, one]) => isRecord(one.play)).map(([id, one]) => ({ id, name: one.name, born: one.born, play: one.play }));
 // What somebody of the cast is by that day: what is said of them, and what they keep to themselves.
-export const castNow = (one, date) => ({ about: list(one?.about).filter((entry) => typeof entry === "string" || within(entry, date)).map((entry) => clean(entry.text ?? entry, 400)).join(" "), keeps: list(one?.keeps).filter((entry) => within(entry, date)).map((entry) => clean(entry.text, 500)).join(" ") });
-export const isAlive = (one, date) => !one?.dies || compareGameDates(one.dies, date) > 0;
+export const castNow = (one, date, storyNow = null) => ({ about: list(one?.about).filter((entry) => typeof entry === "string" || (within(entry, date) && cameSo(entry.by, storyNow))).map((entry) => clean(entry.text ?? entry, 400)).join(" "), keeps: list(one?.keeps).filter((entry) => within(entry, date) && cameSo(entry.by, storyNow)).map((entry) => clean(entry.text, 500)).join(" ") });
+// (`diesIn`: the point of the story it happens in; where that came otherwise, they live.)
+export const isAlive = (one, date, storyNow = null) => !one?.dies || compareGameDates(one.dies, date) > 0 || (Boolean(one.diesIn) && !cameSo(one.diesIn, storyNow) && !list(storyNow?.points?.[one.diesIn]?.dead).includes(one.name));
+
+// Those of the cast a text names who are about on that day, and can be come upon (`apart`: they cannot).
+export const castNamed = (life, text, date, storyNow = null) => { const said = ` ${fold(String(text ?? "").replace(/[^\p{L}\p{N}'’ -]+/gu, " ").replace(/['’]s\b/g, " ")).slice(0, 4000)} `; return Object.values(life?.cast ?? {}).filter((one) => !one.apart && isAlive(one, date, storyNow) && (!one.born || compareGameDates(one.born, date) <= 0) && (!one.from || compareGameDates(one.from, date) <= 0) && [one.name, ...list(one.aliases)].some((name) => said.includes(` ${fold(name)} `))); };
 
 // Somebody of the cast as one the player's person knows (runtime/person.js people).
-export const asKnown = (one, { is = "", wants = "", feels = 50, date = "" } = {}) => ({
-  name: one.name, is: is || one.is, wants: wants || one.wants || "", feels, since: date, met: date, ...(one.animal ? { animal: true } : {}), ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: one.voice } : {}), skills: skillsFrom(one.skills, one.general),
+// (`to`: the name of the player's person; `one.feels` { name: 0-100, all }, how they feel from the first.)
+export const asKnown = (one, { is = "", wants = "", to = "", feels = one.feels?.[to] ?? one.feels?.all ?? 50, calls = "", date = "" } = {}) => ({
+  name: one.name, is: is || one.is, wants: wants || one.wants || "", feels, since: date, met: date, ...(one.animal ? { animal: true } : {}), ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: { ...one.voice, ...(calls ? { calls } : {}) } } : {}), skills: skillsFrom(grownSkills(one, date), one.general),
 });
+// (What a pupil of the cast can do is written for the day a life as them begins; they learn on.)
+const LEARNED_A_YEAR = 8, LEARNED_MOST = 84;
+const grownSkills = (one, date) => {
+  const years = one.play?.entered && isGameDate(date) ? Math.floor((diffGameDays(one.play.from, date) ?? 0) / 365.25) : 0;
+  return years < 1 ? one.skills : Object.fromEntries(Object.entries(one.skills ?? {}).map(([name, value]) => [name, Math.max(value, Math.min(LEARNED_MOST, value + LEARNED_A_YEAR * Math.min(years, 8)))]));
+};
 const GENERAL_USUAL = Object.freeze({ Strength: 50, Agility: 50, Intelligence: 50, Charisma: 50, Willpower: 50, Creativity: 50 });
 export const skillsFrom = (skills = {}, general = {}) => [...Object.entries({ ...GENERAL_USUAL, ...general }).map(([name, value]) => ({ name, value })), ...Object.entries(skills).map(([name, value]) => (isRecord(value) ? { name, ...value } : { name, value }))];
 
@@ -83,14 +139,14 @@ export const personFromCast = (life, id) => {
   if (!isRecord(one?.play)) return null;
   const { play } = one;
   const date = play.from;
-  const people = list(play.people).map((entry) => { const other = life.cast?.[entry.id]; return other ? asKnown(other, { ...entry, date }) : entry.name ? { ...entry, since: date, met: date } : null; }).filter(Boolean);
+  const people = list(play.people).map((entry) => { const other = life.cast?.[entry.id]; return other ? asKnown(other, { ...entry, to: one.name, date }) : entry.name ? { ...entry, since: date, met: date } : null; }).filter(Boolean);
   const pay = Number(play.pay) || 0;
   return {
     name: one.name, about: clean(play.about, 1200), town: play.town, ready: true, born: one.born ?? "", age: ageOn(one.born, date) ?? play.age ?? 0, work: play.work, lives: play.lives, trouble: play.trouble ?? "", health: play.health ?? 90, mood: play.mood ?? 60,
-    tags: list(play.tags), entered: play.entered ?? "", sheet: Object.entries(play.sheet ?? {}).map(([key, value]) => ({ key, value: String(value) })),
+    tags: list(play.tags), entered: play.entered ?? "", ...(isRecord(play.meant) ? { meant: play.meant } : {}), sheet: Object.entries(play.sheet ?? {}).map(([key, value]) => ({ key, value: String(value) })),
     money: { unit: life.money?.unit ?? "$", usual: life.money?.usual ?? 800, pay, costs: Math.round(pay * 0.7), inHand: Number(play.purse) || 0 },
-    people, skills: asTaught(life, skillsFrom(play.skills, play.general), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: gaugesOf(life) } : {}), followers: play.followers ?? 0, castId: id,
-    diary: [{ id: "life-start", date, round: 0, kind: "start", title: play.work, text: [play.lives, play.trouble].filter(Boolean).join(" ") }], worldSince: date, newsSince: date, othersSince: date, wantsSince: addGameDays(date, 1) || date,
+    people, skills: asTaught(life, skillsFrom({ ...one.skills, ...play.skills }, { ...one.general, ...play.general }), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: gaugesOf(life) } : {}), followers: play.followers ?? 0, castId: id,
+    diary: [{ id: "life-start", date, round: 0, kind: "start", title: play.work, text: [play.lives, play.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }], worldSince: date, newsSince: date, othersSince: date, wantsSince: addGameDays(date, 1) || date,
   };
 };
 
@@ -101,11 +157,22 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {} } = {}, da
   const lines = list(life?.sheet).filter((line) => !list(line.for).length || line.for.some((tag) => list(chosen.tags).includes(tag))).map(({ key }) => ({ key, value: clean(sheet[key], 160) })).filter((line) => line.value);
   const day = parseGameDate(date);
   const [month, first] = String(life?.stages?.day ?? "01-01").split("-").map(Number);
-  const pad = (value) => String(value).padStart(2, "0");
-  // (The last time that day came, or it is today; and as many years before it as they have done.)
-  const year = day ? day.year - (day.month < month || (day.month === month && day.day < first) ? 1 : 0) - Math.max(0, stage - 1) : 0;
+  // (The last time that day came, or, in the holidays, the next: the year they are said to be in is the one they begin.
+  // And as many years before it as they have done.)
+  const next = nextStart(life, date);
+  const year = !day ? 0 : (next ? parseGameDate(next).year : day.year - (day.month < month || (day.month === month && day.day < first) ? 1 : 0)) - Math.max(0, stage - 1);
+  const entered = chosen.stage && stage && day ? `${year}-${life.stages.day}` : "";
+  // What the story has still to settle for them is not known yet: what was picked is what it means to say.
+  const meant = {};
+  for (const line of lines) {
+    const { unset } = list(life.sheet).find((one) => one.key === line.key);
+    if (!unset || !entered || !pointsBetween(life, date, addGameDays(date, 400)).some((point) => point.sets?.key === line.key && nearness(point, { tags: chosen.tags, entered }, life) !== "far")) continue;
+    if (line.value !== unset) meant[line.key] = line.value;
+    line.value = unset;
+  }
   return {
-    tags: [...new Set([...list(chosen.tags), ...lines.filter((line) => list(life.sheet).find((one) => one.key === line.key)?.tag).map((line) => fold(line.value))])], ...(chosen.stage && stage && day ? { entered: `${year}-${pad(month)}-${pad(first)}` } : {}),
+    ...(Object.keys(meant).length ? { meant } : {}),
+    tags: [...new Set([...list(chosen.tags), ...lines.filter((line) => list(life.sheet).find((one) => one.key === line.key)?.tag && line.value !== list(life.sheet).find((one) => one.key === line.key).unset).map((line) => fold(line.value))])], ...(entered ? { entered } : {}),
     ...(list(life?.gauges).length ? { gauges: gaugesOf(life) } : {}), sheet: lines, paid: chosen.paid !== false,
   };
 };
@@ -119,35 +186,148 @@ export const asTaught = (life, skills, tags) => { const taught = new Set(list(li
 export const STANDINGS = Object.freeze(["changed", "off", "done"]);
 const CHANGES_MOST = 40;
 export const normalizeStoryNow = (raw) => (isRecord(raw) ? {
-  points: Object.fromEntries(Object.entries(isRecord(raw.points) ? raw.points : {}).filter(([id, now]) => id && STANDINGS.includes(now?.standing)).map(([id, now]) => [id, { standing: now.standing, ...(clean(now.how, 600) ? { how: clean(now.how, 600) } : {}), ...(clean(now.date, 20) ? { date: clean(now.date, 20) } : {}) }])),
-  open: clean(raw.open, 80), changes: list(raw.changes).map((one) => ({ date: clean(one?.date, 20), text: clean(one?.text, 400) })).filter((one) => one.text).slice(-CHANGES_MOST),
-} : { points: {}, open: "", changes: [] });
+  points: Object.fromEntries(Object.entries(isRecord(raw.points) ? raw.points : {}).filter(([id, now]) => id && STANDINGS.includes(now?.standing)).map(([id, now]) => [id, { standing: now.standing, ...Object.fromEntries(["how", "seen", "opens"].map((key) => [key, clean(now[key], 720)]).filter(([, value]) => value)), ...(list(now.dead).length ? { dead: list(now.dead).map((name) => clean(name, 60)).filter(Boolean).slice(0, 12) } : {}), ...(clean(now.date, 20) ? { date: clean(now.date, 20) } : {}) }])),
+  open: clean(raw.open, 80), scenes: list(raw.scenes).map((id) => clean(id, 60)).filter(Boolean).slice(-SCENES_KEPT), fallen: list(raw.fallen).map((one) => ({ fact: clean(one?.fact, 160), words: clean(one?.words, 200), date: clean(one?.date, 20) })).filter((one) => one.fact).slice(-60), changes: list(raw.changes).map((one) => ({ date: clean(one?.date, 20), text: clean(one?.text, 400) })).filter((one) => one.text).slice(-CHANGES_MOST),
+} : { points: {}, open: "", scenes: [], fallen: [], changes: [] });
 
+// (`{name}` in `seen` and `opens` is the player's person.)
+const named = (point, person) => ({ ...point, ...Object.fromEntries(["seen", "opens"].filter((key) => point[key]).map((key) => [key, String(point[key]).replaceAll("{name}", person?.name ?? "")])) });
 // How near somebody is to a point: "mine", one of those it is about; "near", where it can be seen; "far".
-export const nearness = (point, person) => (list(point.who).some((name) => fold(name) === fold(person?.name)) ? "mine" : list(point.for).some((tag) => list(person?.tags).includes(tag)) ? "near" : "far");
+export const nearness = (point, person, life = null) => {
+  const isOf = (names) => list(names).some((name) => fold(name) === fold(person?.name));
+  if (isOf(point.who)) return "mine";
+  if (isOf(point.but) || (list(point.stages).length && !point.stages.includes(stageAt(life, person?.entered, point.date)))) return "far";
+  return tagsOn(life, person, point.date).some((tag) => list(point.for).includes(tag)) ? (point.own ? "mine" : "near") : "far";
+};
+// What is set down of somebody, with a line of it settled: their tags go with it.
+export const withSheet = (life, person, key, value) => {
+  const line = list(life?.sheet).find((one) => one.key === key);
+  if (!line || !clean(value)) return person;
+  const { meant = {}, ...rest } = person;
+  const { [key]: _, ...others } = meant;
+  const old = list(line.of).map(fold);
+  return {
+    ...rest, ...(Object.keys(others).length ? { meant: others } : {}),
+    sheet: list(person.sheet).some((one) => one.key === key) ? person.sheet.map((one) => (one.key === key ? { key, value } : one)) : [...list(person.sheet), { key, value }],
+    ...(line.tag ? { tags: [...list(person.tags).filter((tag) => !old.includes(tag)), fold(value)] } : {}),
+  };
+};
+// Whom a point takes out of the school for good (its `leaves`: { who, as, lives?, company? }), and brings back from there
+// (`returns`: { who, as }). `company`: where they are, only these are; nobody else finds them.
+export const withLeft = (life, point, person) => {
+  const isOf = (names) => list(names).some((name) => fold(name) === fold(person?.name));
+  if (isOf(point?.returns?.who) && person.company) { const { company, ...rest } = person; return { ...rest, work: clean(point.returns.as, 160), lives: clean(company.home, 200) }; }
+  if (!isOf(point?.leaves?.who)) return person;
+  const { entered, term, ...rest } = person;
+  return { ...rest, ...(list(point.leaves.company).length ? { company: { with: list(point.leaves.company), home: person.lives ?? "" }, lives: clean(point.leaves.lives, 200) } : {}), work: clean(point.leaves.as, 160), tags: list(person.tags).filter((tag) => !list(life?.stages?.tags).includes(tag)) };
+};
+// Those of the cast who are in a point besides the player: whoever tells it has to know who they are.
+export const thereIn = (life, point, person, storyNow = null) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...list(point.who).map((name) => castOf(life, name))])]
+  .filter((one) => one && fold(one.name) !== fold(person?.name) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map(({ name, is, manner }) => ({ name, is, manner }));
+// Whom somebody named in a point knows after it: those it names, and the others who are in it with them, unless it is half the world.
+const MET_MOST = 8;
+export const metIn = (life, point) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...(list(point.who).length <= MET_MOST ? list(point.who).map((name) => castOf(life, name)) : [])])].filter((one) => one && !one.apart);
+// Whether a point is about them by name, not only one they are near enough to act in.
+export const isNamedIn = (point, person) => list(point.who).some((name) => fold(name) === fold(person?.name));
+// Where a pupil is while the school year lasts (`stages.place`): { town, lives }, or null when they are at home.
+export const termAt = (life, person, date) => {
+  const place = life?.stages?.place;
+  const at = place && isGameDate(person?.entered) ? stageAt(life, person.entered, date) : 0;
+  if (at < 1 || at > list(life.stages.names).length || !within(place, date)) return null;
+  const line = (key) => { const { unset } = list(life.sheet).find((one) => one.key === key) ?? {}; const value = list(person.sheet).find((one) => one.key === key)?.value ?? ""; return value === unset ? "" : value; };
+  return { town: clean(place.town, 60), lives: clean(String(place.lives ?? "").replace(/\{(\w+)\}/g, (_, key) => line(key)), 160) };
+};
+const HOUSEHOLD = /\b(?:mother|father|brother|sister|twin|grandmother|grandfather|uncle|aunt|cousin|wife|husband|guardian)\b/i;
+// (`while`: a fact of the story without which they are not there any more.)
+const isFallenFact = (fact, storyNow) => Boolean(fact) && list(storyNow?.fallen).some((one) => one.fact === fact);
+export const atSchool = (one, date, storyNow = null) => !isFallenFact(one?.while, storyNow) && list(one?.school).some((entry) => within(entry, date));
+// Whether somebody a pupil knows is somewhere else: at school, whoever is not there; at home, whoever is not of the family.
+export const isFar = (life, person, one, date, storyNow = null) => {
+  if (person?.company) return !one.animal && !list(person.company.with).some((name) => fold(name) === fold(one.name));
+  if (!life?.stages?.place || !isGameDate(person?.entered) || one.animal) return false;
+  const other = castOf(life, one.name);
+  return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow) : one.at === "school") : !HOUSEHOLD.test(one.is);
+};
+// Whether somebody they know is a pupil there on that day: one of the cast by their years, somebody else by what they are to them.
+const GROWN = 19;
+export const isPupil = (life, one, date) => { const other = castOf(life, one.name); return other ? atSchool(other, date) && (ageOn(other.born, date) ?? GROWN) < GROWN : one.at === "school" && !/\b(?:teacher|professor|master|mistress|head|keeper|matron|nurse|librarian)\b/i.test(one.is); };
+// The everyday moments of the days after `from`, up to `to`: none seen lately. `roll`: (of) => 0..1.
+const WEEKEND = [0, 6];
+export const scenesFor = (life, storyNow, person, { from = "", to = "", roll = () => 0.5 } = {}) => {
+  const days = Math.max(0, diffGameDays(from, to) ?? 0);
+  const most = days < 1 ? 0 : days < 3 ? (roll("any") < 0.35 ? 1 : 0) : days < 12 ? 1 : days < 40 ? 2 : 3;
+  const seen = normalizeStoryNow(storyNow).scenes;
+  const found = [];
+  for (let index = 0; index < most; index += 1) {
+    const date = addGameDays(from, 1 + Math.min(days - 1, Math.floor(((index + roll(`day${index}`)) / most) * days)));
+    const tags = tagsOn(life, person, date);
+    const at = stageAt(life, person?.entered, date);
+    const free = list(life?.scenes).filter((scene) => within(scene, date) && !(scene.skip && within({ from: scene.skip[0], to: scene.skip[1] }, date)) && meant(scene, tags) && (!list(scene.stages).length || scene.stages.includes(at)) && !(scene.weekday && WEEKEND.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
+      && !found.some((one) => one.scene === scene.id)).map((scene) => ({ scene, with: list(scene.with).find((id) => { const one = life.cast?.[id]; return one && fold(one.name) !== fold(person.name) && isAlive(one, date, storyNow) && atSchool(one, date, storyNow); }) })).filter((one) => !list(one.scene.with).length || one.with);
+    if (!free.length) continue;
+    // (Those that came longest ago, or never, first.)
+    const age = ({ scene }) => { const last = seen.lastIndexOf(scene.id); return last < 0 ? SCENES_KEPT + 1 : seen.length - last; };
+    const oldest = Math.max(...free.map(age));
+    const open = free.filter((one) => age(one) >= Math.min(oldest, SCENES_KEPT / 2));
+    const one = open[Math.floor(roll(`which${index}`) * open.length)];
+    found.push({ ...named(one.scene, person), scene: one.scene.id, id: `scene-${one.scene.id}-${date}`, date, near: "mine", who: [], meets: one.with ? [one.with] : [], sight: clean(named(one.scene, person).seen, 900) });
+  }
+  return found;
+};
+// What a point means to settle for somebody: { key, of, meant }, or null.
+export const settles = (life, point, person) => {
+  const line = list(life?.sheet).find((one) => one.key === point?.sets?.key);
+  return line ? { key: line.key, of: list(line.of).filter((one) => one !== line.unset), meant: clean(point.sets.meant?.[person.name] ?? person.meant?.[line.key]) } : null;
+};
+// The points of the days after `from`, up to `to`: one that comes every year once for each of them (`year-sorting@1992`).
+const inYear = (point, year) => ({ ...point, id: `${point.id}@${year}`, date: `${year}-${point.date}` });
+const comesIn = ({ yearly }, year) => year >= (yearly.from ?? 0) && year <= (yearly.to ?? 9999) && !list(yearly.except).includes(year);
+export const pointsBetween = (life, from, to) => {
+  const years = [parseGameDate(from)?.year ?? 0, parseGameDate(to)?.year ?? 0];
+  return list(life?.story).flatMap((point) => (point.yearly ? Array.from({ length: Math.max(0, Math.min(200, years[1] - years[0] + 1)) }, (_, index) => years[0] + index).filter((year) => comesIn(point, year)).map((year) => inYear(point, year)) : [point]))
+    .filter((point) => compareGameDates(point.date, from) > 0 && compareGameDates(point.date, to) <= 0);
+};
+export const pointOf = (life, id) => {
+  const [own, year] = clean(id, 80).split("@");
+  const point = list(life?.story).find((one) => one.id === own);
+  return !point || Boolean(point.yearly) !== Boolean(year) ? null : year ? inYear(point, Number(year)) : point;
+};
 const pending = (point, now) => !["off", "done"].includes(now.points[point.id]?.standing);
 // The points of the days after `from`, up to `to`, the first first: [{ …point, near, now }].
 export const storyDue = (life, storyNow, person, { from = "", to = "" } = {}) => {
   const now = normalizeStoryNow(storyNow);
-  return list(life?.story).filter((point) => compareGameDates(point.date, from) > 0 && compareGameDates(point.date, to) <= 0 && pending(point, now))
-    .map((point) => ({ ...point, near: nearness(point, person), now: now.points[point.id] ?? null })).sort((a, b) => compareGameDates(a.date, b.date));
+  return pointsBetween(life, from, to).filter((point) => pending(point, now))
+    .map((point) => { const other = now.points[point.id] ?? null; return { ...named(point, person), ...(other?.seen ? { seen: other.seen, opens: other.opens ?? "" } : {}), near: nearness(point, person, life), now: other }; }).sort((a, b) => compareGameDates(a.date, b.date));
 };
+// Whose years at the school (or the like) are over by `to`, and were not at `from`: what they are from then on, or null.
+export const leavesSchool = (life, person, from, to) => { const most = list(life?.stages?.names).length; return most && isGameDate(person?.entered) && stageAt(life, person.entered, from) <= most && stageAt(life, person.entered, to) > most ? clean(life.stages.after) : ""; };
 // The first of them that is the player's own to act in: the days stop there.
 export const storyHolds = (due) => due.find((point) => point.near === "mine" && point.opens) ?? null;
-// Those to come that something the player did could touch: the nearest, and those about whoever was there.
-export const storyAhead = (life, storyNow, date, { names = [], most = 9 } = {}) => {
+// The facts the story to come rests on (its points' `needs`) that something the player did could touch: whoever of the cast or
+// which of the `things` of that world they name has to have been in what was said and done. Each once, the soonest needed first.
+// (Asked of the next points whatever had been done, the 9B had a letter home to his mother undo four of them, 2026-12-24.)
+export const factsAhead = (life, storyNow, date, { said = "", but = "", most = 6 } = {}) => {
   const now = normalizeStoryNow(storyNow);
-  const ahead = list(life?.story).filter((point) => compareGameDates(point.date, date) > 0 && pending(point, now) && point.needs);
-  const said = names.map(fold);
-  const about = ahead.filter((point) => list(point.who).some((name) => said.includes(fold(name))) || list(point.on).some((name) => said.includes(fold(name))));
-  return [...new Set([...ahead.slice(0, 4), ...about])].slice(0, most).sort((a, b) => compareGameDates(a.date, b.date));
+  const words = (text) => ` ${fold(String(text ?? "").replace(/[^\p{L}\p{N}'’ -]+/gu, " ").replace(/['’]s\b/g, " "))} `;
+  const heard = words(said);
+  const names = castNamed(life, said, date, storyNow).filter((one) => fold(one.name) !== fold(but)).flatMap((one) => [one.name, ...list(one.aliases)]);
+  const marks = [...names, ...list(life?.things).filter((thing) => heard.includes(` ${fold(thing)} `))].map((mark) => ` ${fold(mark)} `);
+  if (!marks.length) return [];
+  // (What a point rests on is so from the points on before it: nobody is a champion yet, or dead.)
+  const isBehind = (id) => { const other = list(life.story).find((point) => point.id === id); return !other || compareGameDates(other.date, date) <= 0; };
+  const ahead = list(life?.story).filter((point) => !point.yearly && list(point.needs).length && compareGameDates(point.date, date) > 0 && pending(point, now) && list(point.rests).every(isBehind)).sort((a, b) => compareGameDates(a.date, b.date));
+  return [...new Set(ahead.flatMap((point) => point.needs))].filter((fact) => !now.fallen.some((one) => one.fact === fact) && marks.some((mark) => words(fact).includes(mark))).slice(0, most);
 };
+// What of a point's own facts has fallen: [{ fact, words }].
+export const fallenOf = (point, storyNow) => normalizeStoryNow(storyNow).fallen.filter((one) => list(point.needs).includes(one.fact));
+// Those that are due and have lost a fact, or rest on something that came otherwise: they have to be thought over before they come.
+export const restless = (due, storyNow) => { const now = normalizeStoryNow(storyNow); return due.filter((point) => list(point.needs).length && !now.points[point.id] && (fallenOf(point, now).length > 0 || list(point.rests).some((id) => !cameSo(id, now)))); };
 // `told`: { points: [{ id, standing, how }], open, changes: [text] }
 export const withStory = (storyNow, told, { date = "" } = {}) => {
   const now = normalizeStoryNow(storyNow);
   const points = { ...now.points };
-  for (const one of list(told.points)) points[one.id] = { ...points[one.id], standing: one.standing, ...(one.how ? { how: one.how } : {}), date };
-  return normalizeStoryNow({ points, open: told.open ?? now.open, changes: [...now.changes, ...list(told.changes).map((text) => ({ date, text }))] });
+  for (const one of list(told.points)) points[one.id] = { ...points[one.id], standing: one.standing, ...(one.how ? { how: one.how } : {}), ...(one.seen ? { seen: one.seen, opens: one.opens ?? "" } : {}), ...(one.dead ? { dead: one.dead } : {}), date };
+  return normalizeStoryNow({ points, open: told.open ?? now.open, scenes: [...now.scenes, ...list(told.scenes)], fallen: [...now.fallen, ...list(told.fallen).map((one) => ({ ...one, date }))], changes: [...now.changes, ...list(told.changes).map((text) => ({ date, text }))] });
 };
 export const changesTold = (storyNow, most = 12) => normalizeStoryNow(storyNow).changes.slice(-most).map((one) => `- ${one.date}: ${one.text}`).join("\n");
 export const daysTo = (from, to) => Math.max(0, diffGameDays(from, to) ?? 0);

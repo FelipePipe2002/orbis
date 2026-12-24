@@ -88,6 +88,8 @@ import { changedFields, followSavedFields, formDiffers } from "../../runtime/edi
 import { createActivationHandOff } from "../../runtime/afterActivation.js";
 import { createWorkInProgress } from "../../runtime/workInProgress.js";
 import PersonCreator from "./PersonCreator.jsx";
+import CastPicker from "./CastPicker.jsx";
+import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { worldWithPerson } from "../../runtime/person.js";
 import { buildScenarioCountryOptions, isOfferedCountry, seededWorldOf, worldWithFaction, worldWithPlayerGroup } from "../../runtime/newGameWorld.js";
 import { saveBlobToDisk } from "../../runtime/saveFile.js";
@@ -2994,12 +2996,14 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     setMenuOpen(false);
     let gameId = null;
     try {
+      // (In a scenario with a world to live in, a life may begin on another day than its own: runtime/lifeWorld.js.)
+      const begins = person.date ? { startDate: person.date, gameDate: person.date } : null;
       // (Opened only once they are in it: the page reads a game's world as it opens it.)
-      const details = await createGame({ name: `${person.name} — ${scenario.name}`, scenarioId: scenario.id, gamePatch: { country: person.country, ...(difficulty ? { difficulty } : null) }, setActive: false });
+      const details = await createGame({ name: `${person.name} — ${scenario.name}`, scenarioId: scenario.id, gamePatch: { country: person.country, ...begins, ...(difficulty ? { difficulty } : null) }, setActive: false });
       gameId = details.game.id;
       const seeded = await loadGameDetails(gameId).catch(() => null);
-      const date = String(seeded?.data?.game?.gameDate || seeded?.data?.game?.startDate || "");
-      await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country, ...(difficulty ? { difficulty } : null) } });
+      const date = person.date || String(seeded?.data?.game?.gameDate || seeded?.data?.game?.startDate || "");
+      await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country, ...begins, ...(difficulty ? { difficulty } : null) } });
       await activateGame(gameId);
     } catch (nextError) {
       setMenuOpen(true);
@@ -3100,6 +3104,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
     setPlayGameId(null);
     setPickerTab("country");
     setPickerGroups([]);
+    setPickerLife(null);
     setBypassWarning(null);
     setCountryPicker(scenario);
     // A community basemap the import could not download is tried again (once a
@@ -3124,6 +3129,10 @@ const LibraryTopBar = ({ onOpenSettings }) => {
           .then((colors) => { if (colors && typeof colors === "object" && isCurrent()) setPickerColors(colors); })
           .catch(() => {});
         setPickerGroups(scenarioGroupsFor(details?.data?.world));
+        // A scenario made to be lived in opens on its people (runtime/lifeWorld.js).
+        const life = livesInWorld(details?.data?.world);
+        setPickerLife(life);
+        if (life) setPickerTab("person");
         // Load custom region geometry so the map renders the scenario's actual
         // boundaries instead of the stock world seed.
         if (details?.data?.world?.customRegions) {
@@ -4192,6 +4201,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
   // Which tab of the new-game dialog: pick an existing country, or invent one.
   const [pickerTab, setPickerTab] = useState("country"); // "country" | "faction" | "group" | "person"
   const [pickerGroups, setPickerGroups] = useState([]);
+  const [pickerLife, setPickerLife] = useState(null);
   // "Play as a group" only for a scenario with groups switched on
   // (server/gameFeatures.js): a game made from one with them off has none.
   const pickerOffersGroups = isFeatureEnabled(normalizeFeatureSettings(countryPicker?.features), "groups");
@@ -4994,8 +5004,8 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                     </div>
                   </div>
 
-                  {/* Mode switcher tabs */}
-                  {!playGameId && (
+                  {/* Mode switcher tabs (a scenario made to be lived in has nothing to govern) */}
+                  {!playGameId && !pickerLife && (
                     <div
                       style={{
                         display: "flex",
@@ -5066,12 +5076,16 @@ const LibraryTopBar = ({ onOpenSettings }) => {
 
                 {pickerTab === "person" && !playGameId ? (
                   <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-                    <PersonCreator
-                      countryOptions={countryOptions}
-                      busy={isBusy}
-                      onCreate={(person) => setDifficultyPick({ person })}
-                      onCancel={() => { closeCountryPicker(); setPickerTab("country"); }}
-                    />
+                    {pickerLife ? (
+                      <CastPicker life={pickerLife} isMobile={isMobile} busy={isBusy} onCreate={(person) => setDifficultyPick({ person })} onCancel={() => { closeCountryPicker(); setPickerTab("country"); }} />
+                    ) : (
+                      <PersonCreator
+                        countryOptions={countryOptions}
+                        busy={isBusy}
+                        onCreate={(person) => setDifficultyPick({ person })}
+                        onCancel={() => { closeCountryPicker(); setPickerTab("country"); }}
+                      />
+                    )}
                   </div>
                 ) : pickerTab === "group" && pickerOffersGroups && !playGameId ? (
                   <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: "auto" }}>
