@@ -191,6 +191,12 @@ const LEARNS = "some";
 // What a pupil is taught is practised by itself.
 export const asTaught = (life, skills, tags) => { const taught = new Set(list(life?.subjects).map((one) => fold(one.name))); const pupil = list(life?.roles).some((role) => role.stage && list(role.tags).every((tag) => list(tags).includes(tag))); return pupil ? skills.map((skill) => (taught.has(fold(skill.name)) && !skill.practice ? { ...skill, practice: LEARNS } : skill)) : skills; };
 
+// What the author has thought of for somebody to do in these days ([{ from, to, for, stages, text }]), and where a life begins on such a
+// day if the player has not said (`openings`, the same).
+const offeredAt = (entries, life, person, date) => { if (!isGameDate(date) || !person) return []; const tags = tagsOn(life, person, date); const at = stageAt(life, person?.entered, date); return list(entries).filter((one) => within(one, date) && (!list(one.for).length || one.for.some((tag) => tags.includes(tag) || list(person?.tags).includes(tag))) && (!list(one.stages).length || one.stages.includes(at))).map((one) => clean(one.text, 700)).filter(Boolean); };
+export const todoAt = (life, person, date) => offeredAt(life?.todo, life, person, date);
+export const openingAt = (life, person, date) => offeredAt(life?.openings, life, person, date)[0] ?? "";
+
 // ---- The story --------------------------------------------------------------------------------------------
 
 export const STANDINGS = Object.freeze(["changed", "off", "done"]);
@@ -308,11 +314,14 @@ export const pointOf = (life, id) => {
   return !point || Boolean(point.yearly) !== Boolean(year) ? null : year ? inYear(point, Number(year)) : point;
 };
 const pending = (point, now) => !["off", "done"].includes(now.points[point.id]?.standing);
+// (`late`: how it looks for whoever comes to it in a later year than the others. Told as it is for the first-years, somebody who
+// had been there for a year was sorted with them.)
+const isLate = (point, person, life) => Boolean(point.late) && list(point.stages).length > 0 && !point.stages.includes(stageAt(life, person?.entered, point.date)) && isUnsettled(life, person, point.sets?.key);
 // The points of the days after `from`, up to `to`, the first first: [{ …point, near, now }].
 export const storyDue = (life, storyNow, person, { from = "", to = "" } = {}) => {
   const now = normalizeStoryNow(storyNow);
   return pointsBetween(life, from, to).filter((point) => pending(point, now))
-    .map((point) => { const other = now.points[point.id] ?? null; return { ...named(point, person), ...(other?.seen ? { seen: other.seen, opens: other.opens ?? "" } : {}), near: nearness(point, person, life), now: other }; }).sort((a, b) => compareGameDates(a.date, b.date));
+    .map((point) => { const other = now.points[point.id] ?? null; return { ...named(isLate(point, person, life) ? { ...point, seen: point.late, there: undefined } : point, person), ...(other?.seen ? { seen: other.seen, opens: other.opens ?? "" } : {}), near: nearness(point, person, life), now: other }; }).sort((a, b) => compareGameDates(a.date, b.date));
 };
 // Whose years at the school (or the like) are over by `to`, and were not at `from`: what they are from then on, or null.
 export const leavesSchool = (life, person, from, to) => { const most = list(life?.stages?.names).length; return most && isGameDate(person?.entered) && stageAt(life, person.entered, from) <= most && stageAt(life, person.entered, to) > most ? clean(life.stages.after) : ""; };

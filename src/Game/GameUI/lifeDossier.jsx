@@ -8,7 +8,7 @@ import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
-import { forLife, healthWord, moneyText, moodWord, whatTheyAre } from "../../runtime/person.js";
+import { forLife, hasLived, healthWord, moneyText, moodWord, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
@@ -17,6 +17,7 @@ import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, 
 import { KeptRules } from "./keptRules.jsx";
 import { LifeLore } from "./lifeLore.jsx";
 import { LifeProgress } from "./lifeProgress.jsx";
+import { LifeRewrite, useLifeWriting } from "./lifeRewrite.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
 import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
@@ -83,6 +84,17 @@ const TIME_TOLD = Object.freeze({ 1: "People talk of it", 2: "It has changed you
 const TIME_COLOR = Object.freeze({ 1: "rgba(255,255,255,0.55)", 2: "#fb923c", 3: "#f87171" });
 // (What a scenario shows beside health and mood, runtime/lifeWorld.js gauges, in the words of its own.)
 const GAUGE_TOLD = [[20, "Spent"], [40, "Low"], [60, "Strained"], [80, "Good"], [101, "Strong"]];
+const Words = ({ person, disabled }) => {
+    const [open, setOpen] = useState(false);
+    const writing = useLifeWriting();
+    if (open) return <div style={{ padding: "0 0.48rem" }}><LifeRewrite about={person.about} writing={writing} onDone={() => setOpen(false)} /></div>;
+    return (
+        <>
+        <p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0", whiteSpace: "pre-line" }}>{person.about}</p>
+        {!hasLived(person) && !person.castId && <div style={{ padding: "0 0.48rem" }}><Link disabled={disabled} onClick={() => setOpen(true)}>Change it and have your life written again</Link></div>}
+        </>
+    );
+};
 const Life = ({ person, life, date, disabled }) => {
     const stage = life ? stageTold(life, person.entered, date) : "";
     const facts = [...(stage ? [{ key: "School", value: stage }] : []), ...(person.sheet ?? [])];
@@ -129,7 +141,7 @@ const Life = ({ person, life, date, disabled }) => {
     {person.term && <Section title="Where you live now"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.term.lives || person.term.town}</p></Section>}
     {person.lives && <Section title={person.term ? "Home in the holidays" : "Home"}><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.lives}</p></Section>}
     {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
-    {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.about}</p></Section>}
+    {person.about && <Section title="In your words"><Words person={person} disabled={disabled} /></Section>}
     <Section title="The story behind you"><LifeLore person={person} disabled={disabled} /></Section>
     <Section title="Your rules for this game"><KeptRules disabled={disabled} /></Section>
     </>

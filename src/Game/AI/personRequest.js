@@ -13,6 +13,7 @@
 // but for that and the calendar.
 
 import { asCalled, knowsNothing } from "../../runtime/lore.js";
+import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
@@ -138,7 +139,13 @@ const answersFor = (plan) => (notesOf(plan) ? ["agree", "nobody was asked"] : pl
 const endsFor = (plan) => (notesOf(plan) ? ["done"] : plan.luck === "with" ? ["done", "under way", "impossible"] : plan.luck === "even" ? ["done", "done in part", "under way", "impossible"] : plan.luck === "beyond" ? ["turned down", "impossible"] : Object.keys(WENT));
 
 // `named`: those of the scenario's own cast whom a plan names and they do not know yet: [{ name, is }].
-export const buildPlansRequest = (person, { named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
+// (`ahead`: what the scenario's story brings in these days by itself, told on pages of its own. Not knowing of it, whoever told of a
+// train had two boys on it who came by a flying car.)
+const aheadTold = (ahead) => (ahead.length ? `[What comes about in these days by itself. It is told elsewhere: nobody speaks of it before it is so, and nothing you write goes against it]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "");
+const justTold = (page) => (page ? `[How the last hours ended, earlier on this same day. Some hours have passed since: it is another place or another matter now, told in other words]\n${text(page, 900)}` : "");
+const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")} ${elsewhere.length > 1 ? "are" : "is"} somewhere else in these days, and people wonder where: where a plan or a visit is told, they are not there, not seen and not heard.` : "");
+// (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
+export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
   const known = [...person.people, ...named].map((one) => one.name);
@@ -181,7 +188,7 @@ export const buildPlansRequest = (person, { named = [], country = "", from = "",
           work: pick(["the same work", "new work", "no work any more"], "Their work on the last day. New work once somebody has given it to them for certain, or once they have begun to work on their own."),
           work_now: words(0, 130, "The new work, in one line. Else empty."),
           pay: pick(Object.keys(NEW_PAY), "Their usual pay from now on. The same, unless new work or their employer has changed it for certain in these very days."),
-          where: words(0, 80, `Where ${name} is on the last day, as "town, country", if it is not ${person.place?.name || person.town || "their town"}: a journey, a visit, a move. Else empty.`),
+          where: words(0, 80, stop ? `Where ${name} is in that very moment, as "town, country": the town or castle itself, never a train or a street.` : `Where ${name} is on the last day, as "town, country", if it is not ${person.place?.name || person.town || "their town"}: a journey, a visit, a move. Else empty.`),
           home: pick(["the same home", "moved"]), home_now: words(0, 150, "The new home. Else empty."),
           health: pick(MOVE_WORDS), mood: pick(MOVE_WORDS),
           ...(person.gauges ? Object.fromEntries(Object.keys(person.gauges).map((gauge, index) => [`gauge${index + 1}`, pick(MOVE_WORDS, `${gauge}, by what these plans asked of it.`)])) : {}),
@@ -193,12 +200,13 @@ export const buildPlansRequest = (person, { named = [], country = "", from = "",
       `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore }),
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
+      justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
       times ? `[What everybody there lives with; it helps or stands in the way where a plan has to do with it]\n${times}` : "",
       `What ${name} can do alone happens when they set out to do it, wise or not: leaving a job, spending money they have, going somewhere, telling somebody something. Then say what it leads to. What needs others depends on them: what is easy succeeds, what is hard may fail, and what is out of an ordinary person's reach does not happen. People have reasons of their own. How luck falls is said beside each plan and is not yours to change. What ${name} knows and can do, by the player's own words, is true, and shows: who is good at something is found good at it, and a beginner is found a beginner. Where a door closes, say which other stands open. Things take the time they take: an application is not an interview, and an interview is not a contract; but an answer comes to who waits for one. What somebody remembers has happened: who was shown or given a thing has it, and asks for it no more. Nobody knows what was not done or said before them. Levels, luck and abilities are for you alone: what you tell shows them and never names them.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     // ("At my flat" was the flat of the last man named.)
-    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map((plan, index) => `${index + 1}. ${planFor(plan, person.money, name)}`).join("\n")}`,
+    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map((plan, index) => `${index + 1}. ${planFor(plan, person.money, name)}`).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
   };
 };
 
@@ -294,7 +302,7 @@ export const sideOf = (round) => SIDES[(Math.max(0, Math.round(Number(round) || 
 
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // A scene, not a summary: "they show as summary of what happened, like no conversation" (a player, 2026-12-23).
   // Asked for one list of lines, the 9B put the whole family in one room and let them recite what they want.
@@ -324,8 +332,14 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   const lately = person.diary.filter((entry) => !["start", "heard"].includes(entry.kind)).slice(-8);
   const properties = {};
   for (const [index, plan] of plans.entries()) {
-    properties[`plan${index + 1}`] = record({ title, ...(plan.told ? chronicle("It goes by the facts given.", `${name} says nothing in it but what the plan is about.`, !plan.who, plan.who) : shape("It goes by the facts given.", `${name} speaks twice at most, and only to say what the plan is about.`, !plan.who)), ask: ask(plan.who, false), waits: urgent(plan.who) });
-    told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${plan.pursuit ? "What was begun earlier comes back" : `${name} set out to (in ${name}'s own words: "I" and "my" are ${name})`}: ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\nIt is ${plan.went}. ${notesOf(plan) ? `It has come true: ${plan.so || notesOf(plan)} Nobody there takes it back or finds an obstacle. ` : ""}${plan.comes}`);
+    // (Where time stops the last lines are that moment, asked for by themselves: told only where to end, the page ended on the way there.)
+    const ends = stop && index === plans.length - 1;
+    properties[`plan${index + 1}`] = record({ title, ...(ends ? {
+      story: words(260, 720, `The way there, in four or five sentences, in the present tense, as a good novelist tells it: only what ${name} set out to do, with things one can see and count. It ends just before that moment. Nothing of what was told already happens again.`),
+      // (Its first sentence stands already: asked for the moment, the page stayed in the compartment and a boy looked in.)
+      moment: words(140, 480, `What comes right after the sentence "${momentOf(stop)}": in two or three sentences what is seen, heard and smelled there now, in that place and at that hour, and who is near. It breaks off before ${name} does or says anything.`),
+    } : plan.told ? chronicle("It goes by the facts given.", `${name} says nothing in it but what the plan is about.`, !plan.who, plan.who) : shape("It goes by the facts given.", `${name} speaks twice at most, and only to say what the plan is about.`, !plan.who)), ask: ask(plan.who, false), waits: urgent(plan.who), ...(ends ? couldField(name, language) : {}) });
+    told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${plan.pursuit ? "What was begun earlier comes back" : `${name} set out to (in ${name}'s own words: "I" and "my" are ${name})`}: ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\n${plan.tell ? `So the player wants it told: ${text(plan.tell, 300)}\n` : ""}${ends ? `The page ends in this very moment, and with nothing after it: ${text(stop, 240)}\n` : ""}It is ${plan.went}. ${notesOf(plan) ? `It has come true: ${plan.so || notesOf(plan)} Nobody there takes it back or finds an obstacle. ` : ""}${plan.comes}`);
   }
   for (const [index, act] of acts.entries()) {
     const one = oneOf(act.who);
@@ -347,7 +361,7 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
   // The scenario's story (AI/personStory.js): only what can be seen of it is given here, and what lies behind it is not.
   for (const [index, point] of points.entries()) {
     const own = point.near === "mine";
-    properties[`story${index + 1}`] = record({ title, ...(own || point.told === false ? shape("It goes by what is given, and by nothing beyond it.", own ? `${name} does not speak: that is the player's.` : `Those named, and others who are there. ${name} says nothing.`, false, own) : chronicle("It goes by what is given, and by nothing beyond it.", `${name} is there, or near, and says nothing in it.`, false)) });
+    properties[`story${index + 1}`] = record({ title, ...(own || point.told === false ? shape("It goes by what is given, and by nothing beyond it.", own ? `${name} does not speak: that is the player's.` : `Those named, and others who are there. ${name} says nothing.`, false, own) : chronicle("It goes by what is given, and by nothing beyond it.", `${name} is there, or near, and says nothing in it.`, false)), ...(own && point.opens ? couldField(name, language) : {}) });
     told.push(`[story${index + 1}] ${dayName(point.date)}${sky}. ${point.where ? `At: ${text(point.where, 120)}. ` : ""}${own ? `It happens to ${name}: ` : `${name} is there, or near: `}${text(point.sight, 900)}${point.there?.length ? ` Those who are there, as themselves; in the scene each stands under their full name: ${point.there.map((one) => `${one.name}, ${one.is} (${text(one.manner, 120)})`).join("; ")}.` : ""}${own && point.opens ? ` It closes exactly here, for ${name}, with nothing decided: ${text(point.opens, 400)}` : ""}`);
   }
   if (ordinary) {
@@ -358,6 +372,7 @@ export const buildStoriesRequest = (person, { plans = [], acts = [], news = [], 
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
       `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are is written for you: show it in what they do, and never repeat the words. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean) }),
+      justTold(justNow), elsewhereTold(elsewhere),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",
       `Of ${name} tell only what they set out to do. Never what ${name} feels, thinks, answers, accepts, refuses or resolves: that is the player's. Others say and do what the facts give them. Stop where ${name} would have to choose. In each scene are only those it is about, in the place where it happens: an office has clerks, a street has strangers. No sums of money. Each story stands on its own, nobody knows of a plan they had no part in, nobody asks again for what they remember being shown or given, and who wanted something that has come about knows it and comes with something else.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -372,9 +387,12 @@ export const spoken = (value) => (!/[?\uFF1F\u061F\u037E]/.test(value ?? "") ? "
 const NARRATED = /^(?:[-–—*.]+|narrat\w*|nobody|what happens)?$/i;
 // (What they do, put in brackets where it was asked for by itself: "(He nods.) It is good.")
 const staged = (value) => value.replace(/^\(([^()]{3,160})\)\s*/, (_, does) => `*${does.replace(/[.\s]+$/, "")}* `).replace(/\s*\(([^()]{3,160})\)$/, (_, does) => ` *${does.replace(/[.\s]+$/, "")}*`).trim();
+// (Cut where the schema ends it, a deed stopped in a word: "looks at him with a mixtureof". It ends at the last comma or "and" then.)
+const DEED_MOST = 150;
+const wholeDeed = (does) => (does.length < DEED_MOST - 4 || /[.!?]$/.test(does) ? does : does.replace(/(?:[,;]|\s+and|\s+with|\s+while|\s+as)\s(?:(?!(?:[,;]|\sand|\swith|\swhile|\sas)\s).)*$/i, ""));
 export const linesOf = (one) => [one?.opens && { who: "-", says: one.opens }, ...list(one?.scene), ...list(one?.talk), one?.closes && { who: "-", says: one.closes }].filter(Boolean).map((line) => {
   const who = NARRATED.test(text(line?.who, 60)) || text(line?.who, 60) === ELSE ? "" : text(line.who, 60);
-  const does = who ? text(line.does, 140).replace(/[*.\s]+$|^[*\s]+/g, "") : "";
+  const does = who ? wholeDeed(text(line.does, 200)).replace(/[*.\s]+$|^[*\s]+/g, "") : "";
   const words = whole(line?.says, 240, 320).replace(/^["“”«]+|["“”»]+$/g, "").trim();
   const says = who ? staged(words) : words;
   return { who, says: says && does ? `*${does}* ${says}` : says };
@@ -404,7 +422,9 @@ const wordsOnly = (value) => splitWords(value).filter(({ kind }) => kind !== "no
 const isErrand = (wants) => Object.values(ABOUT).some((about) => fold(wants).length > 3 && fold(about).includes(fold(wants).replace(/[.\s]+$/, "")));
 const ELSE = "somebody else who is there";
 // A told page with the line that was said in it: at its end, where it was left out of the telling.
-const chronicleOf = (one, person, who = "") => {
+const momentOf = (stop) => `${text(stop, 200).replace(/[.\s]+$/, "")}.`;
+const chronicleOf = (one, person, who = "", stop = "") => {
+  if (one?.moment) { const moment = whole(one.moment, 480, 540); const told = [whole(one.story, 720, 860), stop && !moment.includes(momentOf(stop).slice(0, -1)) ? momentOf(stop) : "", moment].filter(Boolean).join(" "); return person?.trueName ? told.replace(/["“][^"”]*["”]/g, (said) => asCalled(person, { name: who }, said)) : told; }
   const by = text(one?.by, 60);
   // (In a page told of somebody who does not know the real name, it does not stand between quotation marks; in their letter, nowhere.)
   const speaker = person?.trueName ? person.people.find((other) => other.name === (by && by !== ELSE ? by : who)) ?? { name: by } : null;
@@ -418,11 +438,16 @@ const chronicleOf = (one, person, who = "") => {
 // visitor the words of the first, and only the name was new.
 const saidOn = (page) => (page.lines?.length ? page.lines.filter((line) => line.who).map((line) => line.says) : String(page.story ?? "").split(/(?<=[.!?])\s+/)).map((line) => fold(line).replace(/[^\p{L}\s]/gu, "")).filter((line) => line.length > 24);
 export const isEcho = (page, other) => { const [mine, theirs] = [saidOn(page), new Set(saidOn(other))]; return mine.length > 1 && mine.filter((line) => theirs.has(line)).length >= mine.length / 2; };
-export const readStories = (answer, { plans = [], acts = [], news = [], points = [], ordinary = null } = {}, person = null) => ({
-  plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: titleOf(one, wordsOnly(plan.text)), story: chronicleOf(one, person), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), plan.who, person) }; }),
+// What is the player's to decide is not decided on the page: told that nothing is, the Hat called out a House all the same. The page is
+// then cut before the line that calls out one of what can be chosen (`leftOpen`), and closes as the scenario has it.
+const callsOut = (point, line) => list(point.leftOpen).some((value) => { const said = text(line.says, 400); return fold(said).includes(fold(value)) && (said.includes(value.toUpperCase()) || new RegExp(`(?:^|[\\s.:"“])${value}\\s*!`, "i").test(said) || (/hat/i.test(line.who) && said.length < 60)); });
+const settledEarly = (point, one) => linesOf(one).some((line) => callsOut(point, line));
+const untilSettled = (point) => { let over = false; return (line) => { over ||= callsOut(point, line); return !over; }; };
+export const readStories = (answer, { stop = "", plans = [], acts = [], news = [], points = [], ordinary = null } = {}, person = null) => ({
+  plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: titleOf(one, wordsOnly(plan.text)), story: chronicleOf(one, person, "", stop), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), plan.who, person), ...(one?.could ? { could: readCould(one.could) } : {}) }; }),
   acts: acts.map((act, index) => { const said = answer?.[`act${index + 1}`]; const one = act.letter && text(said?.letter, 800) ? { ...said, story: `${whole(said.comes, 160, 200)} “${whole(said.letter, 700, 780).replace(/^["“”]+|["“”]+$/g, "")}”` } : said; return { ...act, title: titleOf(one, act.who), story: chronicleOf(one, person, act.who), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
   news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
-  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, title: titleOf(one, point.title), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
+  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
   ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });
 

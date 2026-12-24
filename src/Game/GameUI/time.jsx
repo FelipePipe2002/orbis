@@ -72,7 +72,7 @@ import { StorylinesList } from "./storylines.jsx";
 import { primeRuntimeValue } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { MAP_SETTING_KEYS, getMapSettingDefaultOn, useMapSetting, useMapSettingValue, useMotionSetting } from "../../runtime/mapSettings.js";
-import { formatGameDateReadable, isGameDate, normalizeGameDate } from "../../runtime/gameDates.js";
+import { addGameDays, formatGameDateReadable, isGameDate, normalizeGameDate } from "../../runtime/gameDates.js";
 import { jumpDayStep, jumpTargetDate } from "../../runtime/jumpDates.js";
 import {
     MAP_CHANGE_KIND_LABELS,
@@ -1143,6 +1143,7 @@ const PanelChrome = ({
 // How the Events panel shows a turn: every story open, or its headlines alone
 // to pick from, kept on this device; or the matters that run across turns
 // (storylines.jsx), which is a look aside and not kept.
+const UNTIL_WEEKS = 4;
 const EVENTS_VIEW_KEY = "oh-events-view";
 const readEventsView = () => {
     try { return window.localStorage.getItem(EVENTS_VIEW_KEY) === "headlines" ? "headlines" : "stories"; } catch { return "stories"; }
@@ -3056,6 +3057,8 @@ const DateWidget = ({
             }, { verbose: true });
 
             setPanel("history");
+            // (For passUntil, below: where it landed, and whether the story there is the player's to act in.)
+            return { date: normalizeGameDate(result.game?.gameDate), needed: Boolean(result.world?.storyNow?.open) };
         } catch (jumpError) {
             // Every notice that explains why lives in the Timeline panel, so go
             // back rather than leave the player on a panel that stopped filling.
@@ -3103,9 +3106,26 @@ const DateWidget = ({
         controller.abort(new DOMException("Timeline jump cancelled.", "AbortError"));
     }, []);
 
+    // Until something needs the player: week by week, for a month at most. The days themselves stop where somebody waits for them or the
+    // scenario's story is theirs to act in (AI/gameplay.js livePersonDays), and then a week has not become a week.
+    const latestJump = React.useRef(null);
+    latestJump.current = runJump;
+    const goesOn = React.useRef(false);
+    const passUntil = async () => {
+        goesOn.current = true;
+        let from = normalizeGameDate(currentDate);
+        for (let week = 0; week < UNTIL_WEEKS && goesOn.current; week += 1) {
+            const landed = await latestJump.current(7);
+            if (!landed || landed.date !== addGameDays(from, 7) || landed.needed) break;
+            from = landed.date;
+            // (The next one is started by the widget as it is after this one.)
+            await new Promise((resolve) => setTimeout(resolve, 60));
+        }
+        goesOn.current = false;
+    };
     // The Life panel lets time pass, and calls it off, from where the plans are written.
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ days, cancel, choose }) => (cancel ? cancelJump() : choose ? setPanel("skip") : void runJump(days));
+    letTimePass.current = ({ days, cancel, choose, until }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (choose) setPanel("skip"); else if (until) void passUntil(); else void runJump(days); };
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);

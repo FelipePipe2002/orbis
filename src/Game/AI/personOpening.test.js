@@ -5,7 +5,7 @@ import { canStepIn, describePerson, hasLived, isFirstTurn, normalizePerson, with
 import { buildOpeningRequest, readOpening } from "./personOpening.js";
 
 const person = normalizePerson({ name: "Mara Reed", trueName: "Mara Vance", about: "Eleven.", opening: "I sit in the last compartment. {it rains}", ready: true, money: { unit: "$", usual: 800 }, people: [{ name: "Ina Vance", is: "her mother" }], diary: [{ id: "life-start", date: "2001-09-01", round: 0, kind: "start", title: "Pupil" }] });
-const answer = { where: "York, England", title: "The Last Compartment", opens: "Rain runs down the window of the last compartment, and the lamps have been lit although it is noon.", talk: [{ who: "Pim Jansen", says: "Is this seat free, Vance?" }, { who: "Mara Reed", says: "Yes." }], closes: "Pim puts one foot over the threshold and waits.", who: "Pim Jansen", ask: "Is this seat free?" };
+const answer = { where: "York, England", title: "The Last Compartment", opens: "Rain runs down the window of the last compartment, and the lamps have been lit although it is noon.", talk: [{ who: "Pim Jansen", says: "Is this seat free, Vance?" }, { who: "Mara Reed", says: "Yes." }], closes: "Pim puts one foot over the threshold and waits.", who: "Pim Jansen", could: ["I nod.", "I say that it is taken.", "I close the door."] };
 const named = [{ name: "Pim Jansen", is: "a pupil" }];
 
 test("the first page is asked for in the player's words, with what comes that day", () => {
@@ -17,8 +17,11 @@ test("the first page is asked for in the player's words, with what comes that da
 });
 
 test("nobody says a word for the player, nor a name they do not know", () => {
-  const { entry, where, ask } = readOpening(answer, person, { date: "2001-09-01", named });
-  assert.deepEqual([where, ask, entry.kind, entry.who], ["York, England", "Is this seat free?", "opening", "Pim Jansen"]);
+  const { entry, where } = readOpening(answer, person, { date: "2001-09-01", named });
+  assert.deepEqual([where, entry.kind, entry.who, entry.could[0]], ["York, England", "opening", "Pim Jansen", "I say that it is taken."]);
+  const asked = normalizePerson({ ...person, asks: [{ who: "Pim Jansen", text: "Is this seat free?", date: "2001-09-01" }, { who: "Ina Vance", text: "Did you arrive?", date: "2001-09-01" }], diary: [entry] });
+  assert.deepEqual(asked.asks.map((ask) => ask.who), ["Ina Vance"], "what is asked in the scene is answered there");
+  assert.match(buildOpeningRequest({ ...person, opening: undefined }).systemPrompt, /has left it to you where and how it begins/);
   assert.deepEqual(entry.lines.map((line) => line.who), ["", "Pim Jansen", ""]);
   assert.equal(entry.lines[1].says, "Is this seat free, Reed?");
   assert.equal(readOpening({}, person), null);

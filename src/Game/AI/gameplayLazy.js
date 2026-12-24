@@ -42,6 +42,7 @@ export const stepIn = async (...args) => (await gameplay()).stepIn(...args);
 export const reactToPost = async (...args) => (await gameplay()).reactToPost(...args);
 export const findGifts = async (...args) => (await gameplay()).findGifts(...args);
 export const addLore = async (...args) => (await gameplay()).addLore(...args);
+export const suggestDeeds = async (...args) => (await gameplay()).suggestDeeds(...args);
 export const changeLore = async (...args) => (await gameplay()).changeLore(...args);
 export const noteTalk = async (...args) => (await gameplay()).noteTalk(...args);
 export const addRules = async (...args) => (await gameplay()).addRules(...args);

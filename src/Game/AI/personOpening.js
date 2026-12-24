@@ -7,7 +7,8 @@
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
 import { splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
-import { dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
+import { couldField, readCould } from "./personDeeds.js";
+import { dayName, inLanguage, linesOf, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_OPENING_TASK = "personOpening";
 export const OPENING_ID = "life-opening";
@@ -27,10 +28,10 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       }) },
       closes: words(20, 260, `The last thing that happens before ${name} would have to say or do something, as it is seen.`),
       who: pick([NOBODY, ...known.map((one) => one.name)], "Whom it is mostly with."),
-      ask: words(0, 200, `If somebody there asks ${name} something: only the words they say. Else empty.`),
+      ...couldField(name, language),
     }) },
     systemPrompt: [
-      `You write the first page of a life-simulation game. A player is ${name}, and has written where and how it begins. What the player wrote is so.`, worldLine({ country, date, facts, rules }),
+      `You write the first page of a life-simulation game. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ country, date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 1200)}` : "", nameTold(person)].filter(Boolean).join(" "),
       describeSkills(person.skills, { least: 45 }).slice(0, 8).join("\n"),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
@@ -39,11 +40,12 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       ahead.length ? `[For you alone: what comes about by itself on this day or the next. It has not happened yet and nobody speaks of it; nothing you write goes against it, but for what the player wrote]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
       `Only those are there who belong there. People talk as people talk, each in their own way. Never what ${name} feels, thinks, answers or decides: that is the player's. Whoever has not met ${name} does not know the name.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `[Where and how it begins, on ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500)}`,
+    userMessage: `[Where and how it begins, on ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
   };
 };
 
-// { where, entry, ask }, or null. (Nothing the player's person is made to say.)
+// { where, entry }, or null. (Nothing the player's person is made to say; and what somebody asks there is answered there: put beside the
+// people to talk with, it was "a weird chat at the start, but we did not even start the year", a player, 2026-12-24.)
 export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
   const own = person.name.toLowerCase();
   const lines = linesOf({ ...answer, closes: text(answer?.closes, 300) }).filter((line) => line.who.toLowerCase() !== own)
@@ -53,7 +55,7 @@ export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
   // (What is seen first is longer than a line of a scene.)
   lines[0] = { who: "", says: text(answer.opens, 700) };
   return {
-    where: text(answer.where, 80), ask: who ? spoken(answer.ask) : "",
-    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines, ...(who ? { who } : {}) },
+    where: text(answer.where, 80),
+    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines, could: readCould(answer.could), ...(who ? { who } : {}) },
   };
 };

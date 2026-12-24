@@ -42,6 +42,9 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
     const life = useRuntimeState("world", selectLife);
     const talkedToday = one.talk.findLast((line) => line.me)?.date === today;
     const working = Boolean(said) || thinking;
+    // (Asked in a scene, it was in no line of the talk: "ASKS YOU", and nothing to be seen.)
+    const asking = person.asks.findLast((ask) => ask.who === one.name)?.text ?? "";
+    const waits = asking && !one.talk.slice(-6).some((line) => !line.me && line.text.includes(asking.slice(0, 40))) ? asking : "";
     const learnt = learntOn(person, one.name, today);
     useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [one.talk.length, said, lines.length]);
     useEffect(() => {
@@ -91,7 +94,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
             <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.42)", fontSize: ".66rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><span data-no-translate>{whatTheyAre(one)}</span>{" · "}<span>{feelingTold(one.feels)}</span>{byLetter && <>{" · "}<span data-no-translate>{byLetter}</span></>}</div>
         </ConversationBar>
         <div role="log" aria-live="polite" data-life-talk={one.name} style={threadStyle}>
-            {one.talk.length === 0 && !said && <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.55, margin: "2rem auto 0", maxWidth: "30rem", textAlign: "center" }}>You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>}
+            {one.talk.length === 0 && !said && !waits && <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.55, margin: "2rem auto 0", maxWidth: "30rem", textAlign: "center" }}>You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>}
             {one.talk.map((line, index) => {
                 const [before, after] = [one.talk[index - 1], one.talk[index + 1]];
                 const newDay = Boolean(line.date) && line.date !== before?.date;
@@ -103,6 +106,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
                 );
             })}
             {!said && learnt.length > 0 && <p role="status" data-life-learnt={learnt.length} style={{ color: "#fbbf24", fontSize: "0.72rem", lineHeight: 1.5, margin: "0.2rem auto", textAlign: "center" }}><span data-no-translate>{one.name}</span>{" "}<span>now knows your secret:</span>{" "}{learnt.map((title, index) => <React.Fragment key={title}>{index > 0 && ", "}{title ? <span data-no-translate>{title}</span> : <span>your real name</span>}</React.Fragment>)}</p>}
+            {waits && !said && <MessageBubble msg={{ role: "leader", speaker: one.name, text: plainWords(waits), time: "" }} face={face} accent={faceColor(one.name)}><Words text={waits} /></MessageBubble>}
             {said && <MessageBubble msg={{ role: "user", text: said }}><Words text={said} /></MessageBubble>}
             {said && <TypingBubble speaker={one.name} face={face} />}
             <div ref={end} />

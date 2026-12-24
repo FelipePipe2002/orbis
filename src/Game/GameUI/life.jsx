@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, chapterPages, hasLived, moneyText, normalizePerson, openPages, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, chapterPages, hasLived, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, locatePerson, stepIn } from "../AI/gameplayLazy.js";
@@ -142,6 +142,13 @@ const StepIn = ({ entry, disabled }) => {
     const [draft, setDraft] = useState("");
     const [said, setSaid] = useState("");
     const [error, setError] = useState("");
+    const box = useRef(null);
+    // (What could be done there, to be sent as it is or changed first: AI/personDeeds.js.)
+    const could = said ? null : entry.could?.length > 0 && (
+        <div className="oh-life-could">
+        {entry.could.map((deed) => <button key={deed} type="button" className="oh-tap-row oh-life-line" data-no-translate disabled={disabled} onClick={() => { setOpen(true); setDraft(deed); window.setTimeout(() => box.current?.focus(), 0); }}>{deed}</button>)}
+        </div>
+    );
     const send = async () => {
         const words = draft.trim();
         if (!words || said || disabled) return;
@@ -153,15 +160,27 @@ const StepIn = ({ entry, disabled }) => {
             setError(failure?.message || "Nothing came of it. Try again.");
         } finally { setSaid(""); }
     };
-    if (!open) return <button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => setOpen(true)}>Step in</button>;
+    // It ends when the player says so, and they go on to what they do next. (Offered in so many words once they are alone there.)
+    const end = async () => {
+        setError("");
+        try { await changePerson((now) => withSceneClosed(normalizePerson(now), entry.id)); openLife("actions"); } catch (failure) {
+            console.warn("[life] the scene could not be ended.", failure);
+            setError("That could not be saved. Try again.");
+        }
+    };
+    if (!open) return <>{could}<button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => setOpen(true)}>Step in</button></>;
     return (
         <div className="oh-life-step">
         {said && <><Scene lines={[{ who: "", says: "" }, { who: "…", says: said, me: true }].slice(1)} /><p role="status" className="oh-life-working">What happens now…</p></>}
+        {could}
         <div className="oh-life-write">
-        <textarea aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Wait. *I put my laptop on the desk and show it running*" onChange={(event) => setDraft(event.target.value)}
+        <textarea ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
         <button type="button" className="oh-life-button is-main" disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</button>
         </div>
+        {!said && (entry.alone
+            ? <div className="oh-life-end is-alone"><p>Nobody is with you any more. You can still do something here, or go on with your day.</p><button type="button" className="oh-life-button is-main" disabled={disabled} onClick={end}>End this scene and choose what to do next</button></div>
+            : <div className="oh-life-end"><button type="button" className="oh-life-button" disabled={disabled} onClick={end}>End this scene and choose what to do next</button></div>)}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </div>
     );

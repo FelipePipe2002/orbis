@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personDeeds.js, AI/personOpening.js, GameUI/lifeActions.jsx, lifeRewrite.jsx, runtime/lifeWorld.js todoAt.
+    id: "2026-12-what-could-i-do",
+    kind: "minor",
+    date: "2026-12-25",
+    banners: [{
+      title: "Always something to do",
+      items: [
+        "Every life begins with a scene, and every scene offers three things you could say or do there. Press one, change it if you like, and go on.",
+        "\"End this scene\" takes you from any scene to what you do next. Once the others have gone, you are told so.",
+        "Under Actions you find ideas for these very days, such as finding platform nine and three-quarters on 1 September, and can ask the AI for others.",
+        "Let only a few hours pass, and do several things in one day. Or let time pass until something needs you.",
+        "Write \"{stop when I arrive}\" behind a plan, and time stands still in that moment, so that you can act.",
+        "What you wrote about yourself is not asked again. Until your first day has passed you can still change it under \"Myself\".",
+      ],
+    }],
+  },
+  {
     // runtime/appRoute.js, GameUI/appRouteSync.js, runtime/lifeProgress.js.
     id: "2026-12-back-and-forward",
     kind: "minor",

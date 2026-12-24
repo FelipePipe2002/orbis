@@ -10,6 +10,7 @@
 import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, NEW_PAY, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
+import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 
@@ -19,6 +20,9 @@ export const SCENE_MOST = 7;
 const NOBODY = "nobody they know";
 const NEWCOMER = "somebody who comes in now";
 const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
+
+const STAYS = "yes, somebody is still there, or has just come";
+const ALONE = "no, the last one has gone, or they have gone away from them";
 
 export const buildSceneRequest = (person, entry, said, { luck = "even", behind = "", story = null, absent = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
@@ -45,8 +49,10 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       // (Asked what they would pay for such an evening, eight guests looked for the dishwasher.)
       answer: words(0, 200, `What those who are there answer to what ${name} has just said, asked or done, in one line: the plain answer, yes or no, how much. Empty only if it calls for none.`),
       scene: { type: "array", minItems: 1, maxItems: 5, description: `${story ? "It plays there, where they are now, with what is met there. " : ""}What the others say and do now, in the order it goes: that answer first, in their own words, then what follows from it. Nothing that was said before. Never a word or a deed of ${name}.`, items: record({
-        who: pick([...here, NEWCOMER, "-"], "Who speaks. \"-\" for a line of what happens. Whoever comes in is no one the player knows already."), does: words(0, 120, "What they do with it, as it is seen by others: \"looks at the screen\". Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
+        who: pick([...here, NEWCOMER, "-"], "Who speaks. \"-\" for a line of what happens. Whoever comes in is no one the player knows already."), does: words(0, 150, "What they do with it, as it is seen by others: \"looks at the screen\". In ten words at most. Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
       }) },
+      // (She had gone, and shut the door behind her, and the player was still asked what they say: "how do I stop it?", 2026-12-24.)
+      left: pick([STAYS, ALONE], `Whether anybody at all, with a name or without one, is still there with ${name} after the last of these lines.`),
       stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
       changed: words(0, 220, `What is different now from how the page was written, in one sentence. Empty while nothing is.`),
       ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
@@ -54,6 +60,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       ...(first ? {} : { new_work: words(0, 130, `Only if one of these very lines tells ${name} in so many words that the work is theirs: the work, in one line. An interest, a test or a promise is none. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country.") }),
       ...(sum ? { money: pick(["nothing changes hands", `${name} pays it`, `${name} is given it`], "The sum just named.") } : {}),
       wants: words(0, 160, `What that person wants of ${name} from now on, if it is something else. Else empty.`),
+      ...(last ? {} : couldField(name, language)),
       ask: words(0, 200, `The question that is left for ${name} to answer now, only the words they say. Else empty.`),
     }) },
     systemPrompt: [
@@ -102,8 +109,8 @@ export const readScene = (answer, person, said, entry = null) => {
   const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);
   return {
-    lines: fresh, ends: ends === "on" ? "" : ends, changed: text(answer.changed, 260), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(answer.changed, 260), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
-    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "",
+    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could) } : {}),
   };
 };

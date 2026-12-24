@@ -83,6 +83,19 @@
 .oh-life-entry .oh-life-scene .is-mine b { color: rgba(255, 255, 255, 0.75); }
 .oh-life-entry .oh-life-turned { border-left: 2px solid #60a5fa; padding-left: 0.75rem; }
 .oh-life-stepin { margin-top: 0.7rem; }
+.oh-life-lengths { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); }
+.oh-life-end { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; }
+.oh-life-end > p { color: rgba(255, 255, 255, 0.75); flex: 1 1 12rem; font-size: 0.78rem; line-height: 1.45; margin: 0; }
+.oh-life-end.is-alone { border-left: 2px solid #7dd3fc; padding-left: 0.7rem; }
+.oh-life-could { display: grid; gap: 0.35rem; margin-top: 0.7rem; }
+.oh-life-step .oh-life-could { margin-top: 0; }
+.oh-life-begin.is-big { gap: 0.7rem; padding: 1.1rem 1.15rem 1.2rem; }
+.oh-life-begin.is-big h3 { color: rgba(255, 255, 255, 0.6); font-size: 0.74rem; font-weight: 700; }
+.oh-life-begin.is-big h4 { color: #fff; font-size: 1.15rem; font-weight: 800; line-height: 1.25; margin: -0.3rem 0 0; }
+.oh-life-begin .oh-life-glimpse { -webkit-box-orient: vertical; -webkit-line-clamp: 4; display: -webkit-box; font-size: 0.82rem; font-style: italic; overflow: hidden; }
+.oh-life-begin summary { color: var(--life-accent, #7dd3fc); cursor: pointer; font-size: 0.76rem; font-weight: 650; min-height: 1.6rem; }
+.oh-life-rewrite { display: grid; gap: 0.6rem; justify-items: start; margin-top: 0.4rem; }
+.oh-life-rewrite textarea { background: rgba(9, 9, 12, 0.58); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; box-sizing: border-box; color: #fff; font: inherit; font-size: 0.8rem; line-height: 1.5; padding: 0.6rem 0.7rem; resize: vertical; width: 100%; }
 .oh-life-step { display: grid; gap: 0.5rem; margin-top: 0.7rem; }
 .oh-life-write { align-items: center; display: flex; gap: 0.5rem; }
 :is(.oh-life-days, .oh-life-tabs, .oh-life-begin, .oh-life-ballot) :focus-visible, .oh-life-launch:focus-visible, .oh-life-line:focus-visible, .oh-life-main:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }

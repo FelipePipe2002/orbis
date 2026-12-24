@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
 import { normalizePerson, worldWithPerson } from "./person.js";
 
 const life = {
@@ -226,4 +226,21 @@ test("whoever comes in a later year is settled as the first ones are, by who the
   assert.equal(nearness(choice, { name: "Pim", ...late }, life), "mine");
   assert.equal(nearness(choice, { name: "Pim", ...late, sheet: [{ key: "Hall", value: "Ash" }] }, life), "far");
   assert.deepEqual(settles(life, choice, { name: "Pim", ...late }), { key: "Hall", of: ["Oak", "Ash"], meant: "" });
+});
+
+test("what could be done, and where a life begins, is by the day and by who they are", () => {
+  const world = { stages: { day: "09-01", names: ["a first-year", "a second-year"], tags: ["student"] }, todo: [{ from: "09-01", to: "09-01", for: ["student"], text: "I board the boat." }, { from: "12-19", to: "01-05", text: "I stay in bed." }, { from: "09-01", to: "09-30", stages: [2], text: "I greet my friends." }], openings: [{ from: "08-01", to: "08-31", text: "At home." }] };
+  const someone = { tags: ["student"], entered: "2000-09-01" };
+  assert.deepEqual(todoAt(world, someone, "2001-09-01"), ["I board the boat.", "I greet my friends."]);
+  assert.deepEqual(todoAt(world, { tags: ["keeper"] }, "2002-01-02"), ["I stay in bed."]);
+  assert.deepEqual([todoAt(world, someone, undefined), todoAt(world, someone, ""), todoAt(world, null, "2002-01-02")], [[], [], []], "a page that is only being loaded has no day yet");
+  assert.deepEqual([openingAt(world, someone, "2001-08-15"), openingAt(world, someone, "2001-10-15"), openingAt(null, someone, "2001-08-15")], ["At home.", "", ""]);
+});
+
+test("whoever is settled in a later year is not told of as one of the first", () => {
+  const world = { roles: [{ id: "student", says: "a student", tags: ["student"], stage: true }], stages: { day: "09-01", names: ["first", "second"], tags: ["student"] }, sheet: [{ key: "House", of: ["Red", "Not yet"], unset: "Not yet" }], story: [{ id: "choosing", date: "2001-09-02", stages: [1], for: ["student"], own: true, sets: { key: "House" }, seen: "The new ones stand in a line.", late: "One more is called: {name}.", opens: "It is {name}'s turn." }] };
+  const due = (entered, value) => storyDue(world, null, { name: "Mara", tags: ["student"], entered, sheet: [{ key: "House", value }] }, { from: "2001-09-01", to: "2001-09-03" })[0];
+  assert.equal(due("2001-09-01", "Not yet").seen, "The new ones stand in a line.");
+  assert.equal(due("2000-09-01", "Not yet").seen, "One more is called: Mara.");
+  assert.equal(due("2000-09-01", "Red").near, "far");
 });
