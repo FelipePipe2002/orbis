@@ -108,7 +108,9 @@ export const leanOfGap = (gap) => (gap === null ? 0 : within(gap / 55, -0.42, 0.
 // [{ name, hours, talent, id }], what their plans had them practise. The most of a thing counts, not the
 // sum: who trains every day anyway has not trained twice by planning to. `keeps`: training they mean to go
 // on with, which is their practice from then on, until the player says otherwise.
-export const withPractice = (skills, { days = 0, learned = [] } = {}) => {
+// `taught(name)`: whether somebody shows them how.
+const TAUGHT = 1.4;
+export const withPractice = (skills, { days = 0, learned = [], taught = () => false } = {}) => {
   const all = [...list(skills)];
   for (const one of learned) {
     const name = clean(one.name, SKILL_NAME_MOST);
@@ -119,7 +121,7 @@ export const withPractice = (skills, { days = 0, learned = [] } = {}) => {
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
     const now = found ? { ...skill, talent: talentFor(skill.value, found.talent) } : skill;
-    const value = practised(now, Math.max(PRACTICE[skill.practice] * days, ...plans.map((one) => daysOfPractice(one.hours, days))));
+    const value = practised(now, Math.max(PRACTICE[skill.practice] * days, ...plans.map((one) => daysOfPractice(one.hours, days))) * (taught(skill.name) ? TAUGHT : 1));
     if (value > skill.value) {
       const [before, after] = [levelOf(skill.value, skill.general).word, levelOf(value, skill.general).word];
       grew.push({ name: skill.name, by: round2(value - skill.value), value, word: after, rose: before !== after, ...(plans[0]?.id ? { id: plans[0].id } : {}) });

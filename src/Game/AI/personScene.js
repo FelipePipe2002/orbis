@@ -47,7 +47,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", country 
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 400)}` : ""].filter(Boolean).join(" "),
       describeSkills(person.skills).join("\n"),
-      known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}. Wants: ${one.wants || "nothing in particular"}`).join("\n")}` : "",
+      known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}. Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. The page was how it would have gone without this: now it can go another way.`,
       note ? "What the player says is so, is so." : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),

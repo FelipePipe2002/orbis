@@ -54,6 +54,26 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // Talks that make sense (AI/personTalk.js) and skills for those they know (AI/personSkills.js buildOthersRequest).
+    id: "2026-12-people-who-know-their-own-business",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "People who know their own business",
+        items: [
+          "People you know answer what you ask. They remember what they offered you, know the details of it, and can tell you what things cost.",
+          "They tell today from last week, and no longer explain your rent by the headlines.",
+          "A talk went wrong? Start this talk over, and what was said today is forgotten.",
+          "Everybody you know has skills too. See them in the country panel under Myself.",
+          "Somebody who likes you and is better at a thing shows you how, and you learn faster. In a contest it counts how good the other one is.",
+          "Work you take on in the evenings now stands beside the job you have.",
+        ],
+      },
+    ],
+  },
+  {
     // Skills of the player's person: runtime/skills.js, AI/personSkills.js, GameUI/skills.jsx.
     id: "2026-12-what-you-are-good-at",
     kind: "minor",

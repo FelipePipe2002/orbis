@@ -522,7 +522,7 @@ import {
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
-import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, buildGiftsRequest, buildNeedsRequest, readGifts, readNeeds } from "./personSkills.js";
+import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
 import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
@@ -19711,16 +19711,37 @@ const withGifts = async (person, context, { signal } = {}) => {
     return person;
   }
 };
+// And those they know, each asked about once (personSkills.js): together, and whoever they meet later when next looked at.
+const withOthersGifts = async (person, context, { signal } = {}) => {
+  const others = lackingSkills(person);
+  if (!others.length) return person;
+  try {
+    const found = readOthers(await askLocalModel(PERSON_OTHERS_TASK, { ...buildOthersRequest(person, others, context), signal }), person, others);
+    return { ...person, people: person.people.map((one) => (found[one.name] && !one.skills?.length ? { ...one, skills: found[one.name] } : one)) };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "What the people they know are good at could not be asked.", error, { problem: true });
+    return person;
+  }
+};
 // For a life begun before there were skills, or whose question failed.
 export const findGifts = async ({ signal } = {}) => {
   if (isSimulationBusy()) return;
   const campaign = activeCampaignId();
   const bundle = await readGameStateBundle({ force: true });
   const person = normalizePerson(bundle.world?.person);
-  if (!person?.ready || hasSkills(person.skills)) return;
-  const { skills, skillsOpen } = await withGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
-  if (!hasSkills(skills) || activeCampaignId() !== campaign || isSimulationBusy()) return;
-  await mutateWorldState((latest) => (latest?.person && !hasSkills(latest.person.skills) ? { ...latest, person: { ...latest.person, skills, skillsOpen } } : null));
+  if (!person?.ready) return;
+  const context = { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) };
+  if (!hasSkills(person.skills)) {
+    const { skills, skillsOpen } = await withGifts(person, context, { signal });
+    if (!hasSkills(skills) || activeCampaignId() !== campaign || isSimulationBusy()) return;
+    await mutateWorldState((latest) => (latest?.person && !hasSkills(latest.person.skills) ? { ...latest, person: { ...latest.person, skills, skillsOpen } } : null));
+    person.skills = skills;
+  }
+  if (!lackingSkills(person).length) return;
+  const found = new Map((await withOthersGifts(person, context, { signal })).people.filter((one) => one.skills?.length).map((one) => [one.name, one.skills]));
+  if (activeCampaignId() !== campaign || isSimulationBusy()) return;
+  await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, people: normalizeArray(latest.person.people).map((one) => (found.has(one?.name) && !normalizeArray(one.skills).length ? { ...one, skills: found.get(one.name) } : one)) } } : null));
 };
 
 // Fills in who the player is from what they typed: at the start, and again as
@@ -19895,6 +19916,7 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   if (!person.ready) throw new Error("First let the AI fill in who you are.");
   person = await placedPerson(bundle, person);
   if (!hasSkills(person.skills)) person = await withGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
+  person = await withOthersGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
   const from = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   const context = { ...personContextOf(bundle), from, days };
@@ -19905,10 +19927,10 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   // the player let it drop, somebody waited for them.
   const due = agreedDue(person, targetDate);
   // How good they are at what it comes down to weighs on it, and too far below it there is no luck to be had.
-  const luck = ({ id, text: said, skill, needs, trains }) => {
+  const luck = ({ id, text: said, skill, needs, trains, rival }) => {
     // (To practise is anybody's: no bad luck keeps them from it.)
     if (trains) return "with";
-    const gap = gapOf(skill, needs);
+    const gap = rival ? skill.value - rival.value : gapOf(skill, needs);
     return gap !== null && gap <= FAR_BELOW ? "beyond" : luckOf(`${round}:${id}`, normalizeString(bundle.game?.difficulty), leanFor(person, said) + leanOfGap(gap));
   };
   // And what they began earlier and wait to hear of comes back.

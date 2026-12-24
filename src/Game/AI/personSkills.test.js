@@ -1,10 +1,10 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGiftsRequest, buildNeedsRequest, readGifts, readNeeds } from "./personSkills.js";
+import { buildGiftsRequest, buildNeedsRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
 import { buildPlansRequest } from "./personRequest.js";
 import { GENERAL, hasSkills, normalizeSkills } from "../../runtime/skills.js";
-import { describePerson, normalizePerson, planFor, withDaysLived, worldWithPerson } from "../../runtime/person.js";
+import { describePerson, normalizePerson, planFor, teacherOf, withDaysLived, worldWithPerson } from "../../runtime/person.js";
 
 const general = Object.keys(GENERAL).map((name) => ({ name, value: 50 }));
 const leo = (more = {}) => normalizePerson({ name: "Leo Paz", ready: true, work: "Warehouse worker", money: { unit: "$", inHand: 100, usual: 800 }, skills: [...general, { name: "Boxing", value: 12 }], ...more });
@@ -27,7 +27,8 @@ test("training tries nothing out, a contest does, and what is new is learned fro
   const plans = [{ id: "a", text: "Train all day" }, { id: "b", text: "Fight the champion" }, { id: "c", text: "Learn German" }, { id: "d", text: "Visit Eva" }];
   const request = buildNeedsRequest(person, plans, { days: 7 }).tool.schema.properties.plan1.properties;
   assert.equal(request.practises.enum.includes("Intelligence"), false);
-  const [kinds, fresh] = [request.kind.enum, request.practises.enum.at(-1)];
+  const [contest, ...kinds] = request.kind.enum;
+  const fresh = request.practises.enum.at(-1);
   const hard = "one of the best of the country";
   for (const index of [0, 1]) {
   const read = readNeeds({
@@ -37,6 +38,27 @@ test("training tries nothing out, a contest does, and what is new is learned fro
   assert.deepEqual([read[0].needs, read[0].learned.hours, read[1].needs, read[1].learned.hours, read[2].learned.name], [undefined, "every day", hard, "once", "German"]);
   assert.deepEqual(read[3], {});
   }
+});
+
+test("against somebody they know it goes by how good that one is, and only in a contest", () => {
+  const person = leo({ people: [{ name: "Sofia Paz", is: "his sister", feels: 70, skills: [...general, { name: "Boxing", value: 40 }] }] });
+  const plans = [{ id: "a", text: "Beat my sister in the ring" }, { id: "b", text: "Ask Sofia for money" }];
+  const [contest, , tries] = buildNeedsRequest(person, plans).tool.schema.properties.plan1.properties.kind.enum;
+  const read = readNeeds({ plan1: { kind: contest, uses: "Boxing", needs: "a professional", practises: "nothing", hours: "once" }, plan2: { kind: tries, uses: "Charisma", needs: "somebody who is good at it", practises: "nothing", hours: "once" } }, person, plans);
+  assert.deepEqual([read[0].rival, read[0].needs, read[1].rival, read[1].needs], [{ name: "Sofia Paz", value: 40 }, undefined, undefined, "somebody who is good at it"]);
+  assert.match(planFor({ ...plans[0], ...read[0] }, person.money), /against Sofia Paz, who is skilled at it; they are beginner/);
+});
+
+test("those they know are asked about once, share the names of skills, and can teach", () => {
+  const person = leo({ people: [{ name: "Raul Sosa", is: "his uncle", feels: 80 }, { name: "Eva Paz", is: "his mother", feels: 90, skills: general }] });
+  const others = lackingSkills(person);
+  assert.deepEqual(others.map((one) => one.name), ["Raul Sosa"]);
+  const found = readOthers({ person1: { skill: "boxing", level: "professional", strong: "Strength", weak: "nothing stands out" } }, person, others);
+  assert.equal(found["Raul Sosa"].at(-1).name, "Boxing");
+  const taught = normalizePerson({ ...person, people: person.people.map((one) => ({ ...one, skills: found[one.name] ?? one.skills })) });
+  assert.equal(teacherOf(taught, "Boxing").name, "Raul Sosa");
+  const week = (who) => withDaysLived(normalizePerson({ ...who, skills: who.skills.map((one) => (one.name === "Boxing" ? { ...one, practice: "daily" } : one)) }), { plans: [], after: {} }, { from: "2026-07-18", to: "2026-07-25", round: 4 }).skills.at(-1).value;
+  assert.ok(week(taught) > week(person), "who is shown how learns faster");
 });
 
 test("what is far beyond them cannot be done, and the referee is told why", () => {

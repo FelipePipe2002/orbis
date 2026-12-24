@@ -13,7 +13,7 @@ import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { governs } from "../../runtime/leaders.js";
-import { CALLED_UP, PLANS_MOST, ballotOf, canStepIn, healthWord, moneyText, moodWord, normalizePerson, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, PLANS_MOST, ballotOf, canStepIn, healthWord, moneyText, moodWord, normalizePerson, splitWords, teacherOf, withTalkBegunAnew } from "../../runtime/person.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { bringPersonToLife, findGifts, locatePerson, stepIn, suggestLines, talkWith } from "../AI/gameplayLazy.js";
@@ -23,7 +23,7 @@ import { fameOf } from "../../runtime/fame.js";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
-import { LEVEL_TOLD, SkillEditor, SkillList, editedSkills } from "./skills.jsx";
+import { LEVEL_TOLD, SkillEditor, SkillList, SkillsOf, editedSkills } from "./skills.jsx";
 import "./life.css";
 
 const selectPerson = (world) => world?.person ?? null;
@@ -69,6 +69,7 @@ const Known = ({ one, waiting, onTalk, onPlan }) => (
     <div data-no-translate className="oh-life-faint">{one.is}</div>
     <Meter value={one.feels} label={feelingTold(one.feels)} />
     {one.wants && <p data-no-translate>{one.wants}</p>}
+    <SkillsOf skills={one.skills} />
     <div className="oh-life-links">
     <button type="button" className="oh-life-link is-strong" onClick={() => onTalk(one.name)}>{waiting ? "Answer them" : "Talk"}</button>
     <button type="button" className="oh-life-link" onClick={() => onPlan(one.name)}>Do something with them</button>
@@ -117,7 +118,7 @@ const useLife = (active) => {
 // A life begun before there were skills is asked about once, wherever it is first looked at.
 let asking = null;
 const useGifts = (person, turnRunning) => {
-    const lacking = Boolean(person?.ready && !turnRunning && !hasSkills(person.skills));
+    const lacking = Boolean(person?.ready && !turnRunning && (!hasSkills(person.skills) || person.people.some((one) => !one.skills?.length)));
     useEffect(() => {
         if (!lacking || asking) return;
         asking = findGifts().catch((failure) => console.warn("[life] what they are good at could not be asked.", failure)).finally(() => { asking = null; });
@@ -164,6 +165,10 @@ const Talk = ({ person, one, disabled, onBack, onBusy }) => {
     const [said, setSaid] = useState("");
     const [lines, setLines] = useState([]);
     const [thinking, setThinking] = useState(false);
+    // Pressed once, it asks; pressed again, the talk is begun anew.
+    const [sure, setSure] = useState(false);
+    const today = useRuntimeState("game", selectDate);
+    const talkedToday = one.talk.findLast((line) => line.me)?.date === today;
     const [error, setError] = useState("");
     const box = useRef(null);
     const end = useRef(null);
@@ -187,6 +192,15 @@ const Talk = ({ person, one, disabled, onBack, onBusy }) => {
             box.current?.focus();
         }
     };
+    const beginAnew = async () => {
+        if (!sure) { setSure(true); return; }
+        setSure(false);
+        setError("");
+        try { await changePerson((now) => withTalkBegunAnew(normalizePerson(now), one.name)); } catch (failure) {
+            console.warn("[life] the talk could not be begun anew.", failure);
+            setError("That could not be saved. Try again.");
+        }
+    };
     const suggest = async () => {
         setThinking(true);
         setError("");
@@ -197,6 +211,7 @@ const Talk = ({ person, one, disabled, onBack, onBusy }) => {
         <div className="oh-life-talk-head">
         {onBack && <button type="button" className="oh-life-button" onClick={onBack}>Back</button>}
         <div><h3 data-no-translate>{one.name}</h3><p className="oh-life-faint"><span data-no-translate>{one.is}</span>{" · "}<span>{feelingTold(one.feels)}</span></p></div>
+        {talkedToday && <button type="button" className="oh-life-link oh-life-anew" disabled={working || disabled} title="What was said and agreed today is forgotten" onBlur={() => setSure(false)} onClick={beginAnew}>{sure ? "Forget what was said today?" : "Start this talk over"}</button>}
         </div>
         <div className="oh-life-lines" role="log" aria-live="polite">
         {one.talk.length === 0 && !said && <p className="oh-life-faint">You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>}
@@ -545,7 +560,7 @@ const Skills = ({ person, disabled }) => {
             </>
         ) : (
             <>
-            <SkillList skills={person.skills} disabled={disabled} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
+            <SkillList skills={person.skills} disabled={disabled} teacher={(name) => teacherOf(person, name)?.name ?? ""} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
             {person.skillsOpen && <p className="oh-life-faint">Not who you had in mind? Until days have passed you can still change it.{" "}<button type="button" className="oh-life-link" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Change it</button></p>}
             </>
         )}

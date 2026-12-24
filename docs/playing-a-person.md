@@ -114,3 +114,18 @@ Asked for by the same player: general abilities everybody has, custom skills fro
 - **What a plan comes down to is asked before it is judged** (`buildNeedsRequest`, some 5 s for four plans): training, a trial, or neither; by which skill; how good one has to be. The gap moves the dice, and too far below (`FAR_BELOW`) only a refusal or a failure can be answered. Left in the judge's own question it was ignored.
 - Told in words what is learning, the 9B still put German under Intelligence: of the general abilities a plan can train only Strength and Agility are offered, and the rest is a new skill.
 - The player's figures (`set`) are never overwritten. They can be changed until the first days have passed with them.
+
+## A talk that went in circles
+
+A landlord had come to offer a neighbourhood delivery job. Asked about it, he spoke of "the very delivery route you need to take to pay your rent" and a Chinese blockade, five times over (2026-12-24). Every cause was ours:
+
+- **He had forgotten it.** Since pages of the diary are scenes, a visit has `lines` and no `text`, and the talk read only `text`. `pageTold` gives both.
+- **He was forbidden to answer**: no sums, and nothing that is not written. Now everybody knows everything of their own business and may settle an ordinary detail, with `pricesTold` for what things cost.
+- **He could put it off.** Told to explain, he would once his offer was accepted. So the schema asks first for the plain answer (`fact`), then for the words.
+- **The headlines were in his hand.** They are given only where the player's words share one of theirs.
+- **What he wants was written anew after every line**, and became that the player stop asking. It changes only where it is said to be something else (`still`).
+- **The talk had no dates**: a mother asked how she was went on with last week's "let us go right now". Earlier days are set apart as over.
+
+`withTalkBegunAnew` takes back a day's talk.
+
+**Everybody has skills.** Each person they know is asked about once, all together (some 4 s for five): one skill, its level, what stands out. The rest is worked out. After that a talk or a plan carries a line about whoever it is with. `teacherOf`: who likes them and is clearly better makes them learn 1.4 times as fast. In a contest (`rival`) the other's value takes the place of what the plan asks for.

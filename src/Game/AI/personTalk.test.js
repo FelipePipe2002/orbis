@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
-import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 
 const date = "2026-07-19";
 const carlos = (more = {}) => normalizePerson({
@@ -67,4 +67,33 @@ test("who was shown what they asked for wants something else", () => {
   const reply = readTalk(answer({ wants: "Him to start on Monday" }), carlos(), "Lucho Benitez", "*shows him the plans*", { date });
   assert.equal(withTalk(carlos(), { who: "Lucho Benitez", said: "x", reply }, { date }).people[1].wants, "Him to start on Monday");
   assert.match(buildTalkRequest(carlos(), "Lucho Benitez", "*shows him the plans*", { date }).userMessage, /has really happened before their eyes: shows him the plans/);
+});
+
+test("a talk remembers the whole scene, keeps the papers out of it, and tells one day from another", () => {
+  const person = normalizePerson({ name: "Carlos Rivera", ready: true, money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Mr. Gutierrez", is: "the landlord", wants: "The rent", feels: 54, talk: [{ me: true, text: "Yes.", date: "2026-07-25" }, { me: false, text: "Let us go right now.", date: "2026-07-25" }] }],
+    diary: [{ id: "a", date: "2026-08-01", kind: "people", who: "Mr. Gutierrez", title: "The Visit", lines: [{ who: "Mr. Gutierrez", says: "I have a delivery route in the neighbourhood for you." }] }] });
+  const ask = (said) => buildTalkRequest(person, "Mr. Gutierrez", said, { date: "2026-08-01", papers: ["China Blocks Trade Routes"] });
+  assert.match(ask("What do you mean?").systemPrompt, /delivery route in the neighbourhood/);
+  assert.match(ask("How much is it?").systemPrompt, /a small flat costs about \$260 a month/);
+  assert.doesNotMatch(ask("How much is it?").systemPrompt, /China/);
+  assert.match(ask("What does China want?").systemPrompt, /China Blocks/);
+  assert.match(ask("Hello").userMessage, /They talked on Saturday 25 July\. That is over[\s\S]*right now\.\n\n\[Now, Saturday 1 August/);
+});
+
+test("work is theirs once they have said yes to it, and may stand beside what they do", () => {
+  const person = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Clerk", money: { unit: "$", inHand: 100, usual: 800, pay: 580 }, people: [{ name: "Mr. Gutierrez", is: "the landlord", feels: 54 }] });
+  const { work } = buildTalkRequest(person, "Mr. Gutierrez", "Hello", { date: "2026-08-01" }).tool.schema.properties;
+  const read = (said) => readTalk({ says: "The route is yours.", answer: "says yes", settled: "nothing is settled yet", work: said, new_work: "Delivery route in the evenings", pay: "the same", feels: "closer" }, person, "Mr. Gutierrez", "x", { date: "2026-08-01" });
+  assert.equal(read(work.enum[1]).work, undefined);
+  const next = withTalk(person, { who: "Mr. Gutierrez", said: "Deal.", reply: read(work.enum[3]), sum: 0 }, { date: "2026-08-01" });
+  assert.equal(next.work, "Clerk; and Delivery route in the evenings");
+  assert.ok(next.money.pay > 800 && next.money.pay < 1000);
+});
+
+test("a talk that went astray is begun anew", () => {
+  const person = normalizePerson({ name: "Carlos Rivera", ready: true, people: [{ name: "Mr. Gutierrez", is: "the landlord", wants: "The rent", feels: 54, talk: [{ me: false, text: "Shall we?", date: "2026-08-01" }] }] });
+  const said = (who, words) => withTalk(who, { who: "Mr. Gutierrez", said: words, reply: { says: "Sign first.", feels: "colder", wants: "That he stop asking", remembers: "He asks too much.", agreed: { text: "They sign.", day: "" } }, sum: 0 }, { date: "2026-08-01" });
+  const anew = withTalkBegunAnew(said(said(person, "What?"), "Why?"), "Mr. Gutierrez");
+  const [one] = anew.people;
+  assert.deepEqual([one.wants, one.feels, one.talk.map((line) => line.text), one.memory.length, anew.agreed.length], ["The rent", 54, ["Shall we?"], 0, 0]);
 });

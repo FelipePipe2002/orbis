@@ -6,12 +6,13 @@
 // teaches, so that a beginner who challenges a champion meets one. The AI picks
 // words; runtime/skills.js knows what they are worth.
 
-import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, describeSkills, valueOf } from "../../runtime/skills.js";
-import { hash, splitWords } from "../../runtime/person.js";
+import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
+import { hash, personNamed, splitWords } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_GIFTS_TASK = "personGifts";
 export const PERSON_NEEDS_TASK = "personNeeds";
+export const PERSON_OTHERS_TASK = "personOthers";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 80).toLowerCase();
@@ -50,28 +51,54 @@ export const readGifts = (answer, person) => {
   return [...general, ...list(answer?.skills).filter((one) => text(one?.name) && !known.has(fold(one.name)) && !Object.hasOwn(GENERAL, text(one.name))).map((one) => ({ name: text(one.name, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()), value: valueOf(one.level, false, roll(one.name)), talent: one.talent }))];
 };
 
+// ---- What the people they know are good at -----------------------------------------------------------
+//
+// Once for each, a few words: what they are best at, and what stands out. The rest of what everybody has is
+// an ordinary share, worked out here.
+
+const NONE_STANDS_OUT = "nothing stands out";
+export const lackingSkills = (person) => person.people.filter((one) => !one.skills?.length);
+export const buildOthersRequest = (person, others, { country = "", date = "", language = "", rules = "" } = {}) => ({
+  tool: { name: "submit_people", description: "What each of them is good at.", schema: record(Object.fromEntries(others.map((one, index) => [`person${index + 1}`, record({
+    skill: words(3, SKILL_NAME_MOST, `What ${one.name} is best at, in one or two words: a trade, a craft, a sport, an art, a science. No trait of character.`),
+    level: pick(LEVEL_WORDS.slice(1, -1), SCALE), strong: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have more of than most."), weak: pick([...Object.keys(GENERAL), NONE_STANDS_OUT], "What they have less of than most."),
+  }, `${one.name}, ${one.is}`)]))) },
+  systemPrompt: ["You set up the people around somebody in a life-simulation game: what each is good at.", worldLine({ country, date, rules }), "Fit to who they are. Whoever has worked in a trade for years is a professional; a child or a pupil is a beginner or trained.", inLanguage(language)].filter(Boolean).join("\n\n"),
+  userMessage: `[${person.name}] ${person.work}. ${person.skills.some((skill) => !skill.general) ? `Skills of their own, to be named the same if somebody shares them: ${person.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}.` : ""}\n\n${others.map((one, index) => `person${index + 1}. ${one.name}, ${one.is}. Wants: ${text(one.wants, 120) || "nothing in particular"}`).join("\n")}`,
+});
+// { [name]: skills }.
+export const readOthers = (answer, person, others) => Object.fromEntries(others.flatMap((one, index) => {
+  const said = answer?.[`person${index + 1}`];
+  if (!text(said?.skill)) return [];
+  const roll = (what) => hash(`${person.name}:${one.name}:${what}`);
+  const general = Object.keys(GENERAL).map((name) => ({ name, talent: "ordinary", value: name === said.strong ? 66 + Math.round(20 * roll(name)) : name === said.weak ? 18 + Math.round(18 * roll(name)) : 40 + Math.round(20 * roll(name)) }));
+  const own = person.skills.find((skill) => fold(skill.name) === fold(said.skill))?.name;
+  return [[one.name, normalizeSkills([...general, { name: own ?? text(said.skill, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()), value: valueOf(said.level, false, roll("skill")), talent: "ordinary" }])]];
+}));
+
 // ---- What a plan asks for, and what it teaches ----------------------------------------------------------
 
 const NOTHING = "nothing";
 const HEAD = ["Intelligence", "Charisma", "Willpower", "Creativity"];
 const NEW = "something new, which is not named here";
 // (Told apart first: to train all day long was a trial of a professional's strength, and was refused.)
-const KINDS = ["it is learning, training or practice", "it tries out what they can do: a contest, a performance, a job, winning somebody over", "neither: anybody can simply do it"];
+const KIND = Object.freeze({ contest: "it is a match, a race, a fight or a bet, which either they or somebody else wins", trains: "it is learning, training or practice", tries: "it tries out what they can do: an interview, a performance, a piece of work, winning somebody over", neither: "neither: anybody can simply do it" });
 export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
   const names = person.skills.map((skill) => skill.name);
+  const named = [...new Set(plans.map((plan) => personNamed(person, plan.text)).filter((one) => one?.skills?.length))];
   return {
     tool: { name: "submit_needs", description: "What each plan asks for, and what it teaches.", schema: record(Object.fromEntries(plans.map((plan, index) => [`plan${index + 1}`, record({
-      kind: pick(KINDS),
+      kind: pick(Object.values(KIND)),
       uses: pick([NOTHING, ...names, NEW], "What it comes off or fails by. Nothing, for what anybody can simply do: a visit, a purchase, a journey."),
       // (Named before it is looked for in the list; and of what everybody has, only what the body can be trained
       // in is offered below: a night school in German was "Intelligence".)
-      subject: words(0, SKILL_NAME_MOST, "What is practised or tried out, as a school would name the subject, in one or two words. Empty where it is neither."),
+      subject: words(0, SKILL_NAME_MOST, "What is practised or tried out, as a school would name the whole subject and not a part of it, in one or two words. Empty where it is neither."),
       needs: pick(Object.keys(NEEDS), "How good one has to be for it to come off, against those one meets there."),
       practises: pick([NOTHING, ...names.filter((name) => !HEAD.includes(name)), NEW], "What they practise by doing it. A language, an instrument, a sport or a craft that is not named here is something new. Nothing, for a visit, a purchase, an application or a talk."),
       hours: pick(Object.keys(HOURS), `How much of these ${Math.max(1, Math.round(days))} days they really practise it.`),
       talent: pick(Object.keys(TALENTS), "How gifted they are at that. Ordinary, unless it is written that they are not."),
     }, text(splitWords(plan.text).map((part) => part.text).join(" "), 200))]))) },
-    systemPrompt: `You are the referee of a life-simulation game. ${person.name} sets out to do something; you say which ability each thing comes down to, and which it trains. You do not say how it ends.\n\n[What ${person.name} is good at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}`,
+    systemPrompt: `You are the referee of a life-simulation game. ${person.name} sets out to do something; you say which ability each thing comes down to, and which it trains. You do not say how it ends.\n\n[What ${person.name} is good at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}${named.length ? `\n\n[Those it is about]\n${named.map((one) => `- ${one.name}, ${one.is}: ${one.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}`).join("\n")}` : ""}`,
     userMessage: plans.map((plan, index) => `${index + 1}. ${text(splitWords(plan.text).map((part) => part.text).join(" "), 400)}`).join("\n"),
   };
 };
@@ -82,14 +109,23 @@ export const readNeeds = (answer, person, plans) => plans.map((plan, index) => {
   const one = answer?.[`plan${index + 1}`];
   const fresh = text(one?.subject, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
   const named = (value) => person.skills.find((skill) => skill.name === value) ?? (value === NEW && fresh ? person.skills.find((skill) => fold(skill.name) === fold(fresh)) ?? { name: fresh, value: 0, talent: "ordinary" } : null);
-  const [trains, tried] = [one?.kind === KINDS[0], one?.kind === KINDS[1]];
-  const skill = named(one?.uses);
-  const learns = named(one?.practises) ?? (trains ? named(NEW) : tried ? skill : null);
   // (The subject is named rightly where the list is misread: "German", and that nothing is practised.)
+  const alike = (value) => (value ? person.skills.find((skill) => !skill.general && (fold(skill.name).includes(fold(value)) || fold(value).includes(fold(skill.name)))) ?? null : null);
+  const bodily = (value) => person.skills.find((skill) => skill.general && skill.name === value) ?? null;
+  // (Whoever they go to teaches what is theirs: one's father's trade was boxing, by the list.)
+  const teaches = personNamed(person, plan.text)?.skills?.find((skill) => !skill.general && fresh && (fold(skill.name).includes(fold(fresh)) || fold(fresh).includes(fold(skill.name))));
+  const shown = teaches ? person.skills.find((skill) => fold(skill.name) === fold(teaches.name)) ?? { name: teaches.name, value: 0, talent: "ordinary" } : null;
+  const [trains, tried] = [one?.kind === KIND.trains, [KIND.tries, KIND.contest].includes(one?.kind)];
+  const skill = named(one?.uses);
+  // Against somebody they know, it goes by how good that one is at it.
+  const rival = tried && skill ? [personNamed(person, plan.text)].find((other) => one.kind === KIND.contest && other?.skills?.length) : null;
+  const theirs = rival ? rival.skills.find((other) => fold(other.name) === fold(skill.name))?.value ?? (skill.general ? 50 : 8) : null;
+  const learns = tried && skill ? skill : trains ? bodily(one.practises) ?? alike(fresh) ?? shown ?? named(one.practises) ?? named(NEW) : named(one?.practises);
   return {
     ...(trains ? { trains } : {}),
-    ...(skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),
+    ...(rival ? { skill, rival: { name: rival.name, value: theirs } } : skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),
+    // (What is tried out for the first time is not learned by it.)
     // (How gifted they are at what they know is known; only the player's word shows more.)
-    ...(learns && (trains || tried) && HOURS[one.hours] !== 0 && one.hours in HOURS ? { learned: { name: learns.name, hours: trains ? one.hours : "once", talent: one.talent, ...(trains ? { keeps: true } : {}), shown: splitWords(plan.text).some(({ kind }) => kind === "note") } } : {}),
+    ...(learns && (trains || (tried && person.skills.includes(learns))) && HOURS[one.hours] !== 0 && one.hours in HOURS ? { learned: { name: learns.name, hours: trains ? one.hours : "once", talent: one.talent, ...(trains ? { keeps: true } : {}), shown: splitWords(plan.text).some(({ kind }) => kind === "note") } } : {}),
   };
 });

@@ -72,7 +72,29 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
 // What the editor leaves behind: skills without a name are none.
 export const editedSkills = (skills) => skills.filter((one) => one.name.trim()).map(({ custom, ...one }) => ({ ...one, name: one.name.trim() }));
 
-export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => {
+// Somebody else's: what stands out, or all of it.
+export const SkillsOf = ({ skills = [] }) => {
+  const [all, setAll] = useState(false);
+  const own = skills.filter((skill) => !skill.general);
+  const telling = skills.filter((skill) => skill.general && levelOf(skill.value, true).word !== "average");
+  if (!skills.length) return null;
+  return (
+    <div className="oh-skills is-others">
+      {[...own, ...(all ? skills.filter((skill) => skill.general) : telling)].map((skill) => (
+        <div key={skill.name} className={`oh-skill${skill.general ? " is-general" : ""}`}>
+          <SkillName skill={skill} />
+          <span className="oh-skill-bar" aria-hidden="true"><i style={{ width: `${Math.max(1, skill.value)}%` }} /></span>
+          <output data-no-translate>{Math.floor(skill.value)}</output>
+          <small>{LEVEL_TOLD[levelOf(skill.value, skill.general).word]}</small>
+        </div>
+      ))}
+      {!all && telling.length < Object.keys(GENERAL).length && <button type="button" className="oh-skills-all" onClick={() => setAll(true)}>Show everything</button>}
+    </div>
+  );
+};
+
+// `teacher(name)`: who of those they know shows them how.
+export const SkillList = ({ skills, disabled = false, teacher = () => "", onPractice, onLearn }) => {
   const [open, setOpen] = useState("");
   const [fresh, setFresh] = useState("");
   const row = (skill) => {
@@ -96,6 +118,7 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
               {Object.entries(PRACTICE_TOLD).map(([key, label]) => <button key={key} type="button" aria-pressed={skill.practice === key} disabled={disabled} onClick={() => onPractice(skill.name, key)}>{label}</button>)}
             </div>
             <p>{skill.practice === "all" ? "Nothing else exists: you learn fastest, and your health and mood pay for it." : "You practise it by yourself while time passes. What you set out to do teaches you too."}</p>
+            {teacher(skill.name) && <p><span data-no-translate>{teacher(skill.name)}</span>{" "}<span>shows you how: you learn faster.</span></p>}
           </div>
         )}
       </div>

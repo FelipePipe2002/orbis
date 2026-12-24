@@ -59,6 +59,10 @@ const normalizeKnown = (raw) => {
     name, is: clean(raw.is, 80), wants: clean(raw.wants, 200), feels: mark(raw.feels, 50), since: clean(raw.since, 20), met: clean(raw.met, 20),
     memory: list(raw.memory).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 200) })).filter((entry) => entry.text).slice(-MEMORY_MOST),
     talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
+    // What they are good at (AI/personSkills.js buildOthersRequest); none until it has been asked.
+    ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
+    // What they felt and wanted before the last talk, to begin it anew.
+    ...(clean(raw.before?.date, 20) ? { before: { date: clean(raw.before.date, 20), wants: clean(raw.before.wants, 200), feels: mark(raw.before.feels, 50) } } : {}),
     // How far today's words have moved them already: talk alone wins nobody over in an afternoon.
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
   };
@@ -122,6 +126,14 @@ export const normalizePerson = (raw) => {
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20),
   };
 };
+
+// A page of the diary in one piece, for whoever was there: since pages are scenes, their lines are
+// what is known of them. (Read for its text alone, a landlord knew that he had offered something and
+// no longer what: "the very delivery route you need to take to pay your rent", 2026-12-24.)
+export const pageTold = (entry, most = 600) => clean(entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
+
+// What things cost there, for whoever is asked for a price: about, by what people earn.
+export const pricesTold = (money) => { const about = (share) => moneyText(round2(money.usual * share), money.unit); return `An ordinary month's pay is ${about(1)}; a small flat costs about ${about(0.33)} a month, a room ${about(0.16)}, a week's food ${about(0.09)}, an evening out ${about(0.03)}, a day's casual work brings ${about(0.045)}.`; };
 
 // Whether the game is one person's life. (Read before a world is normalised, too.)
 export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
@@ -227,6 +239,9 @@ export const moneyWord = (money) => {
   return months < 0 ? "in debt" : months < 0.3 ? "next to nothing put by" : months < 1.5 ? "some weeks of pay put by" : months < 12 ? "some months of pay put by" : "years of pay put by";
 };
 
+// The one thing somebody they know is best at, in a word.
+const bestOf = (one) => { const [best] = (one.skills ?? []).filter((skill) => !skill.general && skill.value >= 20).sort((a, b) => b.value - a.value); return best ? ` ${best.name}: ${levelOf(best.value).word}.` : ""; };
+
 // No sums: a small model copies them wrong.
 // `only`: those of their people to speak of (all of them where it is not given).
 export const describePerson = (person, { diary = 5, asks = true, only = null } = {}) => [
@@ -236,7 +251,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null } =
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
   FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
-  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}. Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
+  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
   diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry) => `- ${entry.date} ${entry.title}`).join("\n")}` : "",
@@ -277,14 +292,17 @@ const hardnessOf = (difficulty) => (/easy|sandbox|peace|gentle/i.test(difficulty
 export const luckOf = (seed, difficulty = "", lean = 0) => { const [well, open] = hardnessOf(difficulty).map((edge) => Math.min(0.97, edge + lean)); const roll = hash(`${seed}:luck`); return roll < well ? "with" : roll < open ? "even" : "against"; };
 // To have spoken with somebody before asking them for something pays: a player had
 // shown a recruiter all she wanted to see, and she sent him away (2026-12-23).
-export const leanFor = (person, said) => {
+export const personNamed = (person, said) => {
   const heardOf = ` ${fold(said)} `;
-  const one = person.people.find(({ name }) => heardOf.includes(fold(name))) ?? person.people.find(({ name }) => { const first = fold(name).split(" ")[0]; return first.length > 2 && heardOf.split(/[^\p{L}\p{N}]+/u).includes(first); });
+  return person.people.find(({ name }) => heardOf.includes(fold(name))) ?? person.people.find(({ name }) => { const first = fold(name).split(" ")[0]; return first.length > 2 && heardOf.split(/[^\p{L}\p{N}]+/u).includes(first); }) ?? person.people.find(({ is }) => { const kin = /^(?:his|her|their)\s+([\p{L}-]+)$/iu.exec(clean(is))?.[1]; return kin && heardOf.includes(` my ${fold(kin)} `); }) ?? null;
+};
+export const leanFor = (person, said) => {
+  const one = personNamed(person, said);
   return one ? Math.max(-0.2, Math.min(0.2, (one.feels - 50) / 200)) + (one.memory.length ? 0.1 : 0) : 0;
 };
 const LUCK_TOLD = Object.freeze({ with: "luck is with them: if it can come off at all, it does, or a real door opens", even: "luck stays out of it: they get a part of it, or get it on a condition they can really meet", against: "luck is against them: something goes wrong that nobody could foresee", beyond: "it is far beyond them: they fail at it before everybody's eyes, or nobody lets them try" });
 // How good they are at what a plan comes down to, beside what it asks for (AI/personSkills.js readNeeds).
-const skillTold = ({ skill, needs }) => (skill && needs ? `(It comes down to ${skill.name}. It asks for ${needs}; they are ${levelOf(skill.value, skill.general).word} at it, and it goes by that.)` : "");
+const skillTold = ({ skill, needs, rival }) => (skill && rival ? `(It comes down to ${skill.name}, against ${rival.name}, who is ${levelOf(rival.value, skill.general).word} at it; they are ${levelOf(skill.value, skill.general).word}${levelOf(rival.value, skill.general).word === levelOf(skill.value, skill.general).word ? `, a little ${skill.value >= rival.value ? "better" : "worse"}` : ""}. It goes by that.)` : skill && needs ? `(It comes down to ${skill.name}. It asks for ${needs}; they are ${levelOf(skill.value, skill.general).word} at it, and it goes by that.)` : "");
 
 // ---- What is under way ----------------------------------------------------------------------------
 
@@ -426,7 +444,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   // What they practised: by themselves, day by day, and by what they set out to do and were let do.
   const passed = Math.max(0, diffGameDays(from, to) ?? 0);
-  const { skills, grew } = withPractice(person.skills, { days: passed, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })) });
+  const { skills, grew } = withPractice(person.skills, { days: passed, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })), taught: (name) => Boolean(teacherOf(person, name)) });
   for (const one of grew) {
     const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
     if (at >= 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.by });
@@ -441,6 +459,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
+    // (They go on with what is theirs, too.)
+    ...(passed ? { people: people.map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen,
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
@@ -482,6 +502,12 @@ export const withPosted = (person, { id = "", words = "", gain = 0, saw = [], of
   const now = paid ? null : person.offer;
   return normalizePerson({ ...known, people, money, offer: offer ? { ...offer, until: addGameDays(date, OFFER_DAYS) || date } : now, offered: offer ? date : person.offered });
 };
+
+// Who among those they know can show them how: somebody who likes them and is clearly better at it.
+export const TEACHES_FROM = 55;
+export const teacherOf = (person, name) => person.people.map((one) => ({ one, skill: one.skills?.find((skill) => fold(skill.name) === fold(name)) }))
+  .filter(({ one, skill }) => skill && one.feels >= TEACHES_FROM && skill.value >= (person.skills.find((own) => fold(own.name) === fold(name))?.value ?? 0) + 12)
+  .sort((a, b) => b.skill.value - a.skill.value)[0]?.one ?? null;
 
 // Whether the rest of the world is due a turn of its own: a week after its last.
 export const WORLD_EVERY = 7;
@@ -525,7 +551,11 @@ export const agreedDue = (person, to) => person.agreed.filter((one) => one.day &
 export const agreedPlan = (one, day = one.day) => ({ id: one.id, day: one.day, text: `Be there on ${day}, as agreed with ${one.who}: ${one.text}` });
 
 // Work somebody has given them for certain, and what it pays.
-const hiredAs = (person, money, { work, pay }) => ({ work, money: { ...money, pay: round2((money.pay || money.usual) * (NEW_PAY[pay] ?? 1)) } });
+// `beside`: beside what they do already, for some hours of the week.
+const BESIDE = 0.35;
+const hiredAs = (person, money, { work, pay, beside }) => (beside && money.pay
+  ? { work: clean(`${person.work.replace(/[.\s]+$/, "")}; and ${work}`, 160), money: { ...money, pay: money.pay + round2(money.usual * BESIDE * (NEW_PAY[pay] ?? 1)) } }
+  : { work, money: { ...money, pay: round2((money.pay || money.usual) * (NEW_PAY[pay] ?? 1)) } });
 
 // The page of the diary they stepped into, after one more turn of it (AI/personScene.js readScene): the
 // lines go on the page, and once it has ended, so does how it went.
@@ -575,8 +605,27 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   return normalizePerson({
     ...person, money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
     people: person.people.map((one) => (one !== other ? one : {
-      ...one, ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since, feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
+      ...one, ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since, before: one.before?.date === date ? one.before : one.swayed?.date === date ? undefined : { date, wants: one.wants, feels: one.feels }, feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
     })),
   });
 };
 const SPOKE = "They talked: ";
+
+// A talk that went astray is begun anew: what was said since the day's first word of the player's, what they
+// felt and wanted by it and what was agreed in it are as if they had not been. (Money that changed hands stays there.)
+export const withTalkBegunAnew = (person, who) => {
+  const one = person.people.find((other) => fold(other.name) === fold(who));
+  const last = one?.talk.findLast((line) => line.me)?.date;
+  if (!last) return person;
+  const { before, swayed, ...rest } = one;
+  const known = before?.date === last ? before : null;
+  const first = one.talk.findIndex((line) => line.me && line.date === last);
+  return normalizePerson({
+    ...person, agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
+    people: person.people.map((other) => (other !== one ? other : {
+      // (Of a talk begun before that was kept, what they wanted then is not known: nothing in particular.)
+      ...rest, wants: known ? known.wants : "", feels: known ? known.feels : one.feels - (swayed?.date === last ? swayed.by : 0),
+      memory: one.memory.filter((entry) => !(entry.date === last && entry.text.startsWith(SPOKE))), talk: one.talk.slice(0, first),
+    })),
+  });
+};
