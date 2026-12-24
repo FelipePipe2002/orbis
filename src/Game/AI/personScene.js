@@ -32,7 +32,9 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", country 
   const note = splitWords(said).some(({ kind }) => kind === "note");
   return {
     tool: { name: "submit_scene", description: "What happens now.", schema: record({
-      scene: { type: "array", minItems: 1, maxItems: 5, description: `What the others say and do now, in the order it goes: each line answers what ${name} has just said or done, and none was said before. Never a word or a deed of ${name}.`, items: record({
+      // (Asked what they would pay for such an evening, eight guests looked for the dishwasher.)
+      answer: words(0, 200, `What those who are there answer to what ${name} has just said, asked or done, in one line: the plain answer, yes or no, how much. Empty only if it calls for none.`),
+      scene: { type: "array", minItems: 1, maxItems: 5, description: `What the others say and do now, in the order it goes: that answer first, in their own words, then what follows from it. Nothing that was said before. Never a word or a deed of ${name}.`, items: record({
         who: pick([...here, NEWCOMER, "-"], "Who speaks. \"-\" for a line of what happens."), does: words(0, 120, "What they do with it, as it is seen by others: \"looks at the screen\". Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
       }) },
       stands: pick(first ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
@@ -47,7 +49,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", country 
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 400)}` : ""].filter(Boolean).join(" "),
       describeSkills(person.skills).join("\n"),
-      known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}. Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
+      known.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. The page was how it would have gone without this: now it can go another way.`,
       note ? "What the player says is so, is so." : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -65,13 +67,14 @@ const whoIsHere = (person, entry, said) => {
 
 export const sceneSoFar = (person, entry) => (entry.lines?.length
   ? entry.lines.slice(-14).map((line) => (line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says)).join("\n")
-  : text(entry.text, 900));
+  : text(entry.text, 1400));
 
 // { lines, ends: "" | "well" | "part" | "ill", changed, who, feels, work, pay, money, sum, ask }, or null.
 export const readScene = (answer, person, said, entry = null) => {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [entry?.who, ...(entry?.lines ?? []).map((line) => line.who)].map((who) => String(who ?? "").toLowerCase());
-  const lines = linesOf(answer).filter(({ who }) => { const name = who.toLowerCase(); return name !== person.name.toLowerCase() && (!entry || here.includes(name) || String(said).toLowerCase().includes(name.split(" ")[0]) || !person.people.some((one) => one.name.toLowerCase() === name)); });
+  // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
+  const lines = linesOf(answer).filter(({ who, says }) => who || !/^I\b/.test(says)).filter(({ who }) => { const name = who.toLowerCase(); return name !== person.name.toLowerCase() && (!entry || here.includes(name) || String(said).toLowerCase().includes(name.split(" ")[0]) || !person.people.some((one) => one.name.toLowerCase() === name)); });
   // (Nor what the page already has, word for word, nor the player's words given back.)
   const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
   const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));

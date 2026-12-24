@@ -60,7 +60,7 @@ const spokenOf = (papers, one, said) => {
   const spoken = new Set(`${one.talk.filter((line) => line.me).slice(-2).map((line) => line.text).join(" ")} ${said}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3));
   return /\b(?:news|papers?|headlines?)\b/i.test(said) ? papers.slice(-3) : papers.filter((title) => title.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word.length > 3 && spoken.has(word))).slice(-3);
 };
-const TAKEN = Object.freeze({ none: "no work was offered", open: "it was offered, and they have asked about it or not said yes", yes: "they have said yes to it in their own words, instead of the work they have", beside: "they have said yes to it in their own words, beside the work they have" });
+const TAKEN = Object.freeze({ none: "nobody offered them work, or it is they who have work to give", open: "it was offered, and they have asked about it or not said yes", yes: "they have said yes to it in their own words, instead of the work they have", beside: "they have said yes to it in their own words, beside the work they have" });
 const WANTS = Object.freeze({ same: "it is still what they wanted before", other: "they have had it, or it has come to nothing: they want something else now" });
 
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [] } = {}) => {
@@ -68,6 +68,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
+  // (An animal agrees to nothing and gives no work.)
   return {
     tool: {
       name: "submit_reply", description: `What ${one.name} answers.`,
@@ -77,7 +78,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         fact: words(0, 260, `The plain answer to that, as ${one.name} knows it, with its details: what it is, where, when, how much by the prices above. Settled now where nothing is written. Empty only if nothing was asked.`),
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
-        says: words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`),
+        says: one.animal ? words(8, 260, `What ${one.name} does now, as anybody sees it, in one or two sentences. Not a single spoken word.`) : words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
         // (Written anew after every line, a landlord's wish became that he stop asking.)
@@ -85,14 +86,14 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         wants: words(0, 160, `Only if it is something else now: what ${one.name} wants of ${person.name} from now on, in one line. Else empty.`),
         settled: pick(Object.values(SETTLED), "What both have said yes to just now, in the last words. Nothing, where it was settled before or the talk is of something else."),
         agreed: words(0, 180, `That, in one sentence, with names and not "we": who does what, or where they meet. Empty when nothing is settled.`),
-        work: pick(Object.values(TAKEN), `Whether ${one.name} has work for ${person.name}, and what ${person.name} has said to it.`),
+        work: pick(Object.values(TAKEN), `Whether ${one.name} has offered work to ${person.name}, and what ${person.name} has said to it.`),
         new_work: words(0, 130, `Only if ${one.name} has now given ${person.name} work, or found it for them, for certain: the work, in one line. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country."),
         day: pick([NO_DAY, ...days.keys()], "The day it is for."),
         ...(named ? { money: pick(["nothing changes hands now", `${person.name} hands it to ${one.name} now`, `${one.name} hands it to ${person.name} now`], "The sum of money they speak of.") } : {}),
       }),
     },
     systemPrompt: [
-      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.`,
+      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
       worldLine({ country, date, facts, rules }),
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one),
@@ -116,8 +117,9 @@ const plain = (value, name) => text(value, 700).replace(new RegExp(`^${name.repl
 
 export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
-  const says = plain(answer?.says, who);
-  if (!one || !says) return null;
+  const told = plain(answer?.says, who);
+  if (!one || !told) return null;
+  const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
   const settled = (answer.settled === SETTLED.day && answer.answer !== "says no") || (answer.settled === SETTLED.deed && answer.answer === "says yes");
   const refused = answer.answer === "says no";

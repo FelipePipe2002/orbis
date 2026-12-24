@@ -54,6 +54,25 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // From lives played to judge them: AI/personRequest.js (isTold, chronicle, times), runtime/person.js (stoppedAt, base), AI/personSkills.js (manner).
+    id: "2026-12-weeks-worth-telling",
+    kind: "minor",
+    date: "2026-12-24",
+    channel: "beta",
+    banners: [
+      {
+        title: "Weeks worth telling",
+        items: [
+          "Not every page of your days is a talk now. Many are told, as a good book tells a day, with the one line that mattered.",
+          "Let a month pass from Actions, or choose any other length. A skip longer than a week no longer stops at every knock on the door.",
+          "People have a temper of their own, and it shows in all they say. A dog answers as a dog.",
+          "They come with something new each time, or ask again what you left without an answer. A quarrel heals a little with the weeks.",
+          "What you do every Friday brings its money every Friday, and practice too.",
+        ],
+      },
+    ],
+  },
+  {
     // Talks that make sense (AI/personTalk.js) and skills for those they know (AI/personSkills.js buildOthersRequest).
     id: "2026-12-people-who-know-their-own-business",
     kind: "minor",

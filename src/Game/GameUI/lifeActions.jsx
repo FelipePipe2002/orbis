@@ -16,7 +16,8 @@ import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, hasLived, open
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
 
-const PASS = Object.freeze([{ days: 1, label: "One day" }, { days: 3, label: "Three days" }, { days: 7, label: "A week" }]);
+const PASS = Object.freeze([{ days: 1, label: "One day" }, { days: 3, label: "Three days" }, { days: 7, label: "A week" }, { days: 30, label: "A month" }]);
+const linkStyle = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 650, padding: "0.1rem 0" };
 const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 // (A word to the storyteller is no part of what they set out to do.)
 const asSetOut = (plan) => splitWords(plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ");
@@ -82,6 +83,7 @@ const Plans = ({ person, turnRunning, ballot, parties, onSave, onPass }) => (
         <div role="group" aria-label="Let time pass" style={{ display: "flex", flexShrink: 0, gap: "0.5rem" }}>
         {PASS.map(({ days, label }) => <PanelButton key={days} strong disabled={turnRunning} data-life-pass={days} onClick={() => onPass(days)}>{label}</PanelButton>)}
         </div>
+        <button type="button" className="oh-tap-row" style={{ ...linkStyle, marginTop: "0.45rem" }} disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { choose: true } }))}>Another length of time…</button>
         </div>
         <div>
         <PanelHeading>What you set out to do</PanelHeading>
@@ -141,7 +143,6 @@ const Results = ({ person }) => {
     );
 };
 
-const linkStyle = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 650, padding: "0.1rem 0" };
 const Going = ({ person, disabled, onSave }) => {
     const change = (one, next) => onSave((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
     const item = { borderTop: "1px solid rgba(255,255,255,0.08)", listStyle: "none", padding: "0.65rem 0" };

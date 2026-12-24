@@ -3105,7 +3105,7 @@ const DateWidget = ({
 
     // The Life panel lets time pass, and calls it off, from where the plans are written.
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ days, cancel }) => (cancel ? cancelJump() : void runJump(days));
+    letTimePass.current = ({ days, cancel, choose }) => (cancel ? cancelJump() : choose ? setPanel("skip") : void runJump(days));
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -73,7 +73,8 @@ test("the days leave their mark on money, people, work and the diary", () => {
   }, { from: "2026-07-15", to: "2026-07-22", round: 2 });
   assert.equal(after.money.inHand, 800000);
   assert.deepEqual(after.diary.map((entry) => entry.title), ["New pliers", "No raise", "Ana counts"]);
-  assert.equal(after.people.find((one) => one.name === "Sergio Paz").feels, 42);
+  // (Eight colder, and a little of it healed by the days that passed.)
+  assert.equal(after.people.find((one) => one.name === "Sergio Paz").feels, 43);
   assert.deepEqual(after.asks, [{ who: "Ana Ruiz", text: "When do we move?", date: "2026-07-18" }]);
   assert.equal(after.people.at(-1).name, "Lucho Benitez");
   assert.deepEqual([after.work, after.money.pay, after.plans.length, after.newsSince, after.mood < 60], ["Works on his own", 1200000, 0, "2026-07-22", true]);
@@ -190,4 +191,24 @@ test("a page stepped into can end another way", () => {
   const twice = withSceneBeat(once, { entryId: page.id, said: "Well?", beat: { lines: [{ who: "Sergio Paz", says: "You are foreman." }], ends: "well", changed: "He is foreman.", feels: "closer", who: "Sergio Paz", work: "Foreman", pay: "a little more" } }, { date: "2026-07-18" });
   assert.deepEqual([twice.diary[0].went, twice.diary[0].over, twice.work, twice.money.pay > 1450000], ["done", true, "Foreman", true]);
   assert.equal(canStepIn(twice, twice.diary[0], "2026-07-18"), false);
+});
+
+test("a month that was asked for passes whole, and what lies between two people comes back with time", () => {
+  const waiting = { plans: [], acts: [{ who: "Sergio Paz", date: "2026-07-20", waits: true, ask: "Tonight?", title: "At the door" }], after: {} };
+  assert.equal(stoppedAt(waiting, { from: "2026-07-15", to: "2026-07-22" }).to, "2026-07-20");
+  assert.equal(stoppedAt(waiting, { from: "2026-07-15", to: "2026-08-14" }).to, "", "nobody's invitation ends it");
+  const cold = normalizePerson({ ...carlos(), people: [{ name: "Raul Gomez", is: "his father", feels: 6, base: 60 }], asks: [{ who: "Raul Gomez", text: "Are you coming tonight?", date: "2026-07-15" }] });
+  const later = withDaysLived(cold, { plans: [], acts: [], after: {} }, { from: "2026-07-15", to: "2026-08-14", round: 2 });
+  assert.ok(later.people[0].feels > 25 && later.people[0].feels < 45);
+  assert.deepEqual(later.asks, [], "and nobody waits a month to hear of tonight");
+});
+
+test("what is done again and again brings its money each time, and a new job is not the old one in other words", () => {
+  const night = { id: "a", text: "Play at the bar every Friday", date: "2026-07-17", went: "done", title: "Fridays", comes: "He plays.", earned: "a day of pay" };
+  const hand = (times) => withDaysLived(carlos(), { plans: [{ ...night, times }], after: {} }, { from: "2026-07-15", to: "2026-07-31", round: 2 }).money.inHand;
+  const start = carlos().money.inHand;
+  assert.equal(hand(4) - start, 4 * (hand(1) - start));
+  const cook = normalizePerson({ name: "Lucia", ready: true, work: "Line cook at a busy restaurant", money: { unit: "$", inHand: 1, usual: 800, pay: 500 }, people: [{ name: "Mateo Ruiz", is: "her boss", feels: 50 }] });
+  const said = withTalk(cook, { who: "Mateo Ruiz", said: "Yes.", reply: { says: "Good.", feels: "closer", work: "Keep cooking as line cook at the restaurant", pay: "the same", beside: true }, sum: 0 }, { date: "2026-07-15" });
+  assert.deepEqual([said.work, said.money.pay], [cook.work, 500]);
 });

@@ -133,3 +133,17 @@ A landlord had come to offer a neighbourhood delivery job. Asked about it, he sp
 ## One look
 
 A person's screens are the country's, with something added ("reuse the diplomacy chat, and add things to it for the player", 2026-12-24). The parts are exported where they are used: bubbles, rows, heads and the box in `chat.jsx`, rows, tabs and the box in `actions.jsx`, a result in `orderResults.jsx`, cards in `homeFront.jsx`, `stats.jsx` and `statParts.jsx`. `lifeChat.jsx`, `lifeActions.jsx` and `lifeDossier.jsx` put them together for a person; `Face` stands where a country has its flag. Change a part there and both change; `lifeSharedParts.test.js` holds them to it. What others are good at counts, and is not shown.
+
+## Lives played to judge them
+
+Four lives on the real 9B (a cook, a guitarist, an actress, a village doctor; 2026-12-24), each some days and a month. What they showed, and what holds since:
+
+- **Long skips never ended.** A month stopped on the sixth day at a casual invitation. Beyond `STOPS_WITHIN` days nothing stops it; what was asked waits, twelve days at most.
+- **Two ways to tell** (`isTold`). A player wanted neither summaries nor nothing but talk, and showed a page of another game: one paragraph, concrete, with a line of speech where it counts. What was done alone, what goes on for weeks and what an animal does is told; visits are mostly scenes. The line is asked for before the story, and set at its end where it was left out.
+- **Who people are is asked once** (`manner`, with their skills): without it a boss "who shouts" was gentle. A cat had posted on Rostra: `animal`.
+- **Money and practice by the time**: `times` is asked first and `earned` is one time's, with the sums beside the words. A paid dinner for eight had brought eleven dollars.
+- **"My flat" was the flat of the last man named.** Whose words the plans are is said beside them.
+- **They came with the same thing twice.** What they came with last is kept (`came`) and left out, and a question without an answer is what they come back for.
+- **Feelings go back to what lies between two people** (`base`), slowly. Pay does not fall without new work.
+
+To play one again: the scripts are not kept; `gp.bringPersonToLife`, `simulateTimelineJump`, `talkWith`, `stepIn` and `reactToPost` run under Node as in `scripts/playtest.mjs`. (There, with no map drawn, the first look for a town waits a minute for the map's catalogue; in the game it does not.)

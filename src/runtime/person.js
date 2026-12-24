@@ -43,6 +43,8 @@ const AGREED_MOST = 6;
 const FAME_MOST = 40;
 // An agreement without a day is spoken of no more after this many.
 const AGREED_DAYS = 30;
+// And nobody waits for an answer to "tonight?" longer than this.
+const ASK_DAYS = 12;
 
 // How each plan went, as the diary keeps it.
 export const WENT = Object.freeze({ done: "done", "done in part": "part", "under way": "going", "turned down": "refused", impossible: "impossible" });
@@ -56,11 +58,15 @@ const normalizeKnown = (raw) => {
   const name = clean(raw?.name, 60);
   if (!name) return null;
   return {
-    name, is: clean(raw.is, 80), wants: clean(raw.wants, 200), feels: mark(raw.feels, 50), since: clean(raw.since, 20), met: clean(raw.met, 20),
+    name, is: clean(raw.is, 80), wants: clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     memory: list(raw.memory).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 200) })).filter((entry) => entry.text).slice(-MEMORY_MOST),
     talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
-    // What they are good at (AI/personSkills.js buildOthersRequest); none until it has been asked.
+    // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
+    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true ? { animal: true } : {}),
+    // What they are good at, asked with it; none until then.
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
+    // What they came with last, so that it is something else the next time (AI/personRequest.js actAbout).
+    ...(clean(raw.came, 120) ? { came: clean(raw.came, 120) } : {}),
     // What they felt and wanted before the last talk, to begin it anew.
     ...(clean(raw.before?.date, 20) ? { before: { date: clean(raw.before.date, 20), wants: clean(raw.before.wants, 200), feels: mark(raw.before.feels, 50) } } : {}),
     // How far today's words have moved them already: talk alone wins nobody over in an afternoon.
@@ -73,12 +79,12 @@ const normalizePlace = (raw) => {
   return raw && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { name: clean(raw.name, 80), lng, lat } : null;
 };
 // A scene as it is read: who says or does what. No `who` is what happens; `me`, the player's own words.
-const normalizeLines = (raw) => list(raw).map((line) => ({ who: clean(line?.who, 60), says: clean(line?.says, 600), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
+const normalizeLines = (raw) => list(raw).map((line) => ({ who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
 const normalizeEntry = (raw) => {
   const title = clean(raw?.title, 140);
   if (!title) return null;
   return {
-    id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 900),
+    id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 1400),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
@@ -153,7 +159,7 @@ export const PAY = Object.freeze({
 export const HOME_COSTS = Object.freeze({ "nothing: it is theirs, or somebody else pays": 0, "a quarter of the pay": 0.25, "a third of the pay": 0.33, "half of the pay": 0.45 });
 export const SAVINGS = Object.freeze({ "in debt": -2, "next to nothing": 0.2, "some weeks of pay": 0.8, "some months of pay": 4, "years of pay": 30 });
 // What somebody spends or earns by a plan, in days of their pay.
-export const SIZES = Object.freeze({ nothing: 0, "pocket money": 0.3, "some days of pay": 3, "some weeks of pay": 11, "some months of pay": 66 });
+export const SIZES = Object.freeze({ nothing: 0, "pocket money": 0.3, "a day of pay": 1, "some days of pay": 3, "some weeks of pay": 11, "some months of pay": 66 });
 export const NEW_PAY = Object.freeze({ "the same": 1, "much less": 0.6, "a little less": 0.85, "a little more": 1.15, "much more": 1.6 });
 // Food, clothes, the bus: what is left of a wage after it was never saved.
 const LIVING = 0.45;
@@ -251,8 +257,9 @@ export const describePerson = (person, { diary = 5, asks = true, only = null } =
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
   FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
-  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
+  person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
+  person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
   diary && person.diary.length ? `\n[Lately]\n${person.diary.filter((entry) => entry.kind !== "money").slice(-diary).map((entry) => `- ${entry.date} ${entry.title}`).join("\n")}` : "",
 ].filter(Boolean).join("\n");
@@ -329,7 +336,7 @@ export const hash = (value) => { let state = 2166136261; for (const letter of St
 // Who of their people does something in the period, and on which of its days:
 // the longer they were silent and the stronger they feel, the likelier.
 export const whoActs = (person, { days = 1, round = 0, date = "", busy = [] } = {}) => {
-  const wanted = days < 1 ? 0 : days < 3 ? (hash(`${round}:any`) < 0.4 * days ? 1 : 0) : days < 14 ? 1 : days < 45 ? 2 : 3;
+  const wanted = days < 1 ? 0 : days < 3 ? (hash(`${round}:any`) < 0.4 * days ? 1 : 0) : days < 14 ? 1 : days < 25 ? 2 : days < 70 ? 3 : 4;
   const taken = new Set(busy.map(fold));
   return person.people.filter((one) => !taken.has(fold(one.name)))
     .map((one) => {
@@ -346,7 +353,12 @@ export const whoActs = (person, { days = 1, round = 0, date = "", busy = [] } = 
 // stands before them and waits, the days stop there. What was still to come is
 // left for later, plans with it. { lived, to }: `to` is the day it stopped on, or
 // "" where nothing did.
+//
+// Not where more than a week was to pass: whoever lets a month go by has said so, and a neighbour's invitation
+// ended it on the sixth day (2026-12-24). What was asked then waits for an answer.
+export const STOPS_WITHIN = 7;
 export const stoppedAt = (lived, { from = "", to = "" } = {}) => {
+  if ((diffGameDays(from, to) ?? 0) > STOPS_WITHIN) return { lived, to: "" };
   const waiting = [...list(lived?.plans), ...list(lived?.acts)].filter((one) => one.waits && one.who && clean(one.ask) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
   if (!waiting) return { lived, to: "" };
   const until = (one) => compareGameDates(one.date, waiting.date) <= 0;
@@ -399,7 +411,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     const named = plan.named ? sumNamed(plan.text, money.unit) : 0;
     const none = plan.went === "impossible" || plan.named === "neither" || (named > 0 && plan.went !== "done") || (plan.named === "pays" && named > money.inHand);
     const spent = none || plan.named === "receives" ? 0 : Math.min(Math.max(0, money.inHand), named || sizeOf(money, plan.paid));
-    const change = Math.round((none || plan.named === "pays" ? 0 : named || sizeOf(money, plan.earned)) - spent);
+    const change = Math.round((none || plan.named === "pays" ? 0 : named || Math.min(sizeOf(money, plan.earned) * Math.max(1, plan.times || 1), money.usual * 8)) - spent);
     money = moved(money, change, plan.title || plan.text, plan.date);
     const feels = FEELS[plan.feels] ?? 0;
     // (What has only begun is waited for, and comes back; what ended is over.)
@@ -418,6 +430,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     // (Half as much as by what the player did: who only comes with a complaint has not fallen out with them.)
     const feels = Math.round((FEELS[act.feels] ?? 0) / 2);
     people = heard(people, act.who, { date: act.date, feels, text: act.title, wants: act.wants, says: act.ask });
+    if (act.about) people = people.map((one) => (fold(one.name) === fold(act.who) ? { ...one, came: act.about } : one));
     asked(act.who, act.ask, act.date);
     entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, lines: act.lines, who: act.who, feels });
   }
@@ -455,12 +468,14 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
-    ...person, money, people, asks, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
+    ...person, money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
-    // (They go on with what is theirs, too.)
-    ...(passed ? { people: people.map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
+    asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
+    // (They go on with what is theirs, too; and what they feel goes back, with time, to what it is between them:
+    // a father who had been asked for some free mornings could not stand his son a month later.)
+    ...(passed ? { people: people.map((other) => ({ ...other, feels: Math.round(other.feels + (other.base - other.feels) * Math.min(0.5, passed / 60)) })).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen,
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
@@ -506,7 +521,7 @@ export const withPosted = (person, { id = "", words = "", gain = 0, saw = [], of
 // Who among those they know can show them how: somebody who likes them and is clearly better at it.
 export const TEACHES_FROM = 55;
 export const teacherOf = (person, name) => person.people.map((one) => ({ one, skill: one.skills?.find((skill) => !skill.general && fold(skill.name) === fold(name)) }))
-  .filter(({ one, skill }) => skill && one.feels >= TEACHES_FROM && skill.value >= (person.skills.find((own) => fold(own.name) === fold(name))?.value ?? 0) + 12)
+  .filter(({ one, skill }) => skill && !one.animal && one.feels >= TEACHES_FROM && skill.value >= (person.skills.find((own) => fold(own.name) === fold(name))?.value ?? 0) + 12)
   .sort((a, b) => b.skill.value - a.skill.value)[0]?.one ?? null;
 
 // Whether the rest of the world is due a turn of its own: a week after its last.
@@ -553,7 +568,9 @@ export const agreedPlan = (one, day = one.day) => ({ id: one.id, day: one.day, t
 // Work somebody has given them for certain, and what it pays.
 // `beside`: beside what they do already, for some hours of the week.
 const BESIDE = 0.35;
-const hiredAs = (person, money, { work, pay, beside }) => (beside && money.pay
+// ("Keep cooking here as my line cook" is the work they have, and no new one.)
+const sameWork = (one, other) => { const words = (value) => new Set(fold(value).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3)); const [mine, theirs] = [words(one), words(other)]; const shared = [...theirs].filter((word) => mine.has(word)).length; return theirs.size > 0 && shared / theirs.size >= 0.5; };
+const hiredAs = (person, money, { work, pay, beside }) => (sameWork(person.work, work) ? {} : beside && money.pay
   ? { work: clean(`${person.work.replace(/[.\s]+$/, "")}; and ${work}`, 160), money: { ...money, pay: money.pay + round2(money.usual * BESIDE * (NEW_PAY[pay] ?? 1)) } }
   : { work, money: { ...money, pay: round2((money.pay || money.usual) * (NEW_PAY[pay] ?? 1)) } });
 

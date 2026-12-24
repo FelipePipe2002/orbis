@@ -518,7 +518,7 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  actAbout, dayName, newsFor, readBorn, readNews, readPlans, readStories,
+  actAbout, dayName, isTold, newsFor, readBorn, readNews, readPlans, readStories,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
@@ -19717,7 +19717,7 @@ const withOthersGifts = async (person, context, { signal } = {}) => {
   if (!others.length) return person;
   try {
     const found = readOthers(await askLocalModel(PERSON_OTHERS_TASK, { ...buildOthersRequest(person, others, context), signal }), person, others);
-    return { ...person, people: person.people.map((one) => (found[one.name] && !one.skills?.length ? { ...one, skills: found[one.name] } : one)) };
+    return { ...person, people: person.people.map((one) => (found[one.name] ? { ...one, ...found[one.name], ...(one.skills?.length ? { skills: one.skills } : {}) } : one)) };
   } catch (error) {
     if (signal?.aborted) throw error;
     logDebugEvent("turn", "What the people they know are good at could not be asked.", error, { problem: true });
@@ -19739,9 +19739,9 @@ export const findGifts = async ({ signal } = {}) => {
     person.skills = skills;
   }
   if (!lackingSkills(person).length) return;
-  const found = new Map((await withOthersGifts(person, context, { signal })).people.filter((one) => one.skills?.length).map((one) => [one.name, one.skills]));
+  const found = new Map((await withOthersGifts(person, context, { signal })).people.filter((one) => one.skills?.length && one.manner).map(({ name, skills, manner, animal }) => [name, { skills, manner, ...(animal ? { animal } : {}) }]));
   if (activeCampaignId() !== campaign || isSimulationBusy()) return;
-  await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, people: normalizeArray(latest.person.people).map((one) => (found.has(one?.name) && !normalizeArray(one.skills).length ? { ...one, skills: found.get(one.name) } : one)) } } : null));
+  await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, people: normalizeArray(latest.person.people).map((one) => (found.has(one?.name) && !one.manner ? { ...one, ...found.get(one.name), ...(normalizeArray(one.skills).length ? { skills: one.skills } : {}) } : one)) } } : null));
 };
 
 // Fills in who the player is from what they typed: at the start, and again as
@@ -19935,11 +19935,12 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   };
   // And what they began earlier and wait to hear of comes back.
   const back = pursuitsDue(person, targetDate).map((one) => ({ ...pursuitPlan(one), origin: one.text, since: one.since }));
-  const own = [...person.plans, ...back];
+  // (What was begun first comes first: a demo was sent off and turned down, and recorded after it.)
+  const own = [...back, ...person.plans];
   let asks = [];
   if (own.length && hasSkills(person.skills)) {
     try {
-      asks = readNeeds(await askLocalModel(PERSON_NEEDS_TASK, { ...buildNeedsRequest(person, own, { days }), signal }), person, own);
+      asks = readNeeds(await askLocalModel(PERSON_NEEDS_TASK, { ...buildNeedsRequest(person, own, { days }), signal }), person, own, { days });
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "What the plans ask for could not be asked; they are judged without it.", error, { problem: true });
@@ -19968,9 +19969,20 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
   }
   const waited = due.filter((one) => one.broken && person.people.some((other) => other.name === one.who))
     .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
-  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from, about: actAbout(hash(`${round}:${who}:about`), person.people.find((one) => one.name === who)?.feels ?? 50) }))];
-  const period = { plans: judged.plans, acts, news: reached };
-  let told = { plans: judged.plans, acts: [], news: [] };
+  // Whoever still waits for an answer comes for that; the others with something they did not come with last time.
+  const comesWith = (who) => {
+    const one = person.people.find((other) => other.name === who);
+    const open = person.asks.find((ask) => ask.who === who && (diffGameDays(ask.date, from) ?? 0) >= 2)?.text;
+    return open ? { about: "a question of theirs that has had no answer", open } : { about: actAbout(hash(`${round}:${who}:about`), one?.feels ?? 50, one?.came) };
+  };
+  const acts = [...waited, ...whoActs(person, { days, round, date: from, busy: [...waited, ...judged.plans].map((entry) => entry.who) }).map(({ who, day }) => ({ who, date: days < 1 ? from : addGameDays(from, day) || from, ...comesWith(who) }))];
+  // Some pages are told and some are scenes (personRequest.js isTold).
+  const toldFor = (id, what) => isTold(what, hash(`${round}:${id}:told`));
+  const period = {
+    plans: judged.plans.map((plan) => ({ ...plan, told: toldFor(plan.id, { alone: !plan.who, days }) })),
+    acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }) })), news: reached,
+  };
+  let told = { plans: period.plans, acts: [], news: [] };
   if (period.plans.length || acts.length || reached.length) {
     phases.enter("living", { label: "Writing your days" });
     try {

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, newsFor, readBorn, readNews, readPlans, readStories, weekdayOf } from "./personRequest.js";
+import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, isTold, linesOf, newsFor, readBorn, readNews, readPlans, readStories, weekdayOf } from "./personRequest.js";
 import { normalizePerson } from "../../runtime/person.js";
 
 const carlos = normalizePerson({
@@ -96,4 +96,31 @@ test("in a scene speak only those who are there, and to a visitor nobody answers
   const read = readStories({ act1: lines }, { acts: [{ who: "Ana Ruiz", date: "2026-07-17" }] }, carlos).acts[0];
   assert.deepEqual(read.lines.map((line) => line.who), ["", "Ana Ruiz", "the neighbour", ""]);
   assert.equal(read.waits, true);
+});
+
+test("stage directions are deeds, nobody talks to themselves, and people come with something else each time", () => {
+  assert.deepEqual(linesOf({ talk: [{ who: "Mateo", says: "(He tastes it.) It is good." }] }), [{ who: "Mateo", says: "*He tastes it* It is good." }]);
+  const plan = { id: "a", text: "Save money", date: "2026-07-17", went: "done", comes: "Saved.", who: "" };
+  const read = readStories({ plan1: { title: "The jar", opens: "A quiet kitchen.", talk: [{ who: "Carlos", says: "I saved a little." }], closes: "The lid is closed." } }, { plans: [plan] }, normalizePerson({ name: "Carlos Gomez" }));
+  assert.deepEqual(read.plans[0].lines.map((line) => line.who), ["", ""]);
+  const kinds = new Set(Array.from({ length: 50 }, (_, index) => actAbout(index / 50, 80)));
+  for (const kind of kinds) assert.equal(Array.from({ length: 50 }, (_, index) => actAbout(index / 50, 80, kind)).includes(kind), false);
+});
+
+test("a page may be told, and what was said that counts stands in it", () => {
+  const plan = { id: "a", text: "Test the rig", date: "2026-07-17", went: "done", comes: "It holds.", who: "Nico Hale", told: true };
+  const person = normalizePerson({ name: "Carlos Gomez", people: [{ name: "Nico Hale", is: "his boss" }] });
+  const { properties } = buildStoriesRequest(person, { plans: [plan, { ...plan, who: "" }], acts: [{ who: "Nico Hale", date: "2026-07-18", told: false }], from: "2026-07-15", days: 3 }).tool.schema;
+  assert.deepEqual(["story" in properties.plan1.properties, "talk" in properties.plan1.properties, "line" in properties.plan2.properties, "talk" in properties.act1.properties], [true, false, false, true]);
+  const told = (story) => readStories({ plan1: { title: "The rig", line: "The file works", by: "Nico Hale", story, ask: 'Nico Hale asks, "Are we going again?"' } }, { plans: [plan] }, person).plans[0];
+  assert.equal(told("The wind drops at four.").story, 'The wind drops at four. "The file works." — Nico Hale');
+  assert.equal(told('Nico nods. "The file works."').story, 'Nico nods. "The file works."');
+  assert.equal(told("x").ask, "Are we going again?");
+  assert.ok(isTold({ alone: true }, 0.99) && isTold({ days: 30 }, 0.7) && !isTold({ visit: true }, 0.5));
+});
+
+test("what somebody comes for today is not what they want in life", () => {
+  const acts = [{ who: "Nico Hale", date: "2026-07-18" }];
+  const wants = (value) => readStories({ act1: { title: "A gift", talk: [{ who: "Nico Hale", says: "For you." }], wants: value } }, { acts }, normalizePerson({ name: "Carlos Gomez", people: [{ name: "Nico Hale", is: "his boss" }] })).acts[0].wants;
+  assert.deepEqual([wants("a present, thanks, good news"), wants("The file finished by Friday")], ["", "The file finished by Friday"]);
 });

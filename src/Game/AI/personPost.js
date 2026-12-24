@@ -12,7 +12,7 @@
 import { FAME_SAID, LANDS, fameOf, isAtLeast } from "../../runtime/fame.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, meansThem, splitWords } from "../../runtime/person.js";
-import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
+import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_POST_TASK = "personPost";
 
@@ -32,7 +32,7 @@ const STRANGERS = Object.freeze({ unknown: [], local: [FAN], known: [FAN, CRITIC
 export const repliers = (person, { roll = 0.5, spreads = false, quoted = null } = {}) => {
   const rank = fameOf(person.followers);
   const slots = [];
-  const friends = person.people.filter((one) => one.feels >= 45).sort((one, other) => other.feels - one.feels);
+  const friends = person.people.filter((one) => one.feels >= 45 && !one.animal).sort((one, other) => other.feels - one.feels);
   const quotedKnown = quoted && person.people.find((one) => fold(one.name) === fold(quoted.name));
   if (quoted && (quotedKnown || quoted.followers <= Math.max(3000, person.followers * 30))) slots.push(quotedKnown ? { name: quotedKnown.name, role: quotedKnown.is, mind: "whom they quote", known: true } : { name: quoted.name, role: quoted.role, mind: "whom they quote", tones: ["sharp", "friendly", "joking", "sober"] });
   const shy = { unknown: 0.3, local: 0.45, known: 0.6, famous: 0.8, star: 0.9 }[rank];
@@ -115,7 +115,7 @@ export const readVoices = (answer, slots, person) => {
     const one = answer?.[slot.key];
     const author = slot.name ?? `${text(one?.first_name, 24)} ${text(one?.family_name, 24)}`.trim();
     // (Asterisks stay: a picture answered with a picture.)
-    const body = text(one?.text, 280).replace(/^["“”«]+|["“”»]+$/g, "").trim();
+    const body = whole(one?.text, 240, 280).replace(/^["“”«]+|["“”»]+$/g, "").trim();
     if (!body || !author.replace(/\s/g, "") || NOBODYS.test(author) || fold(author) === fold(person.name) || said.has(fold(body))) return [];
     said.add(fold(body));
     return [{ author, role: text(one?.known_as, 60) || slot.role, text: body, ...(slot.known ? { known: true, feels: one?.feels in FEELS ? one.feels : "the same" } : {}) }];
@@ -127,7 +127,7 @@ export const readPost = (answer, slots, person, { poll = null } = {}) => {
   const lands = LANDS[answer?.lands];
   if (!lands) return null;
   return {
-    lands, sumsUp: text(answer.sums_up, 200), replies: readVoices(answer, slots, person),
+    lands, sumsUp: whole(answer.sums_up, 150, 200), replies: readVoices(answer, slots, person),
     ...(poll ? { shares: poll.map((_, index) => Number(answer.poll?.[`choice${index + 1}`]) || 0) } : {}),
     ...(text(answer.offer?.brand, 50) && text(answer.offer?.wants) ? { offer: { who: text(answer.offer.brand, 50), wants: text(answer.offer.wants, 160) } } : {}),
   };
