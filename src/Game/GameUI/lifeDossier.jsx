@@ -14,6 +14,7 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
 import { StandingCard } from "./homeFront.jsx";
 import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
+import { KeptRules } from "./keptRules.jsx";
 import { LifeLore } from "./lifeLore.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
@@ -129,6 +130,7 @@ const Life = ({ person, life, date, disabled }) => {
     {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
     {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.about}</p></Section>}
     <Section title="The story behind you"><LifeLore person={person} disabled={disabled} /></Section>
+    <Section title="Your rules for this game"><KeptRules disabled={disabled} /></Section>
     </>
     );
 };

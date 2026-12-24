@@ -147,6 +147,7 @@ import { describeGoalForAdvisor, playerGoalOf } from "../../runtime/playerGoal.j
 import { describeReportsForPrompt, normalizeReports } from "../../runtime/reports.js";
 import { describeDocumentsForAdvisor } from "../../runtime/reportDelivery.js";
 import { viewAsSeen } from "../../runtime/gameState.js";
+import { withKeptRules } from "../../runtime/kept.js";
 import { withCatchUp } from "./conversationCatchUp.js";
 import { ADVISOR_MEMORY_DIRECTIVE, advisorMemoryContextEntry, latestAdvisorMemory, splitAdvisorMemory } from "./advisorMemory.js";
 import { ADVISOR_RECIPIENT_TYPES, advisorOfficeStatus, advisorRecipientForReply, advisorRecipientType, assertAdvisorRecipientCanReply, chiefAdvisorProfile } from "../../runtime/advisorThreads.js";
@@ -3001,6 +3002,8 @@ export async function callAI(systemPrompt, history, opts = {}) {
     } catch {
         // Without the save the call goes out as it was built.
     }
+    // The player's own rules for this game, and the records kept by them: at the end, so that the prefix stays as it was.
+    systemPrompt = withKeptRules(systemPrompt, (await readJson(JSON_URLS.world, { defaultValue: {} }).catch(() => null))?.kept, providerOpts.taskKey);
     const directive = languageMode === "none" ? ""
         : languageMode === "chat" ? chatLanguageDirective()
         : languageDirective();
@@ -4436,6 +4439,7 @@ export async function submitAIBatch({ customId, systemPrompt, history, taskKey, 
     } catch {
         // Without the save the batch goes out as it was built.
     }
+    systemPrompt = withKeptRules(systemPrompt, (await readJson(JSON_URLS.world, { defaultValue: {} }).catch(() => null))?.kept, taskKey);
     const apiKey = entry.apiKey.trim();
     if (!apiKey) return null;
 

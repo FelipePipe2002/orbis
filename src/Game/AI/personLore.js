@@ -4,6 +4,8 @@
 // What a player writes of their person's past stays in their words (runtime/lore.js). A model is asked two things of
 // it: who may know each passage, and what somebody would take this person for who knew none of the secrets.
 
+import { NAME_TOLD, hasSecrets, isFamily } from "../../runtime/lore.js";
+import { addGameDays } from "../../runtime/gameDates.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_LORE_TASK = "personLore";
@@ -37,6 +39,66 @@ export const readLore = (answer, passages, { nameOf = (said) => said, own = [] }
   const known = one.secret !== HIDDEN ? "all" : one.family === ALONE && !who.length ? "none" : "some";
   return { ...passage, title: text(one.title, 80) || text(passage.text, 40), known, who: known === "some" ? [...new Set(who)] : [], family: known === "some" && one.family !== ALONE };
 });
+
+// ---- What of it has been told --------------------------------------------------------------------------
+
+// Asked of whoever answers, beside the answer: that there are secrets is not said. Only where this names something is the
+// question below asked at all.
+export const learntField = (person, whose, asked = `What ${whose} has just been told, or found out, about ${text(person.name, 40)}, the family or the past of ${text(person.name, 40)}, that ${whose} did not know before: that alone, in one sentence.`) => (hasSecrets(person) ? { learnt: words(0, 200, `${asked} Empty if there was nothing of the kind.`) } : {});
+
+export const TOLD_AT_ONCE = 6;
+const NOT_A_WORD = "not a word of it";
+const HINTED = "only a hint: they may wonder, and do not know";
+const IN_PART = "a part of it, and the rest stays hidden";
+const WHOLLY = "yes, all that matters in it";
+const HEARD = "heard it";
+const MISSED = "was not there, or did not hear it";
+const NAME_NOT = "no";
+const NAME_SAID = "yes, they know now that it is the real name";
+const KEEPS = "keeps it";
+const CONFIDES = "tells one person, whom they trust or have to tell";
+const NOBODY_ELSE = "nobody";
+// `ears`: those who may have heard it; `words`: what was said and done; `others`: whom somebody could pass it on to.
+export const buildToldRequest = (person, { ears, passages, name = false, words: said, learnt = "", others = [] }, { country = "", date = "", rules = "", language = "" } = {}) => ({
+  tool: { name: "submit_told", description: "What has been given away.", schema: record({
+    ...Object.fromEntries(passages.map((_passage, index) => [`secret${index + 1}`, record({
+      by: words(0, 220, `The words or deeds that give away something of secret${index + 1}, copied from below. Empty if none do: to meet somebody, like them and learn ordinary things of them gives no secret away.`),
+      told: pick([NOT_A_WORD, HINTED, IN_PART, WHOLLY], `What these words and deeds have given away of secret${index + 1}.`),
+    })])),
+    ...(name ? { name: pick([NAME_NOT, NAME_SAID], `Whether they have learnt that the real name of ${text(person.name, 40)} is ${text(person.trueName, 60)}. That the name was spoken of is not enough.`) } : {}),
+    ...Object.fromEntries(ears.flatMap((one, index) => [
+      ...(ears.length > 1 ? [[`heard${index + 1}`, pick([HEARD, MISSED], text(one.name, 60))]] : []),
+      ...(others.length ? [[`then${index + 1}`, record({
+        does: pick([KEEPS, CONFIDES], `What ${text(one.name, 60)} does with it in the weeks after, by who they are, how they feel about ${text(person.name, 40)}, and whether they were asked to keep it. Most people keep what a friend asked them to keep.`),
+        whom: pick([NOBODY_ELSE, ...others], "Whom they tell."),
+      })]] : []),
+    ])),
+  }) },
+  systemPrompt: [
+    `A player lives as ${person.name}, who has secrets. You are told what has just been said and done, and say of each secret what of it has been given away. Only what was really said or shown counts, not what somebody could work out; what is a lie or a joke gives nothing away.`, worldLine({ country, date, rules }),
+    `[Those who may have heard it]\n${ears.map((one) => `- ${one.name}${one.is ? `, ${one.is}` : ""}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}`, inLanguage(language),
+  ].filter(Boolean).join("\n\n"),
+  userMessage: `[The secrets]\n${passages.map((passage, index) => `secret${index + 1}. ${text(passage.text, 700)}`).join("\n\n") || "The real name."}\n\n[What was said and done]\n${String(said).slice(0, 5000)}${learnt ? `\n\n[What was learnt by it, as it was put down]\n${text(learnt, 300)}` : ""}`,
+});
+// [{ id, who, part, passes }] for runtime/lore.js withSecretsTold. `roll`: 0..1 by a word, for the day it is passed on.
+const sayings = (value) => [...new Set(String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3))];
+export const readTold = (answer, { ears, passages, name = false, learnt = "", others = [] }, { date = "", roll = () => 0.5 } = {}) => {
+  const told = passages.map((passage, index) => ({ passage, ...answer?.[`secret${index + 1}`] })).filter((one) => text(one.by).length > 3);
+  const whole = told.filter((one) => one.told === WHOLLY);
+  // (What they know of a part is what they said they had learnt: whoever wrote it down knowing the rest told of the rest, too, "but not
+  // that he is the heir". It stands with the one secret it is nearest to.)
+  const said = new Set(sayings(learnt));
+  const part = whole.length || text(learnt).length < 8 ? null : told.filter((one) => one.told === IN_PART).map((one) => ({ ...one, near: sayings(one.passage.text).filter((word) => said.has(word)).length })).sort((one, other) => other.near - one.near)[0];
+  const given = [...whole.map((one) => ({ id: one.passage.id })), ...(part ? [{ id: part.passage.id, part: text(learnt, 300) }] : []), ...(name && answer?.name === NAME_SAID ? [{ id: NAME_TOLD }] : [])];
+  return ears.flatMap((one, index) => {
+    if (ears.length > 1 && answer?.[`heard${index + 1}`] !== HEARD) return [];
+    const then = answer?.[`then${index + 1}`];
+    const on = date ? addGameDays(date, 3 + Math.floor(roll(one.name) * 12)) : "";
+    // (Nobody passes on to their friend what the friend has just heard beside them; and a family keeps to itself.)
+    const passes = then?.does === CONFIDES && others.includes(then.whom) && on && !isFamily(one) ? { to: then.whom, on } : null;
+    return given.map((entry) => ({ ...entry, who: one.name, ...(passes ? { passes } : {}) }));
+  });
+};
 
 export const buildSeemsRequest = (person, { language = "" } = {}) => ({
   tool: { name: "submit_seems", description: "What people take them for.", schema: record({

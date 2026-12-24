@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
 import { LORE_MOST } from "../../runtime/lore.js";
 import { ABOUT_MOST } from "../../runtime/person.js";
+import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
 
 const LABEL = { color: "rgba(255,255,255,0.75)", display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.3rem" };
@@ -22,6 +23,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const [about, setAbout] = useState("");
   const [loreText, setLoreText] = useState("");
   const [trueName, setTrueName] = useState("");
+  const [rules, setRules] = useState("");
   const [country, setCountry] = useState("");
   const [town, setTown] = useState("");
   const [pay, setPay] = useState("");
@@ -33,7 +35,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const ready = Boolean(name.trim() && chosen) && !busy;
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), rules: rules.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
@@ -83,6 +85,11 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
       <details>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>What you are good at (optional)</summary>
         <SkillEditor skills={skills} disabled={busy} onChange={setSkills} />
+      </details>
+      <details>
+        <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>Your rules for this game (optional)</summary>
+        <textarea aria-label="Your rules for this game" value={rules} rows={4} maxLength={4000} placeholder={RULES_EXAMPLE} onChange={(event) => setRules(event.target.value)} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
+        <span style={{ ...HINT, display: "block" }}>{RULES_TOLD}</span>
       </details>
       <div style={{ display: "flex", gap: "0.5rem" }}>
         <button type="submit" className="oh-tap-row" disabled={!ready} style={{ ...BUTTON, background: "#e8c37a", borderColor: "#e8c37a", color: "#221a0a", cursor: ready ? "pointer" : "default", flex: 1, opacity: ready ? 1 : 0.5 }}>{busy ? "Creating…" : "Begin this life"}</button>

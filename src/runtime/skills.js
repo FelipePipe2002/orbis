@@ -19,7 +19,8 @@ const within = (value, low, high) => Math.max(low, Math.min(high, value));
 const round2 = (value) => Math.round(value * 100) / 100;
 
 export const CUSTOM_MOST = 18;
-export const SKILL_NAME_MOST = 28;
+// ("Defence Against the Dark Arts" has 29 letters: cut at 28 it was no subject of the school, and nobody practised it.)
+export const SKILL_NAME_MOST = 40;
 
 // What every human has, and what it is for, as the AI is told.
 export const GENERAL = Object.freeze({

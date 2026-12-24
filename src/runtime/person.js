@@ -20,7 +20,8 @@
 //   life (`matter`, `own`: AI/personOthers.js, weekly since `othersSince`); what the two agreed on is
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
-import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore } from "./lore.js";
+import { withRules } from "./kept.js";
+import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
@@ -153,7 +154,7 @@ export const normalizePerson = (raw) => {
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
     // The story behind them, in the player's words, and who may know it (runtime/lore.js). `loreText`: as it was typed, until it
     // has been gone through; `seems`: what people take them for; `trueName`: where they live under another.
-    ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
+    ...(String(raw.loreText ?? "").trim() ? { loreText: String(raw.loreText).slice(0, LORE_MOST) } : {}), ...(list(raw.lore).length ? { lore: normalizeLore(raw.lore) } : {}), ...(list(raw.nameTo).length ? { nameTo: normalizeTold(raw.nameTo) } : {}), ...(clean(raw.seems, 420) ? { seems: clean(raw.seems, 420) } : {}), ...(clean(raw.trueName, 60) && fold(raw.trueName) !== fold(name) ? { trueName: clean(raw.trueName, 60) } : {}),
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
@@ -257,8 +258,8 @@ export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
 // The world of a game begun as somebody: what was typed about them, to be
 // filled in when the game is opened. The scenario is not touched.
 // `castId`: somebody of the scenario's own cast (lifeWorld.js), who is all written already.
-export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [] } = {}, { date = "" } = {}) => ({
-  ...(world ?? {}),
+export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [], rules = "" } = {}, { date = "" } = {}) => ({
+  ...(world ?? {}), ...(clean(rules) ? { kept: withRules(world?.kept, rules) } : {}),
   person: normalizePerson((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
 });
 
@@ -876,7 +877,7 @@ export const withTalkBegunAnew = (person, who) => {
   const known = before?.date === last ? before : null;
   const first = one.talk.findIndex((line) => line.me && line.date === last);
   return normalizePerson({
-    ...person, agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
+    ...withNothingTold(person, one.name, last), agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
     people: person.people.map((other) => (other !== one ? other : {
       // (Of a talk begun before that was kept, what they wanted then is not known: nothing in particular.)
       ...rest, wants: known ? known.wants : "", feels: known ? known.feels : one.feels - (swayed?.date === last ? swayed.by : 0),

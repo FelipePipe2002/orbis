@@ -43,6 +43,8 @@ import {
 } from "../AI/providerConfig.js";
 import { formatResetTime } from "../AI/fallbackRunner.js";
 import { ServerModelPicker } from "./ServerModelPicker.jsx";
+import { useGameEntered } from "../../runtime/gameEntry.js";
+import { KeptRules } from "./keptRules.jsx";
 import { useWorldBackground } from "../Map/useWorldState.js";
 import { announceRequestBudgetChange, describeJumpCost, requestDay, requestSettings, requestsByTask, setNoRequestLimit } from "../AI/requestBudget.js";
 import {
@@ -2979,6 +2981,7 @@ const SettingsWorkspace = ({
         </nav>
     );
 
+    const gameOpen = useGameEntered();
     const page = SETTINGS_SECTIONS.find((section) => section.key === activeSection);
     const pageTitle = page?.label ?? "Settings";
     const pageDescription = page?.description ?? "";
@@ -3150,6 +3153,7 @@ const SettingsWorkspace = ({
 
             {activeSection === "ai" && (
                 <>
+                {gameOpen && <SettingsSection title="Your rules for this game" description="What the AI must always hold to or write down in the game that is open."><KeptRules /></SettingsSection>}
                 <FallbackListSection />
                 <ConnectionsSection />
                 <ReasoningSection />

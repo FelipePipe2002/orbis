@@ -8,7 +8,7 @@ import { useBackToClose } from "../../runtime/backToClose.js";
 import { dedupeByName, landHolderNames, pickableCountries } from "../../runtime/countryList.js";
 import ReactDOM from "react-dom";
 import { sendDiplomaticMessage, startDiplomaticChat, loadDiplomaticHistory } from "../AI/main.jsx";
-import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, processPendingEventOutreach, runChatActionBatch, suggestDiplomaticReply, wordDiplomaticMessage } from "../AI/gameplayLazy.js";
+import { answerPeaceInChat, checkDemandReply, ensureCountryAssessed, noteTalk, processPendingEventOutreach, runChatActionBatch, suggestDiplomaticReply, wordDiplomaticMessage } from "../AI/gameplayLazy.js";
 import { CallToArmsCard, PeaceOfferCard, PeaceTermsForm, sendPeaceAnswer } from "./warAndPeace.jsx";
 import { describeTerms, warBetween } from "../../runtime/peaceTerms.js";
 import { peaceOffersForThread, placePeaceOffers } from "./peacePlacement.js";
@@ -1697,6 +1697,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             const repliedOn = asked?.time || gameDate;
             try {
                 const { reply, reaction, memorySummary, peace } = await sendDiplomaticMessage(playerMessage, country.name, countries, { chatId: chat.id, catchUp: asked?.catchUp || "" });
+                void noteTalk({ who: country.name, said: playerMessage, reply });
                 // The thread's rolling durable memory rides on the reply that
                 // produced it, so a reopened thread, the advisor's one-off sends
                 // and the world director read the same continuity. Its id is set

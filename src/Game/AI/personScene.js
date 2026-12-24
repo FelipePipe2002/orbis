@@ -10,6 +10,7 @@
 import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, NEW_PAY, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
+import { learntField } from "./personLore.js";
 import { inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_SCENE_TASK = "personScene";
@@ -48,6 +49,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       }) },
       stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
       changed: words(0, 220, `What is different now from how the page was written, in one sentence. Empty while nothing is.`),
+      ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
       who: pick([NOBODY, ...known], "Whom it is mostly with."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
       ...(first ? {} : { new_work: words(0, 130, `Only if one of these very lines tells ${name} in so many words that the work is theirs: the work, in one line. An interest, a test or a promise is none. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country.") }),
       ...(sum ? { money: pick(["nothing changes hands", `${name} pays it`, `${name} is given it`], "The sum just named.") } : {}),
@@ -102,6 +104,6 @@ export const readScene = (answer, person, said, entry = null) => {
   return {
     lines: fresh, ends: ends === "on" ? "" : ends, changed: text(answer.changed, 260), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
-    wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "",
+    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "",
   };
 };

@@ -534,11 +534,13 @@ import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsReq
 import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
-import { LORE_AT_ONCE, PERSON_LORE_TASK, buildLoreRequest, buildSeemsRequest, readLore, readSeems } from "./personLore.js";
-import { isFamily, isShortLore, loreKnownTo, passagesOf } from "../../runtime/lore.js";
+import { LORE_AT_ONCE, PERSON_LORE_TASK, TOLD_AT_ONCE, buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
+import { isFamily, isShortLore, knowTrueName, knowsOf, knowsTrueName, loreKnownTo, passagesOf, saysTrueName, withKnowingShown, withSecretsPassed, withSecretsTold } from "../../runtime/lore.js";
+import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping, readSort } from "./keptRequest.js";
+import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
 import { PERSON_SCENE_TASK, buildSceneRequest, readScene } from "./personScene.js";
 import { PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildTalkRequest, readLines, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, chapterDue, forLife, eraDue, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, chapterDue, describePerson, forLife, eraDue, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, withPosted, withSceneBeat, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -9788,6 +9790,7 @@ export const sendAdvisorDraftedMessage = async ({ countryName, text }) => {
       priorMessages,
       chatId: existing?.id ?? "",
     });
+    void noteTalk({ who: recipient.name, said: trimmedText, reply });
 
     const userMessage = {
       role: "user",
@@ -11500,6 +11503,8 @@ const applySimulationResult = async ({
   await fileStolenDocuments(reportDeliveries, { world: nextWorld, game: nextGame, lastEventId: lastTurnEventId, campaignId });
   // And the advisor flags each new paper in its conversation.
   await postDocumentNotices(reportDeliveries, { lastEventId: lastTurnEventId, date: nextGame.gameDate, campaignId });
+  // And the records the player has asked for are gone through by what it brought, while they read it.
+  noteTurn(result);
 
   return {
     actions: actionsToWrite,
@@ -17211,6 +17216,8 @@ export const runChatActionBatch = async ({
     `Chat #${stored.id}: one request acted for ${aiParticipants.length} participant(s) - ${outcome.applied.length} conversational action(s), ${partitioned.formal.length - formalRejected.length} formal institution action(s), ${lifecycleActions.length - lifecycleRejected.length} lifecycle response(s) applied; ${combinedRejected.length} refused.`,
     { applied: outcome.applied.map((action) => `${action.actorName}:${action.type}`), formal: partitioned.formal.map((action) => `${action.actorName}:${action.type}`), lifecycle: lifecycleActions.map((action) => `${action.actorName}:${action.decision}`), rejected: combinedRejected.map((entry) => entry.reason) });
 
+  const spoken = outcome.events.filter((event) => event.kind === "message" && normalizeString(event.text)).map((event) => `${event.by}: ${normalizeString(event.text).slice(0, 900)}`);
+  if (playerMessage && spoken.length) noteKept([[`${player} to ${aiParticipants.join(", ")}: ${normalizeString(playerMessage).slice(0, 1200)}`, ...spoken].join("\n")], turnTime);
   const committedChannel = committedInstitution?.channel || committedLifecycle?.channel || null;
   const finalChatEvents = committedChannel?.events?.length
     ? committedChannel.events
@@ -19784,6 +19791,125 @@ export const findGifts = async ({ signal } = {}) => {
   await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, people: normalizeArray(latest.person.people).map((one) => (found.has(one?.name) && (!one.manner || (!one.voice && !one.animal)) ? { ...one, ...found.get(one.name), ...(normalizeArray(one.skills).length ? { skills: one.skills } : {}) } : one)) } } : null));
 };
 
+// ---- Beside the game: what is written down while the player goes on ---------------------------------------------
+//
+// One thing after another, and before time moves on again: a turn is written on the world as it was read.
+let besides = Promise.resolve();
+const beside = (what, work) => {
+  const campaign = activeCampaignId();
+  besides = besides.then(() => (activeCampaignId() === campaign ? work(campaign) : null)).catch((error) => logDebugEvent("turn", what, error, { problem: true }));
+  return besides;
+};
+// (Whoever gives up waiting gives up.)
+const besidesDone = (signal) => (!signal ? besides : Promise.race([besides, new Promise((resolve) => { if (signal.aborted) resolve(); else signal.addEventListener("abort", resolve, { once: true }); })]));
+
+// The player's own rules for this game (runtime/kept.js): each is gone through once, and what they ask to have written down is
+// kept by what is said and what happens.
+const mutateKept = (change) => mutateWorldState((latest) => { const kept = change(normalizeKept(latest?.kept)); return { ...latest, kept }; });
+const nameKnown = (person) => (person?.trueName ? `The real name of ${person.name}, ${person.trueName}, is known to: ${knowTrueName(person).join(", ") || "nobody"}. To nobody else.` : "");
+const knownToday = (world, game, events) => {
+  const person = normalizePerson(world?.person);
+  return [
+    `It is ${normalizeString(game?.gameDate)}. ${person ? "" : `The player governs ${normalizeString(game?.country)}.`}`,
+    person ? describePerson(person, { diary: 12, lore: normalizeArray(person.lore).slice(0, 30) }) : "",
+    nameKnown(person),
+    `[What has happened lately]\n${normalizeEvents(events).slice(person ? -6 : -25).map((event) => `- ${event.date} ${event.title}`).join("\n")}`,
+  ].filter(Boolean).join("\n\n");
+};
+const sortRules = async (campaign, { signal } = {}) => {
+  const { world, game, events } = await readGameStateBundle({ force: true });
+  const about = { player: normalizeString(world?.person?.name) || normalizeString(game?.country), language: normalizeString(world?.language || game?.language) };
+  const date = normalizeString(game?.gameDate);
+  for (const rule of normalizeKept(world?.kept).rules.filter((one) => !one.sorted)) {
+    const parts = readSort(await askLocalModel(KEPT_TASK, { ...buildSortRequest(rule, { ...about, known: knownToday(world, game, events) }), signal }), rule);
+    if (activeCampaignId() !== campaign) return;
+    await mutateKept((kept) => (kept.rules.some((one) => one.id === rule.id && one.what === rule.what) ? withRuleSorted(kept, rule.id, parts, date) : kept));
+    logDebugEvent("turn", `A rule of the player's: ${rule.what}`, parts);
+  }
+};
+const keepRecords = async (campaign, { signal } = {}) => {
+  const { world, game } = await readGameStateBundle({ force: true });
+  const { news, rules } = normalizeKept(world?.kept);
+  if (!news.length) return;
+  const about = { player: normalizeString(world?.person?.name) || normalizeString(game?.country), facts: nameKnown(normalizePerson(world?.person)), language: normalizeString(world?.language || game?.language) };
+  let records = recordsOf({ rules });
+  for (const piece of inPieces(news)) {
+    const found = records.length ? readKeeping(await askLocalModel(KEPT_TASK, { ...buildKeepingRequest(records, piece.text, about), signal }), records) : [];
+    if (activeCampaignId() !== campaign) return;
+    records = records.map((one) => ({ ...one, ...found.find((other) => other.id === one.id) }));
+    await mutateKept((kept) => withoutNews(found.reduce((all, one) => withRecordChanged(all, one.id, one.now, normalizeString(game?.gameDate)), kept), piece.ids));
+    if (found.length) logDebugEvent("turn", "Written down for the player.", found);
+  }
+};
+const goThroughRules = (signal) => beside("A rule of the player's could not be gone through; it holds as it is written, and is asked about again.", async (campaign) => {
+  await sortRules(campaign, { signal });
+  // (What happened meanwhile.)
+  await keepRecords(campaign, { signal });
+});
+const noteKept = (texts, date) => {
+  const said = normalizeArray(texts).filter((one) => normalizeString(one).length > 3);
+  if (!said.length) return;
+  void beside("What happened could not be written down for the player; it waits.", async (campaign) => {
+    const kept = normalizeKept((await readGameStateBundle({ force: true })).world?.kept);
+    if (!kept.rules.length || (!recordsOf(kept).length && kept.rules.every((one) => one.sorted))) return;
+    await mutateKept((now) => withKeptNews(now, said, date));
+    // (One that could not be gone through when it was written.)
+    if (kept.rules.some((one) => !one.sorted)) await sortRules(campaign);
+    await keepRecords(campaign);
+  });
+};
+// What a turn has brought: its events, and the pages of a person's days.
+const noteTurn = ({ events, person, stopDate } = {}) => {
+  const round = Math.max(0, ...normalizeArray(person?.diary).map((entry) => entry.round ?? 0));
+  noteKept([
+    ...normalizeArray(events).map((event) => `${normalizeString(event?.title)}. ${normalizeString(event?.description)}`),
+    ...normalizeArray(person?.diary).filter((entry) => entry.round === round && entry.kind !== "money").map((entry) => `${entry.title}. ${pageTold(entry, 1600)}`),
+  ], normalizeString(stopDate));
+};
+// What was said between governments (GameUI/chat.jsx).
+export const noteTalk = async ({ who, said, reply }) => {
+  const { country, gameDate } = await readGameData();
+  noteKept([[said && `${normalizeString(country)} to ${who}: ${normalizeString(said).slice(0, 1200)}`, reply && `${who}: ${normalizeString(reply).slice(0, 1200)}`].filter(Boolean).join("\n")], normalizeString(gameDate));
+};
+// More rules, one put in other words, or (without words) taken out.
+export const addRules = async ({ text: written } = {}) => { await mutateKept((kept) => withRules(kept, written)); void goThroughRules(); };
+export const changeRule = async ({ id, what = "" } = {}) => { await mutateKept((kept) => withRuleChanged(kept, id, what)); if (normalizeString(what)) void goThroughRules(); };
+export const changeRecord = async ({ id, now = "" } = {}) => { await mutateKept((kept) => withRecordChanged(kept, id, normalizeString(now))); };
+
+// What has been said and done before somebody, and whether it gave a secret away (personLore.js): the person, with it set down.
+const SECRETS_ASKED = "Given what somebody tells of themselves, find the secrets of their past that it gives away";
+const withSecretsHeard = async (person, { who, words, learnt }, context, { signal } = {}) => {
+  const ears = [...new Set(who)].map((name) => person.people.find((one) => one.name === name)).filter((one) => one && !one.animal);
+  const hidden = normalizeArray(person.lore).filter((passage) => passage.known !== "all" && ears.some((one) => !knowsOf(passage, one)));
+  const name = saysTrueName(person, `${words} ${learnt}`) && ears.some((one) => !knowsTrueName(person, one));
+  let passages = hidden;
+  if (hidden.length > TOLD_AT_ONCE) {
+    const said = `${learnt} ${words}`;
+    const docs = hidden.map((passage) => ({ text: `${passage.title}. ${passage.text}`, passage }));
+    const shared = (text) => { const own = new Set(said.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3)); return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => own.has(word)).length; };
+    const near = await nearestTo(vectors, said, docs, { what: SECRETS_ASKED, most: TOLD_AT_ONCE, narrow: true, waitMs: 20000, signal });
+    passages = (near.length ? near : docs.sort((one, other) => shared(other.text) - shared(one.text)).slice(0, TOLD_AT_ONCE)).map((one) => one.passage);
+  }
+  if (!ears.length || (!passages.length && !name)) return person;
+  const others = person.people.filter((one) => !ears.includes(one) && !one.animal && !isFamily(one)).map((one) => one.name).slice(0, 14);
+  const about = { ears, passages, name, words, learnt, others };
+  const told = readTold(await askLocalModel(PERSON_LORE_TASK, { ...buildToldRequest(person, about, context), signal }), about, { date: context.date, roll: (of) => hash(`${person.name}:${of}:${context.date}:passed`) });
+  if (told.length) logDebugEvent("turn", "A secret has been told.", told.map((one) => `${one.who}: ${passages.find((passage) => passage.id === one.id)?.title ?? "the real name"}${one.part ? ` (only: ${one.part})` : ""}${one.passes ? `; tells ${one.passes.to} on ${one.passes.on}` : ""}`));
+  return normalizePerson(withSecretsTold(person, told, { date: context.date }));
+};
+// The same after a talk, while the player reads the answer.
+const secretsHeard = (heardNow, context) => {
+  void beside("Whether a secret was told could not be asked.", async (campaign) => {
+    const person = normalizePerson((await readGameStateBundle({ force: true })).world?.person);
+    if (!person) return;
+    // (Or the name itself was said: then it is asked, whatever they made of it.)
+    if (!heardNow.learnt && !saysTrueName(person, heardNow.words)) return;
+    const next = await withSecretsHeard(person, heardNow, context);
+    if (next === person || activeCampaignId() !== campaign) return;
+    await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, ...(next.lore ? { lore: next.lore } : {}), ...(next.nameTo ? { nameTo: next.nameTo } : {}) } } : null));
+  });
+};
+
 // The story behind them, as it was typed: in passages, word for word, and of each who may know it (personLore.js).
 const loreOf = async (person, passages, context, { signal } = {}) => {
   const nameOf = (said) => castOf(context.life, said)?.name ?? person.people.find((one) => one.name.toLowerCase().split(" ").includes(said.toLowerCase()))?.name ?? said;
@@ -19820,6 +19946,18 @@ export const addLore = async ({ text: written, signal } = {}) => {
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before that was written down. Try again.");
   await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, lore: [...(latest.person.lore ?? []), ...found], ...(next.seems ? { seems: next.seems } : {}) } } : null));
   return found;
+};
+// A passage in other words, or (without words) taken out: who may know it is gone through anew, and whom it was told stays.
+export const changeLore = async ({ id, text: written = "", signal } = {}) => {
+  const campaign = activeCampaignId();
+  const bundle = await readGameStateBundle({ force: true });
+  const person = normalizePerson(bundle.world?.person);
+  const passage = person?.lore?.find((one) => one.id === id);
+  if (!passage) return;
+  const words = normalizeString(written).slice(0, 1200);
+  const [next] = words ? await loreOf({ ...person, lore: person.lore.filter((one) => one !== passage) }, [{ id, text: words }], { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal }) : [];
+  if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before that was written down. Try again.");
+  await mutateWorldState((latest) => (latest?.person ? { ...latest, person: { ...latest.person, lore: normalizeArray(latest.person.lore).flatMap((one) => (one.id !== id ? [one] : next ? [{ ...next, ...(one.told ? { told: one.told } : {}) }] : [])) } } : null));
 };
 // The passages of it that have to do with something: all, where they are few.
 const LORE_ASKED = "Given what somebody says or sets out to do, find the passages of their family's story it has to do with";
@@ -19879,6 +20017,8 @@ export const bringPersonToLife = async ({ about = null, signal } = {}) => {
   if (activeCampaignId() !== campaign) throw new Error("Another game was opened.");
   await mutateWorldState((latest) => ({ ...latest, person: next }));
   logDebugEvent("turn", `${next.name} is somebody: ${next.work}, with ${next.people.length} people in their life.`);
+  // (The rules typed with them are gone through once it is known who they are.)
+  if (normalizeKept(bundle.world?.kept).rules.some((one) => !one.sorted)) void goThroughRules(signal);
   return next;
 };
 
@@ -20391,6 +20531,16 @@ const livePersonDays = async ({ bundle, days, targetDate, signal, phases }) => {
     after = { ...after, term };
     after = normalizePerson(after);
   }
+  // What somebody found out by what was done, and what somebody else did not keep to themselves.
+  for (const plan of judged.plans.filter((one) => one.learnt && one.date <= to)) {
+    const page = after.diary.find((entry) => entry.round === round && entry.kind === "plan" && normalizeString(entry.plan) === normalizeString(plan.text)) ?? after.diary.find((entry) => entry.round === round && entry.kind === "plan" && entry.who === plan.who);
+    const there = [plan.who, ...normalizeArray(page?.lines).map((line) => line.who), ...after.people.filter((one) => plan.learnt.includes(one.name)).map((one) => one.name)].filter(Boolean);
+    try { after = await withSecretsHeard(after, { who: there, words: [`${person.name} sets out to: ${plan.text}`, plan.comes, page ? pageTold(page, 1600) : ""].filter(Boolean).join("\n"), learnt: plan.learnt }, { ...context, date: to }, { signal }); } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "Whether a secret was told could not be asked.", error, { problem: true });
+    }
+  }
+  after = normalizePerson(withSecretsPassed(after, to));
   const next = await withLongMemory(after, context, { date: to, signal, phases });
   // (Their pages are read while the model writes on, so that the next talk finds them at once.)
   void vectors.read(pagesAbout(next).slice(-300).map((page) => page.text), { signal }).catch(() => {});
@@ -20435,8 +20585,12 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     const now = normalizePerson(latest?.person);
     if (!now) return null;
     next = withTalk(now, { who, said: words, reply, sum: reply.sum, id: `agreed-${Date.now().toString(36)}` }, { date: context.date });
+    if (reply.shows) next = normalizePerson(withKnowingShown(next, who));
     return { ...latest, person: next };
   });
+  const exchange = [...person.people.find((one) => one.name === who).talk.filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`), `${person.name}: ${words}`, `${who}: ${reply.says}`];
+  secretsHeard({ who: [who], words: exchange.join("\n"), learnt: reply.learnt ?? "" }, context);
+  noteKept([`${person.name} talks with ${who}.\n${exchange.slice(-2).join("\n")}`], context.date);
   logDebugEvent("turn", `${person.name} talked with ${who}: ${reply.feels}${reply.agreed ? `; agreed: ${reply.agreed.text}` : ""}${reply.money ? `; ${reply.money} ${reply.sum}` : ""}.`, undefined, { verbose: true });
   return { reply, person: next };
 };
@@ -20474,6 +20628,9 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
     next = withSceneBeat(now, { entryId, said: words, beat }, { date });
     return { ...latest, person: next };
   });
+  const played = [`${person.name}: ${words}`, ...beat.lines.map((line) => (line.who ? `${line.who}: ${line.says}` : line.says))].join("\n");
+  secretsHeard({ who: [entry.who, ...normalizeArray(entry.lines).map((line) => line.who), ...beat.lines.map((line) => line.who)], words: played, learnt: beat.learnt ?? "" }, { ...context, date });
+  noteKept([`${entry.title}.\n${played}`], date);
   return { beat, person: next };
 };
 
@@ -20733,6 +20890,9 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
   const phases = createSkipPhases({ requestsUsed: () => budgetForPhases?.used ?? 0, onChange: onProgress });
   phases.enter("reading");
   try {
+  // (What was said a moment ago is still being written down.)
+  await besidesDone(signal);
+  throwIfAborted(signal, "Timeline jump cancelled.");
   const bundle = withDiplomaticLedgerMigration(await readGameStateBundle({ force: true }));
   const baseColors = await readJson(JSON_URLS.colors, { defaultValue: {}, force: true });
   // Fractional days are allowed so sub-day skips (e.g. 6h = 0.25) work; the game

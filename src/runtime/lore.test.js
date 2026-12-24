@@ -1,7 +1,7 @@
 /*! Open Historia — tests for the story behind the player's person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LORE_MOST, asCalled, isFamily, isShortLore, knowsNothing, knowsOf, knowsTrueName, loreKnownTo, loreTold, normalizeLore, passagesOf, seemsOf } from "./lore.js";
+import { LORE_MOST, NAME_TOLD, asCalled, isFamily, isShortLore, knowsNothing, knowsOf, knowsTrueName, learntOn, loreKnownTo, loreTold, normalizeLore, passagesOf, saysTrueName, seemsOf, withKnowingShown, withNothingTold, withSecretsPassed, withSecretsTold } from "./lore.js";
 import { describePerson, normalizePerson, worldWithPerson } from "./person.js";
 
 const squeeze = (value) => value.replace(/\s+/g, " ").trim();
@@ -69,4 +69,41 @@ test("a life begins with its story as it was typed, however long", () => {
   assert.equal(normalizePerson({ name: "Mara", trueName: "mara" }).trueName, undefined);
   assert.equal(isShortLore(lore), true);
   assert.equal(isShortLore(passagesOf(typed)), false);
+});
+
+test("whoever is told a secret knows it from then on, and only that one", () => {
+  const [, , pim] = person.people;
+  const told = normalizePerson(withSecretsTold(person, [{ id: "c", who: "Pim Jansen" }, { id: "b", who: "Pim Jansen", part: "They are an old family." }], { date: "2001-02-01" }));
+  assert.deepEqual(loreKnownTo(told, pim).map((passage) => passage.text), ["They live by the sea.", "They are an old family.", "Mara dreams of the fire."]);
+  assert.equal(knowsTrueName(told, pim), false, "a secret without the name in it does not give the name away");
+  assert.equal(knowsOf(told.lore[2], person.people[0]), false, "the family has not been told");
+  assert.match(loreTold(told.lore)[1], /minister, Pim Jansen \(only this of it: "They are an old family\."\)\)/);
+  assert.match(loreTold(told.lore)[2], /known only to Pim Jansen\)/);
+  const whole = normalizePerson(withSecretsTold(told, [{ id: "b", who: "Pim Jansen" }, { id: "a", who: "Pim Jansen" }], { date: "2001-02-03" }));
+  assert.deepEqual([whole.lore[1].told.length, whole.lore[1].told[0].part, whole.lore[0].told], [1, undefined, undefined]);
+  assert.equal(knowsTrueName(whole, pim), true, "the last Vances: the name is in it");
+  assert.deepEqual(learntOn(whole, "Pim Jansen", "2001-02-01"), ["The name", "The dream"]);
+});
+
+test("the real name is told by itself", () => {
+  const [, , pim] = person.people;
+  assert.equal(saysTrueName(person, "I am a Vance."), true);
+  assert.equal(saysTrueName(person, "We advance."), false);
+  const told = normalizePerson(withSecretsTold(person, [{ id: NAME_TOLD, who: "Pim Jansen" }], { date: "2001-02-01" }));
+  assert.equal(knowsTrueName(told, pim), true);
+  assert.equal(asCalled(told, pim, "Mara Vance!"), "Mara Vance!");
+  assert.deepEqual(learntOn(told, "Pim Jansen", "2001-02-01"), [""]);
+  assert.equal(knowsTrueName(normalizePerson(withNothingTold(told, "Pim Jansen", "2001-02-01")), pim), false, "the talk was begun anew");
+});
+
+test("what is not kept reaches somebody else, and the player learns of it when they let it be seen", () => {
+  const [, orr] = person.people;
+  const told = withSecretsTold(person, [{ id: "c", who: "Pim Jansen", passes: { to: "Edmund Orr", on: "2001-02-08" } }], { date: "2001-02-01" });
+  assert.equal(knowsOf(withSecretsPassed(told, "2001-02-07").lore[2], orr), false);
+  const passed = normalizePerson(withSecretsPassed(told, "2001-02-10"));
+  assert.deepEqual(passed.lore[2].told.map((one) => [one.who, one.from, one.quiet, one.passes]), [["Pim Jansen", undefined, undefined, undefined], ["Edmund Orr", "Pim Jansen", true, undefined]]);
+  assert.deepEqual(learntOn(passed, "Edmund Orr", "2001-02-08"), [], "the player's person does not know");
+  assert.equal(loreKnownTo(passed, orr).at(-1).from, "Pim Jansen");
+  assert.equal(withKnowingShown(passed, "Edmund Orr").lore[2].told[1].quiet, undefined);
+  assert.deepEqual(withSecretsPassed(passed, "2001-03-01").lore, passed.lore, "once");
 });

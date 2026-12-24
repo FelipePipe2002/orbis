@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
-import { buildLoreRequest, buildSeemsRequest, readLore, readSeems } from "./personLore.js";
+import { buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
 import { buildPostRequest } from "./personPost.js";
 import { buildBornRequest, readStories } from "./personRequest.js";
 import { buildSceneRequest } from "./personScene.js";
@@ -62,4 +62,27 @@ test("in a page, a letter and a talk the name nobody knows is not said by who do
   const told = readStories({ act1: { title: "A word", opens: "Rain.", talk: [{ who: "Jansen", says: "You stand too close to the flame, Vance." }], ask: "Well?" }, act2: { title: "A letter", comes: "The boat is late.", letter: "Dear Mara Vance, come soon. Pim", ask: "When?" }, act3: { title: "Old days", opens: "Fog.", talk: [{ who: "Edmund Orr", says: "Good evening, Miss Vance." }], ask: "Tea?" } },
     { acts: [{ who: "Pim Jansen", date: "2001-01-01" }, { who: "Pim Jansen", date: "2001-01-02", letter: "by boat" }, { who: "Edmund Orr", date: "2001-01-03" }] }, person);
   assert.deepEqual(told.acts.map((act) => act.lines.at(-1)?.says ?? act.story), ["You stand too close to the flame, Reed.", "The boat is late. “Dear Mara Reed, come soon. Pim”", "Good evening, Miss Vance."]);
+});
+
+test("what was told is asked of those who heard it, and a part stays a part", () => {
+  const ears = person.people;
+  const about = { ears, passages: [lore[1]], name: true, words: "Mara Reed: We are the Vances.", others: ["Ada Moe"] };
+  const { properties } = buildToldRequest(person, about, { date: "2001-01-01" }).tool.schema;
+  const [, hint, part, whole] = properties.secret1.properties.told.enum;
+  const [heard, missed] = properties.heard1.enum;
+  const [keeps, confides] = properties.then1.properties.does.enum;
+  const answer = { secret1: { by: "We are the Vances.", told: whole }, name: properties.name.enum[1], heard1: missed, heard2: heard, then1: { does: keeps }, then2: { does: confides, whom: "Ada Moe" } };
+  assert.deepEqual(readTold(answer, about, { date: "2001-01-01", roll: () => 0 }), [{ id: "b", passes: { to: "Ada Moe", on: "2001-01-04" }, who: "Pim Jansen" }, { id: "name", who: "Pim Jansen", passes: { to: "Ada Moe", on: "2001-01-04" } }]);
+  assert.deepEqual(readTold({ ...answer, name: "no", secret1: { by: "x y z", told: hint } }, about), []);
+  assert.deepEqual(readTold({ ...answer, name: "no", then2: undefined, secret1: { by: "We hid a king.", told: part } }, { ...about, learnt: "They hid a king." }), [{ id: "b", part: "They hid a king.", who: "Pim Jansen" }]);
+  assert.deepEqual(readTold({ ...answer, name: "no", secret1: { by: "", told: part } }, { ...about, learnt: "Mara is friendly." }), [], "what no words gave away was not told");
+});
+
+test("only whoever talks with somebody who has secrets is asked what they have learnt, and not that there are any", () => {
+  const { tool } = buildTalkRequest(person, "Pim Jansen", "Hello.", {});
+  assert.doesNotMatch(tool.schema.properties.learnt.description, /secret/i);
+  assert.equal(buildTalkRequest({ ...person, lore: undefined, trueName: undefined }, "Pim Jansen", "Hello.", {}).tool.schema.properties.learnt, undefined);
+  const quiet = buildTalkRequest(person, "Pim Jansen", "Hello.", { shared: [{ ...lore[1], quiet: true, from: "Edmund Orr" }] });
+  assert.match(quiet.systemPrompt, /Edmund Orr told you of it, and Mara Reed does not know that you know/);
+  assert.equal(quiet.tool.schema.properties.shows.enum.length, 2);
 });

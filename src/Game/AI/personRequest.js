@@ -13,6 +13,7 @@
 // but for that and the calendar.
 
 import { asCalled, knowsNothing } from "../../runtime/lore.js";
+import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
@@ -166,6 +167,7 @@ export const buildPlansRequest = (person, { named = [], country = "", from = "",
           day: plan.day ? pick([dayName(plan.day)]) : when.schema,
           who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
+          ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
           wants: words(0, 150, "What that person wants of them now. Something else, once they have had what they wanted; empty when nothing has changed."),
           ...(sumNamed(plan.text, person.money.unit) ? { sum: pick(Object.keys(namedSum(name)), `What becomes of the sum the plan names by the last day. Who buys, lends or gives, pays.`) } : {
             paid: pick(sizes, `What ${name} really paid for it by the last day. Asking, looking, applying and leaving a job cost nothing.`),
@@ -215,7 +217,7 @@ export const readPlans = (answer, person, { named = [], from = "", days = 1 } = 
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });

@@ -8,6 +8,7 @@ import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isFar } from "../../runtime/lifeWorld.js";
 import { normalizePerson, whatTheyAre, withTalkBegunAnew } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
+import { learntOn } from "../../runtime/lore.js";
 import { suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { BarTool, ChatDateSeparator, ChatGroupHeader, Composer, ComposerNote, ConversationBar, FilterPill, MessageBubble, RetryIcon, ThreadRow, TypingBubble, WorkspaceHeader, chatPanelStyle, composerFootStyle, formatChatDateLabel, threadStyle, wordingCardStyle } from "./chat.jsx";
 import { Face, Launcher, Words, changePerson, faceColor, feelingTold, selectDate, selectLife, useGifts, useLife, useLifeOpened } from "./life.jsx";
@@ -41,6 +42,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
     const life = useRuntimeState("world", selectLife);
     const talkedToday = one.talk.findLast((line) => line.me)?.date === today;
     const working = Boolean(said) || thinking;
+    const learnt = learntOn(person, one.name, today);
     useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [one.talk.length, said, lines.length]);
     useEffect(() => {
         const field = box.current;
@@ -100,6 +102,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack }) => {
                     </React.Fragment>
                 );
             })}
+            {!said && learnt.length > 0 && <p role="status" data-life-learnt={learnt.length} style={{ color: "#fbbf24", fontSize: "0.72rem", lineHeight: 1.5, margin: "0.2rem auto", textAlign: "center" }}><span data-no-translate>{one.name}</span>{" "}<span>now knows your secret:</span>{" "}{learnt.map((title, index) => <React.Fragment key={title}>{index > 0 && ", "}{title ? <span data-no-translate>{title}</span> : <span>your real name</span>}</React.Fragment>)}</p>}
             {said && <MessageBubble msg={{ role: "user", text: said }}><Words text={said} /></MessageBubble>}
             {said && <TypingBubble speaker={one.name} face={face} />}
             <div ref={end} />

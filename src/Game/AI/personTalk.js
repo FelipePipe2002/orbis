@@ -14,6 +14,7 @@ import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
+import { learntField } from "./personLore.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_TALK_TASK = "personTalk";
@@ -35,7 +36,7 @@ const loreShared = (person, one, shared) => [
   // (Only what was written down as seen by strangers: what the player wrote of themselves is theirs.)
   person.seems && !isFamily(one) ? `As people see ${person.name}: ${person.seems}` : "",
   knowsTrueName(person, one) ? `You know that the real name of ${person.name} is ${person.trueName}. Before others you say ${person.name}.` : "",
-  shared.length ? `[What you know of the story behind ${person.name}]\n${shared.map((passage) => `- ${passage.known === "all" ? "" : "(a secret you share) "}${passage.text}`).join("\n")}\n${shared.some((passage) => passage.known !== "all") ? `A secret you speak of with ${person.name} alone, plainly, as somebody who was there or was told.` : ""}` : "",
+  shared.length ? `[What you know of the story behind ${person.name}]\n${shared.map((passage) => `- ${passage.known === "all" ? "" : passage.quiet ? `(a secret: ${passage.from || "somebody"} told you of it, and ${person.name} does not know that you know) ` : "(a secret you share) "}${passage.text}`).join("\n")}\n${shared.some((passage) => passage.known !== "all") ? `A secret you speak of with ${person.name} alone, plainly, as somebody who was there or was told.` : ""}` : "",
 ].filter(Boolean).join("\n");
 const list = (value) => (Array.isArray(value) ? value : []);
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
@@ -81,6 +82,7 @@ const ownLife = (person, one) => (!one.own?.length ? "" : [
   ...(one.own ?? []).slice(-3).map((entry) => `- ${entry.date}: ${entry.text} (${entry.known ? `${person.name} knows` : entry.secret ? `${person.name} does not know, and you would rather it stayed so` : `${person.name} does not know yet: tell it when there is room for it`})`),
 ].filter(Boolean).join("\n"));
 const TOLD_NOTHING = "nothing of it";
+const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [] } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
@@ -102,6 +104,8 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         ...(untold.length ? { told: pick([TOLD_NOTHING, ...untold.map((entry) => entry.text)], `Which of what is new in the life of ${one.name} was told in these very words.`) } : {}),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
+        ...(one.animal ? {} : learntField(person, one.name)),
+        ...(shared.some((passage) => passage.quiet) ? { shows: pick(Object.values(SHOWN), `Whether ${one.name} has let ${person.name} see that they know what they were told behind the back of ${person.name}.`) } : {}),
         // (Written anew after every line, a landlord's wish became that he stop asking.)
         still: pick(Object.values(WANTS), `What ${one.name} wants of ${person.name} in life, apart from how this talk goes.`),
         wants: words(0, 160, `Only if it is something else now: what ${one.name} wants of ${person.name} from now on, in one line. Else empty.`),
@@ -156,6 +160,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
     // (Work somebody only speaks of is not given yet.)
     ...(text(answer.new_work).length > 7 && [TAKEN.yes, TAKEN.beside].includes(answer.work) && !refused ? { work: text(answer.new_work, 160), pay: answer.pay, ...(answer.work === TAKEN.beside ? { beside: true } : {}) } : {}),
     ...(toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
+    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),

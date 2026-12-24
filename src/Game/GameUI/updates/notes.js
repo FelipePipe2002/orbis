@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/kept.js, AI/keptRequest.js, GameUI/keptRules.jsx, runtime/lore.js withSecretsTold.
+    id: "2026-12-your-own-rules",
+    kind: "minor",
+    date: "2026-12-24",
+    banners: [{
+      title: "Your own rules, and secrets that get around",
+      items: [
+        "Write your own rules for a game, one to a line: the AI holds to them in events, in talks and in what it remembers of older days.",
+        "Ask it to keep a list or a count, such as who knows your real name or what you owe, and it writes it down as things happen.",
+        "You find them in Settings, under AI, while a game is open. If you live as a person, they are also under \"Myself\", and in the form where you begin a life.",
+        "Tell somebody your secret, and they know it from then on: all of it, or only the part you told.",
+        "Not everybody keeps a secret. It may reach somebody you never told.",
+        "Who knows what is now kept by the AI. Change your story in your own words, and it goes through it again.",
+      ],
+    }],
+  },
+  {
     // runtime/lore.js, AI/personLore.js, GameUI/lifeLore.jsx, PersonCreator.jsx.
     id: "2026-12-the-story-behind-you",
     kind: "minor",
@@ -65,7 +82,7 @@ const NEW_UPDATES = [
         "Say who knows a secret. They will speak of it with you when you are alone; nobody else will know that there is one.",
         "Live under another name. Only your family and those who know your secret use the real one.",
         "What you wrote comes into your plans, your days and your talks where it matters.",
-        "Under \"Myself\" you can read it, say who may know what, and write more of it at any time.",
+        "Under \"Myself\" you can read it, and write more of it at any time.",
       ],
     }],
   },
