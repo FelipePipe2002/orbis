@@ -102,6 +102,10 @@ export function Said({ mine, name, children }) {
 }
 
 const paths = {
+  bell: <path d="M5 11a7 7 0 1 1 14 0v4l2 3H3l2-3ZM10 21h4M12 4V2" />,
+  sound: <path d="M3 9h4l6-5v16l-6-5H3Zm14-1q3 4 0 8m3-11q5 7 0 14" />,
+  mute: <path d="M3 9h4l6-5v16l-6-5H3Zm14 0 5 6m0-6-5 6" />,
+  flag: <path d="M5 22V3m0 1q4-3 8 0t7 0v10q-3 3-7 0t-8 0" />,
   up: <path d="m5 15 7-7 7 7" />,
   down: <path d="m5 9 7 7 7-7" />,
   close: <path d="M5 5l14 14M19 5 5 19" />,

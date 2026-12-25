@@ -5,8 +5,8 @@ import test from "node:test";
 const source = fs.readFileSync(new URL("./chat.jsx", import.meta.url), "utf8");
 
 test("diplomacy shell exposes Contacts, Institutions and Intelligence as first-class workspaces", () => {
-  assert.match(source, /data-diplomacy-workspace-header="modern"/);
-  assert.match(source, /Conversations, institutions and statecraft/);
+  assert.match(source, /<WorkspaceHeader title="Diplomacy"/);
+  assert.match(source, /<Tabs role="group" aria-label="Diplomacy"/);
   assert.match(source, /\["chats", "contacts", "Contacts"/);
   assert.match(source, /\["institutions", "institutions", "Institutions"/);
   assert.match(source, /\["spy", "intelligence", "Intelligence"/);
@@ -46,7 +46,7 @@ test("operations preserve current Beta spy mechanics rather than introducing a d
 });
 
 test("reports use Beta documents and existing intercepts", () => {
-  assert.match(source, /documentsReadableBy\(world\?\.reports, playerCountry\)/);
+  assert.match(source, /documentsReadableBy\(withoutUnseenReports\(world\?\.reports, unseen\), playerCountry\)/);
   assert.match(source, /Political assessments/);
   assert.match(source, /Intercepted traffic/);
   assert.match(source, /Documents on file/);

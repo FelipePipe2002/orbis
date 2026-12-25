@@ -3,6 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 const source = fs.readFileSync(new URL("./chat.jsx", import.meta.url), "utf8");
+const correspondence = fs.readFileSync(new URL("./conversation.css", import.meta.url), "utf8");
 const main = fs.readFileSync(new URL("./main.jsx", import.meta.url), "utf8");
 
 test("diplomacy refresh keeps counterpart-first titles and modern thread rows", () => {
@@ -20,11 +21,12 @@ test("open diplomacy has a participant header instead of the old text-only title
 });
 
 test("messages use bounded width, grouping, subtle accents and hover copy", () => {
-  assert.match(source, /maxWidth: isError \? "82%" : "min\(70%, 42rem\)"/);
+  assert.match(correspondence, /\.talk-entry \{[^}]*max-width: min\(84%, 42rem\)/);
   assert.match(source, /compact = false/);
   assert.match(source, /groupedWithNext/);
   assert.match(source, /CopyIcon/);
-  assert.match(source, /borderLeft: \(!isPlayer && !isError\)/);
+  assert.match(correspondence, /\.talk-words \{[^}]*border: 1px solid var\(--orb-brass-deep\)/);
+  assert.match(correspondence, /:focus-within\) \.talk-copy/);
 });
 
 test("reactions render as a multi-reaction strip rather than one floating badge", () => {
@@ -42,7 +44,9 @@ test("composer uses the modern send icon and preserves auto-growing textarea beh
 });
 
 test("diplomacy yields space to the live desktop right drawer", () => {
-  assert.match(source, /width: "min\(58rem, calc\(100vw - 1rem - var\(--oh-right-drawer-safe-offset, 0px\)\)\)"/);
+  const frame = fs.readFileSync(new URL("./orbis/MapPanel.jsx", import.meta.url), "utf8");
+  assert.match(frame, /sizeKey === "chat" && !mobile \? "var\(--oh-right-drawer-safe-offset, 0px\)"/);
+  assert.match(source, /<MapPanel title=\{title\}.*sizeKey="chat"/);
   assert.match(main, /const RIGHT_DRAWER_SAFE_OFFSET_VAR = "--oh-right-drawer-safe-offset"/);
   assert.match(main, /const rightDrawerSafeOffset = rightDrawerOpen && !isMobile/);
   assert.match(main, /style\.setProperty\(RIGHT_DRAWER_SAFE_OFFSET_VAR, rightDrawerSafeOffset\)/);

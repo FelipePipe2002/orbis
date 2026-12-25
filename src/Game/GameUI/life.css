@@ -12,8 +12,6 @@
 .oh-life-tabs { border: 1px solid var(--life-line); border-radius: 8px; display: flex; overflow: hidden; }
 .oh-life-tabs button { background: none; border: 0; color: rgba(255, 255, 255, 0.62); cursor: pointer; font: inherit; font-size: 0.72rem; font-weight: 750; min-height: 1.9rem; padding: 0 0.75rem; }
 .oh-life-tabs button[aria-pressed="true"] { background: rgba(134, 201, 231, 0.18); color: #eaf7fd; }
-.oh-life-line { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; color: rgba(255, 255, 255, 0.93); cursor: pointer; font: inherit; font-size: 0.82rem; line-height: 1.45; padding: 0.5rem 0.7rem; text-align: left; }
-.oh-life-line:hover { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.5); }
 .oh-life-main { background: #3b82f6; border: 1px solid #3b82f6; border-radius: 9px; color: #fff; cursor: pointer; font: 750 0.76rem sans-serif; min-height: 2.1rem; padding: 0 0.9rem; }
 .oh-life-main:disabled { cursor: default; opacity: 0.5; }
 .oh-life-error { color: #fca5a5; font-size: 0.74rem; line-height: 1.45; }
@@ -39,4 +37,4 @@
 .oh-life-begin summary { color: var(--life-accent, #7dd3fc); cursor: pointer; font-size: 0.76rem; font-weight: 650; min-height: 1.6rem; }
 .oh-life-rewrite { display: grid; gap: 0.6rem; justify-items: start; margin-top: 0.4rem; }
 .oh-life-rewrite textarea { background: rgba(9, 9, 12, 0.58); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px; box-sizing: border-box; color: #fff; font: inherit; font-size: 0.8rem; line-height: 1.5; padding: 0.6rem 0.7rem; resize: vertical; width: 100%; }
-:is(.oh-life-tabs, .oh-life-begin, .oh-life-ballot) :focus-visible, .oh-life-line:focus-visible, .oh-life-main:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+:is(.oh-life-tabs, .oh-life-begin, .oh-life-ballot) :focus-visible, .oh-life-main:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }

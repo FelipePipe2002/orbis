@@ -83,6 +83,20 @@ const NEW_UPDATES = [
           "Use the arrow keys to choose a result and press Enter to go there.",
         ] },
       ],
+    }, {
+      theme: "mapmakersDesk",
+      title: "Letters and reports",
+      lead: "Keep your place in a conversation while you check who else has written.",
+      sections: [
+        { heading: "Conversations", icon: "note", items: [
+          "On a wide screen, pick a name on the left to read and reply on the right.",
+          "When playing as a person, start a reply and switch to another name. Your draft stays with the person you wrote it for.",
+        ] },
+        { heading: "Diplomacy", icon: "flag", items: [
+          "Search for a country to start a conversation. Check your networks, warnings and latest reports in Intelligence.",
+          "Reports tied to a world event arrive when you reach that event.",
+        ] },
+      ],
       button: "Back to the game",
     }],
   },

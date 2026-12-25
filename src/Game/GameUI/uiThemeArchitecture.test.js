@@ -58,9 +58,9 @@ test("Actions, Projects and diplomatic conversation chrome consume tokens while 
   assert.match(actions, /backgroundColor: "var\(--oh-ui-bg,/);
   assert.match(projects, /const cardStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-surface,/);
   assert.match(projects, /const selectStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-surface,/);
-  assert.match(diplomacy, /data-diplomacy-header="modern"[\s\S]*?background: "var\(--oh-ui-header,/);
-  assert.match(diplomacy, /data-diplomacy-composer="modern"[\s\S]*?background: isInstitutionCouncil \? "transparent" : "var\(--oh-ui-header,/);
-  assert.match(diplomacy, /color-mix\(in srgb, \$\{accentColor\} 4%, var\(--oh-ui-surface,/);
+  assert.match(diplomacy, /data-diplomacy-header="modern" className="talk-bar"/);
+  assert.match(diplomacy, /data-diplomacy-composer="modern" className="talk-foot"/);
+  assert.match(read("./conversation.css"), /\.talk-entry\[data-mine\] \.talk-words \{ background: var\(--orb-paper\)/);
   // These colors encode game meaning and must not be derived from user accent.
   assert.match(projects, /if \(flags\.overdue\) return "#ef4444";/);
   assert.match(projects, /if \(flags\.stale \|\| flags\.milestoneMissed\) return "#f59e0b";/);

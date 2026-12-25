@@ -138,6 +138,8 @@ Every launcher uses a `hasOpened` latch so the panel body isn't mounted until fi
 
 ### 3.1 ChatPanel (diplomacy)
 
+The shared conversation layout in `conversation.css` keeps the roster beside the thread on a desktop. On a narrow panel the roster and thread take turns. Personal conversations keep a draft per recipient in local component state. Private simulation fields stay outside the rendered messages. Country chat applies the unseen-event filter to threads, messages and intercepts. Intelligence and Institutions also apply `withoutUnseenReports` before checking access and counting, sorting or previewing documents.
+
 | Concern | Detail | Connects to |
 |---|---|---|
 | Data | `chats` from `readChatsState`/`writeChatsState`; player country + date from `useRuntimeState("game", selectGameIdentity)`. A list that could not be read is not taken for an empty one: a strip says *Could not load your conversations.* with **Retry**, and nothing is saved until a read succeeds (chats begun meanwhile join the list when it loads). A save that fails says *Your latest messages were not saved.*, keeps the list in memory, and **Retry** saves it again. The advisor does the same for its conversation (`StorageProblemNotice`). | `src/runtime/gameState.js`, `src/runtime/runtimeStore.js` |

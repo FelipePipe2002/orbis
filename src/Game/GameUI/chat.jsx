@@ -1,8 +1,12 @@
 /*! Open Historia — portions (era diplomacy + mobile panel sizing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { DockButton } from "./orbis/Frame.jsx";
-import { Panel, Icon } from "./orbis/parts.jsx";
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Report } from "./orbis/Report.jsx";
+import { Button, Field, Figure, Icon, Label, Meta, Panel, Row, Scroll, Tab, Tabs, Write } from "./orbis/parts.jsx";
+import { MapPanel } from "./orbis/MapPanel.jsx";
+import "./conversation.css";
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PanelCorner, usePanelSize } from "./panelResize.jsx";
+
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, isTouchPrimary, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { governs } from "../../runtime/leaders.js";
@@ -41,7 +45,6 @@ import StorageProblemNotice from "./storageProblemNotice.jsx";
 import { useMainMenuOpen } from "./libraryBar";
 import {
     JSON_URLS,
-    getNationColors,
     getNationFlags,
     loadCountryNames as loadCachedCountryNames,
     loadRegionCatalog,
@@ -62,7 +65,7 @@ import { uiString } from "../../runtime/translator.js";
 import { compareGameDates, formatGameDateReadable, normalizeGameDate, parseGameDate } from "../../runtime/gameDates.js";
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { UNSEEN_EVENTS_CHANGED, withoutUnseenChats, withoutUnseenIntercepts, withoutUnseenMessages } from "../../runtime/unseenEvents.js";
+import { UNSEEN_EVENTS_CHANGED, withoutUnseenChats, withoutUnseenIntercepts, withoutUnseenMessages, withoutUnseenReports } from "../../runtime/unseenEvents.js";
 import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
 import { unseenEventIdsFor, useUnseenEventIds } from "./useUnseenEvents.js";
 import InstitutionsWorkspace, { Emblem as InstitutionEmblem, Facts as InstitutionFacts, SmallPill as InstitutionPill } from "./InstitutionsWorkspace.jsx";
@@ -225,7 +228,6 @@ const summarizeDiplomaticParticipants = (countries) => {
 //      still knows which one this tile is.
 //   3. the scenario's flags.json by code, then a community-hub flag post.
 
-const FALLBACK_FLAG_EMOJI = "🏳";
 
 // "code::name" -> Promise<string|null>. Module-level so every component asking
 // about the same country shares one resolution, and the hub/flags.json are
@@ -358,57 +360,17 @@ const FlagImg = ({ url, alt = "", size = "1em", width, height }) => {
             src={bundledFlagUrl(url)}
             alt={alt}
             style={{
-                width: w, height: h, objectFit: "cover", borderRadius: "2px",
+                width: w, height: h, objectFit: "cover", borderRadius: "var(--orb-radius-in)",
                 display: "inline-block", verticalAlign: "middle",
-                boxShadow: "0 0 0 1px rgba(255,255,255,0.12)", flexShrink: 0,
+                boxShadow: "var(--orb-shadow)", flexShrink: 0,
             }}
         />
     ) : (
         <span aria-hidden="true" style={{
             display: "inline-flex", alignItems: "center", justifyContent: "center",
             width: w, height: h, verticalAlign: "middle", fontSize: size, flexShrink: 0,
-        }}>{FALLBACK_FLAG_EMOJI}</span>
+        }}><Icon name="flag" /></span>
     );
-};
-
-// ── Nation colors (from colors.json, same source as WorldMap) ─────────────────
-export const countryAccentColor = (name) => {
-    const colors = ["#ef4444","#f97316","#eab308","#22c55e","#14b8a6","#3b82f6","#94a3b8","#ec4899"];
-    let h = 0;
-    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-    return colors[h % colors.length];
-};
-
-// ── Nation colors ─────────────────────────────────────────────────────────────
-
-const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-const nationColorFromCode = (code, map) => {
-    if (!code) return null;
-    if (map && map[code]) {
-        const [r, g, b] = map[code];
-        return `rgb(${r},${g},${b})`;
-    }
-    if (code.length >= 3) {
-        const r = 64 + ALPHA.indexOf(code[0]) * 5;
-        const g = 64 + ALPHA.indexOf(code[2]) * 5;
-        const b = 64 + ALPHA.indexOf(code[1]) * 5;
-        return `rgb(${r},${g},${b})`;
-    }
-    return null;
-};
-
-const useNationColor = (code) => {
-    const [color, setColor] = useState(null);
-    useEffect(() => {
-        if (!code) return;
-        let cancelled = false;
-        getNationColors().then(map => {
-            if (!cancelled) setColor(nationColorFromCode(code, map));
-        });
-            return () => { cancelled = true; };
-    }, [code]);
-    return color;
 };
 
 // ── ThinkingDots ──────────────────────────────────────────────────────────────
@@ -521,7 +483,7 @@ const EnvelopeIcon = ({ filled }) => (
     <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor"
          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3.5 6.5 8.5 6 8.5-6" stroke={filled ? "rgba(24,24,27,0.9)" : "currentColor"} />
+    <path d="m3.5 6.5 8.5 6 8.5-6" stroke={filled ? "var(--orb-line-chosen)" : "currentColor"} />
     </svg>
 );
 
@@ -545,19 +507,19 @@ const PollCard = ({ poll, playerCountry, onVote }) => {
     const isTouch = useTouchPrimary();
     return (
         <div style={{
-            background: "rgba(59,130,246,0.08)",
-            border: "1px solid rgba(96,165,250,0.30)",
-            borderRadius: "12px",
+            background: "var(--orb-hover)",
+            border: "1px solid var(--orb-line-chosen)",
+            borderRadius: "var(--orb-radius-in)",
             display: "flex",
             flexDirection: "column",
             gap: "0.45rem",
             margin: "0.35rem 0",
             padding: "0.7rem 0.85rem",
         }}>
-            <span style={{ fontSize: "0.68rem", letterSpacing: "0.04em", color: "rgba(147,197,253,0.9)", textTransform: "uppercase" }}>
+            <span style={{ fontSize: "var(--orb-meta)", letterSpacing: "0.04em", color: "var(--orb-brass-lit)", textTransform: "uppercase" }}>
                 Vote{poll?.openedBy ? ` · called by ${poll.openedBy}` : ""}
             </span>
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, lineHeight: 1.35 }}>{poll?.question}</span>
+            <span style={{ fontSize: "var(--orb-base)", fontWeight: 700, lineHeight: 1.35 }}>{poll?.question}</span>
             {(poll?.tally ?? []).map((option) => {
                 const chosen = mine === option.id;
                 const share = total ? Math.round((option.votes / total) * 100) : 0;
@@ -566,7 +528,7 @@ const PollCard = ({ poll, playerCountry, onVote }) => {
                     <button
                         key={option.id}
                         type="button"
-                        className="oh-tap-row"
+                        className="oh-tap-row talk-poll"
                         disabled={Boolean(mine) || !onVote}
                         onClick={() => onVote?.(option.id)}
                         title={voters.length ? voters.join(", ") : "No vote yet"}
@@ -574,30 +536,30 @@ const PollCard = ({ poll, playerCountry, onVote }) => {
                             // Centred, not stretched, once a thumb-high row is
                             // taller than its text.
                             ...(isTouch ? { alignItems: "center" } : {}),
-                            background: `linear-gradient(to right, rgba(96,165,250,0.28) ${share}%, rgba(255,255,255,0.05) ${share}%)`,
-                            border: chosen ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.12)",
-                            borderRadius: "8px",
-                            color: "white",
+                            "--share": `${share}%`,
+                            border: chosen ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
+                            borderRadius: "var(--orb-radius-in)",
+                            color: "var(--orb-text)",
                             cursor: mine || !onVote ? "default" : "pointer",
                             display: "flex",
                             fontFamily: "inherit",
-                            fontSize: "0.78rem",
+                            fontSize: "var(--orb-small)",
                             justifyContent: "space-between",
                             padding: "0.4rem 0.6rem",
-                            textAlign: "left",
+                            textAlign: "start",
                         }}
                     >
                         <span>
-                            {option.label}{chosen ? " ✓" : ""}
+                            {option.label}{chosen && <Icon name="check" />}
                             {!canHover && voters.length > 0 && (
-                                <span data-no-translate style={{ color: "rgba(255,255,255,0.5)", display: "block", fontSize: "0.68rem", marginTop: "0.15rem" }}>{voters.join(", ")}</span>
+                                <span data-no-translate style={{ color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-meta)", marginTop: "0.15rem" }}>{voters.join(", ")}</span>
                             )}
                         </span>
-                        <span data-no-translate style={{ color: "rgba(255,255,255,0.55)" }}>{option.votes}</span>
+                        <span data-no-translate style={{ color: "var(--orb-muted)" }}>{option.votes}</span>
                     </button>
                 );
             })}
-            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.68rem" }}>
+            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                 {total === 0 ? "Nobody has voted yet" : `${total} vote${total === 1 ? "" : "s"} cast`}
                 {mine ? "" : " · your vote is yours to cast"}
             </span>
@@ -650,9 +612,9 @@ const ReactionChip = ({ emoji, members, flagUrlMap }) => {
     const tooltip = hovered ? ReactDOM.createPortal(
         <div ref={tooltipRef} style={{
             position: "fixed", left: pos.x, top: pos.y - 5, transform: "translate(-50%, -100%)",
-            background: "rgba(18,18,21,.98)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8,
-            boxShadow: "0 8px 24px rgba(0,0,0,.35)", padding: ".34rem .48rem", zIndex: 99999, pointerEvents: "none",
-            display: "flex", flexDirection: "column", gap: ".2rem", color: "rgba(255,255,255,.82)", fontSize: ".66rem", whiteSpace: "nowrap",
+            background: "var(--orb-panel)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)",
+            boxShadow: "var(--orb-shadow)", padding: ".34rem .48rem", zIndex: 99999, pointerEvents: "none",
+            display: "flex", flexDirection: "column", gap: ".2rem", color: "var(--orb-text)", fontSize: "var(--orb-meta)", whiteSpace: "nowrap",
         }}>
             {members.map((member) => (
                 <span key={member.country} style={{ display: "inline-flex", alignItems: "center", gap: ".32rem" }}>
@@ -672,13 +634,13 @@ const ReactionChip = ({ emoji, members, flagUrlMap }) => {
             onMouseLeave={canHover ? () => setHovered(false) : undefined}
             onClick={canHover ? undefined : () => (hovered ? setHovered(false) : handleMouseEnter())}
             title={names.join(", ")} style={{
-            minHeight: "1.55rem", padding: ".18rem .42rem", borderRadius: 999,
-            border: "1px solid rgba(255,255,255,.12)", background: "rgba(31,31,35,.94)",
+            minHeight: "1.55rem", padding: ".18rem .42rem", borderRadius: "var(--orb-radius-in)",
+            border: "1px solid var(--orb-line-soft)", background: "var(--orb-panel)",
             display: "inline-flex", alignItems: "center", gap: ".28rem", lineHeight: 1, cursor: "default",
-            boxShadow: "0 2px 8px rgba(0,0,0,.15)",
+            boxShadow: "var(--orb-shadow)",
         }}>
-            <span style={{ fontSize: ".78rem" }}>{emoji}</span>
-            {members.length > 1 && <span style={{ fontSize: ".61rem", fontWeight: 750, color: "rgba(255,255,255,.62)" }}>{members.length}</span>}
+            <span style={{ fontSize: "var(--orb-small)" }}>{emoji}</span>
+            {members.length > 1 && <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, color: "var(--orb-muted)" }}>{members.length}</span>}
             <span style={{ display: "inline-flex", alignItems: "center", marginLeft: members.length > 1 ? ".02rem" : 0 }}>
                 {members.slice(0, 3).map((member, index) => (
                     <span key={member.country} style={{ display: "inline-flex", marginLeft: index ? "-.2rem" : 0, zIndex: 3 - index }}>
@@ -762,14 +724,14 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
             disabled={busy}
             onClick={onClick}
             style={{
-                background: tone === "danger" ? "rgba(248,113,113,0.14)" : tone === "go" ? "rgba(74,222,128,0.14)" : "rgba(255,255,255,0.06)",
-                border: `1px solid ${tone === "danger" ? "rgba(248,113,113,0.45)" : tone === "go" ? "rgba(74,222,128,0.45)" : "rgba(255,255,255,0.16)"}`,
-                borderRadius: "8px",
-                color: "white",
+                background: tone === "danger" ? "var(--orb-risk-bg)" : tone === "go" ? "var(--orb-good-bg)" : "var(--orb-raised)",
+                border: `1px solid ${tone === "danger" ? "var(--orb-risk-line)" : tone === "go" ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`,
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
                 cursor: busy ? "default" : "pointer",
                 flex: 1,
                 fontFamily: "inherit",
-                fontSize: "0.78rem",
+                fontSize: "var(--orb-small)",
                 fontWeight: 700,
                 opacity: busy ? 0.6 : 1,
                 padding: "0.4rem 0.6rem",
@@ -779,9 +741,9 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
 
     return (
         <div style={{
-            background: "rgba(234,179,8,0.08)",
-            border: "1px solid rgba(234,179,8,0.35)",
-            borderRadius: "12px",
+            background: "var(--orb-watch-bg)",
+            border: "1px solid var(--orb-line-chosen)",
+            borderRadius: "var(--orb-radius-in)",
             display: "flex",
             flexDirection: "column",
             gap: "0.45rem",
@@ -789,19 +751,19 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
             opacity: settled ? 0.7 : 1,
             padding: "0.7rem 0.85rem",
         }}>
-            <span style={{ fontSize: "0.68rem", letterSpacing: "0.04em", color: "rgba(250,204,21,0.9)", textTransform: "uppercase" }}>
+            <span style={{ fontSize: "var(--orb-meta)", letterSpacing: "0.04em", color: "var(--orb-brass-bright)", textTransform: "uppercase" }}>
                 {iAmOverlord ? `Your demand · of ${demand?.target}` : `Demand · from ${demand?.by}`}
                 {settled || standing ? ` · ${settled || standing}` : ""}
             </span>
-            <span style={{ fontSize: "0.85rem", fontWeight: 700, lineHeight: 1.35 }}>{demand?.summary}</span>
+            <span style={{ fontSize: "var(--orb-base)", fontWeight: 700, lineHeight: 1.35 }}>{demand?.summary}</span>
             {demand?.alternative && (
-                <span style={{ color: "rgba(255,255,255,0.75)", fontSize: "0.78rem", lineHeight: 1.35 }}>
+                <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>
                     {iAmPuppet ? "You offered instead: " : `${demand?.target} offers instead: `}{demand.alternative}
                 </span>
             )}
 
             {reconsidering && (
-                <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem", lineHeight: 1.35 }}>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>
                     You refused this. You can still change your mind.
                 </span>
             )}
@@ -818,7 +780,7 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
                             onChange={(event) => setText(event.target.value)}
                             placeholder="Or offer an alternative…"
                             disabled={busy}
-                            style={{ background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, color: "white", flex: 1, fontSize: "0.78rem", outline: "none", padding: "0.4rem 0.6rem" }}
+                            style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-small)", outline: "none", padding: "0.4rem 0.6rem" }}
                         />
                         {button("Offer", () => { if (text.trim()) { onAnswer?.("alternative", text.trim()); setText(""); } })}
                     </div>
@@ -836,13 +798,13 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
                         onChange={(event) => setText(event.target.value)}
                         placeholder="Revise your demand (or leave empty to insist on it)…"
                         disabled={busy}
-                        style={{ background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, color: "white", fontSize: "0.78rem", outline: "none", padding: "0.4rem 0.6rem" }}
+                        style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-small)", outline: "none", padding: "0.4rem 0.6rem" }}
                     />
                 </>
             )}
 
             {!settled && !myMovePuppet && !myMoveOverlord && (
-                <span style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.68rem" }}>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                     {demand?.status === "countered"
                         ? `Waiting for ${demand?.by} to consider the alternative`
                         : `Waiting for ${demand?.target}'s answer`}
@@ -854,103 +816,41 @@ const DemandCard = ({ demand, playerCountry, busy = false, onAnswer, onAcceptAlt
 
 // `face`, `accent` and `children`: somebody who is no country (lifeChat.jsx): what stands for their flag, their
 // colour, and their words where they are more than plain text.
-export const MessageBubble = ({ msg, onRetry, compact = false, showTime = true, face = null, accent = "", children = null }) => {
+export const MessageBubble = ({ msg, onRetry, compact = false, showTime = true, face = null, children = null }) => {
     const isPlayer = msg.role === "user";
-    const isError  = msg.role === "error";
-    const [hovered, setHovered] = useState(false);
+    const isError = msg.role === "error";
     const [copied, setCopied] = useState(false);
-    const flagUrl  = useCountryFlagUrl(isPlayer || isError || face ? {} : { code: msg.code, name: msg.speaker });
-    const nationColor = useNationColor(!isPlayer && !isError ? msg.code : null);
-    const accentColor = accent || nationColor || ((!isPlayer && !isError) ? countryAccentColor(msg.speaker ?? "") : null);
-    const isMobile = useIsMobile();
-    // The copy button comes with the pointer over the message, and nothing
-    // hovers on a touch screen: there a tap on the message shows it, until a
-    // second tap or a few seconds on, rather than one drawn beside every line.
-    const canHover = useCanHover();
-    useEffect(() => {
-        if (canHover || !hovered) return undefined;
-        const timer = setTimeout(() => setHovered(false), 4000);
-        return () => clearTimeout(timer);
-    }, [canHover, hovered]);
-
+    const flagUrl = useCountryFlagUrl(isPlayer || isError || face ? {} : { code: msg.code, name: msg.speaker });
     const copyMessage = async () => {
         try {
-            await navigator?.clipboard?.writeText?.(String(msg.text ?? ""));
+            if (!navigator.clipboard?.writeText) return;
+            await navigator.clipboard.writeText(String(msg.text ?? ""));
             setCopied(true);
             setTimeout(() => setCopied(false), 900);
-        } catch { /* clipboard may be unavailable in restricted desktop contexts */ }
+        } catch { /* the system clipboard can be unavailable */ }
     };
-
     return (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: isPlayer ? "flex-end" : "flex-start", overflow: "visible", marginTop: compact ? "-.55rem" : 0 }}>
-        <div style={{ position: "relative", maxWidth: isError ? "82%" : "min(70%, 42rem)", overflow: "visible" }}>
-
-        {!isPlayer && !compact && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: ".34rem", fontSize: ".7rem", color: "rgba(255,255,255,.46)", marginBottom: ".28rem",
-                // A phone's bubble is narrower than a long polity name on one
-                // line, which pushed the whole thread sideways.
-                whiteSpace: isMobile ? "normal" : "nowrap" }}>
-            {isError ? "⚠️ Error" : <>{face ?? <FlagImg url={flagUrl} alt={msg.speaker} size=".95em" />}<strong data-no-translate={face ? "" : undefined} style={{ fontWeight: 650, color: "rgba(255,255,255,.58)" }}>{msg.speaker}</strong></>}
-            </span>
-        )}
-
-        {isPlayer && msg.catchUpLabel && (
-            <div title={msg.catchUp || ""} style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.66rem", marginBottom: "0.25rem", textAlign: "right" }}>
-                ⏳ {msg.catchUpLabel}
+        <article className="talk-entry" data-compact={compact || undefined} data-mine={isPlayer || undefined} data-error={isError || undefined}>
+            <header>
+                {!isPlayer && !isError && (face ?? <FlagImg url={flagUrl} alt={msg.speaker} size="1.1rem" />)}
+                {isPlayer ? <b>You</b> : isError ? <b>Error</b> : <b data-no-translate={face ? "" : undefined}>{msg.speaker}</b>}
+                {isPlayer && msg.catchUpLabel && <Meta title={msg.catchUp || ""}>{msg.catchUpLabel}</Meta>}
+                {!isPlayer && showTime && msg.time && <Meta>{formatGameDateReadable(msg.time, "MMM D, YYYY") || msg.time}</Meta>}
+                {!isError && (
+                    <Button quiet className="talk-copy" onClick={copyMessage} title={copied ? "Copied" : "Copy message"} aria-label="Copy message">
+                        {copied ? <Icon name="check" /> : <CopyIcon />}
+                    </Button>
+                )}
+            </header>
+            <div className="talk-words" data-no-translate={isError ? undefined : ""} dir={isPlayer || isError ? undefined : chatTextDirection()}>
+                {children ?? (isPlayer ? msg.text : <Markdown className="chat-markdown">{msg.text}</Markdown>)}
             </div>
-        )}
-
-        <div onMouseEnter={canHover ? () => setHovered(true) : undefined} onMouseLeave={canHover ? () => setHovered(false) : undefined}
-            onClick={canHover || isError ? undefined : (event) => { if (!event.target.closest?.("a, button")) setHovered((shown) => !shown); }}
-            style={{ position: "relative" }}>
-            {/* The player's words and the leaders' replies (written in the chat
-                language) stay as written under the interface translator, which
-                would otherwise put a reply into the interface language at the
-                cost of a request; only an error is interface text. */}
-            <div data-no-translate={isError ? undefined : ""} dir={isPlayer || isError ? undefined : chatTextDirection()} style={{
-                padding: ".62rem .82rem",
-                borderRadius: isPlayer ? "13px 13px 3px 13px" : "13px 13px 13px 3px",
-                backgroundColor: isPlayer ? "var(--oh-ui-active, rgba(59,130,246,.92))" : isError ? "rgba(239,68,68,0.16)" : `color-mix(in srgb, ${accentColor} 4%, var(--oh-ui-surface, rgba(35,35,39,0.96)))`,
-                fontSize: ".85rem", lineHeight: "1.5", whiteSpace: "pre-wrap", wordBreak: "break-word",
-                border: isPlayer ? "1px solid rgba(147,197,253,.2)" : isError ? "1px solid rgba(239,68,68,0.3)" : "1px solid rgba(255,255,255,.08)",
-                borderLeft: (!isPlayer && !isError) ? `2px solid color-mix(in srgb, ${accentColor} 72%, white 8%)` : undefined,
-                boxSizing: "border-box", boxShadow: "0 2px 10px rgba(0,0,0,.12)",
-            }}>
-            {children ?? (isPlayer ? msg.text : <Markdown className="chat-markdown">{msg.text}</Markdown>)}
-            </div>
-            {!isError && hovered && (
-                <div style={{ position: "absolute", top: 0, bottom: 0, [isPlayer ? "right" : "left"]: "100%", [isPlayer ? "paddingRight" : "paddingLeft"]: ".35rem", paddingTop: ".2rem" }}>
-                    <button type="button" className="oh-tap" onClick={copyMessage} title={copied ? "Copied" : "Copy message"} aria-label="Copy message" style={{
-                        width: "1.6rem", height: "1.6rem", borderRadius: 7, border: "1px solid rgba(255,255,255,.09)",
-                        background: "rgba(24,24,27,.94)", color: copied ? "#86efac" : "rgba(255,255,255,.46)",
-                        display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: "0 4px 12px rgba(0,0,0,.2)",
-                    }}>
-                        <CopyIcon />
-                    </button>
-                </div>
-            )}
-        </div>
-
-        <ReactionStrip reactions={msg.reactions} align={isPlayer ? "right" : "left"} />
-
-        {isError && onRetry && (
-            <button className="oh-tap-row" onClick={onRetry}
-            style={{ display: "flex", alignItems: "center", gap: "0.3rem", marginTop: "0.4rem", padding: "0.3rem 0.6rem", borderRadius: "8px", border: "1px solid rgba(239,68,68,0.35)", background: "rgba(239,68,68,0.12)", color: "#fca5a5", fontSize: "0.75rem", fontWeight: 600, fontFamily: "sans-serif", cursor: "pointer", transition: "all 0.12s ease" }}
-            onMouseEnter={e => { e.currentTarget.style.background = "rgba(239,68,68,0.22)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.6)"; e.currentTarget.style.color = "#fecaca"; }}
-            onMouseLeave={e => { e.currentTarget.style.background = "rgba(239,68,68,0.12)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.35)"; e.currentTarget.style.color = "#fca5a5"; }}>
-            <RetryIcon /> Retry
-            </button>
-        )}
-
-        {!isPlayer && showTime && msg.time && (
-            <span style={{ fontSize: ".63rem", color: "rgba(255,255,255,.27)", marginTop: ".28rem", display: "block" }}>
-            {formatGameDateReadable(msg.time, "MMM D, YYYY") || msg.time}
-            </span>
-        )}
-        </div>
-        </div>
+            <ReactionStrip reactions={msg.reactions} align={isPlayer ? "right" : "left"} />
+            {isError && onRetry && <Button onClick={onRetry}><RetryIcon />Retry</Button>}
+        </article>
     );
 };
+
 
 
 const InstitutionRecord = ({ msg }) => {
@@ -960,9 +860,9 @@ const InstitutionRecord = ({ msg }) => {
     const text = established ? raw.replace(/\s+institutional channel established\.?$/i, " council opened.") : raw;
     return (
         <div style={{ display: "flex", justifyContent: "center", padding: ".12rem .75rem" }}>
-            <div style={{ maxWidth: "76%", display: "inline-flex", alignItems: "center", gap: ".45rem", border: "1px solid var(--oh-grey-border)", background: "rgba(255,255,255,.035)", borderRadius: 8, padding: ".34rem .58rem", color: "rgba(255,255,255,.58)", fontSize: ".6rem", lineHeight: 1.35 }}>
-                <span aria-hidden="true" style={{ color: "rgba(231,231,234,.72)", fontSize: ".72rem" }}>◇</span>
-                <span style={{ color: "rgba(231,231,234,.72)", fontSize: ".52rem", fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>Institution record</span>
+            <div style={{ maxWidth: "76%", display: "inline-flex", alignItems: "center", gap: ".45rem", border: "1px solid var(--oh-grey-border)", background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: ".34rem .58rem", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35 }}>
+                <span aria-hidden="true" style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>◇</span>
+                <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap" }}>Institution record</span>
                 <span>{text}</span>
             </div>
         </div>
@@ -974,22 +874,21 @@ const InstitutionRecord = ({ msg }) => {
 export const TypingBubble = ({ speaker, code, hint = "", label = "Thinking", face = null }) => {
     const flagUrl = useCountryFlagUrl(face ? {} : { code, name: speaker });
     return (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.7rem", color: "rgba(255,255,255,0.4)", marginBottom: "0.25rem" }}>{face ?? <FlagImg url={flagUrl} alt={speaker} size="0.95em" />} {speaker}</span>
-        <div style={{ padding: "0.6rem 0.85rem", borderRadius: "12px 12px 12px 4px", backgroundColor: "rgba(255,255,255,0.08)", fontSize: "0.85rem" }}>
-        <ThinkingDots label={label} />
-        </div>
-        {hint && <span style={{ fontSize: "0.66rem", color: "rgba(255,255,255,0.32)", marginTop: "0.3rem" }}>{hint}</span>}
+        <div className="talk-typing" role="status">
+            {face ?? <FlagImg url={flagUrl} alt={speaker} size="1.1rem" />}
+            <strong data-no-translate={face ? "" : undefined}>{speaker}</strong>
+            <span>{label}</span>
+            {hint && <Meta>{hint}</Meta>}
         </div>
     );
 };
 
 const GroupThinkingBubble = ({ count = 0 }) => (
     <div data-diplomacy-group-thinking="true" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-    <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.42)", marginBottom: "0.25rem" }}>
+    <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "0.25rem" }}>
         {count > 1 ? `${count} governments` : "Government"}
     </span>
-    <div style={{ display: "inline-flex", alignItems: "center", gap: ".55rem", padding: "0.6rem 0.85rem", borderRadius: "12px 12px 12px 4px", backgroundColor: "rgba(255,255,255,0.08)", fontSize: "0.78rem", color: "rgba(255,255,255,.58)" }}>
+    <div style={{ display: "inline-flex", alignItems: "center", gap: ".55rem", padding: "0.6rem 0.85rem", borderRadius: "var(--orb-radius-in)", backgroundColor: "var(--orb-raised)", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
         <span>Considering the reply</span><ThinkingDots />
     </div>
     </div>
@@ -997,10 +896,10 @@ const GroupThinkingBubble = ({ count = 0 }) => (
 
 const LifecycleThinkingBubble = ({ count = 0 }) => (
     <div data-lifecycle-group-thinking="true" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
-    <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.42)", marginBottom: "0.25rem" }}>
+    <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "0.25rem" }}>
         {count > 1 ? `${count} invited governments` : "Invited government"}
     </span>
-    <div style={{ display: "inline-flex", alignItems: "center", gap: ".55rem", padding: "0.6rem 0.85rem", borderRadius: "12px 12px 12px 4px", backgroundColor: "rgba(255,255,255,0.035)", border: "1px solid var(--oh-grey-border)", fontSize: "0.78rem", color: "rgba(255,255,255,.58)" }}>
+    <div style={{ display: "inline-flex", alignItems: "center", gap: ".55rem", padding: "0.6rem 0.85rem", borderRadius: "var(--orb-radius-in)", backgroundColor: "var(--orb-raised)", border: "1px solid var(--oh-grey-border)", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
         <span>Considering membership</span><ThinkingDots />
     </div>
     </div>
@@ -1019,18 +918,18 @@ const lifecycleOutcomePresentation = (entry = {}) => {
 const LifecycleOutcomePanel = ({ cases = [], institution = null, concluded = false, onViewInstitution = null }) => {
     if (!cases.length) return null;
     return (
-        <div data-lifecycle-outcome-panel="true" style={{ marginBottom: ".45rem", padding: ".55rem .62rem", border: `1px solid ${concluded ? "rgba(34,197,94,.2)" : "var(--oh-grey-border)"}`, borderRadius: 9, background: concluded ? "rgba(34,197,94,.045)" : "rgba(255,255,255,.025)" }}>
+        <div data-lifecycle-outcome-panel="true" style={{ marginBottom: ".45rem", padding: ".55rem .62rem", border: `1px solid ${concluded ? "var(--orb-line-chosen)" : "var(--oh-grey-border)"}`, borderRadius: "var(--orb-radius-in)", background: concluded ? "var(--orb-good-bg)" : "var(--orb-raised)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: ".55rem", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 15rem", minWidth: 0 }}>
-                    <div style={{ fontSize: ".56rem", fontWeight: 850, color: concluded ? "#bbf7d0" : "var(--oh-grey-text)" }}>{concluded ? "Membership negotiation concluded" : "Membership responses"}</div>
-                    {concluded && institution?.status && <div style={{ marginTop: ".14rem", fontSize: ".51rem", color: "rgba(255,255,255,.4)" }}>{institution.name || "Institution"} is now {String(institution.status).replace(/[-_]/g, " ")}.</div>}
+                    <div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, color: concluded ? "var(--orb-good)" : "var(--oh-grey-text)" }}>{concluded ? "Membership negotiation concluded" : "Membership responses"}</div>
+                    {concluded && institution?.status && <div style={{ marginTop: ".14rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{institution.name || "Institution"} is now {String(institution.status).replace(/[-_]/g, " ")}.</div>}
                 </div>
-                {concluded && onViewInstitution && <button type="button" className="oh-tap-row" onClick={onViewInstitution} style={{ border: "1px solid var(--oh-grey-border)", borderRadius: 8, background: "rgba(255,255,255,.055)", color: "var(--oh-grey-text)", padding: ".28rem .46rem", fontSize: ".54rem", fontWeight: 760, cursor: "pointer" }}>View institution →</button>}
+                {concluded && onViewInstitution && <button type="button" className="oh-tap-row" onClick={onViewInstitution} style={{ border: "1px solid var(--oh-grey-border)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", color: "var(--oh-grey-text)", padding: ".28rem .46rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: "pointer" }}>View institution →</button>}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: ".3rem", marginTop: ".45rem" }}>
                 {cases.map((entry) => {
                     const presentation = lifecycleOutcomePresentation(entry);
-                    return <div key={entry.id || entry.polity} style={{ display: "flex", alignItems: "center", gap: ".45rem", minWidth: 0 }}><span style={{ flex: 1, minWidth: 0, fontSize: ".56rem", color: "rgba(255,255,255,.62)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.polity || "Government"}</span><InstitutionPill tone={presentation.tone}>{presentation.label}</InstitutionPill></div>;
+                    return <div key={entry.id || entry.polity} style={{ display: "flex", alignItems: "center", gap: ".45rem", minWidth: 0 }}><span style={{ flex: 1, minWidth: 0, fontSize: "var(--orb-meta)", color: "var(--orb-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.polity || "Government"}</span><InstitutionPill tone={presentation.tone}>{presentation.label}</InstitutionPill></div>;
                 })}
             </div>
         </div>
@@ -1042,50 +941,6 @@ const LifecycleOutcomePanel = ({ cases = [], institution = null, concluded = fal
 const activeCampaignNow = () => String(getLibraryState()?.activeGameId ?? "").trim();
 
 // ── Country selector ──────────────────────────────────────────────────────────
-
-const CountryTile = ({ country, code, flagUrl, isSelected, onToggle }) => {
-    const [hovered, setHovered] = React.useState(false);
-    const shortName = country.length > 12 ? country.slice(0, 11) + "…" : country;
-    return (
-        <button
-        onClick={onToggle}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.35rem",
-            height: "5.5rem",
-            padding: "0 0.4rem",
-            borderRadius: "10px",
-            border: isSelected
-            ? "1px solid rgba(59,130,246,0.6)"
-            : hovered
-            ? "1px solid rgba(255,255,255,0.15)"
-            : "1px solid rgba(255,255,255,0.07)",
-            background: isSelected
-            ? "rgba(59,130,246,0.18)"
-            : hovered
-            ? "rgba(255,255,255,0.07)"
-            : "rgba(255,255,255,0.04)",
-            cursor: "pointer",
-            transition: "all 0.12s ease",
-            fontFamily: "sans-serif",
-            position: "relative",
-            width: "100%",
-            boxSizing: "border-box",
-        }}
-        >
-        {isSelected && (
-            <div style={{ position: "absolute", top: "0.3rem", right: "0.3rem", width: "14px", height: "14px", borderRadius: "50%", background: "#3b82f6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.55rem", color: "white", fontWeight: 700 }}>✓</div>
-        )}
-        <FlagImg url={flagUrl} alt={country} width="2.3rem" height="1.6rem" />
-        <span style={{ fontSize: "0.72rem", color: "rgba(255,255,255,0.8)", textAlign: "center", lineHeight: 1.3 }}>{shortName}</span>
-        </button>
-    );
-};
 
 const CountrySelectorModal = ({
     countries, loading, onStart, onCancel,
@@ -1117,53 +972,38 @@ const CountrySelectorModal = ({
         : single ? [{ name, code }] : [...prev, { name, code }]);
 
     return (
-        <div style={{ position: "absolute", inset: 0, backgroundColor: "rgba(24,24,27,0.98)", borderRadius: "16px", display: "flex", flexDirection: "column", zIndex: 10 }}>
-        <div style={{ padding: "1.1rem 1.25rem 0.6rem", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
-        <div>
-        <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "white" }}>{title}</div>
-        <div style={{ fontSize: "0.78rem", color: "rgba(255,255,255,0.4)", marginTop: "0.2rem" }}>{subtitle}</div>
-        </div>
-        <button className="oh-tap" aria-label="Close" onClick={onCancel} style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.5)", fontSize: "1.1rem", padding: "0.1rem 0.3rem", borderRadius: "6px", lineHeight: 1 }}
-        onMouseEnter={e => { e.currentTarget.style.color = "white"; e.currentTarget.style.background = "rgba(255,255,255,0.08)"; }}
-        onMouseLeave={e => { e.currentTarget.style.color = "rgba(255,255,255,0.5)"; e.currentTarget.style.background = "none"; }}>✕</button>
-        </div>
-        <div style={{ marginTop: "0.85rem", padding: "0.65rem 0.9rem", borderRadius: "10px", backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}>
-        <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "rgba(255,255,255,0.8)" }}>{selectedLabel}{single ? "" : ` (${selected.length})`}:</div>
-        <div style={{ fontSize: "0.78rem", color: "rgba(255,255,255,0.35)", marginTop: "0.2rem", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.4rem" }}>
-        {selected.length === 0 ? emptyLabel : selected.map((c, i) => (
-            <span key={c.name} style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
-            <FlagImg url={selectedFlagUrls[c.name]} alt={c.name} size="0.9em" />{c.name}{i < selected.length - 1 ? "," : ""}
-            </span>
-        ))}
-        </div>
-        </div>
-        <div style={{ position: "relative", display: "flex", alignItems: "center", marginTop: "0.75rem" }}>
-        <span style={{ position: "absolute", left: "0.75rem", color: "rgba(255,255,255,0.35)", display: "flex", pointerEvents: "none" }}><SearchIcon /></span>
-        <input type="text" placeholder="Search countries..." value={search} onChange={e => setSearch(e.target.value)}
-        style={{ width: "100%", padding: "0.55rem 0.85rem 0.55rem 2.2rem", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.05)", color: "white", fontSize: "0.82rem", outline: "none", boxSizing: "border-box", fontFamily: "sans-serif" }}
-        onFocus={e => e.target.style.borderColor = "rgba(255,255,255,0.25)"}
-        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.12)"} />
-        </div>
-        </div>
-        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: "0.5rem 1rem", display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gridAutoRows: "5.5rem", gap: "0.5rem", alignContent: "start" }}>
-        {loading && <p style={{ gridColumn: "1/-1", color: "rgba(255,255,255,0.35)", fontSize: "0.82rem", fontStyle: "italic", textAlign: "center" }}>Loading countries…</p>}
-        {filtered.map(c => (
-            <CountryTile key={c.name} country={c.name} code={c.code} flagUrl={filteredFlagUrls[c.name] ?? null} isSelected={isSelectedName(c.name)} onToggle={() => toggle(c)} />
-        ))}
-        </div>
-        <div style={{ padding: "0.75rem 1rem", borderTop: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.5rem", flexShrink: 0 }}>
-        <button className="oh-tap-row" onClick={onCancel} style={{ flex: 1, padding: "0.65rem", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.8)", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer", fontFamily: "sans-serif" }}
-        onMouseEnter={e => e.currentTarget.style.background = "rgba(255,255,255,0.1)"}
-        onMouseLeave={e => e.currentTarget.style.background = "rgba(255,255,255,0.06)"}>Cancel</button>
-        <button className="oh-tap-row" onClick={() => selected.length > 0 && onStart(selected)} disabled={selected.length === 0}
-        style={{ flex: 2, padding: "0.65rem", borderRadius: "10px", border: "none", background: selected.length > 0 ? "rgba(255,255,255,0.28)" : "rgba(59,130,246,0.3)", color: "white", fontSize: "0.85rem", fontWeight: 600, cursor: selected.length > 0 ? "pointer" : "not-allowed", fontFamily: "sans-serif" }}
-        onMouseEnter={e => { if (selected.length > 0) e.currentTarget.style.background = "#2563eb"; }}
-        onMouseLeave={e => { if (selected.length > 0) e.currentTarget.style.background = "#3b82f6"; }}>
-        {confirmLabel(selected.length)}
-        </button>
-        </div>
-        </div>
+        <Dialog title={title} icon="globe" className="talk-picker" onClose={onCancel} closeLabel="Close">
+            <div className="talk-pick-head">
+                <Meta>{subtitle}</Meta>
+                <Field type="search" autoFocus placeholder="Search countries..." aria-label="Search countries"
+                    value={search} onChange={e => setSearch(e.target.value)} />
+                <Scroll className="talk-actions">
+                    <Label>{selectedLabel}{single ? "" : ` (${selected.length})`}</Label>
+                    {!selected.length ? <Meta>{emptyLabel}</Meta> : selected.map(c => (
+                        <Button key={c.name} onClick={() => toggle(c)} title={`Remove ${c.name}`}>
+                            <FlagImg url={selectedFlagUrls[c.name]} alt="" size="1rem" />{c.name}<Icon name="close" />
+                        </Button>
+                    ))}
+                </Scroll>
+            </div>
+            <Scroll className="talk-countries">
+                {loading && <p>Loading countries…</p>}
+                {!loading && !filtered.length && <p>No countries found.</p>}
+                {filtered.map(c => (
+                    <Row key={c.name} current={isSelectedName(c.name)} aria-pressed={isSelectedName(c.name)} onClick={() => toggle(c)}>
+                        <FlagImg url={filteredFlagUrls[c.name] ?? null} alt="" width="1.7rem" height="1.12rem" />
+                        <span>{c.name}</span>
+                        {isSelectedName(c.name) && <Icon name="check" />}
+                    </Row>
+                ))}
+            </Scroll>
+            <div className="talk-pick-foot">
+                <Button quiet onClick={onCancel}>Cancel</Button>
+                <Button onClick={() => selected.length > 0 && onStart(selected)} disabled={!selected.length}>
+                    {confirmLabel(selected.length)}
+                </Button>
+            </div>
+        </Dialog>
     );
 };
 
@@ -2297,22 +2137,22 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             {isInstitutionCouncil ? (!embeddedInstitution ? (
                 <>
                 {/* Institutional councils are canonical records and intentionally expose no delete control. */}
-                <div style={{ display: "flex", alignItems: "center", gap: ".75rem", padding: ".75rem 1rem", borderBottom: "1px solid rgba(255,255,255,.07)", flexShrink: 0 }}>
-                    <button className="oh-tap" onClick={onBack} aria-label="Back to institution" style={{ background: "none", border: 0, color: "rgba(255,255,255,.55)", cursor: "pointer", display: "flex", padding: ".22rem", borderRadius: 6 }}><BackIcon /></button>
+                <div style={{ display: "flex", alignItems: "center", gap: ".75rem", padding: ".75rem 1rem", borderBottom: "1px solid var(--orb-line-soft)", flexShrink: 0 }}>
+                    <button className="oh-tap" onClick={onBack} aria-label="Back to institution" style={{ background: "none", border: 0, color: "var(--orb-muted)", cursor: "pointer", display: "flex", padding: ".22rem", borderRadius: "var(--orb-radius-in)" }}><BackIcon /></button>
                     {institution && <InstitutionEmblem institution={institution} size={48} />}
                     <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: ".45rem" }}>
-                            <strong style={{ fontSize: ".94rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{institution?.name || chat.title || "Institution council"}</strong>
+                            <strong style={{ fontSize: "var(--orb-base)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{institution?.name || chat.title || "Institution council"}</strong>
                             {institution?.status && <InstitutionPill tone={String(institution.status).toLowerCase() === "active" ? "good" : "neutral"}>{institution.status}</InstitutionPill>}
                         </div>
-                        <div style={{ marginTop: ".12rem", fontSize: ".56rem", color: "rgba(255,255,255,.38)" }}>
+                        <div style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                             {String(institution?.kind || "institution").replace(/[-_]/g, " ")}{institution?.shortName ? ` · ${institution.shortName}` : ""}{institution?.foundedDate ? ` · founded ${institution.foundedDate}` : ""}
                         </div>
                     </div>
-                    <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "rgba(147,197,253,.78)", padding: ".3rem", borderRadius: 6 }}><EnvelopeIcon filled={unread} /></button>
+                    <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)" }}><EnvelopeIcon filled={unread} /></button>
                 </div>
                 {institutionView && <div style={{ padding: ".55rem 1rem", flexShrink: 0 }}><InstitutionFacts view={institutionView} /></div>}
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".15rem", padding: "0 .7rem", borderBottom: "1px solid rgba(255,255,255,.06)", flexShrink: 0 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".15rem", padding: "0 .7rem", borderBottom: "1px solid var(--orb-line-soft)", flexShrink: 0 }}>
                     {[
                         ["council", "Council"],
                         ["agenda", `Agenda${institutionView?.activeProposals?.length ? ` (${institutionView.activeProposals.length})` : ""}`],
@@ -2320,11 +2160,11 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         ["charter", "Charter"],
                         ["members", "Members"],
                         ["documents", "Documents"],
-                    ].map(([key, label]) => <button key={key} className="oh-tap-row" onClick={() => key !== "council" && onInstitutionNavigate?.(key)} style={{ border: 0, borderBottom: `2px solid ${key === "council" ? "rgba(231,231,234,.72)" : "transparent"}`, background: "transparent", color: key === "council" ? "var(--oh-grey-text)" : "rgba(255,255,255,.48)", padding: ".48rem .58rem .56rem", fontSize: ".61rem", fontWeight: 760, cursor: key === "council" ? "default" : "pointer" }}>{label}</button>)}
+                    ].map(([key, label]) => <button key={key} className="oh-tap-row" onClick={() => key !== "council" && onInstitutionNavigate?.(key)} style={{ border: 0, borderBottom: `2px solid ${key === "council" ? "var(--orb-line-chosen)" : "transparent"}`, background: "transparent", color: key === "council" ? "var(--oh-grey-text)" : "var(--orb-muted)", padding: ".48rem .58rem .56rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: key === "council" ? "default" : "pointer" }}>{label}</button>)}
                 </div>
-                {institutionPendingActions > 0 && <button type="button" className="oh-tap-row" onClick={() => onInstitutionNavigate?.("agenda")} style={{ margin: ".65rem 1rem 0", padding: ".58rem .7rem", display: "flex", alignItems: "center", gap: ".7rem", border: "1px solid rgba(245,158,11,.28)", borderRadius: 10, background: "rgba(245,158,11,.08)", color: "#fde68a", cursor: "pointer", textAlign: "left", flexShrink: 0 }}>
-                    <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: ".52rem", fontWeight: 850, letterSpacing: ".07em", textTransform: "uppercase", color: "rgba(253,230,138,.7)" }}>Action required</span><span style={{ display: "block", marginTop: ".12rem", fontSize: ".62rem", fontWeight: 700 }}>{institutionPendingBallots ? `${institutionPendingBallots} ballot${institutionPendingBallots === 1 ? "" : "s"} awaiting you` : ""}{institutionPendingBallots && institutionPendingAmendments ? " · " : ""}{institutionPendingAmendments ? `${institutionPendingAmendments} amendment review${institutionPendingAmendments === 1 ? "" : "s"}` : ""}</span></span>
-                    <strong style={{ fontSize: ".6rem" }}>Review agenda →</strong>
+                {institutionPendingActions > 0 && <button type="button" className="oh-tap-row" onClick={() => onInstitutionNavigate?.("agenda")} style={{ margin: ".65rem 1rem 0", padding: ".58rem .7rem", display: "flex", alignItems: "center", gap: ".7rem", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", color: "var(--orb-brass-bright)", cursor: "pointer", textAlign: "start", flexShrink: 0 }}>
+                    <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: ".07em", textTransform: "uppercase", color: "var(--orb-brass-bright)" }}>Action required</span><span style={{ display: "block", marginTop: ".12rem", fontSize: "var(--orb-meta)", fontWeight: 700 }}>{institutionPendingBallots ? `${institutionPendingBallots} ballot${institutionPendingBallots === 1 ? "" : "s"} awaiting you` : ""}{institutionPendingBallots && institutionPendingAmendments ? " · " : ""}{institutionPendingAmendments ? `${institutionPendingAmendments} amendment review${institutionPendingAmendments === 1 ? "" : "s"}` : ""}</span></span>
+                    <strong style={{ fontSize: "var(--orb-meta)" }}>Review agenda →</strong>
                 </button>}
                 </>
             ) : null) : (
@@ -2332,7 +2172,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 face={(
                 <div style={{ display: "inline-flex", alignItems: "center", minWidth: headerCountries.length > 1 ? "2.5rem" : "1.55rem", paddingRight: headerCountries.length > 1 ? ".2rem" : 0, flexShrink: 0 }}>
                     {headerCountries.map((country, index) => (
-                        <span key={`${country.name}-${country.code || index}`} style={{ display: "inline-flex", marginLeft: index ? "-.38rem" : 0, zIndex: headerCountries.length - index, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.45))" }}>
+                        <span key={`${country.name}-${country.code || index}`} style={{ display: "inline-flex", marginLeft: index ? "-.38rem" : 0, zIndex: headerCountries.length - index }}>
                             <FlagImg url={headerFlagUrls[country.name] ?? null} alt={country.name} width="1.5rem" height="1rem" />
                         </span>
                     ))}
@@ -2343,8 +2183,8 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 {!isInstitutional && !isLifecycleConversation && availableCountries.length > 0 && (
                     <BarTool title="Add country to conversation" onClick={() => setShowAddMemberModal(true)}><PlusIcon /> Add Country</BarTool>
                 )}
-                <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "rgba(96,165,250,.7)", padding: ".3rem", borderRadius: 7, lineHeight: 1 }}><EnvelopeIcon filled={unread} /></button>
-                <button className="oh-tap" title={confirmingDelete ? "Click again to delete this chat" : "Delete chat"} aria-label={confirmingDelete ? "Confirm deleting this chat" : "Delete chat"} onClick={() => { if (confirmingDelete) { onDelete?.(); } else { setConfirmingDelete(true); } }} onBlur={() => setConfirmingDelete(false)} style={{ display: "flex", alignItems: "center", gap: ".3rem", background: confirmingDelete ? "rgba(239,68,68,.18)" : "none", border: `1px solid ${confirmingDelete ? "rgba(239,68,68,.55)" : "transparent"}`, cursor: "pointer", color: confirmingDelete ? "#fca5a5" : "rgba(239,68,68,.62)", fontSize: ".72rem", fontWeight: 600, fontFamily: "sans-serif", padding: confirmingDelete ? ".25rem .5rem" : ".3rem", borderRadius: 7, lineHeight: 1 }}>{confirmingDelete ? "Delete?" : <TrashIcon />}</button>
+                <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}><EnvelopeIcon filled={unread} /></button>
+                <button className="oh-tap" title={confirmingDelete ? "Click again to delete this chat" : "Delete chat"} aria-label={confirmingDelete ? "Confirm deleting this chat" : "Delete chat"} onClick={() => { if (confirmingDelete) { onDelete?.(); } else { setConfirmingDelete(true); } }} onBlur={() => setConfirmingDelete(false)} style={{ display: "flex", alignItems: "center", gap: ".3rem", background: confirmingDelete ? "var(--orb-risk-bg)" : "none", border: `1px solid ${confirmingDelete ? "var(--orb-risk-line)" : "transparent"}`, cursor: "pointer", color: confirmingDelete ? "var(--orb-risk)" : "var(--orb-risk)", fontSize: "var(--orb-small)", fontWeight: 600, fontFamily: "var(--orb-body)", padding: confirmingDelete ? ".25rem .5rem" : ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}>{confirmingDelete ? "Delete?" : <TrashIcon />}</button>
                 </>
                 )}>
                     {isEditingTitle ? (
@@ -2359,37 +2199,37 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                 }}
                                 onBlur={() => handleSaveTitle()}
                                 maxLength={60}
-                                style={{ background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "6px", color: "white", fontSize: ".88rem", fontWeight: 700, padding: ".18rem .45rem", width: "100%", maxWidth: "18rem", outline: "none", fontFamily: "sans-serif" }}
+                                style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, padding: ".18rem .45rem", width: "100%", maxWidth: "18rem", outline: "none", fontFamily: "var(--orb-body)" }}
                             />
-                            <button className="oh-tap-row" onClick={() => handleSaveTitle()} style={{ background: "rgba(59,130,246,0.25)", border: "1px solid rgba(59,130,246,0.5)", color: "#93c5fd", borderRadius: "6px", fontSize: ".62rem", padding: ".22rem .45rem", cursor: "pointer", fontWeight: 700 }}>Save</button>
+                            <button className="oh-tap-row" onClick={() => handleSaveTitle()} style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", color: "var(--orb-brass-lit)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", padding: ".22rem .45rem", cursor: "pointer", fontWeight: 700 }}>Save</button>
                         </div>
                     ) : (
                         <div style={{ display: "flex", alignItems: "center", gap: ".4rem" }}>
-                            <div style={{ fontWeight: 750, fontSize: ".93rem", color: "rgba(255,255,255,.95)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayThreadTitle}</div>
+                            <div style={{ fontWeight: 700, fontSize: "var(--orb-base)", color: "var(--orb-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayThreadTitle}</div>
                             {!isInstitutional && !isLifecycleConversation && (
                                 <button
                                     className="oh-tap"
                                     onClick={() => { setTitleDraft(displayThreadTitle); setIsEditingTitle(true); }}
                                     title="Edit group title"
                                     aria-label="Edit group title"
-                                    style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,.4)", display: "flex", alignItems: "center", padding: ".15rem", borderRadius: 4 }}
-                                    onMouseEnter={(e) => e.currentTarget.style.color = "white"}
-                                    onMouseLeave={(e) => e.currentTarget.style.color = "rgba(255,255,255,.4)"}
+                                    style={{ background: "none", border: "none", cursor: "pointer", color: "var(--orb-muted)", display: "flex", alignItems: "center", padding: ".15rem", borderRadius: "var(--orb-radius-in)" }}
+                                    onMouseEnter={(e) => e.currentTarget.style.color = "var(--orb-text)"}
+                                    onMouseLeave={(e) => e.currentTarget.style.color = "var(--orb-muted)"}
                                 >
                                     <EditPencilIcon />
                                 </button>
                             )}
                         </div>
                     )}
-                    <div style={{ marginTop: ".12rem", color: "rgba(255,255,255,.34)", fontSize: ".62rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ marginTop: ".12rem", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {isLifecycleConversation ? (lifecycleNegotiationConcluded ? "Institution membership negotiation · concluded" : "Institution membership negotiation") : isGroup ? `${participantCount}-party diplomatic channel` : `${counterpartLeader ? `${counterpartLeader} · ` : ""}Direct diplomatic channel`}
                     </div>
                 </ConversationBar>
             )}
 
-            <div ref={messagesScrollRef} data-institution-council-scroll={isInstitutionCouncil ? "messages" : undefined} style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "visible", scrollbarWidth: "none", padding: isInstitutionCouncil ? ".75rem" : "1rem 1.15rem", display: "flex", flexDirection: "column", gap: isInstitutionCouncil ? "1rem" : ".86rem" }}>
+            <div ref={messagesScrollRef} data-institution-council-scroll={isInstitutionCouncil ? "messages" : undefined} className="talk-log orb-scroll">
             {messages.length === 0 && !isLoading && (
-                <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.35)", fontStyle: "italic", textAlign: "center", marginTop: "2rem" }}>
+                <p style={{ fontSize: "var(--orb-base)", color: "var(--orb-muted)", fontStyle: "italic", textAlign: "center", marginTop: "2rem" }}>
                 {isInstitutionCouncil ? "The council floor is quiet. Address the institution when you are ready." : isLifecycleConversation ? "The accession table is open." : "Begin the diplomatic conversation."}
                 </p>
             )}
@@ -2400,12 +2240,12 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     onClick={() => setVisibleMessageLimit((current) => current + CHAT_RENDER_WINDOW_STEP)}
                     style={{
                         alignSelf: "center",
-                        background: "rgba(255,255,255,0.04)",
-                        border: "1px solid rgba(255,255,255,0.09)",
-                        borderRadius: "999px",
-                        color: "rgba(255,255,255,0.58)",
+                        background: "var(--orb-raised)",
+                        border: "1px solid var(--orb-line-soft)",
+                        borderRadius: "var(--orb-radius-in)",
+                        color: "var(--orb-muted)",
                         cursor: "pointer",
-                        fontSize: "0.68rem",
+                        fontSize: "var(--orb-meta)",
                         padding: "0.35rem 0.65rem",
                     }}
                 >
@@ -2440,10 +2280,10 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 );
             })}
             {unanswered && (
-                <div style={{ alignItems: "center", alignSelf: "flex-end", color: "rgba(255,255,255,0.58)", display: "flex", fontSize: "0.72rem", gap: "0.5rem" }}>
+                <div style={{ alignItems: "center", alignSelf: "flex-end", color: "var(--orb-muted)", display: "flex", fontSize: "var(--orb-small)", gap: "0.5rem" }}>
                     <span>No answer yet.</span>
                     <button type="button" className="oh-tap-row" onClick={() => void askAgain()}
-                    style={{ alignItems: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: "8px", color: "inherit", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 600, gap: "0.3rem", padding: "0.3rem 0.6rem" }}>
+                    style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "inherit", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 600, gap: "0.3rem", padding: "0.3rem 0.6rem" }}>
                     <RetryIcon /> Ask again
                     </button>
                 </div>
@@ -2476,43 +2316,43 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             <div ref={messagesEndRef} />
             </div>
 
-            {lifecycleTerminal ? (                <div data-lifecycle-terminal-history="true" style={{ padding: ".62rem 1rem .76rem", borderTop: "1px solid rgba(255,255,255,0.08)", background: "rgba(13,13,16,.46)", flexShrink: 0 }}>
+            {lifecycleTerminal ? (                <div data-lifecycle-terminal-history="true" style={{ padding: ".62rem 1rem .76rem", borderTop: "1px solid var(--orb-line-soft)", background: "var(--orb-sunken)", flexShrink: 0 }}>
                     <LifecycleOutcomePanel cases={lifecycleState.cases} institution={lifecycleState.institution} concluded onViewInstitution={onInstitutionNavigate ? () => onInstitutionNavigate("members") : null} />
                 </div>
             ) : isAdvisorDesk ? (
-                <div data-advisor-desk="true" style={{ padding: ".62rem 1rem .76rem", borderTop: "1px solid rgba(255,255,255,0.08)", background: "rgba(13,13,16,.46)", color: "rgba(255,255,255,.5)", fontSize: ".66rem", lineHeight: 1.45, flexShrink: 0 }}>
+                <div data-advisor-desk="true" style={{ padding: ".62rem 1rem .76rem", borderTop: "1px solid var(--orb-line-soft)", background: "var(--orb-sunken)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, flexShrink: 0 }}>
                     Your advisor brings you what your government learns in secret. Act on it with your orders.
                 </div>
             ) : !isLoading ? (
-                <div data-diplomacy-composer="modern" style={{ padding: isInstitutionCouncil ? ".65rem 1rem .8rem" : ".72rem 1rem .82rem", borderTop: "1px solid rgba(255,255,255,0.08)", background: isInstitutionCouncil ? "transparent" : "var(--oh-ui-header, rgba(13,13,16,.56))", flexShrink: 0 }}>
+                <div data-diplomacy-composer="modern" className="talk-foot">
                 {isInstitutionCouncil && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: ".6rem", marginBottom: ".38rem" }}>
-                    <span style={{ fontSize: ".52rem", fontWeight: 850, letterSpacing: ".07em", color: "rgba(255,255,255,.4)", textTransform: "uppercase" }}>Council message</span>
-                    <button type="button" className="oh-tap-row" onClick={() => onInstitutionNavigate?.("agenda")} style={{ border: 0, background: "transparent", color: "rgba(231,231,234,.72)", cursor: "pointer", fontSize: ".58rem", fontWeight: 800 }}>Formal business →</button>
+                    <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: ".07em", color: "var(--orb-muted)", textTransform: "uppercase" }}>Council message</span>
+                    <button type="button" className="oh-tap-row" onClick={() => onInstitutionNavigate?.("agenda")} style={{ border: 0, background: "transparent", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700 }}>Formal business →</button>
                 </div>}
                 {isLifecycleConversation && !lifecycleRevealInProgress && lifecycleHasRecordedResponse && <LifecycleOutcomePanel cases={lifecycleState.cases} institution={lifecycleState.institution} concluded={lifecycleTerminal || lifecycleNegotiationConcluded} onViewInstitution={onInstitutionNavigate ? () => onInstitutionNavigate("members") : null} />}
-                {isLifecycleConversation && !lifecycleTerminal && <div data-institution-lifecycle-negotiation="true" style={{ marginBottom: ".45rem", padding: ".48rem .58rem", border: "1px solid var(--oh-grey-border)", borderRadius: 9, background: "rgba(255,255,255,.03)", display: "flex", alignItems: "center", gap: ".55rem", flexWrap: "wrap" }}>
-                    <div style={{ flex: "1 1 18rem", minWidth: 0 }}><div style={{ fontSize: ".55rem", fontWeight: 820, color: "var(--oh-grey-text)" }}>{isInstitutional ? "Institution accession hearing" : "Institution membership negotiation"}</div><div style={{ marginTop: ".13rem", fontSize: ".51rem", lineHeight: 1.35, color: "rgba(255,255,255,.38)" }}>{playerLifecycleCase ? "This invitation requires your government's explicit decision. The AI cannot accept, reject or alter membership for you." : isInstitutional ? "The application is now before the institution's canonical voters. Their positions should follow current PWv2, relations, charter obligations and political fit; native governance records every formal ballot." : "The invited government decides from current PWv2, relations, strategic fit and the institution's charter. A diplomatic invitation is not membership."}</div></div>
+                {isLifecycleConversation && !lifecycleTerminal && <div data-institution-lifecycle-negotiation="true" style={{ marginBottom: ".45rem", padding: ".48rem .58rem", border: "1px solid var(--oh-grey-border)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", display: "flex", alignItems: "center", gap: ".55rem", flexWrap: "wrap" }}>
+                    <div style={{ flex: "1 1 18rem", minWidth: 0 }}><div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, color: "var(--oh-grey-text)" }}>{isInstitutional ? "Institution accession hearing" : "Institution membership negotiation"}</div><div style={{ marginTop: ".13rem", fontSize: "var(--orb-meta)", lineHeight: 1.35, color: "var(--orb-muted)" }}>{playerLifecycleCase ? "This invitation requires your government's explicit decision. The AI cannot accept, reject or alter membership for you." : isInstitutional ? "The application is now before the institution's canonical voters. Their positions should follow current PWv2, relations, charter obligations and political fit; native governance records every formal ballot." : "The invited government decides from current PWv2, relations, strategic fit and the institution's charter. A diplomatic invitation is not membership."}</div></div>
                     {playerLifecycleCase ? <div data-player-lifecycle-chat-controls="true" style={{ display: "flex", gap: ".28rem", flexWrap: "wrap" }}>
-                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("accept")} style={{ border: "1px solid rgba(34,197,94,.25)", borderRadius: 8, background: "rgba(34,197,94,.09)", color: "#bbf7d0", padding: ".3rem .46rem", fontSize: ".54rem", fontWeight: 760, cursor: isLoading ? "wait" : "pointer" }}>Accept</button>
-                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("seek-observer")} style={{ border: "1px solid var(--oh-grey-border)", borderRadius: 8, background: "rgba(255,255,255,.055)", color: "var(--oh-grey-text)", padding: ".3rem .46rem", fontSize: ".54rem", cursor: isLoading ? "wait" : "pointer" }}>Observer instead</button>
-                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("delay")} style={{ border: "1px solid rgba(245,158,11,.2)", borderRadius: 8, background: "rgba(245,158,11,.07)", color: "#fde68a", padding: ".3rem .46rem", fontSize: ".54rem", cursor: isLoading ? "wait" : "pointer" }}>Later</button>
-                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("reject")} style={{ border: "1px solid rgba(239,68,68,.2)", borderRadius: 8, background: "rgba(239,68,68,.07)", color: "#fca5a5", padding: ".3rem .46rem", fontSize: ".54rem", cursor: isLoading ? "wait" : "pointer" }}>Reject</button>
-                    </div> : isInstitutional && !lifecycleTerminal ? <button type="button" className="oh-tap-row" disabled={isLoading} onClick={handleLifecycleContinue} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: 8, background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", padding: ".3rem .48rem", fontSize: ".55rem", fontWeight: 760, cursor: isLoading ? "wait" : "pointer", whiteSpace: "nowrap" }}>Continue hearing →</button> : lifecycleCanRequestResponse ? <button type="button" className="oh-tap-row" disabled={isLoading} onClick={handleLifecycleContinue} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: 8, background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", padding: ".3rem .48rem", fontSize: ".55rem", fontWeight: 760, cursor: isLoading ? "wait" : "pointer", whiteSpace: "nowrap" }}>Request response →</button> : null}
+                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("accept")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-good-bg)", color: "var(--orb-good)", padding: ".3rem .46rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: isLoading ? "wait" : "pointer" }}>Accept</button>
+                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("seek-observer")} style={{ border: "1px solid var(--oh-grey-border)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", color: "var(--oh-grey-text)", padding: ".3rem .46rem", fontSize: "var(--orb-meta)", cursor: isLoading ? "wait" : "pointer" }}>Observer instead</button>
+                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("delay")} style={{ border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", color: "var(--orb-brass-bright)", padding: ".3rem .46rem", fontSize: "var(--orb-meta)", cursor: isLoading ? "wait" : "pointer" }}>Later</button>
+                        <button type="button" className="oh-tap-row" disabled={isLoading} onClick={() => handlePlayerLifecycleDecision("reject")} style={{ border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", color: "var(--orb-risk)", padding: ".3rem .46rem", fontSize: "var(--orb-meta)", cursor: isLoading ? "wait" : "pointer" }}>Reject</button>
+                    </div> : isInstitutional && !lifecycleTerminal ? <button type="button" className="oh-tap-row" disabled={isLoading} onClick={handleLifecycleContinue} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: "var(--orb-radius-in)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", padding: ".3rem .48rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: isLoading ? "wait" : "pointer", whiteSpace: "nowrap" }}>Continue hearing →</button> : lifecycleCanRequestResponse ? <button type="button" className="oh-tap-row" disabled={isLoading} onClick={handleLifecycleContinue} style={{ border: "1px solid var(--oh-grey-border-strong)", borderRadius: "var(--orb-radius-in)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", padding: ".3rem .48rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: isLoading ? "wait" : "pointer", whiteSpace: "nowrap" }}>Request response →</button> : null}
                 </div>}
-                {canCallChatVote && pollComposerOpen && <div data-player-chat-poll-composer="true" style={{ marginBottom: ".5rem", padding: ".55rem .62rem", border: "1px solid rgba(255,255,255,.1)", borderRadius: 10, background: "rgba(255,255,255,.03)" }}>
-                    <div style={{ fontSize: ".56rem", fontWeight: 820, color: "var(--oh-grey-text)" }}>Call a conversational vote</div>
-                    <div style={{ marginTop: ".12rem", fontSize: ".51rem", lineHeight: 1.35, color: "rgba(255,255,255,.38)" }}>Recorded in this diplomatic thread. This does not create institutional law or a formal institution ballot.</div>
-                    <input value={pollQuestion} onChange={(event) => { setPollQuestion(event.target.value); setPollError(""); }} maxLength={500} placeholder="What should this group decide?" style={{ width: "100%", boxSizing: "border-box", marginTop: ".45rem", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, background: "rgba(0,0,0,.2)", color: "white", padding: ".42rem .5rem", fontSize: ".68rem" }} />
-                    <textarea value={pollOptionsText} onChange={(event) => { setPollOptionsText(event.target.value); setPollError(""); }} rows={3} maxLength={1200} placeholder={"One option per line\nYes\nNo"} style={{ width: "100%", boxSizing: "border-box", marginTop: ".38rem", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, background: "rgba(0,0,0,.2)", color: "white", padding: ".42rem .5rem", fontSize: ".64rem", fontFamily: "inherit", resize: "vertical" }} />
-                    {pollError && <div style={{ marginTop: ".3rem", color: "#fca5a5", fontSize: ".56rem" }}>{pollError}</div>}
+                {canCallChatVote && pollComposerOpen && <div data-player-chat-poll-composer="true" style={{ marginBottom: ".5rem", padding: ".55rem .62rem", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)" }}>
+                    <div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, color: "var(--oh-grey-text)" }}>Call a conversational vote</div>
+                    <div style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", lineHeight: 1.35, color: "var(--orb-muted)" }}>Recorded in this diplomatic thread. This does not create institutional law or a formal institution ballot.</div>
+                    <input value={pollQuestion} onChange={(event) => { setPollQuestion(event.target.value); setPollError(""); }} maxLength={500} placeholder="What should this group decide?" style={{ width: "100%", boxSizing: "border-box", marginTop: ".45rem", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-sunken)", color: "var(--orb-text)", padding: ".42rem .5rem", fontSize: "var(--orb-meta)" }} />
+                    <textarea value={pollOptionsText} onChange={(event) => { setPollOptionsText(event.target.value); setPollError(""); }} rows={3} maxLength={1200} placeholder={"One option per line\nYes\nNo"} style={{ width: "100%", boxSizing: "border-box", marginTop: ".38rem", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-sunken)", color: "var(--orb-text)", padding: ".42rem .5rem", fontSize: "var(--orb-meta)", fontFamily: "inherit", resize: "vertical" }} />
+                    {pollError && <div style={{ marginTop: ".3rem", color: "var(--orb-risk)", fontSize: "var(--orb-meta)" }}>{pollError}</div>}
                     <div style={{ display: "flex", justifyContent: "flex-end", gap: ".35rem", marginTop: ".42rem" }}>
-                        <button type="button" className="oh-tap-row" onClick={() => { setPollComposerOpen(false); setPollError(""); }} style={{ border: "1px solid rgba(255,255,255,.1)", borderRadius: 8, background: "transparent", color: "rgba(255,255,255,.58)", padding: ".3rem .48rem", fontSize: ".58rem", cursor: "pointer" }}>Cancel</button>
-                        <button type="button" className="oh-tap-row" onClick={handlePlayerCreatePoll} disabled={isLoading} style={{ border: "1px solid rgba(59,130,246,.35)", borderRadius: 8, background: "rgba(59,130,246,.13)", color: "#bfdbfe", padding: ".3rem .52rem", fontSize: ".58rem", fontWeight: 780, cursor: isLoading ? "wait" : "pointer" }}>Open vote</button>
+                        <button type="button" className="oh-tap-row" onClick={() => { setPollComposerOpen(false); setPollError(""); }} style={{ border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-muted)", padding: ".3rem .48rem", fontSize: "var(--orb-meta)", cursor: "pointer" }}>Cancel</button>
+                        <button type="button" className="oh-tap-row" onClick={handlePlayerCreatePoll} disabled={isLoading} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", color: "var(--orb-brass-lit)", padding: ".3rem .52rem", fontSize: "var(--orb-meta)", fontWeight: 700, cursor: isLoading ? "wait" : "pointer" }}>Open vote</button>
                     </div>
                 </div>}
                 {isGroup && !isInstitutional && !isLifecycleConversation && counterparts.length > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", gap: ".35rem", marginBottom: ".45rem", overflowX: "auto", scrollbarWidth: "none", flexWrap: "wrap" }}>
-                        <span style={{ fontSize: ".54rem", color: "rgba(255,255,255,.38)", fontWeight: 700, marginRight: ".1rem" }}>Tag:</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: ".35rem", marginBottom: ".45rem", overflowX: "auto", scrollbarWidth: "thin", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", fontWeight: 700, marginRight: ".1rem" }}>Tag:</span>
                         {counterparts.map((cp) => (
                             <button
                                 key={cp.name}
@@ -2524,37 +2364,37 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                     if (composerRef.current) composerRef.current.focus();
                                 }}
                                 title={`Direct message to ${cp.name} in this group`}
-                                style={{ display: "inline-flex", alignItems: "center", gap: ".22rem", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "999px", padding: ".18rem .45rem", fontSize: ".58rem", color: "rgba(255,255,255,0.85)", cursor: "pointer", fontFamily: "sans-serif" }}
-                                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(59,130,246,0.2)"; e.currentTarget.style.borderColor = "rgba(59,130,246,0.5)"; }}
-                                onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.12)"; }}
+                                style={{ display: "inline-flex", alignItems: "center", gap: ".22rem", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: ".18rem .45rem", fontSize: "var(--orb-meta)", color: "var(--orb-text)", cursor: "pointer", fontFamily: "var(--orb-body)" }}
+                                onMouseEnter={(e) => { e.currentTarget.style.background = "var(--orb-hover)"; e.currentTarget.style.borderColor = "var(--orb-line-chosen)"; }}
+                                onMouseLeave={(e) => { e.currentTarget.style.background = "var(--orb-raised)"; e.currentTarget.style.borderColor = "var(--orb-line-soft)"; }}
                             >
-                                <span style={{ color: "#60a5fa", fontWeight: 700 }}>@</span>
+                                <span style={{ color: "var(--orb-brass-lit)", fontWeight: 700 }}>@</span>
                                 <span>{cp.name}</span>
                             </button>
                         ))}
                     </div>
                 )}
                 {canProposePeace && peaceFormOpen && <PeaceTermsForm viewer={playerCountry} enemy={peaceCounterpart?.name} busy={isLoading} onSend={proposePeaceHere} onCancel={() => setPeaceFormOpen(false)} />}
-                {wording.error && <div role="alert" style={{ color: "#fca5a5", fontSize: ".72rem", lineHeight: 1.45, marginBottom: ".45rem" }}>{wording.reply ? `No reply could be suggested. ${wording.error}` : `Your message was left as you wrote it. ${wording.error}`}</div>}
+                {wording.error && <div role="alert" style={{ color: "var(--orb-risk)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginBottom: ".45rem" }}>{wording.reply ? `No reply could be suggested. ${wording.error}` : `Your message was left as you wrote it. ${wording.error}`}</div>}
                 {(wording.busy || wording.text) && (
-                    <div data-worded-message="" role="status" style={wordingCardStyle}>
-                        <div style={{ color: "rgba(255,255,255,.6)", fontSize: ".68rem", fontWeight: 700 }}>{wording.reply ? (wording.busy ? "Thinking of a reply…" : "A possible reply") : wording.busy ? "Finding the words…" : "Suggested wording"}</div>
-                        {wording.text && <div data-no-translate style={{ color: "rgba(255,255,255,.93)", fontSize: ".85rem", lineHeight: 1.5, marginTop: ".3rem", maxHeight: isTouch ? "30vh" : "14rem", overflowY: "auto", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{wording.text}</div>}
+                    <div data-worded-message="" role="status" className="talk-ideas orb-scroll">
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700 }}>{wording.reply ? (wording.busy ? "Thinking of a reply…" : "A possible reply") : wording.busy ? "Finding the words…" : "Suggested wording"}</div>
+                        {wording.text && <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, marginTop: ".3rem", maxHeight: isTouch ? "30vh" : "14rem", overflowY: "auto", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{wording.text}</div>}
                         {wording.text && (
                             <div style={{ display: "flex", flexWrap: "wrap", gap: ".4rem", marginTop: ".55rem" }}>
-                                <button type="button" className="oh-tap" onClick={takeWording} style={{ background: "#3b82f6", border: "1px solid #3b82f6", borderRadius: 9, color: "white", cursor: "pointer", fontSize: ".74rem", fontWeight: 760, minHeight: "2rem", padding: "0 .75rem" }}>Use this</button>
-                                <button type="button" className="oh-tap" onClick={proposeWording} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 9, color: "rgba(255,255,255,.88)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Try again</button>
-                                <button type="button" className="oh-tap" onClick={dropWording} style={{ background: "transparent", border: "1px solid transparent", borderRadius: 9, color: "rgba(255,255,255,.7)", cursor: "pointer", fontSize: ".74rem", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>{wording.reply ? "No, thanks" : "Keep mine"}</button>
+                                <button type="button" className="oh-tap" onClick={takeWording} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Use this</button>
+                                <button type="button" className="oh-tap" onClick={proposeWording} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>Try again</button>
+                                <button type="button" className="oh-tap" onClick={dropWording} style={{ background: "transparent", border: "1px solid transparent", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, minHeight: "2rem", padding: "0 .75rem" }}>{wording.reply ? "No, thanks" : "Keep mine"}</button>
                             </div>
                         )}
                     </div>
                 )}
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <div className="talk-writing">
                     {canProposePeace && (
-                        <button type="button" className="oh-tap" onClick={() => setPeaceFormOpen((open) => !open)} aria-pressed={peaceFormOpen} title={`Propose peace to ${peaceCounterpart?.name}`} style={{ background: peaceFormOpen ? "rgba(43,193,243,.16)" : "rgba(255,255,255,0.05)", border: `1px solid ${peaceFormOpen ? "rgba(43,193,243,.6)" : "rgba(255,255,255,0.15)"}`, borderRadius: "10px", color: peaceFormOpen ? "#2bc1f3" : "rgba(255,255,255,0.7)", cursor: "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: ".68rem", fontWeight: 760, height: "2.5rem", padding: "0 .62rem" }}>Peace</button>
+                        <button type="button" className="oh-tap" onClick={() => setPeaceFormOpen((open) => !open)} aria-pressed={peaceFormOpen} title={`Propose peace to ${peaceCounterpart?.name}`} style={{ background: peaceFormOpen ? "var(--orb-hover)" : "var(--orb-raised)", border: `1px solid ${peaceFormOpen ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: peaceFormOpen ? "var(--orb-brass-lit)" : "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", fontWeight: 700, height: "2.5rem", padding: "0 .62rem" }}>Peace</button>
                     )}
                     {canCallChatVote && (
-                        <button type="button" className="oh-tap" onClick={() => { setPollComposerOpen((open) => !open); setPollError(""); }} aria-pressed={pollComposerOpen} title="Call a binding conversational vote in this group chat" style={{ background: pollComposerOpen ? "rgba(59,130,246,.2)" : "rgba(255,255,255,0.05)", border: `1px solid ${pollComposerOpen ? "rgba(96,165,250,.6)" : "rgba(255,255,255,0.15)"}`, borderRadius: "10px", color: pollComposerOpen ? "#bfdbfe" : "rgba(255,255,255,0.7)", cursor: "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: ".68rem", fontWeight: 760, height: "2.5rem", padding: "0 .62rem" }}>Vote</button>
+                        <button type="button" className="oh-tap" onClick={() => { setPollComposerOpen((open) => !open); setPollError(""); }} aria-pressed={pollComposerOpen} title="Call a binding conversational vote in this group chat" style={{ background: pollComposerOpen ? "var(--orb-hover)" : "var(--orb-raised)", border: `1px solid ${pollComposerOpen ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: pollComposerOpen ? "var(--orb-brass-lit)" : "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", fontWeight: 700, height: "2.5rem", padding: "0 .62rem" }}>Vote</button>
                     )}
                     {canDemand && (
                         <button
@@ -2563,8 +2403,8 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         onClick={() => setMakeDemand((on) => !on)}
                         aria-pressed={makeDemand}
                         title={makeDemand ? "This message is a demand. Click to send it as an ordinary message." : `Make this message a demand of ${countries[0]?.name}`}
-                        style={{ background: makeDemand ? "rgba(234,179,8,0.22)" : "rgba(255,255,255,0.05)", border: `1px solid ${makeDemand ? "rgba(234,179,8,0.7)" : "rgba(255,255,255,0.15)"}`, borderRadius: "10px", color: makeDemand ? "rgb(250,204,21)" : "rgba(255,255,255,0.7)", cursor: "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: "0.72rem", fontWeight: 700, height: "2.5rem", padding: "0 0.6rem" }}
-                        >{makeDemand ? "⚑ Demand" : "⚑"}</button>
+                        style={{ background: makeDemand ? "var(--orb-watch-bg)" : "var(--orb-raised)", border: `1px solid ${makeDemand ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: makeDemand ? "var(--orb-brass-bright)" : "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 700, height: "2.5rem", padding: "0 0.6rem" }}
+                        ><Icon name="flag" />{makeDemand && "Demand"}</button>
                     )}
                     <Composer
                     boxRef={composerRef}
@@ -2580,7 +2420,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     helpTitle={wording.busy ? "Stop" : playerInput.trim() ? "Put it in diplomatic words" : "Suggest a reply"}
                     />
                 </div>
-                <div style={{ marginTop: ".28rem", fontSize: isInstitutionCouncil ? ".5rem" : ".54rem", color: "rgba(255,255,255,.26)" }}>Enter to send · Shift+Enter for a new line</div>
+                {!isTouch && <ComposerNote />}
                 </div>
             ) : null}
 
@@ -2612,29 +2452,16 @@ export const formatChatDateLabel = (value) => {
     if (!raw) return "";
 
     const parts = parseGameDate(raw);
-    // Years before 1000 (BC included) go through the game-date formatter: the
-    // locale formatter has no era unless asked and Date reads 0-99 as 1900+.
-    if (parts && parts.year < 1000) return formatGameDateReadable(raw, "MMMM D, YYYY");
-    // Bare YYYY-MM-DD parses as UTC in browsers, which can shift a displayed day in
-    // some time zones. Noon-local keeps an in-game calendar date exactly on that day.
-    const parsed = parts
-        ? new Date(parts.year, parts.month - 1, parts.day, 12, 0, 0)
-        : new Date(raw);
-
+    // Keep game dates in the campaign calendar, including BC and years
+    // before 1000. The browser locale is used only for real timestamps.
+    if (parts) return formatGameDateReadable(raw, "D MMMM YYYY");
+    const parsed = new Date(raw);
     return Number.isNaN(parsed.getTime())
         ? raw
         : parsed.toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
 };
 
-export const ChatDateSeparator = ({ value }) => (
-    <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", margin: "0.15rem 0 0.05rem" }}>
-        <div style={{ height: "1px", flex: 1, background: "rgba(255,255,255,0.08)" }} />
-        <span style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.32)", whiteSpace: "nowrap", fontWeight: 600 }}>
-            {formatChatDateLabel(value)}
-        </span>
-        <div style={{ height: "1px", flex: 1, background: "rgba(255,255,255,0.08)" }} />
-    </div>
-);
+export const ChatDateSeparator = ({ value }) => <Meta as="div" className="talk-date">{formatChatDateLabel(value)}</Meta>;
 
 // A long thread renders its recent tail first; older messages come in on demand.
 const CHAT_INITIAL_RENDER_WINDOW = 12;
@@ -2880,10 +2707,8 @@ const chatLastMessageTime = (chat) => {
 // one header, in the order sortChatsByRecency already put them in.
 const chatGroupLabel = (chat) => {
     if (!chat.messages?.length) return "New";
-    const ms = chatLastMessageTime(chat);
-    return ms === null
-        ? "Undated"
-        : new Date(ms).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
+    const timed = chat.messages.findLast(message => message?.time && (parseGameDate(message.time) || Number.isFinite(Date.parse(message.time))));
+    return timed ? formatChatDateLabel(timed.time) : "Undated";
 };
 
 // A brand-new, still-empty chat ("New") and a chat with real messages that
@@ -2921,11 +2746,7 @@ const groupChatsByDate = (orderedList) => {
     return groups;
 };
 
-export const ChatGroupHeader = ({ label }) => (
-    <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.05em", margin: "0.7rem 0 0.15rem", padding: "0 0.15rem", textTransform: "uppercase" }}>
-    {label}
-    </div>
-);
+export const ChatGroupHeader = ({ label }) => <Label className="talk-group">{label}</Label>;
 
 // Sits above the chat list while isChatGenerationLikely() is true — i.e. while
 // the idle poll is actually asking whether a polity would send a note, and only
@@ -2935,10 +2756,10 @@ export const ChatGroupHeader = ({ label }) => (
 // those merely COULD produce a chat, and saying so for the length of every jump
 // made the indicator meaningless.
 const GeneratingBanner = () => (
-    <div style={{ alignItems: "center", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "10px", display: "flex", gap: "0.55rem", padding: "0.6rem 0.8rem" }}>
-    <span style={{ flexShrink: 0, fontSize: "1rem" }}>🖊</span>
-    <span style={{ color: "#f4f4f5", fontSize: "0.78rem", fontWeight: 600 }}>
-    Diplomacy in progress<PulsingDots /><span style={{ color: "rgba(255,255,255,0.4)", fontWeight: 400 }}> — a country may be reaching out</span>
+    <div style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.55rem", padding: "0.6rem 0.8rem" }}>
+    <span style={{ flexShrink: 0, fontSize: "var(--orb-read)" }}><Icon name="orders" /></span>
+    <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 600 }}>
+    Diplomacy in progress<PulsingDots /><span style={{ color: "var(--orb-muted)", fontWeight: 400 }}> — a country may be reaching out</span>
     </span>
     </div>
 );
@@ -2971,38 +2792,24 @@ const puppetMarkersFor = (world, player) => {
 };
 
 // One conversation of the list: who, what it is about, the last words.
-export const ThreadRow = ({ hovered = false, unread = false, onClick, face, title, meta = "", marked = false, preview = "", room = "3rem", plain = false }) => (
-    <button data-diplomacy-thread-row="modern" onClick={onClick} style={{
-        width: "100%", padding: `.76rem ${room} .76rem .9rem`, borderRadius: 12,
-        border: `1px solid ${hovered ? "var(--oh-ui-accent, rgba(255,255,255,.13))" : unread ? "var(--oh-ui-line, rgba(96,165,250,.15))" : "var(--oh-ui-line, rgba(255,255,255,.07))"}`,
-        background: hovered ? "var(--oh-ui-hover, rgba(255,255,255,.065))" : unread ? "var(--oh-ui-overlay-card, rgba(59,130,246,.035))" : "var(--oh-ui-overlay-card, rgba(255,255,255,.025))",
-        display: "flex", alignItems: "center", gap: ".78rem", cursor: "pointer",
-        transition: "background .15s, border-color .15s, transform .15s", transform: hovered ? "translateY(-1px)" : "translateY(0)",
-        fontFamily: "sans-serif", textAlign: "left", boxShadow: hovered ? "0 6px 18px rgba(0,0,0,.12)" : "none",
-    }}>
-        <div style={{ width: ".52rem", flexShrink: 0, display: "flex", justifyContent: "center" }} aria-hidden="true">
-            {unread && <div style={{ width: ".46rem", height: ".46rem", borderRadius: "50%", background: "#60a5fa", boxShadow: "0 0 0 3px rgba(96,165,250,.08)" }} />}
-        </div>
+export const ThreadRow = ({ unread = false, onClick, face, title, meta = "", marked = false, preview = "", plain = false, current = false, ...props }) => (
+    <Row data-diplomacy-thread-row="modern" className="talk-person" current={current} onClick={onClick}
+        data-unread={unread || undefined} onKeyDown={props.onKeyDown}>
         {face}
-        <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: ".48rem", minWidth: 0 }}>
-                <div data-no-translate={plain ? "" : undefined} style={{ flex: 1, minWidth: 0, fontSize: ".84rem", fontWeight: unread ? 740 : 650, color: unread ? "#fff" : "rgba(255,255,255,.9)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-                <span style={{ flexShrink: 0, fontSize: ".59rem", color: marked ? "rgba(234,179,8,.9)" : "rgba(255,255,255,.25)", textTransform: "uppercase", letterSpacing: ".045em" }}>{meta}</span>
-            </div>
-            <div data-no-translate={plain ? "" : undefined} style={{ marginTop: ".17rem", fontSize: ".74rem", color: unread ? "rgba(255,255,255,.59)" : "rgba(255,255,255,.38)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{preview}</div>
-        </div>
-    </button>
+        <span className="talk-person-content">
+            <strong data-no-translate={plain ? "" : undefined}>{title}</strong>
+            {meta && <Meta data-marked={marked || undefined}>{meta}</Meta>}
+            {preview && <span className="talk-preview" data-no-translate>{preview}</span>}
+        </span>
+        {unread && <Icon name="chat" />}
+    </Row>
 );
 
-const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, unread = false, puppetMarkers = {} }) => {
-    const [hovered, setHovered] = React.useState(false);
+
+const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, unread = false, puppetMarkers = {}, current = false }) => {
     const [confirming, setConfirming] = React.useState(false);
     useTouchDisarm(confirming, setConfirming);
-    // The row's own buttons appear on hover, and nothing hovers on a touch
-    // screen: there they are always drawn, and the row's text stops short of
-    // them rather than running underneath.
-    const canHover = useCanHover();
-    const showActions = hovered || !canHover;
+
     const counterparts = diplomaticCounterparts(chat?.countries, playerCountry);
     const previewCountries = counterparts.slice(0, 4);
     const flagUrlMap = useCountryFlagUrls(previewCountries);
@@ -3015,145 +2822,87 @@ const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, un
     const chatMarker = counterparts.map((country) => puppetMarkers[country.name]?.label).find(Boolean) || "";
 
     return (
-        <div onMouseEnter={() => setHovered(true)} onMouseLeave={() => { setHovered(false); setConfirming(false); }} style={{ position: "relative" }}>
-        <ThreadRow
-            hovered={hovered} unread={unread} onClick={onClick} room={canHover ? "3rem" : "6.7rem"} title={names} meta={chatMarker || channelMeta} marked={Boolean(chatMarker)}
-            preview={<>{speaker && counterparts.length > 1 && <span style={{ color: "rgba(255,255,255,.5)", fontWeight: 600 }}>{speaker}: </span>}{preview}</>}
+        <div className="talk-item" onMouseLeave={() => setConfirming(false)}>
+        <ThreadRow current={current} unread={unread} onClick={onClick} title={names} meta={chatMarker || channelMeta} marked={Boolean(chatMarker)}
+            preview={<>{speaker && counterparts.length > 1 && <span>{speaker}: </span>}{preview}</>}
             face={(
-            <div style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, minWidth: previewCountries.length > 1 ? "2.65rem" : "1.45rem", paddingRight: previewCountries.length > 1 ? ".25rem" : 0 }}>
+                <div className="talk-flags">
                 {previewCountries.map((country, index) => (
-                    <span key={`${country.name}-${country.code || index}`} style={{ display: "inline-flex", marginLeft: index ? "-.38rem" : 0, zIndex: previewCountries.length - index, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }}>
+                <span key={`${country.name}-${country.code || index}`}>
                         <FlagImg url={flagUrlMap[country.name] ?? null} alt={country.name} width="1.42rem" height=".96rem" />
                     </span>
                 ))}
             </div>
             )}
         />
-        <div style={{ position: "absolute", top: "50%", right: ".72rem", transform: "translateY(-50%)", display: "flex", alignItems: "center", gap: ".28rem" }}>
-            {!showActions && <span aria-hidden="true" style={{ color: "rgba(255,255,255,.2)", fontSize: "1rem", lineHeight: 1 }}>›</span>}
-            {showActions && (
-                <>
-                <button className="oh-tap" onClick={e => { e.stopPropagation(); onToggleRead?.(); }} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"}
-                style={{ display: "flex", alignItems: "center", background: "var(--oh-ui-overlay-strong, rgba(24,24,27,.86))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,.08))", cursor: "pointer", color: "var(--oh-ui-accent, rgba(96,165,250,.78))", padding: ".3rem", borderRadius: 7, lineHeight: 1 }}>
-                    <EnvelopeIcon filled={unread} />
-                </button>
-                <button className="oh-tap" onClick={e => { e.stopPropagation(); if (confirming) onDelete(); else setConfirming(true); }} title={confirming ? "Click again to delete this chat" : "Delete chat"} aria-label={confirming ? "Confirm deleting this chat" : "Delete chat"}
-                style={{ display: "flex", alignItems: "center", gap: ".28rem", background: confirming ? "rgba(239,68,68,.18)" : "var(--oh-ui-overlay-strong, rgba(24,24,27,.86))", border: `1px solid ${confirming ? "rgba(239,68,68,.55)" : "rgba(255,255,255,.08)"}`, cursor: "pointer", color: confirming ? "#fca5a5" : "rgba(239,68,68,.68)", fontSize: ".68rem", fontWeight: 650, padding: confirming ? ".3rem .48rem" : ".3rem", borderRadius: 7, lineHeight: 1 }}>
-                    {confirming ? "Delete?" : <TrashIcon />}
-                </button>
-                </>
-            )}
+        <div className="talk-manage">
+            <Button quiet onClick={onToggleRead} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"}>
+                <EnvelopeIcon filled={unread} />
+            </Button>
+            <Button quiet={!confirming} risk={confirming} onBlur={() => setConfirming(false)}
+                onClick={() => { if (confirming) onDelete(); else setConfirming(true); }}
+                title={confirming ? "Click again to delete this chat" : "Delete chat"}
+                aria-label={confirming ? "Confirm deleting this chat" : "Delete chat"}>
+                {confirming ? "Delete?" : <TrashIcon />}
+            </Button>
         </div>
         </div>
     );
 };
 
 
-// The window a panel of conversations stands in (its measures are explained where ChatPanel draws it).
-// A size the player dragged it to (panelResize.jsx) stands in for its own, and gives way to an open drawer in the same way.
-export const chatPanelStyle = (isOpen, isTouch, size = null) => ({
-    position: "fixed", bottom: isOpen ? "4.25rem" : "-100vh", left: "0.5rem", width: "min(58rem, calc(100vw - 1rem - var(--oh-right-drawer-safe-offset, 0px)))", height: "min(50rem, calc(100vh - 8rem))", minHeight: "24rem", backgroundColor: "var(--oh-ui-overlay, rgba(24,24,27,0.95))", backdropFilter: "blur(8px)", borderRadius: "16px", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))", boxShadow: "-4px 0 24px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.06)", zIndex: 9998, overflow: "hidden", transition: "bottom 0.35s cubic-bezier(0.4,0,0.2,1),opacity 0.35s ease", opacity: isOpen ? 1 : 0, pointerEvents: isOpen ? "auto" : "none", fontFamily: "sans-serif", color: "white", display: "flex", flexDirection: "column",
-    ...(isTouch ? { width: `min(58rem, calc(100vw - 1.5rem - ${SAFE_LEFT} - ${SAFE_RIGHT}))`, height: `min(50rem, calc(${APP_HEIGHT} - 10.25rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`, minHeight: "10rem" } : {
-        ...(size?.width ? { width: `min(${size.width}rem, calc(100vw - 1rem - var(--oh-right-drawer-safe-offset, 0px)))` } : {}),
-        ...(size?.height ? { height: `min(${size.height}rem, calc(100vh - 8rem))`, minHeight: "20rem" } : {}),
-    }),
-});
-
-// Its head: what it is, a line under that, the ✕, and the tabs where there are some.
-export const WorkspaceHeader = ({ title, subtitle, closeLabel, onClose, isTouch = false, children = null }) => (
-    <div data-diplomacy-workspace-header="modern" style={{ padding: isTouch ? ".35rem .85rem .3rem" : ".7rem 1.9rem .65rem .85rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", background: "var(--oh-ui-overlay-header, transparent)", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: ".75rem" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: ".55rem", minWidth: 0 }}>
-                <div aria-hidden="true" style={{ width: "1.65rem", height: "1.65rem", borderRadius: 7, border: "1px solid var(--oh-grey-border-strong)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><WorkspaceTabIcon type="contacts" size={15} /></div>
-                <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: ".98rem", fontWeight: 800, lineHeight: 1.1 }}>{title}</div>
-                    <div style={{ marginTop: ".13rem", fontSize: ".56rem", color: "rgba(255,255,255,.32)" }}>{subtitle}</div>
-                </div>
-            </div>
-            <button className="oh-tap" aria-label={closeLabel} onClick={onClose} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: "1.1rem", lineHeight: 1, padding: "0.15rem 0.3rem", borderRadius: "6px" }}
-            onMouseEnter={e => { e.currentTarget.style.color = "white"; e.currentTarget.style.background = "rgba(255,255,255,0.08)"; }}
-            onMouseLeave={e => { e.currentTarget.style.color = "rgba(255,255,255,0.5)"; e.currentTarget.style.background = "none"; }}>✕</button>
-        </div>
+// Conversations and diplomacy share a panel, list, record and writing field.
+export const WorkspaceHeader = ({ title, closeLabel, onClose, isOpen, tools, children }) => (
+    <MapPanel title={title} icon="chat" onClose={onClose} closeLabel={closeLabel} isOpen={isOpen} sizeKey="chat" headerTools={tools}>
         {children}
-    </div>
+    </MapPanel>
 );
 
-// The filter over the list: those that wait for the player.
-export const FilterPill = ({ on, onToggle, children }) => (
-    <button className="oh-tap-row" aria-pressed={on} onClick={onToggle} style={{ alignItems: "center", background: on ? "var(--oh-ui-active, rgba(96,165,250,0.18))" : "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))", border: `1px solid ${on ? "var(--oh-ui-accent, rgba(96,165,250,0.5))" : "var(--oh-ui-line, rgba(255,255,255,0.12))"}`, borderRadius: "999px", color: on ? "var(--oh-ui-accent, #93c5fd)" : "rgba(255,255,255,0.6)", cursor: "pointer", display: "flex", fontFamily: "sans-serif", fontSize: "0.72rem", fontWeight: 600, gap: "0.3rem", padding: "0.28rem 0.65rem", transition: "all 0.12s ease" }}>
-    {on && <span style={{ width: "0.4rem", height: "0.4rem", borderRadius: "50%", background: "#60a5fa" }} />}
-    {children}
-    </button>
+export const FilterPill = ({ on, onToggle, disabled, children }) => (
+    <Button quiet={!on} aria-pressed={on} onClick={onToggle} disabled={disabled}>{children}</Button>
 );
 
-// The head of an open conversation: the way back, whom it is with, what can be done with it, the ✕.
-export const ConversationBar = ({ backLabel, onBack, isTouch = false, face, children, tools = null }) => (
-    <div data-diplomacy-header="modern" style={{ display: "flex", alignItems: "center",
-        // On touch the gaps close up too: four thumb-sized buttons
-        // .72rem apart left a phone's thread title under 60px.
-        gap: isTouch ? ".35rem" : ".72rem", padding: isTouch ? ".35rem 1rem" : ".72rem 1.9rem .72rem 1rem", borderBottom: "1px solid var(--oh-ui-line, rgba(255,255,255,.07))", background: "var(--oh-ui-header, rgba(15,15,18,.26))", flexShrink: 0 }}>
-        <button className="oh-tap" onClick={onBack} aria-label={backLabel} style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,.58)", display: "flex", padding: ".26rem", borderRadius: 7 }}><BackIcon /></button>
+export const ConversationBar = ({ backLabel, onBack, face, children, tools = null }) => (
+    <header data-diplomacy-header="modern" className="talk-bar">
+        <Button quiet onClick={onBack} title={backLabel} aria-label={backLabel}><Icon name="back" /></Button>
         {face}
-        <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
-        {tools}
-        <button className="oh-tap" onClick={onBack} aria-label="Close conversation" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,.4)", fontSize: "1rem", lineHeight: 1, padding: ".28rem .34rem", borderRadius: 7 }}>✕</button>
-    </div>
+        <div className="talk-heading">{children}</div>
+        <div className="talk-controls">{tools}</div>
+    </header>
 );
-const barToolRest = "rgba(255,255,255,0.06)";
+
 export const BarTool = ({ title, onClick, disabled = false, children, ...rest }) => (
-    <button {...rest} className="oh-tap" onClick={onClick} disabled={disabled} title={title} aria-label={title}
-        style={{ display: "flex", alignItems: "center", gap: ".25rem", background: barToolRest, border: "1px solid rgba(255,255,255,0.14)", cursor: disabled ? "default" : "pointer", color: "rgba(255,255,255,0.85)", opacity: disabled ? 0.5 : 1, padding: ".26rem .48rem", borderRadius: 7, fontSize: ".68rem", fontWeight: 700, fontFamily: "sans-serif" }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.12)"; e.currentTarget.style.color = "white"; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = barToolRest; e.currentTarget.style.color = "rgba(255,255,255,0.85)"; }}>{children}</button>
+    <Button {...rest} onClick={onClick} disabled={disabled} title={title}>{children}</Button>
 );
 
-// Where the thread scrolls, the foot it is answered in, and the card the AI's words are offered on.
-export const threadStyle = { flex: 1, minHeight: 0, overflowY: "auto", overflowX: "visible", scrollbarWidth: "none", padding: "1rem 1.15rem", display: "flex", flexDirection: "column", gap: ".86rem" };
-export const composerFootStyle = { padding: ".72rem 1rem .82rem", borderTop: "1px solid rgba(255,255,255,0.08)", background: "var(--oh-ui-header, rgba(13,13,16,.56))", flexShrink: 0 };
-export const wordingCardStyle = { background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 12, marginBottom: ".5rem", padding: ".6rem .7rem" };
-export const ComposerNote = () => <div style={{ marginTop: ".28rem", fontSize: ".54rem", color: "rgba(255,255,255,.26)" }}>Enter to send · Shift+Enter for a new line</div>;
+export const ComposerNote = () => <Meta as="div" className="talk-tip">Enter to send · Shift+Enter for a new line</Meta>;
 
-// The box a message is written in, the AI's help in its corner, and the button that sends it.
 export const Composer = ({ boxRef, placeholder, value, onChange, onSend, onInput, isTouch = false, council = false, helping = false, onHelp, helpTitle, helpDisabled = false, disabled = false, maxLength }) => {
     const ready = Boolean(value.trim()) && !disabled;
     return (
-        <>
-        <div style={{ display: "flex", flex: 1, minWidth: 0, position: "relative" }}>
-        <textarea
-        ref={boxRef}
-        placeholder={placeholder}
-        rows={1} value={value} maxLength={maxLength} disabled={disabled}
-        enterKeyHint="enter"
-        onChange={e => onChange(e.target.value)}
-        onKeyDown={e => { if (isComposerSendKey(e, { touch: isTouch })) { e.preventDefault(); if (ready) onSend(); } }}
-        onInput={onInput}
-        // On a touch screen the keyboard takes up to half the screen,
-        // and the panel shrinks with it: a composer grown to 12rem then
-        // pushed the send button out of the bottom. There it stops at a
-        // quarter of the visible height (never under one line) and
-        // scrolls past that.
-        style={{ flex: 1, minWidth: 0, backgroundColor: council ? "rgba(0,0,0,0.2)" : "rgba(9,9,12,.58)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "12px", color: "white", fontSize: "0.875rem", padding: isTouch ? ".62rem 2.9rem .62rem .78rem" : ".62rem 2.5rem .62rem .78rem", resize: "none", outline: "none", fontFamily: "sans-serif", lineHeight: "1.5", maxHeight: isTouch ? `max(2.75rem, min(12rem, calc(${APP_HEIGHT} / 4)))` : "12rem", overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.22) transparent", boxShadow: "inset 0 1px 0 rgba(255,255,255,.025)", transition: "border-color 0.2s, background-color .2s" }}
-        onFocus={e => e.target.style.borderColor = council ? "rgba(255,255,255,.42)" : "rgba(59,130,246,0.6)"}
-        onBlur={e => e.target.style.borderColor = "rgba(255,255,255,0.15)"}
-        />
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={onHelp}
-        disabled={helpDisabled}
-        title={helpTitle}
-        aria-label={helpTitle}
-        style={{ alignItems: "center", background: "none", border: "none", borderRadius: 8, color: "var(--oh-ui-accent, #e4e4e7)", cursor: helpDisabled ? "default" : "pointer", display: "flex", height: "1.8rem", justifyContent: "center", opacity: helpDisabled ? 0.4 : 1, padding: 0, position: "absolute", right: isTouch ? ".125rem" : ".4rem", top: isTouch ? ".05rem" : ".45rem", width: "1.8rem" }}
-        >{helping ? <StopIcon /> : <SparkleIcon />}</button>
+        <div className="talk-compose">
+            <Write ref={boxRef} placeholder={placeholder} aria-label={placeholder}
+                rows={1} value={value} maxLength={maxLength} disabled={disabled} enterKeyHint="enter"
+                onChange={e => onChange(e.target.value)}
+                onKeyDown={e => {
+                    if (isComposerSendKey(e, { touch: isTouch })) {
+                        e.preventDefault();
+                        if (ready) onSend();
+                    }
+                }}
+                onInput={onInput} />
+            <div className="talk-send">
+                <Button quiet onClick={onHelp} disabled={helpDisabled} title={helpTitle} aria-label={helpTitle}>
+                    {helping ? <StopIcon /> : <SparkleIcon />}
+                </Button>
+                <Button aria-label="Send message" title="Send message" onClick={onSend} disabled={!ready}>
+                    {council && "Send"}<SendIcon />
+                </Button>
+            </div>
         </div>
-        {/* An inline min-width beats the class's, so the icon-only
-            button is widened to a thumb here, not by oh-tap. */}
-        <button className="oh-tap" aria-label="Send message" onClick={onSend} disabled={!ready}
-        style={{ backgroundColor: ready ? (council ? "var(--oh-grey-raised)" : "#3b82f6") : (council ? "rgba(255,255,255,.04)" : "rgba(59,130,246,0.3)"), border: council ? "1px solid var(--oh-grey-border-strong)" : "none", borderRadius: "10px", minWidth: council ? "4.3rem" : isTouch ? "2.75rem" : "2.5rem", height: "2.5rem", padding: council ? "0 .7rem" : 0, display: "flex", alignItems: "center", justifyContent: "center", cursor: ready ? "pointer" : "not-allowed", flexShrink: 0, fontSize: council ? ".66rem" : "1rem", fontWeight: 800, color: "white", transition: "background-color 0.2s" }}
-        >{council ? "Send ↗" : <SendIcon />}</button>
-        </>
     );
 };
+
 
 // ── Main ChatPanel ────────────────────────────────────────────────────────────
 
@@ -3190,20 +2939,20 @@ export const requestDiplomaticChat = (target, { draft = "" } = {}) => {
 // is applied at render time, never baked into what was stored.
 
 const spyBtn = (accent) => ({
-    padding: "0.35rem 0.6rem", borderRadius: "8px", fontSize: "0.72rem", fontWeight: 600, cursor: "pointer", fontFamily: "sans-serif",
-    border: "1px solid " + (accent ? "rgba(255,255,255,0.23)" : "rgba(255,255,255,0.12)"),
-    background: accent ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.06)", color: accent ? "#f4f4f5" : "rgba(255,255,255,0.8)",
+    padding: "0.35rem 0.6rem", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-small)", fontWeight: 600, cursor: "pointer", fontFamily: "var(--orb-body)",
+    border: "1px solid " + (accent ? "var(--orb-line)" : "var(--orb-line-soft)"),
+    background: accent ? "var(--orb-raised)" : "var(--orb-raised)", color: accent ? "var(--orb-text)" : "var(--orb-text)",
 });
 
 const ClarityMeter = ({ clarity }) => {
     const pct = Math.round(clarity * 100);
     return (
         <div title="How much of the intercept your service could decode">
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.68rem", color: "rgba(255,255,255,0.5)", marginBottom: "0.2rem" }}>
-        <span>Signal clarity</span><span data-no-translate style={{ color: "#e4e4e7", fontWeight: 700 }}>{pct}%</span>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", marginBottom: "0.2rem" }}>
+        <span>Signal clarity</span><span data-no-translate style={{ color: "var(--orb-text)", fontWeight: 700 }}>{pct}%</span>
         </div>
-        <div style={{ height: "0.3rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
-        <div style={{ width: pct + "%", height: "100%", background: "rgba(231,231,234,0.7)" }} />
+        <div style={{ height: "0.3rem", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", overflow: "hidden" }}>
+        <div style={{ width: pct + "%", height: "100%", background: "var(--orb-hover)" }} />
         </div>
         </div>
     );
@@ -3224,28 +2973,28 @@ const InterceptView = ({ target, exchange, clarity, seal, onBack }) => {
     const shown = useMemo(() => redactExchange(opened ?? { ...exchange, messages: [] }, clarity), [opened, exchange, clarity]);
     return (
         <>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.85rem 1rem 0.6rem", borderBottom: "1px solid rgba(255,255,255,0.07)", flexShrink: 0 }}>
-        <button className="oh-tap" onClick={onBack} aria-label="Back" style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", padding: "0.2rem", display: "flex" }}><BackIcon /></button>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.85rem 1rem 0.6rem", borderBottom: "1px solid var(--orb-line-soft)", flexShrink: 0 }}>
+        <button className="oh-tap" onClick={onBack} aria-label="Back" style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", padding: "0.2rem", display: "flex" }}><BackIcon /></button>
         <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontWeight: 700, fontSize: "0.9rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>🕵 {target} ↔ {exchange.counterpart}</div>
-        <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.5)" }}>{exchange.subject}{exchange.date ? " · " + exchange.date : ""}</div>
+        <div style={{ fontWeight: 700, fontSize: "var(--orb-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><Icon name="search" /> {target} ↔ {exchange.counterpart}</div>
+        <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>{exchange.subject}{exchange.date ? " · " + exchange.date : ""}</div>
         </div>
         </div>
         <div style={{ padding: "0.6rem 1rem 0.2rem", flexShrink: 0 }}><ClarityMeter clarity={clarity} /></div>
-        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: "0.6rem 1rem 1rem", display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "thin", padding: "0.6rem 1rem 1rem", display: "flex", flexDirection: "column", gap: "0.55rem" }}>
         {shown.messages.map((message, index) => {
             const mine = message.speaker === target;
             return (
                 <div key={index} style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "88%" }}>
-                <div style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.45)", marginBottom: "0.15rem", textAlign: mine ? "left" : "right" }}>{message.speaker}</div>
-                <div data-no-translate style={{ padding: "0.55rem 0.75rem", borderRadius: "12px", fontSize: "0.82rem", lineHeight: 1.45, fontFamily: "ui-monospace, Consolas, monospace", letterSpacing: "0.01em", userSelect: "none",
-                    background: mine ? "rgba(255,255,255,0.09)" : "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.08)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", marginBottom: "0.15rem", textAlign: mine ? "start" : "end" }}>{message.speaker}</div>
+                <div data-no-translate style={{ padding: "0.55rem 0.75rem", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-base)", lineHeight: 1.45, fontFamily: "var(--orb-body)", letterSpacing: "0.01em", userSelect: "none",
+                    background: mine ? "var(--orb-raised)" : "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                 {message.text}
                 </div>
                 </div>
             );
         })}
-        <div style={{ fontSize: "0.66rem", color: "rgba(255,255,255,0.35)", fontStyle: "italic", marginTop: "0.4rem", textAlign: "center" }}>
+        <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", fontStyle: "italic", marginTop: "0.4rem", textAlign: "center" }}>
         Improve your intelligence service to decode more of this exchange.
         </div>
         </div>
@@ -3253,25 +3002,15 @@ const InterceptView = ({ target, exchange, clarity, seal, onBack }) => {
     );
 };
 
-const intelCard = ({ tone = "neutral" } = {}) => {
-    const tones = {
-        green: { bg: "rgba(34,197,94,.09)", border: "rgba(34,197,94,.25)", value: "#86efac" },
-        amber: { bg: "rgba(245,158,11,.09)", border: "rgba(245,158,11,.25)", value: "#fde68a" },
-        neutral: { bg: "rgba(255,255,255,.035)", border: "rgba(255,255,255,.09)", value: "rgba(255,255,255,.86)" },
-    };
-    return tones[tone] || tones.neutral;
-};
-
-const IntelligenceStatCard = ({ label, value, hint = "", tone = "neutral" }) => {
-    const colors = intelCard({ tone });
-    return (
-        <div style={{ minWidth: 0, padding: ".7rem .8rem", borderRadius: 10, background: colors.bg, border: `1px solid ${colors.border}` }}>
-            <div style={{ fontSize: ".58rem", letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(255,255,255,.38)", fontWeight: 750 }}>{label}</div>
-            <div style={{ marginTop: ".22rem", fontSize: ".9rem", fontWeight: 800, color: colors.value }}>{value}</div>
-            {hint && <div style={{ marginTop: ".2rem", fontSize: ".6rem", color: "rgba(255,255,255,.34)", lineHeight: 1.35 }}>{hint}</div>}
-        </div>
-    );
-};
+const IntelligenceFact = ({ label, value, hint, tone }) => (
+    <div>
+        <dt>{label}</dt>
+        <dd>
+            <Figure data-tone={tone}>{value}</Figure>
+            {hint && <Meta>{hint}</Meta>}
+        </dd>
+    </div>
+);
 
 const intelligenceCapabilityLabel = (value) => {
     const score = Math.max(0, Math.min(100, Number(value) || 0));
@@ -3319,17 +3058,17 @@ const officeholderLabel = (holder) => {
 };
 
 const PublicPoliticalPicture = ({ profile }) => {
-    if (!profile) return <div style={{ color: "rgba(255,255,255,.35)", fontSize: ".7rem" }}>No structured political profile is currently available.</div>;
+    if (!profile) return <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>No structured political profile is currently available.</div>;
     const government = profile.government || {};
     const leader = officeholderLabel(profile.leader || government.headOfState || government.headOfGovernment);
     const descriptors = [profile.politicalSystem?.label || profile.politicalSystem?.type, government.form, government.ideology, ...(profile.tags || [])].filter(Boolean);
     const goals = Array.isArray(profile.goals) ? profile.goals.slice(0, 4) : [];
     return (
-        <div style={{ fontSize: ".68rem", lineHeight: 1.5, color: "rgba(255,255,255,.67)" }}>
+        <div style={{ fontSize: "var(--orb-meta)", lineHeight: 1.5, color: "var(--orb-muted)" }}>
             {descriptors.length > 0 && <div>{descriptors.join(", ")}</div>}
-            {leader && <div style={{ marginTop: ".2rem", color: "rgba(255,255,255,.52)" }}>Leadership: {leader}</div>}
+            {leader && <div style={{ marginTop: ".2rem", color: "var(--orb-muted)" }}>Leadership: {leader}</div>}
             {government.headOfGovernment && officeholderLabel(government.headOfGovernment) !== leader && (
-                <div style={{ color: "rgba(255,255,255,.45)" }}>Head of government: {officeholderLabel(government.headOfGovernment)}</div>
+                <div style={{ color: "var(--orb-muted)" }}>Head of government: {officeholderLabel(government.headOfGovernment)}</div>
             )}
             {goals.length > 0 && <div style={{ marginTop: ".35rem" }}>{goals.map((goal) => <div key={goal}>- {goal}</div>)}</div>}
         </div>
@@ -3340,12 +3079,12 @@ const IntelligenceCountryHeader = ({ country, subtitle = "" }) => {
     const flagUrl = useCountryFlagUrl({ code: country?.code, name: country?.name });
     return (
         <div style={{ display: "flex", alignItems: "center", gap: ".65rem", minWidth: 0 }}>
-            <div style={{ width: "2.6rem", height: "1.75rem", borderRadius: 5, overflow: "hidden", background: "rgba(255,255,255,.05)", border: "1px solid rgba(255,255,255,.1)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                {flagUrl ? <FlagImg url={flagUrl} alt="" width="100%" height="100%" /> : <span style={{ fontSize: "1rem" }}>🏳</span>}
+            <div style={{ width: "2.6rem", height: "1.75rem", borderRadius: "var(--orb-radius-in)", overflow: "hidden", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {flagUrl ? <FlagImg url={flagUrl} alt="" width="100%" height="100%" /> : <span style={{ fontSize: "var(--orb-read)" }}><Icon name="flag" /></span>}
             </div>
             <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 800, fontSize: ".95rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{country?.name || "Unknown polity"}</div>
-                {subtitle && <div style={{ marginTop: ".1rem", fontSize: ".61rem", color: "rgba(255,255,255,.38)" }}>{subtitle}</div>}
+                <div style={{ fontWeight: 700, fontSize: "var(--orb-base)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{country?.name || "Unknown polity"}</div>
+                {subtitle && <div style={{ marginTop: ".1rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{subtitle}</div>}
             </div>
         </div>
     );
@@ -3354,23 +3093,23 @@ const IntelligenceCountryHeader = ({ country, subtitle = "" }) => {
 const IntelligenceAssessmentPanel = ({ assessment }) => {
     if (!assessment) {
         return (
-            <div style={{ color: "rgba(255,255,255,.34)", fontSize: ".68rem", lineHeight: 1.5 }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5 }}>
                 No private political assessment is available. Only public information is shown.
             </div>
         );
     }
     return (
-        <div style={{ fontSize: ".68rem", lineHeight: 1.5, color: "rgba(255,255,255,.66)" }}>
+        <div style={{ fontSize: "var(--orb-meta)", lineHeight: 1.5, color: "var(--orb-muted)" }}>
             {assessment.summary && <div>{assessment.summary}</div>}
             {(assessment.confidence || assessment.source || assessment.gatheredAt) && (
-                <div style={{ marginTop: ".35rem", color: "rgba(255,255,255,.42)", fontSize: ".61rem" }}>
+                <div style={{ marginTop: ".35rem", color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                     {[assessment.confidence && `${assessment.confidence} confidence`, assessment.source, assessment.gatheredAt].filter(Boolean).join(" · ")}
                 </div>
             )}
             {Array.isArray(assessment.findings) && assessment.findings.length > 0 && (
                 <div style={{ marginTop: ".4rem", display: "flex", flexDirection: "column", gap: ".22rem" }}>
                     {assessment.findings.slice(0, 6).map((finding, index) => (
-                        <div key={`${finding.topic || "finding"}-${index}`}>- {finding.topic ? <><strong style={{ color: "rgba(255,255,255,.78)" }}>{finding.topic}: </strong>{finding.text}</> : finding.text}</div>
+                        <div key={`${finding.topic || "finding"}-${index}`}>- {finding.topic ? <><strong style={{ color: "var(--orb-text)" }}>{finding.topic}: </strong>{finding.text}</> : finding.text}</div>
                     ))}
                 </div>
             )}
@@ -3428,9 +3167,9 @@ const operationOutcomeText = (record) => {
 };
 
 const operationTone = (record) => {
-    if (record.outcome === "success" && !record.caught) return "#86efac";
-    if (record.caught) return "#fca5a5";
-    return "rgba(255,255,255,.55)";
+    if (record.outcome === "success" && !record.caught) return "var(--orb-good)";
+    if (record.caught) return "var(--orb-risk)";
+    return "var(--orb-muted)";
 };
 
 const NetworkOrders = ({ spy, myIntel, targetIntel, draft, onDraft, onFocus, onOrder, onCancel, inputStyle }) => {
@@ -3441,23 +3180,23 @@ const NetworkOrders = ({ spy, myIntel, targetIntel, draft, onDraft, onFocus, onO
     const capture = operationCaptureChance(kind, myIntel, targetIntel, { succeeded: true, assets });
     const selectStyle = { ...inputStyle, width: "auto", flexShrink: 0, cursor: "pointer" };
     return (
-        <div style={{ marginTop: ".5rem", paddingTop: ".5rem", borderTop: "1px solid rgba(255,255,255,.06)", display: "flex", flexDirection: "column", gap: ".42rem" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: ".45rem", fontSize: ".62rem", color: "rgba(255,255,255,.5)" }}>
+        <div style={{ marginTop: ".5rem", paddingTop: ".5rem", borderTop: "1px solid var(--orb-line-soft)", display: "flex", flexDirection: "column", gap: ".42rem" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: ".45rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                 <span style={{ flexShrink: 0 }}>Collect on</span>
                 <select value={spy.focus || "diplomacy"} onChange={(e) => onFocus(e.target.value)} style={selectStyle}>
                     {COLLECTION_FOCI.map((focus) => <option key={focus} value={focus}>{FOCUS_LABELS[focus]}</option>)}
                 </select>
             </label>
             {assets > 0 && (
-                <div style={{ fontSize: ".6rem", color: "rgba(255,255,255,.45)" }}>
+                <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                     Recruited sources: <span data-no-translate>{spy.assets.map((asset) => asset.who).join(" · ")}</span>
                 </div>
             )}
             {spy.mission ? (
-                <div style={{ display: "flex", alignItems: "center", gap: ".5rem", padding: ".42rem .5rem", borderRadius: 7, background: "rgba(245,158,11,.07)", border: "1px solid rgba(245,158,11,.22)" }}>
-                    <div style={{ flex: 1, minWidth: 0, fontSize: ".62rem", lineHeight: 1.45, color: "rgba(255,255,255,.7)" }}>
-                        <strong style={{ color: "#fde68a" }}>{OPERATION_LABELS[spy.mission.kind]}</strong>{" — "}<span data-no-translate>{spy.mission.instructions}</span>
-                        <div style={{ color: "rgba(255,255,255,.4)" }}>Carried out during the next time skip.</div>
+                <div style={{ display: "flex", alignItems: "center", gap: ".5rem", padding: ".42rem .5rem", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)" }}>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: "var(--orb-meta)", lineHeight: 1.45, color: "var(--orb-text)" }}>
+                        <strong style={{ color: "var(--orb-brass-bright)" }}>{OPERATION_LABELS[spy.mission.kind]}</strong>{" — "}<span data-no-translate>{spy.mission.instructions}</span>
+                        <div style={{ color: "var(--orb-muted)" }}>Carried out during the next time skip.</div>
                     </div>
                     <button className="oh-tap-row" onClick={onCancel} style={spyBtn(false)}>Cancel order</button>
                 </div>
@@ -3477,10 +3216,10 @@ const NetworkOrders = ({ spy, myIntel, targetIntel, draft, onDraft, onFocus, onO
                         />
                         <button className="oh-tap-row" onClick={onOrder} disabled={!text.trim()} style={{ ...spyBtn(true), ...(text.trim() ? {} : { opacity: .45, cursor: "default" }) }}>Give the order</button>
                     </div>
-                    <div style={{ display: "flex", gap: ".3rem", flexWrap: "wrap", fontSize: ".58rem", color: "rgba(255,255,255,.38)" }}>
-                        <span>Odds of success:</span><strong style={{ color: "rgba(255,255,255,.62)" }}>{successLabel(success)}</strong>
+                    <div style={{ display: "flex", gap: ".3rem", flexWrap: "wrap", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
+                        <span>Odds of success:</span><strong style={{ color: "var(--orb-muted)" }}>{successLabel(success)}</strong>
                         <span>·</span>
-                        <span>Risk of capture:</span><strong style={{ color: "rgba(255,255,255,.62)" }}>{captureLabel(capture)}</strong>
+                        <span>Risk of capture:</span><strong style={{ color: "var(--orb-muted)" }}>{captureLabel(capture)}</strong>
                     </div>
                 </>
             )}
@@ -3541,7 +3280,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
         .flatMap((spy) => (spy.operations || []).map((record) => ({ ...record, target: spy.target, spyId: spy.id })))
         .sort((a, b) => (b.round - a.round) || String(b.date).localeCompare(String(a.date)))
         .slice(0, 8);
-    const readableReports = useMemo(() => documentsReadableBy(world?.reports, playerCountry).slice(0, 36), [world?.reports, playerCountry]);
+    const readableReports = useMemo(() => documentsReadableBy(withoutUnseenReports(world?.reports, unseen), playerCountry).slice(0, 36), [world?.reports, unseen, playerCountry]);
     const [storyDraft, setStoryDraft] = useState({});
     const [orderDraft, setOrderDraft] = useState({});
     const [savedFlash, setSavedFlash] = useState("");
@@ -3640,11 +3379,11 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
     const candidates = pickableCountries(countryRows, landHolders)
         .filter((country) => !spies.some((spy) => sameCountry(spy.target, country.name)));
     const storyOf = (spy) => (storyDraft[spy.id] !== undefined ? storyDraft[spy.id] : spy.coverStory);
-    const inputStyle = { width: "100%", boxSizing: "border-box", padding: "0.45rem 0.6rem", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.12)", background: "rgba(0,0,0,0.25)", color: "white", fontSize: "0.76rem", fontFamily: "sans-serif" };
+    const inputStyle = { width: "100%", boxSizing: "border-box", padding: "0.45rem 0.6rem", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line-soft)", background: "var(--orb-sunken)", color: "var(--orb-text)", fontSize: "var(--orb-small)", fontFamily: "var(--orb-body)" };
     const full = spies.length >= MAX_ACTIVE_SPIES;
     const assessedEntries = Object.entries(openedAssessments).filter(([, entry]) => entry?.politicalAssessment);
-    const interceptedDocuments = readableReports.filter((report) => report.interceptedBy?.some((name) => sameCountry(name, playerCountry)));
-    const currentReportCount = assessedEntries.length + interceptedDocuments.length;
+
+    const currentReportCount = assessedEntries.length + readableReports.length;
     const warnings = [
         ...visibleForeign.map((spy) => `${spy.owner} has a ${spy.status === "turned" ? "turned" : "detected"} agent inside ${playerCountry}.`),
         ...spies.filter((spy) => spy.suspected).map((spy) => `Source integrity concerns affect the network in ${spy.target}.`),
@@ -3678,16 +3417,16 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
     const selectedDiplomaticLabel = diplomaticKnowledgeLabel(selectedRawEntry, selectedClarity, Boolean(selectedSpy));
     const selectedSourceLabel = sourceQualityLabel(selectedAssessment?.confidence, selectedClarity, Boolean(selectedSpy));
 
-    const panel = { border: "1px solid rgba(255,255,255,.08)", borderRadius: 10, background: "var(--oh-ui-overlay-card, rgba(255,255,255,.025))" };
-    const subhead = { fontSize: ".58rem", letterSpacing: ".09em", textTransform: "uppercase", color: "rgba(255,255,255,.37)", fontWeight: 800 };
+    const panel = { minWidth: 0, borderTop: "1px solid var(--orb-line-soft)" };
+    const subhead = { font: "600 var(--orb-small)/1.3 var(--orb-display)", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--orb-brass-lit)" };
     const navItems = [["overview", "Overview"], ["countries", "Countries"], ["operations", "Operations"], ["reports", "Reports"]];
 
     const renderCounterintelCase = (spy) => (
         <div key={spy.id} style={{ ...panel, padding: ".65rem .7rem" }}>
             <div style={{ display: "flex", alignItems: "center", gap: ".55rem" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: ".77rem", fontWeight: 750 }}>{spy.status === "discovered" ? "🕵️ " : "🎭 "}{spy.owner}</div>
-                    <div style={{ marginTop: ".12rem", fontSize: ".6rem", color: "rgba(255,255,255,.4)" }}>
+                    <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}><Icon name="person" /> {spy.owner}</div>
+                    <div style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                         {spy.status === "discovered" ? "agent in custody — decide what to do" : `double agent since ${spy.turnedAt || "capture"} — ${spy.owner} still trusts them`}
                     </div>
                 </div>
@@ -3713,36 +3452,36 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
             <CountrySelectorModal countries={candidates} loading={loadingCountries} onStart={handleDeploy} onCancel={() => setChoosing(false)} single title="Deploy a Network" subtitle="Choose a country for a persistent HUMINT network" selectedLabel="Target" emptyLabel="No target chosen yet" confirmLabel={(n) => (n === 0 ? "Choose a target" : "Deploy the network")} />
         </Presence>
         <div data-intelligence-workspace="restored" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-            <div style={{ display: "flex", gap: ".35rem", alignItems: "center", padding: ".65rem 1rem .55rem", borderBottom: "1px solid rgba(255,255,255,.06)", flexShrink: 0 }}>
+            <Tabs role="group" aria-label="Intelligence">
                 {navItems.map(([key, label]) => (
-                    <button key={key} className="oh-tap-row" onClick={() => setSection(key)} style={{ padding: isMobile ? ".35rem .5rem" : ".35rem .75rem", border: 0, borderBottom: section === key ? "2px solid rgba(231,231,234,.72)" : "2px solid transparent", background: "transparent", color: section === key ? "white" : "rgba(255,255,255,.46)", fontSize: ".72rem", fontWeight: 750, cursor: "pointer", fontFamily: "sans-serif" }}>{label}</button>
+                    <Tab role="button" key={key} selected={section === key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Tab>
                 ))}
-            </div>
+            </Tabs>
 
             {section === "overview" && (
-                <div data-intelligence-section="overview" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: ".8rem 1rem", display: "flex", flexDirection: "column", gap: ".75rem" }}>
-                    <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: ".55rem" }}>
-                        <IntelligenceStatCard label="Service capability" value={intelligenceCapabilityLabel(myIntel)} hint="National intelligence capability" tone="neutral" />
-                        <IntelligenceStatCard label="Active networks" value={spies.length} hint={`${MAX_ACTIVE_SPIES - spies.length} field slots available`} tone="green" />
-                        <IntelligenceStatCard label="Current reports" value={currentReportCount} hint="Latest political assessments retained" />
-                        <IntelligenceStatCard label="Counterintel alerts" value={visibleForeign.length} hint="Detected or turned foreign agents" tone={visibleForeign.length ? "amber" : "neutral"} />
-                    </div>
+                <div data-intelligence-section="overview" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "thin", padding: ".8rem 1rem", display: "flex", flexDirection: "column", gap: ".75rem" }}>
+                    <dl className="intel-facts">
+                        <IntelligenceFact label="Service capability" value={intelligenceCapabilityLabel(myIntel)} />
+                        <IntelligenceFact label="Active networks" value={spies.length} hint={`${MAX_ACTIVE_SPIES - spies.length} field slots available`} tone="green" />
+                        <IntelligenceFact label="Current reports" value={currentReportCount} hint="Assessments and documents" />
+                        <IntelligenceFact label="Counterintel alerts" value={visibleForeign.length} hint="Detected or turned foreign agents" tone={visibleForeign.length ? "amber" : "neutral"} />
+                    </dl>
                     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "1fr 1fr", gap: ".65rem" }}>
                         <div style={{ ...panel, padding: ".7rem .8rem" }}>
-                            <div style={{ fontSize: ".75rem", fontWeight: 750 }}>Strategic warnings</div>
+                            <Label>Strategic warnings</Label>
                             <div style={{ marginTop: ".55rem", display: "flex", flexDirection: "column", gap: ".3rem" }}>
-                                {warnings.length ? warnings.slice(0, 6).map((warning) => <div key={warning} style={{ fontSize: ".65rem", lineHeight: 1.45, color: "rgba(255,255,255,.52)" }}>• {warning}</div>) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No immediate intelligence warnings. This does not imply the absence of undiscovered activity.</div>}
+                                {warnings.length ? warnings.slice(0, 6).map((warning) => <div key={warning} style={{ fontSize: "var(--orb-meta)", lineHeight: 1.45, color: "var(--orb-muted)" }}>• {warning}</div>) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No immediate intelligence warnings. This does not imply the absence of undiscovered activity.</div>}
                             </div>
                         </div>
                         <div style={{ ...panel, padding: ".7rem .8rem" }}>
-                            <div style={{ fontSize: ".75rem", fontWeight: 750 }}>Recent intelligence</div>
+                            <Label>Recent intelligence</Label>
                             <div style={{ marginTop: ".45rem", display: "flex", flexDirection: "column", gap: ".38rem" }}>
                                 {recentItems.length ? recentItems.slice(0, 4).map((item, index) => (
-                                    <button key={`${item.kind}-${item.title}-${index}`} className="oh-tap-row" onClick={() => { if (item.kind === "intercept") setOpen({ target: item.target, exchange: item.exchange }); else if (item.kind === "assessment") { setExpandedReport(`assessment-${item.target}`); setSection("reports"); } else if (item.kind === "operation") setSection("operations"); else { setExpandedReport(item.report?.id || ""); setSection("reports"); } }} style={{ padding: ".42rem .5rem", borderRadius: 7, border: "1px solid rgba(255,255,255,.06)", background: "rgba(255,255,255,.02)", color: "white", cursor: "pointer", textAlign: "left", fontFamily: "sans-serif" }}>
-                                        <div style={{ display: "flex", gap: ".45rem", alignItems: "baseline" }}><strong style={{ fontSize: ".65rem", flex: 1 }}>{item.title}</strong>{item.meta && <span style={{ fontSize: ".55rem", color: "rgba(255,255,255,.3)" }}>{item.meta}</span>}</div>
-                                        <div style={{ marginTop: ".15rem", fontSize: ".59rem", color: "rgba(255,255,255,.4)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.text}</div>
+                                    <button key={`${item.kind}-${item.title}-${index}`} className="oh-tap-row" onClick={() => { if (item.kind === "intercept") setOpen({ target: item.target, exchange: item.exchange }); else if (item.kind === "assessment") { setExpandedReport(`assessment-${item.target}`); setSection("reports"); } else if (item.kind === "operation") setSection("operations"); else { setExpandedReport(item.report?.id || ""); setSection("reports"); } }} style={{ padding: ".42rem .5rem", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line-soft)", background: "var(--orb-raised)", color: "var(--orb-text)", cursor: "pointer", textAlign: "start", fontFamily: "var(--orb-body)" }}>
+                                        <div style={{ display: "flex", gap: ".45rem", alignItems: "baseline" }}><strong style={{ fontSize: "var(--orb-meta)", flex: 1 }}>{item.title}</strong>{item.meta && <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{item.meta}</span>}</div>
+                                        <div style={{ marginTop: ".15rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{item.text}</div>
                                     </button>
-                                )) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No private reporting has been collected yet. Deploy a network to begin receiving intelligence.</div>}
+                                )) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No private reporting has been collected yet. Deploy a network to begin receiving intelligence.</div>}
                             </div>
                         </div>
                     </div>
@@ -3752,28 +3491,28 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
             {section === "countries" && (
                 <div data-intelligence-section="countries" style={{ flex: 1, minHeight: 0, display: "grid", ...(isMobile ? { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "minmax(0, 14rem) minmax(0, 1fr)" } : { gridTemplateColumns: "minmax(16rem, .95fr) minmax(0, 1.9fr)" }), gap: ".65rem", padding: ".65rem" }}>
                     <div style={{ ...panel, minHeight: 0, padding: ".55rem", display: "flex", flexDirection: "column" }}>
-                        <input value={countryQuery} onChange={(e) => setCountryQuery(e.target.value)} placeholder="Search countries" style={{ ...inputStyle, marginBottom: ".45rem" }} />
-                        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", display: "flex", flexDirection: "column", gap: ".25rem" }}>
+                        <Field type="search" aria-label="Search countries" value={countryQuery} onChange={(e) => setCountryQuery(e.target.value)} placeholder="Search countries" style={{ marginBottom: ".45rem" }} />
+                        <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "thin", display: "flex", flexDirection: "column", gap: ".25rem" }}>
                             {filteredCountries.map((country) => {
                                 const active = sameCountry(country.name, selectedCountryRecord?.name);
                                 const network = spies.some((spy) => sameCountry(spy.target, country.name));
                                 return (
-                                    <button key={country.name} className="oh-tap-row" onClick={() => setSelectedCountry(country.name)} style={{ display: "flex", alignItems: "center", gap: ".45rem", padding: ".48rem .55rem", borderRadius: 7, border: `1px solid ${active ? "var(--oh-grey-border-strong)" : "transparent"}`, background: active ? "var(--oh-grey-selected)" : "transparent", color: "white", fontFamily: "sans-serif", textAlign: "left", cursor: "pointer" }}>
-                                        <span style={{ flex: 1, minWidth: 0, fontSize: ".68rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{country.name}</span>
-                                        {network && <span title="Active intelligence network" style={{ width: ".38rem", height: ".38rem", borderRadius: "50%", background: "#4ade80", flexShrink: 0 }} />}
-                                    </button>
+                                    <Row key={country.name} current={active} className="intel-country" onClick={() => setSelectedCountry(country.name)}>
+                                        <span>{country.name}</span>
+                                        {network && <span title="Active intelligence network"><WorkspaceTabIcon type="intelligence" size={16} /></span>}
+                                    </Row>
                                 );
                             })}
                         </div>
                     </div>
-                    <div style={{ ...panel, minHeight: 0, padding: ".8rem", overflowY: "auto", scrollbarWidth: "none" }}>
+                    <div style={{ ...panel, minHeight: 0, padding: ".8rem", overflowY: "auto", scrollbarWidth: "thin" }}>
                         <IntelligenceCountryHeader country={selectedCountryRecord} subtitle={selectedSpy ? `Active network · since ${selectedSpy.deployedAt || "an earlier date"}` : "No active network · public sources only"} />
-                        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: ".45rem", marginTop: ".75rem" }}>
-                            <IntelligenceStatCard label="Network" value={selectedNetworkLabel} tone="neutral" />
-                            <IntelligenceStatCard label="Political" value={selectedPoliticalLabel} tone="neutral" />
-                            <IntelligenceStatCard label="Diplomatic" value={selectedDiplomaticLabel} tone="neutral" />
-                            <IntelligenceStatCard label="Source" value={selectedSourceLabel} tone={selectedSourceLabel === "Low" ? "amber" : selectedSourceLabel === "None" ? "neutral" : "green"} />
-                        </div>
+                        <dl className="intel-facts">
+                            <IntelligenceFact label="Network" value={selectedNetworkLabel} tone="neutral" />
+                            <IntelligenceFact label="Political" value={selectedPoliticalLabel} tone="neutral" />
+                            <IntelligenceFact label="Diplomatic" value={selectedDiplomaticLabel} tone="neutral" />
+                            <IntelligenceFact label="Source" value={selectedSourceLabel} tone={selectedSourceLabel === "Low" ? "amber" : selectedSourceLabel === "None" ? "neutral" : "green"} />
+                        </dl>
                         {/* What it wants, remembers and is known to hide (runtime/courts.js). */}
                         {hasGovernmentMind(world, selectedCountryRecord?.name) && (
                             <div style={{ ...panel, padding: ".65rem .7rem", marginTop: ".65rem" }}>
@@ -3789,13 +3528,13 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             <div style={subhead}>Institutional position</div>
                             <div style={{ marginTop: ".42rem", display: "flex", flexDirection: "column", gap: ".3rem" }}>
                                 {selectedInstitutionPortfolio.length ? selectedInstitutionPortfolio.slice(0, 10).map(({ institution, member, history, cases }) => (
-                                    <div key={institution.id} style={{ display: "flex", alignItems: "center", gap: ".45rem", padding: ".38rem .45rem", borderRadius: 7, background: "var(--oh-ui-overlay-card, rgba(255,255,255,.025))", border: "1px solid rgba(255,255,255,.05)" }}>
-                                        <span style={{ flex: 1, minWidth: 0, fontSize: ".62rem", color: "rgba(255,255,255,.68)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{institution.name}</span>
-                                        <span style={{ fontSize: ".53rem", color: member ? "rgba(231,231,234,.68)" : "rgba(255,255,255,.35)", textTransform: "capitalize" }}>{member ? (member.role || member.status || "member") : "former / historical"}</span>
-                                        {cases?.length ? <span style={{ fontSize: ".49rem", color: "#fde68a" }}>{cases.length} pending</span> : null}
-                                        {!member && history?.length ? <span style={{ fontSize: ".49rem", color: "rgba(255,255,255,.28)" }}>{history.at(-1)?.action || "history"}</span> : null}
+                                    <div key={institution.id} style={{ display: "flex", alignItems: "center", gap: ".45rem", padding: ".38rem .45rem", borderRadius: "var(--orb-radius-in)", background: "var(--oh-ui-overlay-card)", border: "1px solid var(--orb-line-soft)" }}>
+                                        <span style={{ flex: 1, minWidth: 0, fontSize: "var(--orb-meta)", color: "var(--orb-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{institution.name}</span>
+                                        <span style={{ fontSize: "var(--orb-meta)", color: member ? "var(--orb-muted)" : "var(--orb-muted)", textTransform: "capitalize" }}>{member ? (member.role || member.status || "member") : "former / historical"}</span>
+                                        {cases?.length ? <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-brass-bright)" }}>{cases.length} pending</span> : null}
+                                        {!member && history?.length ? <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{history.at(-1)?.action || "history"}</span> : null}
                                     </div>
-                                )) : <div style={{ fontSize: ".62rem", color: "rgba(255,255,255,.34)" }}>No current or publicly known institutional record.</div>}
+                                )) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No current or publicly known institutional record.</div>}
                             </div>
                         </div>
                         <div style={{ ...panel, padding: ".65rem .7rem", marginTop: ".55rem" }}>
@@ -3807,15 +3546,15 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
             )}
 
             {section === "operations" && (
-                <div data-intelligence-section="operations" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: ".75rem .8rem", display: "flex", flexDirection: "column", gap: ".65rem" }}>
-                    <div style={{ ...panel, padding: ".55rem .7rem", background: "rgba(255,255,255,.035)", borderColor: "var(--oh-grey-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                        <div><div style={{ fontSize: ".72rem", fontWeight: 750 }}>Field networks</div><div style={{ fontSize: ".58rem", color: "rgba(255,255,255,.35)" }}>Persistent HUMINT networks also appear as covert Projects.</div></div>
-                        <div style={{ fontSize: ".7rem", fontWeight: 800 }}>{spies.length}/{MAX_ACTIVE_SPIES}</div>
+                <div data-intelligence-section="operations" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "thin", padding: ".75rem .8rem", display: "flex", flexDirection: "column", gap: ".65rem" }}>
+                    <div style={{ ...panel, padding: ".55rem .7rem", background: "var(--orb-raised)", borderColor: "var(--oh-grey-border)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                        <div><div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Field networks</div><div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>Persistent HUMINT networks also appear as covert Projects.</div></div>
+                        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{spies.length}/{MAX_ACTIVE_SPIES}</div>
                     </div>
-                    {spies.length === 0 ? <div style={{ fontSize: ".68rem", color: "rgba(255,255,255,.34)", padding: ".25rem" }}>No networks are currently in the field.</div> : spies.map((spy) => (
+                    {spies.length === 0 ? <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", padding: ".25rem" }}>No networks are currently in the field.</div> : spies.map((spy) => (
                         <div key={spy.id} style={{ ...panel, padding: ".55rem .7rem" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
-                                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: ".76rem", fontWeight: 750 }}>{spy.target}</div><div style={{ marginTop: ".12rem", fontSize: ".59rem", color: "rgba(255,255,255,.4)" }}>since {spy.deployedAt || "an earlier date"} · network {networkQualityLabel(signalClarity(myIntel, intelligenceOf(world, spy.target)), true).toLowerCase()}{spy.suspected ? " · source integrity concern" : ""}</div></div>
+                                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{spy.target}</div><div style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>since {spy.deployedAt || "an earlier date"} · network {networkQualityLabel(signalClarity(myIntel, intelligenceOf(world, spy.target)), true).toLowerCase()}{spy.suspected ? " · source integrity concern" : ""}</div></div>
                                 <button className="oh-tap-row" onClick={() => { setSelectedCountry(spy.target); setSection("countries"); }} style={spyBtn(false)}>Dossier</button>
                                 <button className="oh-tap-row" onClick={() => handleRecall(spy)} style={spyBtn(false)}>Recall</button>
                             </div>
@@ -3833,7 +3572,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                         </div>
                     ))}
                     {history.length > 0 && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: ".2rem", fontSize: ".61rem", color: "rgba(255,255,255,.34)", fontStyle: "italic" }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: ".2rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", fontStyle: "italic" }}>
                             {history.map((spy) => (
                                 <div key={spy.id}>
                                     {spy.status === "dead"
@@ -3847,68 +3586,67 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                     {operationLog.length ? operationLog.map((record) => (
                         <div key={`${record.spyId}-${record.id}-${record.round}`} style={{ ...panel, padding: ".5rem .65rem" }}>
                             <div style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}>
-                                <strong style={{ flex: 1, minWidth: 0, fontSize: ".66rem" }}>{OPERATION_LABELS[record.kind]} · {record.target}</strong>
-                                {record.date && <span style={{ fontSize: ".55rem", color: "rgba(255,255,255,.3)" }}>{record.date}</span>}
+                                <strong style={{ flex: 1, minWidth: 0, fontSize: "var(--orb-meta)" }}>{OPERATION_LABELS[record.kind]} · {record.target}</strong>
+                                {record.date && <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{record.date}</span>}
                             </div>
-                            {record.instructions && <div data-no-translate style={{ marginTop: ".12rem", fontSize: ".6rem", color: "rgba(255,255,255,.45)" }}>{record.instructions}</div>}
-                            <div style={{ marginTop: ".18rem", fontSize: ".6rem", color: operationTone(record) }}>{operationOutcomeText(record)}</div>
-                            {record.result && <div data-no-translate style={{ marginTop: ".28rem", fontSize: ".64rem", lineHeight: 1.5, color: "rgba(255,255,255,.78)" }}>{record.result}</div>}
+                            {record.instructions && <div data-no-translate style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{record.instructions}</div>}
+                            <div style={{ marginTop: ".18rem", fontSize: "var(--orb-meta)", color: operationTone(record) }}>{operationOutcomeText(record)}</div>
+                            {record.result && <div data-no-translate style={{ marginTop: ".28rem", fontSize: "var(--orb-meta)", lineHeight: 1.5, color: "var(--orb-text)" }}>{record.result}</div>}
                         </div>
-                    )) : <div style={{ ...panel, padding: ".7rem", fontSize: ".66rem", color: "rgba(255,255,255,.34)" }}>No operations have been carried out yet. Give a network an order and it acts during the next time skip.</div>}
+                    )) : <div style={{ ...panel, padding: ".7rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No operations have been carried out yet. Give a network an order and it acts during the next time skip.</div>}
                     <div style={{ ...subhead, marginTop: ".15rem" }}>Counterintelligence cases</div>
-                    {visibleForeign.length ? visibleForeign.map(renderCounterintelCase) : <div style={{ ...panel, padding: ".7rem", fontSize: ".66rem", color: "rgba(255,255,255,.34)" }}>No detected foreign agents currently require action.</div>}
+                    {visibleForeign.length ? visibleForeign.map(renderCounterintelCase) : <div style={{ ...panel, padding: ".7rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No detected foreign agents currently require action.</div>}
                     {caughtUnknown.map((spy) => (
-                        <div key={spy.id} style={{ fontSize: ".61rem", color: "rgba(255,255,255,.34)", fontStyle: "italic" }}>
+                        <div key={spy.id} style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", fontStyle: "italic" }}>
                             {`A foreign agent caught${spy.exposedAt ? ` on ${spy.exposedAt}` : ""} died under interrogation. Who sent them was never learned.`}
                         </div>
                     ))}
-                    {error && <div style={{ fontSize: ".66rem", color: "#fca5a5" }}>{error}</div>}
-                    <button className="oh-tap-row" onClick={() => setChoosing(true)} disabled={full} style={{ width: "100%", marginTop: ".1rem", padding: ".65rem", borderRadius: 8, border: "1px solid var(--oh-grey-border-strong)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", fontSize: ".72rem", fontWeight: 750, cursor: full ? "not-allowed" : "pointer", fontFamily: "sans-serif", opacity: full ? .5 : 1 }}>♟ Deploy a network</button>
+                    {error && <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-risk)" }}>{error}</div>}
+                    <button className="oh-tap-row" onClick={() => setChoosing(true)} disabled={full} style={{ width: "100%", marginTop: ".1rem", padding: ".65rem", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--oh-grey-border-strong)", background: "var(--oh-grey-raised)", color: "var(--oh-grey-text)", fontSize: "var(--orb-small)", fontWeight: 700, cursor: full ? "not-allowed" : "pointer", fontFamily: "var(--orb-body)", opacity: full ? .5 : 1 }}><Icon name="person" /> Deploy a network</button>
                 </div>
             )}
 
             {section === "reports" && (
-                <div data-intelligence-section="reports" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: ".75rem .85rem", display: "flex", flexDirection: "column", gap: ".7rem" }}>
+                <div data-intelligence-section="reports" style={{ flex: 1, overflowY: "auto", scrollbarWidth: "thin", padding: ".75rem .85rem", display: "flex", flexDirection: "column", gap: ".7rem" }}>
                     <div style={subhead}>Political assessments</div>
                     {/* (Opened where it lies, as a document is: it used to lead to the country instead of what was reported.) */}
                     {assessedEntries.length ? assessedEntries.map(([target, entry]) => {
                         const key = `assessment-${target}`;
                         const openAssessment = expandedReport === key;
                         return (
-                            <div key={key} style={{ ...panel, color: "white", fontFamily: "sans-serif" }}>
-                                <button type="button" className="oh-tap-row" aria-expanded={openAssessment} onClick={() => setExpandedReport(openAssessment ? "" : key)} style={{ background: "none", border: 0, color: "inherit", cursor: "pointer", display: "block", fontFamily: "inherit", padding: ".6rem .7rem", textAlign: "left", width: "100%" }}>
-                                    <span style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}><strong style={{ flex: 1, fontSize: ".78rem" }}>{target}</strong><span style={{ fontSize: ".66rem", color: "rgba(255,255,255,.55)" }}>{entry.politicalAssessment?.gatheredAt || entry.gatheredAt || ""}</span></span>
-                                    {!openAssessment && <span style={{ display: "block", marginTop: ".2rem", fontSize: ".7rem", color: "rgba(255,255,255,.6)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{entry.politicalAssessment?.summary || "Political assessment on file"}</span>}
+                            <div key={key} style={{ ...panel, color: "var(--orb-text)", fontFamily: "var(--orb-body)" }}>
+                                <button type="button" className="oh-tap-row" aria-expanded={openAssessment} onClick={() => setExpandedReport(openAssessment ? "" : key)} style={{ background: "none", border: 0, color: "inherit", cursor: "pointer", display: "block", fontFamily: "inherit", padding: ".6rem .7rem", textAlign: "start", width: "100%" }}>
+                                    <span style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}><strong style={{ flex: 1, fontSize: "var(--orb-small)" }}>{target}</strong><span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{entry.politicalAssessment?.gatheredAt || entry.gatheredAt || ""}</span></span>
+                                    {!openAssessment && <span style={{ display: "block", marginTop: ".2rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{entry.politicalAssessment?.summary || "Political assessment on file"}</span>}
                                 </button>
                                 {openAssessment && (
-                                    <div data-open-assessment="" style={{ borderTop: "1px solid rgba(255,255,255,.08)", padding: ".6rem .7rem .7rem" }}>
+                                    <div data-open-assessment="" style={{ borderTop: "1px solid var(--orb-line-soft)", padding: ".6rem .7rem .7rem" }}>
                                         <IntelligenceAssessmentPanel assessment={buildPlayerPoliticalKnowledgeView(world, target, { viewerPolity: playerCountry, intercepts: openedAssessments })?.intelligence || entry.politicalAssessment} />
-                                        <button type="button" className="oh-tap-row" onClick={() => { setSelectedCountry(target); setSection("countries"); }} style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", borderRadius: 8, color: "rgba(255,255,255,.88)", cursor: "pointer", fontFamily: "inherit", fontSize: ".72rem", fontWeight: 700, marginTop: ".6rem", padding: ".4rem .7rem" }}>{`All we know of ${target}`}</button>
+                                        <button type="button" className="oh-tap-row" onClick={() => { setSelectedCountry(target); setSection("countries"); }} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: ".6rem", padding: ".4rem .7rem" }}>{`All we know of ${target}`}</button>
                                     </div>
                                 )}
                             </div>
                         );
-                    }) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No private political assessments are currently on file.</div>}
+                    }) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No private political assessments are currently on file.</div>}
 
                     <div style={{ ...subhead, marginTop: ".2rem" }}>Intercepted traffic</div>
                     {Object.values(intercepts).some((entry) => (entry?.exchanges || []).some((exchange) => !isDocumentExchange(exchange))) ? Object.entries(intercepts).flatMap(([target, entry]) => (entry.exchanges || []).filter((exchange) => !isDocumentExchange(exchange)).map((exchange) => (
-                        <button key={`${target}-${exchange.id}`} className="oh-tap-row" onClick={() => { setOpen({ target, exchange }); void ensureCountryAssessed(target, { reason: "intercept read" }); }} style={{ ...panel, padding: ".58rem .7rem", display: "flex", alignItems: "center", gap: ".55rem", color: "white", cursor: "pointer", textAlign: "left", fontFamily: "sans-serif" }}>
-                            <span aria-hidden="true" style={{ fontSize: ".9rem" }}>{isDocumentExchange(exchange) ? "📄" : "📡"}</span>
-                            <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", fontSize: ".69rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{target} ↔ {exchange.counterpart}</strong><span style={{ display: "block", marginTop: ".1rem", fontSize: ".59rem", color: "rgba(255,255,255,.4)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{exchange.subject}{exchange.date ? ` · ${exchange.date}` : ""}</span></span>
+                        <button key={`${target}-${exchange.id}`} className="oh-tap-row" onClick={() => { setOpen({ target, exchange }); void ensureCountryAssessed(target, { reason: "intercept read" }); }} style={{ ...panel, padding: ".58rem .7rem", display: "flex", alignItems: "center", gap: ".55rem", color: "var(--orb-text)", cursor: "pointer", textAlign: "start", fontFamily: "var(--orb-body)" }}>
+                            <span aria-hidden="true" style={{ fontSize: "var(--orb-base)" }}><Icon name={isDocumentExchange(exchange) ? "news" : "social"} /></span>
+                            <span style={{ flex: 1, minWidth: 0 }}><strong style={{ display: "block", fontSize: "var(--orb-small)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{target} ↔ {exchange.counterpart}</strong><span style={{ display: "block", marginTop: ".1rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{exchange.subject}{exchange.date ? ` · ${exchange.date}` : ""}</span></span>
                         </button>
-                    ))) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No intercepted diplomatic traffic is on file.</div>}
+                    ))) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No intercepted diplomatic traffic is on file.</div>}
 
                     <div style={{ ...subhead, marginTop: ".2rem" }}>Documents on file</div>
                     {readableReports.length ? readableReports.map((report) => {
                         const openReport = expandedReport === report.id;
                         return (
-                            <button key={report.id} className="oh-tap-row" onClick={() => setExpandedReport(openReport ? "" : report.id)} style={{ ...panel, padding: ".6rem .7rem", color: "white", cursor: "pointer", textAlign: "left", fontFamily: "sans-serif" }}>
-                                <div style={{ display: "flex", gap: ".5rem", alignItems: "baseline" }}><strong style={{ flex: 1, fontSize: ".69rem" }}>{report.title}</strong><span style={{ fontSize: ".57rem", color: "rgba(255,255,255,.3)" }}>{report.dateline || report.createdDate || ""}</span></div>
-                                <div style={{ marginTop: ".15rem", fontSize: ".59rem", color: "rgba(255,255,255,.4)" }}>{report.from ? `From ${report.from} · ` : ""}{report.visibleTo === null ? "published" : report.interceptedBy?.some((name) => sameCountry(name, playerCountry)) && !report.visibleTo?.some((name) => sameCountry(name, playerCountry)) ? "intercepted copy" : "held by your government"}</div>
-                                {openReport && <div style={{ marginTop: ".5rem", paddingTop: ".45rem", borderTop: "1px solid rgba(255,255,255,.06)", fontSize: ".64rem", lineHeight: 1.55, color: "rgba(255,255,255,.62)", whiteSpace: "pre-wrap" }}>{report.body}</div>}
-                            </button>
+                            <Report key={report.id} report={report} playerCountry={playerCountry} open={openReport}
+                                onToggle={() => setExpandedReport(openReport ? "" : report.id)}>
+                                <Markdown bare className="timeline-markdown">{report.body}</Markdown>
+                            </Report>
                         );
-                    }) : <div style={{ fontSize: ".65rem", color: "rgba(255,255,255,.34)" }}>No readable government documents are currently on file.</div>}
+                    }) : <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>No readable government documents are currently on file.</div>}
                 </div>
             )}
         </div>
@@ -3963,10 +3701,6 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
     // (runtime/backToClose.js; main.jsx does the panel). Only while the panel
     // shows: closing the panel leaves the picker as it was, off-screen.
     useBackToClose(isOpen && showSelector, () => setShowSelector(false));
-    // A finger is the pointer: the workspace header's tabs and ✕ are
-    // thumb-sized (the header trims its padding to give back some of the
-    // height that takes), and the panel fits the screen a phone shows (below).
-    const isTouch = useTouchPrimary();
     // A letter the advisor drafted, waiting for the conversation it belongs to to
     // mount. Tied to a chat id so navigating to a DIFFERENT chat never inherits it.
     const [composerDraft, setComposerDraft]       = useState(null);
@@ -4595,66 +4329,38 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
             if (activeDiplomaticChatId === activeChatIdForWatcher) activeDiplomaticChatId = "";
         };
     }, [isOpen, activeChatIdForWatcher]);
-    const panelRef = useRef(null);
-    const [panelSize, setPanelSize] = usePanelSize("chat");
+    const inThread = activeChat && (!activeChat.institutionId || (activeChat.lifecycleInstitutionId && activeChat.lifecycleCaseIds?.length))
+        && Array.isArray(activeChat.countries) && activeChat.countries.length > 0;
+    const sections = [
+        ["chats", "contacts", "Contacts", chatUnreadCount],
+        ["institutions", "institutions", "Institutions", institutionUnreadCount],
+        ...(espionageOn ? [["spy", "intelligence", "Intelligence", 0]] : []),
+    ];
+    const tools = !inThread && (
+        <Tabs role="group" aria-label="Diplomacy">
+            {sections.map(([key, iconType, label, count]) => (
+                <Tab role="button" key={key} selected={currentView === key} aria-pressed={currentView === key} onClick={() => setView(key)}>
+                    <span className="talk-tab-icon" aria-hidden="true"><WorkspaceTabIcon type={iconType} size={15} /></span>
+                    <span>{label}</span>
+                    {count > 0 && <span>{count}</span>}
+                </Tab>
+            ))}
+        </Tabs>
+    );
 
-        return (
-            <>
+    return (
+        <WorkspaceHeader title="Diplomacy" closeLabel="Close diplomacy panel" onClose={onClose} isOpen={isOpen} tools={tools}>
             <MarkdownStyleInjector />
-            {/* Laid out against the dock, not the screen: the dock's
-                backdrop-filter makes it this fixed panel's containing block,
-                so left and bottom are measured from the dock, which keeps in
-                from a notch and up from the home indicator itself. On a touch
-                screen the panel fits what a phone shows: the visible height
-                (100vh runs under a browser's bars, and took the header and its
-                ✕ off the top), less the insets top and bottom; a width that
-                leaves 0.5rem at the right, since it starts 1rem in (the dock's
-                0.5rem, then its own); and a 10rem floor, as 24rem is taller
-                than a phone held sideways. Every inset is 0 on a desktop.
-                Beside an open Advisor/Country drawer the width also gives up the
-                drawer's live width (dragging its edge updates it in the same
-                frame), so the two meet with the same 0.5rem gap and never stack.
-                Nothing else is held back: the panel shrinks only once the drawer
-                would really reach it, not the moment the drawer opens. */}
-            <div ref={panelRef} style={chatPanelStyle(isOpen, isTouch, panelSize)}>
-            {!isTouch && <PanelCorner panelRef={panelRef} size={panelSize} onCommit={setPanelSize} shown={isOpen} />}
-
+            <div className="talk-workspace">
             {chatsLoadFailed ? (
                 <StorageProblemNotice title="Could not load your conversations." detail="Nothing new is saved until they load." onRetry={retryChatsLoad} retrying={chatsRetrying} retryIcon={<RetryIcon />} />
             ) : chatsSaveFailed ? (
                 <StorageProblemNotice title="Your latest messages were not saved." detail="They are kept here until a save works." onRetry={retryChatsSave} retrying={chatsRetrying} retryIcon={<RetryIcon />} />
             ) : null}
-            <Presence open={showSelector}><CountrySelectorModal countries={availableCountries} loading={loadingCountries} onStart={handleStartChat} onCancel={() => setShowSelector(false)} /></Presence>
-
-            {activeChat && (!activeChat.institutionId || (activeChat.lifecycleInstitutionId && activeChat.lifecycleCaseIds?.length)) && Array.isArray(activeChat.countries) && activeChat.countries.length > 0 ? (
-                <ConversationView key={String(activeChat.id)} chat={activeChat} puppetMarkers={puppetMarkers} playerCountry={playerCountry} gameDate={gameDate} world={worldSnapshot} onDelete={() => handleDeleteChat(activeChat.id)} onBack={leaveActiveChat} onMessagesUpdate={handleMessagesUpdate} onThreadUpdate={handleThreadUpdate}
-                unread={unreadIds.has(String(activeChat.id))} onToggleRead={() => toggleActiveChatRead(activeChat)}
-                draft={sameChatId(composerDraft?.chatId, activeChat.id) ? composerDraft.text : ""}
-                onDraftApplied={() => setComposerDraft(null)}
-                availableCountries={availableCountries}
-                onInstitutionNavigate={(section) => { const institutionId = activeChat.institutionId || activeChat.lifecycleInstitutionId; if (institutionId) navigateInstitution(institutionId, section); }} onLifecycleResult={adoptInstitutionalResult} onInstitutionBusinessOpened={runInstitutionCouncilTurn} />
-            ) : (
-                <>
-                <WorkspaceHeader title="Diplomacy" subtitle="Conversations, institutions and statecraft" closeLabel="Close diplomacy panel" onClose={onClose} isTouch={isTouch}>
-                    {/* Three tabs are wider than a phone's header: there they
-                        stay one row that scrolls sideways, not two. */}
-                    <div style={{ display: "flex", gap: ".35rem", marginTop: isTouch ? ".4rem" : ".55rem", ...(isTouch ? { flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } : {}) }}>
-                        {[
-                            ["chats", "contacts", "Contacts", chatUnreadCount],
-                            ["institutions", "institutions", "Institutions", institutionUnreadCount],
-                            ...(espionageOn ? [["spy", "intelligence", "Intelligence", 0]] : []),
-                        ].map(([key, iconType, label, count]) => (
-                            <button key={key} className="oh-tap-row" onClick={() => setView(key)} style={{ flex: "0 0 auto", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: ".38rem", padding: isTouch ? ".3rem .58rem" : ".34rem .68rem", borderRadius: "8px", fontSize: ".72rem", fontWeight: 750, cursor: "pointer", fontFamily: "sans-serif", border: "1px solid " + (currentView === key ? "var(--oh-grey-border-strong)" : "var(--oh-ui-line, rgba(255,255,255,.07))"), background: currentView === key ? "var(--oh-ui-active, var(--oh-grey-selected))" : "var(--oh-ui-overlay-card, rgba(255,255,255,.025))", color: currentView === key ? "white" : "rgba(255,255,255,0.48)" }}>
-                                <span aria-hidden="true" style={{ display: "inline-flex", opacity: .8 }}><WorkspaceTabIcon type={iconType} size={13} /></span>
-                                <span>{label}</span>
-                                {Number(count) > 0 && <span style={{ minWidth: "1.05rem", height: "1.05rem", padding: "0 .25rem", borderRadius: 999, display: "inline-flex", alignItems: "center", justifyContent: "center", background: currentView === key ? "rgba(255,255,255,.14)" : "rgba(96,165,250,.16)", color: currentView === key ? "#fff" : "#93c5fd", fontSize: ".57rem", fontWeight: 800 }}>{count}</span>}
-                            </button>
-                        ))}
-                    </div>
-                </WorkspaceHeader>
-                {currentView === "spy" ? (
+            <Presence open={showSelector && isOpen}><CountrySelectorModal countries={availableCountries} loading={loadingCountries} onStart={handleStartChat} onCancel={() => setShowSelector(false)} /></Presence>
+                {!inThread && currentView === "spy" ? (
                     <SpyView playerCountry={playerCountry} gameDate={gameDate} countries={countries} loadingCountries={loadingCountries} panelOpen={isOpen} />
-                ) : currentView === "institutions" ? (
+                 ) : !inThread && currentView === "institutions" ? (
                     <InstitutionsWorkspace
                         panelOpen={isOpen}
                         world={worldSnapshot}
@@ -4692,53 +4398,46 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                         focusRequest={institutionFocusRequest}
                     />
                 ) : (
-                <>
-                {/* The unread filter belongs to the Contacts list only — Intelligence
-                    has no chat read/unread notion, so it sits inside this branch
-                    rather than above the tab switch. */}
-                {openChats.length > 0 && (
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", padding: "0.55rem 1.25rem", borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0 }}>
-                    <FilterPill on={showUnreadOnly} onToggle={() => setShowUnreadOnly(v => !v)}>
-                    Unread{unreadIds.size > 0 ? ` (${unreadIds.size})` : ""}
-                    </FilterPill>
-                    {unreadIds.size > 0 && (
-                        <button className="oh-tap-row" onClick={markAllRead} style={{ background: "none", border: "none", color: "rgba(96,165,250,0.75)", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.72rem", fontWeight: 600, padding: "0.2rem" }}
-                        onMouseEnter={e => e.currentTarget.style.color = "rgba(96,165,250,1)"}
-                        onMouseLeave={e => e.currentTarget.style.color = "rgba(96,165,250,0.75)"}>
-                        Mark all read
-                        </button>
-                    )}
+                    <div className="talk-split" data-picked={Boolean(inThread)} data-list={inThread ? undefined : ""}>
+                        <nav className="talk-contacts" aria-label="Contacts">
+                            <div className="talk-actions">
+                                <Button onClick={() => setShowSelector(true)}><PlusIcon />Start New Chat</Button>
+                                {openChats.length > 0 && (
+                                    <FilterPill on={showUnreadOnly} onToggle={() => setShowUnreadOnly(v => !v)}>
+                                        Unread{unreadIds.size > 0 ? ` (${unreadIds.size})` : ""}
+                                    </FilterPill>
+                                )}
+                                {unreadIds.size > 0 && <Button quiet onClick={markAllRead}>Mark all read</Button>}
+                            </div>
+                            <Scroll>
+                                {isGenerating && <GeneratingBanner />}
+                                {openChats.length === 0 ? (
+                                    <p>No diplomatic conversations yet.</p>
+                                ) : visibleChats.length === 0 ? (
+                                    <p>No unread chats — you're all caught up.</p>
+                                ) : groupedChats.map((group, index) => (
+                                    <React.Fragment key={`${group.label}-${group.chats[0]?.id ?? index}`}>
+                                        <ChatGroupHeader label={group.label} />
+                                                {group.chats.map(chat => <ChatListItem current={inThread && sameChatId(activeChat.id, chat.id)} key={chat.id} chat={chat} playerCountry={playerCountry} puppetMarkers={puppetMarkers} unread={unreadIds.has(String(chat.id))} onClick={() => openChatFromList(chat)} onDelete={() => handleDeleteChat(chat.id)} onToggleRead={() => setChatReadState(chat, unreadIds.has(String(chat.id)))} />)}
+                                    </React.Fragment>
+                                ))}
+                            </Scroll>
+                        </nav>
+                        {inThread && (
+                            <div className="talk-detail">
+                <ConversationView key={String(activeChat.id)} chat={activeChat} puppetMarkers={puppetMarkers} playerCountry={playerCountry} gameDate={gameDate} world={worldSnapshot} onDelete={() => handleDeleteChat(activeChat.id)} onBack={leaveActiveChat} onMessagesUpdate={handleMessagesUpdate} onThreadUpdate={handleThreadUpdate}
+                unread={unreadIds.has(String(activeChat.id))} onToggleRead={() => toggleActiveChatRead(activeChat)}
+                draft={sameChatId(composerDraft?.chatId, activeChat.id) ? composerDraft.text : ""}
+                onDraftApplied={() => setComposerDraft(null)}
+                availableCountries={availableCountries}
+                onInstitutionNavigate={(section) => { const institutionId = activeChat.institutionId || activeChat.lifecycleInstitutionId; if (institutionId) navigateInstitution(institutionId, section); }} onLifecycleResult={adoptInstitutionalResult} onInstitutionBusinessOpened={runInstitutionCouncilTurn} />
+                            </div>
+                        )}
                     </div>
                 )}
-                <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", padding: "0.75rem 1rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                {isGenerating && <GeneratingBanner />}
-                {openChats.length === 0 ? (
-                    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.25)", fontSize: "0.82rem", fontStyle: "italic", textAlign: "center", padding: "2rem" }}>
-                    No diplomatic conversations yet.<br />Start one below.
-                    </div>
-                ) : visibleChats.length === 0 ? (
-                    <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.25)", fontSize: "0.82rem", fontStyle: "italic", textAlign: "center", padding: "2rem" }}>
-                    No unread chats — you're all caught up.
-                    </div>
-                ) : groupedChats.map((group, index) => (
-                    <React.Fragment key={`${group.label}-${group.chats[0]?.id ?? index}`}>
-                    <ChatGroupHeader label={group.label} />
-                    {group.chats.map(chat => <ChatListItem key={chat.id} chat={chat} playerCountry={playerCountry} puppetMarkers={puppetMarkers} unread={unreadIds.has(String(chat.id))} onClick={() => openChatFromList(chat)} onDelete={() => handleDeleteChat(chat.id)} onToggleRead={() => setChatReadState(chat, unreadIds.has(String(chat.id)))} />)}
-                    </React.Fragment>
-                ))}
-                </div>
-                <div style={{ padding: "0.75rem 1rem", borderTop: "1px solid rgba(255,255,255,0.07)", flexShrink: 0 }}>
-                <button className="oh-tap-row" onClick={() => setShowSelector(true)} style={{ width: "100%", padding: "0.7rem", borderRadius: "10px", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))", background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.07))", color: "rgba(255,255,255,0.85)", fontSize: "0.85rem", fontWeight: 500, cursor: "pointer", fontFamily: "sans-serif" }}
-                onMouseEnter={e => e.currentTarget.style.background = "var(--oh-ui-hover, rgba(255,255,255,0.12))"}
-                onMouseLeave={e => e.currentTarget.style.background = "var(--oh-ui-overlay-card, rgba(255,255,255,0.07))"}>Start New Chat</button>
-                </div>
-                </>
-                )}
-                </>
-            )}
             </div>
-            </>
-        );
+        </WorkspaceHeader>
+    );
 };
 
 // ── Chat toolbar button ───────────────────────────────────────────────────────
@@ -5340,18 +5039,18 @@ const Chat = ({ isOpen, onToggle }) => {
                             pointerEvents: "auto",
                             position: "relative",
                             width: "100%",
-                            textAlign: "left",
-                            border: "1px solid rgba(230,230,233,0.20)",
-                            borderRadius: "14px",
-                            background: "rgba(30,30,33,0.67)",
-                            backdropFilter: "blur(26px) saturate(1.35)",
-                            WebkitBackdropFilter: "blur(26px) saturate(1.35)",
-                            color: "white",
+                            textAlign: "start",
+                            border: "1px solid var(--orb-line)",
+                            borderRadius: "var(--orb-radius-in)",
+                            background: "var(--orb-panel)",
+                            backdropFilter: "none",
+                            WebkitBackdropFilter: "none",
+                            color: "var(--orb-text)",
                             // Room for the ✕, which is thumb-sized on touch.
                             padding: isTouch ? "0.75rem 3.3rem 0.75rem 0.85rem" : "0.75rem 2.35rem 0.75rem 0.85rem",
-                            boxShadow: "0 14px 38px rgba(0,0,0,0.42)",
+                            boxShadow: "var(--orb-shadow)",
                             cursor: item.chatId ? "pointer" : "default",
-                            fontFamily: "sans-serif",
+                            fontFamily: "var(--orb-body)",
                         }}
                         title={item.chatId ? "Open diplomatic chat" : "Notification test"}
                     >
@@ -5370,34 +5069,34 @@ const Chat = ({ isOpen, onToggle }) => {
                                 right: "0.45rem",
                                 width: "1.55rem",
                                 height: "1.55rem",
-                                borderRadius: "7px",
-                                border: "1px solid rgba(255,255,255,0.10)",
-                                background: "rgba(255,255,255,0.06)",
-                                color: "rgba(255,255,255,0.72)",
+                                borderRadius: "var(--orb-radius-in)",
+                                border: "1px solid var(--orb-line-soft)",
+                                background: "var(--orb-raised)",
+                                color: "var(--orb-text)",
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
                                 cursor: "pointer",
-                                fontSize: "0.8rem",
+                                fontSize: "var(--orb-small)",
                                 lineHeight: 1,
                                 padding: 0,
                             }}
                             onMouseEnter={(event) => {
-                                event.currentTarget.style.background = "rgba(255,255,255,0.12)";
-                                event.currentTarget.style.color = "white";
+                                event.currentTarget.style.background = "var(--orb-hover)";
+                                event.currentTarget.style.color = "var(--orb-text)";
                             }}
                             onMouseLeave={(event) => {
-                                event.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                                event.currentTarget.style.color = "rgba(255,255,255,0.72)";
+                                event.currentTarget.style.background = "var(--orb-raised)";
+                                event.currentTarget.style.color = "var(--orb-text)";
                             }}
                         >
-                            ✕
+                        <Icon name="close" />
                         </button>
 
-                        <div style={{ fontSize: "0.78rem", fontWeight: 800, marginBottom: "0.25rem" }}>
-                            💬 {item.sender}
+                        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.25rem" }}>
+                            <Icon name="chat" />{item.sender}
                         </div>
-                        <div style={{ fontSize: "0.74rem", lineHeight: 1.35, color: "rgba(255,255,255,0.72)" }}>
+                        <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.35, color: "var(--orb-text)" }}>
                             {item.preview}
                         </div>
                     </div>
@@ -5416,7 +5115,7 @@ const Chat = ({ isOpen, onToggle }) => {
                         left: `calc(${FLOATING_UI_EDGE_GAP} + ${SAFE_LEFT})`,
                         bottom: `calc(4.55rem + ${SAFE_BOTTOM})`,
                         zIndex: 10050,
-                        fontFamily: "sans-serif",
+                        fontFamily: "var(--orb-body)",
                     }}
                 >
                     <Presence open={notificationCenterOpen}>
@@ -5439,13 +5138,13 @@ const Chat = ({ isOpen, onToggle }) => {
                                     ? `min(27rem, calc(${APP_HEIGHT} - 8rem - ${SAFE_TOP}))`
                                     : `min(27rem, calc(${APP_HEIGHT} - 7rem))`,
                                 overflowY: "auto",
-                                borderRadius: "16px",
-                                border: "1px solid rgba(230,230,233,0.18)",
-                                background: "rgba(29,29,32,0.69)",
-                                backdropFilter: "blur(28px) saturate(1.38)",
-                                WebkitBackdropFilter: "blur(28px) saturate(1.38)",
-                                boxShadow: "0 18px 50px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08)",
-                                color: "white",
+                                borderRadius: "var(--orb-radius-in)",
+                                border: "1px solid var(--orb-line)",
+                                background: "var(--orb-panel)",
+                                backdropFilter: "none",
+                                WebkitBackdropFilter: "none",
+                                boxShadow: "none",
+                                color: "var(--orb-text)",
                             }}
                         >
                             <div
@@ -5457,13 +5156,13 @@ const Chat = ({ isOpen, onToggle }) => {
                                     alignItems: "center",
                                     gap: "0.45rem",
                                     padding: "0.65rem 0.75rem",
-                                    borderBottom: "1px solid rgba(255,255,255,0.08)",
-                                    background: "rgba(27,27,30,0.76)",
-                                    backdropFilter: "blur(18px)",
-                                    WebkitBackdropFilter: "blur(18px)",
+                                    borderBottom: "1px solid var(--orb-line-soft)",
+                                    background: "var(--orb-panel)",
+                                    backdropFilter: "none",
+                                    WebkitBackdropFilter: "none",
                                 }}
                             >
-                                <strong style={{ flex: 1, fontSize: "0.78rem" }}>
+                                <strong style={{ flex: 1, fontSize: "var(--orb-small)" }}>
                                     Diplomatic messages ({notificationItems.length})
                                 </strong>
                                 <button
@@ -5471,9 +5170,9 @@ const Chat = ({ isOpen, onToggle }) => {
                                     onClick={toggleSound}
                                     title={soundEnabled ? "Mute diplomacy notification sound" : "Enable diplomacy notification sound"}
                                     aria-label={soundEnabled ? "Mute diplomacy notification sound" : "Enable diplomacy notification sound"}
-                                    style={{ border: "none", background: "transparent", color: "rgba(255,255,255,0.72)", cursor: "pointer", fontSize: "0.82rem" }}
+                                    style={{ border: "none", background: "transparent", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-base)" }}
                                 >
-                                    {soundEnabled ? "🔊" : "🔇"}
+                                    <Icon name={soundEnabled ? "sound" : "mute"} />
                                 </button>
                                 <button
                                     className="oh-tap-row"
@@ -5482,9 +5181,9 @@ const Chat = ({ isOpen, onToggle }) => {
                                     style={{
                                         border: "none",
                                         background: "transparent",
-                                        color: desktopPermission === "granted" ? "#86efac" : "rgba(255,255,255,0.55)",
+                                        color: desktopPermission === "granted" ? "var(--orb-good)" : "var(--orb-muted)",
                                         cursor: desktopPermission === "unsupported" ? "default" : "pointer",
-                                        fontSize: "0.68rem",
+                                        fontSize: "var(--orb-meta)",
                                     }}
                                 >
                                     {desktopPermission === "granted" ? "Desktop ✓" : "Desktop"}
@@ -5495,7 +5194,7 @@ const Chat = ({ isOpen, onToggle }) => {
                                         setNotificationItems([]);
                                         setNotificationCenterOpen(false);
                                     }}
-                                    style={{ border: "none", background: "transparent", color: "#93c5fd", cursor: "pointer", fontSize: "0.68rem" }}
+                                    style={{ border: "none", background: "transparent", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-meta)" }}
                                 >
                                     Clear
                                 </button>
@@ -5509,20 +5208,20 @@ const Chat = ({ isOpen, onToggle }) => {
                                     style={{
                                         width: "100%",
                                         border: "none",
-                                        borderBottom: "1px solid rgba(255,255,255,0.07)",
+                                        borderBottom: "1px solid var(--orb-line-soft)",
                                         background: "transparent",
-                                        color: "white",
+                                        color: "var(--orb-text)",
                                         padding: "0.7rem 0.8rem",
-                                        textAlign: "left",
+                                        textAlign: "start",
                                         cursor: item.chatId ? "pointer" : "default",
-                                        fontFamily: "sans-serif",
+                                        fontFamily: "var(--orb-body)",
                                     }}
                                 >
-                                    <div style={{ fontSize: "0.76rem", fontWeight: 750 }}>{item.sender}</div>
-                                    <div style={{ marginTop: "0.2rem", fontSize: "0.7rem", lineHeight: 1.35, color: "rgba(255,255,255,0.62)" }}>
+                                    <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{item.sender}</div>
+                                    <div style={{ marginTop: "0.2rem", fontSize: "var(--orb-small)", lineHeight: 1.35, color: "var(--orb-muted)" }}>
                                         {item.preview}
                                     </div>
-                                    <div style={{ marginTop: "0.25rem", fontSize: "0.62rem", color: "rgba(255,255,255,0.32)" }}>
+                                    <div style={{ marginTop: "0.25rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                                         {item.gameDate ? formatChatDateLabel(item.gameDate) : new Date(item.at).toLocaleTimeString()}
                                     </div>
                                 </button>
@@ -5538,20 +5237,20 @@ const Chat = ({ isOpen, onToggle }) => {
                             minWidth: "2.8rem",
                             height: "2.5rem",
                             padding: "0 0.65rem",
-                            borderRadius: "10px",
-                            border: "1px solid rgba(230,230,233,0.20)",
-                            background: "rgba(32,32,35,0.67)",
-                            backdropFilter: "blur(24px) saturate(1.35)",
-                            WebkitBackdropFilter: "blur(24px) saturate(1.35)",
-                            color: "white",
-                            boxShadow: "0 8px 24px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.08)",
+                            borderRadius: "var(--orb-radius-in)",
+                            border: "1px solid var(--orb-line)",
+                            background: "var(--orb-panel)",
+                            backdropFilter: "none",
+                            WebkitBackdropFilter: "none",
+                            color: "var(--orb-text)",
+                            boxShadow: "none",
                             cursor: "pointer",
-                            fontFamily: "sans-serif",
-                            fontWeight: 800,
-                            fontSize: "0.72rem",
+                            fontFamily: "var(--orb-body)",
+                            fontWeight: 700,
+                            fontSize: "var(--orb-small)",
                         }}
                     >
-                        🔔 {notificationItems.length > 99 ? "99+" : notificationItems.length}
+                        <Icon name="bell" /> {notificationItems.length > 99 ? "99+" : notificationItems.length}
                     </button>
                 </div>
             )}

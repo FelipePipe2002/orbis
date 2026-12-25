@@ -43,13 +43,12 @@ test("The dock, search results, calendar and map modes share solid Orbis plates"
 });
 
 test("Diplomacy list, tabs, unread filter, thread controls and workspace use themed chrome", () => {
-  assert.match(diplomacy, /data-diplomacy-workspace-header="modern"[\s\S]*?background: "var\(--oh-ui-overlay-header, transparent\)"/);
-  assert.match(diplomacy, /data-diplomacy-thread-row="modern"[\s\S]*?background: hovered \? "var\(--oh-ui-hover,/);
-  assert.match(diplomacy, /backgroundColor: "var\(--oh-ui-overlay, rgba\(24,24,27,0\.95\)\)"/);
-  assert.match(diplomacy, /background: currentView === key \? "var\(--oh-ui-active,/);
-  assert.match(diplomacy, /background: on \? "var\(--oh-ui-active,/);
-  assert.match(diplomacy, /Start New Chat/);
-  assert.match(diplomacy, /onMouseLeave=\{e => e\.currentTarget\.style\.background = "var\(--oh-ui-overlay-card,/);
+  assert.match(diplomacy, /<WorkspaceHeader title="Diplomacy"/);
+  assert.match(diplomacy, /<Row data-diplomacy-thread-row="modern"/);
+  assert.match(diplomacy, /<Tab role="button" key=\{key\} selected=\{currentView === key\}/);
+  assert.match(diplomacy, /<Button quiet=\{!on\} aria-pressed=\{on\}/);
+  assert.match(diplomacy, /<Button onClick=\{\(\) => setShowSelector\(true\)\}><PlusIcon \/>Start New Chat/);
+  assert.match(diplomacy, /<Write ref=\{boxRef\}/);
 });
 
 test("Events and Timeline use shared surfaces without changing skip guards", () => {

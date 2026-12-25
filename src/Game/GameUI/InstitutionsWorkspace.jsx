@@ -18,6 +18,8 @@ import {
   commitInstitutionalPlayerProposal,
   commitInstitutionalPlayerVoteRequest,
 } from "../../runtime/institutionalGovernance.js";
+import { withoutUnseenReports } from "../../runtime/unseenEvents.js";
+import { useUnseenEventIds } from "./useUnseenEvents.js";
 import { documentsReadableBy } from "../../runtime/reportDelivery.js";
 import { getLibraryState } from "../../runtime/library.js";
 import { assertNoTurnRunning } from "../AI/simulationStatus.js";
@@ -510,9 +512,10 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
     return () => onCouncilVisibleChange?.("");
   }, [section, selectedChannel?.id, onCouncilVisibleChange]);
 
+  const unseen = useUnseenEventIds();
   const readableDocs = useMemo(() => selectedView?.institution
-    ? documentsReadableBy(world?.reports, playerCountry).filter((report) => documentTouchesInstitution(report, selectedView.institution)).slice(0, 12)
-    : [], [world?.reports, playerCountry, selectedView?.institution]);
+    ? documentsReadableBy(withoutUnseenReports(world?.reports, unseen), playerCountry).filter((report) => documentTouchesInstitution(report, selectedView.institution)).slice(0, 12)
+    : [], [world?.reports, unseen, playerCountry, selectedView?.institution]);
 
   const overviewPurpose = clean(
     list(selectedView?.institution?.charter?.lifecycle?.purpose)[0]

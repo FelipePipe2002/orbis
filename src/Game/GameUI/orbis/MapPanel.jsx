@@ -45,7 +45,7 @@ function usePanelMove(ref) {
   };
 }
 
-export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, sizeKey, headerTools, footer, bodyKey, tall = true }) {
+export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, tall = true }) {
   const panel = useRef(null);
   const close = useRef(null);
   const [size, setSize] = usePanelSize(sizeKey);
@@ -54,7 +54,8 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, siz
   const move = usePanelMove(panel);
   const dimensions = panelSizeCss(sizeKey, touch ? null : size, { appHeight: APP_HEIGHT, tall });
   const height = `calc(${APP_HEIGHT} - ${PANEL_CLEARANCE_REM}rem - ${SAFE_TOP} - ${SAFE_BOTTOM})`;
-  const width = `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})`;
+  const reserve = sizeKey === "chat" && !mobile ? "var(--oh-right-drawer-safe-offset, 0px)" : "0px";
+  const width = `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT} - ${reserve})`;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,7 +81,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, siz
       {!touch && !mobile && <PanelCorner panelRef={panel} size={size} onCommit={setSize} shown={isOpen} />}
       <Head title={title} icon={icon}
         {...(!mobile ? { ...move, tabIndex: 0, hint: "Drag to move. Use the arrow keys to move or Home to reset." } : {})}>
-        <Button quiet ref={close} className="oh-tap" aria-label="Close panel" onClick={onClose}>
+        <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} onClick={onClose}>
           <Icon name="close" />
         </Button>
       </Head>

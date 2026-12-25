@@ -1,0 +1,124 @@
+/*! Orbis — correspondence, AGPL-3.0-or-later (see LICENSE). */
+.orb-map-panel[data-panel="chat"] { container: chats / inline-size; }
+.orb-map-panel[data-panel="chat"] .orb-map-body, .talk-workspace, .talk-contacts, .talk-detail {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1;
+}
+.talk-workspace { gap: var(--orb-2); }
+.talk-workspace, .talk-split { text-align: start; }
+.talk-split {
+    display: grid; grid-template-columns: minmax(14rem, 30%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); min-height: 0; flex: 1; gap: var(--orb-3);
+}
+.talk-split[data-list] { grid-template-columns: minmax(0, 1fr); }
+.talk-contacts { gap: var(--orb-2); }
+.talk-contacts > .orb-scroll { min-height: 0; flex: 1; overscroll-behavior: contain; }
+.talk-contacts > button { align-self: flex-start; }
+.talk-actions, .talk-controls, .talk-bar, .talk-typing, .talk-entry > header, .talk-send, .talk-flags, .talk-writing {
+    display: flex; gap: var(--orb-1); align-items: center; flex-wrap: wrap;
+}
+.talk-controls, .talk-manage { margin-inline-start: auto; }
+.talk-tab-icon { display: inline-flex; }
+.talk-group { margin-block: var(--orb-3) var(--orb-1); }
+.talk-group:first-child { margin-top: 0; }
+.talk-person { align-items: start; padding-block: var(--orb-2); }
+.talk-person-content { display: grid; gap: 2px; min-width: 0; }
+.talk-person-content strong { font-weight: 400; line-height: 1.45; }
+.talk-person-content .orb-meta[data-marked], .talk-person[aria-current="true"] strong,
+.talk-person[data-unread] strong { color: var(--orb-brass-bright); }
+.talk-person[data-unread] strong { font-weight: 700; }
+.talk-preview { font-size: var(--orb-small); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.talk-item { display: flex; border-bottom: 1px solid var(--orb-line-soft); align-items: center; }
+.talk-item .talk-person { flex: 1; grid-template-columns: 2.5rem minmax(0, 1fr) auto; border-bottom-color: transparent; }
+.talk-flags { gap: 2px; }
+.talk-flags span { display: inline-flex; }
+.talk-flags span:nth-child(even) { margin-inline-start: -10px; }
+.talk-manage { display: flex; align-items: center; }
+.talk-manage button, .talk-bar > button, .talk-controls button, .talk-send button, .talk-copy { padding-inline: var(--orb-1); }
+.talk-bar { padding-block-end: var(--orb-2); border-bottom: 1px solid var(--orb-line-soft); }
+.talk-heading { min-width: 0; flex: 1 1 10rem; }
+.talk-heading > strong { font: 600 var(--orb-title)/1.2 var(--orb-display); }
+.talk-heading > .orb-meta { display: block; }
+.talk-detail { padding-inline-start: var(--orb-3); border-inline-start: 1px solid var(--orb-line-soft); }
+.talk-log { flex: 1; min-height: 0; padding: var(--orb-2) var(--orb-1); overscroll-behavior: contain; }
+.talk-log > p { font-size: var(--orb-small); color: var(--orb-muted); }
+.talk-log > [role="status"] { color: var(--orb-brass-bright); }
+.talk-date { display: flex; align-items: center; gap: var(--orb-2); margin-block: var(--orb-2); }
+.talk-date::before, .talk-date::after { content: ""; height: 1px; flex: 1; background: var(--orb-line-soft); }
+.talk-entry { width: fit-content; max-width: min(84%, 42rem); margin-block-end: var(--orb-2); }
+.talk-entry[data-compact] { margin-block-start: calc(-1 * var(--orb-1)); }
+.talk-entry > header { margin-bottom: 2px; font: 600 var(--orb-small)/1.35 var(--orb-display); color: var(--orb-brass-lit); }
+.talk-entry > header .orb-letter, .talk-typing .orb-letter { width: 22px; height: 22px; font-size: var(--orb-small); }
+.talk-entry .talk-copy { min-height: 28px; }
+.talk-copy svg { width: 15px; height: 15px; }
+@media (hover: hover) {
+    .talk-entry:not(:hover, :focus-within) .talk-copy { opacity: 0; }
+}
+.talk-words {
+    white-space: pre-wrap; padding: var(--orb-2) var(--orb-3); background: var(--orb-sunken);
+    border: 1px solid var(--orb-brass-deep); border-radius: var(--orb-radius-in);
+    color: var(--orb-text); font-size: var(--orb-base); line-height: 1.65; overflow-wrap: anywhere;
+}
+.talk-words em { color: var(--orb-muted); }
+.talk-entry[data-mine] { margin-inline-start: auto; }
+.talk-entry[data-mine] > header { justify-content: end; }
+.talk-entry[data-mine] .talk-words { background: var(--orb-paper); border-color: var(--orb-paper-edge); color: var(--orb-ink); }
+.talk-entry[data-mine] em { color: var(--orb-ink-muted); }
+.talk-entry[data-error] .talk-words { border-color: var(--orb-risk-line); color: var(--orb-risk); }
+.talk-typing { font-size: var(--orb-small); color: var(--orb-muted); }
+.talk-foot { flex: none; padding-top: var(--orb-2); border-top: 1px solid var(--orb-line-soft); }
+.talk-foot [role="alert"] { max-height: 5rem; overflow: auto; color: var(--orb-risk); }
+.talk-compose { flex: 1 1 14rem; display: flex; align-items: end; gap: var(--orb-1); min-width: 0; }
+.talk-compose .orb-write {
+    flex: 1; min-width: 0; min-height: 60px; max-height: min(12rem, 23vh); background: var(--orb-paper);
+    border-color: var(--orb-paper-edge); box-shadow: var(--orb-shadow-paper); font-size: var(--orb-read);
+}
+.talk-compose .orb-write:focus-visible { outline-color: var(--orb-brass-deep); }
+.talk-ideas { max-height: 18vh; padding-bottom: var(--orb-1); }
+.talk-ideas > .orb-button { display: block; text-align: start; padding-block: var(--orb-1); }
+.talk-tip { margin-top: var(--orb-1); }
+@container chats (max-width: 47rem) {
+    .talk-split { grid-template-columns: minmax(0, 1fr); }
+    .talk-split[data-picked="true"] > .talk-contacts, .talk-split[data-picked="false"] > .talk-detail { display: none; }
+    .talk-detail { padding-inline-start: 0; border: 0; }
+    .talk-bar { gap: var(--orb-1); }
+    .talk-entry { max-width: 92%; }
+    .talk-tab-icon { display: none; }
+    .talk-manage { flex-direction: column; }
+    .talk-send { flex-direction: column; }
+    .talk-compose .orb-write { min-height: 80px; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+    .talk-entry .talk-copy { min-height: 44px; }
+}
+@media (max-height: 540px) {
+    .talk-log { min-height: 7rem; }
+    .talk-split { flex: none; min-height: 15rem; }
+    .talk-contacts > .orb-scroll { overflow: visible; }
+}
+
+.orb-dialog.talk-picker { width: min(58rem, var(--dialog-width)); height: min(46rem, var(--dialog-height)); }
+.talk-pick-head, .talk-pick-foot { padding: var(--orb-3) var(--orb-4); }
+.talk-pick-head .orb-field { margin-block: var(--orb-2); }
+.talk-pick-head .talk-actions { max-height: 16vh; }
+.talk-pick-head .orb-label { margin: 0; }
+.talk-countries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); flex: 1; align-content: start; padding-inline: var(--orb-4); }
+.talk-pick-foot { display: flex; justify-content: end; border-top: 1px solid var(--orb-line-soft); gap: var(--orb-2); }
+.talk-poll { position: relative; isolation: isolate; background: var(--orb-raised); }
+.talk-poll::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: var(--share); background: var(--orb-info-bg); z-index: -1; }
+.talk-poll .orb-icon { vertical-align: middle; }
+.talk-bar .talk-controls { gap: var(--orb-1); }
+.orb-map-panel[data-panel="chat"] .orb-tab { display: inline-flex; align-items: center; justify-content: center; gap: var(--orb-1); }
+
+[data-intelligence-workspace] > .orb-tabs { margin: 0 var(--orb-3); flex: none; }
+[data-intelligence-section] { overflow-wrap: anywhere; }
+[data-intelligence-section] > * { flex-shrink: 0; }
+.intel-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.4rem), 1fr)); gap: var(--orb-3); margin: var(--orb-3) 0; }
+.intel-facts dt { color: var(--orb-muted); font-size: var(--orb-small); }
+.intel-facts dd { margin: 0; }
+.intel-facts .orb-figure { display: block; font: 600 1.22rem/1.5 var(--orb-body); }
+.intel-facts [data-tone="green"], .intel-country svg { color: var(--orb-good); }
+.intel-facts [data-tone="amber"] { color: var(--orb-watch); }
+.intel-country { grid-template-columns: minmax(0, 1fr) auto; min-height: 2.35rem; font-size: var(--orb-base); }
+@media (pointer: coarse) { .intel-country { min-height: 44px; } }
+.orb-map-panel[data-panel="chat"] [data-intelligence-workspace] > .orb-tabs .orb-tab { flex-basis: 0; padding-inline: var(--orb-1); }
+@container chats (min-width: 47.01rem) { .talk-split[data-personal] .talk-bar > button:first-child { display: none; } }

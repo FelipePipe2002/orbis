@@ -7,9 +7,9 @@ import React from "react";
 import { courtForPlayer } from "../../runtime/courts.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 
-const FAINT = "rgba(255,255,255,0.5)";
-const BODY = { color: "rgba(255,255,255,0.86)", fontSize: "0.74rem", lineHeight: 1.5, margin: "0.1rem 0 0" };
-const LABEL = { color: FAINT, fontSize: "0.68rem", fontWeight: 650 };
+const FAINT = "var(--orb-muted)";
+const BODY = { color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, margin: "0.1rem 0 0" };
+const LABEL = { color: FAINT, fontSize: "var(--orb-meta)", fontWeight: 600 };
 const onDay = (date) => (date ? formatGameDateReadable(date, "D MMMM YYYY") || date : "");
 
 // (A stance and what a leader says are kept as the middle of a sentence.)
@@ -43,7 +43,7 @@ export const GovernmentMind = ({ world, country, onlySecrets = false }) => {
                 {[...mind.memory].reverse().map((entry, index) => (
                     <li key={`${entry.date}-${index}`} style={{ ...BODY, listStyle: "none" }}>
                     <span data-no-translate>{entry.text}</span>{" "}
-                    <span style={{ color: FAINT, fontSize: "0.68rem", whiteSpace: "nowrap" }}>{onDay(entry.date)}</span>
+                    <span style={{ color: FAINT, fontSize: "var(--orb-meta)", whiteSpace: "nowrap" }}>{onDay(entry.date)}</span>
                     </li>
                 ))}
                 </ul>
@@ -52,10 +52,10 @@ export const GovernmentMind = ({ world, country, onlySecrets = false }) => {
             </>
         )}
         {secrets.map((secret) => (
-            <div key={secret.id} style={{ background: "rgba(250,204,21,0.07)", border: "1px solid rgba(250,204,21,0.35)", borderRadius: "10px", padding: "0.55rem 0.65rem" }}>
-            <div style={{ color: "#fde047", fontSize: "0.74rem", fontWeight: 750 }}>{secret.title}</div>
+            <div key={secret.id} style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.65rem" }}>
+            <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{secret.title}</div>
             <p data-no-translate style={BODY}>{secret.text}</p>
-            <div style={{ color: FAINT, fontSize: "0.68rem", marginTop: "0.2rem" }}>
+            <div style={{ color: FAINT, fontSize: "var(--orb-meta)", marginTop: "0.2rem" }}>
             <span>{secret.found}</span>{secret.knownDate ? " · " : ""}<span>{onDay(secret.knownDate)}</span>{" · "}<span>{secret.status === "running" ? "Still going on" : "It has ended"}</span>
             </div>
             </div>

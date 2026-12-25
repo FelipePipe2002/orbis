@@ -55,8 +55,9 @@ test("formal institution council channels cannot be deleted like disposable dipl
 
 test("Diplomacy uses the restored workspace-sized shell", () => {
   const chat = read("./chat.jsx");
-  assert.match(chat, /width: "min\(58rem, calc\(100vw - 1rem - var\(--oh-right-drawer-safe-offset, 0px\)\)\)"/);
-  assert.match(chat, /height: "min\(50rem, calc\(100vh - 8rem\)\)"/);
+  assert.match(chat, /<MapPanel title=\{title\}.*sizeKey="chat"/);
+  assert.match(read("./panelSize.js"), /chat: \{ width: 58, height: null, share: 100 \}/);
+  assert.match(read("./orbis/MapPanel.jsx"), /sizeKey === "chat".*--oh-right-drawer-safe-offset/);
   assert.doesNotMatch(chat, /width: "26\.25rem"/);
 });
 
