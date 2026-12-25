@@ -1,5 +1,6 @@
 <!-- Open Historia — portions (install, Android app, hub & preset docs) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). -->
-<h1 align="center">Open Historia, with lives to live</h1>
+<p align="center"><img src="public/logo.png" alt="" width="96" /></p>
+<h1 align="center">Orbis</h1>
 
 <div align="center">
   <strong>An alternate-history game on a real map, told by an AI. Govern a country, or be one person in it.</strong>
@@ -17,7 +18,7 @@
 
 ![A baker in Porto: a page of her days on the left, her pin on the map, and the people she knows on the right](docs/images/life.jpg)
 
-> **This is a modified version of [Open Historia](https://github.com/Open-Historia/open-historia) 2.5.6**, an open-source game by Nicholas Krol and its [contributors](https://github.com/Open-Historia/open-historia/graphs/contributors). It is developed on its own since December 2026. It is not an official release of Open Historia, and neither project is affiliated with Pax Historia. Pax Historia™ and its trademarks belong to their owner.
+> **Orbis is a fork of [Open Historia](https://github.com/Open-Historia/open-historia) 2.5.6**, an open-source game by Nicholas Krol and its [contributors](https://github.com/Open-Historia/open-historia/graphs/contributors), and has gone its own way since December 2026. It is not an official release of Open Historia, and neither project is affiliated with Pax Historia. Pax Historia™ and its trademarks belong to their owner.
 
 **Contents:** [What it is](#what-it-is) · [What you can do](#what-you-can-do) · [Start playing](#start-playing) · [Choose an AI](#choose-an-ai) · [How it works](#how-it-works) · [Find your way in the code](#find-your-way-in-the-code) · [Work on it](#work-on-it) · [Where it stands](#where-it-stands) · [Licence](#license--copyright)
 
@@ -33,7 +34,7 @@ There are three ways to play:
 - **Live as one person.** A baker in Porto or a radio repairman in Rosario, with a job, money, friends and family. The country around you governs itself, and what happens to it reaches your table.
 - **Live inside a story.** A scenario can bring its own people and a hidden plot whose days the game keeps. What you do can change it.
 
-Open Historia had the first of these, built for large hosted models. This version adds the other two, gives governments a much livelier world, and splits the work of a turn into small questions, so that a model on an ordinary gaming PC can answer them well.
+Open Historia had the first of these, built for large hosted models. Orbis adds the other two, gives governments a much livelier world, and splits the work of a turn into small questions, so that a model on an ordinary gaming PC can answer them well.
 
 | | |
 |---|---|
@@ -76,7 +77,7 @@ Open Historia had the first of these, built for large hosted models. This versio
 
 ### Worlds to live in
 
-A scenario may carry a cast to play as, school years, letters, everyday scenes and a hidden story with dates and causes. The format is documented at the top of [`src/runtime/lifeWorld.js`](src/runtime/lifeWorld.js). Two examples can be built from this repository: see [Scenarios](#scenarios).
+A scenario may carry a cast to play as, school years, letters, everyday scenes and a hidden story with dates and causes. The format is documented at the top of [`src/runtime/lifeWorld.js`](src/runtime/lifeWorld.js). None ships with Orbis yet: see [Scenarios](#scenarios).
 
 ### What came with Open Historia
 
@@ -89,8 +90,8 @@ The interactive world map, the War Room, diplomacy chats, the advisor, espionage
 You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/en) 22 LTS or newer (at least 20.19 or 22.12).
 
 ```bash
-git clone <this repository>
-cd <its folder>
+git clone https://github.com/FelipePipe2002/orbis.git
+cd orbis
 npm install
 node scripts/fetch-map-assets.mjs   # the world map, too large for Git; once
 npm run build
@@ -101,21 +102,20 @@ Open **http://localhost:3000**, choose your AI (next section), start a scenario,
 
 Your games live in `server/data` (or the folder in `OH_DATA_DIR`). Back that folder up, and never commit it.
 
-> The installers, the website and the Android app of Open Historia are made by the original project. **They do not contain what is described here as new.** To play this version, build it as above. Running it for other devices, on a server without a screen, or as an app of your own: [docs/install.md](docs/install.md).
+> The installers, the website and the Android app of Open Historia are made by the original project. **They do not contain what is described here as new.** To play Orbis, build it as above. Playing from other devices, on a server without a screen, or as an app of your own: [docs/install.md](docs/install.md).
 
 ### Scenarios
 
 **Modern Day** is built in. The in-game **Community** tab offers more, from the original project's [Scenario Hub](https://github.com/Open-Historia/Open-historia-scenarios). From this repository you can build:
 
 ```bash
-# A world to live in, with a hidden story (start the game once before, so that its data folder exists)
-node scripts/presets/wizarding-world/build.mjs
-
 # The world of 15 July 2026: alliances, treaties, wars, crises and real figures, put into a scenario that you exported
 node scripts/presets/enrich-scenario.mjs <unpacked-scenario-folder> scripts/presets/modern-day-2026.data.mjs <out.json>
 ```
 
-The second one works on DarknightK197's *Modern Day 2026* map from the Community tab (CC BY 4.0). The first is a fan's preset, not for sale; Harry Potter and its world belong to J. K. Rowling and her publishers.
+It works on DarknightK197's *Modern Day 2026* map from the Community tab (CC BY 4.0).
+
+There is no scenario with a world to live in and a hidden story to download yet. The format is written down in [`src/runtime/lifeWorld.js`](src/runtime/lifeWorld.js), with small examples in its test beside it, and making the first one is a fine way to help.
 
 ---
 
@@ -123,7 +123,7 @@ The second one works on DarknightK197's *Modern Day 2026* map from the Community
 
 Set it under **Settings → AI**. What the AI is asked goes to the provider you choose and to no other. Your key stays on your device.
 
-**A model on your own computer** is what this version is made and tested with.
+**A model on your own computer** is what Orbis is made and tested with.
 
 | What | Tested with |
 |---|---|
@@ -290,14 +290,14 @@ The game's music is by Scott Buckley ([www.scottbuckley.com.au](https://www.scot
 
 ## Privacy
 
-Games are kept on your device. What you play is sent to the AI provider you chose, or to nobody if the model runs on your computer. The Community tab, the update check and the map download use the original project's servers; its [privacy policy](public/privacy/index.html) says what they keep.
+Games are kept on your device. What you play is sent to the AI provider you chose, or to nobody if the model runs on your computer. No visits are counted. The map download and the Community tab use the servers of Open Historia; its [privacy policy](public/privacy/index.html) says what they keep. The policy page inside the game is still that one.
 
 ## Code signing policy
 
-This version has no signed builds. The policy of the original project, whose release workflows are still in this repository, is: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). Details: [docs/code-signing.md](docs/code-signing.md).
+Orbis has no signed builds. The policy of the original project, whose release workflows are still in this repository, is: Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). Details: [docs/code-signing.md](docs/code-signing.md).
 
 ## License & Copyright
 
-Copyright (C) 2026 Open Historia, and the authors of the changes made here.
+Copyright (C) 2026 Open Historia, and the authors of Orbis for the changes made here. The notices at the top of the files name Nicholas Krol, who wrote most of them; they stay, as the licence asks.
 
 Licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later): see [LICENSE](LICENSE). In short: you may use, change and share it. If you share a changed version, or let others use one over a network, you give them its source under the same licence and keep the notices.

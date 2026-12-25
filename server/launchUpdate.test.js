@@ -225,8 +225,8 @@ test("the stable app's update screen offers the beta, opened in the player's bro
   assert.match(main, /ipcMain\.handle\("setup:open-beta", \(\) => shell\.openExternal\(BETA_DOWNLOAD_URL\)\)/);
   const url = /const BETA_DOWNLOAD_URL = process\.platform === "win32"\s*\? "([^"]+)"\s*: "([^"]+)";/.exec(main);
   assert.ok(url, "the beta's address is a constant in main.cjs");
-  assert.equal(url[1], "https://github.com/Open-Historia/open-historia/releases/download/desktop-beta/Open-Historia-Beta-Setup.exe");
-  assert.equal(url[2], "https://github.com/Open-Historia/open-historia/releases/tag/desktop-beta");
+  assert.equal(url[1], "https://github.com/FelipePipe2002/orbis/releases/download/desktop-beta/Open-Historia-Beta-Setup.exe");
+  assert.equal(url[2], "https://github.com/FelipePipe2002/orbis/releases/tag/desktop-beta");
   assert.match(preload, /openBeta: \(\) => ipcRenderer\.invoke\("setup:open-beta"\)/);
   assert.match(page, /<div class="beta" id="beta" hidden>/, "hidden until the app says to offer it");
   assert.match(page, /beta\.hidden = !betaOffer;/);
@@ -241,7 +241,7 @@ test("the stable Android app's update cover offers the Android beta", () => {
   const banner = fs.readFileSync(path.join(ROOT, "src/runtime/AppUpdateBanner.jsx"), "utf8");
   assert.match(
     banner,
-    /const ANDROID_BETA_APK = "https:\/\/github\.com\/Open-Historia\/open-historia\/releases\/download\/android-beta\/open-historia-beta\.apk";/,
+    /const ANDROID_BETA_APK = "https:\/\/github\.com\/FelipePipe2002\/orbis\/releases\/download\/android-beta\/open-historia-beta\.apk";/,
   );
   assert.match(banner, /const offerBeta = isApp && APP_TRACK !== "beta";/, "the stable app only: not the beta, not the website");
   assert.match(banner, /\{offerBeta \? \(/);

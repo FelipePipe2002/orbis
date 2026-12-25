@@ -102,20 +102,10 @@ export const MAP_SETTING_KEYS = {
     // Its volume, 0 to 100, as the slider shows it; absent is the default
     // (ambientMusic.js DEFAULT_MUSIC_VOLUME).
     musicVolume: "audio_music_volume",
-    // The game's own sound effects: the vault door the app opens on
-    // (runtime/vaultSounds.js). ON by default — read with
+    // The game's own sound effects (runtime/soundEffects.js). ON by default — read with
     // getMapSettingDefaultOn. Settings → General → Sound. (The chat's chime
     // has a switch of its own, in the chat.)
     soundEffects: "audio_sound_effects",
-    // Whether the vault door the app opens on (GameUI/VaultDoor.jsx) shows every
-    // time the game opens. OFF by default — read with getMapSetting
-    // (vaultDoorAlways): off, the door shows the first time the game opens
-    // after an update (runtime/vaultDoorDue.js; the owner, 2026-10-14: "vault
-    // door by default only after a new update, setting to make it always when
-    // opening game"). Settings → General → Display. It is the door's only
-    // switch: "remove the Vault door at start setting, just have the Every
-    // time the game opens setting" (the owner, 2026-10-16).
-    vaultDoorAlways: "vault_door_every_time",
     // The seasons and the weather on the map (Map/SeasonLayers.jsx,
     // FrontWeatherLayers.jsx): the season's tint over the whole map and the
     // weather. ON by
@@ -180,16 +170,6 @@ export function getMapSettingDefaultOn(key) {
     return stored !== "0";
 }
 
-// Whether the door shows every time the game opens rather than the first time
-// after an update (off unless the player turned it on).
-export const vaultDoorAlways = () => {
-    try {
-        return getMapSetting(MAP_SETTING_KEYS.vaultDoorAlways);
-    } catch {
-        return false;
-    }
-};
-
 // Storage keys are what the game persists; they are not what a maintainer wants
 // to read in a bug report. Kept beside MAP_SETTING_KEYS so a new setting that
 // forgets to add a name still logs its key rather than nothing.
@@ -207,9 +187,6 @@ const SETTING_LABELS = {
     [MAP_SETTING_KEYS.discordPresence]: "Show what I am playing on Discord",
     [MAP_SETTING_KEYS.ambientMusic]: "Music",
     [MAP_SETTING_KEYS.soundEffects]: "Sound effects",
-    // "Every time the game opens" in the panel; named in full here, where the
-    // log line stands alone.
-    [MAP_SETTING_KEYS.vaultDoorAlways]: "Vault door every time the game opens",
     [MAP_SETTING_KEYS.seasonsWeather]: "Seasons and weather",
     [MAP_SETTING_KEYS.weatherEffects]: "Weather effects",
     [MAP_SETTING_KEYS.defaultBasemapOn]: "Use my default basemap",

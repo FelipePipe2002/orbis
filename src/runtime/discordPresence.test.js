@@ -105,5 +105,5 @@ test("Settings has the switch, only where there is a Discord app to tell", () =>
   assert.match(settings, /discordPresence: getMapSettingDefaultOn\(MAP_SETTING_KEYS\.discordPresence\),/);
   assert.match(settings, /updateMapSetting\("discordPresence", MAP_SETTING_KEYS\.discordPresence, !mapSettings\.discordPresence\)/);
   const page = fs.readFileSync(new URL("./discordPresence.js", import.meta.url), "utf8");
-  assert.match(page, /export const presenceAvailable = onLocalServer;/, "the row and the reports are decided by the same test");
+  assert.match(page, /export const presenceAvailable = \(\.\.\.args\) => HAS_DISCORD_APPLICATION && onLocalServer\(\.\.\.args\);/, "the row and the reports are decided by the same test");
 });

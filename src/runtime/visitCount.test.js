@@ -384,7 +384,8 @@ test("no page loads a counter itself: the website's pages carry the gate, once e
   // The game's page is every application's page: it carries neither counter nor the gate, and adds the gate itself.
   const game = read("index.html");
   for (const gone of ["umami", "googletagmanager", "gtag", "consent.js"]) assert.equal(game.includes(gone), false, gone);
-  assert.ok(read("src/main.jsx").includes("void countVisit({ env: import.meta.env });"));
+  // (Orbis counts nobody: the counters are those of Open Historia, which it comes from.)
+  assert.ok(!read("src/main.jsx").includes("countVisit("));
   // The website serves the gate at its root, for the pages there.
   assert.match(read("scripts/assemble-site.mjs"), /"guides\.css", "consent\.js", "fonts", "robots\.txt"/);
   // No page of the website asks Google for a font: they are the site's own files.

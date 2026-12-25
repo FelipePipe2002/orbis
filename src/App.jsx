@@ -1,6 +1,6 @@
 /*! Open Historia — portions (standalone map-editor mode) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { FLY_TO, flyTo } from "./runtime/flyTo.js";
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import UI from "./Game/GameUI/main.jsx";
 
 // Lazy so OpenLayers is only fetched when the editor is actually opened.
@@ -9,9 +9,9 @@ const MapEditor = lazy(() => import("./Editor/MapEditor.jsx"));
 // only when a game is opened (runtime/gameEntry.js), never for the main menu,
 // and the editor never loads them. Nothing outside Game/Map imports maplibre-gl.
 const WorldMap = lazy(() => import("./Game/Map/World.jsx"));
-// What the update brings, behind the vault door (Game/GameUI/updates/): loaded only when there is one to show.
+// What the update brings (Game/GameUI/updates/): loaded only when there is one to show.
 const UpdateNotice = lazy(() => import("./Game/GameUI/updates/UpdateNotice.jsx"));
-// The first-time setup (language, then theme), before the door: once a device.
+// The first-time setup (language, then theme): once a device.
 const FirstSetup = lazy(() => import("./Game/GameUI/FirstSetup.jsx"));
 import StartupScreen from "./runtime/StartupScreen.jsx";
 import ErrorBoundary from "./runtime/ErrorBoundary.jsx";
@@ -23,15 +23,8 @@ import {
 } from "./runtime/preload.js";
 import { ensureLibraryCatalog, useLibraryState } from "./runtime/library.js";
 import { hasEnteredGame, useGameEntered } from "./runtime/gameEntry.js";
-import { gameInAddress } from "./runtime/appRoute.js";
-import { VaultDoor } from "./Game/GameUI/VaultDoor.jsx";
-import { holdMusicBehindDoor } from "./runtime/ambientMusic.js";
-import { vaultDoorAlways } from "./runtime/mapSettings.js";
-import { decideVaultDoor, rememberVaultDoorBuild } from "./runtime/vaultDoorDue.js";
-import { isWebsiteBuild } from "./runtime/websiteBuild.js";
 import { buildShowsUpdateNotices, pendingUpdates, previewedUpdates, rememberUpdate } from "./Game/GameUI/updates/updateNotices.js";
 import { firstSetupDue } from "./runtime/firstSetupDue.js";
-import { appBuildId } from "./runtime/buildId.js";
 import { announceMapRerender } from "./runtime/mapReadiness.js";
 import { prefetchGameplay } from "./Game/AI/gameplayLazy.js";
 import { isConstrainedDevice } from "./runtime/deviceProfile.js";
@@ -46,26 +39,6 @@ const WorldShell = {
   overflow: "hidden",
   touchAction: "none",
 };
-
-// The vault door is an ornament, and the main menu is behind it: should the
-// door ever fail to draw, it is taken away and the menu is simply there,
-// rather than the whole page going to the error screen with the menu shut in.
-class DoorFrame extends Component {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error) {
-    console.warn("The vault door could not be drawn:", error);
-    this.props.onFailed?.();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 function GameApp() {
   const mapRef = useRef(null);
@@ -84,77 +57,19 @@ function GameApp() {
   // the player opens a game (runtime/gameEntry.js says who counts as opening
   // one), and from then on stays, as it always has, behind a menu gone back to.
   const gameEntered = useGameEntered();
-  // What the player meets once the startup screen is done: a vault door, shut
-  // over the main menu, to be opened by its wheel (GameUI/VaultDoor.jsx). The
-  // menu's music waits behind it and begins as the leaves part. Once a page:
-  // going back to the menu from a game does not shut it again.
-  //
-  // It shows the first time the game opens after an update, or at every
-  // opening with Every time the game opens on (runtime/vaultDoorDue.js), so
-  // whether this opening is one is decided first ("deciding"): the running
-  // build is asked of the desktop app's own server (runtime/buildId.js), and
-  // the music is held meanwhile.
-  //
-  // The website's demo has no door (runtime/websiteBuild.js): it opens on the
-  // menu, and its music is never held.
-  const [door, setDoor] = useState(() => {
-    if (isWebsiteBuild(import.meta.env)) return "open";
-    // Nor is there one before a game the page was opened on (a reload in the middle of it): the door is the menu's.
-    if (gameInAddress()) return "open";
-    holdMusicBehindDoor(true);
-    return "deciding";
-  });
-  // The first-time setup (GameUI/FirstSetup.jsx) comes before the door, once a
-  // device: on a new install and the first time a build with it runs. The door
-  // shuts behind it whatever the build, so the setup always gives onto it.
+  // The first-time setup (GameUI/FirstSetup.jsx), once a device: on a new install and the first time a build with it runs.
+  // Behind it, and at every other opening, is the main menu at once. (There was a vault door over it, to be opened by its wheel: "remove the
+  // start animation so that we save a click before starting", a player, 2026-12-25.)
   const [setupDue, setSetupDue] = useState(() => firstSetupDue());
-  const setupRef = useRef(setupDue);
-  // The build the door is shown for, kept when it has opened.
-  const doorBuildRef = useRef("");
-  useEffect(() => {
-    if (door !== "deciding") return undefined;
-    let live = true;
-    decideVaultDoor({
-      always: vaultDoorAlways(),
-      resolveBuild: () => appBuildId({ env: import.meta.env }),
-    })
-      .catch(() => ({ show: false, build: "" }))
-      .then(({ show, build }) => {
-        if (!live) return;
-        doorBuildRef.current = build;
-        const shut = show || setupRef.current;
-        // Not this time: there is nothing for the music to wait behind.
-        if (!shut) holdMusicBehindDoor(false);
-        setDoor(shut ? "shut" : "open");
-      });
-    return () => {
-      live = false;
-    };
-  }, [door]);
-  // What the update brings (Game/GameUI/updates/notes.js): each new update once a device, behind the door, so
-  // the door opens onto it; shown as the leaves part (or at once, with the door off). ?updateNotice=<id> shows
+  // What the update brings (Game/GameUI/updates/notes.js): each new update once a device,
+  // over the menu. ?updateNotice=<id> shows
   // one whatever was seen, and keeps nothing. The website shows none (buildShowsUpdateNotices).
   const [notice, setNotice] = useState(() => {
     const asked = typeof window === "undefined" ? null : previewedUpdates(window.location.search);
     if (asked) return { updates: asked, preview: true };
     return { updates: buildShowsUpdateNotices(import.meta.env) ? pendingUpdates() : [], preview: false };
   });
-  const [parting, setParting] = useState(false);
   const closeNotice = useCallback(() => setNotice((now) => ({ updates: [], preview: now.preview })), []);
-  const letMusicIn = useCallback(() => {
-    setParting(true);
-    holdMusicBehindDoor(false);
-  }, []);
-  const doorGone = useCallback(() => {
-    holdMusicBehindDoor(false);
-    setDoor("open");
-  }, []);
-  // Opened: not shown again for this build. A door that could not be drawn,
-  // or a page closed before the door opened, is shown again next time.
-  const doorOpened = useCallback(() => {
-    rememberVaultDoorBuild(doorBuildRef.current);
-    doorGone();
-  }, [doorGone]);
   const [isGlobeEnabled, setIsGlobeEnabled] = useState(() => {
     const saved = localStorage.getItem("Globe");
     return saved !== null ? JSON.parse(saved) : false;
@@ -235,16 +150,12 @@ function GameApp() {
     });
   }, [gameEntered]);
 
-  // The startup screen waits for the door to be decided as well, so the menu
-  // never shows for a moment before a door shuts over it. The decision takes
-  // no time on the website and in the Android app, and one request to this
-  // computer's own server in the desktop app (at most a second and a half).
-  const menuReady = isReady && door !== "deciding";
+  const menuReady = isReady;
   const setupShown = menuReady && setupDue;
   const setupDone = useCallback(() => setSetupDue(false), []);
-  // What the update brings is shown once the menu is ready and the door is open or opening; it is kept as shown the
+  // What the update brings is shown once the menu is ready and the setup is done; it is kept as shown the
   // moment it is shown, not when it is closed, so a page closed on it does not show it again.
-  const noticeShown = menuReady && notice.updates.length > 0 && (door === "open" || parting);
+  const noticeShown = menuReady && !setupDue && notice.updates.length > 0;
   useEffect(() => {
     if (noticeShown && !notice.preview) rememberUpdate(notice.updates[0].id);
   }, [noticeShown, notice]);
@@ -293,11 +204,6 @@ function GameApp() {
       <Suspense fallback={<div style={{ background: "#0f0f11", inset: 0, position: "fixed", zIndex: 2147482500 }} />}>
       <FirstSetup onDone={setupDone} />
       </Suspense>
-    )}
-    {menuReady && !setupDue && door === "shut" && (
-      <DoorFrame onFailed={doorGone}>
-      <VaultDoor onOpening={letMusicIn} onOpened={doorOpened} />
-      </DoorFrame>
     )}
     {!menuReady && <StartupScreen {...startupState} />}
     </>

@@ -1577,8 +1577,3 @@ export const setMusicLevels = (levels) => { started?.setLevels(levels); };
 // in the scenario editor), and lets it carry on after. Its own reason to
 // wait: freeing it does not free a page that is silent for another one.
 export const holdMusic = (held) => { holdFor?.("preview", Boolean(held)); };
-
-// The vault door the app opens on (GameUI/VaultDoor.jsx) is shut: the menu's
-// music waits behind it, and begins as its leaves part. A third reason to
-// wait, with a name of its own like the other two.
-export const holdMusicBehindDoor = (held) => { holdFor?.("door", Boolean(held)); };

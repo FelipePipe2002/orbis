@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // App.jsx (no vault door), runtime/communityLinks.js, server/appKind.js, server/discordPresence.js.
+    id: "2026-12-orbis",
+    kind: "minor",
+    date: "2026-12-31",
+    banners: [{
+      title: "This is Orbis now",
+      items: [
+        "The game has a name of its own. It grew out of Open Historia, whose people made the map, the wars and much more, and goes its own way from here.",
+        "No door to open any more: the game starts on the main menu, one click sooner.",
+        "Your games, scenarios and settings are all still there.",
+        "Nobody counts your visits, and Discord is not told what you play.",
+        "Report a bug and the GitHub button lead to the new home of Orbis.",
+      ],
+    }],
+  },
+  {
     // AI/personPortrait.js, personChain.js SHOWN, personTalk.js buildSaidRequest, personScene.js buildPlayRequest, runtime/person.js bonds, AI/localChain.js.
     id: "2026-12-people-of-your-own",
     kind: "minor",
@@ -182,7 +198,7 @@ const NEW_UPDATES = [
         "Go back to an earlier page of your last days and play on from there. What came after it never happened.",
         "\"See what happens next\" adds one more event to a page, such as the table cheering for its new pupil. You can say what you want to see, or take the event back.",
         "People notice what is unusual about you, and wonder: somebody who joins a school a year late is talked about for some weeks.",
-        "What a scene decides about you, such as your House, stands on your page at once.",
+        "What a scene decides about you stands on your page at once.",
         "A pupil stays a pupil, whatever they set out to do, and a quiet evening with a book stays quiet.",
       ],
     }],
@@ -214,7 +230,7 @@ const NEW_UPDATES = [
       items: [
         "Every life begins with a scene, and every scene offers three things you could say or do there. Press one, change it if you like, and go on.",
         "\"End this scene\" takes you from any scene to what you do next. Once the others have gone, you are told so.",
-        "Under Actions you find ideas for these very days, such as finding platform nine and three-quarters on 1 September, and can ask the AI for others.",
+        "Under Actions you find ideas for these very days, and can ask the AI for others.",
         "Let only a few hours pass, and do several things in one day. Or let time pass until something needs you.",
         "Write \"{stop when I arrive}\" behind a plan, and time stands still in that moment, so that you can act.",
         "What you wrote about yourself is not asked again. Until your first day has passed you can still change it under \"Myself\".",
@@ -244,12 +260,12 @@ const NEW_UPDATES = [
     banners: [{
       title: "Begin a life where and when you want",
       items: [
-        "In the Wizarding World a new life can begin on any day you choose, such as 1 September, when the school year starts.",
+        "In a scenario with a world of its own, a new life can begin on any day you choose, such as the first of a school year.",
         "Write where it begins, who is there and what is about to happen. The AI makes it your first scene, and you step right into it.",
         "\"Import from JSON\" fills in the whole form at once. \"Copy an example for another AI\" gives you what to paste elsewhere so that another AI writes one for you.",
-        "The Wizarding World has richer rules, a history of its own in Events, and another story so far for each year you can begin in.",
+        "Such a scenario can have a history of its own in Events, and another story so far for each year you can begin in.",
         "Scenario authors: under Prompts you can now write how somebody's life is told in your world, from how people talk to what may succeed.",
-        "Skills with long names, such as Defence Against the Dark Arts, are no longer cut short, and lessons improve them again.",
+        "Skills with long names are no longer cut short, and lessons improve them again.",
       ],
     }],
   },

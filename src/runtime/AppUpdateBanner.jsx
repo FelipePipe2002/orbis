@@ -37,7 +37,7 @@ const DISMISS_KEY = "oh-update-dismissed-build";
 // docs/delivery-and-deploy.md). The stable app's update cover offers it, as the
 // desktop's update screen offers the desktop beta (electron/setup.html). It is a
 // second app with its own saves, installed beside this one.
-const ANDROID_BETA_APK = "https://github.com/Open-Historia/open-historia/releases/download/android-beta/open-historia-beta.apk";
+const ANDROID_BETA_APK = "https://github.com/FelipePipe2002/orbis/releases/download/android-beta/open-historia-beta.apk";
 // The WebView does not own this address, so Android opens it in the phone's
 // browser, which downloads the APK; the update here goes on downloading.
 const openBetaDownload = () => {
@@ -475,13 +475,13 @@ export default function AppUpdateBanner() {
     return (
       <div style={cover} role="dialog" aria-modal="true" aria-live="polite">
         <div style={coverCard}>
-          <h2 style={coverTitle}>Updating Open Historia</h2>
+          <h2 style={coverTitle}>Updating Orbis</h2>
           {launch.stage === "reloading" ? (
             <p style={coverText}>Loading the new version…</p>
           ) : launch.stage === "installing" ? (
             <>
               <p style={coverText}>Android is asking to install the update. When it is done, open the game again — your games are kept.</p>
-              <p style={{ ...coverText, marginTop: "0.5rem" }}>The first time, Android asks you to allow installs from Open Historia: allow it, then go back.</p>
+              <p style={{ ...coverText, marginTop: "0.5rem" }}>The first time, Android asks you to allow installs from Orbis: allow it, then go back.</p>
               <button type="button" className="oh-tap-row" style={quietBtn} onClick={() => setLaunch(null)}>
                 Back to the game
               </button>
@@ -615,7 +615,7 @@ export default function AppUpdateBanner() {
   return (
     <div style={bar} role="status" aria-live="polite">
       <div style={text}>
-        A new version of Open Historia is ready.
+        A new version of Orbis is ready.
         <span style={sub} title={(desktop && progress?.state === "error") || appProgress?.stage === "error" ? (desktop ? desktopStatus() : appStatus()) : undefined}>
           {desktop
             ? desktopStatus()

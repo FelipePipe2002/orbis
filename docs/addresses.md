@@ -14,6 +14,6 @@
 - **What is a step.** Whatever the player does. Not what the game does by itself (it opens Events when a life opens), and not while a game is still under its cover: until it has landed, the old one is on the screen.
 - **On a phone** every open panel has a step of its own already (`runtime/backToClose.js`). There only a change of place is one more; a step that was a panel's is marked, and the address leaves it alone.
 - **Whoever stays, stays.** Back out of an editor with work not saved asks first; if the player stays, the address does too. A game that is gone leads to the menu.
-- **A bare address** opens the menu and loads no game, as before (`runtime/gameEntry.js`). A game's own address opens that game at once, without the vault door.
+- **A bare address** opens the menu and loads no game, as before (`runtime/gameEntry.js`). A game's own address opens that game at once.
 
 A new panel that should survive a reload: give it a name in `appRoute.js`, and add it to `panels` and `showPanels` in `main.jsx`.

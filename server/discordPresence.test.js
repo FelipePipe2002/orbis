@@ -340,11 +340,9 @@ test("an application id Discord does not know: stops asking", async () => {
   }
 });
 
-test("the Open Historia application: a Discord id, so presence is on by default", () => {
-  // Discord's ids are snowflakes: 17 to 20 digits. The application is named
-  // "Open Historia", which is the "Open Historia" in "Playing Open Historia".
-  assert.match(DISCORD_APPLICATION_ID, /^\d{17,20}$/);
-  assert.equal(createDiscordPresence({ enabled: true, connect: () => Promise.reject(new Error("no")), paths: () => [] }).active, true);
+test("no application of Orbis's own at Discord yet: nobody is told of a game under another name", () => {
+  assert.equal(DISCORD_APPLICATION_ID, "");
+  assert.equal(createDiscordPresence({ applicationId: DISCORD_APPLICATION_ID, enabled: true, connect: () => Promise.reject(new Error("no")), paths: () => [] }).active, false);
 });
 
 test("no application id, or turned off: nothing is attempted", () => {

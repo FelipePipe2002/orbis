@@ -38,7 +38,9 @@ const onLocalServer = () => {
 
 // Whether this build has a Discord app to talk to at all, for Settings: the
 // switch is not shown where it could do nothing.
-export const presenceAvailable = onLocalServer;
+// (No application of Orbis's own at Discord yet: server/discordPresence.js DISCORD_APPLICATION_ID. The switch is not shown.)
+export const HAS_DISCORD_APPLICATION = false;
+export const presenceAvailable = (...args) => HAS_DISCORD_APPLICATION && onLocalServer(...args);
 
 // The player's switch. Stored with the other on/off settings (mapSettings.js),
 // and on by default: only a stored "0" is off.

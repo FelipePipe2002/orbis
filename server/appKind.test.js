@@ -68,5 +68,5 @@ test("inside the desktop app it says which build is running, when the build is s
 test("the server answers it from what it already knows", () => {
   const server = read("./server.js");
   assert.ok(server.includes('import { appKindOf } from "./appKind.js";'));
-  assert.ok(server.includes('app.get("/api/app-kind", (req, res) => {\n  res.json(appKindOf(process.versions, process.env));\n});'));
+  assert.ok(server.includes('res.json(appKindOf(process.versions, { OH_VISIT_COUNT: "0", ...process.env }));'));
 });

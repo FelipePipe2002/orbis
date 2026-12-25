@@ -33,12 +33,11 @@ test("where nothing can be kept it is not shown, since it would come back every 
   assert.doesNotThrow(() => rememberFirstSetup(broken));
 });
 
-test("it comes before the vault door, which shuts behind it", () => {
+test("behind it is the menu, with nothing to open first", () => {
   const app = read("src/App.jsx");
   assert.match(app, /const \[setupDue, setSetupDue\] = useState\(\(\) => firstSetupDue\(\)\);/);
-  assert.match(app, /const shut = show \|\| setupRef\.current;/, "the door follows the setup whatever the build");
   assert.match(app, /\{setupShown && \(\n\s*<Suspense[^\n]*>\n\s*<FirstSetup onDone=\{setupDone\} \/>/);
-  assert.match(app, /\{menuReady && !setupDue && door === "shut" && \(/, "no door while the setup is up");
+  assert.doesNotMatch(app, /VaultDoor|holdMusic/);
 });
 
 test("the language page greets in many languages, then the theme page follows the choice", () => {
@@ -53,5 +52,5 @@ test("the language page greets in many languages, then the theme page follows th
   assert.match(setup, /UI_THEME_PRESETS\.map/);
   const css = read("src/Game/GameUI/firstSetup.css");
   assert.match(css, /\.oh-setup \{[\s\S]*?background: var\(--oh-ui-bg, #0f0f11\);/, "drawn in the theme it is choosing");
-  assert.match(css, /z-index: 2147482500;/, "above the door (2147482000), under the download prompt");
+  assert.match(css, /z-index: 2147482500;/, "above the notices, under the download prompt");
 });

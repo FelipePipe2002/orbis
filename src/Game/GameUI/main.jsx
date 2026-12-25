@@ -1024,7 +1024,7 @@ const Main = ({
           discordUrl={DISCORD_URL}
           redditUrl={REDDIT_URL}
           githubUrl={GITHUB_URL}
-          reportBugUrl="https://github.com/Open-Historia/open-historia/issues/new"
+          reportBugUrl={`${GITHUB_URL}/issues/new`}
           context={{
             gameName: activeGame?.name || "",
             scenarioName: runtimeScenario?.name || "",

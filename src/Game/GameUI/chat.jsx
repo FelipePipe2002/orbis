@@ -4922,7 +4922,7 @@ const Chat = ({ hovered, setHovered, isOpen, onToggle }) => {
                 typeof Notification !== "undefined" &&
                 Notification.permission === "granted"
             ) {
-                const desktop = new Notification(`Open Historia — ${item.sender}`, {
+                const desktop = new Notification(`Orbis — ${item.sender}`, {
                     body: item.preview,
                     tag: `oh-diplomacy-${item.chatId}`,
                     renotify: true,

@@ -93,8 +93,8 @@
   },
   "main": "electron/bootstrap.cjs",
   "build": {
-    "appId": "io.github.arkniem.openhistoria",
-    "productName": "Open Historia",
+    "appId": "io.github.felipepipe2002.orbis",
+    "productName": "Orbis",
     "files": [
       "LICENSE",
       "dist/**",
@@ -119,7 +119,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://github.com/Open-Historia/open-historia/releases/download/desktop-stable",
+        "url": "https://github.com/FelipePipe2002/orbis/releases/download/desktop-stable",
         "channel": "latest"
       }
     ],
@@ -146,7 +146,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Open Historia",
+      "shortcutName": "Orbis",
       "artifactName": "Open-Historia-Setup.${ext}"
     },
     "mac": {

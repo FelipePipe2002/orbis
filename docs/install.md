@@ -3,7 +3,7 @@
 
 The short way is in the [README](../README.md#start-playing): clone, install, fetch the map, build, start the server. This page has the rest: playing from another device, a server without a screen, and builds as an app.
 
-The installers, the website (openhistoria.com) and the APK that the original project publishes do not contain the changes made in this version.
+The installers, the website (openhistoria.com) and the APK that the original project publishes do not contain the changes made in Orbis.
 
 ## Reaching the server from another device
 
@@ -67,7 +67,7 @@ OH_HOST=192.168.1.20 node server/server.js # one interface only
 
 ## Building the apps yourself
 
-These builds come from the original project and have not been tried with the changes of this version. Before you share one, give it a name, an icon and an update address of its own: as it stands, a desktop build looks for updates in the original project's releases (`electron/main.cjs`, `package.json`).
+These builds come from the original project and have not been tried with the changes of Orbis. A desktop build looks for updates in the releases of this repository, where there are none yet. It still keeps its saves in the `open-historia` folder of the original app, so do not run both on one computer. The beta and the Android app still carry the old name.
 
 **Desktop** (Node.js 22.12 or newer): `npm run dist:win`, `npm run dist:mac` or `npm run dist:linux`. See [Delivery, Deploy & Releases](delivery-and-deploy.md).
 

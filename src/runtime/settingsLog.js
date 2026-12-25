@@ -69,8 +69,6 @@ registerSettingsSnapshot("Display", () => [
     // Stored like the others; offered only in a language with a downloaded model.
     ["Translate with my AI", onOff(getMapSetting(MAP_SETTING_KEYS.translateWithAi))],
     ["Fullscreen", onOff(typeof document !== "undefined" && document.fullscreenElement)],
-    // The vault door at every opening, not only after an update.
-    ["Show the vault door every time", onOff(getMapSetting(MAP_SETTING_KEYS.vaultDoorAlways))],
     // The umbrella switch: on exactly when both of the map's motion switches are.
     ["Reduce motion", onOff(getMapSetting(MAP_SETTING_KEYS.disableIdleRotation) && getMapSetting(MAP_SETTING_KEYS.disableEventCamera))],
     // The OS setting, which holds all three motion switches on while it is.

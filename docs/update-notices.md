@@ -1,6 +1,6 @@
 # Update notices and the update history
 
-When the game opens after an update, the vault door opens onto a **notice**: one or more banners announcing what the update brings. Each update is shown once per device. The main menu's **Open Historia logo** (top left) opens the **update history**, a timeline of every update with its banners.
+When the game opens after an update, a **notice** is shown over the main menu: one or more banners announcing what the update brings. Each update is shown once per device. The main menu's **Open Historia logo** (top left) opens the **update history**, a timeline of every update with its banners.
 
 Both read one list: `src/Game/GameUI/updates/notes.js`. **Writing that list is part of shipping a change players will notice.** Coding agents do it unprompted, in the same pull request as the change (see [AGENTS.md](../AGENTS.md)).
 
@@ -140,7 +140,7 @@ Check:
 ### 7. Run the tests
 
 ```bash
-node --test src/Game/GameUI/updates/updateNotices.test.js src/noGradients.test.js src/runtime/i18nCatalog.test.js src/Game/GameUI/VaultDoor.test.js
+node --test src/Game/GameUI/updates/updateNotices.test.js src/noGradients.test.js src/runtime/i18nCatalog.test.js
 ```
 
 `updateNotices.test.js` checks that:

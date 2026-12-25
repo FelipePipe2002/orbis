@@ -4,6 +4,8 @@ Open Historia is an open-source, community-driven alternative to Pax Historia: a
 
 For the systems these conventions govern, see [Architecture](architecture.md), [Server](server.md), [Assets & data](assets-and-data.md), and [Web build](web-build.md).
 
+> **In Orbis** this page is kept as the original project wrote it, and its names, remotes and release channels are theirs. What differs here: pull requests go to `FelipePipe2002/orbis`, there is no agreement to sign, and a commit may name the AI that helped to write it.
+
 ---
 
 ## 1. Repository & remote layout

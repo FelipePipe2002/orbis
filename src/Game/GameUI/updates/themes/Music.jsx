@@ -12,7 +12,7 @@
 
 import React, { useRef, useState } from "react";
 
-import { soundEffectsEnabled } from "../../../../runtime/vaultSounds.js";
+import { soundEffectsEnabled } from "../../../../runtime/soundEffects.js";
 import { Brackets, FeatureCards, ICONS, Plate, Reveal, Rule, forever, motion, noticeDate, useNarrow, useStill } from "../updateKit.jsx";
 import { MUSIC_CREAM, MUSIC_GOLD, MUSIC_INK, MUSIC_SERIF } from "./musicChrome.js";
 

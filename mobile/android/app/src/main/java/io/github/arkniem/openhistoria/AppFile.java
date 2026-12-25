@@ -23,7 +23,7 @@ import java.net.URL;
 final class AppFile {
     private static final String TAG = "OpenHistoria";
     static final String PREFS = "oh-app-file";
-    static final String RELEASE = "https://github.com/Open-Historia/open-historia/releases/download/app-files/";
+    static final String RELEASE = "https://github.com/FelipePipe2002/orbis/releases/download/app-files/";
 
     private AppFile() {
     }

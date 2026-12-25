@@ -9,7 +9,7 @@ import fs from "node:fs";
 import test from "node:test";
 import { desktopDownloadFor } from "./desktopDownload.js";
 
-const BETA = "https://github.com/Open-Historia/open-historia/releases/download/desktop-beta";
+const BETA = "https://github.com/FelipePipe2002/orbis/releases/download/desktop-beta";
 const manifest = {
   build: "41750144073",
   windows: `${BETA}/Open-Historia-Beta-Setup.exe`,

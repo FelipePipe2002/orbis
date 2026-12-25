@@ -27,11 +27,11 @@ const fakePlugin = ({ fail = null, progress = [] } = {}) => {
 test("downloads with progress, then hands the APK to Android's installer", async () => {
   const plugin = fakePlugin({ progress: [0, 12.4, 99.6, 140] });
   const seen = [];
-  await installUpdateWith(plugin, "https://github.com/Open-Historia/open-historia/releases/download/android/open-historia.apk", {
+  await installUpdateWith(plugin, "https://github.com/FelipePipe2002/orbis/releases/download/android/open-historia.apk", {
     build: 16,
     onProgress: (percent) => seen.push(percent),
   });
-  assert.deepEqual(plugin.installs, [{ url: "https://github.com/Open-Historia/open-historia/releases/download/android/open-historia.apk", build: 16 }]);
+  assert.deepEqual(plugin.installs, [{ url: "https://github.com/FelipePipe2002/orbis/releases/download/android/open-historia.apk", build: 16 }]);
   assert.deepEqual(seen, [0, 12, 100, 100]);
   assert.equal(plugin.removed, 1, "the progress listener is removed afterwards");
 });

@@ -4,7 +4,7 @@ These apply to every agent working in this repository: Claude Code, Codex, Copil
 
 ## Standing order: every update players will notice ships with its update notice
 
-When the game opens after an update, the vault door opens onto a notice announcing what the update brings. The main menu's logo opens the history of every update. Both are written by whoever makes the update. **That is you: do it without being asked, in the same pull request as the change.** A player-facing change without its notice is unfinished.
+When the game opens after an update, a notice announces what the update brings. The main menu's logo opens the history of every update. Both are written by whoever makes the update. **That is you: do it without being asked, in the same pull request as the change.** A player-facing change without its notice is unfinished.
 
 Before you finish any task, check:
 

@@ -4,4 +4,4 @@
 // so an invite that changes changes once.
 export const DISCORD_URL = "https://discord.gg/QaqAK7fQAg";
 export const REDDIT_URL = "https://www.reddit.com/r/OpenHistoria";
-export const GITHUB_URL = "https://github.com/Open-Historia/open-historia";
+export const GITHUB_URL = "https://github.com/FelipePipe2002/orbis";

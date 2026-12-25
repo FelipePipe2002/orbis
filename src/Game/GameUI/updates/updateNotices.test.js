@@ -186,12 +186,9 @@ test("every coding agent is told to write the notice unprompted, and where the g
   assert.match(read("CONTRIBUTING.md"), /docs\/update-notices\.md/);
 });
 
-test("the door opens onto the notice, which is over the menu and under the door", () => {
+test("the notice comes over the menu, once the setup is done", () => {
   const app = readFileSync(new URL("../../../App.jsx", import.meta.url), "utf8");
-  assert.match(app, /const noticeShown = menuReady && notice\.updates\.length > 0 && \(door === "open" \|\| parting\);/);
+  assert.match(app, /const noticeShown = menuReady && !setupDue && notice\.updates\.length > 0;/);
   const kit = readFileSync(new URL("./updateKit.jsx", import.meta.url), "utf8");
-  const door = readFileSync(new URL("../VaultDoor.jsx", import.meta.url), "utf8");
-  const notice = Number(kit.match(/NOTICE_Z = (\d+)/)[1]);
-  const doorZ = Number(door.match(/zIndex: (\d{9,})/)[1]);
-  assert.ok(notice < doorZ && notice > 100000, `${notice} under the door's ${doorZ}`);
+  assert.ok(Number(kit.match(/NOTICE_Z = (\d+)/)[1]) > 100000);
 });

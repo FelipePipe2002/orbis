@@ -39,7 +39,7 @@ test("each desktop build has its own file, and unknown builds have none", () => 
   assert.equal(appFileFor("beta"), "beta.app.txt");
   assert.equal(appFileFor("toString"), null);
   assert.equal(appFileFor(undefined), null);
-  assert.equal(appFileUrl("main.app.txt"), "https://github.com/Open-Historia/open-historia/releases/download/app-files/main.app.txt");
+  assert.equal(appFileUrl("main.app.txt"), "https://github.com/FelipePipe2002/orbis/releases/download/app-files/main.app.txt");
 });
 
 test("the first start of an installed app downloads its file once, with nothing added to the address", async () => {

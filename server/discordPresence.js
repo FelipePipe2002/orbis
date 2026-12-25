@@ -20,9 +20,10 @@
 import crypto from "node:crypto";
 import net from "node:net";
 
-// The "Open Historia" application in Discord's developer portal. Public, not a
-// secret: every Rich Presence client sends its application id in the clear.
-export const DISCORD_APPLICATION_ID = "1529270119916896326";
+// The application in Discord's developer portal whose name Discord shows. None: Orbis has not registered one, and that of Open Historia, which
+// it comes from, would say "Playing Open Historia". With an id of its own here, and `HAS_DISCORD_APPLICATION` (src/runtime/discordPresence.js), it is
+// on again; OH_DISCORD_APP_ID tries one out.
+export const DISCORD_APPLICATION_ID = "";
 
 // The logo is an image URL, which Discord fetches itself, so there is no art to
 // upload to the developer portal.
