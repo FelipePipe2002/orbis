@@ -177,7 +177,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   const told = fold(`${entry?.text ?? ""} ${(entry?.lines ?? []).map((line) => line.says).join(" ")} ${said}`);
   const things = fold(then).split(/[^\p{L}]+/u).filter((word) => word.length > 4 && !fold(person.name).includes(word));
   if (then && !before.has(then.toLowerCase()) && things.filter((word) => !told.includes(word.slice(0, 5))).length >= things.length / 2) fresh.unshift({ who: "", says: then });
-  const stand = text(answer?.stand, 180);
+  const stand = whole(answer?.stand, 140, 200);
   if (stand && !before.has(stand.toLowerCase())) fresh.push({ who: "", says: /[.!?…]$/.test(stand) ? stand : `${stand}.` });
   const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);

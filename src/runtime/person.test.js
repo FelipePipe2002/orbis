@@ -278,3 +278,9 @@ test("what the player wrote when the life began is dated once months have gone b
   assert.equal(inTheirWords(nell("1991-10-01")), "In the player's words: I start my first year.");
   assert.match(describePerson(nell("1992-12-25")), /written on 1991-09-01: what it says of that time is over by now: I start my first year/);
 });
+
+test("how what stood open has ended is the first page of the new days", () => {
+  const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], diary: [{ id: "story-a", kind: "story", date: "1992-12-25", round: 3, title: "The brew", text: "Three glasses.", over: true }] });
+  const after = withDaysLived(nell, { endings: [{ id: "a", title: "Whiskers", text: "It was a cat's hair, and Hermione has fur on her face." }], plans: [{ id: "p", text: "I read to her", date: "1992-12-27", went: "done", comes: "She listens.", title: "Reading", story: "She listens." }] }, { from: "1992-12-25", to: "1993-01-02", round: 4 });
+  assert.deepEqual(after.diary.filter((entry) => entry.round === 4).map((entry) => entry.title), ["Whiskers", "Reading"]);
+});

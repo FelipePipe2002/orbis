@@ -4,7 +4,7 @@ import test from "node:test";
 import { AS_WRITTEN } from "../../runtime/lifeWorld.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildStoriesRequest, isEcho, readStories } from "./personRequest.js";
-import { buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
+import { buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
 
 const mara = normalizePerson({ name: "Mara Voss", ready: true, age: 11, work: "Student", town: "Port", people: [{ name: "Edmund Orr", is: "her teacher", feels: 60 }, { name: "Ina Voss", is: "her mother", feels: 90 }], diary: [] });
 const fire = { id: "fire", date: "2001-01-09", title: "The fire", who: ["Edmund Orr"], truth: "Orr drops the lantern in the tower because he is a traitor.", seen: "The tower burns.", opens: "The stairs are still free.", needs: ["Orr has the lantern"], dead: ["Edmund Orr"], public: "The tower has burnt down.", headline: "Fire", great: true };
@@ -32,9 +32,12 @@ test("whether what a point rests on has fallen is held against the report alone,
 
 test("a point that has lost what it rested on does not come, or comes as its page was mended", () => {
   const fallen = [{ fact: "Orr has the lantern", words: "Take the lantern" }];
-  const { can } = buildInsteadRequest(fire, fallen).tool.schema.properties;
-  assert.deepEqual(readInstead({ can: can.enum[0], seen: "x" }, fire, fallen), { points: [{ id: "fire", standing: "off" }], changes: ['"The fire" will not come: it is no longer so that Orr has the lantern.'] });
-  const [other] = readInstead({ can: can.enum[1], seen: "The boathouse burns.", opens: "The stairs are free.", how: "Orr set fire to the boathouse.", dies1: "dies in it all the same" }, fire, fallen).points;
+  const { can } = buildStillRequest(fire, fallen).tool.schema.properties;
+  assert.deepEqual(can.enum.map((one) => canStill({ can: one })), [false, true]);
+  assert.match(buildStillRequest(fire, fallen, { before: [{ date: "2001-01-08", title: "The oil", truth: "Orr spills the oil." }] }).userMessage, /What it follows on\]\n- 2001-01-08, The oil: Orr spills the oil/);
+  assert.deepEqual(readInstead(null, fire, fallen), { points: [{ id: "fire", standing: "off" }], changes: ['"The fire" will not come: it is no longer so that Orr has the lantern.'] });
+  assert.match(buildInsteadRequest(fire, fallen).tool.schema.properties.seen.description, /mended/);
+  const [other] = readInstead({ seen: "The boathouse burns.", opens: "The stairs are free.", how: "Orr set fire to the boathouse.", dies1: "dies in it all the same" }, fire, fallen).points;
   assert.deepEqual(other, { id: "fire", standing: "changed", how: "Orr set fire to the boathouse.", seen: "The boathouse burns.", opens: "The stairs are free.", dead: ["Edmund Orr"] });
 });
 
@@ -108,4 +111,21 @@ test("the paper has its small news on the days it covers, and a point of the sto
   assert.deepEqual(readPaper({ item1: { title: "The Shade seen", text: "In the lane.", day: 1 } }, { from: "2001-01-01", days: 7, never: ["shade"] }), []);
   assert.deepEqual([publicEvent(fire).title, publicEvent(fire).importance], ["Fire", "major"]);
   assert.equal(publicEvent({ ...fire, public: "" }), null);
+});
+
+test("an ending has a headline of its own, and what they did in it by itself", () => {
+  const read = readSettled({ did: "She kept watch at the door.", title: "Whiskers", told: "It was a cat's hair." }, { id: "x", truth: "It was a cat's." });
+  assert.deepEqual([read.title, read.did, read.told], ["Whiskers", "She kept watch at the door.", "It was a cat's hair."]);
+  assert.equal(readSettled({ did: "Nothing", told: "It was a cat's hair." }, { id: "x" }).did, undefined);
+});
+
+test("how it ended is asked by the end of the page they played, and what fell by it is no longer so", () => {
+  const page = { date: "1993-02-14", title: "The diary", lines: [{ who: "", says: "A white page. ".repeat(200) }, { who: "Nell", says: "Please destroy it.", me: true }, { who: "", says: "The sword goes through it, and it is gone." }] };
+  const point = { id: "x", date: "1993-02-14", title: "A diary", truth: "It is stolen back.", opens: "It asks." };
+  const fallen = [{ fact: "Nobody has destroyed the diary", words: "the sword goes through it" }];
+  const { userMessage } = buildSettleRequest(mara, point, page, { fallen });
+  assert.match(userMessage, /The sword goes through it, and it is gone/);
+  assert.match(userMessage, /no longer so, and what was written of it does not come\]\n- Nobody has destroyed the diary/);
+  assert.match(reportOf([page], "Nell").join(""), /and it is gone/);
+  assert.equal(readSettled({ told: "They went back to bed." }, point, { fallen }).how, "They went back to bed.");
 });

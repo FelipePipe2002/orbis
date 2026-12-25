@@ -522,12 +522,12 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, newsFor, readBorn, readNews, callsOut, readPlans, readStories, sideOf,
+  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, whole, newsFor, readBorn, readNews, callsOut, readPlans, readStories, sideOf,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
-import { STORY_INSTEAD_TASK, STORY_PAPER_TASK, STORY_SETTLES_TASK, STORY_TOUCHED_TASK, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildTouchedRequest as buildStoryTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf as reportOfPages, settledOn } from "./personStory.js";
+import { STORY_INSTEAD_TASK, STORY_PAPER_TASK, STORY_SETTLES_TASK, STORY_TOUCHED_TASK, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest as buildStoryTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf as reportOfPages, settledOn } from "./personStory.js";
 import { asKnown, openingAt, asTaught, atSchool, capAt, castNamed, castNow, castOf, leavesSchool, pointOf, restless, placeInWorld, settles, stageAt, isFar, isLost, isUnsettled, isNamedIn, isPupil, livesAmong, metIn, peersOf, busyOn, schoolWork, scenesFor, termAt, thereIn, tagsOn, withLeft, withSheet, factsAhead, factsAt, fallenOf, isAlive, livesInWorld, normalizeStoryNow, stageTold, storyDue, storyHolds, withStory } from "../../runtime/lifeWorld.js";
 import { PERSON_AFAR_TASK, PERSON_SIGNS_TASK, PERSON_TIMES_TASK, buildAfarRequest, buildSignsRequest, buildTimesRequest, farAway, hasChanged, mattersOf, needsSigns, readAfar, readSigns, readTimes } from "./personTimes.js";
 import { PERSON_NEXT_WANTS_TASK, PERSON_WANTS_TASK, buildNextWantsRequest, buildWantsRequest, readWants, wishersNow, withNextWants } from "./personWants.js";
@@ -20369,21 +20369,27 @@ const withWantsHeld = async (person, context, { date, since = date, judged = {},
 };
 
 // A part of the scenario's story that was the player's to act in, as it ended (personStory.js): { person, storyNow, events }.
-const withStorySettled = async (person, storyNow, context, { date, signal } = {}) => {
+// (`apart`: time has gone on, and how it ended is the first page of the new days, { title, text }, and no line under an old one, where
+// nobody saw it.)
+const withStorySettled = async (person, storyNow, context, { date, apart = false, signal } = {}) => {
   const point = pointOf(context.life, storyNow.open);
   if (!point) return { person, storyNow: { ...storyNow, open: "" }, events: [] };
   const page = person.diary.findLast((entry) => entry.id === `story-${point.id}`);
   const now = storyNow.points[point.id];
   const sheet = settles(context.life, point, person);
   if (sheet) sheet.is = settledOn(sheet, page);
-  const settled = readSettled(await askLocalModel(STORY_SETTLES_TASK, { ...buildSettleRequest(person, { ...point, now }, page, { ...context, settles: sheet, storyNow, date: point.date }), signal }), point, { settles: sheet });
+  // (What was done in it is held against the story ahead before it is said how it ended: a diary that Dumbledore had destroyed was stolen
+  // back in fear, as it was written.)
+  const fallen = page?.lines?.some((line) => line.me) ? await fallenBy([page], person, storyNow, context, { date: point.date, all: true, signal }) : [];
+  if (fallen.length) storyNow = withFallen(storyNow, fallen, date);
+  const settled = readSettled(await askLocalModel(STORY_SETTLES_TASK, { ...buildSettleRequest(person, { ...point, now }, page, { ...context, settles: sheet, fallen, storyNow, date: point.date }), signal }), point, { settles: sheet, fallen });
   if (!settled) throw new Error("How that ended could not be told. Try again.");
   logDebugEvent("turn", `The story, ${point.id}: ${settled.how}`, settled.changes, { verbose: true });
   const known = settled.settled ? withSheet(context.life, person, sheet.key, settled.settled) : person;
-  const next = page ? { ...known, diary: person.diary.map((entry) => (entry === page ? { ...entry, over: true, turned: settled.told } : entry)) } : known;
+  const next = page ? { ...known, diary: person.diary.map((entry) => (entry === page ? { ...entry, over: true, turned: apart ? settled.did ?? whole(settled.told, 260) : settled.told } : entry)) } : known;
   const changed = settled.changes.length > 0;
   const event = publicEvent(changed ? { ...point, public: "" } : point);
-  return { person: withLost(changed && !point.returns ? next : withLeft(context.life, point, next), settled.dead, { date }), storyNow: withStory(storyNow, { points: [{ id: point.id, standing: "done", how: settled.how, ...(changed ? { dead: settled.dead } : {}) }], open: "", changes: settled.changes }, { date }), events: event ? [event] : [] };
+  return { person: withLost(changed && !point.returns ? next : withLeft(context.life, point, next), settled.dead, { date }), storyNow: withStory(storyNow, { points: [{ id: point.id, standing: "done", how: settled.how, ...(changed ? { dead: settled.dead } : {}) }], open: "", changes: settled.changes }, { date }), events: event ? [event] : [], ending: { id: point.id, title: settled.title ?? page?.title ?? point.title, text: settled.told } };
 };
 // What still hung in the balance ends now: by what they did in it, or, where they left it alone, as it would have.
 const withHangsSettled = async (person, context, { signal } = {}) => {
@@ -20401,23 +20407,24 @@ const withHangsSettled = async (person, context, { signal } = {}) => {
   }
   return next;
 };
+// Which facts of the story ahead are no longer so by these pages. (By what they said and did themselves, not everybody who was named on
+// a page; `all`: by the whole of it, where it is a great moment they acted in.)
+const fallenBy = async (pages, person, storyNow, context, { date, all = false, signal } = {}) => {
+  const said = pages.map((entry) => [entry.who, entry.plan, entry.went ? entry.comes : "", ...normalizeArray(entry.lines).filter((line) => all || line.me).map((line) => line.says)].filter(Boolean).join(" . ")).join(" . ");
+  const facts = factsAhead(context.life, storyNow, date, { said, but: person.name });
+  const report = reportOfPages(pages, person.name);
+  const fallen = [];
+  for (let index = 0; index < facts.length; index += FACTS_AT_ONCE) fallen.push(...await factsFallen(facts.slice(index, index + FACTS_AT_ONCE), report, context, { signal }));
+  if (fallen.length) logDebugEvent("turn", "What the story rested on, and does no longer.", fallen);
+  return fallen;
+};
+const withFallen = (storyNow, fallen, date) => withStory(storyNow, { fallen, changes: fallen.map((one) => `It is no longer so that ${one.fact.replace(/^(The|Nobody) /, (word) => word.toLowerCase())}. (${one.words})`) }, { date });
 // What the player has done to what is to come.
 // (`settled`: the part of the story that was theirs and has just been settled by itself.)
 const withStoryTouched = async (person, storyNow, context, { round, date, settled = "", signal } = {}) => {
   const pages = person.diary.filter((entry) => (entry.round === round && entry.plan && ["done", "part"].includes(entry.went)) || (entry.round === round - 1 && entry.lines?.some((line) => line.me) && entry.id !== `story-${settled}`)).slice(-6);
-  if (!pages.length) return storyNow;
-  // (What they said and did themselves: not everybody who was named on the page.)
-  const said = pages.map((entry) => [entry.who, entry.plan, entry.went ? entry.comes : "", ...normalizeArray(entry.lines).filter((line) => line.me).map((line) => line.says)].filter(Boolean).join(" . ")).join(" . ");
-  const facts = factsAhead(context.life, storyNow, date, { said, but: person.name });
-  const report = reportOfPages(pages, person.name);
-  let next = storyNow;
-  for (let index = 0; index < facts.length; index += FACTS_AT_ONCE) {
-    const fallen = await factsFallen(facts.slice(index, index + FACTS_AT_ONCE), report, context, { signal });
-    if (!fallen.length) continue;
-    logDebugEvent("turn", "What the story rested on, and does no longer.", fallen);
-    next = withStory(next, { fallen, changes: fallen.map((one) => `It is no longer so that ${one.fact.replace(/^(The|Nobody) /, (word) => word.toLowerCase())}. (${one.words})`) }, { date });
-  }
-  return next;
+  const fallen = pages.length ? await fallenBy(pages, person, storyNow, context, { date, signal }) : [];
+  return fallen.length ? withFallen(storyNow, fallen, date) : storyNow;
 };
 const FACTS_AT_ONCE = 1;
 // Which of these are untrue now, by what has been done (or has come otherwise): each asked among others, and once more alone.
@@ -20439,9 +20446,13 @@ const factsFallen = async (facts, report, about, { signal } = {}) => {
 const withPointThought = async (point, storyNow, about, { signal } = {}) => {
   let fallen = fallenOf(point, storyNow);
   if (!fallen.length) fallen = await factsFallen(point.needs, normalizeStoryNow(storyNow).changes.map((one) => `- ${one.date}: ${one.text}`), about, { signal });
+  // (What followed on something that never came: with nobody petrified, nobody is suspected of it.)
+  if (!fallen.length) fallen = normalizeArray(point.rests).filter((id) => normalizeStoryNow(storyNow).points[id]?.standing === "off").map((id) => pointOf(about.life, id)).filter(Boolean).map((before) => ({ fact: `This has happened: ${normalizeString(before.truth).slice(0, 220)}`, words: `"${before.title}", of ${before.date}, never came` }));
   if (!fallen.length) return storyNow;
   try {
-    const touched = readInstead(await askLocalModel(STORY_INSTEAD_TASK, { ...buildInsteadRequest(point, fallen, { ...about, storyNow }), signal }), point, fallen);
+    const still = async () => canStill(await askLocalModel(STORY_INSTEAD_TASK, { ...buildStillRequest(point, fallen, { ...about, before: normalizeArray(point.rests).map((id) => pointOf(about.life, id)).filter(Boolean) }), signal }));
+    const comes = await still() && await still();
+    const touched = readInstead(comes ? await askLocalModel(STORY_INSTEAD_TASK, { ...buildInsteadRequest(point, fallen, { ...about, storyNow }), signal }) : null, point, fallen);
     logDebugEvent("turn", "The story has changed.", touched.changes);
     return withStory(storyNow, touched, { date: about.date });
   } catch (error) {
@@ -20499,7 +20510,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (With what became public of a part of it that was settled while time stood still.)
   const storyEvents = [...normalizeArray(bundle.world.lifeNews)];
   person = await withOdd(person, personContextOf(bundle), { date: from, signal });
-  if (hangingPages(person).length) { phases.enter("living", { label: "Seeing how it ended" }); person = await withHangsSettled(person, personContextOf(bundle), { signal }); }
+  // (How what stood open has ended opens the new days.)
+  const endings = [];
+  if (hangingPages(person).length) { phases.enter("living", { label: "Seeing how it ended" }); const hung = hangingPages(person); person = await withHangsSettled(person, personContextOf(bundle), { signal }); endings.push(...hung.map(({ id, title }) => ({ id, title, text: person.diary.find((entry) => entry.id === id)?.turned ?? "" }))); }
   // (The first days begin with the day itself; and where it began, they are only until they go on: runtime/person.js `back`.)
   // (So they do where time stood still for them.)
   // (Some hours are of the day they are in: from a fresh morning they were dated tomorrow.)
@@ -20572,9 +20585,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (Whose part in it that is, is not on the other pages of these days.)
   const said = person.plans.map((plan) => plan.text).join(" ").toLowerCase();
   const busyElsewhere = life ? [...new Set(storyDue(life, storyNow, person, { from: since, to: targetDate }).filter((point) => !point.yearly && point.near !== "mine" && !points.some((other) => other.joined && other.id === point.id)).flatMap((point) => normalizeArray(point.who)))].filter((name) => name !== person.name && !said.includes(name.split(" ")[0].toLowerCase())).slice(0, 6) : [];
-  const hold = storyHolds(points);
+  let hold = storyHolds(points);
   // (Two things of the player's own on one day are one after the other: the train, and in the evening the Hat.)
-  const later = hold ? points.filter((point) => point !== hold && point.date === hold.date && point.near === "mine" && point.opens) : [];
+  let later = hold ? points.filter((point) => point !== hold && point.date === hold.date && point.near === "mine" && point.opens) : [];
   // (What they set out to do on that day comes after it: the train had been on the moors for hours, and on the next page it left.)
   const waits = hold && hold.date === from ? asWritten : [];
   if (hold) {
@@ -20587,8 +20600,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const context = { ...personContextOf(bundle), from, days };
   if (storyNow?.open) {
     phases.enter("living", { label: "Seeing how it ended" });
-    const settled = await withStorySettled(person, storyNow, context, { date: from, signal });
+    const settled = await withStorySettled(person, storyNow, context, { date: from, apart: true, signal });
     ({ person, storyNow } = settled);
+    if (settled.ending) endings.push(settled.ending);
     storyEvents.push(...settled.events);
   }
   // (Who those of the scenario's cast are by now is told with them, and not kept.)
@@ -20644,7 +20658,20 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (What is for a day after these stays among their plans: runtime/person.js withDaysLived.)
   judged.plans = judged.plans.filter((plan) => !plan.later);
   // (One thing at a time stands still for them, the first.)
-  { const first = judged.plans.filter((plan) => plan.hangs).sort((one, other) => compareGameDates(one.date, other.date))[0]; judged.plans = judged.plans.map((plan) => (plan.hangs && plan !== first ? { ...plan, hangs: undefined } : plan)); }
+  const dayOf = (plan) => points.find((point) => point.id === plan.at)?.date ?? plan.date;
+  const standing = judged.plans.filter((plan) => plan.hangs).sort((one, other) => compareGameDates(dayOf(one), dayOf(other)))[0];
+  judged.plans = judged.plans.map((plan) => (plan.hangs && plan !== standing ? { ...plan, hangs: undefined } : plan));
+  // (Nothing is written of the days after it, which are to come: seven weeks were, four minutes long, and thrown away.)
+  if (standing && !halt && compareGameDates(dayOf(standing), targetDate) < 0) {
+    targetDate = dayOf(standing);
+    days = Math.max(1, diffGameDays(from, targetDate) ?? 1);
+    context.days = days;
+    if (judged.plans.some((plan) => compareGameDates(dayOf(plan), targetDate) > 0)) judged.after = { health: judged.after?.health, mood: judged.after?.mood };
+    judged.plans = judged.plans.filter((plan) => compareGameDates(dayOf(plan), targetDate) <= 0);
+    points = points.filter((point) => compareGameDates(point.date, targetDate) <= 0);
+    [hold, later] = [null, []];
+    logDebugEvent("turn", `Time stops on ${targetDate}: ${standing.text}`);
+  }
   // (One of the cast is met under their own name, and once.)
   const metOne = life && judged.after?.met ? castOf(life, judged.after.met.name) : null;
   if (metOne) judged.after.met = person.people.some((one) => one.name === metOne.name) || metOne.name === person.name ? undefined : { ...judged.after.met, name: metOne.name };
@@ -20744,7 +20771,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (Whoever set out to be there has it on that page; without one it is told in the referee's words.)
   told.plans = told.plans.map((plan) => (plan.at && !told.story.some((one) => one.point.id === plan.at) ? { ...plan, at: undefined, title: plan.text } : plan));
   if (hold && !told.story.some((one) => one.point.id === hold.id)) told.story.push({ point: hold, title: hold.title, story: `${hold.seen} ${hold.opens}`, lines: [] });
-  const { lived, to: stop } = stoppedAt({ ...told, others, after: judged.after, newsRead }, { from, to: targetDate, asked: askedDays });
+  const { lived, to: stop } = stoppedAt({ ...told, endings: endings.filter((one) => one.text), others, after: judged.after, newsRead }, { from, to: targetDate, asked: askedDays });
   const to = stop || targetDate;
   // Where they set out to do nothing, the days themselves are told: always from three days on, and where nothing else came.
   // (By itself: beside a visit, the page told the visit again.)

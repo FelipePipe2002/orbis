@@ -149,7 +149,7 @@ const normalizeEntry = (raw) => {
     // leaves it alone (AI/personRequest.js `turns`).
     ...(raw.over !== true && Object.values(WENT).includes(raw.hangs?.went) ? { hangs: { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400) } } : {}),
     // Whether the player stepped into it, and how that ended.
-    ...(raw.over === true ? { over: true } : raw.alone === true ? { alone: true } : {}), ...(clean(raw.turned, 300) ? { turned: clean(raw.turned, 300) } : raw.over !== true && clean(raw.now, 300) ? { now: clean(raw.now, 300) } : {}),
+    ...(raw.over === true ? { over: true } : raw.alone === true ? { alone: true } : {}), ...(clean(raw.turned, 680) ? { turned: clean(raw.turned, 680) } : raw.over !== true && clean(raw.now, 300) ? { now: clean(raw.now, 300) } : {}),
   };
 };
 const normalizeMoney = (raw) => ({
@@ -634,8 +634,9 @@ export const withWants = (person, found, { date = "", since = date } = {}) => ({
 export const STOPS_WITHIN = 7;
 // (`asked`: how many days were to pass, before anything else cut them short.)
 export const stoppedAt = (lived, { from = "", to = "", asked = 0 } = {}) => {
-  // (But for life and death, and for what they set out for by name, a trial or a match: then it is theirs to act, whatever was to pass.)
-  if (Math.max(asked, diffGameDays(from, to) ?? 0) > STOPS_WITHIN && !list(lived?.plans).some((plan) => plan.hangs && (plan.grave || plan.at))) return { lived, to: "" };
+  // (But for what they have set out to do themselves and what is decided by what they do in it, a match, a trial, a matter of life and
+  // death: a match she had asked to play in was lost in seven weeks without a word of hers.)
+  if (Math.max(asked, diffGameDays(from, to) ?? 0) > STOPS_WITHIN && !list(lived?.plans).some((plan) => plan.hangs)) return { lived, to: "" };
   // (No question holds them up while something they set out to do is still ahead: a race on the fifth day was not run, because a friend
   // had asked on the first whether they would sit together at dinner. Each page can be stepped into, and gone back to: lifeBack.js.)
   const ahead = (one) => list(lived?.plans).some((plan) => compareGameDates(plan.date, one.date) > 0);
@@ -681,6 +682,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   let { people } = withOwnLives(person, lived?.others);
   const after = lived?.after ?? {};
   const entries = money.pay !== person.money.pay ? [{ id: `life-${round}-raise`, date: money.log.at(-1)?.date || to, round, kind: "raise", title: "Pay", money: money.pay - person.money.pay }] : [];
+  for (const one of list(lived?.endings)) entries.push({ id: `after-${round}-${one.id}`, date: from, round, kind: "story", title: one.title, text: one.text });
   let work = after.work && after.work !== "same" && clean(after.workNow) ? after.workNow : person.work;
   let moodBy = MOVES[after.mood] ?? 0;
   const asks = person.asks.filter((ask) => !ask.now);

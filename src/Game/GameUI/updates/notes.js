@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/gameplay.js withStorySettled, fallenBy and `standing`, AI/personStory.js playedTold, AI/personRequest.js joined.
+    id: "2026-12-it-stays-done",
+    kind: "minor",
+    date: "2026-12-28",
+    banners: [{
+      title: "What you did stays done",
+      items: [
+        "What you do in a great moment changes the story: have a cursed diary destroyed, and nobody steals it back. What rested on it no longer comes as it was written.",
+        "How such a moment ended is the first page of your next days, told to its end.",
+        "A match, a duel or an exam you set out for stops the days for you, however many were to pass. The days after it are not written before you have played it, so the wait is shorter.",
+        "When you stand beside a friend in their great moment, it stays theirs: what they have found and what they are asked is with them.",
+        "In a long stretch of days, your plans are spread over it, and what the game knows of you grows older with you.",
+      ],
+    }],
+  },
+  {
     // AI/personRequest.js grave, turns and toldInParts, runtime/lifeWorld.js livesAmong, runtime/person.js stoppedAt.
     id: "2026-12-your-moment",
     kind: "minor",

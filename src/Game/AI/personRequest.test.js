@@ -17,11 +17,11 @@ test("a date knows its weekday, before and after the one it is counted from", ()
   assert.equal(weekdayOf("1991-09-01"), "Sunday");
 });
 
-test("the days of a week are picked by name, a season's by number", () => {
+test("the days of a week are picked by name, a season's by their date", () => {
   const week = buildPlansRequest(carlos, { country: "Argentina", from: "2026-07-15", days: 7 });
   assert.equal(week.tool.schema.properties.plan1.properties.day.enum.length, 7);
   assert.match(week.userMessage, /Sunday 19 July/);
-  assert.match(buildPlansRequest(carlos, { from: "2026-07-15", days: 60 }).tool.schema.properties.plan1.properties.day.description, /from 16 July to 13 September/);
+  assert.match(buildPlansRequest(carlos, { from: "2026-07-15", days: 60 }).tool.schema.properties.plan1.properties.day.description, /between 16 July and 13 September/);
   assert.deepEqual(buildPlansRequest(carlos, { from: "2026-07-15", days: 0.25 }).tool.schema.properties.plan1.properties.day.enum, ["Wednesday 15 July"]);
   assert.doesNotMatch(week.systemPrompt, /1450000|1000000/);
 });
@@ -150,7 +150,7 @@ test("where a plan becomes a matter of life and death, it stops there and is the
   const { tool, systemPrompt } = buildPlansRequest(nell, { days: 45, from: "1992-06-29" });
   const { grave, turns } = tool.schema.properties.plan1.properties;
   assert.equal(grave.enum.length, 2);
-  assert.equal(turns, undefined, "a month is not stopped for a match");
+  assert.ok(turns, "nor is a match they play in told without them");
   assert.match(systemPrompt, /bad luck is as large as the thing itself/);
   const read = (value) => readPlans({ plan1: { comes: "A wave takes him.", went: "turned down", grave: value, day: "3 July" }, after: {} }, nell, { from: "1992-06-29", days: 45 }).plans[0];
   assert.deepEqual([read(grave.enum[1]).hangs, read(grave.enum[1]).grave, read(grave.enum[0]).hangs], [true, true, undefined]);
@@ -158,12 +158,12 @@ test("where a plan becomes a matter of life and death, it stops there and is the
   assert.match(story.userMessage, /has not happened yet: it is about to/);
 });
 
-test("in a month, a trial they set out for by name stops there; the same without a name does not", () => {
+test("in a month, a trial they set out for stops there; what is done every week does not", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "I try out as keeper" }] });
   const attend = [{ id: "trials", title: "Trials", date: "1992-09-12", where: "the pitch" }];
   const { is_at: at, turns } = buildPlansRequest(nell, { days: 32, from: "1992-08-13", attend }).tool.schema.properties.plan1.properties;
-  const read = (value) => readPlans({ plan1: { comes: "She keeps.", went: "done", is_at: value, turns: turns.enum[1], day: "12 September" }, after: {} }, nell, { attend, from: "1992-08-13", days: 32 }).plans[0];
-  assert.deepEqual([read(at.enum[1]).at, read(at.enum[1]).hangs, read(at.enum[0]).hangs], ["trials", true, undefined]);
+  const read = (value, times = 1) => readPlans({ plan1: { comes: "She keeps.", went: "done", times, is_at: value, turns: turns.enum[1], day: "12 September" }, after: {} }, nell, { attend, from: "1992-08-13", days: 32 }).plans[0];
+  assert.deepEqual([read(at.enum[1]).at, read(at.enum[1]).hangs, read(at.enum[0]).at, read(at.enum[1], 5).hangs], ["trials", true, undefined, undefined]);
 });
 
 test("a told page is up to the words, the words, and what is done on them", () => {
@@ -187,4 +187,11 @@ test("in a long period a day is its date, not its number", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "On Halloween I go to the party" }] });
   const on = (day) => readPlans({ plan1: { comes: "They dance.", went: "done", day }, after: {} }, nell, { from: "1992-09-19", days: 43 }).plans[0].date;
   assert.deepEqual(["31 October", "Saturday 3 October", "20", "x"].map(on), ["1992-10-31", "1992-10-03", "1992-09-20", "1992-11-01"]);
+});
+
+test("in a long period not everything they set out to do is on one day", () => {
+  const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: ["a", "b", "c"].map((id) => ({ id, text: `Plan ${id}` })) });
+  const one = { comes: "It goes well.", went: "done", day: "15 February" };
+  const dates = readPlans({ plan1: one, plan2: one, plan3: one, after: {} }, nell, { from: "1993-02-14", days: 75 }).plans.map((plan) => plan.date);
+  assert.deepEqual(dates, ["1993-02-15", "1993-03-24", "1993-04-18"]);
 });
