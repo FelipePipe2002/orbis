@@ -12,6 +12,7 @@
   color-scheme: dark;
 
   /* Grounds: charcoal with a breath of green, never brown. The cool ground is what keeps the brass from looking like a tavern. */
+  --orb-scrim: rgb(3 7 7 / 68%);
   --orb-ground: #090d0d;
   --orb-sunken: #0d1212;
   --orb-panel: #101615;

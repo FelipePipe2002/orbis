@@ -570,7 +570,7 @@ Ownership/name resolution is done in **one namespace** (country display name) �
 
 ## 10-bis. Interactive events — `src/Game/GameUI/interactive.jsx`
 
-`InteractivePanel` — a centred yellow-edged dialog (z 10001), lazy, opened by `oh:open-interactive-event`: from **Play it out** on the card of the event a time skip offered, from the time panel's note about that offer, and from its *Return to the scene*. There is no other way in: the player does not start an interactive event, a skip offers one now and then (see [Interactive events](ai-overview.md#interactive-events-a-moment-a-time-skip-offers-to-play-out)).
+`InteractivePanel` — a modal dialog with the story and earlier moves on the left and the choices, writing field and costs on the right, lazy, opened by `oh:open-interactive-event`: from **Play it out** on the card of the event a time skip offered, from the time panel's note about that offer, and from its *Return to the scene*. The player can also step into eligible events of their own after the reveal (see [Interactive events](ai-overview.md#interactive-events-a-moment-a-time-skip-offers-to-play-out)).
 
 | State | Controls | Calls |
 |---|---|---|

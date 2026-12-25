@@ -1,0 +1,17 @@
+/*! Orbis — dialogs, AGPL-3.0-or-later (see LICENSE). */
+.orb-dialog {
+    position: fixed; inset: 0; margin: auto; padding: 0;
+    max-width: var(--dialog-width); max-height: var(--dialog-height);
+    width: min(36rem, var(--dialog-width)); overflow: hidden;
+    text-align: start;
+}
+.orb-dialog[open] { display: flex; flex-direction: column; }
+.orb-dialog::backdrop { background-color: var(--orb-scrim); }
+.orb-dialog > .orb-head { flex-shrink: 0; }
+.orb-dialog .orb-head .orb-button { padding: 0 var(--orb-1); }
+.orb-dialog > .orb-cut { z-index: 2; }
+.orb-dialog .orb-scroll { overscroll-behavior: contain; }
+@media (max-width: 767px) {
+    .orb-dialog > .orb-cut { display: none; }
+    .orb-dialog > .orb-head { padding-inline: var(--orb-2); }
+}

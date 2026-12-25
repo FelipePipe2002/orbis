@@ -73,6 +73,7 @@ const NEW_UPDATES = [
         { heading: "World events", icon: "note", items: [
           "Choose a headline to read the story beside it. Use the up and down arrows to move through the list.",
           "Filter by subject without seeing what happens next.",
+          "Play a scene with the story on the left and your moves beside it on a wide screen.",
         ] },
         { heading: "Timeline", icon: "sun", items: [
           "Choose how long to wait. Check the date and request cost, then press Let time pass.",

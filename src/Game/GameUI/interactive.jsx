@@ -13,8 +13,12 @@
 // scene that reaches its own end is usually written up by its last move at no
 // extra cost (gameplay.js resolveInteractiveScene). Letting an offer pass,
 // taking a move back and setting a scene aside cost nothing.
-import React, { useEffect, useState } from "react";
-import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
+import React, { useEffect, useRef, useState } from "react";
+import Markdown, { MarkdownStyleInjector } from "./markdown.jsx";
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Button, Icon, Label, Meta, Paper, Prose, Row, Scroll, Section, Write } from "./orbis/parts.jsx";
+import "./interactive.css";
+import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { isStillOpen, offeredEvent } from "../../runtime/interactiveOffer.js";
 import { formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
@@ -22,82 +26,10 @@ import { canRewindInteractiveTo, interactiveChoiceTexts, isSceneInProgress } fro
 import { advanceActiveInteractive, createInteractive, declineInteractiveOffer, endActiveInteractive, rewindActiveInteractive, setAsideActiveInteractive } from "../AI/gameplayLazy.js";
 import { useUnseenEventIds } from "./useUnseenEvents.js";
 
-const YELLOW = "#facc15";
 // A scene the player never took up (one a time skip proposed, before skips
 // stopped proposing them) is no scene here: the next skip clears it.
 const selectScene = (world) => (isSceneInProgress(world?.activeInteractive) ? world.activeInteractive : null);
 const selectOffer = (world) => world?.interactiveOffer ?? null;
-
-const panelStyle = {
-    background: "var(--oh-ui-overlay-strong, rgba(18,18,22,0.97))",
-    border: "1px solid rgba(250,204,21,0.38)",
-    borderRadius: "16px",
-    boxShadow: "0 18px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(250,204,21,0.06) inset",
-    color: "white",
-    display: "flex",
-    flexDirection: "column",
-    fontFamily: "sans-serif",
-    // Inside the backdrop's padding, which keeps clear of a notch and a home
-    // indicator (the insets are 0 everywhere else).
-    maxHeight: `min(46rem, calc(${APP_HEIGHT} - 2rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`,
-    maxWidth: `calc(100vw - 2rem - ${SAFE_LEFT} - ${SAFE_RIGHT})`,
-    overflow: "hidden",
-    width: "40rem",
-};
-const primaryButton = (disabled) => ({
-    background: disabled ? "rgba(250,204,21,0.25)" : YELLOW,
-    border: "none",
-    borderRadius: "10px",
-    color: "#1c1917",
-    cursor: disabled ? "default" : "pointer",
-    fontFamily: "inherit",
-    fontSize: "0.82rem",
-    fontWeight: 800,
-    padding: "0.6rem 1rem",
-});
-const quietButton = (disabled) => ({
-    background: "rgba(255,255,255,0.05)",
-    border: "1px solid rgba(255,255,255,0.12)",
-    borderRadius: "10px",
-    color: disabled ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.85)",
-    cursor: disabled ? "default" : "pointer",
-    fontFamily: "inherit",
-    fontSize: "0.78rem",
-    fontWeight: 700,
-    padding: "0.55rem 0.9rem",
-});
-const choiceButton = (disabled) => ({
-    background: "rgba(250,204,21,0.06)",
-    border: "1px solid rgba(250,204,21,0.28)",
-    borderRadius: "10px",
-    color: disabled ? "rgba(255,255,255,0.4)" : "#fef9c3",
-    cursor: disabled ? "default" : "pointer",
-    fontFamily: "inherit",
-    fontSize: "0.82rem",
-    lineHeight: 1.4,
-    padding: "0.6rem 0.8rem",
-    textAlign: "left",
-    width: "100%",
-});
-const inputStyle = {
-    background: "rgba(255,255,255,0.05)",
-    border: "1px solid rgba(255,255,255,0.14)",
-    borderRadius: "10px",
-    boxSizing: "border-box",
-    color: "white",
-    fontFamily: "inherit",
-    fontSize: "0.82rem",
-    lineHeight: 1.45,
-    padding: "0.6rem 0.75rem",
-    resize: "vertical",
-    width: "100%",
-};
-const caption = { color: "rgba(255,255,255,0.42)", fontSize: "0.68rem", lineHeight: 1.45 };
-
-// The scene's own words, written in the game's language already.
-const SceneText = ({ children, style }) => (
-    <div data-no-translate style={{ fontSize: "0.88rem", lineHeight: 1.6, whiteSpace: "pre-wrap", ...style }}>{children}</div>
-);
 
 export const InteractivePanel = ({ open = true, onClose, onOpenTimeline }) => {
     const scene = useRuntimeState("world", selectScene);
@@ -178,141 +110,115 @@ export const InteractivePanel = ({ open = true, onClose, onOpenTimeline }) => {
         return run("Setting the scene aside…", () => setAsideActiveInteractive());
     };
 
+    const endOfStory = useRef(null);
+    useEffect(() => {
+        if (open && beats.length) endOfStory.current?.scrollIntoView({ block: "nearest" });
+    }, [open, beats.length]);
+
     if (!open) return null;
     const idle = !busy;
 
     return (
-        <div style={{ alignItems: "center", background: "rgba(0,0,0,0.55)", display: "flex", inset: 0, justifyContent: "center", padding: `calc(1rem + ${SAFE_TOP}) calc(1rem + ${SAFE_RIGHT}) calc(1rem + ${SAFE_BOTTOM}) calc(1rem + ${SAFE_LEFT})`, position: "fixed", zIndex: 10001 }}>
-            <div role="dialog" aria-label="Interactive event" style={panelStyle}>
-                <div style={{ alignItems: "center", borderBottom: "1px solid rgba(250,204,21,0.18)", display: "flex", gap: "0.75rem", justifyContent: "space-between", padding: "0.9rem 1.1rem" }}>
-                    <div>
-                        <div style={{ color: YELLOW, fontSize: "0.95rem", fontWeight: 850, letterSpacing: "0.02em" }}>⚡ Interactive event</div>
-                        <div style={{ ...caption, marginTop: "0.15rem" }}>A moment of the campaign played out as a scene. Time stands still until it ends.</div>
-                    </div>
-                    {/* Kept on one line: squeezed by the caption on a phone, it
-                        broke into "✕" over "Leave". */}
-                    <button type="button" className="oh-tap" onClick={onClose} aria-label="Leave" title="Close — a scene in progress stays where it is, and an offer stays until the next time skip" style={{ ...quietButton(false), flexShrink: 0, whiteSpace: "nowrap" }}>✕ Leave</button>
+        <Dialog title="Interactive event" icon="book" className="scene-dialog" onClose={onClose} closeLabel="Leave"
+            closeHint="Close — a scene in progress stays where it is, and an offer stays until the next time skip">
+            {finished ? (
+                <div className="scene-state" role="status">
+                    <strong data-no-translate>{finished.title}</strong>
+                    <span>The scene is over and written into the record.</span>
+                    {typeof onOpenTimeline === "function" && <Button onClick={onOpenTimeline}>See it on the timeline</Button>}
                 </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem", overflowY: "auto", padding: "1rem 1.1rem 1.1rem" }}>
-                    {finished && (
-                        <div style={{ background: "rgba(250,204,21,0.08)", border: "1px solid rgba(250,204,21,0.3)", borderRadius: "10px", fontSize: "0.8rem", lineHeight: 1.5, padding: "0.7rem 0.85rem" }}>
-                            The scene is over and written into the record{finished.title ? <>: <span data-no-translate style={{ fontWeight: 800 }}>{finished.title}</span></> : null}.
-                            {typeof onOpenTimeline === "function" && (
-                                <button type="button" className="oh-tap-row" onClick={onOpenTimeline} style={{ ...quietButton(false), marginLeft: "0.6rem", padding: "0.3rem 0.6rem" }}>See it on the timeline</button>
-                            )}
-                        </div>
-                    )}
-
-                    {scene ? (
-                        <>
-                            <div>
-                                <SceneText style={{ fontSize: "1.05rem", fontWeight: 850 }}>{scene.title || "Untitled scene"}</SceneText>
-                                {scene.premise && <SceneText style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.78rem", fontStyle: "italic", marginTop: "0.2rem" }}>{scene.premise}</SceneText>}
-                                {scene.request && <div style={{ ...caption, marginTop: "0.3rem" }}>Your angle: <span data-no-translate>{scene.request}</span></div>}
-                            </div>
-
-                            {beats.length > 0 && (
-                                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                                    {beats.map((beat, index) => (
-                                        <div key={index} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "10px", padding: "0.55rem 0.7rem" }}>
-                                            <div style={{ alignItems: "baseline", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-                                                <div style={{ fontSize: "0.74rem", color: "#fde68a" }}>
-                                                    Your move: <span data-no-translate>{beat.choice}</span>
-                                                </div>
-                                                {canRewindInteractiveTo(scene, index) && (
-                                                    <button type="button" className="oh-tap-row" onClick={() => takeBack(index)} disabled={!idle} title="Return the scene to just before this move — free; choosing again is one request" style={{ ...quietButton(!idle), fontSize: "0.68rem", padding: "0.2rem 0.5rem" }}>↶ Take back</button>
-                                                )}
-                                            </div>
-                                            {beat.summary && <SceneText style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.8rem", marginTop: "0.25rem" }}>{beat.summary}</SceneText>}
+            ) : scene ? (
+                <div className="scene-layout">
+                    <Scroll className="scene-reading" tabIndex={0}>
+                        <Paper>
+                            <h3 data-no-translate>{scene.title || "Untitled scene"}</h3>
+                            {scene.request && <Meta as="div"><span>Your angle</span> · <span data-no-translate>{scene.request}</span></Meta>}
+                            <hr />
+                            <Prose>
+                                {scene.premise && <p data-no-translate>{scene.premise}</p>}
+                                {!beats.length && scene.opening && scene.opening !== scene.premise && <p data-no-translate>{scene.opening}</p>}
+                                {beats.map((beat, index) => (
+                                    <section key={index} className="scene-beat">
+                                        <div>
+                                            <em data-no-translate>{beat.choice}</em>
+                                            {canRewindInteractiveTo(scene, index) && (
+                                                <Button quiet onClick={() => takeBack(index)} disabled={!idle}
+                                                    title="Return the scene to just before this move — free. Choosing again is one request.">
+                                                    <Icon name="undo" />Take back
+                                                </Button>
+                                            )}
                                         </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            {!beats.length && scene.opening && <SceneText>{scene.opening}</SceneText>}
-
-                            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
-                                {choices.map((choice) => (
-                                    <button type="button" className="oh-tap-row" key={choice} onClick={() => play(choice)} disabled={!idle} style={choiceButton(!idle)}>
-                                        <span data-no-translate>{choice}</span>
-                                    </button>
+                                        {beat.summary && <p data-no-translate>{beat.summary}</p>}
+                                    </section>
                                 ))}
+                                <div ref={endOfStory} />
+                            </Prose>
+                        </Paper>
+                    </Scroll>
+                    <Scroll className="scene-options">
+                        <Section>
+                            <Label>Your move</Label>
+                            {choices.map(choice => (
+                                <Row key={choice} onClick={() => play(choice)} disabled={!idle}>
+                                    <span data-no-translate>{choice}</span><Icon name="next" />
+                                </Row>
+                            ))}
+                            <Write aria-label="Write your own move" rows={3} value={move} disabled={!idle}
+                                onChange={event => setMove(event.target.value)}
+                                onKeyDown={event => {
+                                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                                    event.preventDefault();
+                                    play(move);
+                                }}
+                                placeholder="Or write your own move…" />
+                            <Button primary onClick={() => play(move)} disabled={!idle || !move.trim()}>Play</Button>
+                            <Meta>Each move is one AI request. The scene ends when it reaches its outcome, or when you end it.</Meta>
+                        </Section>
+                        <Section>
+                            <div className="scene-actions">
+                                <Button onClick={end} disabled={!idle || !beats.length}
+                                    title={beats.length ? "Write what has happened into the record — one request" : "Play a move first. There is nothing to record yet."}>
+                                    End the scene
+                                </Button>
+                                <Button onClick={setAside} risk={confirmingAside} quiet={!confirmingAside}
+                                    onBlur={() => setConfirmingAside(false)} disabled={!idle}
+                                    title={confirmingAside ? "Press again to discard every move in the scene" : "Close the scene without writing anything — free"}>
+                                    {!confirmingAside ? "Set aside" : beats.length === 1
+                                        ? "You've played 1 move — set it aside anyway?"
+                                        : `You've played ${beats.length} moves — set it aside anyway?`}
+                                </Button>
                             </div>
-
-                            <div style={{ display: "flex", gap: "0.5rem" }}>
-                                <input
-                                    value={move}
-                                    disabled={!idle}
-                                    onChange={(event) => setMove(event.target.value)}
-                                    onKeyDown={(event) => { if (event.key === "Enter") play(move); }}
-                                    placeholder="Or write your own move…"
-                                    style={{ ...inputStyle, resize: "none" }}
-                                />
-                                <button type="button" className="oh-tap-row" onClick={() => play(move)} disabled={!idle || !move.trim()} style={primaryButton(!idle || !move.trim())}>Play</button>
-                            </div>
-                            <div style={caption}>Each move is one AI request. The scene ends when it reaches its outcome, or when you end it.</div>
-
-                            <div style={{ alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.07)", display: "flex", flexWrap: "wrap", gap: "0.6rem", paddingTop: "0.8rem" }}>
-                                <button type="button" className="oh-tap-row" onClick={end} disabled={!idle || !beats.length} title={beats.length ? "Write what has happened into the record — one request" : "Play a move first; with none played there is nothing to record"} style={quietButton(!idle || !beats.length)}>End the scene</button>
-                                <button
-                                    type="button"
-                                    className="oh-tap-row"
-                                    onClick={setAside}
-                                    onBlur={() => setConfirmingAside(false)}
-                                    disabled={!idle}
-                                    title={confirmingAside ? "Press again to set the scene aside: the moves played in it are not kept" : "Close the scene without writing anything — free"}
-                                    style={confirmingAside
-                                        ? { ...quietButton(!idle), background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.6)", color: "#fca5a5" }
-                                        : quietButton(!idle)}
-                                >
-                                    {!confirmingAside
-                                        ? "Set aside"
-                                        : beats.length === 1
-                                            ? "You've played 1 move — set it aside anyway?"
-                                            : `You've played ${beats.length} moves — set it aside anyway?`}
-                                </button>
-                                <span style={caption}>Ending writes the scene into the record (one request). Setting it aside keeps nothing.</span>
-                            </div>
-                        </>
-                    ) : offerShown ? (
-                        <>
-                            <div>
-                                <div style={caption}>{!offer?.asked ? "The last time skip offers this moment to be played out" : isStillOpen(offerShown) ? "You step into this moment. What you do there decides how it ends." : "You step into this moment as its consequences reach you."}</div>
-                                <SceneText style={{ fontSize: "1.05rem", fontWeight: 850, marginTop: "0.2rem" }}>{offerShown.title}</SceneText>
-                                {offerShown.date && <div style={{ ...caption, marginTop: "0.1rem" }}>{isGameDate(offerShown.date) ? formatGameDateReadable(offerShown.date, "MMMM Do, YYYY") : offerShown.date}</div>}
-                                {offerShown.description && (
-                                    <SceneText style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.8rem", marginTop: "0.4rem", maxHeight: "9.5rem", overflowY: "auto" }}>{offerShown.description}</SceneText>
-                                )}
-                            </div>
-                            <label htmlFor="interactive-angle" style={{ fontSize: "0.84rem", fontWeight: 800 }}>Your angle <span style={{ ...caption, fontWeight: 400 }}>(optional)</span></label>
-                            <textarea
-                                id="interactive-angle"
-                                rows={2}
-                                value={angle}
-                                disabled={!idle}
-                                onChange={(event) => setAngle(event.target.value)}
-                                placeholder="Who you are in the room, what you are after… Leave it empty and the scene is built on the event as it stands."
-                                style={inputStyle}
-                            />
-                            {revealing && <div style={{ ...caption, color: "#fde68a" }}>Finish revealing the last time skip first: a scene starts from what you have seen.</div>}
-                            <div style={{ alignItems: "center", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                                <button type="button" className="oh-tap-row" onClick={begin} disabled={!idle || revealing} style={primaryButton(!idle || revealing)}>Play it out</button>
-                                <button type="button" className="oh-tap-row" onClick={letPass} disabled={!idle} title="Let the moment pass as it happened — free" style={quietButton(!idle)}>Let it pass</button>
-                                <span style={caption}>Playing it out is one AI request, and each move is one more. Ending it yourself is one more; a scene that reaches its own end is usually written up with its last move. Letting it pass costs nothing.</span>
-                            </div>
-                        </>
-                    ) : !finished && (
-                        <div style={{ ...caption, fontSize: "0.8rem" }}>
-                            Nothing is being played out. Press "Step into this moment" under any event of your own from the last time skip.
-                        </div>
-                    )}
-
-                    {busy && <div style={{ color: YELLOW, fontSize: "0.78rem", fontWeight: 700 }}>{busy}</div>}
-                    {error && <div style={{ color: "#fca5a5", fontSize: "0.78rem", lineHeight: 1.45 }}>{error}</div>}
+                            <Meta>Ending writes the scene into the record (one request). Setting it aside keeps nothing.</Meta>
+                        </Section>
+                    </Scroll>
                 </div>
-            </div>
-        </div>
+            ) : offerShown ? (
+                <div className="scene-layout">
+                    <Scroll className="scene-reading" tabIndex={0}>
+                        <Paper>
+                            <h3 data-no-translate>{offerShown.title}</h3>
+                            {offerShown.date && <Meta>{isGameDate(offerShown.date) ? formatGameDateReadable(offerShown.date, "MMMM Do, YYYY") : offerShown.date}</Meta>}
+                            {offerShown.description && <><hr /><MarkdownStyleInjector /><Prose><Markdown bare className="timeline-markdown" written>{offerShown.description}</Markdown></Prose></>}
+                        </Paper>
+                    </Scroll>
+                    <Scroll className="scene-options">
+                        <div>{!offer?.asked ? "The last time skip offers this moment to be played out" : isStillOpen(offerShown) ? "You step into this moment. What you do there decides how it ends." : "You step into this moment as its consequences reach you."}</div>
+                        <Label as="label" htmlFor="interactive-angle">Your angle <Meta>(optional)</Meta></Label>
+                        <Write id="interactive-angle" rows={4} value={angle} disabled={!idle}
+                            onChange={event => setAngle(event.target.value)}
+                            placeholder="Who you are in the room, what you are after…" />
+                        {revealing && <div role="status">Finish revealing the last time skip before starting this scene.</div>}
+                        <Button primary onClick={begin} disabled={!idle || revealing}>Play it out</Button>
+                        <Button quiet onClick={letPass} disabled={!idle} title="Let the moment pass as it happened — free">Let it pass</Button>
+                        <Meta>Starting costs one AI request. Each move costs one more. Ending the scene yourself costs one request. Letting it pass is free.</Meta>
+                    </Scroll>
+                </div>
+            ) : (
+                <div className="scene-state">Nothing is being played out. Press "Step into this moment" under any event of your own from the last time skip.</div>
+            )}
+            {busy && <div className="scene-state" role="status">{busy}</div>}
+            {error && <div className="scene-state" role="alert">{error}</div>}
+        </Dialog>
     );
 };
 

@@ -38,15 +38,15 @@
 .dispatch blockquote { margin: var(--orb-3) 0 0; padding-inline-start: var(--orb-3); border-inline-start: 2px solid var(--orb-paper-edge); }
 .dispatch cite { display: block; font-size: var(--orb-small); font-style: italic; }
 .dispatch .orb-paper cite { color: var(--orb-ink-muted); }
-.dispatch .timeline-markdown p { margin: 0 0 0.85em; }
-.dispatch .timeline-markdown p:last-child { margin-bottom: 0; }
+.orb-paper .timeline-markdown p { margin: 0 0 0.85em; }
+.orb-paper .timeline-markdown p:last-child { margin-bottom: 0; }
 .timeline-markdown strong, .timeline-markdown a { color: var(--orb-ink); }
 .timeline-markdown em, .timeline-markdown blockquote { color: var(--orb-ink-muted); }
 .timeline-markdown pre { white-space: pre-wrap; }
 .timeline-markdown code { background: var(--orb-paper-wash); padding: 0 3px; }
 .timeline-markdown :is(ol, ul) { margin-block: var(--orb-2); padding-inline-start: var(--orb-4); }
-.dispatch-story .oh-md-table-wrap :is(th, td, td:first-child, thead th) { color: var(--orb-ink); font-size: var(--orb-small); border-color: var(--orb-paper-rule); }
-.dispatch-story .oh-md-table-wrap :is(thead th, tbody tr:nth-child(even)) { background: var(--orb-paper-wash); }
+.orb-paper .oh-md-table-wrap :is(th, td, td:first-child, thead th) { color: var(--orb-ink); font-size: var(--orb-small); border-color: var(--orb-paper-rule); }
+.orb-paper .oh-md-table-wrap :is(thead th, tbody tr:nth-child(even)) { background: var(--orb-paper-wash); }
 .dispatch-reveal .orb-figure { margin-inline-end: auto; color: var(--orb-muted); }
 .dispatch-reveal p { margin-block: var(--orb-2); }
 .dispatch-note { padding: var(--orb-2); background: var(--orb-watch-bg); color: var(--orb-watch); }
