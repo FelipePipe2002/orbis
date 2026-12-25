@@ -129,8 +129,8 @@ Set it under **Settings → AI**. What the AI is asked goes to the provider you 
 |---|---|
 | Model | `Qwen3.6-35B-A3B` (best writing) and `Qwen3.5 9B`, both quantized |
 | Computer | Windows 11, NVIDIA RTX 3060, 32 GB RAM |
-| A talk or a scene | 5 to 15 seconds for each answer |
-| Two to four days of a person's life | 1 to 2 minutes |
+| A talk or a scene | 15 to 30 seconds for each answer |
+| Two to five days of a person's life | 3 to 5 minutes |
 | A new person | about 2 minutes |
 | A month of a government | 3 to 4 minutes |
 
@@ -181,7 +181,7 @@ So a turn is not one large prompt. It is a chain of small ones, each with one jo
 1. **The game lays the days out** (`personChain.js`): plans, visits, news, the scenario's story, and what goes into the free hours.
 2. **The plans are judged** (`personRequest.js`): what they depend on, what others answer, how they end. Dice and skills have their say.
 3. **What happens is thought up,** one sentence for each event: somebody wants something, *but* …, *and so* ….
-4. **The pages are written,** three at a time, each knowing what came before.
+4. **The pages are written,** each knowing what came before. With a model on your own computer, an editor first reads what will happen and it is thought up again; then every page is told three times, and the best is kept (`personBest.js`).
 5. **What is left is read from the pages:** who came closer and why, who is new, what is still open.
 6. **Code writes it down** (`withDaysLived` in `person.js`): pay, bills, feelings, practice, memories.
 7. **Once a week the world has its own turn,** behind the pages you are already reading.

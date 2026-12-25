@@ -30,6 +30,8 @@ export const TASK_TEMPERATURES = Object.freeze({
   // The days of a life (personChain.js): at a server's own setting a page told the same short sentence forty times.
   personIdeas: 0.9,
   personPages: 0.8,
+  personEditor: 0.5,
+  personBest: 0,
   localChain: 0.8,
 
   // A Scene's map check (gameplay.js runSceneReview): one request carrying the

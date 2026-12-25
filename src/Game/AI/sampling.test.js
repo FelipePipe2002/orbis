@@ -10,6 +10,7 @@
 // pinned here (docs/ai-overview.md "Per-task sampling temperature").
 
 import { LOCAL_CHAIN_TASK } from "./localChain.js";
+import { PERSON_BEST_TASK, PERSON_EDITOR_TASK } from "./personBest.js";
 import { PERSON_IDEAS_TASK, PERSON_PAGES_TASK } from "./personChain.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -58,7 +59,7 @@ test("every temperature key names a real task", () => {
     ...AI_TASK_ROUTING.map(({ key }) => key),
     ...Object.keys(defaultPrompts.tasks ?? {}),
     // And a local model's own, which their modules name.
-    PERSON_IDEAS_TASK, PERSON_PAGES_TASK, LOCAL_CHAIN_TASK,
+    PERSON_IDEAS_TASK, PERSON_PAGES_TASK, LOCAL_CHAIN_TASK, PERSON_BEST_TASK, PERSON_EDITOR_TASK,
   ]);
   const unknown = Object.keys(TASK_TEMPERATURES).filter((key) => !known.has(key));
   assert.deepEqual(unknown, []);

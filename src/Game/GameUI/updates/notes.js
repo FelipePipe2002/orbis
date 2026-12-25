@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personBest.js; gameplay.js tellAsChain, talkWith, stepIn; personChain.js toYou, PAGES_AT_ONCE.
+    id: "2027-01-worth-the-wait",
+    kind: "minor",
+    date: "2027-01-02",
+    banners: [{
+      title: "Worth the wait",
+      items: [
+        "With an AI on your own computer, a person's days take a few minutes now, and the time goes into the story.",
+        "What will happen is thought up, read by a strict editor, and thought up again before a single page is written.",
+        "Every page is told three times and you get the best one.",
+        "In a talk, whoever you speak to thinks of three answers and gives you the one that is most like them.",
+        "With an AI you pay for, nothing changes: it is asked as often as before.",
+      ],
+    }],
+  },
+  {
     // AI/personChain.js ownAsked, echoes, isChoppy; personRequest.js `simple`; personMemory.js pagesTouched; personTalk.js isNovel.
     id: "2027-01-what-you-set-out-to-do",
     kind: "minor",

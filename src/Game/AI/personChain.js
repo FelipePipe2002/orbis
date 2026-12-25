@@ -24,6 +24,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const EVENTS_MOST = 12;
 export const LOOSE_MOST = 5;
 export const PERSON_IDEAS_TASK = "personIdeas";
+// In one answer, where each is paid for. (With a local model three at once were no quicker, and of three one was the note over again: one at a time.)
 export const PAGES_AT_ONCE = 3;
 
 // How many events a stretch of days has: a day is not one page, and a month not thirty.
@@ -50,13 +51,20 @@ const ENDS = Object.freeze({ done: "It comes off.", "done in part": "It comes of
 const setOutTo = (plan) => `${plan.pursuit ? "What you began earlier comes back" : "You have set out to do this, in your own words"}: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” ${plan.tell ? `So you want it told: ${text(plan.tell, 300)} ` : ""}${notesOf(plan.text) ? `This has come true, wholly: ${plan.so || notesOf(plan.text)} ` : ""}${plan.hangs ? `It goes up to the moment on which it hangs, and how it ends is not known.` : `What comes of it: ${plan.comes} ${ENDS[plan.went] ?? ""}`}`;
 const awayFrom = (person, who) => list(person.people).some((one) => one.name === who && one.away);
 const isOf = (person, who) => list(person.people).find((one) => one.name === who)?.is ?? "";
+// "Eli waits" is "You wait". Only where the name was the one who does it, at the start of a sentence or a clause: "hands you plans" stays.
+const VERB_OF = Object.freeze({ is: "are", was: "were", has: "have", does: "do", goes: "go", isn: "aren", wasn: "weren", hasn: "haven", doesn: "don" });
+const NO_VERB = new Set(["as", "always", "perhaps", "sometimes", "towards", "across", "besides", "afterwards", "upstairs", "downstairs", "this", "his", "its", "us", "yes", "plus", "versus", "less", "thus"]);
+const forYou = (verb) => VERB_OF[verb] ?? (verb.length < 4 || NO_VERB.has(verb) || /(?:ss|us|is)$/.test(verb) ? verb : /[^aeiou]ies$/.test(verb) && verb.length > 4 ? verb.replace(/ies$/, "y") : /(?:ss|sh|ch|x|zz|o)es$/.test(verb) ? verb.slice(0, -2) : verb.slice(0, -1));
+const agreeing = (told) => told.replace(/(^|[.!?…,;:“"(—] ?|\b(?:[Ww]hen|[Ww]hile|[Aa]s|[Ii]f|[Bb]efore|[Aa]fter|[Ss]o|[Tt]hen|[Bb]ut|[Aa]nd|because|until|where|that|what|how|why) )([Yy]ou) ((?:never|always|only|just|still|quickly|quietly|slowly|finally|then|also|now) )?([a-z]+s|(?:isn|wasn|hasn|doesn)(?=['’]t))(?![\p{L}])/gu, (_, gap, you, how = "", verb) => `${gap}${you} ${how}${forYou(verb)}`);
 // The player's own name is "you" in every note: where it stood, the pages told of an Elliot.
 export const toYou = (told, { name }) => {
   const plain = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = [name, name.split(" ")[0]].filter((one) => one.length > 1).map(plain).join("|");
   if (!own) return String(told ?? "");
-  return String(told ?? "").replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${own})(['’]s)?(?![\\p{L}\\p{N}])`, "gu"), (_, of) => (of ? "your" : "you")).replace(/(^|[.!?…] )(you)(?=[ r])/g, (_, gap) => `${gap}You`);
+  return agreeing(String(told ?? "").replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${own})(['’]s)?(?![\\p{L}\\p{N}])`, "gu"), (_, of) => (of ? "your" : "you")).replace(/(^|[.!?…] )(you)(?=[ r])/g, (_, gap) => `${gap}You`));
 };
+// On a page, too, but not where somebody says it: “Eli,” says Tom.
+const pageToYou = (told, you) => (you ? String(told).split(/(["“][^"“”]*["”])/).map((piece, index) => (index % 2 ? piece : toYou(piece, you))).join("") : told);
 // What these days have to tell, each as a note: [{ id, kind, date, told, hour?, index }]. (`id` finds the way back: chainTold.)
 export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [] } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
@@ -236,7 +244,7 @@ const SET_OUT = /^\s*You(?: have)? set out to do this,? in your own words\s*:\s*
 // (Now and then it leaves out the "#" before the number: a month was told twice for that, and then in the old way.)
 // (One spilled bottle of ink was two pages, one after the other, half of it in the same words.)
 const tellsAgain = (told, others) => { const own = new Set(stems(told)); return others.some((other) => { const theirs = new Set(stems(other)); return own.size > 14 && [...own].filter((word) => theirs.has(word)).length > Math.min(own.size, theirs.size) * 0.6; }); };
-export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], again = false } = {}) => {
+export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], again = false, you = null } = {}) => {
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
   const talks = mute.map((name) => name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((name) => new RegExp(`(?:[”"],?\\s*(?:says|asks|whispers|replies|mutters|adds|answers|said) ${name}\\b)|(?:\\b${name} (?:says|asks|whispers|replies|mutters|adds|answers|said)\\b)`, "u"));
   const knows = (sentence) => names.some((name) => sentence.includes(String(name).split(" ")[0]) && STRANGERS.test(name));
@@ -249,10 +257,10 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
     // (And on one page nothing twice, however short: a flatmate looked for his key and said forty times “I lost it,” he says.)
     const here = new Set();
-    const given = new Set(/^[pano]/.test(event.of ?? "") ? stems(`${event.told} ${event.happens ?? ""}`) : []);
+    const given = new Set(/^s/.test(event.of ?? "") ? [] : stems(`${event.told ?? ""} ${event.happens ?? ""}`));
     // (With its first sentence gone, or two of them, a page begins in the middle: “This is the best I can do,” he says, and nobody knew who.)
     let gone = 0;
-    const told = whole(sentencesOf(toldToYou(rest.join(" ").replace(SET_OUT, ""))).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
+    const told = whole(sentencesOf(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you)).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
     if (tellsAgain(told, [...soFar.map((one) => one.text), ...read])) return [];
     read.push(told);
     return told.length > 120 && !isStuck(told) && (again || (!isChoppy(told) && gone < 2)) ? [{ ...event, title: text(title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, ""), 120).replace(/^["“]+|["”.\s]+$/g, ""), text: told }] : [];

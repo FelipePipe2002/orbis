@@ -527,6 +527,7 @@ import {
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
+import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, readEditor, withNotes } from "./personBest.js";
 import { PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
@@ -2967,12 +2968,23 @@ const askLocalModel = async (taskKey, { tool, systemPrompt, userMessage, signal 
   return response?.toolInput ?? extractJsonPayload(typeof response === "string" ? response : normalizeString(response?.rawText));
 };
 
+// (A model told not to think aloud does so now and then all the same.)
+const withoutThought = (said) => String(said ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/^[\s\S]*?<\/think>/i, "").replace(/<think>[\s\S]*$/i, "").trim();
+// The best of what was said or told more than once (personBest.js): its place in `all`. Where no marks come, the first.
+const bestTry = async (kind, all, about, { note = "", signal } = {}) => {
+  try {
+    return await bestOf(kind, all, { about, note, ask: (request) => askLocalModel(PERSON_BEST_TASK, { ...request, signal }) });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return 0;
+  }
+};
 // The same in plain words: a story asked for in fields came out as fields (personChain.js).
 // `shown`: how it is done, as if it had been asked and answered before: [{ me, text }].
 const askLocalText = async (taskKey, { systemPrompt, userMessage, shown = [], signal }) => {
   if (shown.length) return askLocalTalk(taskKey, { systemPrompt, turns: [...shown, { me: true, text: userMessage }], signal });
   const response = await runWithIdleDeadline((idle) => callAI(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], { ...idle, logLabel: `task "${taskKey}"`, taskKey, __debug: { taskKey, attempt: 1, maxAttempts: 1, simulatedDays: null } }), { signal });
-  return typeof response === "string" ? response : normalizeString(response?.rawText ?? response?.text);
+  return withoutThought(typeof response === "string" ? response : normalizeString(response?.rawText ?? response?.text));
 };
 
 // And as a talk: what has been said, turn by turn, `me` the player's lines (personTalk.js).
@@ -2981,7 +2993,7 @@ const askLocalTalk = async (taskKey, { systemPrompt, turns, signal }) => {
   const history = turns.reduce((all, { me, text }) => { const role = me ? "user" : "model"; if (all.at(-1)?.role === role) all.at(-1).parts[0].text += `\n${text}`; else all.push({ role, parts: [{ text }] }); return all; }, []);
   if (history[0]?.role === "model") history.unshift({ role: "user", parts: [{ text: "…" }] });
   const response = await runWithIdleDeadline((idle) => callAI(systemPrompt, history, { ...idle, logLabel: `task "${taskKey}"`, taskKey, __debug: { taskKey, attempt: 1, maxAttempts: 1, simulatedDays: null } }), { signal });
-  return typeof response === "string" ? response : normalizeString(response?.rawText ?? response?.text);
+  return withoutThought(typeof response === "string" ? response : normalizeString(response?.rawText ?? response?.text));
 };
 
 // Whether two events tell one story, by what they mean (retoldEvents.js).
@@ -20854,15 +20866,37 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       .filter((one) => !known.has(one.name) && known.add(one.name)).slice(0, 18);
     const laid = layDays(writer, beats, { count: isHours ? Math.max(2, beats.length) : eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length), from: since, days: Math.max(1, diffGameDays(since, targetDate) ?? 1), others: cast, talk: around, end, roll: (of) => hash(`${round}:${person.name}:${of}`) });
     const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, loose: normalizeArray(person.loose), others: cast, before: person.diary.filter((entry) => ["plan", "people", "story", "opening", "days", "next"].includes(entry.kind)).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
-    const events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...buildIdeasRequest(writer, laid, there), signal }), laid, person);
+    const asked = buildIdeasRequest(writer, laid, there);
+    let events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...asked, signal }), laid, person);
+    // (The plot is read by an editor before a page is written: personBest.js.)
+    const careful = isAnsweredLocally(), atOnce = careful ? 1 : PAGES_AT_ONCE;
+    if (careful && events.length > 2) {
+      try {
+        const notes = readEditor(await askLocalText(PERSON_EDITOR_TASK, { ...buildEditorRequest(writer, events, there), signal }));
+        const better = notes ? readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...withNotes(asked, events, notes), signal }), laid, person) : [];
+        if (better.length && better.every((event) => event.happens.length > 24)) events = better;
+        logDebugEvent("turn", "The plot of these days, and what the editor said to it.", { notes, plot: events.map((event) => event.happens) }, { verbose: true });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        logDebugEvent("turn", "The editor could not read the plot; it stays as it was thought up.", error, { problem: true });
+      }
+    }
     const holds = hold ? hold.opens : hung ? `how it stands (a score, a lead, who has the better of it, how much time is left), and what is coming at you in this very second. Nothing is won, lost or decided.` : halt && !halt.hours ? halt.until : "";
     const cliff = hash(`${round}:cliff`) < 0.5 ? "asks" : "happens";
     const pages = [];
-    for (let at = 0; at < events.length; at += PAGES_AT_ONCE) {
-      const some = events.slice(at, at + PAGES_AT_ONCE).map((event, index) => ({ ...event, nr: at + index })), last = at + PAGES_AT_ONCE >= events.length;
+    for (let at = 0; at < events.length; at += atOnce) {
+      const some = events.slice(at, at + atOnce).map((event, index) => ({ ...event, nr: at + index })), last = at + atOnce >= events.length;
       phases.enter("living", { label: "Writing your days" });
-      const ask = async (again = false) => readPages(await askLocalText(PERSON_PAGES_TASK, { ...buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff }), signal }), some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), again });
+      const ask = async (again = false) => readPages(await askLocalText(PERSON_PAGES_TASK, { ...buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff }), signal }), some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, again });
       const got = await ask();
+      // (Told several times, and the best one kept. One that is no good at first has its other tries as well: it was the pages that failed
+      // which were taken as they came, and those told their note over again.)
+      if (careful) {
+        for (let nth = 1; nth < TRIES.page; nth += 1) got.push(...await ask());
+        for (let nth = 0; !got.length && nth < TRIES.page - 1; nth += 1) { const [other] = await ask(true); if (other) got.push(other); }
+        const note = `${some[0].told ? `${some[0].told} ` : ""}${some[0].happens}`;
+        if (got.length > 1) got.splice(0, got.length, got[await bestTry("page", got.map((page) => page.text), `[Its note]\n${note}${pages.length ? `\n\n[The page before it]\n${pages.at(-1).text}` : ""}`, { note: /^s/.test(some[0].of ?? "") ? "" : note, signal })]);
+      }
       // (Asked again, those that came the first time stay.)
       const more = got.length < some.length ? await ask(true) : [];
       pages.push(...some.flatMap(({ nr }) => [...got, ...more].find((page) => page.nr === nr) ?? []));
@@ -21015,7 +21049,14 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const asked = buildSaidRequest(person, who, words, about);
   const first = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal });
   const again = isNovel(first) ? await askLocalTalk(PERSON_TALK_TASK, { ...asked, systemPrompt: `${asked.systemPrompt}\n\n${PLAY}`, signal }) : "";
-  const replied = readSaid(again && !isNovel(again) ? again : first, person, who);
+  let replied = readSaid(again && !isNovel(again) ? again : first, person, who);
+  // (They have an answer more than once, and give the best: personBest.js.)
+  if (isAnsweredLocally() && !person.people.find((one) => one.name === who)?.animal) {
+    const all = [replied].filter(Boolean);
+    for (let nth = 1; nth < TRIES.talk; nth += 1) { const other = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal }); const said = isNovel(other) ? "" : readSaid(other, person, who); if (said && !all.includes(said)) all.push(said); }
+    const other = person.people.find((one) => one.name === who);
+    replied = all[await bestTry("talk", all, `${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
+  }
   if (!replied) throw new Error("They did not answer. Try again.");
   const reply = readTalk({ ...await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, { ...about, replied }), signal }), says: replied }, person, who, words, context);
   if (!reply) throw new Error("They did not answer. Try again.");
@@ -21068,10 +21109,14 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
   const scene = { ...context, others, facts: context.near, behind, lore: await loreFor(person.lore, `${words} ${entry.title}`, { most: 4, signal }), story: point && !point.yearly ? { near: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name), along: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name).filter((one) => person.people.some((other) => other.name === one)) } : null, absent, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}${entry.hangs ? `:${words}` : ""}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) };
   // What happens in plain words first, and then what it comes to (personScene.js buildPlayRequest).
   const answered = async (voice, again = false) => {
-    const told = await askLocalText(PERSON_SCENE_TASK, { ...buildPlayRequest(met, entry, buildSceneRequest(met, entry, words, { ...scene, again, played: "" })), signal });
-    const play = readPlay(told, person, entry, { said: words });
+    const request = buildPlayRequest(met, entry, buildSceneRequest(met, entry, words, { ...scene, again, played: "" }));
+    const told = await askLocalText(PERSON_SCENE_TASK, { ...request, signal });
+    const playedAs = (one) => [one.comes, ...one.scene.map((line) => (line.who === "-" ? line.says : `${line.who}: ${line.does ? `*${line.does}* ` : ""}${line.says}`)), one.stand].filter(Boolean).join("\n");
+    const plays = [readPlay(told, person, entry, { said: words })].filter(Boolean);
+    for (let nth = 1; isAnsweredLocally() && nth < TRIES.scene; nth += 1) { const other = readPlay(await askLocalText(PERSON_SCENE_TASK, { ...request, signal }), person, entry, { said: words }); if (other) plays.push(other); }
+    const play = plays[await bestTry("talk", plays.map(playedAs), `[The page: ${entry.title}]\n${normalizeString(normalizeArray(entry.lines).slice(-4).map((line) => `${line.who || ""} ${line.says}`).join("\n") || entry.text).slice(-900)}\n\n${person.name}: ${words}`, { signal })];
     if (!play || (voice && !play.scene.some((line) => line.who !== "-"))) return null;
-    const played = [play.comes, ...play.scene.map((line) => (line.who === "-" ? line.says : `${line.who}: ${line.does ? `*${line.does}* ` : ""}${line.says}`)), play.stand].filter(Boolean).join("\n");
+    const played = playedAs(play);
     return readScene({ ...await askLocalModel(PERSON_SCENE_TASK, { ...buildSceneRequest(met, entry, words, { ...scene, again, played }), signal }), ...play }, person, words, entry, { voice, absent });
   };
   const spoken = isSaid(words) && !entry.alone;

@@ -78,7 +78,8 @@ test("the pages stand in the diary in the order they were told, and say who \"yo
 });
 
 test("in a note the player is always you", () => {
-  assert.equal(toYou("Eli waits. Eli Marsh's mother, Ida Marsh, asks Eli why Elias left.", eli), "You waits. Your mother, Ida Marsh, asks you why Elias left.");
+  assert.equal(toYou("Eli waits. Eli Marsh's mother, Ida Marsh, asks Eli why Elias left.", eli), "You wait. Your mother, Ida Marsh, asks you why Elias left.");
+  assert.equal(toYou("Eli has a knife, and Eli carries it. Eli never misses. Tom hands Eli plans, and Eli as a knight does nothing. When Eli goes, Eli isn't seen.", eli), "You have a knife, and you carry it. You never miss. Tom hands you plans, and you as a knight does nothing. When you go, you aren't seen.");
 });
 
 test("a page says where it is, by the towns it names and nobody's own name", () => {
@@ -151,4 +152,11 @@ test("one thing that happened is one page", () => {
   const ink = (end) => `The corridor by the dungeons is empty but for three older pupils, who toss a satchel over a small boy's head until the ink breaks in it and drips on the stones. The tallest trips over his robes and spills the bottle, and you catch it before it shatters. ${end}`;
   const pages = readPages(`# 1. The Fall\n${ink("“Watch your feet,” he says.")}\n\n# 2. The Spill\n${ink("“That’s worth more than your wand,” he says.")}\n\n# 3. The Nest\nQuirrell points at the rafters, where the owl has built something of twigs and stolen spoons. “It has been there for weeks,” he says, and hands you the handle of a wooden horse that your father carved last winter.`, [{ date: "2001-02-01" }, { date: "2001-02-01" }, { date: "2001-02-01" }]);
   assert.deepEqual(pages.map((page) => page.title), ["The Fall", "The Nest"]);
+});
+
+test("on a page the player is you, too, except where somebody calls them by name", () => {
+  const answer = "# 1. The Corridor\nElliot and Hermione wait in the corridor with a lamp that has gone out twice. “Elliot, hold it higher,” she says, and Elliot holds it higher until the oil runs down his sleeve and onto her shoes. “Not that high,” she says.";
+  const [page] = readPages(answer, [{ date: "1991-10-16" }], { you: { name: "Elliot Whitmore" } });
+  assert.match(page.text, /^You and Hermione wait/);
+  assert.match(page.text, /“Elliot, hold it higher,” she says, and you hold it higher/);
 });

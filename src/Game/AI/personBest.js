@@ -1,0 +1,103 @@
+/*! Open Historia — the best of several tries, and an editor for the plot © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+// Run the tests: node --test src/Game/AI/personBest.test.js
+//
+// "I could even wait 5 minutes if that improves the quality of the events, characters, talks" (a player, 2026-12-25). What more time buys was
+// tried on one week of one life. Asked three times, the same person answers flatly twice and once so that one remembers it: "They sell those
+// little almond tarts you used to love. I picked up a box for you." Which one that is, the model knows when it gives marks; asked for its choice,
+// it took the one about the traffic. And an editor who read finished pages wrote good notes, all of them about the plot, and struck out what was
+// settled; so he reads the plot, before a page is written.
+// For a model on the player's own computer (gameplay.js isAnsweredLocally): elsewhere every try is a request that is paid for.
+import { feelingWord } from "../../runtime/person.js";
+import { inLanguage, text, worldLine } from "./personRequest.js";
+
+export const PERSON_BEST_TASK = "personBest";
+export const PERSON_EDITOR_TASK = "personEditor";
+export const TRIES = Object.freeze({ talk: 3, scene: 2, page: 3 });
+const list = (value) => (Array.isArray(value) ? value : []);
+
+// ---- Marks ------------------------------------------------------------------------------------------------
+
+const MARKS = Object.freeze({
+  talk: {
+    answers: "it really takes up what was said, and does not talk past it",
+    own_voice: "nobody else would say it so",
+    between_them: "something passes between the two, tender, funny or sharp",
+    gives: "it brings something particular the other did not have before: a memory, a thing, news, a question, an offer. Weather, traffic and being busy give nothing",
+  },
+  page: {
+    holds: "nothing in it goes against its note or what was before, nobody is where they cannot be or knows what they were not told",
+    wants: "somebody wants something of somebody, and one sees it by what they do and say",
+    line: "there is a sentence in it one would tell a friend",
+    told: "it is told as it happens, in plain words, and does not only sum up or repeat its note",
+  },
+});
+const numbered = (count, flip) => { const all = Array.from({ length: count }, (_, index) => index); return flip ? all.reverse() : all; };
+// `kind`: "talk" (a scene, too) or "page"; `about`: what one has to know; `flip`: the last first. (Whatever comes first gets better marks: it is
+// asked both ways round.)
+export const buildMarksRequest = (kind, all, { about = "", flip = false } = {}) => {
+  const marks = MARKS[kind], names = Object.keys(marks);
+  const properties = Object.fromEntries(all.map((_, index) => [`try${index + 1}`, { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, { type: "integer", minimum: 1, maximum: 10 }])) }]));
+  return {
+    tool: { name: "submit_marks", description: "The marks.", schema: { type: "object", additionalProperties: false, required: Object.keys(properties), properties } },
+    systemPrompt: `You give marks to several tries at the same passage of a story, from 1 to 10, and use the whole scale. ${names.map((name) => `${name}: ${marks[name]}.`).join(" ")}`,
+    userMessage: `${about}\n\n${numbered(all.length, flip).map((index, at) => `try${at + 1}: ${text(all[index], 1600)}`).join("\n\n")}\n\nThe marks:`,
+  };
+};
+// The sum of each one's marks, in the order of `all`; null where the answer has none.
+export const readMarks = (answer, count, { flip = false } = {}) => {
+  const sums = Array(count).fill(null);
+  numbered(count, flip).forEach((index, at) => {
+    const given = Object.values(answer?.[`try${at + 1}`] ?? {}).map(Number).filter((mark) => mark >= 1 && mark <= 10);
+    if (given.length) sums[index] = given.reduce((all, mark) => all + mark, 0);
+  });
+  return sums.some((sum) => sum === null) ? null : sums;
+};
+// How plainly a page is told, which its marks do not know: they liked the longer and the more ornate one, and in five days the smells, eyes and
+// shadows had doubled and half the talk was gone. So it is counted: what is described for its own sake against it, what people say for it.
+// (Only in English, whose ornaments are listed; elsewhere the talk alone.)
+const ORNAMENT = /\b(?:smell\w*|scent|air|silence|shadows?|eyes?|breath\w*|voice|heavy|glint\w*|gleam\w*|whisper\w*|trembl\w*|flicker\w*|dust|cold|echo\w*|gaze|sharp\w*|softly|slowly|slightly|quietly|suddenly)\b|\blike (?:a|an|the)\b/gi;
+const wordsIn = (told) => String(told).split(/\s+/).filter(Boolean).length;
+export const plainness = (told) => {
+  const words = Math.max(1, wordsIn(told));
+  const spoken = wordsIn([...String(told).matchAll(/["“][^"”]*["”]/g)].map(([one]) => one).join(" ")) / words;
+  return Math.min(0.35, spoken) * 40 - ((String(told).match(ORNAMENT) ?? []).length / words) * 600;
+};
+// How much of a page is its note, word for word ("comes to you of their own accord, in the middle of something else"): runs of five words that
+// stand in both, against all of its words.
+const runsOf = (told) => { const words = String(told).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []; return words.slice(4).map((_, index) => words.slice(index, index + 5).join(" ")); };
+export const copied = (told, note) => { const runs = runsOf(told), there = new Set(runsOf(note)); return runs.length ? runs.filter((run) => there.has(run)).length / runs.length : 0; };
+// The best of `all` (strings), by marks given both ways round. `ask`: (request) => answer. The first where no marks come. (`note`: what a page
+// was to tell, and not to say over again.)
+export const bestOf = async (kind, all, { about = "", note = "", ask }) => {
+  if (all.length < 2) return 0;
+  const given = [];
+  for (const flip of [false, true]) {
+    const sums = readMarks(await ask(buildMarksRequest(kind, all, { about, flip })), all.length, { flip });
+    if (sums) given.push(sums);
+  }
+  if (!given.length) return 0;
+  const total = all.map((told, index) => given.reduce((sum, sums) => sum + sums[index], 0) / given.length + (kind === "page" ? plainness(told) - copied(told, note) * 60 : 0));
+  return total.indexOf(Math.max(...total));
+};
+
+// ---- The editor of the plot ---------------------------------------------------------------------------------
+
+// `events`: as they were thought up (personChain.js readIdeas).
+export const buildEditorRequest = (person, events, { loose = [], before = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
+  systemPrompt: [
+    "You are the story editor of a life game that is told in pages, and have the plot of its next days on your desk. You are strict and practical, and know what makes somebody turn a page: people who want something of each other.",
+    // (He asked for a blood oath behind a door, and for a letter from a small sister that foretold something dreadful.)
+    "The story stays what it is, as light and as dark as its world. An ordinary life has no conspiracies, no curses and no signs; its suspense is whether somebody comes, says it, pays it back, finds out. In a world with secrets there may be one, and it stays small. At least half of it is warm or funny.",
+    worldLine({ country, date: from, facts, rules }),
+    person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 200)}` : ""}`).join("\n")}` : "",
+    list(before).length ? `[What was before]\n${before.map((page) => `- ${page.date}, ${page.title}: ${text(page.text, 480)}`).join("\n")}` : "",
+    list(loose).length ? `[Still open]\n${loose.map((one) => `- ${text(one, 170)}`).join("\n")}` : "",
+    inLanguage(language),
+  ].filter(Boolean).join("\n\n"),
+  userMessage: `[The plot of the next days. "You" is the player, ${person.name}]\n${events.map((event, index) => `${index + 1}. ${event.date}, ${event.hour}.${event.of ? ` (Certain, and it stays as it is: ${text(event.told, 420)})` : ""} ${event.happens}`).join("\n\n")}\n\nGo through it. For each: is somebody where they cannot be, does somebody know what they were not told, is it a thing that has been already, would these people do it, does anybody really want anything, is it only a repetition, is it the first thing one would think of? Then as a whole: does what was open move on, does one thing lead to the next, is there one moment to laugh and one that matters? For each number say what is weak, and what should happen instead: concretely, who does and says what, with the people and things that are there already, and with one thing nobody saw coming. What is certain is not changed, only what is made of it. What is good, call good.`,
+});
+// What he says, in his own words; "" where it is about nothing. (Given a form, "Weak: … Instead: …", he wrote one sentence six times over:
+// "forcing you to trade the knight", "forcing you to trade a laugh".)
+export const readEditor = (answer) => { const said = String(answer ?? "").replace(/\r|\*/g, "").trim(); return said.length > 200 ? said.slice(0, 6000) : ""; };
+// The request for the plot (personChain.js buildIdeasRequest), asked once more with what he says.
+export const withNotes = (request, events, notes) => ({ ...request, userMessage: `${request.userMessage}\n\n[A first draft]\n${events.map((event, index) => `${index + 1}. ${event.happens}`).join("\n")}\n\n[What the story editor says to it]\n${notes}\n\nWrite the list anew by these notes, in the same form, every one of them. None stays as it was in the draft unless he calls it good.` });
