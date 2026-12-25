@@ -13,10 +13,12 @@ New to the codebase? Read **[Architecture Overview](architecture.md)** first —
 ## Contents
 
 ### Getting Started
+- [Installing and Hosting](install.md) — Playing from another device, a server without a screen, building the apps, rebuilding scenarios.
 - [Architecture Overview](architecture.md) — Tech stack, the three build variants and the `VITE_OH_WEB` flag, boot sequence, directory map, and the frontend↔`/api`↔storage data flow.
 - [Contributing & Conventions](conventions.md) — Repo/remote layout, release-channel workflow, PR-only process, commit/attribution and comment style, local dev, `node --test`, and frozen identifiers.
 
 ### Game
+- [Playing a person](playing-a-person.md) — Living as one person instead of governing: the design, a person's turn, talks, memory, a scenario's own world and hidden story, and what playing it with small models taught.
 - [Game Map & Rendering](game-map.md) — In-game MapLibre rendering: region/country layers, owner colouring, disputed stripes, labels, cities/markers/units, the decorative globe, and `world.json` data flow.
 - [In-Game UI (HUD, Panels & Buttons)](game-ui.md) — Complete HUD/panels/buttons reference: shell, z-index ladder, main menu, and every panel with its state/props and map/AI/server data flow.
 - [An address for every screen](addresses.md) — What stands behind the # of the address, and how a reload, Back and Forward put the screens back.
