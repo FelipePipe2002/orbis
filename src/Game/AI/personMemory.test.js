@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift } from "./personMemory.js";
+import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
 import { buildTalkRequest } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
@@ -96,4 +96,15 @@ test("a page can come back by what stands at its end, whole, and to whoever spok
   assert.match(page.told, /plaster saint/);
   assert.deepEqual(pagesAbout(person, { who: "Ana Lopez" }).map((one) => one.id), ["b"]);
   assert.equal(pagesAbout(person).length, 2);
+});
+
+test("a plan about something of the last days is judged with that page in view", () => {
+  const person = normalizePerson({ name: "Eli Whit", people: [{ name: "Hermione Granger", is: "a friend", feels: 60 }], diary: [
+    { id: "a", date: "1991-09-25", kind: "days", title: "The Broken Wand", text: "Neville shows you the pieces of the wand he has sat on." },
+    { id: "b", date: "1991-09-28", kind: "days", title: "A Vial Falls", text: "Snape pins a note to your sleeve. “Meet me at midnight,” it reads, “and tell nobody.”" },
+    { id: "c", date: "1991-09-28", kind: "days", title: "Porridge", text: "Hermione Granger reads at breakfast, and the porridge is cold." }] });
+  const pages = pagesTouched(person, "I show Hermione Snape's note and ask her whether I should go");
+  assert.deepEqual(pages.map((page) => page.id), ["b"]);
+  assert.match(pages[0].told, /midnight/);
+  assert.deepEqual(pagesTouched(person, "I buy a new quill"), []);
 });

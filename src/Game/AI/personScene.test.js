@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar } from "./personScene.js";
+import { readPlay, SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar } from "./personScene.js";
 import { normalizePerson } from "../../runtime/person.js";
 
 const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ana Lopez", is: "a recruiter", wants: "proof", feels: 30 }] });
@@ -92,4 +92,9 @@ test("a scene is told what comes of the deed first, and is not shown the last ro
   assert.match(sceneSoFar(nell, entry), /Is this a match/);
   const beat = readScene({ comes: "She clips the post and stretches out her hand.", scene: [{ who: "Draco", says: "I was first." }], stands: "it goes on", changed: "Draco has won." }, nell, "I stay low.", entry);
   assert.deepEqual(beat.lines.map((line) => line.says), ["She clips the post and stretches out her hand.", "I was first."]);
+});
+
+test("nobody is given the player's own words, and who only does something says nothing", () => {
+  const { scene } = readPlay("Filch: *points a finger* You are out of bed.\nFilch: I can hear you breathing. I won't tell.\nMrs Norris: *stares at the needle*\nMrs Norris: *yawns* …", { name: "Eli Whit" }, {}, { said: "*I look down.* \"I can hear you breathing. I won't tell.\"" });
+  assert.deepEqual(scene.map(({ who, does, says }) => [who, does, says]), [["Filch", "points a finger", "You are out of bed."], ["Mrs Norris", "", "*stares at the needle*"], ["Mrs Norris", "", "*yawns*"]]);
 });

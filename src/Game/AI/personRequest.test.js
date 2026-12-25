@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, isTold, linesOf, newsFor, readBorn, readNews, readPlans, readStories, weekdayOf } from "./personRequest.js";
+import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, isTold, linesOf, newsFor, readBorn, readNews, readPlans, readStories, saysLater, weekdayOf } from "./personRequest.js";
 import { normalizePerson, stoppedAt } from "../../runtime/person.js";
 
 const carlos = normalizePerson({
@@ -199,4 +199,17 @@ test("in a long period not everything they set out to do is on one day", () => {
 test("somebody who comes twice, once without a family name, is one person", () => {
   const born = readBorn({ work: "Baker in the old town", people: [{ name: "Rui", is: "her ex-husband" }, { name: "Rui Prado", is: "her ex-husband" }, { name: "Rui Lima", is: "her brother" }] }, { name: "Ines Prado", about: "", town: "Porto" });
   assert.deepEqual(born.people.map((one) => one.name), ["Rui Prado", "Rui Lima"]);
+});
+
+test("what anybody can simply do is not put off, unless the player names a day", () => {
+  const person = normalizePerson({ name: "Eli Whit", people: [{ name: "Neville", is: "a friend", feels: 60 }] });
+  const fields = (text, more = {}) => buildPlansRequest({ ...person, plans: [{ id: "a", text, luck: "even", simple: true, ...more }] }, { days: 9, from: "1991-09-24" }).tool.schema.properties.plan1.properties;
+  assert.equal("when" in fields("I go down to the gamekeeper's hut with Neville"), false);
+  assert.equal("when" in fields("I visit my mother at Christmas, after the exam"), true);
+  assert.equal("when" in fields("I help George with his flying book on Saturday, but only after dinner", { simple: false }), false);
+  assert.equal(saysLater("I meet Ron on Saturday", { from: "1991-10-07", days: 2 }), true);
+  assert.equal(saysLater("I meet Ron on Tuesday", { from: "1991-10-07", days: 2 }), false);
+  assert.equal(saysLater("El sábado voy a verlo", { from: "1991-10-07", days: 9, language: "Spanish" }), true);
+  assert.deepEqual(fields("I go down to the hut").went.enum, ["done", "done in part"]);
+  assert.equal(fields("I go down to the hut", { simple: false }).went.enum.includes("under way"), true);
 });

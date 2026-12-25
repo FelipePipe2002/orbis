@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canStepIn, normalizePerson, withSceneBeat, withSceneClosed } from "../../runtime/person.js";
-import { buildDeedsRequest, couldField, buildNotesRequest, hasNotes, readDeeds, readNotes } from "./personDeeds.js";
+import { readCould, buildDeedsRequest, couldField, buildNotesRequest, hasNotes, readDeeds, readNotes } from "./personDeeds.js";
 import { buildPlansRequest, buildStoriesRequest, readStories } from "./personRequest.js";
 import { buildSceneRequest, readScene } from "./personScene.js";
 
@@ -61,4 +61,8 @@ test("a scene ends when the player says so, and it is known when nobody is left 
   assert.deepEqual([on.diary.at(-1).alone, on.diary.at(-1).could], [true, ["I look out over the water."]]);
   const closed = withSceneClosed(on, "p");
   assert.deepEqual([closed.diary.at(-1).over, closed.diary.at(-1).alone, closed.diary.at(-1).could, canStepIn(closed, closed.diary.at(-1), "2001-09-01")], [true, undefined, undefined, false]);
+});
+
+test("what could be done is said in the first person, whatever came", () => {
+  assert.deepEqual(readCould([{ i: "nods and begins to push the crate" }, { i: "watch her wand and tries again" }, { i: "press the button twice" }]), ["I nod and begin to push the crate", "I watch her wand and tries again", "I press the button twice"]);
 });

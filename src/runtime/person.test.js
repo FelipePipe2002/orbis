@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, alsoPlanned, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, alsoPlanned, bornIn, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -302,4 +302,9 @@ test("one day does not make a friend for life", () => {
 test("somebody's owl is an animal, whatever was made of it", () => {
   const { people } = normalizePerson({ name: "Mara", people: [{ name: "Archie", is: "her owl" }, { name: "Pim", is: "the man with the dog cart" }] });
   assert.deepEqual(people.map((one) => one.animal === true), [true, false]);
+});
+
+test("a birthday the player has written is theirs", () => {
+  assert.deepEqual(["I am Eli, eleven, born on 17 February 1980.", "Born: February 17th, 1980, in York", "born 1980-02-17", "born the 3rd of May 1995", "I was born in Porto and never left", "born on 40 February 1980"].map(bornIn), ["1980-02-17", "1980-02-17", "1980-02-17", "1995-05-03", "", ""]);
+  assert.equal(normalizePerson({ name: "Eli", about: "Eli, born on 17 February 1980.", born: "1979-10-01" }).born, "1980-02-17");
 });

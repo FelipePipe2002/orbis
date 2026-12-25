@@ -28,6 +28,20 @@ const NOT_GRAVE = "no";
 const GRAVE = "yes, it is a matter of life and death";
 // (Days are cut short where the story stops them: a party on the last of October was told on the fifteenth of September.)
 const NOW = "in these days";
+// Whether the player's own words put it off to a day after these ones: only then is it asked. (Asked of every plan, "I go down to Hagrid's hut"
+// waited for a Saturday nobody had spoken of; and of "I help George on Saturday" it was told how that Saturday went, and that it was for
+// later. Which day a Saturday is the calendar knows.)
+const DAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const FEASTS = /\b(?:christmas|hallowe'?en|easter|new year|summer|winter|spring|autumn|birthday|holidays|january|february|march|april|june|july|august|september|october|november|december|in may|next (?:week|month|year|term|time)|end of (?:term|the year)|\d{1,2}(?:st|nd|rd|th)|\d{1,2}[./-]\d{1,2})\b/i;
+export const saysLater = (said, { from = "", days = 1, language = "" } = {}) => {
+  if (language && !/^en/i.test(language)) return true;
+  const told = String(said ?? "").toLowerCase();
+  if (FEASTS.test(told)) return true;
+  if (days >= 7) return false;
+  const first = new Date(`${from}T00:00:00Z`).getUTCDay();
+  const ahead = new Set(Array.from({ length: Math.max(1, Math.round(days)) }, (_, index) => DAY_NAMES[(first + index + 1) % 7]));
+  return DAY_NAMES.some((day) => told.includes(day) && !ahead.has(day));
+};
 const LATER = "only later: it is tied to a day, a feast or an event that comes after the last of these days";
 const ITSELF = "it goes by itself";
 const TURNS = "it is decided in one moment, by what they do in it";
@@ -168,7 +182,8 @@ export const readBorn = (answer, person, { life = null } = {}) => {
 const IN_PART = "agree to a part of it, or on a condition";
 const notesOf = (plan) => splitWords(plan.text).filter(({ kind }) => kind === "note").map(({ text: said }) => said).join("; ");
 const answersFor = (plan) => (notesOf(plan) ? ["agree", "nobody was asked"] : plan.luck === "with" ? ["agree", "have not answered yet", "nobody was asked"] : plan.luck === "even" ? ["agree", IN_PART, "have not answered yet", "nobody was asked"] : plan.luck === "beyond" ? ["refuse", "nobody was asked"] : ["agree", "refuse", "have not answered yet", "nobody was asked"]);
-const endsFor = (plan) => (notesOf(plan) ? ["done"] : plan.luck === "with" ? ["done", "under way", "impossible"] : plan.luck === "even" ? ["done", "done in part", "under way", "impossible"] : plan.luck === "beyond" ? ["turned down", "impossible"] : Object.keys(WENT));
+// (`simple`: a visit, a walk, a letter, a question. How it goes there is what luck decides, and not whether they set out at all.)
+const endsFor = (plan) => (notesOf(plan) ? ["done"] : plan.simple ? (plan.luck === "with" ? ["done"] : ["done", "done in part"]) : plan.luck === "with" ? ["done", "under way", "impossible"] : plan.luck === "even" ? ["done", "done in part", "under way", "impossible"] : plan.luck === "beyond" ? ["turned down", "impossible"] : Object.keys(WENT));
 
 // `named`: those of the scenario's own cast whom a plan names and they do not know yet: [{ name, is }].
 // (`ahead`: what the scenario's story brings in these days by itself, told on pages of its own. Not knowing of it, whoever told of a
@@ -189,7 +204,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
       schema: record({
         ...Object.fromEntries(person.plans.map((plan, index) => [`plan${index + 1}`, record({
-          ...(!notesOf(plan) && !plan.day && !stop ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
+          ...(!notesOf(plan) && !plan.day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
           ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Whether this plan is to be there at one of these: to watch it, or to do something there.") } : {}),
@@ -204,7 +219,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           reach: pick(["easy for them", "hard for them", "out of their reach"]),
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
           }),
-          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
+          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : plan.simple ? "it is done in these very days, without leave, forms or a better day to wait for. How it is once they are there or have asked: whom they find, what the others really say to it, in substance (a question gets its answer, a letter a reply), and one thing that goes otherwise than thought." : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
           ...(!notesOf(plan) && !stop && days >= 2 ? { lasts: pick([ONE_GO, OVER_DAYS], "How such a thing goes: to buy, ask, visit, cook, repair or say something is one go, also where it takes an afternoon; to learn, to train, to win somebody over, to search for long or to build something takes days."), begins: words(0, 200, "Only for what goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
           others: pick(answersFor(plan), "What those it depends on said to it."),
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)

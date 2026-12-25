@@ -141,6 +141,8 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
   const theirs = rival ? rival.skills.find((other) => fold(other.name) === fold(skill.name))?.value ?? (skill.general ? 50 : 8) : null;
   const learns = tried && skill ? skill : trains ? bodily(one.practises) ?? alike(fresh) ?? shown ?? named(one.practises) ?? named(NEW) : named(one?.practises);
   return {
+    // (What anybody can simply do is done: a boy's walk to the gamekeeper's hut waited for signed forms: personRequest.js.)
+    ...(one?.kind === KIND.neither ? { simple: true } : {}),
     ...(trains ? { trains } : {}),
     ...(rival ? { skill, rival: { name: rival.name, value: theirs } } : skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),
     // (What is tried out for the first time is not learned by it.)

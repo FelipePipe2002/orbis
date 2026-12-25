@@ -106,8 +106,49 @@ test("a page stuck in a turn of phrase is asked for again", () => {
   assert.equal(isStuck("“It's a light one,” she says, and it is not. “My sister will say she told me so,” she says, and she sits down. Pim lifts it alone."), false);
 });
 
-test("a page is told to you, and never by an I", () => {
-  const told = (who) => `# 1. The Rule\n${who} ask Mara for a bread without a rule in it. “I have one,” she says, “and it is that there is one.” ${who} put the flour on the table and look for the salt, which she has hidden behind the clock since the winter.`;
-  assert.deepEqual(readPages(told("I"), [{ date: "2001-02-01" }]), []);
-  assert.equal(readPages(told("You"), [{ date: "2001-02-01" }]).length, 1);
+test("a page is told to you, and what somebody says stays theirs", () => {
+  const [page] = readPages("# 1. The Rule\nI ask Mara for a bread without a rule in it, and she looks at my hands. “I have one,” she says, “and it is that there is one.” I am still laughing when I put the flour on the table. “No,” says you, and Mara hands me the salt.", [{ date: "2001-02-01" }]);
+  assert.equal(page.text, "You ask Mara for a bread without a rule in it, and she looks at your hands. “I have one,” she says, “and it is that there is one.” You are still laughing when you put the flour on the table. “No,” you say, and Mara hands you the salt.");
+});
+
+test("a list of small sentences is asked for once more, and taken the second time", () => {
+  const told = "# 1. The Stairs\nYou walk with Mara. The stairs move. She points left. “Here,” she says. Pim gets lost. You draw a line. The map grows. It is late now. You go back to the hall. “Good,” says Mara, and she folds the map.";
+  assert.deepEqual(readPages(told, [{ date: "2001-02-01" }]), []);
+  assert.equal(readPages(told, [{ date: "2001-02-01" }], { again: true }).length, 1);
+});
+
+test("the plan as it was put is no part of the page", () => {
+  const [page] = readPages("# 1. The Copper\nYou set out to do this, in your own words: “I do my detention, and read every name on the cups.” The silver is cold, and Filch leans in the door with a rag of his own. “You’re missing a spot,” he says, and takes the cloth out of your hand to show you how one does it.", [{ date: "2001-02-01" }]);
+  assert.match(page.text, /^The silver is cold/);
+});
+
+test("Mr. and Mrs. end no sentence", () => {
+  const [page] = readPages("# 1. The Roses\nMrs. Gable says that Mr. Thorne's roses have stolen the sun from her pumpkins, and Mr. Thorne says that the sun was never hers. “Bring me the shears, Mr. Pim,” she says. Mrs. Gable is not laughing when you hand them over the fence to her.", [{ date: "2001-02-01" }]);
+  assert.match(page.text, /^Mrs\. Gable says that Mr\. Thorne's roses/);
+  assert.match(page.text, /Mrs\. Gable is not laughing/);
+});
+
+test("a note given back is no page, and what the writer is told does not stand among the notes", () => {
+  const event = { of: "p0", date: "2001-02-01", hour: "in the morning", told: "You have set out to do this, in your own words: “I write to my mother and ask what she was like at school” What comes of it: The letter reaches Eleanor, who writes back describing her school years and a silver chalice that was moved. It comes off.", happens: "" };
+  const { userMessage } = buildPagesRequest({ name: "Eli", people: [], skills: [] }, [event]);
+  assert.match(userMessage, /Page 1 is about what the player has set out to do/);
+  assert.doesNotMatch(userMessage.slice(0, userMessage.indexOf("Write page 1")), /read before anything else/);
+  assert.deepEqual(readPages("# 1. A Letter\nYou write to my mother and ask what she was like at school. The letter reaches Eleanor, who writes back describing her school years and a silver chalice that was moved. It comes off.", [event]), []);
+  assert.equal(readPages("# 1. A Letter\nThe answer comes with the toast. “I was dreadful,” she writes, “ask Flitwick about the chalice, he still has the scar.” You read it twice and pass it over the marmalade to Hermione, who reads it three times and asks where the chalice is now.", [event]).length, 1);
+});
+
+test("an animal has no opinion, and a page that has lost its beginning is asked for again", () => {
+  const owl = "# 1. The Shelf\nArchimedes lands on the toast and looks at your plate. “I am not a shelf,” says Archimedes. You move the books away before he can sit on them, and Hermione moves the ink. “He wants the bacon,” she says, and she is right, because it is gone before she has said it.";
+  const [page] = readPages(owl, [{ date: "2001-02-01" }], { mute: ["Archimedes"] });
+  assert.doesNotMatch(page.text, /shelf/);
+  assert.match(page.text, /he wants the bacon/i);
+  const lost = "# 1. The Cabinet\n“I bring you the cabinet,” says Archimedes. “This is the best I can do,” he says, “but it's stable.” You nod and set the cabinet on your table, next to the window, where it stands a little crooked and hums. He leaves without his scarf.";
+  assert.deepEqual(readPages(lost, [{ date: "2001-02-01" }], { mute: ["Archimedes"] }), []);
+  assert.match(buildPagesRequest({ name: "Eli", people: [{ name: "Archimedes", is: "his owl", animal: true, feels: 60 }], skills: [] }, [{ of: "", date: "2001-02-01", hour: "in the morning", goes: "" }]).userMessage, /Archimedes is an animal and says no word/);
+});
+
+test("one thing that happened is one page", () => {
+  const ink = (end) => `The corridor by the dungeons is empty but for three older pupils, who toss a satchel over a small boy's head until the ink breaks in it and drips on the stones. The tallest trips over his robes and spills the bottle, and you catch it before it shatters. ${end}`;
+  const pages = readPages(`# 1. The Fall\n${ink("“Watch your feet,” he says.")}\n\n# 2. The Spill\n${ink("“That’s worth more than your wand,” he says.")}\n\n# 3. The Nest\nQuirrell points at the rafters, where the owl has built something of twigs and stolen spoons. “It has been there for weeks,” he says, and hands you the handle of a wooden horse that your father carved last winter.`, [{ date: "2001-02-01" }, { date: "2001-02-01" }, { date: "2001-02-01" }]);
+  assert.deepEqual(pages.map((page) => page.title), ["The Fall", "The Nest"]);
 });

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
+import { isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 
 const date = "2026-07-19";
@@ -100,6 +100,18 @@ test("a talk that went astray is begun anew", () => {
 
 test("an answer told as in a novel is a deed and what is said", () => {
   const person = { name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] };
-  assert.equal(readSaid('I laughed until I cried. "Badly? You spun like a top." I pushed the jar over. "Take it.', person, "Pim"), "*I laughed until I cried.* Badly? You spun like a top. *I pushed the jar over.* Take it.");
+  assert.equal(readSaid('I laughed until I cried. "Badly? You spun like a top." I pushed the jar over. "Take it.', person, "Pim"), "*laughed until I cried.* Badly? You spun like a top. *pushed the jar over.* Take it.");
   assert.equal(readSaid('*nods* He called it "a hole", and it was.', person, "Pim").includes("*nods*"), true);
+});
+
+test("an answer told as a novel is known for one", () => {
+  assert.equal(isNovel('Ordering" is the wrong approach," I say, adjusting my glasses. "Magic needs precision."'), true);
+  assert.equal(isNovel("*The people here are... varied,* I say, closing my book."), true);
+  assert.equal(isNovel("*closes the book* The people? Varied. I say what I think, and Ron eats while he thinks. Why do you ask?"), false);
+});
+
+test("what is said between the asterisks and told outside of them is what is said", () => {
+  const person = { name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] };
+  assert.equal(readSaid("*Filch is a nuisance,* I say, my voice tight. *He has no sense of humour at all.* I tap my notebook. *And yes, I finished the map.*", person, "Pim"), "Filch is a nuisance. He has no sense of humour at all. And yes, I finished the map.");
+  assert.equal(readSaid("*taps the notebook with her quill* I finished the map. The stairs are difficult.", person, "Pim"), "*taps the notebook with her quill* I finished the map. The stairs are difficult.");
 });

@@ -34,6 +34,18 @@ const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").tri
 const fold = (value) => clean(value, 400).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const mark = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Math.max(0, Math.min(100, Math.round(Number(value)))) : fallback);
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+// The day they were born, where the player has written it: "born on 17 February 1980", "Born: February 17th, 1980", "born 1980-02-17".
+export const bornIn = (about) => {
+  const [, said = ""] = /\bborn\b(.{0,60})/is.exec(String(about ?? "")) ?? [];
+  const day = (year, month, date) => (month >= 1 && month <= 12 && date >= 1 && date <= 31 ? `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}` : "");
+  const numbers = /^\W{0,3}(?:on\W+)?(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(said);
+  if (numbers) return day(numbers[1], Number(numbers[2]), Number(numbers[3]));
+  const first = /^\W{0,3}(?:on\W+)?(?:the\W+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(\p{L}{3,9}),?\s+(\d{4})\b/iu.exec(said);
+  const second = /^\W{0,3}(?:on\W+)?(\p{L}{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/iu.exec(said);
+  const month = (name) => MONTHS.findIndex((one) => one.startsWith(name.toLowerCase().slice(0, 3)) && one.startsWith(name.toLowerCase().replace(/\.$/, ""))) + 1;
+  return first ? day(first[3], month(first[2]), Number(first[1])) : second ? day(second[3], month(second[1]), Number(second[2])) : "";
+};
 // (Taken for a person, somebody's owl wrote them a letter: "Boss, Harry coughed blood.")
 const isBeast = (is) => /(?:^|\s)(?:owl|dog|puppy|cat|kitten|horse|pony|mare|toad|rat|parrot|rabbit|hamster|goat|donkey|mule|mutt)$/i.test(is) && !/talking|speaking/i.test(is);
 const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
@@ -183,7 +195,8 @@ export const normalizePerson = (raw) => {
     // The pay a player typed for themselves, in their own money: 0 where the game works it out.
     typedPay: Math.max(0, sum(raw.typedPay)),
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
-    ...(clean(raw.born, 20) ? { born: clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.term?.town, 60) ? { term: { town: clean(raw.term.town, 60), lives: clean(raw.term.lives, 160) } } : {}), ...(list(raw.company?.with).length ? { company: { with: list(raw.company.with).map((name) => clean(name, 60)).filter(Boolean).slice(0, 8), home: clean(raw.company.home, 200) } } : {}), ...(raw.meant && typeof raw.meant === "object" && Object.keys(raw.meant).length ? { meant: Object.fromEntries(Object.entries(raw.meant).slice(0, 5).map(([key, value]) => [clean(key, 30), clean(value, 80)])) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
+    // (By the player's own words first: "born on 17 February 1980" had his birthday in October, and was twelve in his first term.)
+    ...(bornIn(raw.about) || clean(raw.born, 20) ? { born: bornIn(raw.about) || clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.term?.town, 60) ? { term: { town: clean(raw.term.town, 60), lives: clean(raw.term.lives, 160) } } : {}), ...(list(raw.company?.with).length ? { company: { with: list(raw.company.with).map((name) => clean(name, 60)).filter(Boolean).slice(0, 8), home: clean(raw.company.home, 200) } } : {}), ...(raw.meant && typeof raw.meant === "object" && Object.keys(raw.meant).length ? { meant: Object.fromEntries(Object.entries(raw.meant).slice(0, 5).map(([key, value]) => [clean(key, 30), clean(value, 80)])) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
     ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),

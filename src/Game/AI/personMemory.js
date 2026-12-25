@@ -123,3 +123,18 @@ export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => perso
   const other = person.people.find((one) => one.name === entry.who);
   return { id: entry.id, text: `${other ? `${other.name}, ${other.is}. ` : ""}${entry.plan ? `${text(saidOf(entry), 160)}. ` : ""}${entry.title}. ${pageTold(entry, PAGE_READ)}`, told: `${pageLine(entry, PAGE_READ)}${entry.turned && !entry.lines?.length ? ` ${entry.turned}` : ""}` };
 });
+
+// The last pages a plan or a talk is about, by the words they share: { id, told }, the nearest first. (What was older is found by what it
+// means; these were known by their headlines alone. "I show Hermione Snape's note" was judged by somebody who had not read what it said, and
+// she spoke of another one.)
+const WORDS_OF_ALL = /^(?:about|after|again|because|before|could|every|friend|from|have|into|just|like|make|more|myself|over|show|some|something|take|tell|that|them|then|there|they|this|together|want|what|when|where|whether|which|while|will|with|would|write|your|alone|should)$/;
+const stemsOf = (value, but) => new Set(String(value ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !WORDS_OF_ALL.test(word) && !but.has(word)).map((word) => word.slice(0, 5)));
+export const pagesTouched = (person, about, { last = 14, most = 2, least = 2 } = {}) => {
+  const but = new Set(person.name.toLowerCase().split(/\s+/));
+  const asked = stemsOf(about, but);
+  return person.diary.filter((entry) => entry.kind !== "money" && entry.kind !== "start").slice(-last).map((entry, at) => {
+    const told = pageTold(entry, 900);
+    const shared = stemsOf(`${entry.title} ${told}`, but);
+    return { id: entry.id, at, count: [...asked].filter((word) => shared.has(word)).length, told: `${entry.date}: ${entry.title}. ${told}` };
+  }).filter((page) => page.count >= least).sort((one, other) => other.count - one.count || other.at - one.at).slice(0, most).map(({ id, told }) => ({ id, told }));
+};

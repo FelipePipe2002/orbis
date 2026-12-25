@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personChain.js ownAsked, echoes, isChoppy; personRequest.js `simple`; personMemory.js pagesTouched; personTalk.js isNovel.
+    id: "2027-01-what-you-set-out-to-do",
+    kind: "minor",
+    date: "2027-01-01",
+    banners: [{
+      title: "What you set out to do",
+      items: [
+        "The pages about your own plans are the fullest ones now, with those who are with you talking and getting in the way.",
+        "What anybody can simply do, you do: a visit to a friend's hut is no longer put off for want of a better day.",
+        "Ask something in a letter, and the answer stands on the page.",
+        "Plans remember the last days. Show somebody the note you were given, and they know what it says.",
+        "People speak in a talk and no longer tell of themselves like a novel, and nobody is given your own lines.",
+      ],
+    }],
+  },
+  {
     // App.jsx (no vault door), runtime/communityLinks.js, server/appKind.js, server/discordPresence.js.
     id: "2026-12-orbis",
     kind: "minor",

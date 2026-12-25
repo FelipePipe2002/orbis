@@ -269,7 +269,7 @@ Good first things to take on are in [TODO.md](TODO.md). Coding agents start with
 
 It is playable and changes quickly. What to expect:
 
-- **Tested by playing:** ordinary lives of some days, two school years in a story scenario, governments over several months, wars on land. A whole year of an ordinary life has not been played yet.
+- **Tested by playing:** ordinary lives of some days, two school years and, with the newest writing, a month in a story scenario, governments over several months, wars on land. A whole year of an ordinary life has not been played yet.
 - **The writing varies.** Some pages are very good, some are flat, and now and then a detail contradicts an earlier one.
 - **Money** in *Live as a person* is shown in dollars in some countries that have another currency.
 - **Landings from the sea** have never been tested with a local model.

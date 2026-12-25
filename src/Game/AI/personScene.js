@@ -122,7 +122,10 @@ export const buildPlayRequest = (person, entry, { systemPrompt, userMessage }) =
   userMessage: `${userMessage}\n\nTell it in plain lines and nothing else. First, only if ${person.name} has done something, or something happens by itself: one paragraph of one to three sentences of what comes of it, told to "you", without a word of speech: who and what moves, in plain words and with a dry eye; nothing of the air, the smell, the light, the silence or what anybody feels. Then one to four lines of what the others do and say, each on a line of its own, as in:\nName: *puts the cup down* Their words.\nThe deed only where there is one, in at most eight words. Whoever was spoken to answers first, and really answers: to what was said, asked or brought to them, in one to three whole sentences as people talk, with something of their own in it (a question back, an offer, a thing that happened to them), not in fragments. Often one or two people are enough; whoever has nothing new stays silent. Nobody says a phrase or shows a habit of theirs that stands on the page already. No word and no deed of ${person.name}.${entry.hangs ? " The last line is one of how it stands now: the score, the lead, the time that is left." : ""}`,
 });
 // { comes, scene: [{ who, does, says }], stand? } for readScene.
-export const readPlay = (answer, person, entry) => {
+// (A caretaker was given the player's own line: "I won't tell. I only want to know how you do it.")
+const letters = (value) => fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const readPlay = (answer, person, entry, { said = "" } = {}) => {
+  const mine = ` ${letters(said)} `;
   const lines = String(answer ?? "").replace(/\r/g, "").split("\n").map((line) => line.replace(/^[\s>#-]+/, "").replace(/\*\*/g, "").trim()).filter(Boolean);
   const scene = [];
   for (const line of lines) {
@@ -130,7 +133,9 @@ export const readPlay = (answer, person, entry) => {
     if (!who) { scene.push({ who: "-", does: "", says: line }); continue; }
     if (fold(who) === fold(person.name) || fold(who) === "you") continue;
     const [, does = "", says = ""] = /^(?:\*([^*]{2,160})\*)?\s*(.*)$/s.exec(rest) ?? [];
-    scene.push({ who, does, says: says.replace(/["“”]/g, "").trim() || (does ? "…" : "") });
+    const words = says.replace(/["“”]/g, "").replace(/^[\s….]+$/, "").trim();
+    if (words && letters(words).length > 11 && mine.includes(` ${letters(words)} `)) continue;
+    if (words || does) scene.push(words ? { who, does, says: words } : { who, does: "", says: `*${does}*` });
   }
   const comes = scene[0]?.who === "-" ? scene.shift().says : "";
   const stand = entry?.hangs && scene.length > 1 && scene.at(-1).who === "-" ? scene.pop().says : "";

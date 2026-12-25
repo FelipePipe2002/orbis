@@ -36,7 +36,7 @@ test("training tries nothing out, a contest does, and what is new is learned fro
     plan3: { kind: kinds[0], subject: "german", uses: "nothing", practises: index ? fresh : "nothing", hours: "every day", talent: "gifted" }, plan4: { kind: kinds[2], uses: "nothing", practises: "nothing", hours: "not at all" },
   }, person, plans);
   assert.deepEqual([read[0].needs, read[0].learned.hours, read[1].needs, read[1].learned.hours, read[2].learned.name], [undefined, "every day", hard, "once", "German"]);
-  assert.deepEqual(read[3], {});
+  assert.deepEqual(read[3], { simple: true });
   }
 });
 

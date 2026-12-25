@@ -67,7 +67,11 @@ const deed = (least, most, example, language) => (isEnglish(language)
   : words(least, most, `In the first person, as the player would write it: "I ${example}"`));
 // Beside a page that stops where the player acts.
 export const couldField = (name, language = "") => ({ could: { type: "array", minItems: 3, maxItems: 3, description: `Three things ${name} could say or do in the last moment of this page, with what and whom it has there and with nobody else, each another way to go: one plain, one bold, one that nobody expects.`, items: deed(6, 130, "put my book away and offer her the seat.", language) } });
-export const readCould = (value) => [...new Set((Array.isArray(value) ? value : []).map((one) => (one && typeof one === "object" ? `I ${text(one.i, 215).replace(/^I\s+(?=\S)/, "").replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase())}` : text(one, 220)).replace(/^["“'\s-]+|["”'\s]+$/g, "")).filter((one) => one.length > 7))].slice(0, 3);
+// ("I nods and begins", "I smiles and asks": told of them and not by them.)
+const THIRD = /^(nods|smiles|asks|tells|says|steps|takes|gives|looks|turns|walks|runs|shows|offers|picks|pulls|puts|points|grabs|holds|waits|follows|leaves|goes|does|has|feigns|pretends|watches|interrupts|refuses|apologizes|thanks|whispers|shouts|laughs|sits|stands|writes|reads|draws|opens|closes|keeps|lets|helps|lifts|moves|hides|raises|casts|reaches|hands|kneels|agrees|accepts|ignores|begins|starts|tries)\b/;
+const ownForm = (word) => ({ goes: "go", does: "do", has: "have", watches: "watch", tries: "try", reaches: "reach" })[word] ?? word.replace(/s$/, "");
+const inFirst = (told) => (THIRD.test(told) ? told.replace(THIRD, ownForm).replace(/\b(and|then|, )( ?)(\p{L}+)\b/gu, (all, joint, gap, word) => (THIRD.test(word) ? `${joint}${gap}${ownForm(word)}` : all)) : told);
+export const readCould = (value) => [...new Set((Array.isArray(value) ? value : []).map((one) => (one && typeof one === "object" ? `I ${text(one.i, 215).replace(/^I\s+(?=\S)/, "").replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase()).replace(/^.*$/s, inFirst)}` : text(one, 220)).replace(/^["“'\s-]+|["”'\s]+$/g, "")).filter((one) => one.length > 7))].slice(0, 3);
 
 // For the next days, where the player asks.
 export const buildDeedsRequest = (person, { ideas = [], country = "", date = "", facts = "", rules = "", language = "", lore = [] } = {}) => ({

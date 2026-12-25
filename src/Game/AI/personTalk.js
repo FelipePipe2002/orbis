@@ -153,7 +153,7 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
   const call = one.voice?.calls || person.name.split(" ")[0];
   const news = spokenOf(papers, one, said);
   const lines = one.talk.slice(-TURNS_READ);
-  const turns = lines.map((line, index) => ({ me: line.me, text: `${line.date && line.date !== lines[index - 1]?.date && line.date !== date ? `[${dayName(line.date)}] ` : ""}${line.me ? wordsAsRead(line.text, person.name) : line.text}` }));
+  const turns = lines.map((line, index) => ({ me: line.me, text: `${line.date && line.date !== lines[index - 1]?.date && line.date !== date ? `[${dayName(line.date)}] ` : ""}${line.me ? wordsAsRead(line.text, person.name) : asPlayed(line.text)}` }));
   return {
     systemPrompt: [
       `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
@@ -170,16 +170,28 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
       timesTold(person) && !one.animal && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `Prices, if it comes to them: ${pricesTold(person.money)}`,
-      `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. What stands in brackets in what ${person.name} says has really happened before your eyes. Of your own home, work and plans you know everything, and settle a detail where nothing is written. Do not speak for ${person.name}, and use no quotation marks.`,
+      `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. Of your own home, work and plans you know everything, and settle a detail where nothing is written. Do not speak for ${person.name}, and use no quotation marks.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     turns: [...turns, { me: true, text: `${lines.length && lines.at(-1).date !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
   };
 };
 // (Its words between quotation marks all the same, now and then: between asterisks is what is done, and the rest is said.)
+// Told as a novel tells it, by an "I" who says and leans forward: it is asked for once more (gameplay.js), and `PLAY` says what was wrong.
+const TOLD = /(?:^|[.,!?…”"*]\s*)I (?:say|said|reply|replied|ask|asked|answer|add|pause|paused|lean|leaned|look up|sigh|sighed|smile|smiled|nod|nodded|tap|tapped|laugh|laughed|push|pushed|adjust|adjusted)(?=\s*[,.:;]|\s+(?:my|the|with|forward|back|softly|quietly|slowly|before)\b)/;
+export const isNovel = (answer) => { const said = String(answer ?? ""); return TOLD.test(said) || (said.match(/["“”]/g) ?? []).length > 3 || (/^\s*\*[^*]{90,}\*/.test(said)); };
+export const PLAY = "Only what leaves your mouth, as an actor speaks it, with at most one short deed between asterisks. No quotation marks, no “I say”.";
 // (Now and then as a novel tells it: I laughed until I cried. "Badly? You spun so fast …" Then what stands outside the marks is what is done.)
-const asPlayed = (answer) => (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
-export const readSaid = (answer, person, who) => plain(asPlayed(String(answer ?? "")).replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
+// (Or the other way round, what is said between the asterisks and the telling outside: *Filch is a nuisance,* I say, my voice tight. Then the
+// telling goes.)
+const turnedRound = (answer) => {
+  const parts = answer.split("*");
+  const [outside, inside] = [parts.filter((_, index) => index % 2 === 0).join(" "), parts.filter((_, index) => index % 2)];
+  return parts.length > 2 && inside.join("").length > 40 && /\bI \p{Ll}+/u.test(outside) && TOLD.test(answer.replace(/\*/g, "")) && !/^\s*(?:\p{Ll})/u.test(inside.find((part) => part.trim()) ?? "")
+    ? inside.map((part) => part.trim().replace(/,$/, ".")).filter(Boolean).join(" ") : "";
+};
+const asPlayed = (answer) => turnedRound(answer) || (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
+export const readSaid = (answer, person, who) => plain(asPlayed(String(answer ?? "")).replace(/\*I (?=\p{Ll})/gu, "*").replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
 
 // The sum the last words are about: the one just named, else the one the other named before.
 export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit) || sumNamed([...list(one?.talk)].reverse().find((line) => !line.me)?.text ?? "", person.money.unit);
