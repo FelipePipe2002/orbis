@@ -11,7 +11,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
+import { beginningOf, canStepInto, isOfferableEvent as offerable, isStillOpen,
   INTERACTIVE_OFFER_CHANCE,
   INTERACTIVE_OFFER_COOLDOWN,
   chooseInteractiveOffer,
@@ -133,4 +133,14 @@ test("a stored offer is normalized, and stands only on an event still on the rec
   assert.equal(offeredEvent({ offer: { eventId: "e2", round: 7 }, events, sceneInProgress: true }), null);
   assert.equal(offeredEvent({ offer: { eventId: "gone", round: 7 }, events }), null);
   assert.equal(offeredEvent({ offer: null, events }), null);
+});
+
+test("any event of the player's can be stepped into, and is open while nothing has come of it yet", () => {
+  const event = { id: "e1", title: "Talks in Colonia", description: "The presidents of Argentina and Brazil met in Colonia. They signed an agreement.", importance: "minor", playerRelated: true, impacts: { actionIds: ["a"], projectOps: [] } };
+  assert.deepEqual([canStepInto(event), isOfferableEvent(event)], [true, false]);
+  assert.equal(canStepInto({ ...event, playerRelated: false }), false);
+  assert.equal(canStepInto({ ...event, kind: "interactive" }), false);
+  assert.deepEqual([isStillOpen(event), isStillOpen({ ...event, impacts: { projectOps: [{}] } })], [true, false]);
+  assert.equal(beginningOf(event.description), "The presidents of Argentina and Brazil met in Colonia.");
+  assert.deepEqual(normalizeInteractiveOffer({ eventId: "e1", round: 2, asked: true }), { eventId: "e1", round: 2, asked: true });
 });

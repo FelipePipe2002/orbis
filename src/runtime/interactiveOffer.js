@@ -3,9 +3,11 @@
 //
 // An interactive event is a moment of the campaign played out as a scene, beat
 // by beat, then written into the record as one event (GameUI/interactive.jsx).
-// The player does not ask for one. Now and then a time skip offers one of its
-// own events for it: that event's card says so, and the player plays the moment
-// out or lets it pass. The next skip replaces the offer, taken up or not.
+// Now and then a time skip offers one of its own events for it: that event's card
+// says so, and the player plays the moment out or lets it pass. And the player can
+// step into any event of theirs from the last skip (canStepInto): "be able to
+// interact in events" (a player, 2026-12-24), a president whose summit in Colonia
+// had been a paragraph. The next skip replaces the offer, taken up or not.
 //
 // Choosing costs no request. The turn's events are ranked here and the dice are
 // seeded by the turn, so the same turn always offers the same event: a turn held
@@ -41,7 +43,10 @@ const IMPORTANCE_WEIGHT = { critical: 3, high: 2, major: 2 };
 
 // An event worth playing out: about the player, of weight, written by the
 // simulation, and not itself a played-out scene.
-export const isOfferableEvent = (event) => {
+export const isOfferableEvent = (event) => canStepInto(event) && (Boolean(IMPORTANCE_WEIGHT[text(event.importance).toLowerCase()]) || event.notable === true);
+
+// An event of the player's own they can step into, whatever its weight.
+export const canStepInto = (event) => {
   if (!event || typeof event !== "object") return false;
   if (event.playerRelated !== true) return false;
   if (!text(event.id) || !text(event.title) || !text(event.description)) return false;
@@ -49,8 +54,14 @@ export const isOfferableEvent = (event) => {
   // own, and a resolved scene has been played already.
   if (["fallback", "espionage"].includes(text(event.source))) return false;
   if (text(event.kind) === "interactive") return false;
-  return Boolean(IMPORTANCE_WEIGHT[text(event.importance).toLowerCase()]) || event.notable === true;
+  return true;
 };
+// Whether what it tells can still come otherwise: told only, with nothing yet in
+// a ledger or on the map because of it. Then its scene begins before its outcome,
+// and how the scene ends is what happened.
+export const isStillOpen = (event) => !Object.entries(event?.impacts ?? {}).some(([key, value]) => key !== "actionIds" && Array.isArray(value) && value.length > 0);
+// What stays on the record of an event whose outcome was played: that it took place.
+export const beginningOf = (description) => /^.*?[.!?…](?=\s|$)/s.exec(text(description))?.[0] ?? text(description);
 
 // The offer a turn makes, or null. `events` are the turn's events in reveal
 // order, `round` the round the turn lands on, `lastOfferRound` the round of the
@@ -81,7 +92,7 @@ export const chooseInteractiveOffer = ({
 export const normalizeInteractiveOffer = (value) => {
   if (!value || typeof value !== "object") return null;
   const eventId = text(value.eventId);
-  return eventId ? { eventId, round: whole(value.round) } : null;
+  return eventId ? { eventId, round: whole(value.round), ...(value.asked === true ? { asked: true } : {}) } : null;
 };
 
 // The event a stored offer stands on, or null when there is none to play: no

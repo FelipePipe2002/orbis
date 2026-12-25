@@ -512,6 +512,7 @@ import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen,
 import { LOCAL_TROOPS_TASK, LOCAL_WAR_TASK, buildLocalTroopsRequest, buildLocalWarRequest, enemiesOf, isWarOrder, peaceNoteOf, placesOrdered, readLocalTroops, readLocalWar, warToAskOf } from "./localWar.js";
 import { withWarFallout } from "../../runtime/warFallout.js";
 import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
+import { LOCAL_ORDER_TASK, buildLocalOrderRequest, orderWanted, readLocalOrder } from "./localOrder.js";
 import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
@@ -608,7 +609,7 @@ import { createStreamedEventReader } from "./streamedEvents.js";
 import { deliveryEventId, documentExchange, documentNote, documentNotices, isDocumentExchange, markIntercepted, planReportDeliveries, withoutOrphanedDocuments, withoutOrphanedNotices } from "../../runtime/reportDelivery.js";
 import { unseenEvents, withoutUnseenMessages } from "../../runtime/unseenEvents.js";
 import { canRewindInteractiveTo, isSceneInProgress, openInteractive, recordInteractiveBeat, rewindInteractive } from "./interactiveRewind.js";
-import { chooseInteractiveOffer, offeredEvent } from "../../runtime/interactiveOffer.js";
+import { beginningOf, canStepInto, chooseInteractiveOffer, isStillOpen, offeredEvent } from "../../runtime/interactiveOffer.js";
 import { buildCrossChatKnowledge } from "./crossChatKnowledge.js";
 import { isPendingAction } from "./regionFocus.js";
 import {
@@ -2991,16 +2992,20 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   // being written (startLocalEvents): with them, one of the skip's that tells
   // an order is a second telling. Without them they are asked for now.
   const beside = await plan?.beside;
+  const others = beside ? told.filter((event) => !normalizeArray(plan.orders).some((order) => beside.some((own) => normalizeArray(own?.impacts?.actionIds).includes(order.id))
+    && (normalizeArray(event?.impacts?.actionIds).includes(order.id) || headlinesOrder(event, order, { leaveOut: names })))) : [];
+  // (Nor the next step of a long story, which was written beside it: a supreme court suspended the same law on two days running.)
+  const twice = beside?.length && others.length ? withoutRetold(others, beside, { least: 0, sameTale: await tales.compare([...others, ...beside], { signal }) }) : { events: others, retold: [] };
+  retold.push(...twice.retold);
   const withHome = beside
-    ? [...told.filter((event) => !normalizeArray(plan.orders).some((order) => beside.some((own) => normalizeArray(own?.impacts?.actionIds).includes(order.id))
-      && (normalizeArray(event?.impacts?.actionIds).includes(order.id) || headlinesOrder(event, order, { leaveOut: names })))), ...beside]
+    ? [...twice.events, ...beside]
     : await withPlayerEvents(told, { plan, period, before, world, game, signal });
   // (An event or two short, a period is a period: it is not worth another request.)
   const found = beside && eventsWanted(period.days) - withHome.length < 3 ? withHome : await withFreshEvents(withHome, { period, before, retold: retold.length, world, game, signal });
   if (!found.length) return payload;
   // In the order of their dates, as the answer's check puts them: everything
   // below names an event by its number, and so do the lines the skip wrote.
-  const events = [...found].sort((one, other) => compareGameDates(one.date, other.date));
+  const events = [...await withOrderOfThings(found, { plan, period, signal })].sort((one, other) => compareGameDates(one.date, other.date));
   const placeOf = (number) => events.indexOf(claimed[number - 1]) + 1;
   const renumbered = (lines, field) => normalizeString(lines) && String(lines).split(/\r?\n/).map((line) => {
     const fields = line.split("~");
@@ -3109,6 +3114,22 @@ const inquiryNoteOf = (inquiries, order) => (!inquiries || !(order.id in inquiri
 // share they set, what came of what it did before. `plan`: the segment's, made
 // by the skip (runJumpSegments). Any failure leaves the events as they are.
 const PAST_ASKED = "Given an order of a government, find the earlier events it has to do with";
+// The player's own events, each after what it rests on (localOrder.js). Any
+// failure leaves their days as they are.
+const withOrderOfThings = async (events, { plan, period, signal }) => {
+  const own = events.filter((event) => event?.playerRelated === true || plan?.isPlayerEvent?.(event));
+  if (!orderWanted(own)) return events;
+  try {
+    const { events: put, moved } = readLocalOrder(await askLocalModel(LOCAL_ORDER_TASK, { ...buildLocalOrderRequest(own), signal }), own, { to: period.to });
+    if (moved.length) logDebugEvent("turn", `${moved.length} event(s) were put after what they rest on.`, moved);
+    // (Each keeps its place in the list, by which the skip's lines name it.)
+    for (const [index, event] of own.entries()) if (put[index] !== event) event.date = put[index].date;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "What rests on what could not be asked; the events keep their days.", error, { problem: true });
+  }
+  return events;
+};
 const withPlayerEvents = async (events, { plan, period, before, world, game, signal }) => {
   if (!plan || period.days < 1) return events;
   const player = normalizeString(game?.country);
@@ -17450,13 +17471,15 @@ export const checkDemandReply = async ({ chat, speaker, reply, answering = "", m
 
 // What the creation task is told about the moment it is to open: the offered
 // event, and the player's angle on it when they gave one.
-const offeredSceneDirective = (event, angle) => [
+const offeredSceneDirective = (event, angle, open = false) => [
   "[THE MOMENT TO PLAY OUT — BINDING]",
   `The player chose to play out this event from the latest time skip as an interactive event:`,
   `Date: ${normalizeString(event.date) || "(undated)"}`,
   `Event: ${normalizeString(event.title)}`,
   normalizeString(event.description),
-  "Open the scene inside this event: its decisive moment if it is still unfolding, or the moment its consequences reach the player's leadership and they must answer, as close to the current date as the event allows. What the event reports has happened; build on it, do not retell it, contradict it or resolve what it leaves open. Establish only the facts needed to begin, and do not invent relationships, motives, arrivals or backstory to make it more dramatic.",
+  open
+    ? "The player steps into this event while it is happening, on that date. Open the scene inside it, in the place, with those who take part, at the moment before it is decided: what it reports as its result is only how it would have gone without the player, has not happened, and is known to nobody. Those who take part want something of their own and say so. Establish only the facts needed to begin, and do not invent relationships, motives, arrivals or backstory to make it more dramatic. The player is there in person and is called \"you\", never \"the player\"; each choice is what you say or do there, in the first person."
+    : "Open the scene inside this event: its decisive moment if it is still unfolding, or the moment its consequences reach the player's leadership and they must answer, as close to the current date as the event allows. What the event reports has happened; build on it, do not retell it, contradict it or resolve what it leaves open. Establish only the facts needed to begin, and do not invent relationships, motives, arrivals or backstory to make it more dramatic.",
   ...(angle
     ? ["", "[THE PLAYER'S ANGLE — BINDING]", angle, "Build the scene around this within the event above. Do not widen it, escalate it or reinterpret it, and keep any ambiguity the player left."]
     : []),
@@ -17485,12 +17508,13 @@ export const createInteractive = async ({ eventId = "", angle = "", force = true
       : null;
     if (!event) throw new Error("That interactive event has passed.");
     const asked = normalizeString(angle).slice(0, 1200);
+    const stepsIn = offer.asked === true && isStillOpen(event);
     const variables = await buildTemplateVariables(bundle, { taskKey: "interactiveCreation", lookups: true });
     const { generation, payload } = await runJsonTask("interactiveCreation", {
       agentKind: "interactive",
       lookups: buildTaskLookups(bundle),
       fallback: () => ({ choices: [], opening: "", premise: "", title: "" }),
-      userMessage: [offeredSceneDirective(event, asked), "Design the scene as JSON only."].join("\n\n"),
+      userMessage: [offeredSceneDirective(event, asked, stepsIn), "Design the scene as JSON only."].join("\n\n"),
       variables,
     });
     const failed = sceneStepFailed(generation, "The scene could not be written");
@@ -17508,6 +17532,7 @@ export const createInteractive = async ({ eventId = "", angle = "", force = true
       }),
       origin: "player",
       fromEventId: event.id,
+      ...(stepsIn ? { decides: true } : {}),
       ...(asked ? { request: asked } : {}),
       startedOn: normalizeString(bundle.game?.gameDate),
     };
@@ -17518,6 +17543,17 @@ export const createInteractive = async ({ eventId = "", angle = "", force = true
   } finally {
     endSimulation();
   }
+};
+
+// The player steps into an event of theirs from the last skip: it is offered to
+// them, and the panel opens on it (GameUI/interactive.jsx). Costs nothing.
+export const askForInteractive = async ({ eventId = "" } = {}) => {
+  if (isSimulationBusy()) throw new Error("A turn is being generated; wait for it to finish before starting a scene.");
+  const bundle = await readSeenGameStateBundle({ force: true });
+  if (hasSceneInProgress(bundle.world)) throw new Error("An interactive event is already in progress: end it or set it aside first.");
+  const event = normalizeEvents(bundle.events).find((one) => one.id === normalizeString(eventId));
+  if (!canStepInto(event)) throw new Error("That moment has passed.");
+  await mutateWorldState((world) => ({ ...world, interactiveOffer: { eventId: event.id, round: Number(bundle.game?.round) || 0, asked: true } }));
 };
 
 // Let the offered interactive event pass: the offer is gone, nothing else
@@ -17714,7 +17750,10 @@ const resolveInteractiveScene = async ({ bundle, baseColors, campaignId, interac
     baseChats: bundle.chats,
     baseColors,
     campaignId,
-    baseEvents: bundle.events,
+    // (An event whose outcome was played says only that it took place: how it went is what was played.)
+    baseEvents: interactive.decides && interactive.fromEventId
+      ? normalizeArray(bundle.events).map((event) => (event.id === interactive.fromEventId ? { ...event, description: beginningOf(event.description) } : event))
+      : bundle.events,
     baseGame: bundle.game,
     baseWorld: {
       ...bundle.world,
@@ -20818,12 +20857,15 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
   const aboutNow = (one) => castNow(castOf(context.life, one.name), date, bundle.world?.storyNow).about;
   const others = context.life ? castNamed(context.life, [entry.text, ...onPage, ...normalizeArray(entry.lines).filter((line) => !line.who).map((line) => line.says)].join(" . "), date, bundle.world?.storyNow).filter((one) => one.name !== person.name && !isKnown(one)).slice(0, 5).map((one) => ({ name: one.name, is: one.is, manner: one.manner, about: aboutNow(one) })) : [];
   const met = context.life ? { ...person, people: person.people.map((one) => (onPage.includes(one.name) ? { ...one, note: aboutNow(one) } : one)) } : person;
-  const answered = async (voice) => readScene(await askLocalModel(PERSON_SCENE_TASK, { ...buildSceneRequest(met, entry, words, { ...context, others, facts: context.near, behind, lore: await loreFor(person.lore, `${words} ${entry.title}`, { most: 4, signal }), story: point && !point.yearly ? { near: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name), along: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name).filter((one) => person.people.some((other) => other.name === one)) } : null, absent, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) }), signal }), person, words, entry, { voice, absent });
+  const answered = async (voice) => readScene(await askLocalModel(PERSON_SCENE_TASK, { ...buildSceneRequest(met, entry, words, { ...context, others, facts: context.near, behind, lore: await loreFor(person.lore, `${words} ${entry.title}`, { most: 4, signal }), story: point && !point.yearly ? { near: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name), along: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name).filter((one) => person.people.some((other) => other.name === one)) } : null, absent, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}${entry.hangs ? `:${words}` : ""}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) }), signal }), person, words, entry, { voice, absent });
   const spoken = isSaid(words) && !entry.alone;
   const beat = await answered(spoken) ?? await answered(spoken) ?? await answered(false);
   // (What the scenario's own people want in life does not change by one scene: Draco wanted to be the best of the train from then on.)
   if (beat?.wants && context.life && castOf(context.life, beat.who)) beat.wants = "";
   if (!beat) throw new Error("Nothing came of it. Try again.");
+  // (One of the scenario's own is met as who they are.)
+  const own = context.life && beat.introduced ? castOf(context.life, beat.introduced.name) : null;
+  if (own) beat.introduced = person.people.some((one) => one.name === own.name) ? undefined : { ...asKnown(own, { to: person.name, date }), was: beat.introduced.was };
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
   let next = null;
   await mutateWorldState((latest) => {

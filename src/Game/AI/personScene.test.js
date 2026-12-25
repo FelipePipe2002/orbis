@@ -55,7 +55,9 @@ test("what hangs in the balance says how it stands, moves with the player, and i
   const match = { ...page(), title: "The match", hangs: { went: "refused", comes: "They lose by a goal." }, lines: [{ who: "", says: "One to two, and a minute left." }, { who: "Ana Lopez", says: "Shoot!" }] };
   const { tool, systemPrompt } = buildSceneRequest(carlos, match, "*shoots*", {});
   assert.ok(tool.schema.properties.stand);
-  assert.match(systemPrompt, /Left alone it would end so: They lose by a goal/);
+  assert.ok(!systemPrompt.includes("They lose by a goal"), "it does not know how it would have ended");
+  assert.match(systemPrompt, /comes off in part/);
+  assert.match(buildSceneRequest(carlos, match, "*shoots*", { luck: "with" }).systemPrompt, /comes off, and wins them ground/);
   assert.equal(buildSceneRequest(carlos, { ...match, lines: [...match.lines, mine, mine, mine] }, "*shoots*", {}).tool.schema.properties.stands.enum.includes("it goes on"), false);
   const beat = readScene({ scene: [{ who: "Ana Lopez", says: "It is in!" }], stand: "Two to two, half a minute left", stands: "it goes on" }, carlos, "*shoots*", match);
   assert.equal(beat.lines.at(-1).says, "Two to two, half a minute left.");

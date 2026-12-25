@@ -175,10 +175,11 @@ test("what is under way comes back by itself, until it ends", () => {
 test("time stops where somebody waits, and what was still to come is kept", () => {
   const plan = (id, date, more = {}) => ({ id, text: id, date, went: "done", who: "Ana Ruiz", comes: "x", ...more });
   const period = { from: "2026-07-15", to: "2026-07-22" };
-  const { to, lived } = stoppedAt({ plans: [plan("b", "2026-07-17", { who: "Sergio Paz", ask: "Will you come?", waits: true }), plan("a", "2026-07-20")], acts: [], news: [{ date: "2026-07-21" }], after: { work: "new", workNow: "x", mood: "better" } }, period);
+  const { to, lived } = stoppedAt({ plans: [plan("b", "2026-07-17", { hangs: true }), plan("a", "2026-07-20")], acts: [], news: [{ date: "2026-07-21" }], after: { work: "new", workNow: "x", mood: "better" } }, period);
   assert.deepEqual([to, lived.plans.length, lived.news.length, lived.after.work], ["2026-07-17", 1, 0, undefined]);
   const after = withDaysLived(carlos(), lived, { from: period.from, to, round: 2 });
-  assert.deepEqual([after.plans.length, after.work], [1, "Electrician"]);
+  assert.deepEqual([after.plans.map((one) => one.id), after.work], [["a"], "Electrician"]);
+  assert.equal(stoppedAt({ plans: [plan("b", "2026-07-17", { ask: "Later?", waits: true }), plan("a", "2026-07-20")] }, period).to, "", "a question does not hold up the next plan");
   const visit = { who: "Sergio Paz", date: "2026-07-17", ask: "Will you come?", waits: true };
   assert.equal(stoppedAt({ acts: [visit] }, period).to, "2026-07-17");
   assert.equal(stoppedAt({ plans: [plan("a", "2026-07-20")], acts: [visit] }, period).to, "", "a visit does not hold up what they set out to do");
@@ -241,4 +242,12 @@ test("whoever is hurt in a scene is not well the next day", () => {
   assert.equal(hurt.health, 52);
   assert.match(hurt.trouble, /broken her arm/);
   assert.deepEqual([withSceneBeat(person, { entryId: "r", said: "x", beat: beat("nothing") }, {}).health, withSceneBeat(person, { entryId: "r", said: "x", beat: beat("a scratch or a bruise") }, {}).trouble], [80, "No money."]);
+});
+
+test("whoever tells their name in a scene is somebody they know from then on", () => {
+  const person = normalizePerson({ name: "Nell", ready: true, diary: [{ id: "r", date: "1991-09-10", round: 1, kind: "people", title: "At the telescope", lines: [{ who: "a girl with a scarf", says: "It is cold." }] }] });
+  const beat = { lines: [{ who: "a girl with a scarf", says: "I'm Sally-Anne Perks." }], ends: "", changed: "", who: "", feels: "the same", introduced: { name: "Sally-Anne Perks", is: "a girl in the same year", was: "a girl with a scarf" } };
+  const next = withSceneBeat(person, { entryId: "r", said: "What is your name?", beat }, { date: "1991-09-10" });
+  assert.deepEqual(next.people.map((one) => [one.name, one.is]), [["Sally-Anne Perks", "a girl in the same year"]]);
+  assert.equal(next.diary[0].lines.at(-1).who, "Sally-Anne Perks");
 });

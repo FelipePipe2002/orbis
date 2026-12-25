@@ -90,6 +90,7 @@ export const interveneAfterEvent = async (...args) => (await gameplay()).interve
 // player, played beat by beat, taken back (interactiveRewind.js), ended into
 // the record or set aside.
 export const createInteractive = async (...args) => (await gameplay()).createInteractive(...args);
+export const askForInteractive = async (...args) => (await gameplay()).askForInteractive(...args);
 export const takeDecision = async (...args) => (await gameplay()).takeDecision(...args);
 export const declineInteractiveOffer = async (...args) => (await gameplay()).declineInteractiveOffer(...args);
 // War and peace between turns (AI/warAndPeace.js): an offer of peace or a call

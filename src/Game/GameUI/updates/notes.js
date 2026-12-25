@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/interactiveOffer.js canStepInto, AI/localOrder.js, AI/personScene.js introducedIn.
+    id: "2026-12-be-in-the-room",
+    kind: "minor",
+    date: "2026-12-26",
+    banners: [{
+      title: "Be in the room",
+      items: [
+        "Leading a country, you can step into any event of your own from the last time skip. Sit at the table with the presidents you invited: how the scene ends is what happened, and the next months build on it.",
+        "Nothing in your own story happens before the thing it depends on, and a story is no longer told twice in one skip.",
+        "Playing as a person, somebody who tells you their name in a scene becomes one of the people you know.",
+        "What you do in a race or a match now counts for more than how it would have ended without you.",
+        "Several plans in one week are all played, and no small question stops them halfway.",
+        "Something you began earlier says so when it comes back.",
+      ],
+    }],
+  },
+  {
     // AI/personRequest.js `turns`, AI/personScene.js reply and stand, runtime/person.js hangs and HURTS.
     id: "2026-12-it-is-up-to-you",
     kind: "minor",

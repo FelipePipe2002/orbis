@@ -40,7 +40,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       ahead.length ? `[For you alone: what comes about by itself on this day or the next. It has not happened yet and nobody speaks of it; nothing you write goes against it, but for what the player wrote]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
       `Only those are there who belong there. People talk as people talk, each in their own way. Never what ${name} feels, thinks, answers or decides: that is the player's. Whoever has not met ${name} does not know the name.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `[Where and how it begins, on ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
+    userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
   };
 };
 

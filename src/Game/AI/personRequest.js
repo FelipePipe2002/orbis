@@ -24,7 +24,8 @@ const ALONE = "they can do it alone";
 // player do, and that changes the events after it too" (a player, 2026-12-24).
 const ITSELF = "it goes by itself";
 const TURNS = "it is decided in one moment, by what they do in it";
-const HANGS_WITHIN = 7;
+// (The first week begins with its first day: eight.)
+const HANGS_WITHIN = 8;
 const STANDS = Object.freeze({ done: "It stands well for {name}, and is not won yet.", "done in part": "It stands even: it can still go either way.", "under way": "It stands even: it can still go either way.", "turned down": "It stands badly for {name}, and is not lost yet.", impossible: "It stands badly for {name}, and is not lost yet." });
 const namedSum = (name) => ({ [`${name} pays the money`]: "pays", [`${name} is given the money`]: "receives", "no money changes hands yet": "neither" });
 
@@ -406,17 +407,22 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
 // nothing where it is no question, which nobody waits for an answer to.
 export const spoken = (value) => (!/[?\uFF1F\u061F\u037E]/.test(value ?? "") ? "" : (/^[^"“]{2,60}\b(?:asks|says|wonders)\b[^"“]{0,12}["“](.+)$/i.exec(text(value, 260))?.[1] ?? text(value, 260)).replace(/^[^:?"“']{2,50}\b(?:asks|says|wonders)\s*:\s*/i, "").replace(/^["“”'‘]+|["“”'’]+$/g, "").trim());
 
-const NARRATED = /^(?:[-–—*.]+|narrat\w*|nobody|what happens)?$/i;
+const NARRATED = /^(?:[-–—*.]+|narrat\w*|nobody|silence|what happens)?$/i;
 // (What they do, put in brackets where it was asked for by itself: "(He nods.) It is good.")
 const staged = (value) => value.replace(/^\(([^()]{3,160})\)\s*/, (_, does) => `*${does.replace(/[.\s]+$/, "")}* `).replace(/\s*\(([^()]{3,160})\)$/, (_, does) => ` *${does.replace(/[.\s]+$/, "")}*`).trim();
 // (Cut where the schema ends it, a deed stopped in a word: "looks at him with a mixtureof". It ends at the last comma or "and" then.)
+// Whether what somebody "says" is told of them: "Malfoy sees the gap closing and pushes his broom harder", between his own quotation marks.
+const tellsOfSelf = (who, says) => { const [first] = says.replace(/^(?:Professor|Mr|Mrs|Miss|Ms|Dr|The) /, "").split(/\s+/); return who.split(" ").some((name) => name.length > 2 && name === first.replace(/['’]s$/, "")) && /^\S+(?: \p{Lu}\S+)*(?:['’]s)? \p{Ll}/u.test(says) && !/\b(?:I|I'm|I'll|you|your|my|me|we)\b/i.test(says); };
+const TALK_ONLY = "nothing but talk";
 const DEED_MOST = 150;
 const wholeDeed = (does) => (does.length < DEED_MOST - 4 || /[.!?]$/.test(does) ? does : does.replace(/(?:[,;]|\s+and|\s+with|\s+while|\s+as)\s(?:(?!(?:[,;]|\sand|\swith|\swhile|\sas)\s).)*$/i, ""));
 export const linesOf = (one) => [one?.opens && { who: "-", says: one.opens }, ...list(one?.scene), ...list(one?.talk), one?.closes && { who: "-", says: one.closes }].filter(Boolean).map((line) => {
-  const who = NARRATED.test(text(line?.who, 60)) || text(line?.who, 60) === ELSE ? "" : text(line.who, 60);
+  const named = oneScript(text(line?.who, 60));
+  const who = NARRATED.test(named) || named === ELSE ? "" : named;
   const does = who ? wholeDeed(text(line.does, 200)).replace(/[*.\s]+$|^[*\s]+/g, "") : "";
   const words = whole(line?.says, 240, 320).replace(/^["“”«]+|["“”»]+$/g, "").trim();
   const says = who ? staged(words) : words;
+  if (says && tellsOfSelf(who, says)) return { who: "", says };
   return { who, says: says && does ? `*${does}* ${says}` : says };
 }).filter((line) => line.says);
 // The lines of those who can have been there: not of others they know, nor, where
@@ -472,7 +478,9 @@ const untilSettled = (point) => { let over = false; return (line) => { over ||= 
 export const readStories = (answer, { stop = "", plans = [], acts = [], news = [], points = [], ordinary = null } = {}, person = null) => ({
   plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: titleOf(one, wordsOnly(plan.text)), story: one?.opens && one?.moment ? "" : chronicleOf(one, person, "", stop), ask: spoken(one?.ask), waits: waitsNow(one), lines: [...there(linesOf(one), plan.who, person), ...(one?.opens && one?.moment ? [endsWith(one, stop, person)] : [])], ...(one?.could ? { could: readCould(one.could) } : {}) }; }),
   acts: acts.map((act, index) => { const said = answer?.[`act${index + 1}`]; const one = act.letter && text(said?.letter, 800) ? { ...said, story: `${whole(said.comes, 160, 200)} “${whole(said.letter, 700, 780).replace(/^["“”]+|["“”]+$/g, "")}”` } : said; return { ...act, title: titleOf(one, act.who), story: chronicleOf(one, person, act.who), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
-  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story),
+  news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story)
+    // (What is nothing but talk is no page of their days: somebody else's singing cauldron stood between a unicorn and a broken wrist.)
+    .filter((piece, index) => news[index]?.time || piece.does !== TALK_ONLY || news[index]?.event?.notable === true || news[index]?.event?.playerRelated === true),
   ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
   ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });

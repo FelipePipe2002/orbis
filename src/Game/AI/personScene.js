@@ -20,6 +20,8 @@ export const PERSON_SCENE_TASK = "personScene";
 export const SCENE_MOST = 7;
 // What hangs in the balance is decided sooner.
 const HANGS_MOST = 4;
+// (Told how it would have ended by itself, it ended so whatever was done: a race was lost by a dive and by a clever turn alike.)
+const COMES_OFF = Object.freeze({ with: "comes off, and wins them ground", even: "comes off in part: it wins them something, and has its price", against: "does not come off as they meant it: it costs them ground, though not everything" });
 const fold = (value) => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const NOBODY = "nobody they know";
 const NEWCOMER = "somebody who comes in now";
@@ -65,14 +67,16 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       // (Asked what they would pay for such an evening, eight guests looked for the dishwasher.)
       answer: words(0, 200, `What those who are there answer to what ${name} has just said, asked or done, in one line: the plain answer, yes or no, how much. Empty only if it calls for none.`),
       // (Asked for among the lines of the scene, "I promise, Nell" was told as what happens, and her father stayed silent.)
-      ...(voice ? { reply: record({ does: words(0, 150, "What they do with it, in ten words at most. Empty most of the time."), says: words(2, 300, `What the one spoken to says to it, in their very words and without quotation marks. If they would rather not answer, what they say instead.`) }) } : {}),
+      ...(voice ? { reply: record({ does: words(0, 150, "What they do with it, in ten words at most. Empty most of the time."), says: words(2, 300, `What the one spoken to says to it, in their very words and without quotation marks. If they would rather not answer, what they say instead.`),
+        // (Whoever sat beside them at a lesson stayed "a girl with a scarf", however often they met.)
+        name: words(0, 50, `Their own first name and family name, if they say it here and ${name} has not known it. Else empty.`) }) } : {}),
       scene: { type: "array", minItems: voice ? 0 : 1, maxItems: !unheard && here.length === 1 ? 3 : 5, description: `${story ? "It plays there, where they are now, with what is met there. " : ""}${voice ? "What the others say and do after that, in the order it goes, and what follows from it." : "What the others say and do now, in the order it goes: that answer first, in their own words, then what follows from it."} Nothing that was said before. Never a word or a deed of ${name}.`, items: record({
         who: speaker, does: words(0, 150, "What they do with it, as it is seen by others: \"looks at the screen\". In ten words at most. Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
       }) },
       // (She had gone, and shut the door behind her, and the player was still asked what they say: "how do I stop it?", 2026-12-24.)
       ...(entry.hangs ? { stand: words(4, 140, `How it stands after that, so that anybody can see it: the score, the lead, who has the better of it, how much time is left. It has moved by what ${name} did, for better or worse.`) } : {}),
       left: pick([STAYS, ALONE], `Whether anybody at all, with a name or without one, is still there with ${name} after the last of these lines.`),
-      stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
+      stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" || (last && entry.hangs && luck !== "with") ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
       // (Thrown from her broom through a greenhouse, she walked to the post the next morning.)
       hurt: pick(Object.keys(HURTS), `What has happened to the body of ${name} in these very lines.`),
       changed: words(0, 220, `What is different now from how the page was written, in one sentence. Empty while nothing is.`),
@@ -93,7 +97,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       behind ? `[For you alone: what is really so, and how it would go by itself. Nobody says or shows it who would not. Nothing of it that the page does not tell has happened yet${last ? "" : `: it comes one step at a time, never the end of it at once, and ${name} is in the middle of it`}]\n${text(behind, 1500)}` : "",
       // (With his friends told to be people, a boy who shouted that they had to go was held on his chair until the exam was over.)
       story ? `This is a great moment. It moves with every line ${name} says or does: where they run, the scene runs with them, to the next place if they go there. If they go the way it would go by itself, whoever goes with them there comes along now, with a word of doubt at most; nobody holds them back, sends them to somebody else or asks them to wait. If they go another way, it goes that way, and has its price.` : "",
-      entry.hangs ? `This hangs in the balance, and ${name} is in the middle of it. Every line ${name} says or does moves it: by what they can do, by how clever it is, and by how luck falls (${luck === "with" ? "with them today" : luck === "against" ? "against them today" : "for nobody"}). The others in it do not wait: they act, too. Left alone it would end so: ${text(entry.hangs.comes, 300)}` : "",
+      entry.hangs ? `This hangs in the balance, and ${name} is in the middle of it. Every line ${name} says or does moves it. What they do now ${COMES_OFF[luck] ?? COMES_OFF.even}; a clever idea that fits the place and what they can do makes more of it than that, a reckless one less. The others in it do not wait: they act, too.${last ? " Now it is decided: by how it stood, and by this." : " It is not over yet."}` : "",
       describeSkills(person.skills).join("\n"),
       known.length ? `[People ${name} knows, and who know ${name}]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${text(one.note, 240)}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       // (Not told who they were, a boy on his own first evening thanked her for the match of last year.)
@@ -136,6 +140,13 @@ export const sceneSoFar = (person, entry) => (entry.lines?.length
 // { lines, ends: "" | "well" | "part" | "ill", changed, who, feels, work, pay, money, sum, ask }, or null.
 // `voice`: somebody was spoken to, and says something. (A girl asked her father for a promise, and he picked up his cap.)
 export const isSaid = (said) => splitWords(said).some(({ kind, text: words }) => kind === "says" && /\p{L}{2}/u.test(words));
+// Somebody they have come to know by name there: { name, is, was }, or null.
+const introducedIn = (answer, person, lines) => {
+  const was = text(answer?.spoken_to, 60);
+  const name = text(answer?.reply?.name, 60).replace(/[.\s]+$/, "");
+  if (!/^\p{Lu}[\p{L}'’-]+(?: \p{L}[\p{L}.'’-]*){0,3}$/u.test(name) || fold(name) === fold(person.name) || person.people.some((one) => fold(one.name) === fold(name) || (!name.includes(" ") && fold(one.name).split(" ")[0] === fold(name)))) return null;
+  return lines.some((line) => fold(line.says).includes(fold(name).split(" ")[0]) || fold(line.who) === fold(name)) ? { name, is: was && !person.people.some((one) => fold(one.name) === fold(was)) && fold(was) !== fold(name) ? was.replace(/^The /, "the ").replace(/^A /, "a ") : "somebody they have met", ...(was ? { was } : {}) } : null;
+};
 export const readScene = (answer, person, said, entry = null, { voice = false, absent = [] } = {}) => {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [entry?.who, ...(entry?.lines ?? []).map((line) => line.who), ...(Array.isArray(answer?.there) ? answer.there.filter((who) => fold(entry?.text).includes(fold(who).split(" ")[0])) : [])].map((who) => String(who ?? "").toLowerCase());
@@ -164,8 +175,9 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   if (stand && !before.has(stand.toLowerCase())) fresh.push({ who: "", says: /[.!?…]$/.test(stand) ? stand : `${stand}.` });
   const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);
+  const introduced = introducedIn(answer, person, fresh);
   return {
-    lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(answer.changed, 260), ...(HURTS[answer.hurt] ? { hurt: answer.hurt } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(answer.changed, 260), ...(HURTS[answer.hurt] ? { hurt: answer.hurt } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could) } : {}),
   };

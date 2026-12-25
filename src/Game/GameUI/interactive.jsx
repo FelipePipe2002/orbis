@@ -16,7 +16,7 @@
 import React, { useEffect, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { offeredEvent } from "../../runtime/interactiveOffer.js";
+import { isStillOpen, offeredEvent } from "../../runtime/interactiveOffer.js";
 import { formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
 import { canRewindInteractiveTo, interactiveChoiceTexts, isSceneInProgress } from "../AI/interactiveRewind.js";
 import { advanceActiveInteractive, createInteractive, declineInteractiveOffer, endActiveInteractive, rewindActiveInteractive, setAsideActiveInteractive } from "../AI/gameplayLazy.js";
@@ -278,7 +278,7 @@ export const InteractivePanel = ({ open = true, onClose, onOpenTimeline }) => {
                     ) : offerShown ? (
                         <>
                             <div>
-                                <div style={caption}>The last time skip offers this moment to be played out</div>
+                                <div style={caption}>{!offer?.asked ? "The last time skip offers this moment to be played out" : isStillOpen(offerShown) ? "You step into this moment. What you do there decides how it ends." : "You step into this moment as its consequences reach you."}</div>
                                 <SceneText style={{ fontSize: "1.05rem", fontWeight: 850, marginTop: "0.2rem" }}>{offerShown.title}</SceneText>
                                 {offerShown.date && <div style={{ ...caption, marginTop: "0.1rem" }}>{isGameDate(offerShown.date) ? formatGameDateReadable(offerShown.date, "MMMM Do, YYYY") : offerShown.date}</div>}
                                 {offerShown.description && (
@@ -304,7 +304,7 @@ export const InteractivePanel = ({ open = true, onClose, onOpenTimeline }) => {
                         </>
                     ) : !finished && (
                         <div style={{ ...caption, fontSize: "0.8rem" }}>
-                            No interactive event is waiting. Now and then a time skip offers one of its events that concerns you to be played out; the event's card says so.
+                            Nothing is being played out. Press "Step into this moment" under any event of your own from the last time skip.
                         </div>
                     )}
 

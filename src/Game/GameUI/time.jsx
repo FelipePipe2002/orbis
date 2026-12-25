@@ -19,7 +19,7 @@ import { keepPlanDraft } from "./planDraft.js";
 import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
-import { applyParkedTurn, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
+import { applyParkedTurn, askForInteractive, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
 import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
 import { checksHeldError } from "../AI/turnChecks.js";
 import { describePlayerTurnFailures } from "../AI/playerTurnFailures.js";
@@ -39,7 +39,7 @@ import { EVENT_TAG_ENUM } from "../../runtime/eventTags.js";
 import { documentsForEvent } from "../../runtime/reportDelivery.js";
 import { unseenEvents } from "../../runtime/unseenEvents.js";
 import { isSceneInProgress } from "../AI/interactiveRewind.js";
-import { offeredEvent } from "../../runtime/interactiveOffer.js";
+import { canStepInto, isStillOpen, offeredEvent } from "../../runtime/interactiveOffer.js";
 import { DecisionCard, useOpenDecision } from "./decisionCard.jsx";
 import { describeReceiptForPlayer } from "../../runtime/applicationReceipt.js";
 import Markdown, { MarkdownStyleInjector } from "./markdown.jsx";
@@ -920,6 +920,21 @@ const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onTog
 // Opens the interactive event panel (main.jsx listens): on the offer, or on
 // the scene in progress.
 const openInteractiveEvent = () => window.dispatchEvent(new Event("oh:open-interactive-event"));
+
+// Under an event of the player's own from the last skip: into it, as a scene.
+const StepIntoEvent = ({ event }) => {
+    const [error, setError] = useState("");
+    const go = async () => {
+        setError("");
+        try { await askForInteractive({ eventId: event.id }); openInteractiveEvent(); } catch (failure) { setError(failure?.message || "That moment could not be opened. Try again."); }
+    };
+    return (
+        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.4rem 0.8rem" }}>
+        <button type="button" className="oh-tap-row" onClick={go} title={isStillOpen(event) ? "Be there while it happens: what you do decides how it ends" : "Be there as its consequences reach you"} style={{ ...ghostButtonStyle, padding: "0.4rem 0.75rem" }}>Step into this moment</button>
+        {error && <span role="alert" style={{ color: "#fca5a5", fontSize: "0.72rem" }}>{error}</span>}
+        </div>
+    );
+};
 
 // On the card of the event a time skip offered as an interactive event
 // (runtime/interactiveOffer.js): play the moment out, or let it pass. Neither
@@ -2033,6 +2048,7 @@ const TimelineHistoryPanel = ({
     onIntervene = null,
     // The event of this turn offered as an interactive event, by id; "" for none.
     offeredInteractiveId = "",
+    canStepIn = false,
     // The record is still being written: nothing is saved and the world has not
     // moved. The cards and the reveal are a finished turn's, but everything that
     // acts on a written turn waits for it to land.
@@ -2483,7 +2499,7 @@ const TimelineHistoryPanel = ({
                     onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(openKey) : null}
                     folded={view === "headlines" && !opened.has(event.id)}
                     onToggle={view === "headlines" ? () => toggleOpened(event.id) : null}
-                    footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : decision?.eventId === event.id ? <DecisionCard decision={decision} /> : null}
+                    footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : decision?.eventId === event.id ? <DecisionCard decision={decision} /> : canStepIn && !life && !pastTurn && !live && !hasMoreEvents && canStepInto(event) ? <StepIntoEvent event={event} /> : null}
                     />
                     </div>
                 );
@@ -4016,6 +4032,7 @@ const DateWidget = ({
         onIntervene={() => runIntervene()}
         // The last written turn's offer, never on a skip still being written:
         // that skip replaces it.
+        canStepIn={!skipInFlight && !isLoading && !olderTurnRecord && !sceneInProgress}
         offeredInteractiveId={!skipInFlight && !olderTurnRecord && shownOffer ? shownOffer.id : ""}
         live={Boolean(liveTurnRecord)}
         progress={skipInFlight ? { label: jumpProgress, onCancel: cancelJump, startedAt: progressStartedAt } : null}

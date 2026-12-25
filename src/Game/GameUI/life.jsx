@@ -245,7 +245,7 @@ const Entry = ({ entry, unit, fresh, open, disabled, after = null }) => {
         {entry.feels && entry.who ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}
         </div>
     )}
-    {entry.plan && <p className="oh-life-faint"><span>You set out to:</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
+    {entry.plan && <p className="oh-life-faint"><span>{entry.again ? "Begun earlier, and it goes on:" : "You set out to:"}</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
     {entry.lines ? <Scene lines={entry.lines} disabled={disabled} onTakeBack={after ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="oh-life-turned">{entry.turned}</p>}
     {entry.kind === "heard" && <button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</button>}

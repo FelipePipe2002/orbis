@@ -124,3 +124,8 @@ test("what somebody comes for today is not what they want in life", () => {
   const wants = (value) => readStories({ act1: { title: "A gift", talk: [{ who: "Nico Hale", says: "For you." }], wants: value } }, { acts }, normalizePerson({ name: "Carlos Gomez", people: [{ name: "Nico Hale", is: "his boss" }] })).acts[0].wants;
   assert.deepEqual([wants("a present, thanks, good news"), wants("The file finished by Friday")], ["", "The file finished by Friday"]);
 });
+
+test("what is told of somebody is not put in their mouth", () => {
+  const lines = linesOf({ scene: [{ who: "Draco Malfoy", does: "leans in", says: "Malfoy sees the gap closing and pushes his broom harder." }, { who: "Draco Malfoy", does: "", says: "Malfoy never loses, and you know it." }, { who: "Draco Malfoy", does: "", says: "Draco. Remember the name." }] });
+  assert.deepEqual(lines.map((line) => line.who), ["", "Draco Malfoy", "Draco Malfoy"]);
+});

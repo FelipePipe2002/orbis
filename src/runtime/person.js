@@ -137,7 +137,7 @@ const normalizeEntry = (raw) => {
   if (!title) return null;
   return {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 1400),
-    ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
+    ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
     ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 10) / 10 } : {}),
@@ -180,7 +180,7 @@ export const normalizePerson = (raw) => {
     people: list(raw.people).map(normalizeKnown).filter((one) => one && !names.has(fold(one.name)) && names.add(fold(one.name))).slice(0, PEOPLE_MOST),
     plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
     // (What somebody asks in the scene it begins with is answered there, and is no letter to be answered.)
-    asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
+    asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20), ...(ask?.now === true ? { now: true } : {}) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
     // The moment the player had time stop at, to act in it: the next days begin there.
     ...(isPart(raw.clock) ? { clock: raw.clock } : {}),
     ...(clean(raw.stopped?.until) ? { stopped: { date: clean(raw.stopped.date, 20), until: clean(raw.stopped.until, 240) } } : {}),
@@ -625,10 +625,10 @@ export const withWants = (person, found, { date = "", since = date } = {}) => ({
 export const STOPS_WITHIN = 7;
 export const stoppedAt = (lived, { from = "", to = "" } = {}) => {
   if ((diffGameDays(from, to) ?? 0) > STOPS_WITHIN) return { lived, to: "" };
-  // (Whoever only comes by does not hold them up while what they set out to do is still ahead: a race on the fifth day was not run,
-  // because a friend had asked on the first whether they would sit together at dinner.)
+  // (No question holds them up while something they set out to do is still ahead: a race on the fifth day was not run, because a friend
+  // had asked on the first whether they would sit together at dinner. Each page can be stepped into, and gone back to: lifeBack.js.)
   const ahead = (one) => list(lived?.plans).some((plan) => compareGameDates(plan.date, one.date) > 0);
-  const waiting = [...list(lived?.plans), ...list(lived?.acts).filter((act) => !ahead(act))].filter((one) => (one.hangs || (one.waits && one.who && clean(one.ask))) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
+  const waiting = [...list(lived?.plans), ...list(lived?.acts)].filter((one) => (one.hangs || (!ahead(one) && one.waits && one.who && clean(one.ask))) && compareGameDates(one.date, from) > 0 && compareGameDates(one.date, to) < 0).sort((a, b) => compareGameDates(a.date, b.date))[0];
   if (!waiting) return { lived, to: "" };
   const until = (one) => compareGameDates(one.date, waiting.date) <= 0;
   const plans = list(lived.plans).filter(until);
@@ -672,9 +672,10 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const entries = money.pay !== person.money.pay ? [{ id: `life-${round}-raise`, date: money.log.at(-1)?.date || to, round, kind: "raise", title: "Pay", money: money.pay - person.money.pay }] : [];
   let work = after.work && after.work !== "same" && clean(after.workNow) ? after.workNow : person.work;
   let moodBy = MOVES[after.mood] ?? 0;
-  const asks = [...person.asks];
+  const asks = person.asks.filter((ask) => !ask.now);
   let pursuits = [...person.pursuits];
-  const asked = (who, text, date) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); if (at >= 0) asks.splice(at, 1); asks.push({ who, text, date }); };
+  // (`now`: asked face to face, and gone with that moment: "Did you understand that?" was still waiting for an answer a week later.)
+  const asked = (who, text, date, now = false) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); if (at >= 0) asks.splice(at, 1); asks.push({ who, text, date, ...(now ? { now: true } : {}) }); };
   if (after.met?.name && people.length < PEOPLE_MOST && !people.some((one) => fold(one.name) === fold(after.met.name)) && fold(after.met.name) !== fold(person.name)) {
     people = [...people, normalizeKnown({ ...after.met, feels: 50, since: to, met: to })];
   }
@@ -699,16 +700,16 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
       const at = asks.findIndex((ask) => fold(ask.who) === fold(plan.who));
       if (at >= 0) asks.splice(at, 1);
       people = heard(people, plan.who, { date: plan.date, feels, text: plan.comes, wants: plan.wants, says: plan.ask });
-      asked(plan.who, plan.ask, plan.date);
+      asked(plan.who, plan.ask, plan.date, plan.waits === true);
     }
-    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
+    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, ...(plan.pursuit ? { again: true } : {}), went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
   }
   for (const [index, act] of list(lived?.acts).entries()) {
     // (Half as much as by what the player did: who only comes with a complaint has not fallen out with them.)
     const feels = Math.round((FEELS[act.feels] ?? 0) / 2);
     people = heard(people, act.who, { date: act.date, feels, text: act.title, wants: act.wants, says: act.ask });
     if (act.about) people = people.map((one) => (fold(one.name) === fold(act.who) ? { ...withTold(one, act.own), came: act.about } : one));
-    asked(act.who, act.ask, act.date);
+    asked(act.who, act.ask, act.date, act.waits === true);
     entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, lines: act.lines, who: act.who, feels });
   }
   for (const [index, piece] of list(lived?.news).entries()) {
@@ -872,8 +873,12 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
   const feels = FEELS[beat.feels] ?? 0;
   const over = Boolean(beat.ends);
   const went = { well: "done", part: "part", ill: "refused" }[beat.ends];
+  // (Whom they have come to know by name there is called by it from then on, and one of the people they know.)
+  const met = beat.introduced;
+  if (met) person = withMet(person, { feels: 55, wants: "", ...met }, { date: date || entry.date });
+  const named = (who) => (met?.was && fold(who) === fold(met.was) ? met.name : who);
   // (A page before there were scenes had only its text: that opens it.)
-  const lines = [...(entry.lines ?? (entry.text ? [{ who: "", says: entry.text }] : [])), { who: person.name, says: said, me: true }, ...beat.lines];
+  const lines = [...(entry.lines ?? (entry.text ? [{ who: "", says: entry.text }] : [])), { who: person.name, says: said, me: true }, ...beat.lines.map((line) => ({ ...line, who: named(line.who) }))];
   const { hangs, ...stood } = entry;
   const next = {
     ...stood, ...(hangs && !over ? { hangs } : {}), lines, could: over ? [] : list(beat.could), alone: beat.alone === true, ...(entry.kind === "plan" && over ? { went } : {}), ...(over ? { over: true, turned: beat.changed } : {}), ...(paid ? { money: (entry.money ?? 0) + paid } : {}),
