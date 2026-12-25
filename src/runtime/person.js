@@ -139,7 +139,7 @@ const normalizeEntry = (raw) => {
   return {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 1400),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
-    ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
+    ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
     ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 10) / 10 } : {}),
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
@@ -201,6 +201,8 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
+    // What is still open after the last pages, and comes back one day (AI/personChain.js).
+    ...(list(raw.loose).length ? { loose: list(raw.loose).map((one) => clean(one, 170)).filter(Boolean).slice(0, 6) } : {}),
     // Those they have lost.
     ...(list(raw.lost).length ? { lost: list(raw.lost).map((one) => ({ name: clean(one?.name, 60), is: clean(one?.is, 80), date: clean(one?.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
     times: list(raw.times).map(normalizeTime).filter(Boolean), timesSince: clean(raw.timesSince, 20),
@@ -216,7 +218,7 @@ export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|thei
 // A page of the diary in one piece, for whoever was there: since pages are scenes, their lines are
 // what is known of them. (Read for its text alone, a landlord knew that he had offered something and
 // no longer what: "the very delivery route you need to take to pay your rent", 2026-12-24.)
-export const pageTold = (entry, most = 600) => clean(entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
+export const pageTold = (entry, most = 600) => clean(entry?.you && !entry.lines?.length ? `(“You” is the player.) ${entry.text}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
 
 // Whether somebody was in a page: it is about them, or they speak in it.
 export const wasThere = (entry, name) => entry?.who === name || list(entry?.lines).some((line) => !line.me && line.who === name);
@@ -415,6 +417,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
+  list(person.loose).length ? `\n[Still open]\n${person.loose.map((one) => `- ${one}`).join("\n")}` : "",
   person.clock ? `\nIt is ${person.clock} now.` : "",
   person.stopped ? `\n[Where time stands still, on ${person.stopped.date}] ${person.stopped.until} From there it goes on.` : "",
   diary && person.diary.at(-1)?.kind === "opening" ? `\n[Where it has begun, on ${person.diary.at(-1).date}: there ${person.name} is. This has been, and none of it happens again]\n${pageTold(person.diary.at(-1), 1600)}` : "",
@@ -645,8 +648,13 @@ export const stoppedAt = (lived, { from = "", to = "", asked = 0 } = {}) => {
   const until = (one) => compareGameDates(one.date, waiting.date) <= 0;
   const plans = list(lived.plans).filter(until);
   const cut = plans.length < list(lived.plans).length;
-  return { to: waiting.date, lived: { ...lived, plans, acts: list(lived.acts).filter(until), news: list(lived.news).filter(until), others: list(lived.others).filter(until), ...(lived.story ? { story: lived.story.filter((one) => until(one.point)) } : {}), days: null, after: cut ? { health: lived.after?.health, mood: lived.after?.mood } : lived.after } };
+  return { to: waiting.date, lived: { ...lived, plans, acts: list(lived.acts).filter(until), news: list(lived.news).filter(until), others: list(lived.others).filter(until), ...(lived.between ? { between: list(lived.between).filter(until) } : {}), ...(lived.story ? { story: lived.story.filter((one) => until(one.point)) } : {}), days: null, after: cut ? { health: lived.after?.health, mood: lived.after?.mood } : lived.after } };
 };
+
+// The pages of a chain (AI/personChain.js) are told to "you", keep the order they were written in, and the last of them may leave something
+// to be done.
+const NTH_LAST = 99;
+const chained = (one) => (one.nth === undefined ? {} : { nth: one.nth, you: true, ...(one.spot ? { at: one.spot } : {}), ...(list(one.could).length ? { could: one.could } : {}) });
 
 // ---- What a period leaves behind -----------------------------------------------------------------
 
@@ -703,7 +711,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     }
     if (plan.hangs) {
       pursuits = pursuits.filter((one) => one.id !== plan.id);
-      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, who: plan.who, hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
+      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, ...chained(plan), who: plan.who, hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
       continue;
     }
     const named = plan.named ? sumNamed(plan.text, money.unit) : 0;
@@ -723,7 +731,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
       people = heard(people, plan.who, { date: plan.date, feels, text: plan.comes, wants: plan.wants, says: plan.ask });
       asked(plan.who, plan.ask, plan.date, plan.waits === true);
     }
-    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, ...(plan.pursuit ? { again: true } : {}), went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
+    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, ...(plan.pursuit ? { again: true } : {}), went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, ...chained(plan), who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
   }
   for (const [index, act] of list(lived?.acts).entries()) {
     // (Half as much as by what the player did: who only comes with a complaint has not fallen out with them.)
@@ -731,7 +739,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     people = heard(people, act.who, { date: act.date, feels, text: act.title, wants: act.wants, says: act.ask });
     if (act.about) people = people.map((one) => (fold(one.name) === fold(act.who) ? { ...withTold(one, act.own), came: act.about } : one));
     asked(act.who, act.ask, act.date, act.waits === true);
-    entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, lines: act.lines, who: act.who, feels });
+    entries.push({ id: `life-${round}-a${index + 1}`, date: act.date, round, kind: "people", title: act.title, text: act.story, lines: act.lines, ...chained(act), who: act.who, feels });
   }
   for (const [index, piece] of list(lived?.news).entries()) {
     const does = TOUCHES[piece.does] ?? {};
@@ -742,12 +750,15 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     if (does.pay && money.pay) money = { ...money, pay: round3(money.pay * does.pay) };
     if (piece.does === CALLED_UP) { work = `Soldier in the army of ${clean(country, 60) || "their country"}`; money = { ...money, pay: round3((money.pay || money.usual) * 0.8) }; }
     moodBy += (MOVES[piece.mood] ?? 0) / 2;
-    entries.push({ id: `life-${round}-n${index + 1}`, date: piece.date, round, kind: "news", title: piece.title, text: piece.story, ...(once ? { money: once } : {}), ...(before !== money || once ? { what: piece.does } : {}) });
+    entries.push({ id: `life-${round}-n${index + 1}`, date: piece.date, round, kind: "news", title: piece.title, text: piece.story, ...chained(piece), ...(once ? { money: once } : {}), ...(before !== money || once ? { what: piece.does } : {}) });
   }
   for (const [index, one] of list(lived?.others).entries()) {
-    if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, lines: [{ who: one.who, says: one.message }] });
+    if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, ...(one.story ? { text: one.story, ...chained(one) } : { lines: [{ who: one.who, says: one.message }] }) });
   }
-  for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
+  if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
+  for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
+  // (What stands between: AI/personChain.js.)
+  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, ...chained(one) });
   if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
@@ -788,7 +799,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     // (What hangs is the last of its day: the days stand still in it.)
-    diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
+    diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
+    ...(lived?.loose ? { loose: lived.loose } : {}),
     ...(lived?.newsRead ? { newsSince: to } : {}), ...(list(lived?.others).length ? { othersSince: to } : {}),
   });
 };
@@ -942,7 +954,7 @@ export const withSceneClosed = (person, entryId) => {
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;
-const isOpenPage = (person, entry) => ["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) && !entry.over && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+const isOpenPage = (person, entry) => (["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) || entry?.you === true) && !entry.over && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
 export const canStepIn = (person, entry, date) => isOpenPage(person, entry) && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7;
 // And one that others follow, whatever its day, where the days can end with it: what is done there changes what comes after ("you see
 // that we are losing, step in, and that changes the events after it too", a player, 2026-12-24), so those pages are not kept.

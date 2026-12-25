@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { CALLED_UP, canStepIn, stepsBack, chapterPages, hasLived, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
+import { FLY_TO } from "../../runtime/flyTo.js";
 import { keepReading, markOf, newPages, readingAt } from "../../runtime/lifeReading.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
@@ -299,6 +300,17 @@ export const LifeDays = ({ active = true }) => {
         window.addEventListener("oh:restore-point-saved", look);
         return () => { current = false; window.removeEventListener("oh:restore-point-saved", look); };
     }, [active, round, turnRunning]);
+    // The map goes where the page is: to another town than the page before, and not before the days are read.
+    const shown = person ? newPages(person) : [];
+    const open = shown.find((page) => markOf(page) === turned) ?? shown[person ? readingAt(browserStorage(), person, shown) : 0];
+    const place = active && open?.at ? `${open.at.lng},${open.at.lat}` : "";
+    const flown = useRef("");
+    useEffect(() => {
+        if (!place || flown.current === place) return;
+        flown.current = place;
+        const [lng, lat] = place.split(",").map(Number);
+        window.dispatchEvent(new CustomEvent(FLY_TO, { detail: { lng, lat } }));
+    }, [place]);
     if (!person) return null;
     // What has just passed is read a page at a time, from where it began; on its last page the rest is there again.
     const pages = newPages(person);

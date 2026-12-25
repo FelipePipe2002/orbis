@@ -91,7 +91,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       ask: words(0, 200, `The question that is left for ${name} to answer now, only the words they say. Else empty.`),
     }) },
     systemPrompt: [
-      `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
+      `You lead a scene of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       oddTold(person, entry.date),

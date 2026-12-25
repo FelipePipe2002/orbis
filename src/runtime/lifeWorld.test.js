@@ -78,7 +78,9 @@ test("facts hold in their days, for whom they are meant, and not where what they
 test("a point is theirs, near or far, and the days stop at the first that is theirs", () => {
   const due = storyDue(life, null, mara(), { from: "2000-08-31", to: "2001-06-01" });
   assert.deepEqual(due.map((point) => [point.id, point.near]), [["choice", "mine"], ["fire", "near"], ["war", "mine"], ["fair@2001", "far"]]);
-  assert.equal(storyHolds(due).id, "choice");
+  assert.equal(storyHolds(due).id, "war", "what only settles something of them is passed through");
+  const own = (id, date) => ({ id, date, near: "mine", opens: "Now." });
+  assert.equal(storyHolds([own("train", "2000-09-01"), own("lake", "2000-09-01"), own("feast", "2000-09-02"), own("duel", "2000-10-01")]).id, "feast", "one evening is told through to its end");
   const other = { name: "Pim", tags: ["student"], entered: "2000-09-01" };
   assert.equal(nearness(life.story[0], other, life), "mine");
   assert.equal(nearness({ ...life.story[0], own: false }, other, life), "near");

@@ -1,4 +1,5 @@
 /*! Open Historia — portions (standalone map-editor mode) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { FLY_TO, flyTo } from "./runtime/flyTo.js";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import UI from "./Game/GameUI/main.jsx";
 
@@ -71,6 +72,13 @@ function GameApp() {
   const worldIdleRef = useRef(false);
   const [startupState] = useState(createMenuStartupState);
   const [isReady, setIsReady] = useState(false);
+  // A page of somebody's days asks the map to go where it is. (Asked while the game was still opening, it is gone to once that has.)
+  const flyWanted = useRef(null);
+  useEffect(() => {
+    const go = (event) => { if (!worldIdleRef.current || !flyTo(mapRef.current, event.detail)) flyWanted.current = event.detail; };
+    window.addEventListener(FLY_TO, go);
+    return () => window.removeEventListener(FLY_TO, go);
+  }, []);
   // The page starts on the main menu with no game loaded behind it: no map,
   // none of a game's regions, tiles, borders or labels. The map is mounted when
   // the player opens a game (runtime/gameEntry.js says who counts as opening
@@ -244,6 +252,7 @@ function GameApp() {
   const handleFirstWorldIdle = () => {
     if (worldIdleRef.current) return;
     worldIdleRef.current = true;
+    if (flyWanted.current) { flyTo(mapRef.current, flyWanted.current); flyWanted.current = null; }
 
     // Warm the AI chunk now that the map has settled, so the player's first turn
     // pays for the turn and not for the download too.

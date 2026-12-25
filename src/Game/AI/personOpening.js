@@ -31,7 +31,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       ...couldField(name, language),
     }) },
     systemPrompt: [
-      `You write the first page of a life-simulation game. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ country, date, facts, rules }),
+      `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ country, date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 1200)}` : "", nameTold(person)].filter(Boolean).join(" "),
       describeSkills(person.skills, { least: 45 }).slice(0, 8).join("\n"),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",

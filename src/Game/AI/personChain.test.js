@@ -1,0 +1,89 @@
+/*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { LOOSE_MOST, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
+
+const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
+const roll = () => 0.4;
+
+test("a day is not one page, and a month not thirty", () => {
+  assert.deepEqual([0.5, 1, 2, 7, 30, 90].map((days) => eventsFor(days)), [2, 5, 7, 8, 9, 11]);
+  assert.ok(eventsFor(1, 6) >= 8, "what is certain has something between");
+  assert.equal(eventsFor(90, 30), 12);
+});
+
+test("what is certain keeps its day and its order, and the rest stands on the days that have least", () => {
+  const beats = [{ id: "s0", date: "1991-09-01", hour: 0, told: "The train." }, { id: "s1", date: "1991-09-01", hour: 3, told: "The hat." }, { id: "p0", date: "1991-09-02", told: "The knight." }];
+  const laid = layDays(eli, beats, { count: 8, from: "1991-08-31", days: 2, roll });
+  assert.equal(laid.length, 8);
+  assert.deepEqual(laid.filter((one) => one.of).map((one) => one.of), ["s0", "s1", "p0"]);
+  assert.deepEqual(laid.map((one) => one.date), [...laid.map((one) => one.date)].sort());
+  assert.ok(laid.filter((one) => !one.of).every((one) => one.goes.length > 20));
+  assert.equal(new Set(laid.filter((one) => !one.of).map((one) => one.goes)).size, 5, "each brings something else");
+  assert.equal(laid[0].hour, "in the morning");
+  assert.equal(layDays(eli, beats, { count: 8, from: "1991-08-31", days: 2, roll, end: "s1" }).at(-1).of, "s1", "where the days stop in one of them, it is the last");
+});
+
+test("what goes on for days begins on one page and goes on on another", () => {
+  const [beat] = beatsOf(eli, { plans: [{ id: "k", text: "I ask the knight to move {it does}", so: "The knight takes half a step.", date: "1991-09-04", went: "done", comes: "It moves.", begins: "It stays what it is, and faces away in the morning.", first: "1991-09-03" }] });
+  assert.match(beat.told, /“I ask the knight to move” This has come true, wholly: The knight takes half a step/);
+  assert.deepEqual(inSteps([beat], 4).map((one) => [one.id, one.date]), [["p0+", "1991-09-03"], ["p0", "1991-09-04"]]);
+  assert.match(inSteps([beat], 4)[0].told, /first try[\s\S]*faces away/);
+  assert.equal(inSteps([beat], 1).length, 1);
+});
+
+test("the notes and the pages are read from plain words, and find their way back", () => {
+  const laid = [{ of: "p0", date: "1991-09-03", hour: "in the evening", told: "The knight." }, { of: "", date: "1991-09-03", hour: "late, before sleep", goes: "A shoe is lost." }];
+  const events = readIdeas("Here they are:\n1. **Tom** borrows it.\n\n2. The shoe is on the owl.\nIt minds.", laid);
+  assert.deepEqual(events.map((one) => one.happens), ["Tom borrows it.", "The shoe is on the owl. It minds."]);
+  const long = "You set it on your palm and wait, and it does what wood does. Tom says that he has known quicker tables. You put it back beside the lamp, where it looks at the wall.";
+  const pages = readPages(`# 4. The Knight Declines\n${long}\n\n# 5. **A Shoe Too Few**\n${long.replaceAll("it", "she")}`, events, { at: 3 });
+  assert.deepEqual(pages.map((page) => page.title), ["The Knight Declines", "A Shoe Too Few"]);
+  assert.deepEqual(readPages(`4. The Knight Declines\n${long}\n\n**5. A Shoe Too Few**\n${long.replaceAll("it", "she")}`, events, { at: 3 }).map((page) => page.title), ["The Knight Declines", "A Shoe Too Few"]);
+  const told = chainTold(pages);
+  assert.deepEqual([told.p[0].nth, told.between[0].nth, told.between[0].title], [0, 1, "A Shoe Too Few"]);
+  assert.equal(readPages("# 4. Short\nNo.", events, { at: 3 }).length, 0);
+  const fresh = "Tom holds the shoe up to the lamp and counts the holes in it, twice, because he does not trust the first number, and then he gives it back to the owl.";
+  assert.equal(readPages(`# 4. Again\nYou walk past the rows of buses sleeping in the dust. ${fresh}`, [events[0]], { at: 3, soFar: [{ text: "You nod. You walk past the rows of buses sleeping in the dust." }] })[0].text, fresh);
+});
+
+test("the pages before stand in view, how they stop is said, and what is open is handed on", () => {
+  const event = { of: "", date: "1991-09-03", hour: "in the evening", goes: "", happens: "The shoe is found." };
+  const asked = buildPagesRequest(eli, [event], { at: 1, soFar: [{ title: "One", happens: "A shoe is lost.", text: `${"It rains. ".repeat(60)}You go on one shoe.` }], last: true, cliff: "asks" }).userMessage;
+  assert.match(asked, /1\. One\. A shoe is lost\.\nThe last of these pages ended so: … [\s\S]{200,320}You go on one shoe\.[\s\S]*2\. Tuesday 3 September, in the evening\. The shoe is found/);
+  assert.match(asked, /asks you to decide something/);
+  assert.match(buildPagesRequest(eli, [event], { last: true, holds: "The door opens." }).userMessage, /stops in this very moment[\s\S]*The door opens/);
+  const { systemPrompt } = buildIdeasRequest(eli, [event], { loose: ["Tom waits for an answer, Thursday"], before: [{ date: "1991-09-02", title: "Two", text: `${"x ".repeat(400)}and the light goes out.` }] });
+  assert.match(systemPrompt, /Still open from before[\s\S]*Tom waits/);
+  assert.match(systemPrompt, /ended so: … [\s\S]*the light goes out/);
+  assert.ok(systemPrompt.length < 6000);
+  const left = readLeft({ asks: "Tom", ask: "Are you in?", could: [], loose: ["Tom waits for an answer, Thursday", "Tom waits for an answer, Thursday", "short"] });
+  assert.deepEqual([left.ask, left.loose], ["Are you in?", ["Tom waits for an answer, Thursday"]]);
+  assert.equal(buildLeftRequest(eli, [{ ...event, title: "Two", text: "You go." }]).tool.schema.properties.loose.maxItems, LOOSE_MOST);
+});
+
+test("the pages stand in the diary in the order they were told, and say who \"you\" is", () => {
+  const after = withDaysLived(eli, {
+    plans: [{ id: "k", text: "I ask the knight to move", date: "1991-09-03", went: "done", comes: "It moves.", title: "Half a Step", story: "You wait, and it moves.", lines: [], nth: 2 }],
+    between: [{ date: "1991-09-03", title: "First", story: "You lose a shoe.", nth: 0 }, { date: "1991-09-03", title: "Last", story: "Tom looks at you.", nth: 3, could: ["I nod."] }],
+    story: [{ point: { id: "x", date: "1991-09-03" }, title: "Second", story: "A hat sings.", lines: [], nth: 1 }],
+    loose: ["Tom waits for an answer"], ask: { who: "Tom Boot", text: "Are you in?", date: "1991-09-03" },
+  }, { from: "1991-09-02", to: "1991-09-04", round: 2 });
+  const pages = after.diary.filter((entry) => entry.round === 2 && !["skill", "money"].includes(entry.kind));
+  assert.deepEqual(pages.map((entry) => entry.title), ["First", "Second", "Half a Step", "Last"]);
+  assert.deepEqual([pages[3].could, after.loose, after.asks.map((ask) => ask.text)], [["I nod."], ["Tom waits for an answer"], ["Are you in?"]]);
+  assert.match(pageTold(pages[0]), /“You” is the player.*You lose a shoe/);
+  assert.deepEqual(normalizePerson(after), after);
+});
+
+test("in a note the player is always you", () => {
+  assert.equal(toYou("Eli waits. Eli Marsh's mother, Ida Marsh, asks Eli why Elias left.", eli), "You waits. Your mother, Ida Marsh, asks you why Elias left.");
+});
+
+test("a page says where it is, by the towns it names and nobody's own name", () => {
+  assert.deepEqual(placesIn("Tom drives to Hogsmeade and on to San Luis, where Tom Boot says that Ida waits. Rain falls.", ["Tom Boot", "Ida Marsh"]), ["Hogsmeade", "San Luis"]);
+  const after = withDaysLived(eli, { plans: [{ id: "k", text: "I ask the knight to move", date: "1991-09-03", went: "done", comes: "It moves.", title: "Half a Step", story: "You wait.", lines: [], nth: 0, spot: { name: "Hogsmeade", lng: -4.8, lat: 57.1 } }] }, { from: "1991-09-02", to: "1991-09-04", round: 2 });
+  assert.equal(after.diary.find((entry) => entry.kind === "plan").at.name, "Hogsmeade");
+  assert.equal(after.plans.length, 0, "a place is no page of the scenario's");
+});

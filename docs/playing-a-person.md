@@ -183,6 +183,18 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **What somebody never forgets** (`lasting`, four at most) is chosen from what falls out of their memory (`older`), each thing weighed by itself. Asked for the numbers of the great ones, the 9B kept a cup of tea and forgot a loan. Good or bad for life moves for good what they come back to feeling (`base`), and now and then a visit touches it (`oldThing`).
 - **The right page at the right time** (`pagesAbout`, `nearestTo`): what is said or planned is held against the older pages by sentence vectors, those lived with whoever is spoken to only. On a life of forty pages Qwen3-Embedding put the right one first for twelve of twelve questions, also in another language; from 0.27 with one person and 0.38 among all, small talk brings nothing back. The model the game carries finds fewer and none that are wrong. Without either, nothing comes back, and nothing else changes.
 
+## The days as one chain
+
+"Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.
+
+- **The game lays the days out** (`layDays`, `eventsFor`): how many events, on which day, at what hour; what is certain (`beatsOf`: plans, visits, letters, news, the scenario's story) in its order; and what goes into those between (`GOES_IN`). Asked to plan them itself, the 35B took a minute for a list in which dinner came before the train.
+- **Then it is asked what happens, in plain words** (`buildIdeasRequest`, some 20 s): a numbered list, "throw away what one would expect", and one thing that runs through at least four of them. In fields it filled in what one expects. With thinking switched on it thought for two minutes and never answered.
+- **Then the pages, three at a time** (`buildPagesRequest`), to "you", with an example of the manner. What was told before is given as its notes, and only the end of the last page as it stands: with the pages themselves in view, a bus driver's week was from its fifth page on the first four over again. A sentence that has stood there is left out by code (`readPages`).
+- **What stays open** (`buildLeftRequest`, `person.loose`) goes into the next days, and into every talk.
+- **Own moments run through** (`storyHolds`) where they only settle something of the player's person, or where the next one follows within a day. A House is chosen first (`buildChosenRequest`), so that the pages after it know it. Going back to such a page unsettles it again (`chosen` of the last days).
+- **A page has a place** (`at`), a town it names or where they live, and the map goes there (`runtime/flyTo.js`).
+- Where the chain cannot be told, the days are told page by page, as before.
+
 ## A world to live in
 
 "I want to be able to play the complete story as a new character or one of them", with "points in history … hidden to the player, so that it does not happen that those things do not happen because the AI forgot" (a player, 2026-12-24). A scenario may carry `world.life` (`runtime/lifeWorld.js`, whose head lists every field): what holds there, its money, paper, school and people, and its story. Nothing in the app knows which world it is. A game with it is lived only: no country is simulated.

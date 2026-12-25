@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personChain.js, gameplay.js tellAsChain, runtime/lifeWorld.js storyHolds, runtime/flyTo.js, runtime/person.js loose.
+    id: "2026-12-one-chain-of-days",
+    kind: "minor",
+    date: "2026-12-29",
+    banners: [{
+      title: "One chain of days",
+      items: [
+        "Your days are told as one story now. Whoever you met on one page turns up on the next, a thing you lost is found in somebody else's hand, and jokes come back.",
+        "The pages speak to you, and know you: your family, your things, what you are good at and what goes wrong for you.",
+        "What you set out to do takes shape over several pages, and where it fails it still leads somewhere.",
+        "What stays open is remembered: a promise, a debt, something strange you saw. It comes back in the days after.",
+        "The days end where something is about to happen or somebody wants an answer. Important days are told through to their end, and you can step into any page.",
+        "The map goes where the page is, and most turns are quicker.",
+      ],
+    }],
+  },
+  {
     // AI/gameplay.js withStorySettled, fallenBy and `standing`, AI/personStory.js playedTold, AI/personRequest.js joined.
     id: "2026-12-it-stays-done",
     kind: "minor",
