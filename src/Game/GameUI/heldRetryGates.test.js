@@ -33,10 +33,11 @@ test("a held turn's retry greys out every way of starting another turn", () => {
     assert.match(panel, /const busy = isLoading \|\| isRetryingHeld;/);
     assert.match(panel, /const blocked = busy \|\| sceneInProgress;/);
     // The duration buttons, Auto-jump and the custom amount all read `blocked`.
-    assert.match(panel, /<JumpNode isLoading=\{blocked\} opt=\{opt\} onJump=\{onJump\} \/>/);
-    assert.match(panel, /if \(blocked\) \{\s*return;\s*\}\s*\(person \? onUntil : onAutoJump\)\(\);/);
+    assert.match(panel, /<JumpNode [^>]*isLoading=\{blocked\}/);
+    assert.match(panel, /data-until=[^>]*disabled=\{blocked\}/);
+    assert.match(panel, /if \(blocked\) \{\s*return;\s*\}\s*if \(automatic\) \{\s*\(person \? onUntil : onAutoJump\)\(\);/);
     assert.match(panel, /if \(!Number\.isFinite\(amount\) \|\| amount <= 0 \|\| blocked\) return;/);
-    assert.match(panel, /disabled=\{blocked \|\| !customValue\}/);
+    assert.match(panel, /disabled=\{blocked \|\| \(custom && !customLanding\)\}/);
     // Undo reads `busy`: a scene in progress does not stop an undo, a turn being made does.
     assert.match(panel, /disabled=\{busy\}\s*onClick=\{\(\) => \{ if \(!busy\) onUndo\(\); \}\}/);
     assert.equal(/disabled=\{isLoading\}/.test(panel), false, "nothing in the panel asks isLoading alone any more");

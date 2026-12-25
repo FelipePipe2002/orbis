@@ -53,15 +53,13 @@ test("Diplomacy list, tabs, unread filter, thread controls and workspace use the
 });
 
 test("Events and Timeline use shared surfaces without changing skip guards", () => {
-  assert.match(time, /const panelSurface = \{[\s\S]*?backgroundColor: "var\(--oh-ui-overlay,/);
+  assert.match(time, /<MapPanel title="Timeline"/);
   assert.match(time, /const EventCard = [\s\S]*?<Paper>[\s\S]*?<Prose>/);
   assert.match(time, /<MapPanel title="Events"/);
-  assert.match(time, /const JumpNode = [\s\S]*?background: hovered \? "var\(--oh-ui-hover,/);
-  assert.match(time, /background: "var\(--oh-ui-active, rgba\(37,99,235,0\.2\)\)"/);
-  assert.match(time, /background: "var\(--oh-ui-overlay-strong, rgba\(0,0,0,0\.25\)\)"/);
+  assert.match(time, /const JumpNode = [\s\S]*?<Row aria-pressed=\{selected\}/);
   assert.match(time, /const blocked = busy \|\| sceneInProgress;/);
-  assert.match(time, /disabled=\{blocked \|\| !customValue\}/);
-  assert.match(time, /onClick=\{runCustomJump\}[\s\S]*?background: "var\(--oh-ui-active,/);
+  assert.match(time, /<Button primary onClick=\{start\} disabled=\{blocked \|\| \(custom && !customLanding\)\}/);
+  assert.match(time, /<Field id="oh-tl-amount"/);
   assert.match(time, /<Button aria-expanded=\{showMapChanges\}/);
   assert.match(time, /<Tag key=\{tag\}>/);
   assert.match(time, /lookups\?\.focusLink\?\.\(link.bounds\)/);

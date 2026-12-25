@@ -74,6 +74,9 @@ const NEW_UPDATES = [
           "Choose a headline to read the story beside it. Use the up and down arrows to move through the list.",
           "Filter by subject without seeing what happens next.",
         ] },
+        { heading: "Timeline", icon: "sun", items: [
+          "Choose how long to wait. Check the date and request cost, then press Let time pass.",
+        ] },
         { heading: "Finding a place", icon: "eye", items: [
           "Search results show the place and its region on separate lines.",
           "Use the arrow keys to choose a result and press Enter to go there.",

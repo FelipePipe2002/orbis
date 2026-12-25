@@ -1,9 +1,8 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-import { Button, Figure, Icon, Label, Meta, Paper, Prose, Row, Scale, Scroll, Section, Tab, Tabs, Tag } from "./orbis/parts.jsx";
+import { Button, Field, Figure, Icon, Label, Meta, Paper, Prose, Row, Scale, Scroll, Section, Tab, Tabs, Tag } from "./orbis/parts.jsx";
 import { MapPanel } from "./orbis/MapPanel.jsx";
 import { DatePlate } from "./orbis/Frame.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import dayjs from "dayjs";
 import advancedFormat from "dayjs/plugin/advancedFormat";
 import {
@@ -71,8 +70,6 @@ import { foreseenFronts, onForeseenFronts } from "../AI/foreseenFronts.js";
 import { strikeBounds, strikesOfEvent } from "../../runtime/strikes.js";
 import { replayStrikes, showStrikesOfEvent } from "../Map/strikeStore.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
-import { PANEL_CLEARANCE_REM, panelSizeCss } from "./panelSize.js";
-import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { StorylinesList } from "./storylines.jsx";
 import { primeRuntimeValue } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
@@ -100,77 +97,6 @@ import { prehistoryHasContent } from "../../runtime/scenarioPrehistory.js";
 import { rememberSkipLength, scheduleFrontsPrethink, stopFrontsPrethink } from "../AI/frontPrethink.js";
 
 dayjs.extend(advancedFormat);
-
-const TIMELINE_STYLE_ID = "timeline-ui-style";
-// Clamped so the timeline panel and widget always fit phone screens.
-const PANEL_WIDTH = "min(26.25rem, calc(100vw - 0.9rem))";
-
-const ensureTimelineStyles = () => {
-    if (typeof document === "undefined" || document.getElementById(TIMELINE_STYLE_ID)) {
-        return;
-    }
-
-    const style = document.createElement("style");
-    style.id = TIMELINE_STYLE_ID;
-    style.textContent = `
-    @keyframes timeline-spin {
-        from { transform: rotate(0deg); }
-        to { transform: rotate(360deg); }
-    }
-
-    `;
-    document.head.appendChild(style);
-};
-
-// An event description is written in paragraphs now, and a model that separates
-// them with a single newline used to have them glued back into one block:
-// CommonMark treats a lone newline as a space. So event bodies and documents go
-// through the shared renderer (markdown.jsx) like every other model text:
-// remark-breaks makes a lone newline a real break, remark-gfm gets the rest of
-// the vocabulary a model reaches for (tables), normalizeMarkdown repairs the
-// <br>/<b> tags it writes instead of markdown, and links open in the system
-// browser. `bare`: the card keeps its own stylesheet (.timeline-markdown) rather
-// than borrowing .oh-md, which is sized for a side panel.
-const SpinnerRing = ({ size = 14, tone = "rgba(255,255,255,0.88)" }) => {
-    useEffect(() => {
-        ensureTimelineStyles();
-    }, []);
-
-    return (
-        <svg
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        style={{ animation: "timeline-spin 0.7s linear infinite" }}
-        >
-        <circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,0.2)" strokeWidth="2.2" />
-        <path d="M12 4a8 8 0 0 1 8 8" stroke={tone} strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-    );
-};
-
-const CloseIcon = () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-);
-
-const panelSurface = {
-    backgroundColor: "var(--oh-ui-overlay, var(--oh-hud-bg-strong))",
-    backdropFilter: "var(--oh-hud-blur)",
-    border: "1px solid var(--oh-ui-line, var(--oh-hud-border))",
-    borderRadius: "18px",
-    boxShadow: "var(--oh-hud-shadow)",
-    color: "white",
-    fontFamily: "sans-serif",
-    overflow: "hidden",
-    position: "fixed",
-    width: PANEL_WIDTH,
-    zIndex: 9998,
-};
 
 const formatDate = (value, pattern = "MMM D, YYYY") => {
     if (!value) {
@@ -664,129 +590,7 @@ const EngineChangesNote = ({ receipt }) => {
     );
 };
 
-const PanelChrome = ({
-    children,
-    eyebrow,
-    isOpen,
-    subtitle,
-    title,
-    topOffset,
-    onClose,
-    // Which size it keeps (panelSize.js), what its header carries beside the
-    // title, and what stays in reach under the scrolled part.
-    sizeKey = "timeline",
-    headerTools = null,
-    footer = null,
-    // Another view is another scrolled part, which begins at its top.
-    bodyKey = "",
-}) => {
-    const hasHeaderText = Boolean(eyebrow || title || subtitle);
-    const panelRef = React.useRef(null);
-    const [size, setSize] = usePanelSize(sizeKey);
-    const isTouch = useTouchPrimary();
-    const isMobile = useIsMobile();
-    const sizeCss = panelSizeCss(sizeKey, isTouch ? null : size, { appHeight: APP_HEIGHT, tall: sizeKey === "events" });
-
-    return (
-        <div
-        ref={panelRef}
-        style={{
-            ...panelSurface,
-            // Out below by its own height, whatever that is.
-            bottom: isOpen ? `calc(4.9rem + ${SAFE_BOTTOM})` : `calc(-1 * ${APP_HEIGHT})`,
-            display: "flex",
-            flexDirection: "column",
-            // Its own default or the size dragged to, never past the 9rem the
-            // top bar and the dock need (panelSize.js).
-            height: sizeCss.height,
-            maxHeight: `calc(${APP_HEIGHT} - ${PANEL_CLEARANCE_REM}rem)`,
-            width: sizeCss.width,
-            left: `calc(0.5rem + ${SAFE_LEFT})`,
-            maxWidth: `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})`,
-            minHeight: "10rem",
-            opacity: isOpen ? 1 : 0,
-            pointerEvents: isOpen ? "auto" : "none",
-            transition: "bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease",
-        }}
-        >
-        {!isTouch && <PanelCorner panelRef={panelRef} size={size} onCommit={setSize} shown={isOpen} />}
-        <div
-        style={{
-            borderBottom: hasHeaderText ? "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))" : "none",
-            flexShrink: 0,
-            padding: hasHeaderText ? "0.9rem 1.75rem 0.75rem 1.25rem" : "0.7rem 1.75rem 0 0.75rem",
-        }}
-        >
-        <div style={{ alignItems: "center", display: "flex", gap: "0.75rem", justifyContent: hasHeaderText ? "space-between" : "flex-end" }}>
-        {hasHeaderText && (
-            <div style={{ minWidth: 0 }}>
-            {eyebrow && (
-                <div style={{ color: "rgba(147,197,253,0.75)", fontSize: "0.64rem", fontWeight: 700, letterSpacing: "0.14em", marginBottom: "0.12rem", textTransform: "uppercase" }}>
-                {eyebrow}
-                </div>
-            )}
-            {title && (
-                <div style={{ color: "rgba(255,255,255,0.96)", fontSize: "1rem", fontWeight: 700 }}>
-                {title}
-                </div>
-            )}
-            </div>
-        )}
-        {headerTools && !isMobile && <div style={{ marginLeft: "auto" }}>{headerTools}</div>}
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={onClose}
-        style={{
-            background: "none",
-            border: "none",
-            borderRadius: "6px",
-            color: "rgba(255,255,255,0.5)",
-            cursor: "pointer",
-            display: "flex",
-            fontSize: "1.1rem",
-            lineHeight: 1,
-            padding: "0.15rem 0.3rem",
-            transition: "all 0.15s ease",
-        }}
-        onMouseEnter={(event) => {
-            event.currentTarget.style.background = "rgba(255,255,255,0.08)";
-            event.currentTarget.style.color = "white";
-        }}
-        onMouseLeave={(event) => {
-            event.currentTarget.style.background = "none";
-            event.currentTarget.style.color = "rgba(255,255,255,0.5)";
-        }}
-        aria-label="Close panel"
-        >
-        <CloseIcon />
-        </button>
-        </div>
-        {/* On a phone the title and the views do not fit beside each other. */}
-        {headerTools && isMobile && <div style={{ display: "flex", marginTop: "0.55rem" }}>{headerTools}</div>}
-        {/* A line of its own: beside the switch and the ✕ a phone broke it into five. */}
-        {subtitle && (
-            <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.76rem", lineHeight: "1.45", marginTop: "0.2rem" }}>
-            {subtitle}
-            </div>
-        )}
-        </div>
-
-        <div key={bodyKey} style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.85rem", minHeight: 0, overflowY: "auto", padding: "0.95rem 1.25rem 1.25rem", scrollbarColor: "rgba(255,255,255,0.22) transparent", scrollbarWidth: "thin" }}>
-        {children}
-        </div>
-        {footer && (
-            <div style={{ borderTop: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", flexShrink: 0, padding: "0.7rem 1.25rem 0.8rem" }}>
-            {footer}
-            </div>
-        )}
-        </div>
-    );
-};
-
-// How the Events panel shows a turn: every story open, or its headlines alone
-// to pick from, kept on this device; or the matters that run across turns
-// (storylines.jsx), which is a look aside and not kept.
+// How long to wait for the next moment in a person’s life.
 const UNTIL_WEEKS = 4;
 const EVENTS_VIEW_KEY = "oh-events-view";
 const readEventsView = () => {
@@ -838,7 +642,7 @@ const RequestsTodayCaption = ({ person = false }) => {
     return (
         <div
         title="Counted on this device since midnight Pacific time. Change what the game spends in Settings → AI → AI requests."
-        className={nearlyOut ? "oh-tl-requests is-low" : "oh-tl-requests"}
+        className="oh-tl-requests" data-low={nearlyOut || undefined}
         >
             {day.noLimit
                 ? <><span data-no-translate>{day.used}</span> AI requests used today</>
@@ -859,40 +663,14 @@ const RequestsTodayCaption = ({ person = false }) => {
 };
 
 // A stop on the line: how long, and the day it is then. `opt.more`: a word more, "in the evening".
-const JumpNode = ({ isLoading, opt, onJump }) => {
-    const [hovered, setHovered] = useState(false);
-
-    return (
-        <button
-        type="button"
-        className="oh-tap-row oh-tl-stop"
-        aria-disabled={isLoading || undefined}
-        data-days={opt.days}
-        title={opt.title}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={() => {
-            if (isLoading) {
-                return;
-            }
-
-            onJump(opt.days);
-        }}
-        style={{
-            background: hovered ? "var(--oh-ui-hover, rgba(255,255,255,0.12))" : "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))",
-            border: hovered ? "1px solid var(--oh-ui-accent, rgba(255,255,255,0.34))" : "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
-            cursor: isLoading ? "default" : "pointer",
-            opacity: isLoading ? 0.6 : 1,
-        }}
-        >
+const JumpNode = ({ isLoading, opt, selected, onChoose }) => (
+    <Row aria-pressed={selected} disabled={isLoading} data-days={opt.days}
+        onClick={() => onChoose(opt.days)}>
         <b>{opt.label}</b>
-        <span><span data-no-translate>{opt.sublabel}</span>{opt.more && <>{", "}<span>{opt.more}</span></>}</span>
-        </button>
-    );
-};
+        <Meta><span data-no-translate>{opt.sublabel}</span>{opt.more && <>{", "}<span>{opt.more}</span></>}</Meta>
+    </Row>
+);
 
-// What the open request is doing, in the words the row shows under the phase
-// (AI/requestActivity.js names the three states).
 const REQUEST_ACTIVITY_TEXTS = {
     waiting: "Waiting for the model to answer…",
     thinking: "The model is thinking…",
@@ -924,7 +702,13 @@ const readSkipProgress = (startedAt) => ({
 //
 // The clock ticks in here, once a second and whenever the request changes
 // state, so the panel around the row is not rendered again for it.
-const SkipProgressRow = ({ label, onCancel, startedAt = 0 }) => {
+// A phase, not time elapsed. Some turns skip a stage or start writing
+// again at the next segment. An unknown phase just gets its label.
+const skipStage = {
+    reading: 0, fighting: 1, writing: 1, living: 1, governing: 1, stories: 1,
+    checking: 2, placing: 2, applying: 3, recordingWar: 3, board: 3, history: 3,
+};
+const SkipProgressRow = ({ label, phase, onCancel, startedAt = 0 }) => {
     const [progress, setProgress] = useState(() => readSkipProgress(startedAt));
     useEffect(() => {
         const refresh = () => setProgress(readSkipProgress(startedAt));
@@ -939,8 +723,9 @@ const SkipProgressRow = ({ label, onCancel, startedAt = 0 }) => {
 
     return (
         <div className="dispatch-progress">
+            {Number.isInteger(skipStage[phase]) && <Scale count={4} current={skipStage[phase]} />}
             <div className="dispatch-line">
-                <SpinnerRing size={15} tone="var(--orb-brass-bright)" />
+                <Icon name="time" />
                 <span>{label || "Simulating…"}</span>
                 {progress.elapsed && <Figure data-no-translate>{progress.elapsed}</Figure>}
                 {onCancel && <Button risk onClick={onCancel}>Cancel</Button>}
@@ -1030,93 +815,68 @@ const HeldFailureList = ({ failures }) => {
     const orders = failures?.orders ?? [];
     if (!events.length && !orders.length) return null;
     return (
-        <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+        <ul>
         {events.map((event) => (
             <li key={`event-${event.title}`}>
-            <span data-no-translate style={{ fontWeight: 600 }}>{event.title}</span>
-            <span style={{ color: "rgba(253,230,138,0.72)" }}> — {event.reason}</span>
+            <span data-no-translate>{event.title}</span>
+            <span> — {event.reason}</span>
             </li>
         ))}
         {orders.map((order) => (
             <li key={`order-${order.id}`}>
-            <span style={{ fontWeight: 600 }}>Order: {order.title}</span>
-            <span style={{ color: "rgba(253,230,138,0.72)" }}> — not carried out</span>
+            <span>Order: {order.title}</span>
+            <span> — not carried out</span>
             </li>
         ))}
         </ul>
     );
 };
 
-const heldButtonStyle = (primary, busy) => ({
-    background: primary ? "rgba(251,191,36,0.18)" : "rgba(255,255,255,0.06)",
-    border: primary ? "1px solid rgba(251,191,36,0.4)" : "1px solid rgba(255,255,255,0.16)",
-    borderRadius: "12px",
-    color: primary ? "#fde68a" : "rgba(255,255,255,0.72)",
-    cursor: busy ? "default" : "pointer",
-    flex: 1,
-    fontSize: "0.76rem",
-    opacity: busy ? 0.6 : 1,
-    padding: "0.5rem 0.7rem",
-});
-
 const HeldTurnNotice = ({ held, isRetrying, progressLabel, onRetry, onDiscard, onCancel = null, onRetryWholeSkip = null }) => {
     const notice = HELD_NOTICE[held.kind];
     if (!notice) return null;
     return (
-        <div
-        style={{
-            background: "rgba(120,53,15,0.28)",
-            border: "1px solid rgba(251,191,36,0.35)",
-            borderRadius: "16px",
-            color: "#fde68a",
-            display: "flex",
-            flexDirection: "column",
-            fontSize: "0.76rem",
-            gap: "0.7rem",
-            lineHeight: "1.5",
-            padding: "0.85rem 0.9rem",
-        }}
-        >
+        <div className="time-warning">
         <div>{held.message}</div>
         {notice.playerEvents && <HeldFailureList failures={held.failures} />}
         {/* A failed retry otherwise re-renders the identical message, so the
             button reads as dead even though it ran. Say plainly that it was
             tried and did not work. */}
         {held.retries > 0 && !isRetrying && (
-            <div style={{ color: "rgba(253,230,138,0.68)", fontSize: "0.72rem" }}>
+            <div>
             Tried {held.retries === 1 ? "once" : `${held.retries} times`} — {notice.stillFailing}
             </div>
         )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            <button type="button" className="oh-tap-row" disabled={isRetrying} onClick={() => onRetry()} style={heldButtonStyle(true, isRetrying)}>
+        <div className="time-actions">
+            <Button disabled={isRetrying} onClick={() => onRetry()}>
             {isRetrying ? ((notice.showProgress && progressLabel) || notice.retrying) : notice.retry}
-            </button>
+            </Button>
             {notice.canContinue && (
-                <button type="button" className="oh-tap-row" disabled={isRetrying} onClick={() => onRetry({ withoutFailedChecks: true })} style={heldButtonStyle(false, isRetrying)}>
+                <Button disabled={isRetrying} onClick={() => onRetry({ withoutFailedChecks: true })}>
                 Continue without them
-                </button>
+                </Button>
             )}
             {notice.playerEvents && (
                 <>
-                <button type="button" className="oh-tap-row" disabled={isRetrying || typeof onRetryWholeSkip !== "function"} onClick={() => onRetryWholeSkip?.()} style={heldButtonStyle(false, isRetrying)}>
+                <Button disabled={isRetrying || typeof onRetryWholeSkip !== "function"} onClick={() => onRetryWholeSkip?.()}>
                 Retry the whole skip
-                </button>
-                <button type="button" className="oh-tap-row" disabled={isRetrying} onClick={() => onRetry({ keep: true })} style={heldButtonStyle(false, isRetrying)}>
+                </Button>
+                <Button disabled={isRetrying} onClick={() => onRetry({ keep: true })}>
                 Keep it and move on
-                </button>
+                </Button>
                 </>
             )}
             {/* While a retry runs, Cancel stands where Discard was: a retry on a
                 slow model can take minutes, and a cancelled one leaves the turn
                 held (simulationStatus.js attemptHeldTurn). */}
             {isRetrying && typeof onCancel === "function" ? (
-                <button type="button" className="oh-tap-row" onClick={onCancel} style={heldButtonStyle(false, false)}>
+                <Button onClick={onCancel}>
                 Cancel
-                </button>
+                </Button>
             ) : notice.playerEvents ? null : (
-                <button type="button" className="oh-tap-row" disabled={isRetrying} onClick={onDiscard} style={heldButtonStyle(false, isRetrying)}>
+                <Button disabled={isRetrying} risk onClick={onDiscard}>
                 Discard the turn
-                </button>
+                </Button>
             )}
         </div>
         </div>
@@ -1176,11 +936,12 @@ const TimelineSkipPanel = ({
     onRetryWholeSkip,
     onUndo,
     progressLabel,
+    progressPhase,
     progressStartedAt = 0,
     sceneInProgress = false,
-    topOffset,
     undoCount,
 }) => {
+    const [choice, setChoice] = useState(1);
     const [customValue, setCustomValue] = useState("");
     const [customUnit, setCustomUnit] = useState("days");
     // A turn is being made: a skip, or the retry of a held one. The retry
@@ -1197,24 +958,24 @@ const TimelineSkipPanel = ({
     const runCustomJump = () => {
         const amount = Number(customValue);
         if (!Number.isFinite(amount) || amount <= 0 || blocked) return;
-        onJump(amount * (unitToDays[customUnit] ?? 1));
+        if (customLanding) onJump(customDays);
     };
     // Where a custom jump would land, shown under the row the way every preset
     // shows its date (#718). "1 month" is 30 days, so from 1 January it lands on
     // the 31st; a player aiming for the 1st of the next month can now see that
     // before pressing Go instead of after a turn has been spent finding out.
     const customDays = Number(customValue) * (unitToDays[customUnit] ?? 1);
-    const customLanding = Number.isFinite(customDays) && customDays > 0
+    const customLanding = Number.isFinite(customDays) && customDays > 0 && Number.isSafeInteger(Math.ceil(customDays))
         ? jumpLandingLabel(currentDate, customDays)
         : "";
     // A length typed in is thought through while the player decides, a moment after the typing stops, in the land
     // war's own worker; typing again calls it off and begins again (AI/frontPrethink.js). Only at a war: with none
     // there is nothing to think through, and nothing is run.
     useEffect(() => {
-        if (!(Number.isFinite(customDays) && customDays >= 1) || blocked) return undefined;
+        if (choice !== "custom" || !customLanding || customDays < 1 || blocked) return undefined;
         scheduleFrontsPrethink({ days: customDays, delay: 1500 });
         return undefined;
-    }, [customDays, blocked]);
+    }, [choice, customDays, customLanding, blocked]);
     const jumpOptions = [
         { label: "6 hours", sublabel: jumpLandingLabel(currentDate, 0.25), days: 0.25 },
         { label: "1 day", sublabel: jumpLandingLabel(currentDate, 1), days: 1 },
@@ -1231,302 +992,145 @@ const TimelineSkipPanel = ({
         jumpOptions[0] = { label: "A few hours", sublabel: jumpLandingLabel(currentDate, days), more: told, days: 0.25 };
     }
 
+    const preset = jumpOptions.find(opt => opt.days === choice);
+    const custom = choice === "custom";
+    const automatic = choice === "auto";
+    const duration = custom ? customDays : preset?.days;
+    const landing = custom ? customLanding : preset?.sublabel;
+    // Every mark is a day for short intervals, a week, month or year for
+    // longer ones. Never allocate an array in proportion to a typed year.
+    const unit = duration > 730 ? 365 : duration > 70 ? 30 : duration > 31 ? 7 : 1;
+    const marks = landing && Number.isFinite(duration) ? Math.min(32, Math.ceil(duration / unit)) : 0;
+    const start = () => {
+        if (blocked) {
+            return;
+        }
+        if (automatic) {
+            (person ? onUntil : onAutoJump)();
+        } else if (custom) {
+            runCustomJump();
+        } else if (preset) {
+            onJump(preset.days);
+        }
+    };
+
     return (
-        <PanelChrome
-        eyebrow=""
-        isOpen={isOpen}
-        onClose={onClose}
-        title="Timeline"
-        topOffset={topOffset}
-        headerTools={canUndo && (
-            <button
-            type="button"
-            className="oh-tap-row oh-tl-undo"
-            title={undoCount === 1 ? "1 turn can be undone" : `${undoCount} turns can be undone`}
-            disabled={busy}
-            onClick={() => { if (!busy) onUndo(); }}
-            style={{ cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1 }}
-            >
-            <span aria-hidden="true">↩</span> <span>Undo last turn</span>
-            </button>
-        )}
-        footer={<RequestsTodayCaption person={Boolean(person)} />}
-        >
-        {/* First, over the days: under them nobody saw it.
-            The events are in the Events panel; this is for a player who came back to cancel.
-            A held turn's retry shows it too: it can run for minutes, and its
-            Cancel is the skip's (the notice below offers the same one). */}
-        {isLoading && (
-            <SkipProgressRow
-            label={progressLabel || (isRetryingHeld ? (HELD_NOTICE[held?.kind]?.retrying ?? "") : isApplyingParked ? "Applying the time skip…" : "")}
-            onCancel={onCancel}
-            startedAt={progressStartedAt}
-            />
-        )}
-
-        {error && (
-            <div
-            style={{
-                background: "rgba(127,29,29,0.24)",
-                   border: "1px solid rgba(248,113,113,0.3)",
-                   borderRadius: "16px",
-                   color: "#fecaca",
-                   fontSize: "0.76rem",
-                   lineHeight: "1.5",
-                   padding: "0.85rem 0.9rem",
-            }}
-            >
-            {error}
+        <MapPanel title="Timeline" icon="time" isOpen={isOpen} onClose={onClose} sizeKey="timeline"
+            footer={
+                <div className="time-commit">
+                    {!busy && !sceneInProgress && (
+                        <>
+                            {marks > 0 && <Scale count={marks} current={marks - 1}>
+                                <span>Today</span><span data-no-translate>{landing}</span>
+                            </Scale>}
+                            <Button primary onClick={start} disabled={blocked || (custom && !customLanding)}>
+                                Let time pass
+                                <small>{automatic ? (person ? "Until something needs me" : "The AI chooses where to stop")
+                                    : custom ? (customLanding ? "Custom duration" : "Choose a length of time")
+                                    : <>{preset.label}{preset.more && <> · {preset.more}</>}</>}</small>
+                            </Button>
+                        </>
+                    )}
+                    <RequestsTodayCaption person={Boolean(person)} />
+                </div>
+            }>
+            <div className="time-body">
+                {busy && (
+                    <SkipProgressRow
+                        phase={progressPhase}
+                        label={progressLabel || (isRetryingHeld ? (HELD_NOTICE[held?.kind]?.retrying ?? "") : isApplyingParked ? "Applying the time skip…" : "")}
+                        onCancel={onCancel}
+                        startedAt={progressStartedAt} />
+                )}
+                {error && <div className="time-warning" role="alert">{error}</div>}
+                {parkedHeld && (
+                    <div className="time-warning">
+                        <div>A time skip finished while another campaign was open, so nothing from it has been saved yet.</div>
+                        <div>Apply it to write it into this campaign without asking the model again, or discard it.</div>
+                        <div className="time-actions">
+                            <Button disabled={isApplyingParked} onClick={onApplyParked}>
+                                {isApplyingParked ? "Applying the time skip…" : "Apply the time skip"}
+                            </Button>
+                            <Button risk disabled={isApplyingParked} onClick={onDiscardParked}>Discard the time skip</Button>
+                        </div>
+                    </div>
+                )}
+                {held && (
+                    <HeldTurnNotice held={held} isRetrying={isRetryingHeld} progressLabel={progressLabel}
+                        onRetry={onRetryHeld} onRetryWholeSkip={onRetryWholeSkip} onDiscard={onDiscardHeld} onCancel={onCancel} />
+                )}
+                {modeSuggestion && (
+                    <div className="time-warning">
+                        <strong>Turns could be faster.</strong>
+                        <span>Your AI model{modeSuggestion.label ? <> (<span data-no-translate>{modeSuggestion.label}</span>)</> : null} can use a faster way to answer. You can change this back in Settings under AI, then How the AI answers.</span>
+                        <div className="time-actions">
+                            <Button onClick={onAcceptModeSuggestion}>Yes, speed up turns</Button>
+                            <Button quiet onClick={onDeclineModeSuggestion}>No thanks</Button>
+                        </div>
+                    </div>
+                )}
+                {sceneInProgress && (
+                    <div className="time-warning">
+                        <div>A scene is in progress. Time stands still until it ends or is set aside.</div>
+                        <Button onClick={openInteractiveEvent}>Return to the scene</Button>
+                    </div>
+                )}
+                {!sceneInProgress && offeredInteractive && (
+                    <div className="time-warning">
+                        <strong data-no-translate>{offeredInteractive.title}</strong>
+                        <div>You can still play this scene. The next time skip lets it pass.</div>
+                        <Button onClick={openInteractiveEvent}>Play it out</Button>
+                    </div>
+                )}
+                <div className="time-today">
+                    <div>
+                        <Meta>{person ? <><span>Now,</span>{" "}<span>{partTold(person)}</span></> : "Today"}</Meta>
+                        <h3 data-no-translate>{formatGameDateReadable(currentDate, "D MMMM YYYY") || dayjs(currentDate).format("D MMMM YYYY")}</h3>
+                    </div>
+                    {canUndo && (
+                        <Button quiet title={undoCount === 1 ? "1 turn can be undone" : `${undoCount} turns can be undone`}
+                            disabled={busy}
+                            onClick={() => { if (!busy) onUndo(); }}>
+                            <Icon name="undo" />Undo last turn
+                        </Button>
+                    )}
+                </div>
+                {person && <SetOut person={person} />}
+                <Section>
+                    <Label>How long?</Label>
+                    <div className="time-choices" role="group" aria-label="How long?">
+                        {jumpOptions.map(opt => (
+                            <JumpNode key={opt.days} isLoading={blocked} opt={opt} selected={choice === opt.days} onChoose={setChoice} />
+                        ))}
+                        {(onAutoJump || onUntil) && (
+                            <Row data-until={person ? "needed" : "auto"} aria-pressed={automatic} disabled={blocked}
+                                onClick={() => setChoice("auto")}>
+                                <b>{person ? "Until something needs me" : "Auto-jump"}</b>
+                                <Meta>{person ? "Week by week, for a month at most, until somebody waits for you or something is yours to decide" : "The AI chooses where to stop"}</Meta>
+                            </Row>
+                        )}
+                    </div>
+                </Section>
+                <Section className="time-custom">
+                    <Label as="label" htmlFor="oh-tl-amount">Another length of time</Label>
+                    <div>
+                        <Field id="oh-tl-amount" type="number" min="1" step="any" value={customValue}
+                            onFocus={() => setChoice("custom")}
+                            onChange={event => { setChoice("custom"); setCustomValue(event.target.value); }}
+                            onKeyDown={event => { if (event.key === "Enter") runCustomJump(); }}
+                            disabled={blocked} />
+                        <select className="orb-field" aria-label="Days, weeks, months or years" value={customUnit}
+                            onChange={event => { setChoice("custom"); setCustomUnit(event.target.value); }} disabled={blocked}>
+                            {!person && <option value="hours">hours</option>}
+                            <option value="days">days</option>
+                            <option value="weeks">weeks</option>
+                            <option value="months">months</option>
+                            <option value="years">years</option>
+                        </select>
+                    </div>
+                </Section>
             </div>
-        )}
-
-        {/* A KEPT skip: it finished while another campaign was open, so it was
-            not written there, and it was kept for this one with everything it
-            cost. Amber like the held turns below, because nothing is lost and
-            nothing is written yet; Apply writes it without asking the model
-            again, Discard throws it away. */}
-        {parkedHeld && (
-            <div
-            style={{
-                background: "rgba(120,53,15,0.28)",
-                border: "1px solid rgba(251,191,36,0.35)",
-                borderRadius: "16px",
-                color: "#fde68a",
-                display: "flex",
-                flexDirection: "column",
-                fontSize: "0.76rem",
-                gap: "0.7rem",
-                lineHeight: "1.5",
-                padding: "0.85rem 0.9rem",
-            }}
-            >
-            <div>A time skip finished while another campaign was open, so nothing from it has been saved yet.</div>
-            <div>Apply it to write it into this campaign without asking the model again, or discard it.</div>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button
-                type="button"
-                className="oh-tap-row"
-                disabled={isApplyingParked}
-                onClick={onApplyParked}
-                style={{
-                    background: "rgba(251,191,36,0.18)",
-                    border: "1px solid rgba(251,191,36,0.4)",
-                    borderRadius: "12px",
-                    color: "#fde68a",
-                    cursor: isApplyingParked ? "default" : "pointer",
-                    flex: 1,
-                    fontSize: "0.76rem",
-                    opacity: isApplyingParked ? 0.6 : 1,
-                    padding: "0.5rem 0.7rem",
-                }}
-                >
-                {isApplyingParked ? "Applying the time skip…" : "Apply the time skip"}
-                </button>
-                <button
-                type="button"
-                className="oh-tap-row"
-                disabled={isApplyingParked}
-                onClick={onDiscardParked}
-                style={{
-                    background: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.16)",
-                    borderRadius: "12px",
-                    color: "rgba(255,255,255,0.72)",
-                    cursor: isApplyingParked ? "default" : "pointer",
-                    flex: 1,
-                    fontSize: "0.76rem",
-                    opacity: isApplyingParked ? 0.6 : 1,
-                    padding: "0.5rem 0.7rem",
-                }}
-                >
-                Discard the time skip
-                </button>
-            </div>
-            </div>
-        )}
-
-        {held && (
-            <HeldTurnNotice
-            held={held}
-            isRetrying={isRetryingHeld}
-            progressLabel={progressLabel}
-            onRetry={onRetryHeld}
-            onRetryWholeSkip={onRetryWholeSkip}
-            onDiscard={onDiscardHeld}
-            onCancel={onCancel}
-            />
-        )}
-
-        {/* The ladder has twice found the same lower method working for this
-            endpoint. Offered, never applied silently: the app did the discovery,
-            the player makes the decision — and declining is remembered so this
-            asks once rather than after every turn. */}
-        {modeSuggestion && (
-            <div
-            style={{
-                background: "rgba(30,58,138,0.28)",
-                border: "1px solid rgba(96,165,250,0.32)",
-                borderRadius: "16px",
-                color: "#bfdbfe",
-                display: "flex",
-                flexDirection: "column",
-                fontSize: "0.76rem",
-                gap: "0.7rem",
-                lineHeight: "1.5",
-                padding: "0.85rem 0.9rem",
-            }}
-            >
-            <div>
-            <strong>Turns could be faster.</strong> Your AI model{modeSuggestion.label ? <> (<span data-no-translate>{modeSuggestion.label}</span>)</> : null} can&apos;t use the
-            method the game tries first, so every turn wastes time working that
-            out. The game can skip straight to what works — on a long turn that
-            can save several minutes. Nothing else changes.
-            <div style={{ color: "rgba(191,219,254,0.62)", fontSize: "0.72rem", marginTop: "0.4rem" }}>
-            You can undo this any time under Settings → AI: edit that model, then How the AI answers.
-            </div>
-            </div>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={onAcceptModeSuggestion}
-                style={{
-                    background: "rgba(96,165,250,0.2)",
-                    border: "1px solid rgba(96,165,250,0.42)",
-                    borderRadius: "12px",
-                    color: "#bfdbfe",
-                    cursor: "pointer",
-                    flex: 1,
-                    fontSize: "0.76rem",
-                    padding: "0.5rem 0.7rem",
-                }}
-                >
-                Yes, speed up turns
-                </button>
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={onDeclineModeSuggestion}
-                style={{
-                    background: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.16)",
-                    borderRadius: "12px",
-                    color: "rgba(255,255,255,0.72)",
-                    cursor: "pointer",
-                    flex: 1,
-                    fontSize: "0.76rem",
-                    padding: "0.5rem 0.7rem",
-                }}
-                >
-                No thanks
-                </button>
-            </div>
-            </div>
-        )}
-
-        {sceneInProgress && (
-            <div className="oh-tl-notice">
-                <div>⚡ A scene is in progress. Time stands still until it ends or is set aside.</div>
-                <button type="button" className="oh-tap-row" onClick={openInteractiveEvent}>Return to the scene</button>
-            </div>
-        )}
-        {/* The offer outlives the reveal until the next skip replaces it; this
-            says so where the skip is pressed. */}
-        {!sceneInProgress && offeredInteractive && (
-            <div className="oh-tl-notice">
-                <div>⚡ An interactive event is on offer: <span data-no-translate style={{ fontWeight: 800 }}>{offeredInteractive.title}</span>. The next time skip lets it pass.</div>
-                <button type="button" className="oh-tap-row" onClick={openInteractiveEvent}>Play it out</button>
-            </div>
-        )}
-        {person && <SetOut person={person} />}
-        <ol className="oh-tl" aria-label={person ? "Let time pass" : "Skip ahead"}>
-        <li className="is-now">
-        <h3 className="oh-tl-now" data-no-translate>{formatGameDateReadable(currentDate, "D MMMM YYYY") || dayjs(currentDate).format("D MMMM YYYY")}</h3>
-        <p>{person ? <><span>Now,</span>{" "}<span>{partTold(person)}</span></> : "Today"}</p>
-        </li>
-        {/* First: it has no day of its own, and at the end of the line a short screen hid it. */}
-        {(onAutoJump || onUntil) && (
-            <li>
-            <button
-            type="button"
-            className="oh-tap-row oh-tl-stop"
-            data-until={person ? "needed" : "auto"}
-            onClick={() => {
-                if (blocked) {
-                    return;
-                }
-
-                (person ? onUntil : onAutoJump)();
-            }}
-            style={{
-                background: "var(--oh-ui-active, rgba(37,99,235,0.2))",
-                border: "1px solid var(--oh-ui-accent, rgba(96,165,250,0.45))",
-                cursor: blocked ? "default" : "pointer",
-                opacity: blocked ? 0.6 : 1,
-            }}
-            >
-            <b>{person ? "Until something needs me" : "Auto-jump"}</b>
-            <small>{person ? "Week by week, for a month at most, until somebody waits for you or something is yours to decide" : "The AI chooses where to stop"}</small>
-            </button>
-            </li>
-        )}
-        {jumpOptions.map((opt) => (
-            <li key={opt.label}><JumpNode isLoading={blocked} opt={opt} onJump={onJump} /></li>
-        ))}
-        <li>
-        <div className="oh-tl-own">
-        <label htmlFor="oh-tl-amount">Another length of time</label>
-        <input
-        id="oh-tl-amount"
-        type="number"
-        className="oh-tap-row"
-        min="1"
-        step="any"
-        value={customValue}
-        onChange={(event) => setCustomValue(event.target.value)}
-        onKeyDown={(event) => { if (event.key === "Enter") runCustomJump(); }}
-        disabled={blocked}
-        style={{
-            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
-        }}
-        />
-        <select
-        className="oh-tap-row"
-        aria-label="Days, weeks, months or years"
-        value={customUnit}
-        onChange={(event) => setCustomUnit(event.target.value)}
-        disabled={blocked}
-        style={{
-            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.25))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
-        }}
-        >
-        {!person && <option value="hours">hours</option>}
-        <option value="days">days</option>
-        <option value="weeks">weeks</option>
-        <option value="months">months</option>
-        <option value="years">years</option>
-        </select>
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={runCustomJump}
-        disabled={blocked || !customValue}
-        style={{
-            background: "var(--oh-ui-active, rgba(255,255,255,0.1))",
-            border: "1px solid var(--oh-ui-accent, rgba(255,255,255,0.28))",
-            cursor: blocked || !customValue ? "default" : "pointer",
-            opacity: blocked || !customValue ? 0.5 : 1,
-        }}
-        >
-        Go
-        </button>
-        {customLanding && <p>Lands on <span data-no-translate>{customLanding}</span></p>}
-        </div>
-        </li>
-        </ol>
-        </PanelChrome>
+        </MapPanel>
     );
 };
 
@@ -1873,11 +1477,11 @@ const DateWidget = ({
     // What the spinner says while a jump runs. Empty for a single-request jump —
     // the notice falls back to its own wording — and set per segment when a long
     // skip is generated in pieces (AI/jumpSegments.js).
-    const [jumpProgress, setJumpProgress] = useState("");
+    const [jumpProgress, setJumpProgress] = useState(null);
     // A phase of the skip as it starts: "Writing 1 month of events… (part 2 of 3)".
-    const showSkipPhase = ({ label, detail } = {}) => {
+    const showSkipPhase = ({ phase, label, detail } = {}) => {
         const text = label ? `${label}…${detail ? ` (${detail})` : ""}` : "";
-        setJumpProgress(text);
+        setJumpProgress({ label: text, phase });
         // (The Life panel says it too, where the player is one person: life.jsx.)
         window.dispatchEvent(new CustomEvent(SKIP_PROGRESS, { detail: { text } }));
     };
@@ -1978,9 +1582,6 @@ const DateWidget = ({
     // The player's switch, or the system's reduced-motion setting.
     const disableEventCamera = useMotionSetting(MAP_SETTING_KEYS.disableEventCamera);
 
-    useEffect(() => {
-        ensureTimelineStyles();
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -2177,7 +1778,7 @@ const DateWidget = ({
         setPanel(asPerson || live ? "history" : "skip");
         setIsLoading(true);
         setSkipInFlight(live);
-        setJumpProgress("");
+        setJumpProgress(null);
         setStreamedEvents([]);
         // A carry the last turn never consumed (a failed or cancelled skip
         // leaves the newest record where it was) must not reach this one.
@@ -2317,7 +1918,7 @@ const DateWidget = ({
             jumpAbortRef.current = null;
             setIsLoading(false);
             setSkipInFlight(false);
-            setJumpProgress("");
+            setJumpProgress(null);
             setProgressStartedAt(0);
             setStreamedEvents([]);
             setLiveStageBase(null);
@@ -2499,7 +2100,7 @@ const DateWidget = ({
         setIsRetryingHeld(true);
         setIsLoading(true);
         if (!withoutFailedChecks && !keep) setHeld((current) => (current ? { ...current, retries: current.retries + 1 } : current));
-        setJumpProgress("");
+        setJumpProgress(null);
         if (kind === HELD_TURN.segment) {
             setSkipInFlight(live);
             setStreamedEvents([]);
@@ -2561,7 +2162,7 @@ const DateWidget = ({
             jumpAbortRef.current = null;
             setIsRetryingHeld(false);
             setIsLoading(false);
-            setJumpProgress("");
+            setJumpProgress(null);
             setProgressStartedAt(0);
             if (kind === HELD_TURN.segment) {
                 setSkipInFlight(false);
@@ -3299,10 +2900,10 @@ const DateWidget = ({
         onRetryWholeSkip={retryWholeSkip}
         onUndo={runUndo}
         offeredInteractive={skipInFlight ? null : shownOffer}
-        progressLabel={jumpProgress}
+        progressLabel={jumpProgress?.label}
+        progressPhase={jumpProgress?.phase}
         progressStartedAt={progressStartedAt}
         sceneInProgress={sceneInProgress}
-        topOffset={topOffset}
         undoCount={undoCount}
         />
         <TimelineHistoryPanel
@@ -3328,7 +2929,7 @@ const DateWidget = ({
         canStepIn={!skipInFlight && !isLoading && !olderTurnRecord && !sceneInProgress}
         offeredInteractiveId={!skipInFlight && !olderTurnRecord && shownOffer ? shownOffer.id : ""}
         live={Boolean(liveTurnRecord)}
-        progress={skipInFlight ? { label: jumpProgress, onCancel: cancelJump, startedAt: progressStartedAt } : null}
+        progress={skipInFlight ? { ...jumpProgress, onCancel: cancelJump, startedAt: progressStartedAt } : null}
         record={displayRecord}
         visibleEventCount={olderTurnRecord ? totalVisibleEvents : visibleEventCount}
         // Not while a skip is written, and only once there is a turn to go back to.
