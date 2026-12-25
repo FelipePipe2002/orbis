@@ -253,7 +253,7 @@ const NEW_UPDATES = [
     }],
   },
   {
-    // runtime/personImport.js, AI/personOpening.js, runtime/lifeGuide.js, GameUI/PersonCreator.jsx, LifeGuideEditor.jsx, scripts/presets/wizarding-world/told.mjs.
+    // runtime/personImport.js, AI/personOpening.js, runtime/lifeGuide.js, GameUI/PersonCreator.jsx, LifeGuideEditor.jsx.
     id: "2026-12-begin-where-you-want",
     kind: "minor",
     date: "2026-12-25",

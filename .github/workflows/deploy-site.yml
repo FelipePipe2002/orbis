@@ -40,6 +40,8 @@ concurrency:
 
 jobs:
   deploy:
+    # (The original project's own: it does nothing in Orbis.)
+    if: github.repository == 'Open-Historia/open-historia'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -56,7 +56,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'schedule'
+    if: github.repository == 'Open-Historia/open-historia' && (github.event_name != 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -87,7 +87,7 @@ jobs:
           test -L "$OH_DATA_DIR/stock/regions.geojson"
 
   update:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'Open-Historia/open-historia' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
