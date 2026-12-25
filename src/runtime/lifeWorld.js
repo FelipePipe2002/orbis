@@ -251,6 +251,22 @@ export const peersOf = (life, person, date, storyNow = null) => {
   return Object.values(life.cast ?? {}).filter((one) => fold(one.name) !== fold(person.name) && lines.some(({ key, value }) => fold(one.play?.meant?.[key] ?? one.play?.sheet?.[key]) === fold(value)) && isPupil(life, one, date) && atSchool(one, date, storyNow) && isAlive(one, date, storyNow))
     .sort((one, other) => Math.abs(born(one) - born(person)) - Math.abs(born(other) - born(person))).slice(0, 5).map(({ name, is, manner, voice }) => ({ name, is, manner, says: voice?.way ?? "" }));
 };
+// Where one of the cast lives on that day and among whom, for what goes on in their own life (AI/personOthers.js): those they are named
+// with first, then those who share a line with them, then the nearest in age. { place, around: [{ name, is }] }.
+const AMONG_MOST = 6;
+export const livesAmong = (life, person, one, date, storyNow = null) => {
+  if (!life?.stages?.place || !atSchool(one, date, storyNow)) return { place: "", around: [] };
+  const born = (other) => parseGameDate(other?.born)?.year ?? 0;
+  const line = (other) => list(life.sheet).filter((entry) => entry.tag).map(({ key }) => fold(other.play?.meant?.[key] ?? other.play?.sheet?.[key])).join();
+  const told = (from, other) => castNow(from, date, storyNow).about.includes(other.name);
+  const young = isPupil(life, one, date);
+  const near = (other) => (told(one, other) || told(other, one) ? 0 : 100) + (line(other) && line(other) === line(one) ? 0 : 30) + Math.min(29, Math.abs(born(other) - born(one)));
+  return {
+    place: clean(life.stages.place.town, 60),
+    around: Object.values(life.cast ?? {}).filter((other) => other !== one && !other.apart && !other.animal && fold(other.name) !== fold(person?.name) && atSchool(other, date, storyNow) && isAlive(other, date, storyNow) && isPupil(life, other, date) === young)
+      .sort((a, b) => near(a) - near(b)).slice(0, AMONG_MOST).map(({ name, is }) => ({ name, is })),
+  };
+};
 // Whom a part of the story that is not theirs has somewhere else on that day: a boy who had crashed a flying car sat at the feast.
 export const busyOn = (life, storyNow, person, date, but = "") => [...new Set(pointsBetween(life, addGameDays(date, -1) || date, date).filter((point) => !point.yearly && point.id !== but && cameSo(point.id, storyNow) && nearness(point, person, life) !== "mine").flatMap((point) => list(point.who)))].filter((name) => fold(name) !== fold(person?.name));
 // What they are while they are at the school: a plan to look after somebody there is no other work.

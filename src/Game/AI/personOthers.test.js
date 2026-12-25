@@ -91,3 +91,11 @@ test("what had not happened yet when the days stopped is left out", () => {
   const { lived } = stoppedAt({ acts: [{ who: "Ana Ruiz", date: "2026-07-22", waits: true, ask: "Are you coming?" }], others: [{ who: "Nico Paz", date: "2026-07-21" }, { who: "Sergio Diaz", date: "2026-07-25" }] }, { from, to });
   assert.deepEqual(lived.others.map((one) => one.who), ["Nico Paz"]);
 });
+
+test("what begins for one of the scenario's own people has those in it who are there, and nobody new", () => {
+  const about = { date: "2026-07-15", stays: true, place: "The Island", around: [{ name: "Cy Marsh", is: "a student" }] };
+  const asked = buildMatterRequest(carlos(), { who: "Nico Paz", date: "2026-07-15", area: "quarrel" }, about);
+  assert.match(asked.systemPrompt, /lives in or near The Island[\s\S]*Cy Marsh, a student/);
+  assert.match(asked.userMessage, /Nobody new is in it/);
+  assert.match(buildMatterRequest(carlos(), { who: "Nico Paz", date: "2026-07-15", area: "quarrel" }, {}).userMessage, /first names begin with/);
+});

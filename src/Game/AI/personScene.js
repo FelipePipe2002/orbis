@@ -10,7 +10,7 @@
 import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
-import { FEELS, HURTS, NEW_PAY, feelingWord, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { inLanguage, linesOf, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
@@ -31,11 +31,10 @@ const NEWCOMER = "somebody who comes in now";
 const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
 
 const STAYS = "yes, somebody is still there, or has just come";
-const STAYED = "where they were";
-const GONE = "somewhere else now";
 const ALONE = "no, the last one has gone, or they have gone away from them";
 
-export const buildSceneRequest = (person, entry, said, { luck = "even", behind = "", story = null, others = [], absent = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
+// (`again`: it has said what stands there already; it is not shown the last lines of the others then, only how things stand.)
+export const buildSceneRequest = (person, entry, said, { again = false, luck = "even", behind = "", story = null, others = [], absent = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // (Free to, the 9B ended every second scene badly: only bad luck does.)
   const beats = (entry.lines ?? []).filter((line) => line.me).length;
@@ -62,10 +61,10 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       // (Told that nobody holds them back, his friends held him back: where it has moved to is asked before anybody speaks.)
       ...(story ? {
         doubts: words(0, 120, "What somebody there has against it, in a few words. Empty if nobody has."),
-        // (Asked for each time, it said what the player had just written: "Nell is on the floor, under the seats, looking for the toad.")
-        moved: pick([STAYED, GONE], `Whether ${name} is in another place now, by what they have just done.`),
-        then: words(0, 220, `Where they are now, what is seen there, and who is with them. What ${name} does has been done, doubts or no doubts: whoever runs has run, and is where they were running to. Empty if they are where they were.`),
       } : {}),
+      // (A girl flew a race for her friend, low along the stands, and read: "You lost." How it went is told before anybody speaks of it. Asked
+      // where they are now, it said what the player had just written: "Nell is on the floor, under the seats, looking for the toad.")
+      comes: words(0, 460, `What comes of what ${name} has just done, in two or three sentences, as it is seen: one thing after the other, what gets in the way, and how far it brings them.${story ? " It has been done, doubts or no doubts: whoever runs has run, and is where they were running to; what is seen there closes it." : ""} The words of ${name} are not said over again. Nobody speaks in it. Empty if ${name} has only said something.`),
       ...(unheard ? { there: { type: "array", minItems: 1, maxItems: 5, description: `Who is there with ${name} now, by the page and nobody else: whoever ${name} has just spoken to first. A name, where the page gives it; else what one would call them there: "the boy opposite".`, items: words(2, 40, "A name, or what they are there.") } } : {}),
       // (Asked what they would pay for such an evening, eight guests looked for the dishwasher.)
       answer: words(0, 200, `What those who are there answer to what ${name} has just said, asked or done, in one line: the plain answer, yes or no, how much. Empty only if it calls for none.`),
@@ -73,7 +72,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       ...(voice ? { reply: record({ does: words(0, 150, "What they do with it, in ten words at most. Empty most of the time."), says: words(2, 300, `What the one spoken to says to it, in their very words and without quotation marks. If they would rather not answer, what they say instead.`),
         // (Whoever sat beside them at a lesson stayed "a girl with a scarf", however often they met.)
         name: words(0, 50, `Their own first name and family name, if they say it here and ${name} has not known it. Else empty.`) }) } : {}),
-      scene: { type: "array", minItems: voice ? 0 : 1, maxItems: !unheard && here.length === 1 ? 3 : 5, description: `${story ? "It plays there, where they are now, with what is met there. " : ""}${voice ? "What the others say and do after that, in the order it goes, and what follows from it." : "What the others say and do now, in the order it goes: that answer first, in their own words, then what follows from it."} Nothing that was said before. Never a word or a deed of ${name}.`, items: record({
+      scene: { type: "array", minItems: voice ? 0 : 1, maxItems: !unheard && here.length === 1 ? 3 : 4, description: `${story ? "It plays there, where they are now, with what is met there. " : ""}${voice ? "What the others say and do after that, in the order it goes, and what follows from it." : "What the others say and do now, in the order it goes: that answer first, in their own words, then what follows from it."} Only who has something new to say or do; whoever has not, stays out of it. Nothing that was said or done before. Never a word or a deed of ${name}.`, items: record({
         who: speaker, does: words(0, 150, "What they do with it, as it is seen by others: \"looks at the screen\". In ten words at most. Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
       }) },
       // (She had gone, and shut the door behind her, and the player was still asked what they say: "how do I stop it?", 2026-12-24.)
@@ -93,7 +92,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
     }) },
     systemPrompt: [
       `You lead a scene of a life-simulation game. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 900)}` : "", nameTold(person)].filter(Boolean).join(" "),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       oddTold(person, entry.date),
       // (Given how it ends, the 9B ended it with the first word: a troll was beaten before it had come in.)
@@ -108,7 +107,7 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. It is a matter of seconds, or of a minute: nothing leaves, ends or is over in that time without ${name}, unless what they do makes it so. The page was how it would have gone without this: now it can go another way.`,
       note ? "What the player says is so, is so." : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}\n\n${wordsAsRead(said, name)}${story && !first && along.length ? `\n[${along.join(", ")} ${along.length > 1 ? "are" : "is"} in it with ${name}, whatever ${name} does now. What they had against it has been said, and nobody says it again.]` : ""}\n\nWhat happens now?`,
+    userMessage: `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry, again ? "brief" : "scene")}\n\n${wordsAsRead(said, name)}${story && !first && along.length ? `\n[${along.join(", ")} ${along.length > 1 ? "are" : "is"} in it with ${name}, whatever ${name} does now. What they had against it has been said, and nobody says it again.]` : ""}\n\nWhat happens now?`,
   };
 };
 
@@ -136,8 +135,11 @@ const whoIsHere = (person, entry, said) => {
   return all.filter((who, index) => all.findIndex((other) => other.toLowerCase() === who.toLowerCase()) === index);
 };
 
-export const sceneSoFar = (person, entry) => (entry.lines?.length
-  ? entry.lines.slice(-14).map((line) => (line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says)).join("\n")
+// The lines of the others since the player's own last one, but for the first and the last of them, which is what they answer to: shown them
+// all, the 9B and the 35B gave them back as what happens next, every one, until nothing new was left. "brief": none of them at all.
+const saidLast = (lines, how) => { if (!how) return []; const mine = lines.map((line) => Boolean(line.me)).lastIndexOf(true); const theirs = mine < 0 ? [] : lines.slice(mine + 1).filter((line) => line.who); return how === "brief" ? theirs : theirs.slice(1, -1); };
+export const sceneSoFar = (person, entry, how = "") => (entry.lines?.length
+  ? [...entry.lines.filter((line) => !saidLast(entry.lines, how).includes(line)), ...(how && entry.now ? [{ who: "", says: entry.now }] : [])].slice(-14).map((line) => (line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says)).join("\n")
   : text(entry.text, 1400));
 
 // { lines, ends: "" | "well" | "part" | "ill", changed, who, feels, work, pay, money, sum, ask }, or null.
@@ -169,8 +171,8 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   for (const line of fresh) if (!line.who) line.says = line.says.split(/(?<=[.!?…])\s+/).filter((sentence) => sentence.length < 24 || !page.includes(fold(sentence).replace(/[.!?…\s]+$/, ""))).join(" ");
   fresh.splice(0, fresh.length, ...fresh.filter((line) => line.says));
   if (!fresh.length || (voice && !fresh.some((line) => line.who))) return null;
-  // (Where they are by now is told first, so that the next line begins there.)
-  const then = answer?.moved === STAYED ? "" : whole(answer?.then, 220, 260);
+  // (What came of it is told first, so that the next line begins there.)
+  const then = whole(answer?.comes, 460, 540);
   // (And not what stands there already, or what the player has just written, said over again.)
   const told = fold(`${entry?.text ?? ""} ${(entry?.lines ?? []).map((line) => line.says).join(" ")} ${said}`);
   const things = fold(then).split(/[^\p{L}]+/u).filter((word) => word.length > 4 && !fold(person.name).includes(word));

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -271,4 +271,10 @@ test("what two people have been through stays between them", () => {
   const [ron, draco] = alone.people;
   assert.ok(ron.feels >= 57 && ron.base > 53, `${ron.feels} ${ron.base}`);
   assert.ok(draco.feels <= 42 && draco.base < 47, `${draco.feels} ${draco.base}`);
+});
+
+test("what the player wrote when the life began is dated once months have gone by", () => {
+  const nell = (last) => normalizePerson({ name: "Nell", ready: true, about: "I start my first year.", money: { unit: "$", inHand: 1, usual: 80 }, people: [], diary: [{ id: "a", kind: "start", date: "1991-09-01", title: "Pupil", text: "Begins." }, { id: "b", kind: "plan", date: last, title: "A day", text: "It rains." }] });
+  assert.equal(inTheirWords(nell("1991-10-01")), "In the player's words: I start my first year.");
+  assert.match(describePerson(nell("1992-12-25")), /written on 1991-09-01: what it says of that time is over by now: I start my first year/);
 });

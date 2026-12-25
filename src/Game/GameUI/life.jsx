@@ -136,6 +136,8 @@ const Twice = ({ children, sure, disabled, onDo, className = "oh-life-quiet" }) 
 };
 
 // (`onTakeBack`, with the index of a line of the player's: it and all that came after it never was.)
+// (A line or two beside the talk is a stage direction; a paragraph is the page itself, and read as one.)
+const PROSE_FROM = 240;
 const Scene = ({ lines, disabled = false, onTakeBack = null }) => (
     <div className="oh-life-scene">
     {lines.map((line, index) => (line.who
@@ -145,7 +147,7 @@ const Scene = ({ lines, disabled = false, onTakeBack = null }) => (
             {line.me && onTakeBack && <Twice className="oh-life-quiet is-mine-too" disabled={disabled} sure="Take back this and all that followed?" onDo={() => onTakeBack(index)}>↶ Take back</Twice>}
             </React.Fragment>
         )
-        : <p key={index} data-no-translate className="is-told">{line.says}</p>))}
+        : <p key={index} data-no-translate className={line.says.length > PROSE_FROM ? "is-told is-prose" : "is-told"}>{line.says}</p>))}
     </div>
 );
 

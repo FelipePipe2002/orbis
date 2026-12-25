@@ -12,7 +12,7 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
-import { asCalled, knowsNothing } from "../../runtime/lore.js";
+import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -24,6 +24,11 @@ const ALONE = "they can do it alone";
 // player do, and that changes the events after it too" (a player, 2026-12-24).
 const AT_NONE = "none of these";
 const attendTold = (point) => `${dayName(point.date)}: ${text(point.title, 80)}${point.where ? ` (${text(point.where, 60)})` : ""}`;
+const NOT_GRAVE = "no";
+const GRAVE = "yes, it is a matter of life and death";
+// (Days are cut short where the story stops them: a party on the last of October was told on the fifteenth of September.)
+const NOW = "in these days";
+const LATER = "only later: it is tied to a day, a feast or an event that comes after the last of these days";
 const ITSELF = "it goes by itself";
 const TURNS = "it is decided in one moment, by what they do in it";
 // (The first week begins with its first day: eight.)
@@ -37,8 +42,9 @@ export const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " 
 const oneScript = (value) => { const letters = value.match(/\p{L}/gu)?.length ?? 0; const han = value.match(/\p{Script=Han}/gu)?.length ?? 0; return han && han / letters < 0.1 ? value.replace(/\s*\p{Script=Han}+/gu, "") : value; };
 export const whole = (value, asked, max = asked + 40) => {
   const said = oneScript(text(value, max));
-  if (said.length < asked - 8 || /[.!?…"”'’)*]$/.test(said)) return said;
   const end = Math.max(...[". ", "! ", "? "].map((stop) => said.lastIndexOf(stop)));
+  // (Some break off long before that: "The air was thick with anticipation, and".)
+  if (/[.!?…"”'’)*]$/.test(said) || (said.length < asked - 8 && (said.length < 120 || end < said.length * 0.4))) return said;
   // (Better a sentence less than one that breaks off: "places the frayed, patched…". And where it is all one, it ends with its last part.)
   if (end > said.length * 0.4) return said.slice(0, end + 1);
   const part = said.lastIndexOf(", ");
@@ -71,10 +77,17 @@ const daysOf = (from, days) => {
   if (days < 1) return { schema: pick([dayName(from)]), told: `Today is ${dayName(from)}.`, dateOf: () => from };
   const names = new Map(Array.from({ length: Math.min(count, FEW_DAYS) }, (_, index) => addGameDays(from, index + 1)).map((date) => [dayName(date), date]));
   if (count <= FEW_DAYS) return { schema: pick(names.keys()), told: `The days: ${[...names.keys()].join(", ")}.`, dateOf: (name) => names.get(name) ?? addGameDays(from, count) };
+  // (By its date: asked for "the day of the period, 1 to 43", what was set for the thirty-first of October was day 31, the twentieth.)
+  const short = (date) => formatGameDateReadable(date, "D MMMM") || date;
+  const [first, last] = [short(addGameDays(from, 1)), short(addGameDays(from, count))];
   return {
-    schema: { type: "integer", minimum: 1, maximum: count, description: `The day of the period, 1 to ${count}.` },
-    told: `The ${count} days from ${dayName(addGameDays(from, 1))}, which is day 1, to ${dayName(addGameDays(from, count))}.`,
-    dateOf: (day) => addGameDays(from, Math.max(1, Math.min(count, Number(day) || count))),
+    schema: words(3, 30, `The day it is, as "${last}": from ${first} to ${last}.`),
+    told: `The ${count} days from ${dayName(addGameDays(from, 1))} to ${dayName(addGameDays(from, count))}.`,
+    dateOf: (day) => {
+      const said = fold(day), number = Number(/\d+/.exec(said)?.[0] ?? 0);
+      const dates = Array.from({ length: count }, (_, index) => addGameDays(from, index + 1)).filter((date) => number && fold(short(date)).split(" ")[0] === String(number));
+      return dates.find((date) => said.includes(fold(short(date)).split(" ").at(-1))) ?? dates[0] ?? addGameDays(from, count);
+    },
   };
 };
 
@@ -172,9 +185,10 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
       schema: record({
         ...Object.fromEntries(person.plans.map((plan, index) => [`plan${index + 1}`, record({
+          ...(!notesOf(plan) && !plan.day && !stop ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
-          ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Whether this plan is only to be there at one of these, to watch it or to take part in it.") } : {}),
+          ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Whether this plan is to be there at one of these: to watch it, or to do something there.") } : {}),
           // (First in its own words, with names: see meansThem.)
           ...(notesOf(plan) ? { so: words(10, 220, `What the player has settled, "${text(notesOf(plan), 200)}", as one sentence with names and no "he" or "she": who has done what by the last day. It is written in favour of ${name}: a win is a win of ${name}. All that follows agrees with it.`) } : {}),
           // (Asked what it depends on and how far out of reach it is, the 9B found "a dead end for now" in what the player had settled.)
@@ -188,7 +202,9 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           }),
           comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."} Never what ${name} feels, answers or decides.`),
           others: pick(answersFor(plan), "What those it depends on said to it."),
-          ...(!notesOf(plan) && !stop && days <= HANGS_WITHIN ? { turns: pick([ITSELF, TURNS], `A match, a race, a duel, an exam, a trial, a speech, a vote, a chase, a rescue, a performance before others: decided in one moment by what ${name} does. Everything else goes by itself: a talk, a visit, a walk, a letter, a lesson, work, shopping, looking for something.`) } : {}),
+          // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
+          ...(!notesOf(plan) && !stop ? { grave: pick([NOT_GRAVE, GRAVE], "Whether by this somebody dies, is about to die, vanishes or is maimed.") } : {}),
+          ...(!notesOf(plan) && !stop && (days <= HANGS_WITHIN || attend.length) ? { turns: pick([ITSELF, TURNS], `A match, a race, a duel, an exam, a trial, a speech, a vote, a chase, a rescue, a performance before others: decided in one moment by what ${name} does. Everything else goes by itself: a talk, a visit, a walk, a letter, a lesson, work, shopping, looking for something.`) } : {}),
           went: pick(endsFor(plan), `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`),
@@ -221,7 +237,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
       times ? `[What everybody there lives with; it helps or stands in the way where a plan has to do with it]\n${times}` : "",
-      `What ${name} can do alone happens when they set out to do it, wise or not: leaving a job, spending money they have, going somewhere, telling somebody something. Then say what it leads to. What needs others depends on them: what is easy succeeds, what is hard may fail, and what is out of an ordinary person's reach does not happen. People have reasons of their own. How luck falls is said beside each plan and is not yours to change. What ${name} knows and can do, by the player's own words, is true, and shows: who is good at something is found good at it, and a beginner is found a beginner. Where a door closes, say which other stands open. Things take the time they take: an application is not an interview, and an interview is not a contract; but an answer comes to who waits for one. What somebody remembers has happened: who was shown or given a thing has it, and asks for it no more. Nobody knows what was not done or said before them. Levels, luck and abilities are for you alone: what you tell shows them and never names them.`,
+      `What ${name} can do alone happens when they set out to do it, wise or not: leaving a job, spending money they have, going somewhere, telling somebody something. Then say what it leads to. What needs others depends on them: what is easy succeeds, what is hard may fail, and what is out of an ordinary person's reach does not happen. People have reasons of their own. How luck falls is said beside each plan and is not yours to change; bad luck is as large as the thing itself: with something small and everyday it is a cold, a quarrel, a ball lost or an hour wasted, and nobody is badly hurt, lost or dead by it. What ${name} knows and can do, by the player's own words, is true, and shows: who is good at something is found good at it, and a beginner is found a beginner. Where a door closes, say which other stands open. Things take the time they take: an application is not an interview, and an interview is not a contract; but an answer comes to who waits for one. What somebody remembers has happened: who was shown or given a thing has it, and asks for it no more. Nobody knows what was not done or said before them. Levels, luck and abilities are for you alone: what you tell shows them and never names them.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     // ("At my flat" was the flat of the last man named.)
@@ -240,13 +256,14 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
   const met = text(raw.met, 60).includes(" ") || text(raw.met_is) ? text(raw.met, 60) : "";
   const plans = person.plans.map((plan, index) => {
     const one = answer?.[`plan${index + 1}`];
+    if (one?.when === LATER && !plan.day && !notesOf(plan)) return { id: plan.id, later: true };
     if (!text(one?.comes)) return null;
     // (What takes months is not finished in a week, whatever else was said of it.)
     const early = one.went === "done" && !notesOf(plan) && ((one.takes === "some weeks" && days < 7) || (one.takes === "some months" && days < 28) || (one.takes === "years" && days < 300));
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : one.turns === TURNS ? { hangs: true } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && (days <= HANGS_WITHIN || attend.some((point) => attendTold(point) === one.is_at))) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });
@@ -319,6 +336,11 @@ const SIDES = Object.freeze([
 ]);
 export const sideOf = (round) => SIDES[(Math.max(0, Math.round(Number(round) || 0)) * 3) % SIDES.length];
 
+// Who may well be on a page of these days without being named for it: at home a father called Thomas was "Arthur", and in the street
+// three friends of hers were "a boy with a scar", "a girl with bushy hair" and "a boy with red hair".
+const NEAREST = 8;
+const nearestOf = (person) => { const near = person.people.filter((one) => !one.far); return [...near.filter(isFamily), ...near.filter((one) => !isFamily(one)).sort((one, other) => other.feels - one.feels)].slice(0, NEAREST).map((one) => one.name); };
+
 // ---- The telling -------------------------------------------------------------------------------------
 
 export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
@@ -328,18 +350,24 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   // (`alone`: with nobody there, somebody who had saved some money told herself so three times.)
   // (`visit`: the player's side is left out, and what was written as an answer to it hung in the air: "Great, that means …")
   const shape = (about, speaks, alone = false, visit = false) => ({
-    opens: words(60, 340, `Where it is and what is seen as it begins, in one or two sentences with a true detail of the place.${season ? ` ${text(season, 60)}` : ""} ${about}`),
-    talk: { type: "array", minItems: alone ? 0 : visit ? 2 : 3, maxItems: visit ? 4 : 6, description: `${alone ? "Empty where nobody else is there: nobody talks to themselves. Else: " : ""}What is said, in the order it goes: people answer each other, interrupt, leave things unsaid. Each line says something new.${visit ? ` ${name} has not said a word yet: no line answers, thanks or agrees with ${name}.` : ""}`, items: record({
+    opens: words(visit ? 110 : 60, 340, `Where it is and what is seen as it begins, in one or two sentences with a true detail of the place.${season ? ` ${text(season, 60)}` : ""} ${about}`),
+    talk: { type: "array", minItems: alone ? 0 : visit ? 1 : 3, maxItems: visit ? 2 : 6, description: `${alone ? "Empty where nobody else is there: nobody talks to themselves. Else: " : ""}What is said, in the order it goes: people answer each other, interrupt, leave things unsaid. Each line says something new.${visit ? ` ${name} has not said a word yet, and will only after the page: it is what whoever comes says before any answer, one thing leading to the next. No line answers, thanks or agrees with ${name}.` : ""}`, items: record({
       who: words(1, 40, `Who speaks: only those who are there. Somebody without a name by what they do there. ${speaks}`), says: words(4, 240, "Their very words, without quotation marks."),
     }) },
-    closes: words(20, 260, "What happens at the end of it, that can be seen: what is given, shown, broken off, left open. Not what anybody feels or decides."),
+    closes: words(visit ? 60 : 20, 260, "What happens at the end of it, that can be seen: what is given, shown, broken off, left open. Not what anybody feels or decides."),
   });
   // Not every page is a talk: "they should not only be a summary of what happens", and the page the player showed
   // for it was a chronicle, one paragraph full of things one can see, with a line of speech where it counts (2026-12-24).
-  // (The line is asked for first: told to have one, two paragraphs of three had none.)
-  const chronicle = (about, speaks, alone = false, who = "") => ({
-    ...(alone ? {} : { line: words(6, 150, `The one thing somebody says there that will be remembered: their very words, short, in their own way. Not ${name}'s.`), by: who ? pick([who, ELSE], "Who says it.") : words(2, 40, `Who says it. Never ${name}.`) }),
-    story: words(480, 1250, `One paragraph of six to nine sentences, in the present tense, as a good novelist tells a day. ${about} ${alone ? "It moves as such an hour does: how it begins, what catches the eye, how it stands at the end. Nothing breaks, attacks or goes wrong but what the facts give." : "It moves: how it begins, what gets in the way, what somebody does about it, how it stands at the end."} Things one can see and count: an hour, a number, a tool, a street, the weather, a name. What people are like shows in what they do. ${alone ? "" : "That line stands in it word for word, in quotation marks, and perhaps one more. "}${speaks} It ends on something seen or said, never on what it means, what it teaches or how anybody feels.`),
+  // (Told to have a line of speech in it, two paragraphs of three had none; asked for by itself before it, the line stood under a page it
+  // had nothing to do with. So it is a page in three parts: up to the words, the words, and what they do.)
+  const TELLS = "In the present tense, as a good novelist tells a day: things one can see and count, an hour, a number, a tool, a street, a name. What people are like shows in what they do.";
+  const chronicle = (about, speaks, alone = false, who = "") => (!alone ? {
+    story: words(260, 720, `The first half of the page, four or five sentences. ${TELLS} ${about} ${speaks} Begin in the middle of what is going on, and let something get in its way. Stop before anybody has said a word.`),
+    by: who ? pick([who, ELSE], "Who speaks then.") : words(2, 40, `Who speaks then, by name, or by what they do there. Never ${name}.`),
+    line: words(6, 200, `What they say to it: their very words, in their own way. It is about what has just been told.`),
+    then: words(200, 620, `The second half, three to five sentences: what is done on those words and by whom, something new that comes of it, and how things stand at the end. ${speaks} Its last sentence is something seen or heard, never what it means, what it teaches or how anybody feels.`),
+  } : {
+    story: words(480, 1250, `One paragraph of six to nine sentences. ${TELLS} ${about} It moves as such an hour does: how it begins, what catches the eye, how it stands at the end. Nothing breaks, attacks or goes wrong but what the facts give. ${speaks} It ends on something seen or said, never on what it means, what it teaches or how anybody feels.`),
   });
   const urgent = (who) => pick(["it can wait", "they stand there and wait for it now"], `Whether ${who || "whoever asks"} stands before ${name} in that very moment and cannot go on without an answer. A letter, an invitation and a favour can wait.`);
   const oneOf = (who) => person.people.find((other) => other.name === who);
@@ -350,6 +378,7 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   const sky = season ? `, ${text(season, 60).match(/spring|summer|autumn|winter/i)?.[0] ?? ""}`.replace(/, $/, "") : "";
   const lately = person.diary.filter((entry) => !["start", "heard"].includes(entry.kind)).slice(-8);
   const properties = {};
+  const hangingMoment = { moment: words(160, 520, `Then the moment it hangs on, in two or three sentences: how it stands, so that anybody can see it (a score, a lead, who has the better of it, how much time is left), what is coming at ${name} in this very second, and who looks to them. It breaks off there: nothing is won, lost or decided, and ${name} has not acted yet.`) };
   for (const [index, plan] of plans.entries()) {
     // (Where time stops the last lines are that moment, asked for by themselves: told only where to end, the page ended on the way there.)
     const ends = stop && index === plans.length - 1;
@@ -357,8 +386,8 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
     const alone = !plan.who && !plan.company;
     if (plan.hangs) {
       const { closes, ...scene } = shape(`It goes by the facts given, from its beginning up to its last moment.`, `${name} says a line at most.`, alone);
-      properties[`plan${index + 1}`] = record({ title, ...scene, moment: words(160, 520, `Then the moment it hangs on, in two or three sentences: how it stands, so that anybody can see it (a score, a lead, who has the better of it, how much time is left), what is coming at ${name} in this very second, and who looks to them. It breaks off there: nothing is won, lost or decided, and ${name} has not acted yet.`), ...couldField(name, language) });
-      told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${name} set out to (in ${name}'s own words: "I" and "my" are ${name}): ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\n${STANDS[plan.went].replaceAll("{name}", name)} How it ends is not known, and not told.`);
+      properties[`plan${index + 1}`] = record({ title, ...scene, ...hangingMoment, ...couldField(name, language) });
+      told.push(`[plan${index + 1}] ${dayName(plan.date)}${sky}. ${name} set out to (in ${name}'s own words: "I" and "my" are ${name}): ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}\n${plan.grave ? `It becomes a matter of life and death: ${text(plan.comes, 300)} But that has not happened yet: it is about to, and ${name} is there and can still do something.` : STANDS[plan.went].replaceAll("{name}", name)} How it ends is not known, and not told.`);
       continue;
     }
     properties[`plan${index + 1}`] = record({ title, ...(ends ? {
@@ -371,8 +400,11 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   }
   for (const [index, act] of acts.entries()) {
     const one = oneOf(act.who);
-    properties[`act${index + 1}`] = act.letter ? record({ title, comes: words(20, 160, `How the letter comes, ${text(act.letter, 60)}, into the day of ${name}: one sentence with a small true detail.`), letter: words(160, 700, `The letter itself, word for word, as ${act.who} writes to ${name}: with a greeting, with news of where ${act.who} is, with the reason for writing now, and with a name under it. In their own way of writing.`), ask: ask(act.who, true), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} as they write.`) }) : record({ title, ...(act.told ? chronicle(`${act.who} comes to ${name}, or calls, and there is a reason that it is now.`, `${name} says nothing, and nods to nothing, takes nothing up and promises nothing: that is the player's.`, false, act.who) : shape(`${act.who} comes to ${name}, or calls, and there is a reason that it is now.`, `${name} does not speak: that is the player's.`, false, true)), ask: ask(act.who, true), waits: urgent(act.who), wants: words(0, 150, `Empty, unless this has changed for good what ${act.who} wants of ${name} in life, which is: ${text(one?.wants, 120) || "nothing in particular"}. Never what they come for today.`), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} after it.`) });
-    told.push(`[act${index + 1}] ${dayName(act.date)}${sky}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : act.letter ? `is somewhere else and writes a letter to ${name} of their own accord. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}` : `comes to ${name} of their own accord. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}`}${act.because || /^what this person wants/.test(act.about ?? "") || !act.about ? ` What they want: ${one?.wants || "something of their own"}` : ""}${act.own ? ` It is this, and it is told now: ${act.own}` : ""}${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.back ? ` Something old between them is touched, by a word or a thing: ${act.back.date} ${act.back.text}` : ""}${one?.manner ? ` How they are: ${one.manner}` : ""}${knowsNothing(person, one)}${one?.animal ? " It is an animal: it does not say a word, and asks nothing." : ""}`);
+    properties[`act${index + 1}`] = act.letter ? record({ title, comes: words(20, 160, `How the letter comes, ${text(act.letter, 60)}, into the day of ${name}: one sentence with a small true detail.`), letter: words(160, 700, `The letter itself, word for word, as ${act.who} writes to ${name}: with a greeting, with news of where ${act.who} is, with the reason for writing now, and with a name under it. In their own way of writing.`), ask: ask(act.who, true), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} as they write.`) }) : record({
+      // (Told "something good: a present, thanks, good news", a deputy headmistress came to say "Keep up the hard work." What it is comes first.)
+      ...(act.because || act.own || act.open ? {} : { thing: words(40, 220, `What exactly it is this time, so that only ${act.who} could come with it: one thing that can be held, shown or counted, where it is from, and what is odd, funny or awkward about it. No praise, and nothing that was there before.`) }),
+      title, ...(act.told ? chronicle(`What brings ${act.who} to ${name} on this very day is seen in it, by a thing or a deed.`, `Leave out whatever ${name} would answer, take or promise.`, false, act.who) : shape(`What brings ${act.who} to ${name} on this very day is seen in it, by a thing or a deed.`, `${name} does not speak: that is the player's.`, false, true)), ask: ask(act.who, true), waits: urgent(act.who), wants: words(0, 150, `Empty, unless this has changed for good what ${act.who} wants of ${name} in life, which is: ${text(one?.wants, 120) || "nothing in particular"}. Never what they come for today.`), feels: pick(Object.keys(FEELS), `How ${act.who} feels about ${name} after it.`) });
+    told.push(`[act${index + 1}] ${dayName(act.date)}${sky}. ${act.who}, ${one?.is ?? ""}, ${act.because ? `is let down by ${name}. ${act.because}` : act.letter ? `is somewhere else and writes a letter to ${name} of their own accord. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}` : `comes to ${name} of their own accord${act.at ? ` (${act.at})` : ""}. This time it is about ${act.about || "what they want"}.${act.open ? ` They asked before and had no answer: "${text(act.open, 200)}"` : ""}`}${act.because || /^what this person wants/.test(act.about ?? "") || !act.about ? ` What they want: ${one?.wants || "something of their own"}` : ""}${act.own ? ` It is this, and it is told now: ${act.own}` : ""}${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.small ? " It is something small and everyday beside the great things of this world: no secret of it is touched, and nobody hands over anything that has to do with them." : ""}${act.back ? ` Something old between them is touched, by a word or a thing: ${act.back.date} ${act.back.text}` : ""}${one?.manner ? ` How they are: ${one.manner}` : ""}${knowsNothing(person, one)}${one?.animal ? " It is an animal: it does not say a word, and asks nothing." : ""}`);
   }
   for (const [index, piece] of news.entries()) {
     if (piece.time) {
@@ -389,8 +421,16 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   // The scenario's story (AI/personStory.js): only what can be seen of it is given here, and what lies behind it is not.
   for (const [index, point] of points.entries()) {
     const own = point.near === "mine";
+    // (Tried out for the team, she read a page about the trials with not a word of her: what they have set out to do there is its heart.)
+    const { plan } = point;
+    if (plan) {
+      const hangs = plan.hangs && !(own && point.opens);
+      const about = `It goes by what is given. What ${name} has set out to do there is the heart of it, and the rest goes on around it.`;
+      const { closes, ...scene } = shape(about, `${name} speaks twice at most, and only to say what that is about.`);
+      properties[`story${index + 1}`] = record({ title, ...(hangs ? { ...scene, ...hangingMoment } : own || point.told === false ? { ...scene, closes } : chronicle(about, `${name} does there what they have set out to do, and nothing else.`, false)), ...(hangs || (own && point.opens) ? couldField(name, language) : {}) });
+    } else
     properties[`story${index + 1}`] = record({ title, ...(own || point.told === false ? shape("It goes by what is given, and by nothing beyond it.", own ? `${name} does not speak: that is the player's.` : `Those named, and others who are there. ${name} says nothing.`, false, own) : chronicle("It goes by what is given, and by nothing beyond it.", `${name} is there, or near, and says nothing in it.`, false)), ...(own && point.opens ? couldField(name, language) : {}) });
-    told.push(`[story${index + 1}] ${dayName(point.date)}${sky}. ${point.where ? `At: ${text(point.where, 120)}. ` : ""}${own ? `It happens to ${name}: ` : `${name} is there, or near: `}${text(point.sight, 900)}${point.there?.length ? ` Those who are there, as themselves; in the scene each stands under their full name: ${point.there.map((one) => `${one.name}, ${one.is} (${text(one.manner, 120)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.about ? ` ${text(one.about, 170)}` : ""})`).join("; ")}.` : ""}${own && point.opens ? ` It closes exactly here, for ${name}, with nothing decided: ${text(point.opens, 400)}` : ""}`);
+    told.push(`[story${index + 1}] ${dayName(point.date)}${sky}. ${point.where ? `At: ${text(point.where, 120)}. ` : ""}${own ? `It happens to ${name}: ` : `${name} is there, or near: `}${text(point.sight, 900)}${plan ? ` ${name} has come with this in mind (in ${name}'s own words: "I" and "my" are ${name}): ${wordsOnly(plan.pursuit ? plan.origin : plan.text)}. ${own && point.opens ? "" : plan.hangs ? `${STANDS[plan.went].replaceAll("{name}", name)} How it ends is not known, and not told.` : plan.comes}` : ""}${point.there?.length ? ` Those who are there, as themselves; in the scene each stands under their full name: ${point.there.map((one) => `${one.name}, ${one.is} (${text(one.manner, 120)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.about ? ` ${text(one.about, 170)}` : ""})`).join("; ")}.` : ""}${own && point.opens ? ` It closes exactly here, for ${name}, with nothing decided: ${text(point.opens, 400)}` : ""}`);
   }
   if (ordinary) {
     properties.days = record({ thing: words(30, 180, `The one thing in these days that was not as it always is, in ${ordinary.side}. What it is, who is in it, by what one notices it.`), title, ...chronicle(`These days as they went by, not one day alone and not day by day: what is always done is done, and that one thing runs through it, from how it is first noticed to how it stands on the last day.`, `${name} says nothing in it, and does nothing but the usual.`, true) });
@@ -399,7 +439,7 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   return {
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
-      `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean) }),
+      `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
       justTold(justNow), elsewhereTold(elsewhere),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",
       `Of ${name} tell only what they set out to do. Never what ${name} feels, thinks, answers, accepts, refuses or resolves: that is the player's. Others say and do what the facts give them. Stop where ${name} would have to choose. In each scene are only those it is about, in the place where it happens: an office has clerks, a street has strangers. No sums of money. Each story stands on its own and on its own day: what is told of a later day has not happened yet, and nobody speaks of it. Nobody knows of a plan they had no part in, nobody asks again for what they remember being shown or given, and who wanted something that has come about knows it and comes with something else.`, inLanguage(language),
@@ -423,7 +463,13 @@ const withoutName = (who, does) => { const rest = does.replace(/^(?:he|she|they|
 const TALK_ONLY = "nothing but talk";
 const DEED_MOST = 150;
 const wholeDeed = (does) => (does.length < DEED_MOST - 4 || /[.!?]$/.test(does) ? does : does.replace(/(?:[,;]|\s+and|\s+with|\s+while|\s+as)\s(?:(?!(?:[,;]|\sand|\swith|\swhile|\sas)\s).)*$/i, ""));
-export const linesOf = (one) => [one?.opens && { who: "-", says: one.opens }, ...list(one?.scene), ...list(one?.talk), one?.closes && { who: "-", says: one.closes }].filter(Boolean).map((line) => {
+// A told page: up to the words, the words, and what is done on them.
+const toldInParts = (one) => {
+  const by = oneScript(text(one.by, 60)), line = whole(one.line, 240, 300).replace(/^["“”'‘«]+|["“”'’»]+$/g, "").trim();
+  const nameless = NARRATED.test(by) || by === ELSE;
+  return [{ who: "", says: whole(one.story, 720, 860) }, line && { who: nameless ? "" : by, says: nameless ? `“${line}”` : line }, { who: "", says: whole(one.then, 620, 740) }].filter((part) => part && part.says);
+};
+export const linesOf = (one) => (one?.story && one?.then ? toldInParts(one) : [one?.opens && { who: "-", says: one.opens }, ...list(one?.scene), ...list(one?.talk), one?.closes && { who: "-", says: one.closes }].filter(Boolean).map((line) => {
   const named = oneScript(text(line?.who, 60));
   const who = NARRATED.test(named) || named === ELSE ? "" : named;
   const does = who ? withoutName(who, wholeDeed(text(line.does, 200)).replace(/[*.\s]+$|^[*\s]+/g, "")) : "";
@@ -431,7 +477,7 @@ export const linesOf = (one) => [one?.opens && { who: "-", says: one.opens }, ..
   const says = who ? staged(words) : words;
   if (says && tellsOfSelf(who, says)) return { who: "", says };
   return { who, says: says && does ? `*${does}* ${says}` : says };
-}).filter((line) => line.says && !(line.who && /^(?:\*[^*]*\* )?(?:none|n\/a|nothing|empty|silence)[.!]*$/i.test(line.says)));
+}).filter((line) => line.says && !(line.who && /^(?:\*[^*]*\* )?(?:none|n\/a|nothing|empty|silence)[.!]*$/i.test(line.says))));
 // The lines of those who can have been there: not of others they know, nor, where
 // somebody only comes to them (`speaks` false), words put in their own mouth.
 // Nor what the player's person says where there is nobody to hear it.
@@ -471,6 +517,7 @@ const tellsIt = (moment, stop, person) => { const own = fold(person?.name).split
 // Played, and then that moment as it is found.
 const endsWith = (one, stop, person) => { const moment = whole(one.moment, 480, 540); return { who: "", says: stop && !tellsIt(moment, stop, person) ? `${momentOf(stop)} ${moment}` : moment }; };
 const chronicleOf = (one, person, who = "", stop = "") => {
+  if (one?.story && one?.then) return "";
   if (one?.moment) { const moment = whole(one.moment, 480, 540); const told = [whole(one.story, 720, 860), stop && !tellsIt(moment, stop, person) ? momentOf(stop) : "", moment].filter(Boolean).join(" "); return person?.trueName ? told.replace(/["“][^"”]*["”]/g, (said) => asCalled(person, { name: who }, said)) : told; }
   const by = text(one?.by, 60);
   // (In a page told of somebody who does not know the real name, it does not stand between quotation marks; in their letter, nowhere.)
@@ -496,7 +543,7 @@ export const readStories = (answer, { stop = "", plans = [], acts = [], news = [
   news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story)
     // (What is nothing but talk is no page of their days: somebody else's singing cauldron stood between a unicorn and a broken wrist.)
     .filter((piece, index) => news[index]?.time || piece.does !== TALK_ONLY || news[index]?.event?.notable === true),
-  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; return { point, ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: chronicleOf(one, person), lines: linesOf(one).filter((line) => line.who.toLowerCase() !== fold(person?.name)).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
+  ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; const hangs = Boolean(point.plan?.hangs && one?.moment); return { point, ...(point.plan ? { plan: point.plan, ...(hangs ? { hangs: true } : {}) } : {}), ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: hangs ? "" : chronicleOf(one, person), lines: (hangs ? [...linesOf(one), endsWith(one, "", person)] : linesOf(one)).filter((line) => line.who.toLowerCase() !== fold(person?.name) || (point.plan && !readsPlan(line, point.plan, person))).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
   ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });
 

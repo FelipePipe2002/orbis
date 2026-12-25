@@ -44,28 +44,33 @@ export const nextStep = (matter, { count = 1, well = true } = {}) => {
 const LETTERS = "ABCDEFGHIJLMNOPRSTV";
 const initials = (seed) => { const at = Math.floor(hash(seed) * LETTERS.length); return [0, 5, 11].map((by) => LETTERS[(at + by) % LETTERS.length]); };
 const step = (description) => words(40, 210, `${description} One plain sentence of at most thirty words that begins with whoever does it: who does what, to whom, and what comes of it. Not when: the day is written beside it.`);
-export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", stays = false, young = false, language = "" } = {}) => {
+export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", stays = false, young = false, around = [], place = "", language = "" } = {}) => {
   const one = oneOf(person, move.who);
   const { name } = one;
+  // (`around`: where the scenario has its own people, those who are there: { name, is }. A boy with two friends the world knows was made
+  // jealous of a Tobias Eaves nobody had heard of, who called on him in the player's own town. `stays`: one of those people themselves.)
+  const known = stays && around.length > 0;
+  const lives = stays ? place : person.town;
   const good = describeSkills(list(one.skills).filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 40 }).slice(0, 2).map((line) => line.replace(/^-\s*/, "")).join("; ");
   return {
     tool: {
       name: "submit_matter", description: `What goes on in the life of ${name}.`,
       schema: record({
-        matter: words(30, 210, `What it is about, in one plain sentence: who else is in it, by a name of their own, where it is, and what hangs on it for ${name}.`),
+        matter: words(30, 210, `What it is about, in one plain sentence: who else is in it, ${known ? "one or two of those who are there" : "by a name of their own"}, where it is, and what hangs on it for ${name}.`),
         first: step("What sets it going, on one day."), second: step("What comes of that some weeks later and makes it harder: somebody does something about it."), third: step("What nobody had reckoned with, some weeks after that."),
         well: step(`Then the good end for ${name}: what is there afterwards that was not there before.`), ill: step(`Or the bad end instead: what is gone, and what ${name} does then. ${name} does not die.`),
       }),
     },
     systemPrompt: [
-      `You keep the record of what goes on in ordinary lives, for a life-simulation game. This one is of ${name}${person.town ? `, who lives in or near ${person.town}` : ""}.`, worldLine({ country, date: move.date, facts, rules }),
+      `You keep the record of what goes on in ordinary lives, for a life-simulation game. This one is of ${name}${lives ? `, who lives in or near ${lives}` : ""}.`, worldLine({ country, date: move.date, facts, rules }),
       [`Somebody who has no part in it and does not appear says of ${name}: "This is ${text(one.is, 80).replace(/^(?:his|her|their)\b/i, "my")}."`, one.note ?? "", one.manner ? one.manner.replace(/[.\s]*$/, ".") : "", good ? `Good at: ${good}` : ""].filter(Boolean).join(" "),
       move.touched && times ? `[What everybody there lives with; this comes from it]\n${times}` : move.touched && news.length ? `[In the news there, and it touches ${name}]\n${text(news.at(-1), 140)}` : "",
       // (Asked "as a good novelist would", it wrote of light, rain and silence, and nothing happened.)
       // (Of his own house, the player would have heard: his mother had been given two small children.)
-      "Everybody else in it has a name nobody has heard yet, and is no nearer kin than a cousin. It is what comes to somebody of that age, trade and temper in that place: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money.", stays ? `It is something small beside the great things of this world: at its end ${name} is still where ${name} belongs, at the same school or work, with the same family and the same friends, and no secret of this world has been touched.` : "", inLanguage(language),
+      known ? `[Who is there]\n${around.map((other) => `- ${other.name}, ${other.is}`).join("\n")}` : "",
+      known ? "The others in it are one or two of those, as they are known. It is what comes to people who live, eat and work side by side: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money." : "Everybody else in it has a name nobody has heard yet, and is no nearer kin than a cousin. It is what comes to somebody of that age, trade and temper in that place: neither a trifle nor a wonder, and it could be told in a letter. Every step is another event, which changes how things stand. Only what is done and said: no weather, no light, no silence, no feelings. No sums of money.", stays ? `It is something small beside the great things of this world: at its end ${name} is still where ${name} belongs, at the same school or work, with the same family and the same friends, and no secret of this world has been touched.` : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `Something begins for ${name}. It is about ${(young ? YOUNG_AREAS : AREAS)[move.area]}. The others in it are called by a whole first name, or first name and family name, as people have there; their first names begin with ${initials(`${name}:${move.date}`).join(", ")}.`,
+    userMessage: `Something begins for ${name}. It is about ${(young ? YOUNG_AREAS : AREAS)[move.area]}. ${known ? "Nobody new is in it. It is a thing of everyday life: nothing hidden, stolen, dangerous or forbidden, and nobody hands over anything that has to do with the great things of this world." : `The others in it are called by a whole first name, or first name and family name, as people have there; their first names begin with ${initials(`${name}:${move.date}`).join(", ")}.`}`,
   };
 };
 

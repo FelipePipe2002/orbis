@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene } from "./personScene.js";
+import { SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar } from "./personScene.js";
 import { normalizePerson } from "../../runtime/person.js";
 
 const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ana Lopez", is: "a recruiter", wants: "proof", feels: 30 }] });
@@ -68,8 +68,8 @@ test("what hangs in the balance says how it stands, moves with the player, and i
 
 test("a great moment goes where the player goes, and whoever is far away does not speak in it", () => {
   const request = buildSceneRequest(carlos, page([{ who: "the porter", says: "Closed." }]), "I run. Ana!", { story: { along: [] }, absent: ["Ana Lopez"] });
-  const { then, scene } = request.tool.schema.properties;
-  assert.ok(then);
+  const { comes, scene } = request.tool.schema.properties;
+  assert.match(comes.description, /is where they were running to/);
   assert.ok(!scene.items.properties.who.enum.includes("Ana Lopez"));
   const later = buildSceneRequest(carlos, page([mine]), "I run.", { story: { along: ["Ana Lopez"] } });
   assert.match(later.userMessage, /\[Ana Lopez is in it with Carlos Rivera/);
@@ -77,7 +77,19 @@ test("a great moment goes where the player goes, and whoever is far away does no
   const played = (count) => buildSceneRequest(carlos, page(Array(count).fill(mine)), "I run.", { story: { along: [] } });
   assert.match(played(1).systemPrompt, /it is far from over/);
   assert.deepEqual([played(3), played(4), played(8)].map((request) => request.tool.schema.properties.stands.enum.length), [1, 3, 2]);
-  assert.equal("then" in buildSceneRequest(carlos, page(), "I run.", {}).tool.schema.properties, false);
-  const beat = readScene({ moved: "somewhere else now", then: "Carlos stands in the street.", scene: [{ who: "a driver", says: "Get in, then." }], stands: "it goes on" }, carlos, "I run.", page());
+  assert.doesNotMatch(buildSceneRequest(carlos, page(), "I run.", {}).tool.schema.properties.comes.description, /running to/);
+  const beat = readScene({ comes: "Carlos stands in the street.", scene: [{ who: "a driver", says: "Get in, then." }], stands: "it goes on" }, carlos, "I run.", page());
   assert.deepEqual(beat.lines.map((line) => line.says), ["Carlos stands in the street.", "Get in, then."]);
+});
+
+test("a scene is told what comes of the deed first, and is not shown the last round of the others to give back", () => {
+  const lines = [{ who: "", says: "The pitch." }, { who: "Nell", says: "I race him.", me: true }, { who: "Draco", says: "Go on." }, { who: "Ron", says: "Is this a match?" }, { who: "Ida", says: "It is not." }];
+  const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [] });
+  const entry = { id: "p", date: "1992-09-19", title: "The pitch", lines, now: "Draco is ahead." };
+  const asked = (more) => buildSceneRequest(nell, entry, "I stay low.", more).userMessage;
+  assert.deepEqual([/Go on/, /Is this a match/, /It is not/, /Draco is ahead/].map((one) => one.test(asked())), [true, false, true, true]);
+  assert.deepEqual([/Go on/, /It is not/, /Draco is ahead/].map((one) => one.test(asked({ again: true }))), [false, false, true]);
+  assert.match(sceneSoFar(nell, entry), /Is this a match/);
+  const beat = readScene({ comes: "She clips the post and stretches out her hand.", scene: [{ who: "Draco", says: "I was first." }], stands: "it goes on", changed: "Draco has won." }, nell, "I stay low.", entry);
+  assert.deepEqual(beat.lines.map((line) => line.says), ["She clips the post and stretches out her hand.", "I was first."]);
 });

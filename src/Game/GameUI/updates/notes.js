@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personRequest.js grave, turns and toldInParts, runtime/lifeWorld.js livesAmong, runtime/person.js stoppedAt.
+    id: "2026-12-your-moment",
+    kind: "minor",
+    date: "2026-12-27",
+    banners: [{
+      title: "Your moment",
+      items: [
+        "Set out for a trial, a match or anything else a scenario brings, and its page is about what you do there. Where it hangs on you, time stops, even in the middle of a month.",
+        "Step in and act, and the page tells what comes of it before anybody speaks: the race itself, not only who won. Scenes answer faster and no longer say the same thing twice.",
+        "When something becomes a matter of life and death, the days stop and you decide what you do. Bad luck stays as large as the thing itself: a morning at the beach may cost you the ball, no longer your little brother.",
+        "Told pages read like a page of a book: what leads up to it, what is said, and what is done on those words. Something you set out to do on a later day waits for that day.",
+        "Your friends' own lives go on with people who are really there, and nobody hands you the great secrets of the world over breakfast.",
+      ],
+    }],
+  },
+  {
     // AI/personJoins.js, runtime/person.js stepsBack and settled, AI/personScene.js STORY_LEAST, runtime/lifeReading.js.
     id: "2026-12-part-of-the-story",
     kind: "minor",

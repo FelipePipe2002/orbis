@@ -97,6 +97,7 @@
 .oh-life-entry .oh-life-scene p { background: rgba(35, 35, 39, 0.96); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 13px 13px 13px 3px; box-sizing: border-box; color: rgba(255, 255, 255, 0.93); margin: 0; max-width: 88%; overflow-wrap: anywhere; padding: 0.5rem 0.75rem; }
 .oh-life-entry .oh-life-scene b { color: rgba(255, 255, 255, 0.55); display: block; font-size: 0.68rem; font-weight: 650; }
 .oh-life-entry .oh-life-scene .is-told { background: none; border: 0; border-radius: 0; color: var(--life-faint); font-style: italic; max-width: 65ch; padding: 0.1rem 0; }
+.oh-life-entry .oh-life-scene .is-prose { color: rgba(255, 255, 255, 0.86); font-style: normal; line-height: 1.55; }
 .oh-life-entry .oh-life-scene .is-mine { background: var(--oh-ui-active, rgba(59, 130, 246, 0.92)); border-color: rgba(147, 197, 253, 0.2); border-radius: 13px 13px 3px 13px; justify-self: end; }
 .oh-life-entry .oh-life-scene .is-mine b { color: rgba(255, 255, 255, 0.75); }
 .oh-life-entry .oh-life-turned { border-left: 2px solid #60a5fa; padding-left: 0.75rem; }

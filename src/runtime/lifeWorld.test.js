@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
 import { normalizePerson, worldWithPerson } from "./person.js";
 
 const life = {
@@ -243,4 +243,13 @@ test("whoever is settled in a later year is not told of as one of the first", ()
   assert.equal(due("2001-09-01", "Not yet").seen, "The new ones stand in a line.");
   assert.equal(due("2000-09-01", "Not yet").seen, "One more is called: Mara.");
   assert.equal(due("2000-09-01", "Red").near, "far");
+});
+
+test("somebody of the cast lives among their own: those they are named with first, pupils with pupils, and nobody at home", () => {
+  const pupil = (name, born, hall, about = []) => ({ name, born, is: "a student", about, school: [{ from: "2000-09-01", to: "2002-05-31" }], play: { sheet: { Hall: hall } } });
+  const world = { ...life, cast: { ...life.cast, bo: pupil("Bo Lind", "1989-01-01", "Ash"), cy: pupil("Cy Marsh", "1985-01-01", "Ash", ["Mara Voss is his friend."]), di: pupil("Di Holt", "1987-01-01", "Oak") } };
+  const { place, around } = livesAmong(world, { name: "Nell" }, world.cast.mara, "2000-10-01");
+  assert.deepEqual([place, around.map((one) => one.name)], ["The Island", ["Cy Marsh", "Di Holt", "Bo Lind"]]);
+  assert.ok(!livesAmong(world, { name: "Bo Lind" }, world.cast.mara, "2000-10-01").around.some((one) => one.name === "Bo Lind"));
+  assert.deepEqual(livesAmong(world, { name: "Nell" }, world.cast.mara, "2002-07-01"), { place: "", around: [] });
 });

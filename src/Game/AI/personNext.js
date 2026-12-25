@@ -7,7 +7,7 @@
 // for somebody like them, is asked once, and again when their work or what is set down of them changes (buildOddRequest).
 import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
-import { FEELS } from "../../runtime/person.js";
+import { FEELS, inTheirWords } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 import { sceneSoFar } from "./personScene.js";
@@ -67,7 +67,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
     }) },
     systemPrompt: [
       `You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ country, date: entry.date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), person.about ? `In the player's words: ${text(person.about, 900)}` : "", nameTold(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), inTheirWords(person), nameTold(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       known.length ? `[People ${name} knows; each is there only if they can be]\n${known.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       there.length ? `[Others who can be near, and whom ${name} does not know yet: they stand under their full name]\n${there.map((one) => `- ${one.name}, ${one.is}. ${text(one.manner, 140)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
