@@ -258,7 +258,7 @@ A key for that server, if it wants one, goes into the environment as `OH_PLAYTES
 - **Test the reading, play the writing.** Tests show that an answer is read well; only playing shows whether it is any good. Play some days before you call a prompt better.
 - **Say why in a comment.** Most oddities in the code are there because something failed. The comment beside them says what.
 - **What a player will notice gets an update notice** in `src/Game/GameUI/updates/notes.js`, and its texts go into `public/lang/catalog-en.json` ([guide](docs/update-notices.md)).
-- **No gradients, no purple,** and check every screen at phone width.
+- **The look is written down** in [STYLE.md](STYLE.md), with a [sample page](docs/style/specimen.html). The app is still to be moved over to it, screen by screen: a good thing to help with. No gradients, no purple, and check every screen at phone width.
 - **Never commit** `server/data`, keys or saves.
 
 Good first things to take on are in [TODO.md](TODO.md). Coding agents start with [AGENTS.md](AGENTS.md).

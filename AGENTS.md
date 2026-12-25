@@ -26,6 +26,10 @@ The complete guide is **[docs/update-notices.md](docs/update-notices.md)**: when
 
 When a feature is promoted to another branch (alpha, then beta, then main), its notice entry goes with it. Promote only the lines for what was promoted.
 
+## Standing order: what you build or change on the screen follows STYLE.md
+
+[STYLE.md](STYLE.md) is the authority for how Orbis looks; its colours and parts are in `docs/style/orbis.css`. Most screens still have the older look. Build a new screen in the new one. Move an old screen over as a whole and in a pull request of its own, or leave its look as it is: never half of it.
+
 ## Standing order: a pull request that changes how anything looks shows it
 
 If a change makes anything look different, its pull request must include images of it: a screen, panel, popup, map style, theme, icon, layout, animation or text on screen. Without them the pull request is unfinished.

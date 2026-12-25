@@ -1,0 +1,183 @@
+/* Orbis — the look of the game as tokens and the parts made of them. The guide is STYLE.md; specimen.html shows them.
+   Not loaded by the app yet: whoever moves a screen to this look takes what it needs from here (STYLE.md, "Moving a screen over").
+   No colour is written anywhere but in :root. Every surface is one flat colour (src/noGradients.test.js). */
+
+@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-display: swap; src: url(fonts/cormorant-garamond-400.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url(fonts/cormorant-garamond-400-italic.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-display: swap; src: url(fonts/cormorant-garamond-500.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url(fonts/cormorant-garamond-600.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 700; font-display: swap; src: url(fonts/cormorant-garamond-700.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 400; font-display: swap; src: url(fonts/libre-baskerville-400.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 400; font-style: italic; font-display: swap; src: url(fonts/libre-baskerville-400-italic.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 700; font-display: swap; src: url(fonts/libre-baskerville-700.woff2) format("woff2"); }
+
+:root {
+  color-scheme: dark;
+
+  /* Grounds: charcoal with a breath of green, never brown. The cool ground is what keeps the brass from looking like a tavern. */
+  --orb-ground: #090d0d;
+  --orb-sunken: #0d1212;
+  --orb-panel: #101615;
+  --orb-raised: #151b1a;
+  --orb-hover: #1b211f;
+  --orb-field: #151a19;
+
+  /* Brass: lines, icons, headings. Not surfaces. */
+  --orb-brass-deep: #7c5b28;
+  --orb-brass: #a57836;
+  --orb-brass-lit: #c49a55;
+  --orb-brass-bright: #e0bd78;
+
+  /* Paper: what is read at length, and what the player writes. */
+  --orb-paper: #e4d2ae;
+  --orb-paper-edge: #876737;
+  --orb-paper-rule: rgb(85 52 17 / 24%);
+  --orb-paper-wash: rgb(85 52 17 / 8%);
+
+  /* Ink */
+  --orb-text: #d8c49d;
+  --orb-muted: #98896d;
+  --orb-faint: #6f6350; /* lines and marks only: too dark to read on a panel */
+  --orb-ink: #251c12;
+  --orb-ink-muted: #5a4c39;
+
+  /* Lines: brass, never white */
+  --orb-line: rgb(181 135 69 / 42%);
+  --orb-line-soft: rgb(181 135 69 / 18%);
+  --orb-line-chosen: #b88943;
+
+  /* What a thing means. Ink on its own ground. */
+  --orb-good: #8aa36c;      --orb-good-bg: #27321f;
+  --orb-watch: #bd995b;     --orb-watch-bg: #32291c;
+  --orb-risk: #d18b73;      --orb-risk-bg: #47251d;
+  --orb-info: #8da9b5;      --orb-info-bg: #243039;
+  --orb-rare: #7fa89a;      --orb-rare-bg: #20312c;
+
+  /* The one great button of a region */
+  --orb-act: #7d5829;
+  --orb-act-hover: #8b6430;
+  --orb-act-edge: #c09650;
+  --orb-act-ink: #f0d7a5;
+
+  --orb-display: "Cormorant Garamond", "EB Garamond", Georgia, "Noto Serif", "Times New Roman", serif;
+  --orb-body: "Libre Baskerville", Georgia, "Noto Serif", "Times New Roman", serif;
+
+  --orb-page: 23px;
+  --orb-title: 17px;
+  --orb-read: 16px;
+  --orb-base: 15px;
+  --orb-small: 13px;
+  --orb-meta: 12px;
+  --orb-caps: 0.035em;
+
+  --orb-radius: 4px;
+  --orb-radius-in: 3px;
+  --orb-1: 6px;
+  --orb-2: 10px;
+  --orb-3: 14px;
+  --orb-4: 20px;
+
+  --orb-shadow: inset 0 1px 0 rgb(224 189 120 / 9%), inset 0 -1px 0 rgb(0 0 0 / 38%), inset 0 0 0 1px rgb(0 0 0 / 65%), 0 2px 8px rgb(0 0 0 / 32%);
+  --orb-shadow-paper: inset 0 0 22px rgb(82 51 17 / 14%), 0 2px 4px rgb(0 0 0 / 35%);
+  --orb-quick: 140ms;
+}
+
+/* ---- Panel: a plate with a line cut into it ------------------------------------------------ */
+.orb-panel { position: relative; background: var(--orb-panel); border: 1px solid var(--orb-line); border-radius: var(--orb-radius); box-shadow: var(--orb-shadow); color: var(--orb-text); font: 400 var(--orb-base)/1.5 var(--orb-body); }
+.orb-cut { position: absolute; inset: 4px; pointer-events: none; border: 1px solid rgb(181 135 69 / 30%); border-radius: var(--orb-radius-in); }
+.orb-cut::before { content: ""; position: absolute; inset: 2px; border: 1px solid rgb(181 135 69 / 14%); border-radius: 2px; }
+.orb-cut svg { position: absolute; width: 20px; height: 20px; color: rgb(196 154 85 / 62%); fill: none; stroke: currentColor; }
+.orb-cut svg:nth-child(1) { top: -1px; left: -1px; }
+.orb-cut svg:nth-child(2) { top: -1px; right: -1px; transform: scaleX(-1); }
+.orb-cut svg:nth-child(3) { bottom: -1px; right: -1px; transform: scale(-1); }
+.orb-cut svg:nth-child(4) { bottom: -1px; left: -1px; transform: scaleY(-1); }
+.orb-head { position: relative; display: flex; align-items: center; gap: var(--orb-2); min-height: 44px; padding: 0 var(--orb-4); }
+.orb-head::after { content: ""; position: absolute; inset: auto 8px 0; border-bottom: 1px solid var(--orb-line-soft); }
+.orb-head h2 { margin: 0; font: 600 var(--orb-title)/1.2 var(--orb-display); letter-spacing: var(--orb-caps); text-transform: uppercase; color: var(--orb-brass-bright); }
+.orb-head > :last-child:not(h2) { margin-left: auto; }
+.orb-body { padding: var(--orb-4); }
+.orb-label { display: flex; align-items: center; gap: var(--orb-2); margin: 0 0 var(--orb-2); font: 600 var(--orb-small)/1.3 var(--orb-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--orb-brass-lit); }
+.orb-label::after { content: ""; flex: 1; height: 1px; background: var(--orb-line-soft); }
+.orb-section + .orb-section { margin-top: var(--orb-3); padding-top: var(--orb-3); border-top: 1px solid var(--orb-line-soft); }
+.orb-meta { font-size: var(--orb-meta); color: var(--orb-muted); }
+.orb-figure { font-variant-numeric: lining-nums tabular-nums; }
+.orb-icon { width: 16px; height: 16px; flex: none; color: var(--orb-brass-lit); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- Paper --------------------------------------------------------------------------------- */
+.orb-paper { background: var(--orb-paper); color: var(--orb-ink); border: 1px solid var(--orb-paper-edge); border-radius: var(--orb-radius-in); box-shadow: var(--orb-shadow-paper); padding: var(--orb-4); }
+.orb-paper h3 { margin: 0; font: 600 var(--orb-page)/1.15 var(--orb-display); color: var(--orb-ink); }
+.orb-paper .orb-meta { color: var(--orb-ink-muted); }
+.orb-paper hr { border: 0; border-top: 1px solid var(--orb-paper-rule); margin: var(--orb-2) 0; }
+.orb-prose { font: 400 var(--orb-read)/1.65 var(--orb-body); max-width: 68ch; }
+.orb-prose p { margin: 0 0 0.85em; }
+.orb-prose p:last-child { margin-bottom: 0; }
+.orb-write { display: block; width: 100%; min-height: 96px; box-sizing: border-box; resize: none; padding: var(--orb-2) var(--orb-3); background: transparent; border: 1px solid var(--orb-paper-rule); border-radius: 2px; color: var(--orb-ink); font: 400 var(--orb-read)/1.6 var(--orb-body); }
+.orb-write::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+
+/* A day of a person: the date stands in the margin, as in a journal. */
+.orb-day { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 var(--orb-3); }
+.orb-date { padding-right: var(--orb-3); border-right: 1px solid var(--orb-paper-rule); text-align: right; color: var(--orb-ink-muted); font: 600 var(--orb-small)/1.2 var(--orb-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.orb-date b { display: block; margin-top: 2px; font: 600 38px/0.9 var(--orb-display); letter-spacing: 0; color: var(--orb-ink); font-variant-numeric: lining-nums; }
+
+/* ---- Time: the edge of a map ----------------------------------------------------------------
+   The border of an old map, cut into degrees, one dark and one light. It is drawn where time is shown and nowhere else: how long will pass,
+   how far a turn has come, where a day lies in a year. One <i> for each part; `is-past` what is over, `is-now` where it stands. */
+.orb-scale { display: flex; height: 9px; padding: 1px; background: var(--orb-ground); border: 1px solid var(--orb-brass); }
+.orb-scale > i { flex: 1; background: transparent; }
+.orb-scale > i:nth-child(odd) { background: var(--orb-line-soft); }
+.orb-scale > i.is-past:nth-child(odd) { background: var(--orb-brass-bright); }
+.orb-scale > i.is-past:nth-child(even) { background: var(--orb-brass); }
+.orb-scale > i.is-now { background: var(--orb-text); }
+.orb-scale-names { display: flex; justify-content: space-between; margin-top: 4px; font-size: var(--orb-meta); color: var(--orb-muted); }
+
+/* ---- Controls ------------------------------------------------------------------------------ */
+.orb-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--orb-1); min-height: 34px; padding: 0 12px; background: var(--orb-raised); border: 1px solid var(--orb-brass-deep); border-radius: var(--orb-radius-in); color: var(--orb-text); font: 400 var(--orb-small)/1.2 var(--orb-body); cursor: pointer; transition: background-color var(--orb-quick), border-color var(--orb-quick); }
+.orb-button:hover { background: var(--orb-hover); border-color: var(--orb-line-chosen); }
+.orb-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.orb-button.is-quiet { background: transparent; border-color: transparent; color: var(--orb-brass-lit); }
+.orb-button.is-risk { border-color: rgb(145 67 49 / 75%); color: var(--orb-risk); }
+.orb-act { display: grid; place-items: center; gap: 2px; width: 100%; min-height: 60px; padding: var(--orb-2) var(--orb-3); background: var(--orb-act); border: 1px solid var(--orb-act-edge); border-radius: var(--orb-radius-in); color: var(--orb-act-ink); font: 700 19px/1.1 var(--orb-display); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; transition: background-color var(--orb-quick); }
+.orb-act:hover { background: var(--orb-act-hover); }
+.orb-act small { font: italic 400 var(--orb-meta)/1.3 var(--orb-body); letter-spacing: 0; text-transform: none; }
+.orb-tabs { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; background: var(--orb-line-soft); border: 1px solid var(--orb-line-soft); border-radius: var(--orb-radius-in); }
+.orb-tab { flex: 1 1 auto; min-height: 32px; padding: 0 12px; background: var(--orb-panel); border: 0; color: var(--orb-muted); font: 400 var(--orb-meta)/1.2 var(--orb-body); cursor: pointer; }
+.orb-tab:hover { background: var(--orb-hover); color: var(--orb-text); }
+.orb-tab[aria-selected="true"] { background: var(--orb-raised); color: var(--orb-brass-bright); box-shadow: inset 0 -2px 0 var(--orb-brass); }
+.orb-field { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 var(--orb-2); background: var(--orb-field); border: 1px solid var(--orb-line); border-radius: var(--orb-radius-in); color: var(--orb-text); font: 400 var(--orb-small)/1.2 var(--orb-body); }
+.orb-button:focus-visible, .orb-act:focus-visible, .orb-tab:focus-visible, .orb-field:focus-visible, .orb-row:focus-visible { outline: 2px solid var(--orb-brass-bright); outline-offset: 2px; }
+.orb-tab:focus-visible { outline-offset: -3px; }
+.orb-write:focus-visible { outline: 2px solid var(--orb-brass-deep); outline-offset: 1px; }
+
+/* ---- Rows, tags, bars ---------------------------------------------------------------------- */
+.orb-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: var(--orb-2); width: 100%; min-height: 48px; padding: 6px var(--orb-2); background: transparent; border: 1px solid transparent; border-bottom-color: var(--orb-line-soft); color: var(--orb-text); font: inherit; text-align: left; cursor: pointer; }
+.orb-row:hover { background: var(--orb-hover); }
+.orb-row[aria-current="true"] { background: var(--orb-raised); border-color: var(--orb-line-chosen); border-radius: var(--orb-radius-in); }
+.orb-letter { display: grid; place-items: center; width: 34px; height: 34px; background: var(--orb-sunken); border: 1px solid var(--orb-brass-deep); border-radius: 2px; color: var(--orb-brass-lit); font: 600 18px/1 var(--orb-display); }
+.orb-letter.is-large { width: 96px; height: 112px; font-size: 44px; }
+.orb-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid rgb(181 135 69 / 24%); border-radius: var(--orb-radius-in); color: var(--orb-muted); font: 600 var(--orb-meta)/1.3 var(--orb-display); letter-spacing: 0.08em; text-transform: uppercase; }
+.orb-tag.is-good { color: var(--orb-good); background: var(--orb-good-bg); }
+.orb-tag.is-watch { color: var(--orb-watch); background: var(--orb-watch-bg); }
+.orb-tag.is-risk { color: var(--orb-risk); background: var(--orb-risk-bg); }
+.orb-tag.is-info { color: var(--orb-info); background: var(--orb-info-bg); }
+.orb-tag.is-rare { color: var(--orb-rare); background: var(--orb-rare-bg); }
+.orb-paper .orb-tag { color: var(--orb-ink-muted); background: var(--orb-paper-wash); border-color: var(--orb-paper-rule); }
+.orb-bar { height: 5px; background: var(--orb-ground); border: 1px solid var(--orb-line-soft); }
+.orb-bar > i { display: block; height: 100%; background: var(--orb-brass-lit); }
+
+/* ---- A talk: a record, not a messenger ----------------------------------------------------- */
+.orb-said { max-width: 84%; margin: 0 0 var(--orb-3); }
+.orb-said b { display: block; margin-bottom: 3px; font: 600 var(--orb-small)/1.3 var(--orb-display); letter-spacing: var(--orb-caps); color: var(--orb-brass-lit); }
+.orb-said p { margin: 0; padding: var(--orb-2) var(--orb-3); background: var(--orb-sunken); border: 1px solid var(--orb-brass-deep); border-radius: var(--orb-radius-in); font-size: 14px; line-height: 1.55; }
+.orb-said em { color: var(--orb-muted); }
+.orb-said.is-mine { margin-left: auto; text-align: left; }
+.orb-said.is-mine b { text-align: right; }
+.orb-said.is-mine p { background: var(--orb-paper); border-color: var(--orb-paper-edge); color: var(--orb-ink); }
+.orb-said.is-mine em { color: var(--orb-ink-muted); }
+
+/* ---- The scrollbar: a brass slide in a channel --------------------------------------------- */
+.orb-scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: #6b4f26 #0a0f0e; }
+.orb-paper .orb-scroll, .orb-paper.orb-scroll { scrollbar-color: rgb(85 52 17 / 40%) transparent; }
+
+@media (pointer: coarse) { .orb-button, .orb-tab, .orb-field { min-height: 44px; } }
+@media (max-width: 767px) { .orb-day { grid-template-columns: minmax(0, 1fr); } .orb-date { display: flex; align-items: baseline; gap: 6px; padding: 0 0 6px; border: 0; } .orb-date b { font-size: 24px; order: -1; margin: 0; } .orb-body { padding: var(--orb-3); } .orb-head { padding: 0 var(--orb-3); } .orb-cut svg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .orb-button, .orb-act { transition: none; } }

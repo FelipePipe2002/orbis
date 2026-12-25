@@ -1,5 +1,7 @@
 # Interface themes — Beta visual contract
 
+> This page describes the themes the app has today. The look it is being moved to is in [STYLE.md](../STYLE.md).
+
 Status: original theme system merged in PR #955 and released in Beta 0.0.120. The "Themes everywhere" expansion (commit e5d1d04d) is part of upstream Beta. The controls-only follow-up below remains a local candidate, not merged or released.
 
 ## 2026-11-06: Interface Appearance V2 reconciliation

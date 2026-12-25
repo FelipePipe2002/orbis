@@ -18,6 +18,7 @@ New to the codebase? Read **[Architecture Overview](architecture.md)** first —
 - [Contributing & Conventions](conventions.md) — Repo/remote layout, release-channel workflow, PR-only process, commit/attribution and comment style, local dev, `node --test`, and frozen identifiers.
 
 ### Game
+- [How Orbis looks](../STYLE.md) — The look the app is being moved to: colours, type, parts, the map, phones, and how to move a screen over. [Sample page](style/specimen.html), [its CSS](style/orbis.css).
 - [Playing a person](playing-a-person.md) — Living as one person instead of governing: the design, a person's turn, talks, memory, a scenario's own world and hidden story, and what playing it with small models taught.
 - [Game Map & Rendering](game-map.md) — In-game MapLibre rendering: region/country layers, owner colouring, disputed stripes, labels, cities/markers/units, the decorative globe, and `world.json` data flow.
 - [In-Game UI (HUD, Panels & Buttons)](game-ui.md) — Complete HUD/panels/buttons reference: shell, z-index ladder, main menu, and every panel with its state/props and map/AI/server data flow.
