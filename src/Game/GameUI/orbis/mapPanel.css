@@ -1,0 +1,32 @@
+/*! Orbis — movable panels above the map, AGPL-3.0-or-later (see LICENSE). */
+.orb-map-panel {
+  position: fixed;
+  z-index: 9998;
+  flex-direction: column;
+  max-width: var(--room-width);
+  max-height: var(--room-height);
+  min-height: min(10rem, var(--room-height));
+  translate: clamp(0px, var(--move-x, 0px), var(--room-width) - 100%)
+             clamp(100% - var(--room-height), var(--move-y, 0px), 0px);
+}
+.orb-map-panel:not([hidden]) { display: flex; }
+.orb-map-panel > .orb-head { padding-right: 32px; cursor: move; user-select: none; touch-action: none; }
+.orb-map-panel > .orb-head .orb-button { padding: 0 var(--orb-1); }
+.orb-map-panel .oh-panel-corner { color: var(--orb-brass-lit); border-radius: var(--orb-radius-in); }
+.orb-map-panel .oh-panel-corner:hover { background: var(--orb-hover); }
+.orb-map-tools, .orb-map-subtitle { padding: var(--orb-2) var(--orb-4) 0; }
+.orb-map-body { min-height: 0; padding: var(--orb-3) var(--orb-4) var(--orb-4); overscroll-behavior: contain; }
+.orb-map-foot { border-top: 1px solid var(--orb-line-soft); padding: var(--orb-2) var(--orb-4) var(--orb-3); }
+.orb-map-panel > .orb-cut { z-index: 1; }
+@media (max-width: 700px) {
+  .orb-map-panel { translate: none; }
+  .orb-map-panel > .orb-head { padding-right: var(--orb-2); cursor: auto; }
+  .orb-map-tools, .orb-map-subtitle, .orb-map-body, .orb-map-foot { padding-inline: var(--orb-2); }
+  .orb-map-body { padding-block: var(--orb-2); }
+  .orb-map-tools .orb-tab { padding: 0 var(--orb-1); }
+}
+@media (max-height: 540px) {
+  .orb-map-panel { overflow: auto; }
+  .orb-map-body { overflow: visible; flex-shrink: 0; }
+  .orb-map-panel > .orb-head { position: sticky; top: 0; z-index: 2; background: var(--orb-panel); }
+}

@@ -51,9 +51,9 @@ export function Panel({ as: Element = "div", engraved = false, className, childr
   );
 }
 
-export function Head({ title, icon, children, className, ...props }) {
+export function Head({ title, hint, icon, children, className, ...props }) {
   return (
-    <header className={classes("orb-head", className)} {...props}>
+    <header title={hint} className={classes("orb-head", className)} {...props}>
       {icon && <Icon name={icon} />}
       <h2>{title}</h2>
       {children}
@@ -65,8 +65,8 @@ export function Button({ quiet, risk, primary, className, ...props }) {
   return <button type="button" className={classes(primary ? "orb-act" : "orb-button", quiet && "is-quiet", risk && "is-risk", className)} {...props} />;
 }
 
-export function Tab({ selected, ...props }) {
-  return <button type="button" role="tab" className="orb-tab" aria-selected={selected} {...props} />;
+export function Tab({ selected, role = "tab", ...props }) {
+  return <button type="button" role={role} className="orb-tab" aria-selected={role === "tab" ? selected : undefined} {...props} />;
 }
 
 export function Row({ current, className, ...props }) {

@@ -59,7 +59,7 @@
 .orb-tabs { display: flex; flex-wrap: wrap; gap: 1px; overflow: hidden; background: var(--orb-line-soft); border: 1px solid var(--orb-line-soft); border-radius: var(--orb-radius-in); }
 .orb-tab { flex: 1 1 auto; min-height: 32px; padding: 0 12px; background: var(--orb-panel); border: 0; color: var(--orb-muted); font: 400 var(--orb-meta)/1.2 var(--orb-body); cursor: pointer; }
 .orb-tab:hover { background: var(--orb-hover); color: var(--orb-text); }
-.orb-tab[aria-selected="true"] { background: var(--orb-raised); color: var(--orb-brass-bright); box-shadow: inset 0 -2px 0 var(--orb-brass); }
+.orb-tab:is([aria-selected="true"], [aria-pressed="true"]) { background: var(--orb-raised); color: var(--orb-brass-bright); box-shadow: inset 0 -2px 0 var(--orb-brass); }
 .orb-field { width: 100%; box-sizing: border-box; min-height: 34px; padding: 0 var(--orb-2); background: var(--orb-field); border: 1px solid var(--orb-line); border-radius: var(--orb-radius-in); color: var(--orb-text); font: 400 var(--orb-small)/1.2 var(--orb-body); }
 .orb-button:focus-visible, .orb-act:focus-visible, .orb-tab:focus-visible, .orb-field:focus-visible, .orb-row:focus-visible { outline: 2px solid var(--orb-brass-bright); outline-offset: 2px; }
 .orb-tab:focus-visible { outline-offset: -3px; }

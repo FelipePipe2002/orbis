@@ -66,6 +66,10 @@ const NEW_UPDATES = [
           "Open Events or Timeline on either side of the date.",
           "On a wide screen, the buttons along the bottom now tell you what they open.",
         ] },
+        { heading: "My days", icon: "book", items: [
+          "Read each day on a page of its own, with the date in the margin.",
+          "Follow the marks below the page to see how far you’ve read. Open earlier days by their titles.",
+        ] },
         { heading: "Finding a place", icon: "eye", items: [
           "Search results show the place and its region on separate lines.",
           "Use the arrow keys to choose a result and press Enter to go there.",

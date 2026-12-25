@@ -1,4 +1,6 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Tab, Tabs } from "./orbis/parts.jsx";
+import { MapPanel } from "./orbis/MapPanel.jsx";
 import { DatePlate } from "./orbis/Frame.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -1130,23 +1132,12 @@ const readEventsView = () => {
 };
 // ("mine": the days of the person the player is, where they are one: life.jsx LifeDays.)
 const EventsViewSwitch = ({ view, onChange, life = false }) => (
-    <div role="group" aria-label="How events are shown" style={{ border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))", borderRadius: "9px", display: "flex", overflow: "hidden" }}>
-    {[...(life ? [["mine", "My days"]] : []), ["stories", life ? "The world" : "Stories"], ["headlines", "Headlines"], ["long", "Long stories"]].map(([key, label]) => (
-        <button
-        key={key}
-        type="button"
-        className="oh-tap-row"
-        aria-pressed={view === key}
-        onClick={() => onChange(key)}
-        style={{
-            background: view === key ? "var(--oh-ui-active, rgba(255,255,255,0.14))" : "none", border: "none",
-            color: view === key ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.58)", cursor: "pointer", font: "inherit", fontSize: "0.74rem", fontWeight: 650, padding: "0.34rem 0.65rem", whiteSpace: "nowrap",
-        }}
-        >
-        {label}
-        </button>
-    ))}
-    </div>
+    <Tabs role="group" aria-label="How events are shown">
+      {[...(life ? [["mine", "My days"]] : []), ["stories", life ? "The world" : "Stories"], ["headlines", "Headlines"], ["long", "Long stories"]].map(([key, label]) => (
+        <Tab key={key} role="button" selected={view === key} aria-pressed={view === key}
+          onClick={() => onChange(key)}>{label}</Tab>
+      ))}
+    </Tabs>
 );
 
 // What today has cost and what the next skip will, under the skip buttons
@@ -2276,12 +2267,21 @@ const TimelineHistoryPanel = ({
         </div>
     );
 
+    const views = record || life ? <EventsViewSwitch view={mine ? "mine" : readingLong ? "long" : view}
+        onChange={(next) => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); }} life={life} /> : null;
+    if (mine) {
+        return (
+            <MapPanel title="Events" sizeKey="events" icon="book" isOpen={isOpen} onClose={onClose} headerTools={views}>
+              <LifeDays active={isOpen} />
+            </MapPanel>
+        );
+    }
     return (
         <PanelChrome
         eyebrow=""
         isOpen={isOpen}
         onClose={onClose}
-        subtitle={readingLong || mine ? "" : turnPicker && record ? (
+        subtitle={readingLong ? "" : turnPicker && record ? (
             <TurnPicker
             index={turnPicker.index}
             count={turnPicker.count}
@@ -2291,14 +2291,14 @@ const TimelineHistoryPanel = ({
             rangeLabel={record.rangeLabel || ""}
             />
         ) : (record?.rangeLabel || "")}
-        title={readingLong || mine ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
+        title={readingLong ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
         topOffset={topOffset}
         sizeKey="events"
-        bodyKey={mine ? "mine" : readingLong ? "long" : "turn"}
-        headerTools={record || life ? <EventsViewSwitch view={mine ? "mine" : readingLong ? "long" : view} onChange={(next) => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); }} life={life} /> : null}
-        footer={record && hasMoreEvents && !readingLong && !mine ? revealControls : null}
+        bodyKey={readingLong ? "long" : "turn"}
+        headerTools={views}
+        footer={record && hasMoreEvents && !readingLong ? revealControls : null}
         >
-        {mine ? <LifeDays active={isOpen} /> : readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
+        {readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
         <>
         {/* The shared markdown sheet: tables in an event body or a document. */}
         <MarkdownStyleInjector />
