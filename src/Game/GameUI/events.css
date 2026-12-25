@@ -1,0 +1,83 @@
+/*! Orbis — the record of a turn, AGPL-3.0-or-later (see LICENSE). */
+.orb-map-panel[data-panel="events"] { container: events / inline-size; }
+.orb-map-body:has(> .dispatch) { flex: 1; display: flex; }
+.dispatch, .dispatch-story, .dispatch-progress, .dispatch-reveal, .dispatch-decision, .dispatch-threads {
+    display: flex; flex-direction: column; gap: var(--orb-2); min-width: 0;
+    font: 400 var(--orb-base)/1.5 var(--orb-body); color: var(--orb-text); text-align: start;
+}
+.dispatch { flex: 1; }
+.dispatch p, .dispatch-reveal p, .dispatch-threads p { margin: 0; }
+.dispatch .orb-section { margin-block: var(--orb-2); }
+.dispatch .orb-section p + p { margin-top: var(--orb-1); }
+.dispatch-tools, .dispatch-line, .dispatch-turn { display: flex; align-items: center; gap: var(--orb-2); flex-wrap: wrap; }
+.dispatch-tools { margin-block-start: var(--orb-2); justify-content: space-between; }
+.dispatch-tools .orb-field { width: auto; max-width: 100%; cursor: pointer; }
+.dispatch-turn { flex: 1 1 17rem; flex-wrap: nowrap; justify-content: space-between; text-align: center; color: var(--orb-muted); font-variant-numeric: tabular-nums; }
+.dispatch-turn .orb-button { padding: 0 var(--orb-1); }
+.dispatch-line { gap: var(--orb-1) var(--orb-2); }
+.dispatch-pages {
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    flex: 1; min-height: 11rem; gap: var(--orb-3);
+}
+.dispatch-pages[data-view="stories"]:not([data-single]) { grid-template-columns: clamp(10rem, 27%, 18rem) minmax(0, 1fr); }
+.dispatch-pages[data-view="stories"][data-single] .dispatch-index { display: none; }
+.dispatch-index, .dispatch-reading { overscroll-behavior: contain; min-width: 0; }
+.dispatch-index .orb-row { display: flex; flex-wrap: wrap; gap: var(--orb-1); padding-block: var(--orb-2); line-height: 1.4; }
+.dispatch-index .orb-row > span:nth-child(2) { flex: 1 0 100%; }
+.dispatch-index .orb-row[aria-current="true"] > span:nth-child(2) { color: var(--orb-brass-bright); }
+.dispatch-pages[data-view="headlines"] .orb-row > span:nth-child(2) { flex: 1 1 14rem; }
+.dispatch-pages[data-view="headlines"] .orb-row .orb-meta { flex: 0 1 7rem; }
+.dispatch-story .orb-meta { margin-block-start: var(--orb-1); }
+.dispatch-story .orb-paper { text-align: start; }
+.dispatch-story .orb-prose { max-width: 70ch; }
+.dispatch-story .orb-paper:has(.orb-prose:empty) hr { display: none; }
+.dispatch-document { border-block-start: 1px solid var(--orb-paper-rule); margin-block-start: var(--orb-3); }
+.dispatch-document .orb-button.is-quiet { width: 100%; padding: var(--orb-1); color: var(--orb-ink); flex-wrap: wrap; text-align: start; }
+.dispatch-document .orb-button.is-quiet:hover { background: var(--orb-paper-wash); }
+.dispatch-document .orb-button > span:first-of-type { flex: 1 1 8rem; }
+.dispatch blockquote { margin: var(--orb-3) 0 0; padding-inline-start: var(--orb-3); border-inline-start: 2px solid var(--orb-paper-edge); }
+.dispatch cite { display: block; font-size: var(--orb-small); font-style: italic; }
+.dispatch .orb-paper cite { color: var(--orb-ink-muted); }
+.dispatch .timeline-markdown p { margin: 0 0 0.85em; }
+.dispatch .timeline-markdown p:last-child { margin-bottom: 0; }
+.timeline-markdown strong, .timeline-markdown a { color: var(--orb-ink); }
+.timeline-markdown em, .timeline-markdown blockquote { color: var(--orb-ink-muted); }
+.timeline-markdown pre { white-space: pre-wrap; }
+.timeline-markdown code { background: var(--orb-paper-wash); padding: 0 3px; }
+.timeline-markdown :is(ol, ul) { margin-block: var(--orb-2); padding-inline-start: var(--orb-4); }
+.dispatch-story .oh-md-table-wrap :is(th, td, td:first-child, thead th) { color: var(--orb-ink); font-size: var(--orb-small); border-color: var(--orb-paper-rule); }
+.dispatch-story .oh-md-table-wrap :is(thead th, tbody tr:nth-child(even)) { background: var(--orb-paper-wash); }
+.dispatch-reveal .orb-figure { margin-inline-end: auto; color: var(--orb-muted); }
+.dispatch-reveal p { margin-block: var(--orb-2); }
+.dispatch-note { padding: var(--orb-2); background: var(--orb-watch-bg); color: var(--orb-watch); }
+.dispatch-note .dispatch-line { margin-top: var(--orb-2); }
+.dispatch [role="alert"], .dispatch-decision [role="alert"] { color: var(--orb-risk); }
+.dispatch-progress { padding-block: var(--orb-2); border-top: 1px solid var(--orb-line-soft); }
+.dispatch-progress .orb-figure { margin-inline-start: auto; }
+.dispatch-progress .dispatch-line > span:first-of-type { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.dispatch-progress .orb-button, .dispatch-progress .orb-figure { flex-shrink: 0; }
+.dispatch-decision .orb-row { display: grid; grid-template-columns: 1fr; gap: var(--orb-1); }
+.dispatch-decision [data-decision-meets="all"] { color: var(--orb-good); }
+.dispatch-decision [data-decision-meets="part"] { color: var(--orb-watch); }
+.dispatch-decision [data-decision-meets="nothing"] { color: var(--orb-risk); }
+.dispatch-threads h3 { margin: 0; font: 600 var(--orb-page)/1.3 var(--orb-display); }
+.dispatch-threads ol { margin-block: var(--orb-2); padding-inline-start: var(--orb-2); list-style: none; border-inline-start: 1px solid var(--orb-line); }
+.dispatch-threads .orb-row, .dispatch-threads li > div { grid-template-columns: 7rem minmax(0, 1fr) auto; }
+.dispatch-threads li > div { display: grid; gap: var(--orb-2); padding: var(--orb-2); }
+/* A panel can be narrowed by hand on a large monitor. The Headlines tab
+   serves as a full index whenever the sheet needs the entire width. */
+@container events (max-width: 37rem) {
+    .dispatch-pages[data-view="stories"]:not([data-single]) { grid-template-columns: minmax(0, 1fr); }
+    .dispatch-pages[data-view="stories"] .dispatch-index { display: none; }
+    .dispatch-turn { gap: var(--orb-1); font-size: var(--orb-small); }
+    .dispatch-story .orb-paper { padding: var(--orb-3); }
+    .dispatch-reveal .orb-button { padding-inline: var(--orb-1); }
+    .dispatch-tools { gap: var(--orb-1); }
+    .dispatch-tools .orb-field { flex: 1 1 8rem; }
+    .dispatch-threads .orb-row, .dispatch-threads li > div { grid-template-columns: minmax(0, 1fr); }
+    .dispatch-threads .orb-row .orb-icon { display: none; }
+}
+@media (max-height: 540px) {
+    .dispatch-pages { flex: none; }
+    .dispatch-index, .dispatch-reading { overflow: visible; }
+}

@@ -49,7 +49,7 @@ export default function MapmakersDesk({ banner, update }) {
           <p>{banner.lead}</p>
           {banner.sections.map(section => (
             <Section key={section.heading}>
-              <Label><Icon name={section.icon === "map" ? "map" : section.icon === "book" ? "book" : "search"} />{section.heading}</Label>
+              <Label><Icon name={section.icon === "eye" ? "search" : section.icon === "note" ? "news" : section.icon} />{section.heading}</Label>
               {section.items.map(item => <p key={item}>{item}</p>)}
             </Section>
           ))}

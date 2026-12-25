@@ -61,9 +61,10 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, siz
     // Only transfer keyboard focus from a launcher. Do not steal it from a
     // writing field when the simulation brings up another panel.
     const from = document.activeElement;
+    const plate = panel.current;
     if (from?.matches("button:focus-visible")) close.current?.focus({ preventScroll: true });
     return () => {
-      if (from?.isConnected && (document.activeElement === document.body || panel.current?.contains(document.activeElement))) {
+      if (from?.isConnected && (document.activeElement === document.body || plate?.contains(document.activeElement))) {
         from.focus({ preventScroll: true });
       }
     };

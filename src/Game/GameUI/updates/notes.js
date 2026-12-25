@@ -70,6 +70,10 @@ const NEW_UPDATES = [
           "Read each day on a page of its own, with the date in the margin.",
           "Follow the marks below the page to see how far you’ve read. Open earlier days by their titles.",
         ] },
+        { heading: "World events", icon: "note", items: [
+          "Choose a headline to read the story beside it. Use the up and down arrows to move through the list.",
+          "Filter by subject without seeing what happens next.",
+        ] },
         { heading: "Finding a place", icon: "eye", items: [
           "Search results show the place and its region on separate lines.",
           "Use the arrow keys to choose a result and press Enter to go there.",

@@ -14,6 +14,7 @@ import {
   buildLiveTurnRecord,
   captureRevealCarry,
   describeEventMapChanges,
+  readableTurn,
   eventDisclosureKey,
   findTurnIndexOfEvent,
   findTurnSnapshot,
@@ -320,4 +321,22 @@ test("impacts that are not lists describe nothing rather than throwing", () => {
   assert.deepEqual(describeEventMapChanges({ impacts: { regionTransfers: "x", unitOps: 4, markerOps: { op: "build" } } }), []);
   assert.deepEqual(describeEventMapChanges({ impacts: null }), []);
   assert.deepEqual(describeEventMapChanges(null), []);
+});
+
+test("filtering events reveals neither a later match nor the subjects that lie ahead", () => {
+  const events = [
+    { id: "a", tags: ["Politics"] }, { id: "b", tags: ["Culture"] },
+    { id: "c", tags: ["Politics"] }, { id: "d", tags: ["Disaster"] },
+  ];
+  const page = readableTurn(events, 2, "Politics");
+  assert.deepEqual(page.visible, [events[0]]);
+  assert.deepEqual(page.categories, ["Politics", "Culture"]);
+  assert.equal(page.remaining, 2);
+  assert.equal(page.revealed, 2);
+  assert.deepEqual(readableTurn(events, 4, "Politics", new Set(["c", "d"])), page);
+  assert.deepEqual(readableTurn(events, 2, "Disaster").visible, events.slice(0, 2));
+  assert.deepEqual(readableTurn(events, 4, "Politics").visible, [events[0], events[2]]);
+  assert.equal(readableTurn(events, 4, "Politics").remaining, 0);
+  assert.deepEqual(readableTurn(events, 0, "Politics").categories, []);
+  assert.deepEqual(readableTurn([{ id: "old" }], 1).visible, [{ id: "old" }]);
 });

@@ -102,6 +102,8 @@ export function Said({ mine, name, children }) {
 }
 
 const paths = {
+  up: <path d="m5 15 7-7 7 7" />,
+  down: <path d="m5 9 7 7 7-7" />,
   close: <path d="M5 5l14 14M19 5 5 19" />,
   back: <path d="m15 5-7 7 7 7" />,
   next: <path d="m9 5 7 7-7 7" />,

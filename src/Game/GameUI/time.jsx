@@ -1,5 +1,5 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-import { Tab, Tabs } from "./orbis/parts.jsx";
+import { Button, Figure, Icon, Label, Meta, Paper, Prose, Row, Scale, Scroll, Section, Tab, Tabs, Tag } from "./orbis/parts.jsx";
 import { MapPanel } from "./orbis/MapPanel.jsx";
 import { DatePlate } from "./orbis/Frame.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -34,11 +34,10 @@ import { describeUnavailable, fallbackAvailability } from "../AI/fallbackRunner.
 import { describeJumpCost, requestDay, savingRequests, unlimitedRequests } from "../AI/requestBudget.js";
 import { REQUEST_AGENT, describeRequestActivity, formatElapsedClock, requestActivity } from "../AI/requestActivity.js";
 import { agentClient, openAgentFolder } from "../AI/agentConnection.js";
-import { AGENT_BUTTON_STYLE } from "./agentWaitingNotice.jsx";
 import { getActivePlayerFocus, useActiveFeatures } from "../../runtime/gameFeatures.js";
 import { logDebugEvent, setDebugLogContext } from "../../runtime/debugLog.js";
 import { useFailureReportButton } from "../../runtime/saveDebugLog.js";
-import { EVENT_TAG_ENUM } from "../../runtime/eventTags.js";
+import "./events.css";
 import { documentsForEvent } from "../../runtime/reportDelivery.js";
 import { unseenEvents } from "../../runtime/unseenEvents.js";
 import { isSceneInProgress } from "../AI/interactiveRewind.js";
@@ -87,6 +86,7 @@ import {
     captureRevealCarry,
     describeEventMapChanges,
     eventDisclosureKey,
+    readableTurn,
     findTurnIndexOfEvent,
     findTurnSnapshot,
     resolvePolityName,
@@ -118,44 +118,6 @@ const ensureTimelineStyles = () => {
         to { transform: rotate(360deg); }
     }
 
-    .timeline-markdown p {
-        margin: 0 0 0.7rem 0;
-    }
-
-    .timeline-markdown p:last-child {
-        margin-bottom: 0;
-    }
-
-    .timeline-markdown strong {
-        color: rgba(255,255,255,0.96);
-    }
-
-    .timeline-markdown em {
-        color: rgba(230,230,233,0.78);
-    }
-
-    .timeline-markdown ul,
-    .timeline-markdown ol {
-        margin: 0.35rem 0 0.45rem 1.1rem;
-        padding: 0;
-    }
-
-    .timeline-markdown li {
-        margin-bottom: 0.18rem;
-    }
-
-    .timeline-markdown blockquote {
-        border-left: 2px solid rgba(96,165,250,0.55);
-        color: rgba(229,229,232,0.68);
-        margin: 0.55rem 0;
-        padding-left: 0.8rem;
-    }
-
-    .timeline-markdown code {
-        background: rgba(20,20,23,0.55);
-        border-radius: 4px;
-        padding: 0.05rem 0.32rem;
-    }
     `;
     document.head.appendChild(style);
 };
@@ -193,29 +155,6 @@ const CloseIcon = () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <line x1="18" y1="6" x2="6" y2="18" />
     <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-);
-
-const CalendarIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M8 2v4" />
-    <path d="M16 2v4" />
-    <rect x="3" y="4" width="18" height="18" rx="2" />
-    <path d="M3 10h18" />
-    </svg>
-);
-
-const MapIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z" />
-    <path d="M9 3v15" />
-    <path d="M15 6v15" />
-    </svg>
-);
-
-const ChevronDownIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="m6 9 6 6 6-6" />
     </svg>
 );
 
@@ -267,7 +206,7 @@ const formatRange = (fromDate, toDate) => {
         return formatDate(fromDate);
     }
 
-    return `${formatDate(fromDate)} -> ${formatDate(toDate)}`;
+    return `${formatDate(fromDate)} – ${formatDate(toDate)}`;
 };
 
 // A unit an operation names by id only, by the name the map has for it.
@@ -446,29 +385,9 @@ const focusMapOnBounds = (mapRef, bounds) => {
 // An event that tells of missiles or a bombing run (runtime/strikes.js): the
 // map plays them again from here, the camera turned to where they fly.
 const StrikePill = ({ onWatch }) => (
-    <button
-    type="button"
-    className="oh-tap-row"
-    title="Play this on the map again"
-    onClick={onWatch}
-    style={{
-        alignItems: "center",
-        background: "rgba(251,146,60,0.09)",
-        border: "1px solid rgba(251,146,60,0.28)",
-        borderRadius: "999px",
-        color: "rgba(254,215,170,0.92)",
-        cursor: "pointer",
-        display: "inline-flex",
-        font: "inherit",
-        fontSize: "0.68rem",
-        fontWeight: 600,
-        gap: "0.3rem",
-        padding: "0.24rem 0.55rem",
-    }}
-    >
-    <span aria-hidden="true" style={{ opacity: 0.75 }}>➶</span>
-    Watch it on the map
-    </button>
+    <Button title="Play this on the map again" onClick={onWatch}>
+        <Icon name="map" />Watch it on the map
+    </Button>
 );
 
 const filterPlannedActions = (actions) =>
@@ -533,349 +452,127 @@ const cloneWorldForStaging = (world) => {
     }
 };
 
-const MetricPill = ({ children, icon = null, tone = "default", onClick = null, active = false }) => {
-    const toneMap = {
-        default: {
-            background: "var(--oh-ui-overlay-card, rgba(148,163,184,0.12))",
-            border: "1px solid var(--oh-ui-line, rgba(148,163,184,0.18))",
-            color: "rgba(232,232,234,0.84)",
-        },
-        accent: {
-            background: "var(--oh-ui-active, rgba(96,165,250,0.12))",
-            border: "1px solid var(--oh-ui-accent, rgba(96,165,250,0.22))",
-            color: "var(--oh-ui-text, #bfdbfe)",
-        },
-        slate: {
-            background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-            color: "#f4f4f5",
-        },
-    };
-
-    const resolved = toneMap[tone] || toneMap.default;
-
-    // With onClick the pill is a real button (the map-changes pill opens its list).
-    const Tag = onClick ? "button" : "span";
-    return (
-        <Tag
-        type={onClick ? "button" : undefined}
-        className={onClick ? "oh-tap-row" : undefined}
-        onClick={onClick ?? undefined}
-        style={{
-            alignItems: "center",
-            background: active ? "var(--oh-ui-overlay-strong, rgba(0,0,0,0.42))" : resolved.background,
-            border: resolved.border,
-            borderRadius: "999px",
-            color: resolved.color,
-            cursor: onClick ? "pointer" : undefined,
-            display: "inline-flex",
-            font: "inherit",
-            fontSize: "0.69rem",
-            fontWeight: 600,
-            gap: "0.32rem",
-            letterSpacing: "0.02em",
-            padding: "0.28rem 0.6rem",
-        }}
-        >
-        {icon}
-        <span>{children}</span>
-        </Tag>
-    );
-};
-
-const TagPill = ({ children }) => (
-    <span
-    style={{
-        background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-                                   border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.08))",
-                                   borderRadius: "999px",
-                                   color: "rgba(230,230,233,0.74)",
-                                   display: "inline-flex",
-                                   fontSize: "0.68rem",
-                                   fontWeight: 600,
-                                   padding: "0.24rem 0.55rem",
-    }}
-    >
-    {children}
-    </span>
-);
-
-const ghostButtonStyle = {
-    alignItems: "center",
-    background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.08))",
-    borderRadius: "10px",
-    color: "rgba(255,255,255,0.84)",
-    cursor: "pointer",
-    display: "inline-flex",
-    fontSize: "0.74rem",
-    fontWeight: 600,
-    gap: "0.42rem",
-    justifyContent: "center",
-    padding: "0.5rem 0.78rem",
-    transition: "all 0.15s ease",
-};
-
-// What an event is about, as chips that fly the map there (eventFocus.js
-// deriveEventLinks). One glyph per kind, the same family as the map's own.
-// A chip is only ever a place the event named with its kind, something its
-// operations changed or a polity its structured fields name: a word in its
-// text that happens to be a place's name is not one.
-const LINK_GLYPHS = { polity: "⚑", region: "⌖", city: "●", unit: "⛊", structure: "▣", sea: "≈" };
-
-const LinkPill = ({ link, onFocus }) => (
-    <button
-    type="button"
-    className="oh-tap-row"
-    title={`Show ${link.label} on the map`}
-    onClick={() => onFocus?.(link.bounds)}
-    style={{
-        alignItems: "center",
-        background: "var(--oh-ui-active, rgba(96,165,250,0.07))",
-        border: "1px solid var(--oh-ui-line, rgba(96,165,250,0.2))",
-        borderRadius: "999px",
-        color: "rgba(219,234,254,0.86)",
-        cursor: "pointer",
-        display: "inline-flex",
-        font: "inherit",
-        fontSize: "0.68rem",
-        fontWeight: 600,
-        gap: "0.3rem",
-        padding: "0.24rem 0.55rem",
-    }}
-    >
-    <span aria-hidden="true" style={{ opacity: 0.7 }}>{LINK_GLYPHS[link.kind] || "⌖"}</span>
-    {link.label}
-    </button>
-);
-
-// A document that came with an event: its heading, and the text itself on a
-// click. Published ones say so; a paper only the player's government holds says
-// that instead.
+// Documents have already passed documentsForEvent's audience check.
+// Keep the title and body in the same sheet as the dispatch.
 const EventDocument = ({ report }) => {
     const [open, setOpen] = useState(false);
     return (
-        <div style={{ background: "rgba(251,191,36,0.05)", border: "1px solid rgba(251,191,36,0.18)", borderRadius: "12px", overflow: "hidden" }}>
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={() => setOpen((value) => !value)}
-        style={{ alignItems: "center", background: "none", border: "none", color: "rgba(254,243,199,0.92)", cursor: "pointer", display: "flex", font: "inherit", fontSize: "0.74rem", fontWeight: 700, gap: "0.45rem", padding: "0.5rem 0.7rem", textAlign: "left", width: "100%" }}
-        >
-        <span aria-hidden="true">📄</span>
-        <span style={{ flex: 1, minWidth: 0 }}>{report.title}</span>
-        <span style={{ color: "rgba(254,243,199,0.5)", flexShrink: 0, fontSize: "0.62rem", fontWeight: 600 }}>
-        {report.visibleTo === null ? "Published" : "Our government's"}{report.dateline ? ` · ${report.dateline}` : ""} {open ? "▴" : "▾"}
-        </span>
-        </button>
-        {/* Model-written like the description above it, and it is here that
-            line structure matters most: a dateline, a salutation, numbered
-            articles. */}
-        {open && (
-            <Markdown bare className="timeline-markdown" style={{ borderTop: "1px solid rgba(251,191,36,0.12)", color: "rgba(228,228,231,0.84)", fontSize: "0.74rem", lineHeight: 1.55, padding: "0.55rem 0.8rem 0.7rem" }}>
-            {report.body}
-            </Markdown>
-        )}
-        </div>
+        <section className="dispatch-document">
+            <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
+                <Icon name="news" />
+                <span data-no-translate>{report.title}</span>
+                <Meta>{report.visibleTo === null ? "Published" : "Our government's"}{report.dateline ? ` · ${report.dateline}` : ""}</Meta>
+                <Icon name={open ? "up" : "down"} />
+            </Button>
+            {open && <Markdown bare className="timeline-markdown" written>{report.body}</Markdown>}
+        </section>
     );
 };
 
-// openMapChanges/onToggleMapChanges let the panel hold the disclosure instead of
-// the card. Left out, the card keeps its own.
-// What became of an event the engine kept off the timeline, in the player's
-// words (runtime/filedEvents.js): the fate, then why.
 const FiledNote = ({ fate, note }) => (
-    <div style={{ background: "rgba(148,163,184,0.1)", borderBottom: "1px solid rgba(255,255,255,0.05)", color: "rgba(226,232,240,0.86)", fontSize: "0.7rem", lineHeight: 1.4, padding: "0.45rem 1rem" }}>
-    <strong style={{ fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>{filedFateLabel(fate)}</strong>
-    {note ? <span> · {note}</span> : null}
+    <div className="dispatch-note">
+        <strong>{filedFateLabel(fate)}</strong>
+        {note ? <span> · {note}</span> : null}
     </div>
 );
 
-const EventQuotation = ({ quote, compact = false }) => {
+const EventQuotation = ({ quote }) => {
     const entry = normalizeEventQuote(quote);
     if (!entry) return null;
     const attribution = [entry.speaker, entry.role].filter(Boolean).join(", ");
     return (
-        <div
-        data-event-quotation="true"
-        style={{
-            borderLeft: "2px solid rgba(148,163,184,0.42)",
-            color: "rgba(239,239,242,0.86)",
-            marginTop: compact ? "0.15rem" : "0.05rem",
-            padding: compact ? "0.18rem 0 0.18rem 0.6rem" : "0.28rem 0 0.28rem 0.72rem",
-        }}
-        >
-        <div style={{ fontSize: compact ? "0.73rem" : "0.79rem", lineHeight: 1.5 }}>“{entry.text}”</div>
-        {attribution && (
-            <div style={{ color: "rgba(206,206,210,0.62)", fontSize: compact ? "0.66rem" : "0.7rem", fontStyle: "italic", marginTop: "0.18rem" }}>
-            {attribution}
-            </div>
-        )}
-        </div>
+        <blockquote data-event-quotation="true" data-no-translate>
+            “{entry.text}”
+            {attribution && <cite>{attribution}</cite>}
+        </blockquote>
     );
 };
 
-// The events a finished turn's writer produced but the engine kept off the
-// timeline. Folded under the cards, greyed, so a card watched arriving during
-// the skip does not simply vanish when the turn lands.
+// The writer streamed these before validation. Keep the reason beside each
+// discarded draft, away from the record of what actually took place.
 const FiledEventsSection = ({ events }) => {
     const [open, setOpen] = useState(false);
     if (!events.length) return null;
     return (
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={() => setOpen((value) => !value)}
-        title="Events the AI wrote for this skip that the engine's checks kept off the timeline"
-        style={{ ...ghostButtonStyle, justifyContent: "flex-start", opacity: 0.8, width: "100%" }}
-        >
-        <span>{open ? "▴" : "▾"} {events.length} event{events.length === 1 ? "" : "s"} kept off the timeline</span>
-        </button>
-        {open && events.map((event) => (
-            <div
-            key={`filed-${event.title}`}
-            style={{ border: "1px dashed rgba(255,255,255,0.14)", borderRadius: "16px", opacity: 0.6, overflow: "hidden" }}
-            >
-            <FiledNote fate={event.fate} note={event.note} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.75rem 1rem 0.85rem" }}>
-            {event.date && <div style={{ color: "rgba(228,228,231,0.6)", fontSize: "0.68rem" }}>{formatDate(event.date)}</div>}
-            {/* The AI wrote these in the player's language: the interface translator leaves them alone. */}
-            <div data-no-translate style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.78rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>{event.title}</div>
-            {event.description && <div data-no-translate style={{ color: "rgba(228,228,231,0.76)", fontSize: "0.74rem", lineHeight: 1.55 }}>{event.description}</div>}
-            <div data-no-translate><EventQuotation quote={event.quote} compact /></div>
-            </div>
-            </div>
-        ))}
-        </div>
+        <Section>
+            <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
+                <Icon name={open ? "up" : "down"} />
+                <span>{events.length} event{events.length === 1 ? "" : "s"} kept off the timeline</span>
+            </Button>
+            {open && events.map((event, index) => (
+                <Section key={index}>
+                    <FiledNote fate={event.fate} note={event.note} />
+                    {event.date && <Meta>{formatDate(event.date)}</Meta>}
+                    <strong data-no-translate>{event.title}</strong>
+                    {event.description && <p data-no-translate>{event.description}</p>}
+                    <EventQuotation quote={event.quote} />
+                </Section>
+            ))}
+        </Section>
     );
 };
 
-// `folded` shows the headline alone; `onToggle`, where there is one, opens and folds it.
-const EventCard = ({ event, footer = null, lookups, openMapChanges = null, onToggleMapChanges = null, folded = false, onToggle = null }) => {
-    // The model's category tags, then what the event is about: links the map
-    // can fly to when the card has them, the participants it names otherwise.
-    const links = useMemo(
-        () => (typeof lookups?.eventLinks === "function" ? lookups.eventLinks(event) : null),
-        [event, lookups],
-    );
-    const tags = [...(Array.isArray(event.tags) ? event.tags : []), ...(links ? [] : collectEventTags(event, lookups))];
-    const documents = useMemo(
-        () => (typeof lookups?.eventDocuments === "function" ? lookups.eventDocuments(event) : []),
-        [event, lookups],
-    );
-    const struck = typeof lookups?.eventStrikes === "function" ? lookups.eventStrikes(event).length > 0 : false;
+const isMajor = event => String(event.importance || "").toLowerCase() === "major";
+const EventCard = ({ event, footer, lookups, openMapChanges, onToggleMapChanges }) => {
+    const links = useMemo(() => lookups?.eventLinks?.(event) ?? [], [event, lookups]);
+    const tags = [...new Set([...(Array.isArray(event.tags) ? event.tags : []), ...(links.length ? [] : collectEventTags(event, lookups))])];
+    const documents = useMemo(() => lookups?.eventDocuments?.(event) ?? [], [event, lookups]);
+    const struck = lookups?.eventStrikes?.(event)?.length > 0;
     const mapChanges = describeEventMapChanges(event, lookups);
-    const mapChangeCount = mapChanges.length;
     const [ownMapChanges, setOwnMapChanges] = useState(false);
-    const heldAbove = typeof onToggleMapChanges === "function";
-    const showMapChanges = heldAbove ? Boolean(openMapChanges) : ownMapChanges;
-    const toggleMapChanges = () => (heldAbove ? onToggleMapChanges() : setOwnMapChanges((open) => !open));
-    // The AI writes its events in the player's language: the interface
-    // translator leaves them alone. A scenario's own events are content, and
-    // are translated (runtime/translator.js).
+    const showMapChanges = onToggleMapChanges ? openMapChanges : ownMapChanges;
     const written = isAuthoredEvent(event) ? undefined : "";
-    // A streamed card the engine's own checks will keep off the timeline, marked
-    // while the model is still writing (AI/gameplay.js markStreamedEvents).
     const filed = event.filed && typeof event.filed === "object" ? event.filed : null;
-    const major = String(event.importance || "").toLowerCase() === "major";
-    const headline = (
-        <span data-no-translate={written} style={{ color: "rgba(255,255,255,0.97)", display: "block", fontSize: major && !folded ? "1.12rem" : "1rem", fontWeight: 720, lineHeight: 1.32, textWrap: "pretty" }}>
-        {event.title}
-        </span>
-    );
-
+    const places = Array.isArray(event.places) ? event.places.map(place => place?.name).filter(Boolean) : [];
     return (
-        <div
-        style={{
-            background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.045))",
-            border: filed ? "1px dashed rgba(255,255,255,0.14)" : "1px solid rgba(255,255,255,0.08)",
-            borderRadius: "12px",
-            // A major event is told from the rest by its edge, and by the word.
-            boxShadow: major ? "inset 3px 0 0 var(--oh-ui-accent, rgba(250,204,21,0.8))" : "none",
-            opacity: filed ? 0.6 : 1,
-            overflow: "hidden",
-        }}
-        >
-        {filed && <FiledNote fate={filed.fate} note={filed.note} />}
-        <div
-        style={{
-            alignItems: "center",
-            display: "flex",
-            gap: "0.45rem",
-            justifyContent: "space-between",
-            padding: "0.8rem 1.1rem 0",
-        }}
-        >
-        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.65rem" }}>
-        <span style={{ alignItems: "center", color: "rgba(255,255,255,0.62)", display: "inline-flex", fontSize: "0.76rem", fontVariantNumeric: "tabular-nums", fontWeight: 600, gap: "0.35rem" }}>
-        <CalendarIcon />
-        {formatDate(event.date)}
-        </span>
-        {major && <span style={{ color: "var(--oh-ui-text, #fde68a)", fontSize: "0.76rem", fontWeight: 750 }}>Major</span>}
-        {mapChangeCount > 0 && (
-            <MetricPill icon={<MapIcon />} tone="accent" active={showMapChanges && !folded} onClick={folded ? null : toggleMapChanges}>
-            {mapChangeCount} map change{mapChangeCount === 1 ? "" : "s"}{folded ? "" : showMapChanges ? " ▴" : " ▾"}
-            </MetricPill>
-        )}
-        {event.source === "fallback" && (
-            <MetricPill tone="accent">Fallback</MetricPill>
-        )}
-        </div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem", padding: folded ? "0.35rem 1.1rem 0.8rem" : "0.35rem 1.1rem 1.1rem" }}>
-        {onToggle ? (
-            <button type="button" className="oh-tap-row" aria-expanded={!folded} onClick={onToggle}
-            style={{ alignItems: "baseline", background: "none", border: "none", color: "inherit", cursor: "pointer", display: "flex", font: "inherit", gap: "0.6rem", justifyContent: "space-between", padding: 0, textAlign: "left", width: "100%" }}>
-            {headline}
-            <span aria-hidden="true" style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }}>{folded ? "▾" : "▴"}</span>
-            </button>
-        ) : headline}
-        {!folded && (
-        <>
-        {showMapChanges && mapChanges.length > 0 && (
-            <div style={{ background: "rgba(96,165,250,0.06)", border: "1px solid rgba(96,165,250,0.18)", borderRadius: "12px", display: "grid", gap: "0.3rem", padding: "0.55rem 0.7rem" }}>
-            <div style={{ color: "#bfdbfe", fontSize: "0.64rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>What changed on the map</div>
-            {mapChanges.map((change, index) => (
-                <div key={`${event.id}-change-${index}`} style={{ color: "rgba(228,228,231,0.86)", display: "flex", fontSize: "0.74rem", gap: "0.45rem", lineHeight: 1.45 }}>
-                <span style={{ color: "rgba(191,219,254,0.7)", flexShrink: 0, fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.04em", minWidth: "4.4rem", paddingTop: "0.12rem", textTransform: "uppercase" }}>{MAP_CHANGE_KIND_LABELS[change.kind] || change.kind}</span>
-                <span>{change.text}</span>
+        <div className="dispatch-story" data-event-id={event.id}>
+            {filed && <FiledNote fate={filed.fate} note={filed.note} />}
+            <Paper>
+                <h3 data-no-translate={written}>{event.title}</h3>
+                <Meta as="div" className="dispatch-line">
+                    {event.date && <time>{formatDate(event.date)}</time>}
+                    {places.length > 0 && <span data-no-translate={written}>{places.join(" · ")}</span>}
+                    {isMajor(event) && <Tag>Major</Tag>}
+                    {event.source === "fallback" && <Tag>Fallback</Tag>}
+                </Meta>
+                <hr />
+                <Prose>
+                    {event.description && (
+                        <Markdown bare className="timeline-markdown" written={written !== undefined}>
+                            {event.description}
+                        </Markdown>
+                    )}
+                    <EventQuotation quote={event.quote} />
+                    {documents.map((report) => <EventDocument key={report.id} report={report} />)}
+                </Prose>
+            </Paper>
+            {footer}
+            {(mapChanges.length > 0 || struck || tags.length > 0 || links.length > 0) && (
+                <div className="dispatch-line">
+                    {mapChanges.length > 0 && (
+                        <Button aria-expanded={showMapChanges} onClick={onToggleMapChanges ?? (() => setOwnMapChanges(!ownMapChanges))}>
+                            <Icon name="map" />
+                            {mapChanges.length} map change{mapChanges.length === 1 ? "" : "s"}
+                            <Icon name={showMapChanges ? "up" : "down"} />
+                        </Button>
+                    )}
+                    {struck && <StrikePill onWatch={() => lookups?.watchStrikes?.(event)} />}
+                    {links.map(link => (
+                        <Button key={link.kind + link.label} title={`Show ${link.label} on the map`} onClick={() => lookups?.focusLink?.(link.bounds)}>
+                            <Icon name="pin" />{link.label}
+                        </Button>
+                    ))}
+                    {tags.map(tag => <Tag key={tag}>{tag}</Tag>)}
                 </div>
-            ))}
-            </div>
-        )}
-
-        {event.description && (
-            <Markdown bare className="timeline-markdown" written={written !== undefined} style={{ color: "rgba(236,236,239,0.88)", fontSize: "0.9rem", lineHeight: "1.62" }}>
-            {event.description}
-            </Markdown>
-        )}
-        <EventQuotation quote={event.quote} />
-
-        {documents.length > 0 && (
-            <div style={{ display: "grid", gap: "0.35rem" }}>
-            {documents.map((report) => <EventDocument key={report.id} report={report} />)}
-            </div>
-        )}
-
-        {/* What it is about and where, after the story: the player reads first. */}
-        {(tags.length > 0 || links?.length > 0 || struck) && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-            {struck && <StrikePill onWatch={() => lookups?.watchStrikes?.(event)} />}
-            {tags.map((tag) => (
-                <TagPill key={`${event.id}-${tag}`}>{tag}</TagPill>
-            ))}
-            {(links ?? []).map((link) => (
-                <LinkPill key={`${event.id}-link-${link.kind}-${link.label}`} link={link} onFocus={lookups?.focusLink} />
-            ))}
-            </div>
-        )}
-        </>
-        )}
-
-        {footer}
-        </div>
+            )}
+            {showMapChanges && mapChanges.length > 0 && (
+                <Section>
+                    <Label>What changed on the map</Label>
+                    {mapChanges.map((change, index) => (
+                        <p key={index}><Tag>{MAP_CHANGE_KIND_LABELS[change.kind] || change.kind}</Tag> {change.text}</p>
+                    ))}
+                </Section>
+            )}
         </div>
     );
 };
@@ -892,9 +589,9 @@ const StepIntoEvent = ({ event }) => {
         try { await askForInteractive({ eventId: event.id }); openInteractiveEvent(); } catch (failure) { setError(failure?.message || "That moment could not be opened. Try again."); }
     };
     return (
-        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.4rem 0.8rem" }}>
-        <button type="button" className="oh-tap-row" onClick={go} title={isStillOpen(event) ? "Be there while it happens: what you do decides how it ends" : "Be there as its consequences reach you"} style={{ ...ghostButtonStyle, padding: "0.4rem 0.75rem" }}>Step into this moment</button>
-        {error && <span role="alert" style={{ color: "#fca5a5", fontSize: "0.72rem" }}>{error}</span>}
+        <div className="dispatch-line">
+            <Button onClick={go} title={isStillOpen(event) ? "Be there while it happens: what you do decides how it ends" : "Be there as its consequences reach you"}>Step into this moment</Button>
+            {error && <span role="alert">{error}</span>}
         </div>
     );
 };
@@ -916,18 +613,16 @@ const InteractiveOfferStrip = () => {
         }
     };
     return (
-        <div style={{ alignItems: "center", background: "rgba(250,204,21,0.08)", border: "1px solid rgba(250,204,21,0.45)", borderRadius: "12px", display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: "0.55rem 0.7rem" }}>
-            <div style={{ flex: "1 1 12rem", minWidth: 0 }}>
-                <div style={{ color: "#fde047", fontSize: "0.74rem", fontWeight: 800 }}>⚡ Interactive event</div>
-                <div style={{ color: "rgba(254,249,195,0.72)", fontSize: "0.68rem", lineHeight: 1.4 }}>Play this moment out as a scene: you make the moves, and how it ends goes into the record.</div>
+        <Section>
+            <Label>Interactive event</Label>
+            <p>Play this moment out as a scene. What you do will go into the record.</p>
+            <div className="dispatch-line">
+                <Button onClick={openInteractiveEvent} disabled={passing}>Play it out</Button>
+                <Button quiet onClick={letPass} disabled={passing} title="Let the moment pass as it happened — free">
+                    {passing ? "Letting it pass…" : "Let it pass"}
+                </Button>
             </div>
-            <button type="button" className="oh-tap-row" onClick={openInteractiveEvent} style={{ background: "#facc15", border: "none", borderRadius: "8px", color: "#1c1917", cursor: "pointer", fontSize: "0.72rem", fontWeight: 800, padding: "0.4rem 0.75rem" }}>
-                Play it out
-            </button>
-            <button type="button" className="oh-tap-row" onClick={letPass} disabled={passing} title="Let the moment pass as it happened — free" style={{ ...ghostButtonStyle, opacity: passing ? 0.6 : 1, padding: "0.4rem 0.75rem" }}>
-                {passing ? "Letting it pass…" : "Let it pass"}
-            </button>
-        </div>
+        </Section>
     );
 };
 
@@ -944,63 +639,30 @@ const EngineChangesNote = ({ receipt }) => {
     const summary = useMemo(() => describeReceiptForPlayer(receipt), [receipt]);
     if (!summary) return null;
     return (
-        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "12px", flexShrink: 0, marginTop: "0.75rem", overflow: "hidden" }}>
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={() => setOpen((value) => !value)}
-        title="Why something an event describes may be missing from the map or the timeline"
-        style={{ alignItems: "center", background: "none", border: "none", color: "rgba(228,228,231,0.78)", cursor: "pointer", display: "flex", font: "inherit", fontSize: "0.72rem", fontWeight: 700, gap: "0.45rem", padding: "0.55rem 0.75rem", textAlign: "left", width: "100%" }}
-        >
-        <span style={{ flex: 1, minWidth: 0 }}>{summary.count === 1 ? "What the engine changed: 1 note" : `What the engine changed: ${summary.count} notes`}</span>
-        <span aria-hidden="true">{open ? "\u25B4" : "\u25BE"}</span>
-        </button>
-        {open && (
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", display: "grid", gap: "0.55rem", padding: "0.6rem 0.8rem 0.75rem" }}>
-            <div style={{ color: "rgba(228,228,231,0.5)", fontSize: "0.68rem", lineHeight: 1.45 }}>{"What the engine left out of this time skip's answer, or changed, before it reached the map and the timeline."}</div>
-            {summary.groups.map((group) => (
-                <div key={group.kind} style={{ display: "grid", gap: "0.25rem" }}>
-                <div style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.7rem", fontWeight: 700 }}>{group.title}</div>
-                <ul style={{ color: "rgba(228,228,231,0.72)", display: "grid", fontSize: "0.7rem", gap: "0.2rem", lineHeight: 1.45, margin: 0, paddingLeft: "1.1rem" }}>
-                {group.notes.map((note, index) => (
-                    <li key={`${group.kind}-${index}`}>
-                    {note.event && <div data-no-translate style={{ color: "rgba(255,255,255,0.8)", fontWeight: 600 }}>{note.event}</div>}
-                    {note.engine ? <div data-no-translate>{note.text}</div> : <div>{note.text}</div>}
-                    </li>
+        <Section>
+            <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}
+                title="Why something an event describes may be missing from the map or the timeline">
+                <Icon name={open ? "up" : "down"} />
+                {summary.count === 1 ? "What the engine changed: 1 note" : `What the engine changed: ${summary.count} notes`}
+            </Button>
+            {open && <div>
+                <Meta>Some details in the account of this turn changed before they reached the map.</Meta>
+                {summary.groups.map(group => (
+                    <div key={group.kind}>
+                        <Label>{group.title}</Label>
+                        <ul>{group.notes.map((note, index) => (
+                            <li key={index}>
+                                {note.event && <strong data-no-translate>{note.event}</strong>}
+                                {note.engine ? <div data-no-translate>{note.text}</div> : <div>{note.text}</div>}
+                            </li>
+                        ))}</ul>
+                    </div>
                 ))}
-                </ul>
-                </div>
-            ))}
-            {summary.omitted > 0 && (
-                <div style={{ color: "rgba(228,228,231,0.5)", fontSize: "0.68rem" }}>{summary.omitted === 1 ? "1 more note was left out for length." : `${summary.omitted} more notes were left out for length.`}</div>
-            )}
-            </div>
-        )}
-        </div>
+                {summary.omitted > 0 && <Meta>{summary.omitted === 1 ? "1 more note was left out for length." : `${summary.omitted} more notes were left out for length.`}</Meta>}
+            </div>}
+        </Section>
     );
 };
-
-const EmptyPanelState = ({ text }) => (
-    <div
-    style={{
-        alignItems: "center",
-        background: "rgba(255,255,255,0.03)",
-                                       border: "1px dashed rgba(255,255,255,0.1)",
-                                       borderRadius: "16px",
-                                       color: "rgba(229,229,232,0.48)",
-                                       display: "flex",
-                                       fontSize: "0.78rem",
-                                       fontStyle: "italic",
-                                       justifyContent: "center",
-                                       lineHeight: "1.55",
-                                       minHeight: "9.5rem",
-                                       padding: "1.1rem",
-                                       textAlign: "center",
-    }}
-    >
-    {text}
-    </div>
-);
 
 const PanelChrome = ({
     children,
@@ -1276,92 +938,25 @@ const SkipProgressRow = ({ label, onCancel, startedAt = 0 }) => {
     const activity = progress.request ? REQUEST_ACTIVITY_TEXTS[progress.request.state] : "";
 
     return (
-        <div
-        style={{
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: "12px",
-            color: "rgba(255,255,255,0.75)",
-            display: "flex",
-            flexDirection: "column",
-            fontSize: "0.76rem",
-            gap: "0.4rem",
-            padding: "0.68rem 0.8rem",
-        }}
-        >
-        {/* The label may wrap and the clock and Cancel may not: on a phone the
-            row is under 280 px wide, and Cancel must stay on it. */}
-        <div style={{ alignItems: "center", display: "flex", gap: "0.55rem", justifyContent: "center" }}>
-        <span style={{ display: "flex", flexShrink: 0 }}><SpinnerRing size={15} /></span>
-        <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{label || "Simulating…"}</span>
-        {/* Its own element: a number that changes every second is never text to translate. */}
-        {progress.elapsed && (
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-            {progress.elapsed}
-            </span>
-        )}
-        {onCancel && (
-            <button
-            type="button"
-            className="oh-tap-row"
-            onClick={onCancel}
-            style={{
-                background: "rgba(220,38,38,0.18)",
-                border: "1px solid rgba(248,113,113,0.5)",
-                borderRadius: "8px",
-                color: "#fecaca",
-                cursor: "pointer",
-                flexShrink: 0,
-                fontSize: "0.74rem",
-                fontWeight: 600,
-                marginLeft: "0.2rem",
-                padding: "0.28rem 0.7rem",
-                whiteSpace: "nowrap",
-            }}
-            >
-            Cancel
-            </button>
-        )}
-        </div>
-        {/* Each sentence in an element of its own, so each is looked up whole
-            in the player's language. */}
-        {activity && (
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.72rem", lineHeight: 1.45, textAlign: "center" }}>
-            <span>{activity}</span>
-            {progress.request.stillWorking && <> <span>{REQUEST_STILL_OPEN_TEXT}</span></>}
-            {progress.request.state === REQUEST_AGENT && (
-                <div style={{ marginTop: "0.35rem" }}>
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => { void openAgentFolder(); }}
-                style={{
-                    background: "rgba(255,255,255,0.08)",
-                    border: "1px solid rgba(255,255,255,0.18)",
-                    borderRadius: "8px",
-                    color: "white",
-                    cursor: "pointer",
-                    fontSize: "0.72rem",
-                    padding: "0.26rem 0.7rem",
-                }}
-                >
-                Open the Agent folder
-                </button>
-                {/* The rest of this skip goes to the next entry: the player's click, never a time-out. */}
-                {agentHasEntryBelow() && (
-                    <button
-                    type="button"
-                    className="oh-tap-row"
-                    onClick={() => agentClient.passOn(["skip"])}
-                    style={{ ...AGENT_BUTTON_STYLE, marginLeft: "0.4rem" }}
-                    >
-                    Use API key
-                    </button>
-                )}
-                </div>
-            )}
+        <div className="dispatch-progress">
+            <div className="dispatch-line">
+                <SpinnerRing size={15} tone="var(--orb-brass-bright)" />
+                <span>{label || "Simulating…"}</span>
+                {progress.elapsed && <Figure data-no-translate>{progress.elapsed}</Figure>}
+                {onCancel && <Button risk onClick={onCancel}>Cancel</Button>}
             </div>
-        )}
+            {activity && (
+                <Meta as="div">
+                    <span>{activity}</span>
+                    {progress.request.stillWorking && <> <span>{REQUEST_STILL_OPEN_TEXT}</span></>}
+                    {progress.request.state === REQUEST_AGENT && (
+                        <div className="dispatch-line">
+                            <Button onClick={() => { void openAgentFolder(); }}>Open the Agent folder</Button>
+                            {agentHasEntryBelow() && <Button onClick={() => agentClient.passOn(["skip"])}>Use API key</Button>}
+                        </div>
+                    )}
+                </Meta>
+            )}
         </div>
     );
 };
@@ -1938,54 +1533,17 @@ const TimelineSkipPanel = ({
 // The Events panel's header line with the ‹ › between the kept turns: the
 // round, then the dates it spans, each its own string. The newest turn is on
 // the right, as on a timeline.
-const turnPickerButtonStyle = (enabled) => ({
-    alignItems: "center",
-    background: "none",
-    border: "none",
-    borderRadius: "6px",
-    color: enabled ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)",
-    cursor: enabled ? "pointer" : "default",
-    display: "inline-flex",
-    font: "inherit",
-    fontSize: "0.95rem",
-    justifyContent: "center",
-    lineHeight: 1,
-    padding: "0.1rem 0.35rem",
-});
-
-const TurnPicker = ({ index, count, onOlder, onNewer, round, rangeLabel }) => {
-    const canOlder = index < count - 1;
-    const canNewer = index > 0;
-    return (
-        <span style={{ alignItems: "center", display: "inline-flex", flexWrap: "wrap", gap: "0.2rem", maxWidth: "100%" }}>
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={canOlder ? onOlder : undefined}
-        disabled={!canOlder}
-        aria-label="Show the previous turn"
-        title="Show the previous turn"
-        style={turnPickerButtonStyle(canOlder)}
-        >
-        {"‹"}
-        </button>
-        {round > 0 && <span>{`Round ${round}`}</span>}
-        {round > 0 && rangeLabel && <span aria-hidden="true">{"·"}</span>}
-        {rangeLabel && <span>{rangeLabel}</span>}
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={canNewer ? onNewer : undefined}
-        disabled={!canNewer}
-        aria-label="Show the next turn"
-        title="Show the next turn"
-        style={turnPickerButtonStyle(canNewer)}
-        >
-        {"›"}
-        </button>
-        </span>
-    );
-};
+const TurnPicker = ({ index, count, onOlder, onNewer, round, rangeLabel }) => (
+    <div className="dispatch-turn">
+        <Button quiet disabled={index >= count - 1} onClick={onOlder} aria-label="Show the previous turn" title="Show the previous turn">
+            <Icon name="back" />
+        </Button>
+        <span>{round > 0 && <span>{`Round ${round}`}</span>}{round > 0 && rangeLabel && " · "}{rangeLabel}</span>
+        <Button quiet disabled={index <= 0} onClick={onNewer} aria-label="Show the next turn" title="Show the next turn">
+            <Icon name="next" />
+        </Button>
+    </div>
+);
 
 const TimelineHistoryPanel = ({
     isOpen,
@@ -2008,7 +1566,6 @@ const TimelineHistoryPanel = ({
     // { label, onCancel, startedAt } while the skip runs.
     progress = null,
     record,
-    topOffset,
     visibleEventCount,
     // Held here, not in each card, so a card survives being replaced by its
     // validated self (eventDisclosureKey).
@@ -2029,59 +1586,70 @@ const TimelineHistoryPanel = ({
     const decision = useOpenDecision();
     // An older turn, reread whole: it opens at its first event, not its last.
     const pastTurn = Boolean(turnPicker && turnPicker.index > 0);
-    // Category filter chips (ported from the abdulrahman-2005 fork): only the
-    // categories present on this turn's events appear; null = no filter. Older
-    // events without tags are always shown. The choice is keyed by the record,
-    // so a new turn starts unfiltered without an effect to reset it.
-    const [categoryChoice, setCategoryChoice] = useState({ recordId: null, tag: null });
-    const categoryFilter = record && categoryChoice.recordId === record.id ? categoryChoice.tag : null;
-    const categoryChips = useMemo(() => {
-        const present = new Set();
-        for (const event of record?.events ?? []) {
-            for (const tag of Array.isArray(event?.tags) ? event.tags : []) present.add(tag);
-        }
-        return EVENT_TAG_ENUM.filter((tag) => present.has(tag));
-    }, [record?.events]);
-    const filteredEvents = useMemo(() => {
-        const events = record?.events ?? [];
-        return categoryFilter
-            ? events.filter((event) => Array.isArray(event?.tags) && event.tags.includes(categoryFilter))
-            : events;
-    }, [record?.events, categoryFilter]);
-    const totalEvents = filteredEvents.length;
-    const visibleEvents =
-    totalEvents > 0
-    ? filteredEvents.slice(0, Math.min(visibleEventCount, totalEvents))
-    : [];
-    const hasMoreEvents = visibleEvents.length < totalEvents;
     const [view, setView] = useState(readEventsView);
-    const [opened, setOpened] = useState(() => new Set());
-    // Left as soon as the panel has another turn or event to show.
     const turnKey = `${record?.id ?? ""}|${focusRequest?.seq ?? 0}|${live}`;
     const [longStoriesAt, setLongStoriesAt] = useState("");
     const readingLong = Boolean(longStories) && longStoriesAt === turnKey;
-    const chooseView = (next) => {
+    const chooseView = next => {
         setLongStoriesAt(next === "long" ? turnKey : "");
         if (next === "long") return;
         setView(next);
-        setOpened(new Set());
         try { window.localStorage.setItem(EVENTS_VIEW_KEY, next); } catch { /* only a preference */ }
     };
-    const toggleOpened = (id) => setOpened((current) => {
-        const next = new Set(current);
-        if (!next.delete(id)) next.add(id);
-        return next;
-    });
-    const scrollAnchorRef = React.useRef(null);
-    const scrollAnchorIndex = pastTurn ? 0 : visibleEvents.length - 1;
-    // The reveal buttons pin a compact minHeight inline, which the finger-sized
-    // .oh-tap-row cannot beat; on a touch screen it is left to the class.
-    const isTouch = useTouchPrimary();
+
+    const [category, setCategory] = useState(null);
+    const selectedTag = category?.key === turnKey ? category.tag : null;
+    const { visible, filter, categories, revealed, remaining } = readableTurn(
+        record?.events, visibleEventCount, selectedTag, pastTurn || live ? null : longStories?.unseen,
+    );
+    const total = revealed + remaining;
+    const last = record?.events[revealed - 1];
+    const [selection, setSelection] = useState(null);
+    const requested = focusRequest?.eventId;
+    const requestHere = requested && visible.some(event => event.id === requested);
+    // Keep the player's place until a new event is revealed. Rereading a
+    // previous turn starts at its beginning. A link opens the exact event.
+    const pageKey = turnKey + "|" + revealed;
+    const target = selection?.key === pageKey ? selection.id : null;
+    const current = visible.find(event => event.id === target) ?? (pastTurn ? visible[0] : visible.at(-1));
+    const disclosure = current && eventDisclosureKey(current);
+    const row = React.useRef(null);
+    const handled = React.useRef(0);
+    const life = useRuntimeState("world", livesAsPerson) === true;
+    const [ownDays, setMine] = useState(true);
+    const mine = life && ownDays;
+    useEffect(() => {
+        const heard = (event) => { if (event?.detail?.panel === "history") setMine(event.detail.view !== "stories"); };
+        window.addEventListener(LIFE_OPEN, heard);
+        return () => window.removeEventListener(LIFE_OPEN, heard);
+    }, []);
+    useEffect(() => {
+        if (!isOpen || !requestHere || handled.current === focusRequest.seq) return;
+        handled.current = focusRequest.seq;
+        setMine(false);
+        setView("stories");
+        setSelection({ key: pageKey, id: requested });
+    }, [focusRequest?.seq, isOpen, pageKey, requestHere, requested]);
+    useEffect(() => {
+        if (!isOpen || mine || readingLong) return;
+        row.current?.scrollIntoView({ block: "nearest" });
+    }, [current?.id, isOpen, mine, readingLong, view]);
+
+    const pick = event => {
+        setSelection({ key: pageKey, id: event.id });
+        setView("stories");
+    };
+    const advance = reveal => {
+        setCategory(null);
+        setSelection({ key: pageKey, id: null });
+        setInterveneState({ recordId: record.id, state: "idle" });
+        reveal?.();
+    };
     // Save the log with this fallback attached, or — logging off — copy the
     // fallback alone under the button's old label (runtime/saveDebugLog.js).
     const report = useFailureReportButton({
         buildIncident: () => buildDebugIncident?.() ?? null,
-        copyIdleLabel: "📋 Copy debugging message",
+        copyIdleLabel: "Copy debugging message",
     });
     // idle | working — the undo runs without switching panels, so this button is
     // the only place the player can see that anything is happening.
@@ -2114,375 +1682,145 @@ const TimelineHistoryPanel = ({
         }
     };
 
-    useEffect(() => {
-        if (!isOpen || !scrollAnchorRef.current) {
-            return;
-        }
-
-        scrollAnchorRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-        });
-    }, [isOpen, record?.id, visibleEvents.length]);
-
-    // A card another panel asked for (focusRequest): scrolled to and marked
-    // for a moment once it is on screen, once per request. Declared after the
-    // scroll above so its scroll is the one that lands.
-    const listRef = React.useRef(null);
-    const handledFocusRef = React.useRef(0);
-    const [markedEventId, setMarkedEventId] = useState("");
-    const focusId = focusRequest?.eventId || "";
-    const focusInRecord = Boolean(focusId) && (record?.events ?? []).some((event) => event?.id === focusId);
-    const focusOnScreen = focusInRecord && visibleEvents.some((event) => event.id === focusId);
-    useEffect(() => {
-        if (!isOpen || !focusInRecord || handledFocusRef.current === focusRequest.seq) return;
-        if (!focusOnScreen) {
-            // Hidden by a category filter: lift it, and come back once it shows.
-            if (categoryFilter) setCategoryChoice({ recordId: record.id, tag: null });
-            return;
-        }
-        handledFocusRef.current = focusRequest.seq;
-        setOpened((current) => new Set(current).add(focusId));
-        const card = Array.from(listRef.current?.querySelectorAll("[data-event-id]") ?? [])
-            .find((node) => node.dataset.eventId === focusId);
-        card?.scrollIntoView({ behavior: "smooth", block: "start" });
-        setMarkedEventId(focusId);
-    }, [categoryFilter, focusId, focusInRecord, focusOnScreen, focusRequest?.seq, isOpen, record?.id]);
-    useEffect(() => {
-        if (!markedEventId) return undefined;
-        const timer = setTimeout(() => setMarkedEventId(""), 2600);
-        return () => clearTimeout(timer);
-    }, [markedEventId]);
-
-    // Their own days first, where the player is one person; the world's are a tab away.
-    const life = useRuntimeState("world", livesAsPerson) === true;
-    const [ownDays, setMine] = useState(true);
-    const mine = life && ownDays;
-    useEffect(() => {
-        const heard = (event) => { if (event?.detail?.panel === "history") setMine(event.detail.view !== "stories"); };
-        window.addEventListener(LIFE_OPEN, heard);
-        return () => window.removeEventListener(LIFE_OPEN, heard);
-    }, []);
-
-    // Under the list and always in reach, however long the last story is.
-    const revealControls = (
-        <div style={{ display: "grid", gap: "0.45rem" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => onRevealNextEvent()}
-                style={{
-                    ...ghostButtonStyle,
-                    minHeight: isTouch ? undefined : "2.5rem",
-                    flex: "1 1 11rem",
-                    background: "var(--oh-ui-active, rgba(255,255,255,0.14))",
-                    fontSize: "0.82rem",
-                }}
-                >
-                <ChevronDownIcon />
-                <span>Next event</span>
-                </button>
-                {/* The interrupt: fast-forwards the reveal (and the staged map)
-                    to the final state. Nothing is truncated — every event stays. */}
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => onRevealAll?.()}
-                style={{
-                    ...ghostButtonStyle,
-                    minHeight: isTouch ? undefined : "2.5rem",
-                    opacity: 0.75,
-                    flex: "0 1 auto",
-                }}
-                >
-                <span>Skip to end ({totalEvents - visibleEvents.length} more)</span>
-                </button>
-        </div>
-                {/* Intervene: stop the round HERE. The revealed events are canon,
-                    the rest never happened, and the game's date is the last
-                    revealed event's — so the player's orders go out before what
-                    came next. Costs no request (AI/intervene.js). Only offered
-                    with no category filter on: the count is by reveal order. */}
-                {canIntervene && !categoryFilter && typeof onIntervene === "function" && (
-                    intervening === "asking" ? (
-                        <div
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.4rem",
-                            padding: "0.6rem 0.7rem",
-                            borderRadius: "0.6rem",
-                            border: "1px solid rgba(251,191,36,0.55)",
-                            background: "rgba(251,191,36,0.10)",
-                            fontSize: "0.78rem",
-                            lineHeight: 1.4,
-                        }}
-                        >
-                        {/* One whole sentence per count, the date read as the event
-                            cards read it ("Mar 1, 218 BC"), never the stored text. */}
-                        <span>
-                            {totalEvents - visibleEvents.length === 1
-                                ? `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The 1 event not yet revealed will be discarded — it never happens — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`
-                                : `Stop the round after "${visibleEvents[visibleEvents.length - 1]?.title}"? The ${totalEvents - visibleEvents.length} events not yet revealed will be discarded — they never happen — and the date becomes ${formatDate(visibleEvents[visibleEvents.length - 1]?.date)}. You can still undo the round afterwards.`}
-                        </span>
-                        <div style={{ display: "flex", gap: "0.4rem" }}>
-                            <button
-                            type="button"
-                            className="oh-tap-row"
-                            onClick={handleInterveneClick}
-                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", border: "1px solid rgba(251,191,36,0.8)", background: "rgba(251,191,36,0.22)" }}
-                            >
-                            <span>Stop here</span>
-                            </button>
-                            <button
-                            type="button"
-                            className="oh-tap-row"
-                            onClick={() => setInterveneState({ recordId: record.id, state: "idle" })}
-                            style={{ ...ghostButtonStyle, flex: 1, minHeight: isTouch ? undefined : "2rem", opacity: 0.8 }}
-                            >
-                            <span>Keep going</span>
-                            </button>
-                        </div>
-                        </div>
-                    ) : (
-                        <button
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={handleInterveneClick}
-                        disabled={intervening === "working"}
-                        title="Stop the round here: what is revealed happened, what is not never does, and you act before it."
-                        style={{
-                            ...ghostButtonStyle,
-                            minHeight: isTouch ? undefined : "1.9rem",
-                            opacity: intervening === "working" ? 0.7 : 0.9,
-                            width: "100%",
-                            cursor: intervening === "working" ? "default" : "pointer",
-                        }}
-                        >
-                        <span>{intervening === "working" ? "Stopping the round…" : "✋ Intervene here"}</span>
-                        </button>
-                    )
-                )}
-        </div>
-    );
-
     const views = record || life ? <EventsViewSwitch view={mine ? "mine" : readingLong ? "long" : view}
-        onChange={(next) => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); }} life={life} /> : null;
-    if (mine) {
-        return (
-            <MapPanel title="Events" sizeKey="events" icon="book" isOpen={isOpen} onClose={onClose} headerTools={views}>
-              <LifeDays active={isOpen} />
-            </MapPanel>
-        );
-    }
-    return (
-        <PanelChrome
-        eyebrow=""
-        isOpen={isOpen}
-        onClose={onClose}
-        subtitle={readingLong ? "" : turnPicker && record ? (
-            <TurnPicker
-            index={turnPicker.index}
-            count={turnPicker.count}
-            onOlder={turnPicker.onOlder}
-            onNewer={turnPicker.onNewer}
-            round={record.round}
-            rangeLabel={record.rangeLabel || ""}
-            />
-        ) : (record?.rangeLabel || "")}
-        title={readingLong ? "Events" : totalEvents > 1 && !live ? `Events (${hasMoreEvents ? `${visibleEvents.length} of ${totalEvents}` : totalEvents})` : "Events"}
-        topOffset={topOffset}
-        sizeKey="events"
-        bodyKey={readingLong ? "long" : "turn"}
-        headerTools={views}
-        footer={record && hasMoreEvents && !readingLong ? revealControls : null}
-        >
-        {readingLong ? <StorylinesList {...longStories} formatDate={formatDate} /> : (
-        <>
-        {/* The shared markdown sheet: tables in an event body or a document. */}
-        <MarkdownStyleInjector />
-        {pastTurn && (
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", lineHeight: 1.45, marginBottom: "0.75rem" }}>
-            This is an earlier turn, shown in full. The map shows the world as it is now.
-            </div>
-        )}
-        {restorePointMissing && (
-            <div
-            style={{
-                background: "rgba(120,53,15,0.24)",
-                border: "1px solid rgba(251,191,36,0.35)",
-                borderRadius: "12px",
-                color: "#fde68a",
-                fontSize: "0.76rem",
-                lineHeight: "1.5",
-                marginBottom: "0.75rem",
-                padding: "0.75rem 0.85rem",
-            }}
-            >
-            This turn could not be saved as a restore point, so it cannot be rolled back. The turn itself is saved. If this keeps happening, the save may be too large or the storage full.
-            </div>
-        )}
-        {warning && (
-            <div
-            style={{
-                background: "rgba(120,53,15,0.24)",
-                border: "1px solid rgba(251,191,36,0.35)",
-                borderRadius: "12px",
-                color: "#fde68a",
-                fontSize: "0.76rem",
-                lineHeight: "1.5",
-                marginBottom: "0.75rem",
-                padding: "0.75rem 0.85rem",
-            }}
-            >
-            {warning}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.6rem" }}>
-            {typeof buildDebugIncident === "function" && (
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={report.onClick}
-                title={report.loggingOn
-                    ? "Saves the diagnostics log as a file, with this turn's details — what was attempted and the raw model response — at the top. Attach the file to your bug report. No API key is included; the model's response may quote your campaign."
-                    : "Copies this turn's details — what was attempted, game/provider context, and the raw model response. Diagnostics logging is off — turn it on in Settings → Diagnostics to save the full log instead."}
-                style={{
-                    alignItems: "center",
-                    background: report.done ? "rgba(34,197,94,0.16)" : "rgba(251,191,36,0.1)",
-                    border: `1px solid ${report.done ? "rgba(74,222,128,0.4)" : "rgba(251,191,36,0.3)"}`,
-                    borderRadius: "8px",
-                    color: report.done ? "#86efac" : "#fde68a",
-                    cursor: report.busy ? "default" : "pointer",
-                    display: "flex",
-                    fontFamily: "sans-serif",
-                    fontSize: "0.72rem",
-                    fontWeight: 600,
-                    gap: "0.35rem",
-                    padding: "0.4rem 0.7rem",
-                    transition: "background 0.15s, border-color 0.15s, color 0.15s",
-                }}
-                >
-                {report.label}
-                </button>
-            )}
-            {/* Only offered while a restore point actually exists — a fallback on
-                the very first turn has nothing behind it to roll back to. The
-                working state keeps it rendered: canRollbackTurn goes false the
-                moment the undo starts loading, which would otherwise unmount the
-                button mid-click and take its progress label with it. */}
-            {typeof onRollbackTurn === "function" && (canRollbackTurn || rollbackState === "working") && (
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={handleRollbackClick}
-                disabled={rollbackState === "working"}
-                title="Undoes this turn and restores the world to how it was before the jump, so you can fix the provider settings and try again."
-                style={{
-                    alignItems: "center",
-                    background: "rgba(180,83,9,0.22)",
-                    border: "1px solid rgba(245,158,11,0.45)",
-                    borderRadius: "8px",
-                    color: "#fcd9a8",
-                    cursor: rollbackState === "working" ? "default" : "pointer",
-                    display: "flex",
-                    fontFamily: "sans-serif",
-                    fontSize: "0.72rem",
-                    fontWeight: 600,
-                    gap: "0.35rem",
-                    opacity: rollbackState === "working" ? 0.7 : 1,
-                    padding: "0.4rem 0.7rem",
-                    transition: "background 0.15s, border-color 0.15s, color 0.15s",
-                }}
-                >
-                {rollbackState === "working" ? "Rolling back…" : "↩ Rollback turn"}
-                </button>
-            )}
-            </div>
-            </div>
-        )}
-        {!record ? (
-            <EmptyPanelState text="No event chain is available yet." />
-        ) : totalEvents === 0 ? (
-            // Mid-skip an empty list just means the first event has not arrived.
-            live ? null : <EmptyPanelState text="No world events were recorded for this time skip." />
-        ) : (
-            <div ref={listRef} style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
-            {categoryChips.length > 0 && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-                {categoryChips.map((tag) => {
-                    const active = categoryFilter === tag;
-                    return (
-                        <button
-                        key={tag}
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={() => setCategoryChoice({ recordId: record.id, tag: active ? null : tag })}
-                        style={{
-                            padding: "0.2rem 0.6rem",
-                            borderRadius: "999px",
-                            border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.16)",
-                            background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.06)",
-                            color: "white",
-                            fontSize: "0.68rem",
-                            fontWeight: 700,
-                            cursor: "pointer",
-                        }}
-                        >
-                        {tag}
-                        </button>
-                    );
-                })}
+        onChange={next => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); }} life={life} /> : null;
+    const readingTurn = !mine && !readingLong;
+    const canStop = canIntervene && !filter && last && current === last && typeof onIntervene === "function";
+    const revealControls = (
+        <div className="dispatch-reveal">
+            <Scale count={total} current={revealed - 1} />
+            {canStop && intervening === "asking" ? (
+                <div role="group" aria-label="Intervene here">
+                    <p>{remaining === 1
+                        ? `Stop the round after "${last.title}"? The 1 event not yet revealed will be discarded — it never happens — and the date becomes ${formatDate(last.date)}. You can still undo the round afterwards.`
+                        : `Stop the round after "${last.title}"? The ${remaining} events not yet revealed will be discarded — they never happen — and the date becomes ${formatDate(last.date)}. You can still undo the round afterwards.`}
+                    </p>
+                    <div className="dispatch-line">
+                        <Button risk onClick={handleInterveneClick}>Stop here</Button>
+                        <Button onClick={() => setInterveneState({ recordId: record.id, state: "idle" })}>Keep going</Button>
+                    </div>
+                </div>
+            ) : (
+                <div className="dispatch-line">
+                    <Figure aria-live="polite">{revealed} / {total}</Figure>
+                    {canStop && (
+                        <Button quiet onClick={handleInterveneClick} disabled={intervening === "working"}
+                            title="Stop the round here. The events you have seen stand. The rest never happen.">
+                            {intervening === "working" ? "Stopping the round…" : "Intervene here"}
+                        </Button>
+                    )}
+                    <Button quiet disabled={intervening === "working"} onClick={() => advance(onRevealAll)}>
+                        Skip to end ({remaining} more)
+                    </Button>
+                    <Button disabled={intervening === "working"} onClick={() => advance(onRevealNextEvent)}>
+                        Next event <Icon name="next" />
+                    </Button>
                 </div>
             )}
-            {visibleEvents.map((event, index) => {
-                const isScrollAnchor = index === scrollAnchorIndex;
-
-                const openKey = eventDisclosureKey(event);
-
-                return (
-                    <div
-                    key={event.id}
-                    ref={isScrollAnchor ? scrollAnchorRef : null}
-                    data-event-id={event.id}
-                    style={{
-                        borderRadius: "16px",
-                        boxShadow: markedEventId === event.id ? "0 0 0 2px rgba(43,193,243,0.75)" : "0 0 0 2px rgba(43,193,243,0)",
-                        transition: "box-shadow 0.4s ease",
-                    }}
-                    >
-                    {/* No "Show on map" footer: the camera already flies to
-                        every event as it is revealed. The offered interactive
-                        event carries its offer instead. */}
-                    <EventCard
-                    event={event}
-                    lookups={lookups}
-                    openMapChanges={openMapChanges ? openMapChanges.has(openKey) : null}
-                    onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(openKey) : null}
-                    folded={view === "headlines" && !opened.has(event.id)}
-                    onToggle={view === "headlines" ? () => toggleOpened(event.id) : null}
-                    footer={offeredInteractiveId && event.id === offeredInteractiveId ? <InteractiveOfferStrip /> : decision?.eventId === event.id ? <DecisionCard decision={decision} /> : canStepIn && !life && !pastTurn && !live && !hasMoreEvents && canStepInto(event) ? <StepIntoEvent event={event} /> : null}
-                    />
-                    </div>
-                );
-            })}
-            {/* Once the whole turn is revealed: what was written but kept off
-                the timeline, so no card watched arriving just disappears. */}
-            {!live && !hasMoreEvents && <FiledEventsSection events={record.filedEvents ?? []} />}
-            </div>
-        )}
-        {!live && record && totalEvents === 0 && (record.filedEvents?.length ?? 0) > 0 && (
-            <div style={{ marginTop: "0.75rem" }}><FiledEventsSection events={record.filedEvents} /></div>
-        )}
-        {!live && record?.receipt && <EngineChangesNote receipt={record.receipt} />}
-        {/* Under the cards, so the list reads as a finished turn's would. */}
-        {progress && (
-            <div style={{ marginTop: totalEvents > 0 ? "0.75rem" : 0 }}>
-            <SkipProgressRow label={progress.label} onCancel={progress.onCancel} startedAt={progress.startedAt} />
-            </div>
-        )}
+        </div>
+    );
+    const tools = (
+        <>
+            {views}
+            {readingTurn && record && (
+                <div className="dispatch-tools">
+                    {turnPicker ? <TurnPicker {...turnPicker} round={record.round} rangeLabel={record.rangeLabel} /> : <Meta>{record.rangeLabel}</Meta>}
+                    {categories.length > 0 && <select className="orb-field" aria-label="Filter events by subject"
+                        value={filter ?? ""} onChange={e => setCategory({ key: turnKey, tag: e.target.value })}>
+                        <option value="">All subjects</option>
+                        {categories.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+                    </select>}
+                </div>
+            )}
         </>
-        )}
-        </PanelChrome>
+    );
+    const endNotes = !live && !remaining && record && (
+        <>
+            <FiledEventsSection events={record.filedEvents ?? []} />
+            {record.receipt && <EngineChangesNote receipt={record.receipt} />}
+        </>
+    );
+    return (
+        <MapPanel title="Events" sizeKey="events" icon="book" isOpen={isOpen} onClose={onClose}
+            headerTools={tools} bodyKey={mine ? "mine" : readingLong ? "long" : turnKey}
+            footer={readingTurn && remaining ? revealControls : null}>
+            {mine ? <LifeDays active={isOpen} /> : readingLong ? (
+                <StorylinesList {...longStories} formatDate={formatDate} />
+            ) : (
+                <div className="dispatch">
+                    <MarkdownStyleInjector />
+                    {pastTurn && <Meta>This is an earlier turn, shown in full. The map shows the world as it is now.</Meta>}
+                    {restorePointMissing && (
+                        <div className="dispatch-note">
+                            This turn could not be saved as a restore point, so it cannot be rolled back. The turn itself is saved. If this keeps happening, the save may be too large or the storage full.
+                        </div>
+                    )}
+                    {warning && (
+                        <div className="dispatch-note">
+                            {warning}
+                            <div className="dispatch-line">
+                                {typeof buildDebugIncident === "function" && (
+                                    <Button onClick={report.onClick} disabled={report.busy}
+                                        title={report.loggingOn
+                                            ? "Saves the diagnostics log as a file, with this turn's details — what was attempted and the raw model response — at the top. Attach the file to your bug report. No API key is included; the model's response may quote your campaign."
+                                            : "Copies this turn's details — what was attempted, game/provider context, and the raw model response. Diagnostics logging is off — turn it on in Settings → Diagnostics to save the full log instead."}>
+                                        {report.label}
+                                    </Button>
+                                )}
+                                {typeof onRollbackTurn === "function" && (canRollbackTurn || rollbackState === "working") && (
+                                    <Button risk onClick={handleRollbackClick} disabled={rollbackState === "working"}
+                                        title="Undoes this turn and restores the world to how it was before the jump, so you can fix the provider settings and try again.">
+                                        <Icon name="undo" />{rollbackState === "working" ? "Rolling back…" : "Rollback turn"}
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                    {!current ? (
+                        <>
+                            {!live && <p>{record ? "No world events were recorded for this time skip." : "Let time pass to read the first events."}</p>}
+                            {endNotes}
+                        </>
+                    ) : (
+                        <div className="dispatch-pages" data-view={view} data-single={visible.length === 1 || undefined}>
+                            <Scroll className="dispatch-index" as="nav" aria-label="Events this turn">
+                                {visible.map((event, i) => (
+                                    <Row key={event.id} current={event === current} ref={event === current ? row : null}
+                                        onClick={() => pick(event)}
+                                        onKeyDown={e => {
+                                            const delta = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+                                            if (!delta) return;
+                                            e.preventDefault();
+                                            const sibling = delta < 0 ? e.currentTarget.previousElementSibling : e.currentTarget.nextElementSibling;
+                                            if (!visible[i + delta]) return;
+                                            sibling?.focus();
+                                            if (view === "stories") pick(visible[i + delta]);
+                                        }}>
+                                        <Meta>{formatDate(event.date)}</Meta>
+                                        <span data-no-translate={isAuthoredEvent(event) ? undefined : ""}>{event.title}</span>
+                                        {isMajor(event) && <Tag>Major</Tag>}
+                                        {(offeredInteractiveId === event.id || decision?.eventId === event.id) && <Tag tone="watch">Your move</Tag>}
+                                    </Row>
+                                ))}
+                                {view === "headlines" && endNotes}
+                            </Scroll>
+                            {view === "stories" && (
+                                <Scroll className="dispatch-reading" key={current.id} tabIndex={0} aria-label="Read this event">
+                                    <EventCard event={current} lookups={lookups}
+                                        openMapChanges={openMapChanges?.has(disclosure)}
+                                        onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(disclosure) : null}
+                                        footer={offeredInteractiveId && current.id === offeredInteractiveId ? <InteractiveOfferStrip />
+                                            : decision?.eventId === current.id ? <DecisionCard decision={decision} />
+                                            : canStepIn && !life && !pastTurn && !live && !remaining && canStepInto(current) ? <StepIntoEvent event={current} /> : null} />
+                                    {endNotes}
+                                </Scroll>
+                            )}
+                        </div>
+                    )}
+                    {progress && <SkipProgressRow {...progress} />}
+                </div>
+            )}
+        </MapPanel>
     );
 };
 
@@ -3992,7 +3330,6 @@ const DateWidget = ({
         live={Boolean(liveTurnRecord)}
         progress={skipInFlight ? { label: jumpProgress, onCancel: cancelJump, startedAt: progressStartedAt } : null}
         record={displayRecord}
-        topOffset={topOffset}
         visibleEventCount={olderTurnRecord ? totalVisibleEvents : visibleEventCount}
         // Not while a skip is written, and only once there is a turn to go back to.
         turnPicker={!liveTurnRecord && keptTurnCount > 1 ? {

@@ -54,6 +54,7 @@ test("model text on the timeline, the country panel and the institutions goes th
 });
 
 test("the card still styles the blocks that a paragraphed body produces", () => {
+    const source = read("events.css");
     for (const selector of [".timeline-markdown p", ".timeline-markdown strong"]) {
         assert.ok(source.includes(selector), `${selector} is styled`);
     }
@@ -68,7 +69,7 @@ test("the card still styles the blocks that a paragraphed body produces", () => 
 test("canonical event quotes render beneath prose with an italic speaker attribution", () => {
     assert.match(source, /data-event-quotation="true"/);
     assert.match(source, /“\{entry\.text\}”/);
-    assert.match(source, /fontStyle: "italic"/);
+    assert.match(source, /<cite>\{attribution\}<\/cite>/);
     assert.match(source, /\[entry\.speaker, entry\.role\]\.filter\(Boolean\)\.join\(", "\)/);
     assert.match(source, /<EventQuotation quote=\{event\.quote\} \/>/);
 });

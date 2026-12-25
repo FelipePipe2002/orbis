@@ -6,7 +6,26 @@
 // time.jsx hands in the lookups it needs.
 
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
+import { EVENT_TAG_ENUM } from "../../runtime/eventTags.js";
 import { normalizeGroupOp } from "../../runtime/groups.js";
+
+// Reading order is the order of the turn. Filtering before taking the prefix
+// would let a player see a later event (or just its category) ahead of time.
+// The saved reveal can arrive before the count is reset for a new record.
+export const readableTurn = (events = [], count = 0, choice = null, unseen = null) => {
+  const limit = unseen?.size ? events.findIndex(event => unseen.has(event.id)) : -1;
+  const revealed = events.slice(0, Math.max(0, limit < 0 ? count : Math.min(limit, count)));
+  const present = new Set(revealed.flatMap(event => Array.isArray(event.tags) ? event.tags : []));
+  const categories = EVENT_TAG_ENUM.filter(tag => present.has(tag));
+  const filter = categories.includes(choice) ? choice : null;
+  return {
+    categories,
+    filter,
+    visible: filter ? revealed.filter(event => Array.isArray(event.tags) && event.tags.includes(filter)) : revealed,
+    revealed: revealed.length,
+    remaining: events.length - revealed.length,
+  };
+};
 
 // ---------------------------------------------------------------------------
 // The turn as it is being written
