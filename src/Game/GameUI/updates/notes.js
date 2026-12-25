@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personJoins.js, runtime/person.js stepsBack and settled, AI/personScene.js STORY_LEAST, runtime/lifeReading.js.
+    id: "2026-12-part-of-the-story",
+    kind: "minor",
+    date: "2026-12-26",
+    banners: [{
+      title: "Part of the story",
+      items: [
+        "In a scenario with a story of its own, its great moments can be yours, too: keep watch with your friends for months, and you are there when it happens.",
+        "Step into any page of your last days. What you do there changes what came after: those pages are taken back, and time goes on from there.",
+        "A great scene has room for nine turns of yours, and nobody else ends it for you.",
+        "What you go through with somebody stays: friendships settle over the months, and so do enmities.",
+        "People keep their own way of speaking in every scene, and nobody says aloud what they secretly want.",
+        "Setting out to watch something the story brings gives you one page of it, no longer two that disagree. Months pass faster, too.",
+      ],
+    }],
+  },
+  {
     // runtime/interactiveOffer.js canStepInto, AI/localOrder.js, AI/personScene.js introducedIn.
     id: "2026-12-be-in-the-room",
     kind: "minor",

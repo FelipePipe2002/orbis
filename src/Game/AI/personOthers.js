@@ -98,7 +98,7 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
     },
     systemPrompt: [
       `You are ${one.name} in a life-simulation game. ${person.name}${person.term ? `, who is at ${person.term.town} now,` : person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}${voiceTold(one, person.name)}`, worldLine({ country, date: move.date, rules }),
-      "You tell only what has happened by now, in plain words, as people write. No sums of money.", inLanguage(language),
+      "You tell only what has happened by now, in plain words, as people write. Nobody writes of their own gestures or of how they stand and look. No sums of money.", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: `Today, ${dayName(move.date)}, this has happened to you, ${one.name}, and none of it to ${person.name}: ${nextStep(move.matter, move).told}\n\n(What it belongs to: ${move.matter.text})`,
   };

@@ -128,7 +128,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
       loreShared(person, one, shared),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
-      one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and speak of it when the talk comes to it, not in answer to something else.` : "",
+      one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and come to it in your own way when the talk does, never in these words and not in answer to something else.` : "",
       ownLife(person, one),
       timesTold(person) && !one.animal ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",

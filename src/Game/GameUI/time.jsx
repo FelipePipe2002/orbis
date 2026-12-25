@@ -3076,7 +3076,7 @@ const DateWidget = ({
         void begin();
     };
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ cancel, backTo }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (backTo) void runIntervene({ page: backTo }); else setPanel("skip"); };
+    letTimePass.current = ({ cancel, backTo, done }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (backTo) void runIntervene({ page: backTo }).then((went) => done?.(went === true)); else setPanel("skip"); };
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);

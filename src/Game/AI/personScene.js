@@ -13,13 +13,16 @@ import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, HURTS, NEW_PAY, feelingWord, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
-import { inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
+import { inLanguage, linesOf, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_SCENE_TASK = "personScene";
 // After so many turns of the player's a scene comes to its end.
 export const SCENE_MOST = 7;
 // What hangs in the balance is decided sooner.
 const HANGS_MOST = 4;
+// And a great moment has room: a troll was beaten by a friend, in the very line in which she had come in.
+const STORY_MOST = 9;
+const STORY_LEAST = 4;
 // (Told how it would have ended by itself, it ended so whatever was done: a race was lost by a dive and by a clever turn alike.)
 const COMES_OFF = Object.freeze({ with: "comes off, and wins them ground", even: "comes off in part: it wins them something, and has its price", against: "does not come off as they meant it: it costs them ground, though not everything" });
 const fold = (value) => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -36,11 +39,11 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
   const { name } = person;
   // (Free to, the 9B ended every second scene badly: only bad luck does.)
   const beats = (entry.lines ?? []).filter((line) => line.me).length;
-  const last = beats + 1 >= (entry.hangs ? HANGS_MOST : SCENE_MOST);
+  const last = beats + 1 >= (entry.hangs ? HANGS_MOST : story ? STORY_MOST : SCENE_MOST);
   // (Nothing is settled by the first word: a job came of one sentence.)
   const first = beats === 0;
   // (`story`: { along, near }, a great moment of the scenario's, those who go through it with them, and all who are in it. It has a few turns at least.)
-  const early = story && beats < 2;
+  const early = story && beats < STORY_LEAST;
   const along = (story?.along ?? []).filter((who) => !absent.includes(who));
   const known = person.people.map((one) => one.name);
   // (Given "the clerk" as an example of a name, the 9B had a clerk in every kitchen, who said the player's lines.)
@@ -96,12 +99,12 @@ export const buildSceneRequest = (person, entry, said, { luck = "even", behind =
       // (Given how it ends, the 9B ended it with the first word: a troll was beaten before it had come in.)
       behind ? `[For you alone: what is really so, and how it would go by itself. Nobody says or shows it who would not. Nothing of it that the page does not tell has happened yet${last ? "" : `: it comes one step at a time, never the end of it at once, and ${name} is in the middle of it`}]\n${text(behind, 1500)}` : "",
       // (With his friends told to be people, a boy who shouted that they had to go was held on his chair until the exam was over.)
-      story ? `This is a great moment. It moves with every line ${name} says or does: where they run, the scene runs with them, to the next place if they go there. If they go the way it would go by itself, whoever goes with them there comes along now, with a word of doubt at most; nobody holds them back, sends them to somebody else or asks them to wait. If they go another way, it goes that way, and has its price.` : "",
+      story ? `This is a great moment. It moves with every line ${name} says or does: where they run, the scene runs with them, to the next place if they go there. If they go the way it would go by itself, whoever goes with them there comes along now, with a word of doubt at most; nobody holds them back, sends them to somebody else or asks them to wait. If they go another way, it goes that way, and has its price.${last ? "" : ` This is one step of it, some seconds: one thing happens, with what it does to those who are there, and then it is the turn of ${name} again. The others start something, help, fail or get in the way; what decides it they do not do, and ${early ? "it is far from over" : `it is only over by what ${name} does`}.`}` : "",
       entry.hangs ? `This hangs in the balance, and ${name} is in the middle of it. Every line ${name} says or does moves it. What they do now ${COMES_OFF[luck] ?? COMES_OFF.even}; a clever idea that fits the place and what they can do makes more of it than that, a reckless one less. The others in it do not wait: they act, too.${last ? " Now it is decided: by how it stood, and by this." : " It is not over yet."}` : "",
       describeSkills(person.skills).join("\n"),
-      known.length ? `[People ${name} knows, and who know ${name}]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${text(one.note, 240)}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
+      known.length ? `[People ${name} knows, and who know ${name}]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}: ${feelingWord(one.feels)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 240)}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       // (Not told who they were, a boy on his own first evening thanked her for the match of last year.)
-      others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.about].filter(Boolean).join(" "), 340)}`).join("\n")}` : "",
+      others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.says ? `Speaks ${one.says}.` : "", one.about].filter(Boolean).join(" "), 400)}`).join("\n")}` : "",
       `What stands in square brackets has really happened, there and before their eyes: who was shown something has seen it with all it holds, who was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. It is a matter of seconds, or of a minute: nothing leaves, ends or is over in that time without ${name}, unless what they do makes it so. The page was how it would have gone without this: now it can go another way.`,
       note ? "What the player says is so, is so." : "", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -159,14 +162,15 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   // (Nor what the page already has, word for word, nor the player's words given back.)
   const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
   const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));
-  const fresh = lines.filter((line) => !before.has(bare(line))).map((line) => (line.who === NEWCOMER ? { ...line, who: "A newcomer" } : line)).map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says, [...(entry?.lines ?? []).filter((other) => other.me).map((other) => other.says), said].join(" ")) } : line));
+  // (Nor the same line twice: a teacher gave his answer, and gave it again.)
+  const fresh = lines.filter((line, index) => !before.has(bare(line)) && lines.findIndex((other) => bare(other) === bare(line)) === index).map((line) => (line.who === NEWCOMER ? { ...line, who: "A newcomer" } : line)).map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says, [...(entry?.lines ?? []).filter((other) => other.me).map((other) => other.says), said].join(" ")) } : line));
   // (What the page has told already is not told again, sentence for sentence.)
   const page = fold([entry?.text, ...(entry?.lines ?? []).filter((line) => !line.who).map((line) => line.says)].filter(Boolean).join(" "));
   for (const line of fresh) if (!line.who) line.says = line.says.split(/(?<=[.!?…])\s+/).filter((sentence) => sentence.length < 24 || !page.includes(fold(sentence).replace(/[.!?…\s]+$/, ""))).join(" ");
   fresh.splice(0, fresh.length, ...fresh.filter((line) => line.says));
   if (!fresh.length || (voice && !fresh.some((line) => line.who))) return null;
   // (Where they are by now is told first, so that the next line begins there.)
-  const then = answer?.moved === STAYED ? "" : text(answer?.then, 260);
+  const then = answer?.moved === STAYED ? "" : whole(answer?.then, 220, 260);
   // (And not what stands there already, or what the player has just written, said over again.)
   const told = fold(`${entry?.text ?? ""} ${(entry?.lines ?? []).map((line) => line.says).join(" ")} ${said}`);
   const things = fold(then).split(/[^\p{L}]+/u).filter((word) => word.length > 4 && !fold(person.name).includes(word));

@@ -10,7 +10,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, chapterPages, hasLived, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, stepsBack, chapterPages, hasLived, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
 import { keepReading, markOf, newPages, readingAt } from "../../runtime/lifeReading.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
@@ -170,7 +170,9 @@ const After = ({ entry, disabled, isLast, canGoBack, onPage }) => {
 };
 
 // Stepping into a page: what the player says or does there, and what comes of it (AI/personScene.js).
-const StepIn = ({ entry, disabled, again = "" }) => {
+// (`rewinds`: others follow it. With the first thing done there the days end with this page, and those never were.)
+const goBackFirst = (entryId) => new Promise((done) => { window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entryId, done } })); });
+const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null }) => {
     const [open, setOpen] = useState(Boolean(again) || (entry.lines ?? []).some((line) => line.me));
     const [draft, setDraft] = useState(again);
     const [said, setSaid] = useState("");
@@ -188,7 +190,10 @@ const StepIn = ({ entry, disabled, again = "" }) => {
         setSaid(words);
         setDraft("");
         setError("");
-        try { await stepIn({ entryId: entry.id, said: words }); } catch (failure) {
+        try {
+            if (rewinds) { onBack?.(); if (!(await goBackFirst(entry.id))) throw new Error("There is no way back to that day any more."); }
+            await stepIn({ entryId: entry.id, said: words });
+        } catch (failure) {
             setDraft(words);
             setError(failure?.message || "Nothing came of it. Try again.");
         } finally { setSaid(""); }
@@ -208,6 +213,7 @@ const StepIn = ({ entry, disabled, again = "" }) => {
         <div className="oh-life-step">
         {said && <><Scene lines={[{ who: "", says: "" }, { who: "…", says: said, me: true }].slice(1)} /><p role="status" className="oh-life-working">What happens now…</p></>}
         {hangs}
+        {rewinds && !said && <p className="oh-life-hangs">What you do here changes what came after it: those pages are taken back, and time goes on from here.</p>}
         {could}
         <div className="oh-life-write">
         <textarea ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => setDraft(event.target.value)}
@@ -222,7 +228,7 @@ const StepIn = ({ entry, disabled, again = "" }) => {
     );
 };
 
-const Entry = ({ entry, unit, fresh, open, disabled, after = null }) => {
+const Entry = ({ entry, unit, fresh, open, disabled, after = null, rewinds = false, onBack = null }) => {
     // What was taken back, to be said otherwise.
     const [again, setAgain] = useState({ said: "", count: 0 });
     const [error, setError] = useState("");
@@ -250,7 +256,7 @@ const Entry = ({ entry, unit, fresh, open, disabled, after = null }) => {
     {entry.turned && <p data-no-translate className="oh-life-turned">{entry.turned}</p>}
     {entry.kind === "heard" && <button type="button" className="oh-life-button oh-life-stepin" disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</button>}
     {error && <div role="alert" className="oh-life-error">{error}</div>}
-    {open && <StepIn key={again.count} entry={entry} disabled={disabled} again={again.said} />}
+    {open && <StepIn key={again.count} entry={entry} disabled={disabled} again={again.said} rewinds={rewinds} onBack={onBack} />}
     {after}
     </div>}
     </article>
@@ -307,7 +313,7 @@ export const LifeDays = ({ active = true }) => {
     // (To a page that has just been written, or is about to be the last.)
     const toPage = (now, id) => { const among = now ? newPages(now) : pages; turnTo(Math.max(0, among.findIndex((page) => page.id === id)), among); };
     const afterOf = (entry) => (!ahead && pages.includes(entry) && !["vote", "raise", "skill", "heard"].includes(entry.kind) ? <After key={entry.id} entry={entry} disabled={turnRunning} isLast={entry === pages.at(-1)} canGoBack={canGoBack} onPage={toPage} /> : null);
-    const told = (entry) => <Entry after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} fresh={hasLived(person) && entry.round === last} open={!ahead && canStepIn(person, entry, date)} disabled={turnRunning} />;
+    const told = (entry) => <Entry after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} fresh={hasLived(person) && entry.round === last} rewinds={!ahead && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!ahead && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
     const running = turnRunning && (
             <div className="oh-life-pass" role="status">
             <span>{progress || "Time is passing…"}{ahead && <small>Your days are written. The rest of the world still has its turn.</small>}</span>
@@ -331,7 +337,8 @@ export const LifeDays = ({ active = true }) => {
             </div>
         );
     }
-    const [newest, ...before] = diary;
+    const newest = pages.at(-1) ?? diary[0];
+    const before = diary.filter((entry) => entry !== newest);
     return (
         <div ref={top} className="oh-life-days">
         {running}

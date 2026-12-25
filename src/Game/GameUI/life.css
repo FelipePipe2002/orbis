@@ -104,6 +104,7 @@
 .oh-life-on { align-items: center; border-top: 1px solid var(--oh-ui-line, rgba(255, 255, 255, 0.1)); display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: space-between; padding: 0.65rem 1.25rem 0.8rem; }
 .oh-life-on > p { color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.4; margin: 0; }
 .oh-life-on > .oh-life-main { font-size: 0.84rem; min-height: 2.4rem; padding: 0 1.2rem; }
+.oh-life-end .oh-life-button { padding-bottom: 0.4rem; padding-top: 0.4rem; white-space: normal; }
 .oh-life-end { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 0.8rem; }
 .oh-life-end > p { color: rgba(255, 255, 255, 0.75); flex: 1 1 12rem; font-size: 0.78rem; line-height: 1.45; margin: 0; }
 .oh-life-end.is-alone { border-left: 2px solid #7dd3fc; padding-left: 0.7rem; }

@@ -14,7 +14,10 @@ export const newPages = (person) => {
   if (!person || !hasLived(person)) return [];
   const open = openPages(person);
   const last = open.at(-1)?.round ?? 0;
-  return open.filter((entry) => entry.round === last);
+  const all = open.filter((entry) => entry.round === last);
+  // (A line that says they have come a level further is no page to turn to: three of them stood at the end of a month.)
+  const told = all.filter((entry) => !["skill", "raise"].includes(entry.kind));
+  return told.length ? told : all;
 };
 const lifeOf = (person) => `${person.name}|${person.diary[0]?.date ?? ""}`;
 // (By its title too: a turn taken back and lived again has the same ids and other days.)

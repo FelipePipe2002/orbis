@@ -74,6 +74,9 @@ test("a great moment goes where the player goes, and whoever is far away does no
   const later = buildSceneRequest(carlos, page([mine]), "I run.", { story: { along: ["Ana Lopez"] } });
   assert.match(later.userMessage, /\[Ana Lopez is in it with Carlos Rivera/);
   assert.equal(later.tool.schema.properties.stands.enum.length, 1, "it is not over with the second word");
+  const played = (count) => buildSceneRequest(carlos, page(Array(count).fill(mine)), "I run.", { story: { along: [] } });
+  assert.match(played(1).systemPrompt, /it is far from over/);
+  assert.deepEqual([played(3), played(4), played(8)].map((request) => request.tool.schema.properties.stands.enum.length), [1, 3, 2]);
   assert.equal("then" in buildSceneRequest(carlos, page(), "I run.", {}).tool.schema.properties, false);
   const beat = readScene({ moved: "somewhere else now", then: "Carlos stands in the street.", scene: [{ who: "a driver", says: "Get in, then." }], stands: "it goes on" }, carlos, "I run.", page());
   assert.deepEqual(beat.lines.map((line) => line.says), ["Carlos stands in the street.", "Get in, then."]);

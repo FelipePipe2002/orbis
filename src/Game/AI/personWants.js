@@ -11,6 +11,7 @@
 //
 // When it is asked, and what it changes: runtime/person.js wantsDue, withWants.
 
+import { isFamily } from "../../runtime/lore.js";
 import { feelingWord, hash, pageTold, splitWords } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -18,9 +19,22 @@ export const PERSON_WANTS_TASK = "personWants";
 export const PERSON_NEXT_WANTS_TASK = "personNextWants";
 
 const PAGES = 8;
+const fold = (value) => String(value ?? "").toLowerCase();
 const STANDS = Object.freeze({ open: "it has not happened: they still want it", met: "it has happened, wholly or in what matters", gone: "it can never happen any more" });
 const NOWHERE = "none of them";
 export const wishers = (person) => person.people.filter((one) => one.wants && !one.animal);
+
+// Those whose wish anything of these days can have to do with: whoever was in it, was named in it or talked with, and the family. (Asked
+// of all of them each time, it took longer with every friend: seventy-six seconds of a month at school.) `fixed`: whose wish is their
+// author's, and not to be had: one of the scenario's own.
+const ASKED_MOST = 8;
+export const wishersNow = (person, { plans = [], since = "", fixed = () => false } = {}) => {
+  const pages = person.diary.filter((entry) => !since || entry.date >= since).slice(-PAGES);
+  const said = fold(JSON.stringify([plans.map((plan) => [plan.text, plan.who, plan.comes]), pages.map((entry) => [entry.who, entry.plan, entry.title, entry.text, entry.lines])]));
+  const near = (one) => said.includes(fold(one.name).split(" ")[0]) || one.talk?.some((line) => line.me && (!since || line.date >= since));
+  const all = wishers(person).filter((one) => !fixed(one));
+  return [...all.filter(near), ...all.filter((one) => !near(one) && isFamily(one))].slice(0, ASKED_MOST);
+};
 
 // `plans`: what has just come of what they set out to do (personRequest.js readPlans), not in the diary yet.
 export const buildWantsRequest = (person, { plans = [], after = {}, country = "", date = "", rules = "", language = "" } = {}) => {

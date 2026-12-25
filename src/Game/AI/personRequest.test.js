@@ -129,3 +129,18 @@ test("what is told of somebody is not put in their mouth", () => {
   const lines = linesOf({ scene: [{ who: "Draco Malfoy", does: "leans in", says: "Malfoy sees the gap closing and pushes his broom harder." }, { who: "Draco Malfoy", does: "", says: "Malfoy never loses, and you know it." }, { who: "Draco Malfoy", does: "", says: "Draco. Remember the name." }] });
   assert.deepEqual(lines.map((line) => line.who), ["", "Draco Malfoy", "Draco Malfoy"]);
 });
+
+test("under their own name it is not said again who does it", () => {
+  const does = (who, value) => linesOf({ scene: [{ who, does: value, says: "Come on." }] })[0].says;
+  assert.equal(does("Harry Potter", "Harry stops, panting, and points back."), "*stops, panting, and points back* Come on.");
+  assert.equal(does("Harry Potter", "He turns and runs."), "*turns and runs* Come on.");
+  assert.equal(does("Severus Snape", "Professor Snape points at the door"), "*points at the door* Come on.");
+  assert.equal(does("Harry Potter", "Ron holds him back"), "*Ron holds him back* Come on.");
+});
+
+test("a plan is not read aloud by the one who has it", () => {
+  const nell = { name: "Nell Harker", people: [{ name: "Mary Harker" }] };
+  const plan = { id: "a", text: "I write to Mum that I cannot come home in December, and ask what she wants for Christmas", who: "Mary Harker" };
+  const read = readStories({ plan1: { title: "Home", opens: "The fire crackles.", talk: [{ who: "Nell Harker", says: "I cannot come home in December, and ask what she wants for Christmas." }, { who: "Nell Harker", says: "Dear Mum, they keep us here until the snow." }, { who: "Mary Harker", says: "Keep safe, my dear." }], closes: "The owl leaves." } }, { plans: [plan] }, nell);
+  assert.deepEqual(read.plans[0].lines.map((line) => line.says), ["The fire crackles.", "Dear Mum, they keep us here until the snow.", "Keep safe, my dear.", "The owl leaves."]);
+});

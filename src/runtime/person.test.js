@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, ballotOf, canPay, describePerson, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -250,4 +250,25 @@ test("whoever tells their name in a scene is somebody they know from then on", (
   const next = withSceneBeat(person, { entryId: "r", said: "What is your name?", beat }, { date: "1991-09-10" });
   assert.deepEqual(next.people.map((one) => [one.name, one.is]), [["Sally-Anne Perks", "a girl in the same year"]]);
   assert.equal(next.diary[0].lines.at(-1).who, "Sally-Anne Perks");
+});
+
+test("a page that others follow is stepped into by going back to it", () => {
+  const page = (id, date, more = {}) => ({ id, date, round: 2, kind: "story", title: id, text: "x", ...more });
+  const person = normalizePerson({ name: "Nell", ready: true, diary: [page("match", "1991-11-09"), page("letter", "1991-11-20"), page("end", "1991-11-20"), { id: "s", date: "1991-11-20", round: 2, kind: "skill", title: "Charms", what: "beginner" }] });
+  const [match, , end] = person.diary;
+  assert.deepEqual([canStepIn(person, match, "1991-11-21"), stepsBack(person, match, true), stepsBack(person, match, false), stepsBack(person, end, true)], [false, true, false, false]);
+});
+
+test("what two people have been through stays between them", () => {
+  let person = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 0, usual: 800 }, people: [{ name: "Ron", is: "a friend", feels: 50, base: 50 }, { name: "Draco", is: "a rival", feels: 50, base: 50 }], diary: [{ id: "s", date: "1991-09-01", round: 0, kind: "start", title: "Begun" }] });
+  let from = "1991-09-01";
+  for (let round = 1; round <= 5; round += 1) {
+    const to = `1991-${String(9 + Math.min(3, round)).padStart(2, "0")}-0${round}`;
+    person = withDaysLived(person, { plans: [{ id: `a${round}`, text: "With Ron", date: to, went: "done", who: "Ron", feels: "closer", comes: "x", title: "x" }, { id: `b${round}`, text: "Against Draco", date: to, went: "done", who: "Draco", feels: "colder", comes: "x", title: "x" }] }, { from, to, round });
+    from = to;
+  }
+  const alone = withDaysLived(person, { plans: [] }, { from: "1991-12-05", to: "1992-02-05", round: 9 });
+  const [ron, draco] = alone.people;
+  assert.ok(ron.feels >= 57 && ron.base > 53, `${ron.feels} ${ron.base}`);
+  assert.ok(draco.feels <= 42 && draco.base < 47, `${draco.feels} ${draco.base}`);
 });

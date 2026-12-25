@@ -30,6 +30,12 @@ test("the place is kept, and new days begin at their first page again", () => {
   assert.equal(readingAt(store, again, newPages(again)), 0, "a turn taken back and lived again");
 });
 
+test("a level more in something is no page of its own", () => {
+  const skill = { id: "life-2-s1", round: 2, kind: "skill", date: "1992-09-06", title: "Charms", what: "beginner" };
+  assert.deepEqual(newPages(life(page(2, 3), page(2, 4), skill)).map((one) => one.id), ["life-2-p3", "life-2-p4"]);
+  assert.equal(newPages(life(skill)).length, 1);
+});
+
 test("before the first day has passed there is nothing to leaf through", () => {
   assert.deepEqual(newPages(life()), []);
   assert.deepEqual(newPages(null), []);

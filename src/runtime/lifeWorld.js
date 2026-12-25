@@ -241,7 +241,7 @@ export const withLeft = (life, point, person) => {
 };
 // Those of the cast who are in a point besides the player: whoever tells it has to know who they are.
 export const thereIn = (life, point, person, storyNow = null) => [...new Set([...list(point.meets).map((id) => life?.cast?.[id]), ...list(point.who).map((name) => castOf(life, name))])]
-  .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map((one) => ({ name: one.name, is: one.is, manner: one.manner, about: castNow(one, point.date, storyNow).about }));
+  .filter((one) => one && fold(one.name) !== fold(person?.name) && !list(point.elsewhere).some((name) => fold(name) === fold(one.name)) && isAlive(one, addGameDays(point.date, -1) || point.date, storyNow)).slice(0, 6).map((one) => ({ name: one.name, is: one.is, manner: one.manner, says: one.voice?.way ?? "", about: castNow(one, point.date, storyNow).about }));
 // Those of the cast who share a line of what is set down of them, one that puts people together (a House), and are where they are:
 // the nearest in age first.
 export const peersOf = (life, person, date, storyNow = null) => {
@@ -249,7 +249,7 @@ export const peersOf = (life, person, date, storyNow = null) => {
   if (!lines.length) return [];
   const born = (one) => parseGameDate(one?.born)?.year ?? 0;
   return Object.values(life.cast ?? {}).filter((one) => fold(one.name) !== fold(person.name) && lines.some(({ key, value }) => fold(one.play?.meant?.[key] ?? one.play?.sheet?.[key]) === fold(value)) && isPupil(life, one, date) && atSchool(one, date, storyNow) && isAlive(one, date, storyNow))
-    .sort((one, other) => Math.abs(born(one) - born(person)) - Math.abs(born(other) - born(person))).slice(0, 5).map(({ name, is, manner }) => ({ name, is, manner }));
+    .sort((one, other) => Math.abs(born(one) - born(person)) - Math.abs(born(other) - born(person))).slice(0, 5).map(({ name, is, manner, voice }) => ({ name, is, manner, says: voice?.way ?? "" }));
 };
 // Whom a part of the story that is not theirs has somewhere else on that day: a boy who had crashed a flying car sat at the feast.
 export const busyOn = (life, storyNow, person, date, but = "") => [...new Set(pointsBetween(life, addGameDays(date, -1) || date, date).filter((point) => !point.yearly && point.id !== but && cameSo(point.id, storyNow) && nearness(point, person, life) !== "mine").flatMap((point) => list(point.who)))].filter((name) => fold(name) !== fold(person?.name));

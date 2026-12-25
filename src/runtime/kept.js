@@ -64,7 +64,7 @@ export const keptTold = (kept, { voice = false } = {}) => {
 // Which requests are told them: those that tell, judge, remember or shorten. (Not those that only look a place up or count.)
 const TELLS = new Set(["jumpForward", "autoJumpForward", "actions", "interactiveCreation", "interactiveExecutor", "interactiveSummary", "eventConsolidator", "gameMaster", "projects", "advisor", "goalProgress", "politicalLandscape",
   "localAgentReports", "localCabinet", "localChapters", "localCourts", "localCovertOperations", "localDecision", "localFreshEvents", "localHistory", "localHome", "localPlayerEvents", "localProjects", "localStorylines", "futureEvents",
-  "personBorn", "personDeeds", "personOpening", "personNext", "personEnd", "personChapter", "personSift", "personPlans", "personScene", "personStories", "personWants", "personNextWants", "storyInstead", "storySettles"]);
+  "personBorn", "personDeeds", "personOpening", "personNext", "personEnd", "personJoins", "personChapter", "personSift", "personPlans", "personScene", "personStories", "personWants", "personNextWants", "storyInstead", "storySettles"]);
 // Those in which somebody of the story speaks, writes or prints.
 const SPEAKS = new Set(["diplomacy", "chatActions", "idleDiplomacy", "diplomaticReply", "diplomaticWording", "newspaper", "localRostra", "rostraFeed", "personTalk", "personLines", "personMatter", "personNewsOf", "personPost", "storyPaper"]);
 export const withKeptRules = (systemPrompt, kept, taskKey) => {

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildNextWantsRequest, buildWantsRequest, readWants, withNextWants } from "./personWants.js";
+import { buildNextWantsRequest, buildWantsRequest, readWants, withNextWants, wishersNow } from "./personWants.js";
 import { normalizePerson, wantsDue, withWants } from "../../runtime/person.js";
 
 const carlos = (more = {}) => normalizePerson({
@@ -39,4 +39,12 @@ test("a wish is over only where a line shows it, and another comes in its place"
   const [mother, father] = after.people;
   assert.deepEqual([mother.wants, father.wants, father.feels, father.memory.at(-1).text, after.wantsSince], ["him to start working", "to help him clean the garage", 82, "Carlos Rivera accepted the job.", "2026-08-03"]);
   assert.deepEqual(normalizePerson(after), after);
+});
+
+test("only those are asked about whom these days have to do with", () => {
+  const one = (name, is, more = {}) => ({ name, is, wants: "a hand", talk: [], ...more });
+  const person = { name: "Nell", diary: [{ date: "1991-12-01", title: "Chess", text: "Ron moves his queen.", plan: "" }], people: [one("Ron Weasley", "a friend"), one("Mary Harker", "her mother"), one("Oliver Wood", "a captain"), one("Hagrid", "the gamekeeper"), one("Lavender Brown", "a girl", { talk: [{ me: true, date: "1991-12-03" }] }), one("Harry Potter", "a boy")] };
+  const now = (more) => wishersNow(person, { since: "1991-11-20", plans: [{ text: "I train with Oliver", who: "Oliver Wood", comes: "He throws." }], ...more }).map((other) => other.name);
+  assert.deepEqual(now(), ["Ron Weasley", "Oliver Wood", "Lavender Brown", "Mary Harker"]);
+  assert.deepEqual(now({ fixed: (other) => other.name.startsWith("Ron") }), ["Oliver Wood", "Lavender Brown", "Mary Harker"]);
 });

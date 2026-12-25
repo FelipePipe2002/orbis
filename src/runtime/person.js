@@ -50,7 +50,8 @@ const OLDER_MOST = 24;
 const LASTING_MOST = 4;
 const ASKS_MOST = 5;
 const TALK_MOST = 24;
-const LINES_MOST = 24;
+// (A great scene of nine turns has sixty: with room for twenty-four, its page forgot how it had begun.)
+const LINES_MOST = 90;
 const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
 const FAME_MOST = 40;
@@ -674,13 +675,16 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   let moodBy = MOVES[after.mood] ?? 0;
   const asks = person.asks.filter((ask) => !ask.now);
   let pursuits = [...person.pursuits];
+  // (Who has asked the same twice does not ask a third time: "Will you help me with the essay next week?" was the page of every week.)
   // (`now`: asked face to face, and gone with that moment: "Did you understand that?" was still waiting for an answer a week later.)
-  const asked = (who, text, date, now = false) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); if (at >= 0) asks.splice(at, 1); asks.push({ who, text, date, ...(now ? { now: true } : {}) }); };
+  const asked = (who, text, date, now = false) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); const before = at >= 0 ? asks.splice(at, 1)[0] : null; if (before && sameWork(before.text, text)) return; asks.push({ who, text, date, ...(now ? { now: true } : {}) }); };
   if (after.met?.name && people.length < PEOPLE_MOST && !people.some((one) => fold(one.name) === fold(after.met.name)) && fold(after.met.name) !== fold(person.name)) {
     people = [...people, normalizeKnown({ ...after.met, feels: 50, since: to, met: to })];
   }
   for (const [index, plan] of list(lived?.plans).entries()) {
     // (A sum the plan names is asked about by itself: it is paid, received, or neither.)
+    // (Its page is the one the scenario's story has of it.)
+    if (plan.at) { pursuits = pursuits.filter((one) => one.id !== plan.id); continue; }
     if (plan.hangs) {
       pursuits = pursuits.filter((one) => one.id !== plan.id);
       entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, who: plan.who, hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
@@ -694,7 +698,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     const feels = FEELS[plan.feels] ?? 0;
     // (What has only begun is waited for, and comes back; what ended is over.)
     pursuits = pursuits.filter((one) => one.id !== plan.id);
-    if ((plan.went === "under way" || plan.went === "done in part") && !plan.day && !keptUp(plan)) pursuits.push({ id: plan.pursuit ? plan.id : `pursuit-${round}-${index + 1}`, text: plan.pursuit ? plan.origin : splitWords(plan.text).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "), so: plan.comes, who: plan.who, since: plan.since || plan.date, next: addGameDays(plan.date || to, COMES_BACK[plan.takes] ?? 6) });
+    // (What takes a day and was done in part is over, too: whoever had been to see somebody went there again the next morning.)
+    if ((plan.went === "under way" || (plan.went === "done in part" && plan.takes !== "done these days")) && !plan.day && !keptUp(plan)) pursuits.push({ id: plan.pursuit ? plan.id : `pursuit-${round}-${index + 1}`, text: plan.pursuit ? plan.origin : splitWords(plan.text).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "), so: plan.comes, who: plan.who, since: plan.since || plan.date, next: addGameDays(plan.date || to, COMES_BACK[plan.takes] ?? 6) });
     // (Whoever was waiting for an answer has had one, once something was done with them.)
     if (plan.who) {
       const at = asks.findIndex((ask) => fold(ask.who) === fold(plan.who));
@@ -726,7 +731,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   for (const [index, one] of list(lived?.others).entries()) {
     if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, lines: [{ who: one.who, says: one.message }] });
   }
-  for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
+  for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...(one.plan ? { plan: one.plan, ...(one.again ? { again: true } : {}) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
@@ -760,7 +765,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
     // (They go on with what is theirs, too; and what they feel goes back, with time, to what it is between them:
     // a father who had been asked for some free mornings could not stand his son a month later.)
-    ...(passed ? { people: people.map((other) => ({ ...other, feels: Math.round(other.feels + (other.base - other.feels) * Math.min(0.5, passed / 60)) })).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
+    ...(passed ? { people: people.map((other) => settled(other, passed)).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen, ...(person.born ? { age: ageOn(person.born, to) ?? person.age } : {}),
     ...(person.gauges ? { gauges: Object.fromEntries(Object.entries(person.gauges).map(([name, value]) => [name, mark(drift(value, 80) + (MOVES[after.gauges?.[name]] ?? 0), value)])) } : {}),
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),
@@ -772,6 +777,12 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   });
 };
 
+// What they feel goes back, with time, to what it is between them; and that itself moves to where they have been: after a troll, a dragon
+// and half a year of evenings, two boys were as neutral to her as on the first of September.
+const settled = (one, days) => {
+  const base = one.base + (one.feels - one.base) * Math.min(0.2, days / 150);
+  return { ...one, base: mark(base, one.base), feels: Math.round(one.feels + (base - one.feels) * Math.min(0.5, days / 60)) };
+};
 // Training they keep up is their practice from then on (runtime/skills.js), and nothing they wait to hear of.
 const keptUp = (plan) => plan.learned?.keeps && !["once", "not at all"].includes(plan.learned.hours);
 // Of what they did in these days, what others talk of most: something that was settled, for good or ill.
@@ -915,7 +926,11 @@ export const withSceneClosed = (person, entryId) => {
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;
-export const canStepIn = (person, entry, date) => ["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) && !entry.over && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7 && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+const isOpenPage = (person, entry) => ["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) && !entry.over && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+export const canStepIn = (person, entry, date) => isOpenPage(person, entry) && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7;
+// And one that others follow, whatever its day, where the days can end with it: what is done there changes what comes after ("you see
+// that we are losing, step in, and that changes the events after it too", a player, 2026-12-24), so those pages are not kept.
+export const stepsBack = (person, entry, canGoBack) => canGoBack && isOpenPage(person, entry) && person.diary.slice(person.diary.indexOf(entry) + 1).some((one) => !["skill", "raise"].includes(one.kind));
 
 // `reply`: { says, feels, remembers, agreed: { text, day }, money: "gives" | "gets" } — whether
 // the player's person hands over the sum named in the talk, or is given it.
