@@ -15,7 +15,7 @@ import { playerAtWar } from "../../runtime/playerAtWar.js";
 import { enterGame, useGameEntered } from "../../runtime/gameEntry.js";
 import { useActiveFeatures, activeWars } from "../../runtime/gameFeatures.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { brushedMetalUrl } from "./brushedMetal.js";
+import { Tool } from "./orbis/Frame.jsx";
 import { fightingIn, playerFrontsKey } from "./warRoomData.js";
 import { presenceFor, useDiscordPresence } from "../../runtime/discordPresence.js";
 import { musicSceneOf, noteGameDrawn, reopensDrawnGame, setMusicScene } from "../../runtime/ambientMusic.js";
@@ -98,21 +98,6 @@ const readAdvisorWidth = () => {
   } catch { /* private-mode storage — fall through to default */ }
   return clampAdvisorWidth(ADVISOR_DEFAULT_WIDTH);
 };
-const baseStyle = {
-  position: "fixed",
-  backgroundColor: "var(--oh-hud-bg)",
-  backdropFilter: "var(--oh-hud-blur)",
-  zIndex: 9999,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  color: "white",
-  fontFamily: "sans-serif",
-  borderRadius: "14px",
-  border: "1px solid var(--oh-hud-border)",
-  boxShadow: "var(--oh-hud-shadow-soft)",
-};
-
 const LazyAdvisorPanel = lazy(() =>
   import("./advisor").then((module) => ({ default: module.AdvisorPanel })),
 );
@@ -221,61 +206,12 @@ const WebGLWarningPopup = () => (
 );
 
 // Continuance's advisor glyph, drawn like the other HUD icons.
-const AdvisorDockIcon = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
-    <path d="M4.5 21c.8-4.2 3.3-6.3 7.5-6.3s6.7 2.1 7.5 6.3" />
-  </svg>
-);
-
 const AdvisorButton = ({ isAdvisorOpen, isMobile, dockStyle, onToggle }) => (
-  <button
-    type="button"
-    title="Advisor"
-    aria-label="Advisor"
-    data-oh-theme-hud=""
-    onClick={onToggle}
-    style={{
-      ...baseStyle,
-      ...dockStyle,
-      // Above the map switch at the foot of the stack (MapModeSelector.jsx).
-      bottom: `calc(${isMobile ? "3.6rem" : "3rem"} + ${SAFE_BOTTOM})`,
-      // Rides beside the advisor drawer, so a wide drawer carries it over the
-      // Actions/Projects/chat panels (9998); an open panel stays on top.
-      zIndex: 9997,
-      height: isMobile ? "3.2rem" : "4rem",
-      width: isMobile ? "3.2rem" : "4rem",
-      cursor: "pointer",
-      fontSize: isMobile ? "1.25rem" : "1.5rem",
-      borderRadius: isMobile ? "12px" : "14px",
-      background: isAdvisorOpen
-        ? "var(--oh-ui-glass-active, rgba(255,255,255,0.085))"
-        : "var(--oh-ui-glass-pill, rgba(35,35,39,0.53))",
-      borderColor: isAdvisorOpen ? "var(--oh-ui-glass-active-line, var(--oh-hud-border))" : "var(--oh-hud-border)",
-      transition: `${dockStyle.transition}, background 0.15s ease`,
-    }}
-  >
-    <AdvisorDockIcon />
-  </button>
-);
-
-// The war room's button: a disc of red metal brushed in circles
-// (brushedMetal.js), with crossed swords cut into it. It is on screen only
-// while the player's troops are on a battlefield, and stands beside the
-// launcher dock where Search otherwise is (Search moves over: hudDock.js). On
-// a phone there is no room beside the dock, so it stands above it.
-const WarRoomIcon = () => (
-  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {/* Cut into the metal: a pale lip under each stroke, the dark of the cut over it. */}
-    <g stroke="rgba(255,214,214,0.5)" strokeWidth="2.1" transform="translate(0.45 0.6)">
-      <path d="M5 4l12.5 12.5M16 19l3-3M18.2 17.8l2 2" />
-      <path d="M19 4L6.5 16.5M8 19l-3-3M5.8 17.8l-2 2" />
-    </g>
-    <g stroke="rgba(34,4,6,0.88)" strokeWidth="2.1">
-      <path d="M5 4l12.5 12.5M16 19l3-3M18.2 17.8l2 2" />
-      <path d="M19 4L6.5 16.5M8 19l-3-3M5.8 17.8l-2 2" />
-    </g>
-  </svg>
+  <Tool
+    className="orb-right" icon="person" label="Advisor" title="Advisor" aria-label="Advisor"
+    aria-expanded={isAdvisorOpen} data-oh-theme-hud="" onClick={onToggle}
+    style={{ ...dockStyle, bottom: `calc(${isMobile ? "3.6rem" : "3rem"} + ${SAFE_BOTTOM})` }}
+  />
 );
 
 // How far in from the corner it stands while the war room is open: clear of the frame's strips.
@@ -284,40 +220,26 @@ const WarRoomButton = ({ open, isMobile, onToggle }) => {
   const buttonSize = isMobile ? "3rem" : `${WAR_ROOM_BUTTON_REM}rem`;
   const dock = useDockGeometry();
   return (
-  <button
-    type="button"
+  <Tool
+    icon="swords"
     title="War room"
     aria-label="War room"
     aria-pressed={open}
     data-oh-war-room-button=""
     onClick={onToggle}
     style={{
-      ...baseStyle,
       // While the war room is open the dock it stood beside is out of sight, so
       // it goes to the corner of the screen, inside the frame round the map.
       left: `calc(${open ? `${WAR_ROOM_OPEN_INSET_REM}rem` : isMobile ? `${DOCK_LEFT_REM}rem` : dock.besideDockLeft} + ${SAFE_LEFT})`,
       bottom: `calc(${open ? WAR_ROOM_OPEN_INSET_REM : isMobile ? DOCK_BOTTOM_REM + DOCK_HEIGHT_REM + 0.35 : DOCK_BOTTOM_REM}rem + ${SAFE_BOTTOM})`,
       height: buttonSize, width: buttonSize,
-      borderRadius: "50%",
-      cursor: "pointer",
-      backdropFilter: "none",
-      backgroundColor: "#a8181e",
-      backgroundImage: `url(${brushedMetalUrl(160)})`,
-      backgroundSize: "cover",
-      border: "1px solid rgba(0,0,0,0.6)",
-      boxShadow: open
-        ? "0 0 0 2px rgba(255,255,255,0.85), 0 3px 12px rgba(0,0,0,0.55)"
-        : "0 3px 12px rgba(0,0,0,0.55)",
-      transition: "left 0.3s ease, bottom 0.3s ease, box-shadow 0.15s ease",
       // Under an open Actions, Projects or Diplomacy panel (9998), as the
       // advisor's button is: on a phone it stands where their foot is, over the
       // Submit button ("it covers the submit action button in the action tab",
       // a player, 2026-10-28). Over everything while the war room is open.
       zIndex: open ? 9999 : 9997,
     }}
-  >
-    <WarRoomIcon />
-  </button>
+  />
   );
 };
 

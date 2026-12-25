@@ -54,6 +54,27 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-mapmakers-desk",
+    kind: "major",
+    date: "2027-01-03",
+    banners: [{
+      theme: "mapmakersDesk",
+      title: "The mapmaker’s desk",
+      lead: "Find the next turn, a conversation or a place on the map at a glance.",
+      sections: [
+        { heading: "Around the map", icon: "map", items: [
+          "Open Events or Timeline on either side of the date.",
+          "On a wide screen, the buttons along the bottom now tell you what they open.",
+        ] },
+        { heading: "Finding a place", icon: "eye", items: [
+          "Search results show the place and its region on separate lines.",
+          "Use the arrow keys to choose a result and press Enter to go there.",
+        ] },
+      ],
+      button: "Back to the game",
+    }],
+  },
+  {
     // AI/personBest.js; gameplay.js tellAsChain, talkWith, stepIn; personChain.js toYou, PAGES_AT_ONCE.
     id: "2027-01-worth-the-wait",
     kind: "minor",

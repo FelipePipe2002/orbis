@@ -316,7 +316,9 @@ Text changes show a word diff (`diffWords`, `suggestionApply.js`). **A scenario'
 
 ### 4.9 In-game floating cluster & server shutdown
 
-When the menu is closed, `LibraryTopBar` renders a compact cluster (z 9997): a session-summary pill (`summaryText` = name / country / date), **⌂ Exit Game** (→ `setMenuOpen(true)`). Desktop lays them out top-left of the date widget; phones put **⌂** in the left gutter. The ⏻ server-shutdown button that used to sit beside it is gone from the beta; `POST /api/server/shutdown` stays for scripts and the launcher.
+The Orbis map frame lives in `GameUI/orbis/Frame.jsx`. The session plate identifies the player by their character or game name and country. The full save name, country and date remain in the tooltip. Leave the game goes to the main menu. The country flag, Advisor and News stay by the right drawer. The dock shares one button component between country and character play, with text labels on wider screens. Action, message and edition indicators still come from the existing decision, unread and reveal selectors.
+
+When the menu is closed, `LibraryTopBar` renders the session and exit controls at the top left (z 9996). Phones keep the home icon in the left gutter. The server-shutdown button that used to sit beside it is gone from the beta; `POST /api/server/shutdown` stays for scripts and the launcher.
 
 ---
 
@@ -355,7 +357,7 @@ The drag handler lives in the drawer (`advisor.jsx`): on `pointerdown` it captur
 | Flag logic | author flag (`flags.json`) > polity flag > code-derived — but a **landless player** never borrows a code-derived flag (`isPolityLandless`); it shows only a flag chosen for it, from `flags.json` or its record, so a new faction or group shows the flag the player picked | `src/runtime/countryFlags.js` |
 | Groups | Politics tab, after the political overview: **Groups on our territory** (or **on its territory** for another country) lists every group holding the country's regions — swatch, name, "Controls N regions" and its description — most regions first; a row fits the map to those regions (the country panel passes `mapRef` down). For a player leading a group, that group comes first with its own whole area, badged **Our group**. Built by `groupsOnTerritory` (`src/runtime/groups.js`) with the region owner from `regionOwnershipOverrides`, else the primed region catalog; hidden while the Groups feature is off | `src/runtime/groups.js` |
 
-`Other` (`other.jsx`) is the standalone player-country flag badge at bottom-right (desktop only; hidden on mobile because it would cover the date widget, where the country name opens the same drawer). It reads the world once (forced) when a campaign activates, then follows `oh:game-updated`, `oh:world-updated` and `oh:runtime-json-updated` (for `flags.json`), and applies the same landless-suppression logic (for a landless player, `resolveChosenPolityFlag` in `polityFlags.js`: a flag from `flags.json` or the polity's record, never a map-ref or stock one); falls back emoji → `FallbackBadge` initials for non-ISO polities.
+`Other` (`other.jsx`) is the standalone player-country flag badge at bottom-right (desktop only; hidden on mobile because it would cover the date widget, where the country name opens the same drawer). It reads the world once (forced) when a campaign activates, then follows `oh:game-updated`, `oh:world-updated` and `oh:runtime-json-updated` (for `flags.json`), and applies the same landless-suppression logic (for a landless player, `resolveChosenPolityFlag` in `polityFlags.js`: a flag from `flags.json` or the polity's record, never a map-ref or stock one); falls back to the first letter of the display name in a brass frame.
 
 ---
 
@@ -363,9 +365,9 @@ The drag handler lives in the drawer (`advisor.jsx`): on `pointerdown` it captur
 
 `DateWidget` (`time.jsx`) is the top-right pill (z 9999) plus two slide-up panels (z 9998). It's the time-advance control center.
 
-### 6.1 The pill
+### 6.1 The date plate
 
-Shows player country + formatted date (`«` opens the Events panel, `»` the Timeline panel; `»` becomes a spinner while a skip, an undo, an intervention or a held turn's retry runs, and pressing it then always opens the Timeline panel). During a skip only the skip's own panels open: the Timeline, and the Events panel when the skip is watched live (`skipInFlight`), so a player who went to the Timeline to find Cancel can go back to the events being written. On a phone (`useIsMobile`) the country and date are a button that opens and closes the country drawer (`onToggleCountry`), since the flag badge is hidden there. Props from `Main`: `activePanel`/`onSetPanel`/`onTogglePanel` (the panel slot is `Main`'s `activeBottomPanel`), `mapRef`, `dockStyle` (`advisorDockStyle`) and `topOffset`. While something runs, `«` opens the Events panel only during a skip being watched live, so the player can go back to it after looking for Cancel.
+Shows player country + formatted date (Events opens the history and Timeline opens the skip panel. At phone width the two labels become chevrons. The forward chevron becomes an hourglass while a skip, an undo, an intervention or a held turn's retry runs, and pressing it then always opens the Timeline panel). During a skip only the skip's own panels open: the Timeline, and the Events panel when the skip is watched live (`skipInFlight`), so a player who went to the Timeline to find Cancel can go back to the events being written. On a phone (`useIsMobile`) the country and date are a button that opens and closes the country drawer (`onToggleCountry`), since the flag badge is hidden there. Props from `Main`: `activePanel`/`onSetPanel`/`onTogglePanel` (the panel slot is `Main`'s `activeBottomPanel`), `mapRef`, `dockStyle` (`advisorDockStyle`) and `topOffset`. While something runs, `«` opens the Events panel only during a skip being watched live, so the player can go back to it after looking for Cancel.
 
 It holds no copy of the game: `game`, `events` and `world` come from the shared HUD store (`useRuntimeState`), and a finished turn, undo or intervention is published straight back with `primeRuntimeValue`. The store owns the refresh and the **never-regress** guard — a read behind the published round and date is refused (`isStaleGameRead`, see [the HUD store](world-state.md#the-hud-store-srcruntimeruntimestorejs)), so a just-completed jump is never reverted; the widget only reacts to `oh:rolled-back` by dropping the undone turn's fallback warning.
 
@@ -631,6 +633,8 @@ Tests: `runtime/socialFeed.test.js` (what a skip's posts become, quotes, dates, 
 - **The Workshop's Fronts tab** (`ScenarioFrontsPanel.jsx`) lists the fronts a scenario begins with (`world.scenarioFronts`); a game made from it has them built the first time it is entered (`time.jsx` → `maybeOpenScenarioFronts`), with no request.
 
 ## 11. Search — `src/Game/GameUI/search.jsx`
+
+The search plate presents places in rows with their region and the In world marker. The list accepts Tab, arrow keys and Enter. Escape returns focus to the magnifier. Stale suggestions are disabled while their replacements load. Only the visible map units are indexed. Reduce motion skips the flight animation.
 
 `Search` (`search.jsx`, memoized) — a small 2.4rem square just right of the launcher dock (z 9999), its bottom edge level with the bottoms of the dock's buttons rather than the dock, so it reads as a utility beside the launchers and not another one; expands to an input (rightward on desktop, a full-width 3rem bar above the toolbar on mobile). Its position is derived from the dock's geometry in `hudDock.js`, which the `Toolbar` reads too: the two used to be separate literals, and when a fourth launcher (the since-removed Dossier) widened the dock the search control sat on top of it. Adding or removing a launcher moves it on its own.
 

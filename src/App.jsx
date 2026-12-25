@@ -1,6 +1,7 @@
 /*! Open Historia — portions (standalone map-editor mode) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { FLY_TO, flyTo } from "./runtime/flyTo.js";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { MAP_SETTING_KEYS, useMotionSetting } from "./runtime/mapSettings.js";
 import UI from "./Game/GameUI/main.jsx";
 
 // Lazy so OpenLayers is only fetched when the editor is actually opened.
@@ -41,6 +42,12 @@ const WorldShell = {
 };
 
 function GameApp() {
+  const idleOff = useMotionSetting(MAP_SETTING_KEYS.disableIdleRotation);
+  const cameraOff = useMotionSetting(MAP_SETTING_KEYS.disableEventCamera);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-orb-still", idleOff && cameraOff);
+  }, [idleOff, cameraOff]);
+
   const mapRef = useRef(null);
   const worldIdleRef = useRef(false);
   const [startupState] = useState(createMenuStartupState);

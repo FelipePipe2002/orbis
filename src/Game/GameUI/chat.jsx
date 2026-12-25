@@ -1,4 +1,6 @@
 /*! Open Historia — portions (era diplomacy + mobile panel sizing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { DockButton } from "./orbis/Frame.jsx";
+import { Panel, Icon } from "./orbis/parts.jsx";
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanelCorner, usePanelSize } from "./panelResize.jsx";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, isTouchPrimary, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -32,7 +34,7 @@ import { Actions } from "./actions";
 import { LifeChat } from "./lifeChat.jsx";
 import { LifeActions } from "./lifeActions.jsx";
 import { Social } from "./social.jsx";
-import { DOCK_BOTTOM_REM, DOCK_GAP_REM, DOCK_HEIGHT_REM, DOCK_LEFT_REM, useDockGeometry } from "./hudDock.js";
+import { DOCK_BOTTOM_REM, DOCK_HEIGHT_REM, DOCK_LEFT_REM, useDockGeometry } from "./hudDock.js";
 import { documentsReadableBy, isDocumentExchange } from "../../runtime/reportDelivery.js";
 import { Presence } from "./presence.jsx";
 import StorageProblemNotice from "./storageProblemNotice.jsx";
@@ -4741,7 +4743,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
 
 // ── Chat toolbar button ───────────────────────────────────────────────────────
 
-const Chat = ({ hovered, setHovered, isOpen, onToggle }) => {
+const Chat = ({ isOpen, onToggle }) => {
     const [hasOpened, setHasOpened] = useState(false);
     const [pendingCountry, setPendingCountry] = useState(null);
     const [pendingDraft, setPendingDraft] = useState("");
@@ -4750,7 +4752,6 @@ const Chat = ({ hovered, setHovered, isOpen, onToggle }) => {
     // layer, so they would sit on the home screen unless told not to.
     const mainMenuOpen = useMainMenuOpen();
     const [isGenerating, setIsGenerating] = useState(false);
-    const setChatOpen = () => { onToggle(); };
     // Incoming diplomacy notifications: a toast and a chime for a foreign message
     // that lands while the player is not reading that thread, a 🔔 center that
     // keeps them until the panel opens, optional desktop notifications.
@@ -5564,96 +5565,42 @@ const Chat = ({ hovered, setHovered, isOpen, onToggle }) => {
             <>
             {notificationPortal}
             {hasOpened && <ChatPanel isOpen={isOpen} onClose={onToggle} requestedCountry={pendingCountry} requestedDraft={pendingDraft} requestedChatId={pendingChatId} onConsumeRequestedChat={() => setPendingChatId("")} onConsumeRequest={() => { setPendingCountry(null); setPendingDraft(""); }} isGenerating={isGenerating} />}
-            <button type="button" title={isGenerating ? "Chat — diplomacy in progress" : "Chat"} style={{
-                alignItems: "center",
-                background: isOpen
-                ? "var(--oh-ui-glass-active, rgba(59,130,246,0.16))"
-                : hovered
-                ? "var(--oh-ui-glass-hover, rgba(255,255,255,0.08))"
-                : "var(--oh-ui-glass-chip, rgba(255,255,255,0.04))",
-                border: isOpen ? "1px solid var(--oh-ui-glass-active-line, rgba(96,165,250,0.34))" : "1px solid var(--oh-ui-glass-line, rgba(255,255,255,0.1))",
-                borderRadius: "10px",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-                color: "white",
-                cursor: "pointer",
-                display: "flex",
-                fontFamily: "inherit",
-                fontSize: "1.2rem",
-                height: "3.3rem",
-                justifyContent: "center",
-                outline: "none",
-                transform: hovered ? "translateY(-1px)" : "translateY(0)",
-                transition: "all 0.12s ease",
-                width: "3.3rem",
-            }}
-            onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-            onClick={() => setChatOpen(o => !o)}>
-            <span style={{ position: "relative", display: "inline-flex" }}>
-                <DiplomacyDockIcon />
-                {!isOpen && (isGenerating ? (
-                    // "Someone is typing" — a country may be drafting an approach.
-                    // Replaces the numeric badge (rather than sitting beside it) so
-                    // the icon says one thing at a time; the count returns on its
-                    // own once generation ends and the next 15s poll catches it.
-                    <span style={{ position: "absolute", top: "-0.55rem", right: "-0.8rem", minWidth: "1.05rem", height: "1.05rem", padding: "0 0.3rem", borderRadius: "999px", background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.35)", color: "white", fontSize: "0.68rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1, boxShadow: "0 1px 4px rgba(0,0,0,0.5)" }}>
-                        <PulsingDots />
-                    </span>
-                ) : unseenCount > 0 && (
-                    <span style={{ position: "absolute", top: "-0.55rem", right: "-0.8rem", minWidth: "1.05rem", height: "1.05rem", padding: "0 0.2rem", borderRadius: "999px", background: "#dc2626", border: "1px solid rgba(255,255,255,0.35)", color: "white", fontSize: "0.62rem", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1, boxShadow: "0 1px 4px rgba(0,0,0,0.5)" }}>
-                        {unseenCount > 9 ? "9+" : unseenCount}
-                    </span>
-                ))}
-            </span>
-            </button>
+            <DockButton
+              title={isGenerating ? "Chat — diplomacy in progress" : "Chat"}
+              icon="chat" label="Chat" active={isOpen} onClick={onToggle}
+              badge={!isOpen && (isGenerating ? <Icon name="time" /> : unseenCount > 9 ? "9+" : unseenCount)}
+            />
             </>
         );
 };
 
 // ── Toolbar ───────────────────────────────────────────────────────────────────
 
-// Continuance's diplomacy glyph — the launcher icons are one stroke family.
-export const DiplomacyDockIcon = () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" />
-        <path d="M8 9h8" />
-        <path d="M8 13h5" />
-    </svg>
-);
-
 const Toolbar = memo(({ onOpenAdvisor, activePanel, onTogglePanel, mapRef, actionsTab = null }) => {
-    const [hoveredChat, setHoveredChat]       = useState(false);
-    const [hoveredActions, setHoveredActions] = useState(false);
-    const [hoveredSocial, setHoveredSocial] = useState(false);
-    // A tap fires mouseenter, and on a touch screen nothing fires mouseleave
-    // after it, so a launcher tapped once stayed lit and raised as if the
-    // pointer were still over it. There the hover look is left out.
-    const canHover = useCanHover();
-    // The dock grows by one button per launcher; its geometry lives in hudDock.js
-    // so the Search control beside it moves with it. Rostra is there only while
-    // the game's social media feature is on (server/gameFeatures.js).
+    // Search and the War Room use the same width, including when Rostra is off.
     const dock = useDockGeometry();
-    // The tray takes the theme's glass as the Advisor and country buttons do
-    // (--oh-ui-glass-pill); the HUD's own glass alone was all but the default's
-    // dark grey under a palette, so the buttons were themed and the tray round
-    // them was not (the owner, 2026-11-09).
     return (
-        <div style={{ position: "fixed", bottom: `calc(${DOCK_BOTTOM_REM}rem + ${SAFE_BOTTOM})`, left: `calc(${DOCK_LEFT_REM}rem + ${SAFE_LEFT})`, height: `${DOCK_HEIGHT_REM}rem`, width: dock.width, gap: `${DOCK_GAP_REM}rem`, padding: "0 0.1rem", backgroundColor: "var(--oh-ui-glass-pill, var(--oh-hud-bg))", backdropFilter: "var(--oh-hud-blur)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontFamily: "sans-serif", borderRadius: "14px", border: "1px solid var(--oh-hud-border)", boxShadow: "var(--oh-hud-shadow-soft)" }}>
+        <Panel className="orb-tools orb-dock" style={{
+          bottom: `calc(${DOCK_BOTTOM_REM}rem + ${SAFE_BOTTOM})`,
+          left: `calc(${DOCK_LEFT_REM}rem + ${SAFE_LEFT})`,
+          minHeight: `${DOCK_HEIGHT_REM}rem`, width: dock.width,
+        }}>
         {dock.life ? (
         <>
-        <LifeChat isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} icon={<DiplomacyDockIcon />} />
-        <LifeActions isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} icon={<SparkleIcon />} />
+        <LifeChat isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} icon="chat" />
+        <LifeActions isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} icon="orders" />
         </>
         ) : (
         <>
-        <Chat hovered={canHover && hoveredChat} setHovered={setHoveredChat} isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} />
+        <Chat isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} />
         {/* Projects & Operations is the Actions panel's second tab (actions.jsx);
             the advisor opens it there with actionsTab. */}
-        <Actions onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} requestedTab={actionsTab} hovered={canHover && hoveredActions} setHovered={setHoveredActions} isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} />
+        <Actions onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} requestedTab={actionsTab} isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} />
         </>
         )}
         {/* Rostra, the social network (social.jsx), in the slot Projects had. */}
-        {dock.launchers.includes("social") && <Social hovered={canHover && hoveredSocial} setHovered={setHoveredSocial} isOpen={activePanel === "social"} onToggle={() => onTogglePanel("social")} />}
-        </div>
+        {dock.launchers.includes("social") && <Social isOpen={activePanel === "social"} onToggle={() => onTogglePanel("social")} />}
+        </Panel>
     );
 });
 

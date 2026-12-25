@@ -1,5 +1,7 @@
 /*! Open Historia — portions (mobile search layout) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Button, Field, Icon, Meta, Panel, Row, Tag } from "./orbis/parts.jsx";
 import React, { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { reduceMotionEnabled } from "../../runtime/mapSettings.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -62,65 +64,10 @@ const fetchPlaces = async (query, limit, { signal } = {}) => {
   return results;
 };
 
-const ICON_GLOBE = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="rgba(255,255,255,0.45)"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <circle cx="12" cy="12" r="10" />
-    <line x1="2" y1="12" x2="22" y2="12" />
-    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-  </svg>
-);
-
-const ICON_CITY = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="rgba(255,255,255,0.45)"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <rect x="3" y="9" width="18" height="12" rx="1" />
-    <path d="M8 21V9M16 21V9M3 13h18M9 9V5h6v4" />
-  </svg>
-);
-
-const ICON_PIN = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="rgba(255,255,255,0.45)"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
-    <circle cx="12" cy="9" r="2.5" />
-  </svg>
-);
-
-const ICON_REGION = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="rgba(255,255,255,0.45)"
-    strokeWidth="2"
-    strokeLinecap="round"
-  >
-    <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-  </svg>
-);
+const ICON_GLOBE = <Icon name="globe" />;
+const ICON_CITY = <Icon name="city" />;
+const ICON_PIN = <Icon name="pin" />;
+const ICON_REGION = <Icon name="map" />;
 
 const KIND_ICON = {
   country: ICON_GLOBE,
@@ -182,6 +129,8 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   // The units as the map shows them, a turn's unrevealed ones hidden (unitsController.js).
   const units = useSyncExternalStore(subscribeUnits, getUnits, getUnits);
   const inputRef = useRef(null);
+  const toggleRef = useRef(null);
+  const resultsRef = useRef(null);
   const debounceRef = useRef(null);
   const searchAbortRef = useRef(null);
 
@@ -269,6 +218,7 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
     clearTimeout(debounceRef.current);
     searchAbortRef.current?.abort();
     setExpanded(false);
+    toggleRef.current?.focus();
     setQuery("");
     setStatus(null);
     setRemote(NO_REMOTE_RESULTS);
@@ -289,12 +239,12 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
 
     const map = mapRef?.current;
     if (map && entry.bounds) {
-      map.fitBounds(entry.bounds, { padding: 80, duration: 1800, essential: true });
+      map.fitBounds(entry.bounds, { padding: 80, duration: reduceMotionEnabled() ? 0 : 1800, essential: true });
     } else if (map) {
       map.flyTo({
         center: [entry.lng, entry.lat],
         zoom: entry.zoom,
-        duration: 1800,
+        duration: reduceMotionEnabled() ? 0 : 1800,
         essential: true,
       });
     }
@@ -330,6 +280,7 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   };
 
   const handleKeyDown = (event) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       close();
       return;
@@ -364,257 +315,75 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   };
 
   const hasSuggestions = expanded && suggestions.length > 0;
+  useEffect(() => {
+    if (selectedIndex >= 0) resultsRef.current?.children[selectedIndex]?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
+
   const phoneBar = expanded && isMobile;
   const size = phoneBar ? PHONE_BAR_SIZE : isMobile ? "3.2rem" : isTouch ? TOUCH_SIZE : COMPACT_SIZE;
   // Up from the home indicator and in from a notch, with the dock (0 elsewhere).
   const bottom = `calc(${phoneBar ? `${DOCK_BOTTOM_REM + DOCK_HEIGHT_REM + 0.5}rem` : isMobile ? `${DOCK_BOTTOM_REM + (DOCK_HEIGHT_REM - 3.2) / 2}rem` : DOCK_BUTTON_BOTTOM} + ${SAFE_BOTTOM})`;
 
+  const beside = besideWarRoom && !isMobile ? dock.besideWarRoomLeft : dock.besideDockLeft;
+  const left = phoneBar ? `${DOCK_LEFT_REM}rem` : isMobile ? `min(${beside}, 100vw - 10rem)` : beside;
+  const width = isMobile ? `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})` : "19rem";
+
   return (
-    <div
-      style={{
-        position: "fixed",
-        // Desktop: sits right of the launcher dock, level with the bottoms of
-        // its buttons, and expands rightward. Phones: the expanded box wouldn't
-        // fit there, so it opens as a full-width bar just above the dock.
-        bottom,
-        // hudDock.js derives this from the dock's launcher count, so a new
-        // launcher can't end up underneath it.
-        left: `calc(${phoneBar ? `${DOCK_LEFT_REM}rem` : besideWarRoom && !isMobile ? dock.besideWarRoomLeft : dock.besideDockLeft} + ${SAFE_LEFT})`,
-        height: size,
-        width: expanded ? (isMobile ? `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT})` : "17rem") : size,
-        overflow: "visible",
-        transition: "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
-        cursor: expanded ? "default" : "pointer",
-        display: "flex",
-        alignItems: "center",
-        zIndex: 9999,
-        borderRadius: hasSuggestions ? "0 0 12px 12px" : "12px",
-        // The theme's glass, as the dock beside it (chat.jsx Toolbar).
-        backgroundColor: "var(--oh-ui-glass-pill, var(--oh-hud-bg))",
-        backdropFilter: "var(--oh-hud-blur)",
-        border: "1px solid var(--oh-hud-border)",
-        boxShadow: "var(--oh-hud-shadow-soft)",
-        color: "white",
-        fontFamily: "sans-serif",
-      }}
-      onClick={!expanded ? () => {
-        setExpanded(true);
-        // iOS raises the keyboard only for a focus made while the tap is being
-        // handled, so on a touch screen the tap focuses the input itself
-        // rather than leaving it to the effect above.
-        if (isTouch) inputRef.current?.focus();
-      } : undefined}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          width: "100%",
-          height: size,
-          overflow: "hidden",
+    <Panel className="orb-search" role="search" style={{
+      bottom, left: `calc(${left} + ${SAFE_LEFT})`, height: size, width: expanded ? width : size,
+    }}>
+      <Button quiet ref={toggleRef} className="oh-tap"
+        onClick={() => {
+          if (expanded) return close();
+          setExpanded(true);
+          // Keep the field mounted so focus happens during the tap on iOS.
+          if (isTouch) inputRef.current?.focus();
         }}
-      >
-        <button
-          className="oh-tap"
-          onClick={expanded ? close : undefined}
-          aria-label={expanded ? "Close search" : "Search place"}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            width: size,
-            height: size,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-            padding: 0,
-            color: status === "error" ? "#f87171" : "rgba(255,255,255,0.8)",
-            transition: "color 0.2s",
-          }}
-          title={expanded ? "Close" : "Search place"}
-        >
-          {status === "loading" ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-              <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round">
-                <animateTransform
-                  attributeName="transform"
-                  type="rotate"
-                  from="0 12 12"
-                  to="360 12 12"
-                  dur="0.8s"
-                  repeatCount="indefinite"
-                />
-              </path>
-            </svg>
-          ) : expanded ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <circle cx="11" cy="11" r="7" />
-              <line x1="16.5" y1="16.5" x2="22" y2="22" />
-            </svg>
-          )}
-        </button>
+        aria-expanded={expanded}
+        aria-label={expanded ? "Close search" : "Search place"}
+        title={expanded ? "Close" : "Search place"}
+        style={{ width: size }}>
+        <Icon name={expanded ? "close" : "search"} />
+      </Button>
 
-        <input
-          ref={inputRef}
-          className="oh-tap-row"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setStatus(null);
-            setSelectedIndex(-1);
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={status === "error" ? "Place not found..." : "Search place..."}
-          style={{
-            background: "none",
-            border: "none",
-            outline: "none",
-            color: status === "error" ? "#f87171" : "white",
-            fontSize: "0.85rem",
-            width: "100%",
-            opacity: expanded ? 1 : 0,
-            pointerEvents: expanded ? "auto" : "none",
-            transition: "opacity 0.2s 0.15s",
-            fontFamily: "sans-serif",
-          }}
-        />
+      <Field ref={inputRef} className="oh-tap-row" value={query}
+        tabIndex={expanded ? 0 : -1} aria-hidden={!expanded} aria-label="Search place"
+        aria-invalid={status === "error"} aria-busy={status === "loading"}
+        style={expanded ? undefined : { position: "absolute", width: 1, padding: 0, opacity: 0, pointerEvents: "none" }}
+        onChange={event => {
+          setQuery(event.target.value);
+          setStatus(null);
+          setSelectedIndex(-1);
+        }}
+        onKeyDown={handleKeyDown}
+        placeholder={status === "error" ? "Place not found..." : "Search place..."} />
 
-        {expanded && (
-          <button
-            className="oh-tap"
-            onClick={commit}
-            aria-label="Go"
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              padding: "0 0.6rem",
-              height: size,
-              color: query.trim() ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)",
-              display: "flex",
-              alignItems: "center",
-              flexShrink: 0,
-              transition: "color 0.2s",
-            }}
-            title="Go"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12" />
-              <polyline points="12 5 19 12 12 19" />
-            </svg>
-          </button>
-        )}
-      </div>
-
-      {hasSuggestions && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: `calc(${size} - 1px)`,
-            left: "-1px",
-            right: "-1px",
-            backgroundColor: "var(--oh-ui-overlay-header, var(--oh-hud-bg-strong))",
-            backdropFilter: "var(--oh-hud-blur)",
-            borderRadius: "10px 10px 0 0",
-            border: "1px solid var(--oh-hud-border)",
-            borderBottom: "none",
-            boxShadow: "0 -6px 16px rgba(0,0,0,0.3)",
-            overflow: "hidden",
-            // On a phone the keyboard takes half the screen, and seven rows
-            // ran off the top of what was left. Capped to the room above the
-            // bar, the list scrolls instead.
-            ...(isMobile || isTouch
-              ? { maxHeight: `calc(${APP_HEIGHT} - ${bottom} - ${size} - 0.5rem)`, overflowY: "auto" }
-              : null),
-          }}
-        >
-          {suggestions.map((suggestion, index) => (
-            <div
-              key={suggestion.key}
-              className="oh-tap-row"
-              onMouseDown={(event) => {
-                event.preventDefault();
-                void flyToEntry(suggestion);
-              }}
-              onMouseEnter={() => setSelectedIndex(index)}
-              style={{
-                padding: "0.45rem 0.75rem",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.55rem",
-                backgroundColor:
-                  index === selectedIndex ? "var(--oh-ui-glass-hover, rgba(255,255,255,0.08))" : "transparent",
-                opacity: suggestion.stale ? 0.5 : 1,
-                borderBottom:
-                  index < suggestions.length - 1
-                    ? "1px solid rgba(255,255,255,0.05)"
-                    : "none",
-                transition: "background-color 0.1s",
-              }}
-            >
-              <div style={{ flexShrink: 0, display: "flex", alignItems: "center" }}>
-                {suggestion.icon}
-              </div>
-
-              <div style={{ overflow: "hidden", flex: 1 }}>
-                <div
-                  style={{
-                    fontSize: "0.82rem",
-                    color: "rgba(255,255,255,0.9)",
-                    whiteSpace: "nowrap",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {suggestion.primary}
-                </div>
-                {suggestion.region && (
-                  <div
-                    style={{
-                      fontSize: "0.72rem",
-                      color: "rgba(255,255,255,0.4)",
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      lineHeight: 1.3,
-                    }}
-                  >
-                    {suggestion.region}
-                  </div>
-                )}
-              </div>
-
-              {suggestion.local && (
-                <span
-                  style={{
-                    flexShrink: 0,
-                    fontSize: "0.56rem",
-                    fontWeight: 700,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    color: "rgba(255,255,255,0.45)",
-                    border: "1px solid rgba(255,255,255,0.18)",
-                    borderRadius: "999px",
-                    padding: "1px 5px",
-                  }}
-                >
-                  In world
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
+      {expanded && (
+        <Button quiet className="oh-tap" onClick={commit} aria-label="Go" title="Go" disabled={!query.trim()}>
+          <Icon name={status === "loading" ? "time" : "go"} />
+        </Button>
       )}
-    </div>
+      {hasSuggestions && (
+        <Panel ref={resultsRef} className="orb-results" style={{
+          bottom: `calc(${size} + 6px)`,
+          maxHeight: `calc(${APP_HEIGHT} - ${bottom} - ${size} - 1rem)`,
+        }}>
+          {suggestions.map((suggestion, index) => (
+            <Row key={suggestion.key} current={index === selectedIndex} disabled={suggestion.stale}
+              onClick={() => void flyToEntry(suggestion)}
+              onMouseDown={event => event.preventDefault()}
+              onFocus={() => setSelectedIndex(index)}
+              onMouseEnter={() => setSelectedIndex(index)}>
+              {suggestion.icon}
+              <span data-no-translate>{suggestion.primary}
+                {suggestion.region && <Meta>{suggestion.region}</Meta>}
+              </span>
+              {suggestion.local && <Tag>In world</Tag>}
+            </Row>
+          ))}
+        </Panel>
+      )}
+    </Panel>
   );
 });
 

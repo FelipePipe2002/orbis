@@ -3,8 +3,9 @@ import { useSyncExternalStore } from "react";
 // Device-local UI chrome only. Never feed these colors into canonical state,
 // map ownership, relations, party identities or other semantic indicators.
 export const UI_THEME_STORAGE_KEY = "openhistoria:ui-theme:v1";
-export const DEFAULT_UI_THEME = "default";
+export const DEFAULT_UI_THEME = "orbis";
 export const UI_THEME_PRESETS = Object.freeze([
+  Object.freeze({ id: "orbis", name: "Orbis", colors: Object.freeze({ background: "#0D1212", surface: "#151B1A", accent: "#C49A55" }) }),
   Object.freeze({ id: "midnight", name: "Midnight Navy", colors: Object.freeze({ background: "#111D2A", surface: "#20364A", accent: "#85CBE6" }) }),
   Object.freeze({ id: "graphite", name: "Graphite", colors: Object.freeze({ background: "#15171B", surface: "#30343B", accent: "#BAC6D2" }) }),
   Object.freeze({ id: "forest", name: "Forest", colors: Object.freeze({ background: "#121E19", surface: "#283C32", accent: "#78C8A1" }) }),
@@ -13,7 +14,7 @@ export const UI_THEME_PRESETS = Object.freeze([
 ]);
 
 const preset = (id) => UI_THEME_PRESETS.find((item) => item.id === id);
-const defaultCustom = () => ({ ...preset("midnight").colors });
+const defaultCustom = () => ({ ...preset(DEFAULT_UI_THEME).colors });
 const textColor = "#EEF3F7";
 const entries = ["background", "surface", "accent"];
 
@@ -54,7 +55,7 @@ export function validateUiPalette(colors) {
   return "";
 }
 export function normalizeUiTheme(value) {
-  const selection = typeof value?.preset === "string" && (preset(value.preset) || value.preset === "custom" || value.preset === DEFAULT_UI_THEME)
+  const selection = typeof value?.preset === "string" && (preset(value.preset) || value.preset === "custom")
     ? value.preset : DEFAULT_UI_THEME;
   const raw = value?.custom;
   const custom = Object.fromEntries(entries.map((name) => [name, normalizeUiColor(raw?.[name]) || defaultCustom()[name]]));
@@ -64,7 +65,7 @@ export function normalizeUiTheme(value) {
   });
 }
 export function uiThemeColors(theme) {
-  return theme.preset === "custom" ? theme.custom : preset(theme.preset)?.colors || preset("midnight").colors;
+  return theme.preset === "custom" ? theme.custom : preset(theme.preset)?.colors || preset(DEFAULT_UI_THEME).colors;
 }
 const hex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0").toUpperCase();
 const mix = (a, b, amount) => {
@@ -138,7 +139,7 @@ const readStored = () => {
   } catch { return base; }
 };
 // Removing inline token overrides restores each panel's own authored colors,
-// including existing :root neutral values. "Default" is not a new palette.
+// including the Orbis defaults in styles.css. Old "default" selections fall back to Orbis.
 const themeTokenNames = Object.keys(uiThemeTokens({ preset: "midnight" }));
 export function applyUiTheme(theme, root = typeof document !== "undefined" ? document.documentElement : null) {
   if (!root?.style) return;
@@ -174,7 +175,7 @@ export const subscribeUiTheme = (callback) => {
 };
 export const useUiTheme = () => useSyncExternalStore(subscribeUiTheme, getUiTheme, () => base);
 export function selectUiTheme(id) {
-  if (!preset(id) && id !== "custom" && id !== DEFAULT_UI_THEME) return false;
+  if (!preset(id) && id !== "custom") return false;
   update({ ...current, preset: id });
   return true;
 }

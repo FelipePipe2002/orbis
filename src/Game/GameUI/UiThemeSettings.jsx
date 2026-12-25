@@ -11,9 +11,6 @@ import {
 } from "../../runtime/uiTheme.js";
 import "./uiThemeSettings.css";
 
-// Default restores each panel's own authored colors. This is only a preview swatch.
-const ORIGINAL_PREVIEW = { background: "#131315", surface: "#232327", accent: "#4B91FF" };
-
 const FIELDS = [
   { key: "background", label: "Background" },
   { key: "surface", label: "Surface" },
@@ -69,12 +66,8 @@ export default function UiThemeSettings() {
   const colors = uiThemeColors(theme);
   return (
     <div className="oh-theme-settings">
-      <div className="oh-theme-intro">Keep the original interface or choose five themed palettes or your own. Map and gameplay colors are not affected.</div>
+      <div className="oh-theme-intro">Choose an interface palette or mix your own. Map and gameplay colors stay the same.</div>
       <div className="oh-theme-preset-grid" role="group" aria-label="Interface theme">
-        <button type="button" className="oh-theme-preset" aria-pressed={theme.preset === DEFAULT_UI_THEME} onClick={() => selectUiTheme(DEFAULT_UI_THEME)}>
-          <Sample colors={ORIGINAL_PREVIEW} />
-          <span>Default (Original)</span>
-        </button>
         {UI_THEME_PRESETS.map((item) => (
           <button key={item.id} type="button" className="oh-theme-preset" aria-pressed={theme.preset === item.id} onClick={() => selectUiTheme(item.id)}>
             <Sample colors={item.colors} />
@@ -99,7 +92,7 @@ export default function UiThemeSettings() {
       )}
       <div className="oh-theme-footer">
         <div className="oh-theme-live-preview">
-          <Sample colors={theme.preset === DEFAULT_UI_THEME ? ORIGINAL_PREVIEW : colors} large />
+          <Sample colors={colors} large />
           <span>Live preview</span>
         </div>
         <button type="button" className="oh-theme-reset" onClick={resetUiTheme} disabled={theme.preset === DEFAULT_UI_THEME && JSON.stringify(theme.custom) === JSON.stringify(UI_THEME_PRESETS[0].colors)}>

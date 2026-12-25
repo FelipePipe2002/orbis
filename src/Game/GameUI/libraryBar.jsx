@@ -1,4 +1,6 @@
 /*! Open Historia — portions (map-editor embed, apply-to-scenario, country picker) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Session, Tool } from "./orbis/Frame.jsx";
+import { Button, Icon } from "./orbis/parts.jsx";
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SCREEN_HEIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -222,15 +224,6 @@ const accentGlowStyle = (accentColor, { at, alpha, reach }) => ({
   pointerEvents: "none",
   position: "absolute",
 });
-
-const surfaceStyle = {
-  background:
-    "var(--oh-ui-glass-pill, rgba(34,34,37,0.53))",
-  border: "1px solid var(--oh-hud-border)",
-  boxShadow: "var(--oh-hud-shadow-soft)",
-  backdropFilter: "var(--oh-hud-blur)",
-  WebkitBackdropFilter: "var(--oh-hud-blur)",
-};
 
 const actionButtonStyle = {
   alignItems: "center",
@@ -4805,95 +4798,20 @@ const LibraryTopBar = ({ onOpenSettings }) => {
 
   return (
     <>
-      {/* In-game the full-width top bar is gone — the map gets the space. What
-          remains is a compact floating cluster beside the ⋮ settings button: a
-          small sleek pill with the session summary, plus Exit Game.
-          Below the settings menu and date widget (z 9998/9999) so opening
-          either covers it instead of the other way around, and below the
-          desktop advisor drawer (9997) so a wide drawer covers it too. */}
+      {/* Leave space for the date on the right. On phones the country
+          stays in the date plate and only the way out remains here. */}
       {!menuOpen && !isMobile && (
-        <div
-          style={{
-            alignItems: "center",
-            display: "flex",
-            fontFamily: "sans-serif",
-            gap: "0.45rem",
-            left: `calc(3.8rem + ${SAFE_LEFT})`,
-            position: "fixed",
-            top: TOP_BAR_OFFSET,
-            zIndex: 9996,
-          }}
-        >
-          <div
-            style={{
-              ...surfaceStyle,
-              alignItems: "center",
-              borderRadius: "12px",
-              boxSizing: "border-box",
-              color: "rgba(255,255,255,0.72)",
-              display: "flex",
-              gap: "0.55rem",
-              height: "2.85rem",
-              // Shrinks to nothing before it can reach under the date widget
-              // on narrow desktop windows (the widget owns the top right).
-              maxWidth: "min(34rem, max(0rem, calc(100vw - 44rem)))",
-              overflow: "hidden",
-              padding: "0 0.75rem",
-            }}
-          >
-            <img alt="Orbis" src="/logo.png" style={{ borderRadius: "7px", flexShrink: 0, height: "1.85rem", width: "1.85rem" }} />
-            <div style={{ minWidth: 0, lineHeight: 1.15 }}>
-              <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.72rem", fontWeight: 850 }}>Orbis</div>
-              <div style={{ color: "rgba(226,226,229,0.42)", fontSize: "0.6rem", marginTop: "0.12rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{summaryText}</div>
-            </div>
-          </div>
-          <button
-            onClick={exitToMenu}
-            title="Leave this game and return to the main menu"
-            type="button"
-            style={{
-              ...actionButtonStyle,
-              ...surfaceStyle,
-              borderRadius: "12px",
-              boxSizing: "border-box",
-              fontSize: "0.68rem",
-              height: "2.85rem",
-              minHeight: "2.85rem",
-              padding: "0 0.85rem",
-            }}
-          >
-            ⌂ Exit Game
-          </button>
+        <div className="orb-session-group" style={{ left: `calc(4rem + ${SAFE_LEFT})`, top: TOP_BAR_OFFSET }}>
+          <Session country={activeCountryName} game={activeGame?.name} summary={summaryText} />
+          <Button onClick={exitToMenu} title="Leave this game and return to the main menu">
+            <Icon name="home" /> Leave the game
+          </Button>
         </div>
       )}
-
-      {/* Phones: the date widget spans the whole top row, so Exit Game sits
-          in the left gutter under the ⋮ settings button instead, clear of the
-          status bar and of a notch at the side. */}
       {!menuOpen && isMobile && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            fontFamily: "sans-serif",
-            gap: "0.45rem",
-            left: `calc(0.5rem + ${SAFE_LEFT})`,
-            position: "fixed",
-            top: `calc(4rem + ${SAFE_TOP})`,
-            zIndex: 9997,
-          }}
-        >
-          <button
-            aria-label="Exit to the main menu"
-            className="oh-tap"
-            onClick={exitToMenu}
-            title="Leave this game and return to the main menu"
-            type="button"
-            style={touchFit({ ...actionButtonStyle, ...surfaceStyle, borderRadius: "12px", fontSize: "1rem", height: "3.2rem", minHeight: "0", minWidth: "0", padding: 0, width: "3.2rem" }, touch, { icon: true })}
-          >
-            ⌂
-          </button>
-        </div>
+        <Tool className="orb-exit oh-tap" icon="home" aria-label="Exit to the main menu"
+          title="Leave this game and return to the main menu" onClick={exitToMenu}
+          style={{ left: `calc(0.5rem + ${SAFE_LEFT})`, top: `calc(4rem + ${SAFE_TOP})` }} />
       )}
 
       {isMapEditorOpen && (

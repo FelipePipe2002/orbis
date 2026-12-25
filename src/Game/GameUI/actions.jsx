@@ -1,4 +1,5 @@
 /*! Open Historia — portions (panel sizing on small screens) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { DockButton } from "./orbis/Frame.jsx";
 import React from "react";
 import { APP_HEIGHT, APP_HEIGHT_VAR, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
@@ -1416,7 +1417,7 @@ export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = fa
     );
 };
 
-const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHovered, isOpen, onToggle }) => {
+const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, isOpen, onToggle }) => {
     const [hasOpened, setHasOpened] = React.useState(false);
     // A decision waits for the player (decisionCard.jsx).
     const waiting = Boolean(useOpenDecision());
@@ -1438,39 +1439,8 @@ const Actions = ({ onOpenAdvisor, mapRef, requestedTab = null, hovered, setHover
             requestedTab={requestedTab}
             />
         )}
-        <button
-        type="button"
-        title={waiting ? "Actions and Projects: a decision waits for you" : "Actions and Projects"}
-        style={{
-            alignItems: "center",
-            background: isOpen
-            ? "var(--oh-ui-glass-active, rgba(59,130,246,0.16))"
-            : hovered
-            ? "var(--oh-ui-glass-hover, rgba(255,255,255,0.08))"
-            : "var(--oh-ui-glass-chip, rgba(255,255,255,0.04))",
-            border: isOpen ? "1px solid var(--oh-ui-glass-active-line, rgba(96,165,250,0.34))" : "1px solid var(--oh-ui-glass-line, rgba(255,255,255,0.1))",
-            borderRadius: "10px",
-            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-            color: "white",
-            cursor: "pointer",
-            display: "flex",
-            fontFamily: "inherit",
-            fontSize: "1.2rem",
-            height: "3.3rem",
-            justifyContent: "center",
-            outline: "none",
-            transform: hovered ? "translateY(-1px)" : "translateY(0)",
-            position: "relative",
-            transition: "all 0.12s ease",
-            width: "3.3rem",
-        }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onToggle}
-        >
-        <SparkleIcon />
-        {waiting && <span aria-hidden="true" data-no-translate style={{ alignItems: "center", background: "#facc15", borderRadius: "999px", color: "#1c1917", display: "flex", fontSize: "0.68rem", fontWeight: 800, height: "1.15rem", justifyContent: "center", position: "absolute", right: "-0.25rem", top: "-0.25rem", width: "1.15rem" }}>!</span>}
-        </button>
+        <DockButton title={waiting ? "Actions and Projects: a decision waits for you" : "Actions and Projects"}
+            icon="orders" label="Actions" active={isOpen} onClick={onToggle} badge={waiting && "!"} />
         </>
     );
 };

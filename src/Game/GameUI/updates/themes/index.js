@@ -20,6 +20,7 @@ import { AI_OVERHAUL_CHROME } from "./aiOverhaulChrome.js";
 import { AIR_RAID_CHROME } from "./airRaidChrome.js";
 import { CHRONICLE_CHROME } from "./chronicleChrome.js";
 import { ESPIONAGE_2_CHROME } from "./espionage2Chrome.js";
+import { DESK_CHROME } from "./mapmakersDeskChrome.js";
 import { MUSIC_CHROME } from "./musicChrome.js";
 import { ORDINARY_LIFE_CHROME } from "./ordinaryLifeChrome.js";
 import { ROSTRA_CHROME } from "./rostraChrome.js";
@@ -29,6 +30,7 @@ import { THEMES_CHROME } from "./themesChrome.js";
 import { WARS_AND_FRONTS_2_CHROME } from "./warsAndFronts2Chrome.js";
 
 export const THEMES = Object.freeze({
+  mapmakersDesk: { Page: lazy(() => import("./MapmakersDesk.jsx")), chrome: DESK_CHROME },
   aiOverhaul: { Page: lazy(() => import("./AiOverhaul.jsx")), chrome: AI_OVERHAUL_CHROME },
   themes: { Page: lazy(() => import("./Themes.jsx")), chrome: THEMES_CHROME },
   rostra: { Page: lazy(() => import("./Rostra.jsx")), chrome: ROSTRA_CHROME },

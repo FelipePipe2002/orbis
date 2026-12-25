@@ -7,6 +7,7 @@
 //   the country    lifeDossier.jsx, "Myself" beside the country: who they are, what they have and can do
 //   Events         LifeDays, here: "My days" beside the world's, scenes the player can step into
 // What the three share is here too. `openLife` goes from one to another; main.jsx listens.
+import { DockButton } from "./orbis/Frame.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
@@ -122,10 +123,8 @@ export const Face = ({ name, size = "1.7rem" }) => (
 export const feelingColor = (feels) => (feels < 15 ? "#f87171" : feels < 35 ? "#fb923c" : feels < 55 ? "#fde047" : feels < 75 ? "#a3e635" : "#4ade80");
 
 export const Launcher = ({ isOpen, title, icon, count = 0, onToggle }) => (
-    <button type="button" title={title} aria-label={title} aria-expanded={isOpen} className={`oh-life-launch${isOpen ? " is-open" : ""}`} onClick={onToggle}>
-    {icon}
-    {count > 0 && !isOpen && <span data-no-translate aria-hidden="true">{count}</span>}
-    </button>
+    <DockButton icon={icon} title={title} label={icon === "chat" ? "Talk" : title}
+        active={isOpen} onClick={onToggle} badge={!isOpen && count > 0 && count} />
 );
 
 // ---- Events: their own days ----------------------------------------------------------------

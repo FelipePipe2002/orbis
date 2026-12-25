@@ -1,0 +1,21 @@
+/*! Orbis — the mapmaker's notice, AGPL-3.0-or-later (see LICENSE). */
+@keyframes orbSurvey { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.desk-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--orb-4);
+  padding: calc(2 * var(--orb-4));
+  font: 400 var(--orb-base)/1.6 var(--orb-body);
+  color: var(--orb-text);
+  overflow-wrap: anywhere;
+}
+.desk-notice h1 { font: 600 38px/1.12 var(--orb-display); color: var(--orb-brass-bright); margin: var(--orb-1) 0 var(--orb-3); }
+.desk-notice p { margin: var(--orb-1) 0; }
+.desk-notice h1 + p { font-size: var(--orb-read); margin-bottom: var(--orb-4); }
+.desk-chart { width: 100%; color: var(--orb-brass-lit); }
+.desk-stamp { width: 112px; justify-self: center; }
+@media (max-width: 739px) {
+  .desk-notice { grid-template-columns: minmax(0, 1fr); padding: var(--orb-4); gap: var(--orb-1); font-size: 14px; }
+  .desk-notice h1 { font-size: 29px; }
+}

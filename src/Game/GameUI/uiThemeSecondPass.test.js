@@ -44,21 +44,17 @@ test("Actions and Settings controls use opt-in palettes with original color fall
   assert.match(settings, /data-oh-theme-hud=""/);
 });
 
-test("Theme accents stop at HUD chrome; canonical map, warnings and original palette stay unchanged", () => {
-  assert.match(advisorDock, /background: isAdvisorOpen[\s\S]*?"var\(--oh-ui-glass-active,/);
-  assert.match(advisorDock, /borderColor: isAdvisorOpen \? "var\(--oh-ui-glass-active-line,/);
-  assert.match(advisorDock, /var\(--oh-ui-glass-pill,/);
-  assert.match(advisorDock, /data-oh-theme-hud=""/);
-  assert.match(countryDock, /background: active[\s\S]*?"var\(--oh-ui-glass-active,/);
-  assert.match(countryDock, /borderColor: active \? "var\(--oh-ui-glass-active-line,/);
-  assert.match(countryDock, /var\(--oh-ui-glass-pill,/);
-  assert.match(countryDock, /data-oh-theme-hud=""/);
-  assert.match(mapMode, /background: !isDiplo \? "var\(--oh-ui-glass-active,/);
-  assert.match(mapMode, /background: isDiplo \? "var\(--oh-ui-glass-active,/);
-  assert.match(mapMode, /borderColor: isDiplo \? "var\(--oh-ui-glass-active-line,/);
-  assert.match(mapMode, /data-oh-theme-hud=""/);
-  assert.match(css, /\[data-oh-ui-theme\]:not\(\[data-oh-ui-theme="default"\]\) \[data-oh-theme-hud\]:focus-visible/);
-  assert.match(advisorDock, /backgroundColor: "#a8181e"/);
+test("The map controls reflect open states without replacing map colours", () => {
+  const frame = read("./orbis/Frame.jsx");
+  assert.match(advisorDock, /aria-expanded=\{isAdvisorOpen\}/);
+  assert.match(countryDock, /aria-expanded=\{active\}/);
+  assert.match(countryDock, /resolveChosenPolityFlag\(flagArgs\)/);
+  assert.match(mapMode, /DIPLO_COLORS\.player/);
+  assert.match(frame, /backgroundColor: item\.color/);
+  for (const source of [advisorDock, countryDock, frame]) assert.match(source, /data-oh-theme-hud=""/);
+  assert.match(frame, /aria-pressed=\{!isDiplo\}/);
+  assert.match(frame, /aria-pressed=\{isDiplo\}/);
+  assert.match(css, /\[data-oh-theme-hud\]:focus-visible/);
   const tokens = uiThemeTokens({ preset: "forest" });
   assert.equal(tokens["--oh-ui-accent"], "#78C8A1");
   assert.ok(tokens["--oh-ui-glass-active"].startsWith("rgba("), "chosen HUD controls stay translucent");

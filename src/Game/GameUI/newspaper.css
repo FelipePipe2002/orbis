@@ -1,29 +1,4 @@
 /*! Open Historia — the country's newspaper: paper and ink © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-.oh-news-button {
-  align-items: center;
-  appearance: none;
-  backdrop-filter: var(--oh-hud-blur);
-  background: var(--oh-ui-glass-pill, rgba(35, 35, 39, 0.53));
-  border: 1px solid var(--oh-hud-border);
-  box-shadow: var(--oh-hud-shadow-soft);
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  justify-content: center;
-  position: fixed;
-  z-index: 9997;
-}
-.oh-news-dot {
-  background: #f2c94c;
-  border: 2px solid #1c1c20;
-  border-radius: 999px;
-  height: 0.85rem;
-  position: absolute;
-  right: -0.25rem;
-  top: -0.25rem;
-  width: 0.85rem;
-}
-
 .oh-paper-room {
   background: rgba(9, 9, 11, 0.82);
   inset: 0;

@@ -19,14 +19,14 @@ import {
   validateUiPalette,
 } from "./uiTheme.js";
 
-test("exactly five built-in presets plus custom and readable color combinations", () => {
-  assert.equal(UI_THEME_PRESETS.length, 5);
-  assert.deepEqual(UI_THEME_PRESETS.map((preset) => preset.id), ["midnight", "graphite", "forest", "oxblood", "sepia"]);
+test("Orbis and the five saved presets plus custom and readable color combinations", () => {
+  assert.equal(UI_THEME_PRESETS.length, 6);
+  assert.deepEqual(UI_THEME_PRESETS.map((preset) => preset.id), ["orbis", "midnight", "graphite", "forest", "oxblood", "sepia"]);
   for (const preset of UI_THEME_PRESETS) {
     assert.equal(validateUiPalette(preset.colors), "", preset.name);
     assert.ok(uiContrastRatio(preset.colors.accent, preset.colors.surface) >= 4.5);
   }
-  assert.equal(DEFAULT_UI_THEME, "default");
+  assert.equal(DEFAULT_UI_THEME, "orbis");
 });
 test("malformed stored preferences cannot inject CSS or unknown presets", () => {
   const bad = normalizeUiTheme({
@@ -35,7 +35,7 @@ test("malformed stored preferences cannot inject CSS or unknown presets", () => 
   });
   assert.equal(bad.preset, DEFAULT_UI_THEME);
   assert.deepEqual(bad.custom, UI_THEME_PRESETS[0].colors);
-  assert.equal(normalizeUiTheme({ preset: "default" }).preset, "default");
+  assert.equal(normalizeUiTheme({ preset: "default" }).preset, "orbis");
   assert.equal(normalizeUiColor("#f08"), "#FF0088");
   assert.equal(normalizeUiColor("#ff8800"), "#FF8800");
   assert.equal(normalizeUiColor("red"), null);
@@ -51,7 +51,7 @@ test("theme preferences create only chrome variables, not gameplay semantic colo
   assert.ok(tokens["--oh-hud-bg"].startsWith("rgba("), "the HUD stays see-through");
   assert.equal(Object.keys(tokens).length, 36);
   assert.ok(tokens["--oh-ui-overlay"].startsWith("rgba("), "floating panels retain translucency");
-  assert.deepEqual(uiThemeTokens(normalizeUiTheme({ preset: DEFAULT_UI_THEME })), {}, "original UI must not override panel chrome");
+  assert.deepEqual(uiThemeTokens(normalizeUiTheme({ preset: DEFAULT_UI_THEME })), {}, "Orbis uses its CSS defaults");
 });
 test("custom palette rejects unreadable colors and never overwrites working selection", () => {
   resetUiTheme();
@@ -128,7 +128,7 @@ test("theme persists across app initialization and synchronizes storage changes"
   }
 });
 
-test("Default (Original) removes every theme override and preserves unrelated HUD tokens", () => {
+test("Orbis removes every theme override and preserves unrelated HUD tokens", () => {
   const values = new Map([["--oh-hud-red", "original-hud"]]);
   const attrs = new Map();
   const root = {
@@ -142,11 +142,11 @@ test("Default (Original) removes every theme override and preserves unrelated HU
   assert.equal(values.get("--oh-ui-bg"), "#121E19");
   assert.ok(values.has("--oh-grey-bg"));
   applyUiTheme({ preset: "default" }, root);
-  assert.equal(attrs.get("data-oh-ui-theme"), "default");
+  assert.equal(attrs.get("data-oh-ui-theme"), "orbis");
   assert.deepEqual([...values.entries()], [["--oh-hud-red", "original-hud"]],
-    "original panel and :root CSS colors must take over, without changing the game HUD");
-  assert.equal(selectUiTheme("default"), true);
-  assert.equal(getUiTheme().preset, "default");
+    "Orbis panel and :root CSS colors must take over, without changing the game HUD");
+  assert.equal(selectUiTheme("orbis"), true);
+  assert.equal(getUiTheme().preset, "orbis");
   assert.equal(selectUiTheme("midnight"), true);
   assert.equal(getUiTheme().preset, "midnight", "an explicitly selected Midnight Navy remains a separate preset");
   resetUiTheme();

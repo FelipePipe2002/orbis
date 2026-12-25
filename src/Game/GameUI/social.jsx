@@ -22,6 +22,7 @@
 // is already in the player's hand: there it is the app alone, risen from the
 // dock as wide as the screen.
 
+import { DockButton } from "./orbis/Frame.jsx";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getNationFlags } from "../../runtime/assets.js";
@@ -99,15 +100,6 @@ const ensureStyles = () => {
 // --- Glyphs (the launchers' stroke family) -------------------------------------
 
 const stroke = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
-
-// A modern smartphone.
-const RostraDockIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="1.9" {...stroke}>
-    <rect x="5.5" y="2" width="13" height="20" rx="3" />
-    <path d="M10.5 5h3" />
-    <path d="M9.5 19h5" />
-  </svg>
-);
 
 // Rostra's mark: the lectern in a speech bubble, in the accent.
 const RostraMark = ({ size = 26 }) => (
@@ -1051,7 +1043,7 @@ const activeGameId = () => {
   }
 };
 
-const Social = ({ hovered, isOpen, onToggle, setHovered }) => {
+const Social = ({ isOpen, onToggle }) => {
   const [hasOpened, setHasOpened] = useState(false);
   const feed = useRuntimeState("world", selectFeed);
   // Read from storage in an effect, never while rendering: the compiler would
@@ -1084,45 +1076,9 @@ const Social = ({ hovered, isOpen, onToggle, setHovered }) => {
   return (
     <>
       {hasOpened && <SocialPanel isOpen={isOpen} onClose={onToggle} onSeen={markSeen} />}
-      <button
-        type="button"
-        title="Rostra"
+      <DockButton title="Rostra" icon="social" active={isOpen} onClick={onToggle}
         aria-label={unseen > 0 ? `Rostra, ${unseen} new post${unseen === 1 ? "" : "s"}` : "Rostra"}
-        style={{
-          alignItems: "center",
-          background: isOpen
-            ? "var(--oh-ui-glass-active, rgba(59,130,246,0.16))"
-            : hovered
-              ? "var(--oh-ui-glass-hover, rgba(255,255,255,0.08))"
-              : "var(--oh-ui-glass-chip, rgba(255,255,255,0.04))",
-          border: isOpen ? "1px solid var(--oh-ui-glass-active-line, rgba(96,165,250,0.34))" : "1px solid var(--oh-ui-glass-line, rgba(255,255,255,0.1))",
-          borderRadius: "10px",
-          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-          color: "white",
-          cursor: "pointer",
-          display: "flex",
-          fontFamily: "inherit",
-          fontSize: "1.2rem",
-          height: "3.3rem",
-          justifyContent: "center",
-          outline: "none",
-          transform: hovered ? "translateY(-1px)" : "translateY(0)",
-          transition: "all 0.12s ease",
-          width: "3.3rem",
-        }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onClick={onToggle}
-      >
-        <span style={{ display: "inline-flex", position: "relative" }}>
-          <RostraDockIcon />
-          {unseen > 0 && (
-            <span data-no-translate style={{ alignItems: "center", background: ACCENT, border: "1px solid rgba(255,255,255,0.35)", borderRadius: "999px", boxShadow: "0 1px 4px rgba(0,0,0,0.5)", color: "#06171d", display: "flex", fontSize: "0.62rem", fontWeight: 800, height: "1.05rem", justifyContent: "center", lineHeight: 1, minWidth: "1.05rem", padding: "0 0.2rem", position: "absolute", right: "-0.8rem", top: "-0.55rem" }}>
-              {unseen > 9 ? "9+" : unseen}
-            </span>
-          )}
-        </span>
-      </button>
+        badge={unseen > 9 ? "9+" : unseen} />
     </>
   );
 };

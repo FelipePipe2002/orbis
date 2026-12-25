@@ -66,8 +66,8 @@ test("the button is there only while there is a war, beside the dock where Searc
     const dock = dockGeometry(buttons);
     assert.ok(parseFloat(dock.besideWarRoomLeft) >= parseFloat(dock.besideDockLeft) + WAR_ROOM_BUTTON_REM, `Search clears the button beside a dock of ${buttons}`);
   }
-  // Brushed metal, and the panel is not loaded until it is asked for.
-  assert.match(main, /backgroundImage: `url\(\$\{brushedMetalUrl\(160\)\}\)`/);
+  // The opener shares the map tools. The room itself stays lazy.
+  assert.match(main, /<Tool\s+icon="swords"\s+title="War room"/);
   assert.match(main, /const LazyWarRoomPanel = lazy\(\(\) =>\s*import\("\.\/warRoom\.jsx"\)/);
   assert.match(main, /const toggleWarRoom = \(\) => \{\s*setShouldLoadWarRoom\(true\);/);
 });

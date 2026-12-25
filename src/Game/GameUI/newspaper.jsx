@@ -3,6 +3,7 @@
 // opens (runtime/newspaper.js): paper and ink whatever the game's own theme is,
 // set in columns, one column on a phone. Its last editions can be leafed
 // through, and a new one printed whenever something has happened since.
+import { Tool } from "./orbis/Frame.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
@@ -30,12 +31,6 @@ const POINTS = new Set(["growth", "inflation", "unemployment"]);
 const seenKey = (game) => `oh-news-seen|${game.country}|${game.start}`;
 const readSeen = (game) => { try { return localStorage.getItem(seenKey(game)) ?? ""; } catch { return ""; } };
 const writeSeen = (game, id) => { try { localStorage.setItem(seenKey(game), id); } catch { /* (Private windows keep nothing.) */ } };
-
-const NewsIcon = () => (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 5h13v14H6a2 2 0 0 1-2-2z" /><path d="M17 9h3v8a2 2 0 0 1-2 2h-1" /><path d="M7 8.5h7" /><path d="M7 12h3v3.5H7z" /><path d="M12.5 12H14M12.5 15.5H14" />
-    </svg>
-);
 
 const Flags = ({ countries, world, flags }) => {
     const urls = countries.slice(0, 2).map((name) => ({ name, url: resolvePolityFlag({ polity: { polityKey: name, code: name, name }, world, flags }).imageUrl })).filter((entry) => entry.url);
@@ -170,24 +165,23 @@ export const NewsButton = ({ dockStyle }) => {
     if (!game.country) return null;
     return (
         <>
-        <button
-        type="button"
+        <Tool
+        icon="news"
+        label="News"
         title="News"
         aria-label={isNew ? "News: a new edition" : "News"}
         data-oh-theme-hud=""
         data-news-button={isNew ? "new" : "read"}
-        className="oh-news-button"
+        className="orb-right"
         onClick={() => setOpen(true)}
         style={{
             ...dockStyle,
             // On top of the stack: over the country's flag, or on a phone, where that is not shown, over the advisor.
             bottom: `calc(${isMobile ? "7.05rem" : "11.5rem"} + ${SAFE_BOTTOM})`,
-            height: isMobile ? "3.2rem" : "4rem", width: isMobile ? "3.2rem" : "4rem", borderRadius: isMobile ? "12px" : "14px",
         }}
         >
-        <NewsIcon />
-        {isNew && <span className="oh-news-dot" aria-hidden="true" />}
-        </button>
+        {isNew && <span className="orb-count" aria-hidden="true">New</span>}
+        </Tool>
         {open && <Newspaper world={world} game={game} onClose={close} onSeen={onSeen} />}
         </>
     );

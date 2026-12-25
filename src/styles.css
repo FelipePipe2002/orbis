@@ -1,3 +1,110 @@
+/*! Orbis — interface components, AGPL-3.0-or-later (see LICENSE). */
+@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-display: swap; src: url(./assets/fonts/cormorant-garamond-400.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url(./assets/fonts/cormorant-garamond-400-italic.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 500; font-display: swap; src: url(./assets/fonts/cormorant-garamond-500.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 600; font-display: swap; src: url(./assets/fonts/cormorant-garamond-600.woff2) format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-weight: 700; font-display: swap; src: url(./assets/fonts/cormorant-garamond-700.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 400; font-display: swap; src: url(./assets/fonts/libre-baskerville-400.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 400; font-style: italic; font-display: swap; src: url(./assets/fonts/libre-baskerville-400-italic.woff2) format("woff2"); }
+@font-face { font-family: "Libre Baskerville"; font-weight: 700; font-display: swap; src: url(./assets/fonts/libre-baskerville-700.woff2) format("woff2"); }
+
+:root {
+  color-scheme: dark;
+
+  /* Grounds: charcoal with a breath of green, never brown. The cool ground is what keeps the brass from looking like a tavern. */
+  --orb-ground: #090d0d;
+  --orb-sunken: #0d1212;
+  --orb-panel: #101615;
+  --orb-raised: #151b1a;
+  --orb-hover: #1b211f;
+  --orb-field: #151a19;
+
+  /* Brass: lines, icons, headings. Not surfaces. */
+  --orb-brass-deep: #7c5b28;
+  --orb-brass: #a57836;
+  --orb-brass-lit: #c49a55;
+  --orb-brass-bright: #e0bd78;
+
+  /* Paper: what is read at length, and what the player writes. */
+  --orb-paper: #e4d2ae;
+  --orb-paper-edge: #876737;
+  --orb-paper-rule: rgb(85 52 17 / 24%);
+  --orb-paper-wash: rgb(85 52 17 / 8%);
+
+  /* Ink */
+  --orb-text: #d8c49d;
+  --orb-muted: #98896d;
+  --orb-faint: #6f6350; /* lines and marks only: too dark to read on a panel */
+  --orb-ink: #251c12;
+  --orb-ink-muted: #5a4c39;
+
+  /* Lines: brass, never white */
+  --orb-line: rgb(181 135 69 / 42%);
+  --orb-line-soft: rgb(181 135 69 / 18%);
+  --orb-line-chosen: #b88943;
+
+  /* What a thing means. Ink on its own ground. */
+  --orb-good: #8aa36c;      --orb-good-bg: #27321f;
+  --orb-watch: #bd995b;     --orb-watch-bg: #32291c;
+  --orb-risk: #d18b73;      --orb-risk-bg: #47251d;
+  --orb-info: #8da9b5;      --orb-info-bg: #243039;
+  --orb-rare: #7fa89a;      --orb-rare-bg: #20312c;
+
+  /* The one great button of a region */
+  --orb-act: #7d5829;
+  --orb-act-hover: #8b6430;
+  --orb-act-edge: #c09650;
+  --orb-act-ink: #f0d7a5;
+
+  --orb-display: "Cormorant Garamond", "EB Garamond", Georgia, "Noto Serif", "Times New Roman", serif;
+  --orb-body: "Libre Baskerville", Georgia, "Noto Serif", "Times New Roman", serif;
+
+  --orb-page: 23px;
+  --orb-title: 17px;
+  --orb-read: 16px;
+  --orb-base: 15px;
+  --orb-small: 13px;
+  --orb-meta: 12px;
+  --orb-caps: 0.035em;
+
+  --orb-radius: 4px;
+  --orb-radius-in: 3px;
+  --orb-1: 6px;
+  --orb-2: 10px;
+  --orb-3: 14px;
+  --orb-4: 20px;
+
+  --orb-shadow: inset 0 1px 0 rgb(224 189 120 / 9%), inset 0 -1px 0 rgb(0 0 0 / 38%), inset 0 0 0 1px rgb(0 0 0 / 65%), 0 2px 8px rgb(0 0 0 / 32%);
+  --orb-shadow-paper: inset 0 0 22px rgb(82 51 17 / 14%), 0 2px 4px rgb(0 0 0 / 35%);
+  --orb-quick: 140ms;
+  --orb-cut-edge: rgb(181 135 69 / 30%);
+  --orb-cut-line: rgb(181 135 69 / 14%);
+  --orb-cut-mark: rgb(196 154 85 / 62%);
+  --orb-risk-line: rgb(145 67 49 / 75%);
+  --orb-tag-line: rgb(181 135 69 / 24%);
+  --orb-scroll: #6b4f26;
+  --orb-track: #0a0f0e;
+  --orb-paper-slide: rgb(85 52 17 / 40%);
+  --orb-sea: #2c4148;
+}
+
+/* Players with a saved palette keep its surfaces and accents. Paper and the
+   colours that describe the game are independent of a device's palette. */
+:root[data-oh-ui-theme]:not([data-oh-ui-theme="orbis"]) {
+  --orb-panel: var(--oh-ui-bg);
+  --orb-raised: var(--oh-ui-surface);
+  --orb-field: var(--oh-ui-surface);
+  --orb-sunken: var(--oh-ui-header);
+  --orb-hover: var(--oh-ui-hover);
+  --orb-brass-lit: var(--oh-ui-accent);
+  --orb-brass-bright: var(--oh-ui-accent);
+  --orb-line-chosen: var(--oh-ui-accent);
+  --orb-line: var(--oh-ui-line);
+  --orb-text: var(--oh-ui-text);
+  --orb-muted: var(--oh-ui-muted);
+}
+:root[data-orb-still] { --orb-quick: 0ms; }
+
 html,
 body,
 #root {
@@ -59,6 +166,43 @@ body {
   --oh-hud-shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255,255,255,0.1);
   --oh-hud-glass: blur(14px) saturate(1.18);
   --oh-hud-blur: var(--oh-hud-glass);
+}
+
+/* Bridge older controls until their screen moves over. Map ownership,
+   relations, weather and political colours never read these tokens. */
+:root[data-oh-ui-theme="orbis"] {
+  --oh-ui-bg: var(--orb-sunken);
+  --oh-ui-surface: var(--orb-raised);
+  --oh-ui-accent: var(--orb-brass-lit);
+  --oh-ui-raised: var(--orb-raised);
+  --oh-ui-header: var(--orb-panel);
+  --oh-ui-hover: var(--orb-hover);
+  --oh-ui-active: var(--orb-brass-deep);
+  --oh-ui-text: var(--orb-text);
+  --oh-ui-muted: var(--orb-muted);
+  --oh-ui-focus: var(--orb-brass-bright);
+  --oh-ui-line: var(--orb-line);
+  --oh-ui-overlay: var(--orb-panel);
+  --oh-ui-overlay-strong: var(--orb-sunken);
+  --oh-ui-overlay-card: var(--orb-raised);
+  --oh-ui-overlay-header: var(--orb-panel);
+  --oh-grey-bg: var(--orb-ground);
+  --oh-grey-surface: var(--orb-panel);
+  --oh-grey-raised: var(--orb-raised);
+  --oh-grey-selected: var(--orb-sunken);
+  --oh-grey-border: var(--orb-line-soft);
+  --oh-grey-border-strong: var(--orb-line);
+  --oh-grey-text: var(--orb-text);
+  --oh-grey-muted: var(--orb-muted);
+  --oh-grey-faint: var(--orb-muted);
+  --oh-hud-bg: var(--orb-panel);
+  --oh-hud-bg-strong: var(--orb-panel);
+  --oh-hud-bg-soft: var(--orb-raised);
+  --oh-hud-border: var(--orb-line);
+  --oh-hud-border-strong: var(--orb-line-chosen);
+  --oh-hud-blur: none;
+  --oh-hud-shadow: var(--orb-shadow);
+  --oh-hud-shadow-soft: var(--orb-shadow);
 }
 
 /* While the map paints the glass itself (Map/frostedPanels.js). */
@@ -654,21 +798,21 @@ button:active:not(:disabled) {
 /* Only opt-in appearance presets tint the Rostra navigation on hover.
    Scenario cards, map colors and Default (Original) keep their own finishes. */
 @media (hover: hover) {
-  [data-oh-ui-theme]:not([data-oh-ui-theme="default"]) [data-oh-theme-nav]:hover:not(:disabled) {
+  [data-oh-ui-theme]:not([data-oh-ui-theme="orbis"]) [data-oh-theme-nav]:hover:not(:disabled) {
     outline: 1px solid color-mix(in srgb, var(--oh-ui-accent) 38%, transparent);
     outline-offset: -1px;
   }
 }
-[data-oh-ui-theme]:not([data-oh-ui-theme="default"]) [data-oh-theme-nav]:focus-visible {
+[data-oh-ui-theme]:not([data-oh-ui-theme="orbis"]) [data-oh-theme-nav]:focus-visible {
   outline: 2px solid var(--oh-ui-focus);
   outline-offset: 2px;
 }
 /* The map dock keeps its own glass/flag surfaces; only the interaction rim is themed. */
-[data-oh-ui-theme]:not([data-oh-ui-theme="default"]) [data-oh-theme-hud]:hover:not(:disabled) {
+[data-oh-ui-theme]:not([data-oh-ui-theme="orbis"]) [data-oh-theme-hud]:hover:not(:disabled) {
   outline: 1px solid var(--oh-ui-accent);
   outline-offset: 1px;
 }
-[data-oh-ui-theme]:not([data-oh-ui-theme="default"]) [data-oh-theme-hud]:focus-visible {
+[data-oh-ui-theme]:not([data-oh-ui-theme="orbis"]) [data-oh-theme-hud]:focus-visible {
   outline: 2px solid var(--oh-ui-focus);
   outline-offset: 2px;
 }

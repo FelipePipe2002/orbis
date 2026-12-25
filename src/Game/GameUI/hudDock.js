@@ -1,5 +1,5 @@
 /*! Open Historia — the bottom-left launcher dock's geometry, in one place © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-// The dock is the rounded pill at the bottom left holding the launchers: Chat,
+// The dock is the brass-edged tray at the bottom left holding the launchers: Chat,
 // Actions (with Projects & Operations as its second tab) and Rostra, the social
 // network, in the slot Projects had until 2026-11-02. Its width is a function of how many there
 // are, and the Search control sits just to the right of it.

@@ -68,5 +68,7 @@ test("« opens the Events panel during a skip that is being watched live", () =>
     // Behind the spinner (live skips off) nothing streams into it, so it still waits.
     assert.match(time, /const \[skipInFlight, setSkipInFlight\] = useState\(false\);/);
     assert.match(time, /setSkipInFlight\(live\);/);
-    assert.match(time, /onClick=\{\(\) => togglePanel\("history"\)\}/);
+    assert.match(time, /onEvents=\{\(\) => togglePanel\("history"\)\}/);
+    const frame = fs.readFileSync(new URL("./orbis/Frame.jsx", import.meta.url), "utf8");
+    assert.match(frame, /aria-label="Events"[^>]*onClick=\{onEvents\}/);
 });

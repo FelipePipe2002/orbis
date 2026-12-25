@@ -1,4 +1,5 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { DatePlate } from "./orbis/Frame.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import dayjs from "dayjs";
@@ -228,46 +229,6 @@ const panelSurface = {
     position: "fixed",
     width: PANEL_WIDTH,
     zIndex: 9998,
-};
-
-// The date bar takes the theme's glass, as the menu button and the session
-// pill beside it do; the HUD's own glass alone stayed all but the default's
-// dark grey under a palette.
-const widgetSurface = {
-    alignItems: "center",
-    backdropFilter: "var(--oh-hud-blur)",
-    backgroundColor: "var(--oh-ui-glass-pill, var(--oh-hud-bg-strong))",
-    border: "1px solid var(--oh-hud-border)",
-    borderRadius: "14px",
-    boxShadow: "var(--oh-hud-shadow-soft)",
-    color: "white",
-    display: "flex",
-    fontFamily: "sans-serif",
-    gap: "0.25rem",
-    height: "3.5rem",
-    justifyContent: "center",
-    padding: "0 0.5rem",
-    position: "fixed",
-    width: "min(18rem, calc(100vw - 0.9rem))",
-    zIndex: 9999,
-};
-
-const buttonStyle = {
-    alignItems: "center",
-    background: "none",
-    border: "none",
-    borderRadius: "6px",
-    color: "rgba(255,255,255,0.7)",
-    cursor: "pointer",
-    display: "flex",
-    flexShrink: 0,
-    fontSize: "1.5rem",
-    fontWeight: "900",
-    height: "2rem",
-    justifyContent: "center",
-    lineHeight: 1,
-    transition: "all 0.15s ease",
-    width: "2rem",
 };
 
 const formatDate = (value, pattern = "MMM D, YYYY") => {
@@ -2675,13 +2636,7 @@ const DateWidget = ({
     const [undoCount, setUndoCount] = useRestorePointReading(loadRollbackSnapshotCount, 0, [gameData?.round]);
     const openPanel = typeof onSetPanel === "function" ? activePanel : localOpenPanel;
     const isMobile = useIsMobile();
-    // Wherever the « » are finger-sized (a touch screen, a phone either way
-    // up), the country sits over the date: beside it, it was cut to its first
-    // letters.
-    const touch = useTouchPrimary();
-    const stackCountry = isMobile || touch;
     const countryButton = isMobile && typeof onToggleCountry === "function";
-    const CountryStack = countryButton ? "button" : "div";
     // The player's switch, or the system's reduced-motion setting.
     const disableEventCamera = useMotionSetting(MAP_SETTING_KEYS.disableEventCamera);
 
@@ -4055,117 +4010,17 @@ const DateWidget = ({
         restorePointMissing={restorePointMissing && !olderTurnRecord}
         />
 
-        <div
-        style={{
-            ...widgetSurface,
-            ...dockStyle,
-            top: topOffset,
-            height: isMobile ? "3.2rem" : "3.5rem",
-            // The player's country sits beside the date. On phones the standalone
-            // pill would cover the date, so stretch the widget; on desktop cap the
-            // width so a long fantasy country name ellipsizes instead of sprawling.
-            ...(isMobile
-                ? { width: "min(24rem, calc(100vw - 4.5rem))", borderRadius: "12px" }
-                : playerCountry
-                ? { maxWidth: "min(28rem, calc(100vw - 8rem))" }
-                : null),
-        }}
-        >
-        <button
-        type="button"
-        className="oh-tap"
-        aria-label="Events"
-        style={{
-            ...buttonStyle,
-            color: openPanel === "history" ? "var(--oh-ui-glass-active-text, #bfdbfe)" : buttonStyle.color,
-        }}
-        onClick={() => togglePanel("history")}
-        onMouseEnter={(event) => {
-            if (openPanel !== "history") {
-                event.currentTarget.style.color = "white";
-            }
-        }}
-        onMouseLeave={(event) => {
-            if (openPanel !== "history") {
-                event.currentTarget.style.color = buttonStyle.color;
-            }
-        }}
-        >
-        {"\u00AB"}
-        </button>
-
-        <div style={{ alignItems: "center", display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", minWidth: 0 }}>
-        {playerCountry ? (
-            // On a touch screen the country sits over the date: the buttons are
-            // finger-sized, and side by side the name was cut down to its first
-            // few letters.
-            <CountryStack
-            {...(countryButton ? { type: "button", onClick: onToggleCountry, "aria-expanded": countryOpen } : null)}
-            style={{
-                ...(stackCountry
-                    ? { alignItems: "center", display: "flex", flexDirection: "column", gap: "0.1rem", justifyContent: "center", maxWidth: "100%", minWidth: 0 }
-                    : { alignItems: "baseline", display: "flex", gap: "0.5rem", justifyContent: "center", maxWidth: "100%", minWidth: 0 }),
-                ...(countryButton ? { background: "none", border: 0, color: "inherit", cursor: "pointer", font: "inherit", padding: 0 } : null),
-            }}
-            >
-            <span
-            style={{
-                color: countryButton && countryOpen ? "var(--oh-ui-glass-active-text, #bfdbfe)" : "var(--oh-ui-accent, rgba(147,197,253,0.88))",
-                fontSize: isMobile ? "0.68rem" : "0.8rem",
-                fontWeight: 700,
-                letterSpacing: "0.05em",
-                minWidth: 0,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                textTransform: "uppercase",
-                whiteSpace: "nowrap",
-                // A column's items are as wide as their text unless told otherwise.
-                ...(stackCountry ? { maxWidth: "100%" } : null),
-            }}
-            >
-            {playerCountry}
-            </span>
-            <span style={{ color: "rgba(255,255,255,0.94)", flexShrink: 0, fontSize: isMobile ? "0.82rem" : "0.95rem", letterSpacing: "0.02em", whiteSpace: "nowrap" }}>
-            {displayDate}
-            </span>
-            </CountryStack>
-        ) : (
-            <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.95rem", letterSpacing: "0.02em" }}>
-            {displayDate}
-            </div>
-        )}
-        </div>
-
-        <button
-        type="button"
-        className="oh-tap"
-        aria-label="Timeline"
-        style={{
-            ...buttonStyle,
-            color: openPanel === "skip" ? "#e4e4e7" : buttonStyle.color,
-        }}
-        onClick={() => {
-            if (isLoading) {
-                setPanel("skip");
-                return;
-            }
-
-            togglePanel("skip");
-        }}
-        onMouseEnter={(event) => {
-            if (openPanel !== "skip") {
-                event.currentTarget.style.color = "white";
-            }
-        }}
-        onMouseLeave={(event) => {
-            if (openPanel !== "skip") {
-                event.currentTarget.style.color = buttonStyle.color;
-            }
-        }}
-        >
-        {isLoading ? <SpinnerRing size={15} tone="rgba(255,255,255,0.28)" /> : "\u00BB"}
-        </button>
-        </div>
+        <DatePlate
+          style={{ ...dockStyle, top: topOffset }}
+          country={playerCountry}
+          date={displayDate}
+          countryOpen={countryOpen}
+          onCountry={countryButton && playerCountry ? onToggleCountry : null}
+          busy={isLoading}
+          openPanel={openPanel}
+          onEvents={() => togglePanel("history")}
+          onTime={() => isLoading ? setPanel("skip") : togglePanel("skip")}
+        />
         </>
     );
 };

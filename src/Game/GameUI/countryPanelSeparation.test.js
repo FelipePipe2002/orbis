@@ -21,8 +21,8 @@ test("standalone player flag opens an independent country drawer", () => {
   assert.match(main, /isCountryOpen/);
   assert.match(main, /LazyCountryPanel/);
   assert.match(main, /setIsAdvisorOpen\(false\);\s*setIsCountryOpen/);
-  assert.match(other, /height: "4rem"/);
-  assert.match(other, /width: "4rem"/);
+  assert.match(other, /className="orb-right orb-country"/);
+  assert.match(read("orbis/frame.css"), /\.orb-tool\.orb-right \{[^}]*width: 4rem;[^}]*min-height: 4rem/);
   assert.match(other, /Open .* country panel/);
   assert.match(panel, /<StatsPane active=\{open\}/);
   assert.match(panel, />Country</);

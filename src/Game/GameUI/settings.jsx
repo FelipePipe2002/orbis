@@ -1,4 +1,5 @@
 /*! Open Historia — portions (reasoning toggle + small-screen menu) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Tool } from "./orbis/Frame.jsx";
 import React, { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -1767,32 +1768,11 @@ const SocialLinks = ({ discordUrl, redditUrl, githubUrl }) => {
 // `hidden` while the menu is open: the menu grows out of this button and
 // shrinks back into it, so the button itself steps aside meanwhile.
 const SettingsButton = ({ onToggle, topOffset = "0.5rem", hidden = false }) => {
-    const isMobile = useIsMobile();
+    if (hidden) return null;
     return (
-        <button
-        type="button"
-        aria-label="Open game menu"
-        title="Game menu"
-        data-oh-theme-hud=""
-        onClick={onToggle}
-        style={{
-            ...baseStyle,
-            top: topOffset,
-            left: `calc(0.5rem + ${SAFE_LEFT})`,
-            height: isMobile ? "3.2rem" : "2.85rem",
-            width: isMobile ? "3.2rem" : "2.85rem",
-            cursor: "pointer",
-            fontSize: isMobile ? "1.3rem" : "1.2rem",
-            fontWeight: 800,
-            borderRadius: isMobile ? "12px" : "12px",
-            background: "var(--oh-ui-glass-pill, rgba(35,35,39,0.53))",
-            opacity: hidden ? 0 : 1,
-            pointerEvents: hidden ? "none" : "auto",
-            transition: "opacity 180ms ease 40ms",
-        }}
-        >
-        ☰
-        </button>
+        <Tool className="orb-menu" icon="menu" aria-label="Open game menu" title="Game menu"
+            data-oh-theme-hud="" onClick={onToggle}
+            style={{ top: topOffset, left: `calc(0.5rem + ${SAFE_LEFT})` }} />
     );
 };
 
