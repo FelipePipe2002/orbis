@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personPortrait.js, personChain.js SHOWN, personTalk.js buildSaidRequest, personScene.js buildPlayRequest, runtime/person.js bonds, AI/localChain.js.
+    id: "2026-12-people-of-your-own",
+    kind: "minor",
+    date: "2026-12-30",
+    banners: [{
+      title: "People of your own",
+      items: [
+        "The people around you are somebody now: they have a past, a way of talking and something they keep to themselves. Read who they are under People you know.",
+        "Talking feels like talking. They answer what you said, ask back, make plans with you and remember them, and the answer comes sooner.",
+        "Step into a page and those who are there react like people. Nobody knows your family or your past before you have told them.",
+        "You see why somebody has come closer or grown colder. Friendship takes more than one good day.",
+        "Pages are plainer and funnier: people who want things of each other, favours, invitations and small quarrels that go on from page to page.",
+        "Governing a country, your own events now read as one story, each picking up the one before.",
+      ],
+    }],
+  },
+  {
     // AI/personChain.js, gameplay.js tellAsChain, runtime/lifeWorld.js storyHolds, runtime/flyTo.js, runtime/person.js loose.
     id: "2026-12-one-chain-of-days",
     kind: "minor",

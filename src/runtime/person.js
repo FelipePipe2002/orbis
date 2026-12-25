@@ -34,6 +34,8 @@ const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").tri
 const fold = (value) => clean(value, 400).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const mark = (value, fallback) => (Number.isFinite(Number(value)) && value !== null && value !== "" ? Math.max(0, Math.min(100, Math.round(Number(value)))) : fallback);
+// (Taken for a person, somebody's owl wrote them a letter: "Boss, Harry coughed blood.")
+const isBeast = (is) => /(?:^|\s)(?:owl|dog|puppy|cat|kitten|horse|pony|mare|toad|rat|parrot|rabbit|hamster|goat|donkey|mule|mutt)$/i.test(is) && !/talking|speaking/i.test(is);
 const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0);
 
 // So much is written of them in short; what lies behind it has a place of its own (lore.js).
@@ -97,9 +99,15 @@ const normalizeKnown = (raw) => {
     ...remembered(raw),
     talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
-    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true ? { animal: true } : {}),
+    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
+    // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
+    ...(clean(raw.portrait, 520) ? { portrait: clean(raw.portrait, 520) } : {}), ...(clean(raw.hides, 230) ? { hides: clean(raw.hides, 230) } : {}),
+    // What last brought them closer or further away: what a player reads beside how they feel.
+    ...(clean(raw.why?.text, 160) ? { why: { text: clean(raw.why.text, 160), date: clean(raw.why.date, 20), up: raw.why.up === true } } : {}),
+    // How much closer they have come on the last day they did (grownBy).
+    ...(clean(raw.risen?.date, 20) ? { risen: { date: clean(raw.risen.date, 20), by: Math.max(0, sum(raw.risen.by)) } } : {}),
     // How they write and talk, and what they call the player's person.
-    ...(clean(raw.voice?.way) ? { voice: { way: clean(raw.voice.way, 120), calls: clean(raw.voice.calls, 40) } } : {}),
+    ...(clean(raw.voice?.way) ? { voice: { way: clean(raw.voice.way, 230), calls: clean(raw.voice.calls, 40) } } : {}),
     // What they are good at, asked with it; none until then.
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
     // What has happened in their own life. `known`: the player's person has heard of it.
@@ -108,6 +116,8 @@ const normalizeKnown = (raw) => {
     ...(list(raw.own).length ? { own: list(raw.own).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(entry?.known === true ? { known: true } : entry?.secret === true ? { secret: true } : {}) })).filter((entry) => entry.text).slice(-OWN_MOST) } : {}),
     // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
     ...(raw.at === "school" ? { at: "school" } : {}),
+    // Who lives somewhere else: they call or write (a mother in another town had handed over a plate of sweets).
+    ...(raw.away === true ? { away: true } : {}),
     // What they came with last, so that it is something else the next time (AI/personRequest.js actAbout).
     ...(clean(raw.came, 120) ? { came: clean(raw.came, 120) } : {}),
     // What they felt and wanted before the last talk, to begin it anew.
@@ -221,7 +231,9 @@ export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|thei
 export const pageTold = (entry, most = 600) => clean(entry?.you && !entry.lines?.length ? `(“You” is the player.) ${entry.text}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
 
 // Whether somebody was in a page: it is about them, or they speak in it.
-export const wasThere = (entry, name) => entry?.who === name || list(entry?.lines).some((line) => !line.me && line.who === name);
+// (A page told to "you" names those who are in it, by their first name mostly: a flatmate did not know of the dinner she had been cooked.)
+const isNamed = (told, name) => { const words = ` ${String(told ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `; return [name, name.split(" ")[0]].some((one) => one.length > 2 && words.includes(` ${one.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `)); };
+export const wasThere = (entry, name) => entry?.who === name || list(entry?.lines).some((line) => !line.me && line.who === name) || (entry?.you === true && isNamed(entry.text, name));
 
 // What things cost there, for whoever is asked for a price: about, by what people earn.
 export const pricesTold = (money) => { const about = (share) => moneyText(round2(money.usual * share), money.unit); return `An ordinary month's pay is ${about(1)}; a small flat costs about ${about(0.33)} a month, a room ${about(0.16)}, a week's food ${about(0.09)}, an evening out ${about(0.03)}, a day's casual work brings ${about(0.045)}.`; };
@@ -664,9 +676,17 @@ export const MOVE_WORDS = Object.freeze(Object.keys(MOVES));
 export const HURTS = Object.freeze({ "nothing": 0, "a scratch or a bruise": 6, "hurt: it needs somebody to look after it": 28, "badly hurt": 50 });
 export const FEELS = Object.freeze({ "the same": 0, closer: 7, colder: -8 });
 
+// (Nor does one day make a friend for life: a meal, a talk and a borrowed tool, and a flatmate of two days "loved" them.)
+const DAYS_MOST = 8;
+const grownBy = (one, feels, date) => {
+  if (!(feels > 0)) return { feels: mark(one.feels + feels, one.feels) };
+  const today = date && one.risen?.date === date ? one.risen.by : 0;
+  const by = Math.max(0, Math.min(DAYS_MOST - today, Math.max(1, Math.round(feels * Math.min(1, (100 - one.feels) / 50)))));
+  return { feels: mark(one.feels + by, one.feels), ...(date ? { risen: { date, by: today + by } } : {}) };
+};
 const heard = (people, name, { date = "", feels = 0, text = "", wants = "", says = "" }) => people.map((one) => (fold(one.name) !== fold(name) ? one : {
   // (The more they like them, the less one more hour adds: a boy she had met that morning was as close to her as her father.)
-  ...one, feels: mark(one.feels + (feels > 0 ? Math.max(1, Math.round(feels * Math.min(1, (100 - one.feels) / 50))) : feels), one.feels), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
+  ...one, ...grownBy(one, feels, date), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
   memory: text ? [...one.memory, { date, text: clean(text, 200) }] : one.memory,
   talk: clean(says) ? [...one.talk, { me: false, text: clean(says, 600), date }].slice(-TALK_MOST) : one.talk,
 }));
@@ -755,6 +775,9 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   for (const [index, one] of list(lived?.others).entries()) {
     if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, ...(one.story ? { text: one.story, ...chained(one) } : { lines: [{ who: one.who, says: one.message }] }) });
   }
+  // (What the days have done between them and the others, with the reason: AI/personChain.js.)
+  for (const one of list(lived?.bonds)) people = people.map((other) => (fold(other.name) !== fold(one.who) ? other : { ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0], why: { text: one.because, date: to, up: one.up === true } }));
+  for (const one of list(lived?.met)) people = withMet({ ...person, people }, { ...one, feels: 54 }, { date: to }).people;
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
@@ -890,6 +913,14 @@ const SWAY_MOST = [-12, 6];
 export const agreedDue = (person, to) => person.agreed.filter((one) => one.day && compareGameDates(one.day, to) <= 0);
 // (`day`: it is that day's and no other's. Left open, the 9B told of a call the day
 // before to say the dance was on, and the dance was never danced, 2026-12-23.)
+// Whether they have written down themselves what they agreed on: it is one thing to do, and not two. (Foam promised in a talk and planned as
+// well was bought on Friday and again on Sunday.)
+const matterOf = (value, but) => new Set(fold(value).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !but.has(word)).map((word) => word.slice(0, 5)));
+export const alsoPlanned = (person, one) => {
+  const but = new Set([person.name, ...person.people.map((other) => other.name)].flatMap((name) => fold(name).split(" ")).concat("with", "that", "will", "have", "agreed", "today", "tomorrow", "from", "them", "this"));
+  const agreed = matterOf(one.text, but);
+  return person.plans.some((plan) => [...matterOf(plan.text, but)].filter((word) => agreed.has(word)).length >= 2);
+};
 export const agreedPlan = (one, day = one.day) => ({ id: one.id, day: one.day, text: `Be there on ${day}, as agreed with ${one.who}: ${one.text}` });
 
 // Work somebody has given them for certain, and what it pays.

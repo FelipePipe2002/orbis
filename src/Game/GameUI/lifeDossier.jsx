@@ -158,6 +158,8 @@ const People = ({ person, life, date }) => {
         <div style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
         {[...person.people].sort((one, other) => one.feels - other.feels).map((one) => (
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={one.wants}>
+            {one.portrait && <p style={{ ...textStyle, color: "rgba(255,255,255,0.72)", fontSize: "0.76rem" }} data-no-translate>{one.portrait}</p>}
+            {one.why?.text && <p style={{ ...textStyle, color: one.why.up ? "#8fd6a8" : "#e39a9a", fontSize: "0.74rem" }}><span aria-hidden="true">{one.why.up ? "▲" : "▼"}</span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
             {one.own?.some((entry) => entry.known) && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known).text}</span></p>}
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
             {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, alsoPlanned, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -283,4 +283,23 @@ test("how what stood open has ended is the first page of the new days", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], diary: [{ id: "story-a", kind: "story", date: "1992-12-25", round: 3, title: "The brew", text: "Three glasses.", over: true }] });
   const after = withDaysLived(nell, { endings: [{ id: "a", title: "Whiskers", text: "It was a cat's hair, and Hermione has fur on her face." }], plans: [{ id: "p", text: "I read to her", date: "1992-12-27", went: "done", comes: "She listens.", title: "Reading", story: "She listens." }] }, { from: "1992-12-25", to: "1993-01-02", round: 4 });
   assert.deepEqual(after.diary.filter((entry) => entry.round === 4).map((entry) => entry.title), ["Whiskers", "Reading"]);
+});
+
+test("what was agreed and is planned as well is done once", () => {
+  const person = normalizePerson({ name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }], plans: [{ id: "a", text: "I buy foam and quieten the fridge" }] });
+  assert.equal(alsoPlanned(person, { text: "Mara will buy the foam today for the fridge" }), true);
+  assert.equal(alsoPlanned(person, { text: "Mara comes to dinner with Pim" }), false);
+});
+
+test("one day does not make a friend for life", () => {
+  const person = normalizePerson({ name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] });
+  const lived = { bonds: [{ who: "Pim", up: true, because: "you shared a meal" }, { who: "Pim", up: true, because: "you lent him a saw" }] };
+  const once = withDaysLived(person, lived, { from: "2001-02-01", to: "2001-02-02" });
+  assert.equal(once.people[0].feels, 58);
+  assert.equal(withDaysLived(normalizePerson(once), lived, { from: "2001-02-02", to: "2001-02-03" }).people[0].feels > 58, true);
+});
+
+test("somebody's owl is an animal, whatever was made of it", () => {
+  const { people } = normalizePerson({ name: "Mara", people: [{ name: "Archie", is: "her owl" }, { name: "Pim", is: "the man with the dog cart" }] });
+  assert.deepEqual(people.map((one) => one.animal === true), [true, false]);
 });

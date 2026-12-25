@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
+import { readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 
 const date = "2026-07-19";
@@ -96,4 +96,10 @@ test("a talk that went astray is begun anew", () => {
   const anew = withTalkBegunAnew(said(said(person, "What?"), "Why?"), "Mr. Gutierrez");
   const [one] = anew.people;
   assert.deepEqual([one.wants, one.feels, one.talk.map((line) => line.text), one.memory.length, anew.agreed.length], ["The rent", 54, ["Shall we?"], 0, 0]);
+});
+
+test("an answer told as in a novel is a deed and what is said", () => {
+  const person = { name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] };
+  assert.equal(readSaid('I laughed until I cried. "Badly? You spun like a top." I pushed the jar over. "Take it.', person, "Pim"), "*I laughed until I cried.* Badly? You spun like a top. *I pushed the jar over.* Take it.");
+  assert.equal(readSaid('*nods* He called it "a hole", and it was.', person, "Pim").includes("*nods*"), true);
 });

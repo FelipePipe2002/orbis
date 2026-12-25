@@ -188,12 +188,23 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 "Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.
 
 - **The game lays the days out** (`layDays`, `eventsFor`): how many events, on which day, at what hour; what is certain (`beatsOf`: plans, visits, letters, news, the scenario's story) in its order; and what goes into those between (`GOES_IN`). Asked to plan them itself, the 35B took a minute for a list in which dinner came before the train.
-- **Then it is asked what happens, in plain words** (`buildIdeasRequest`, some 20 s): a numbered list, "throw away what one would expect", and one thing that runs through at least four of them. In fields it filled in what one expects. With thinking switched on it thought for two minutes and never answered.
-- **Then the pages, three at a time** (`buildPagesRequest`), to "you", with an example of the manner. What was told before is given as its notes, and only the end of the last page as it stands: with the pages themselves in view, a bus driver's week was from its fifth page on the first four over again. A sentence that has stood there is left out by code (`readPages`).
+- **Then it is asked what happens, in plain words** (`buildIdeasRequest`, some 6 s): a numbered list, one sentence each, built as "somebody wants something, but …, and so …". (Free, it gave "Vera refused, citing patient privacy"; told to surprise, a key taken out of a dog's stomach with a spoon. The "but" gives the turn and the "and so" what the next page begins with.) An example here is copied, name by name; so there is none.
+- **Then the pages, three at a time** (`buildPagesRequest`), to "you". The manner is shown, not described: two finished pages of another life stand before the question as if they had been asked for and answered (`SHOWN`, `askLocalText` `shown`). Fifteen rules against smells, light and silence had changed nothing; two pages changed all of it. The notes are one sentence each on purpose: longer ones were copied out. With no notes at all it fell apart after four pages ("You go to the door. You open it."). What was told before is given as its notes, and only the end of the last page as it stands. A sentence that has stood there, or stands twice on a page, is left out by code (`readPages`).
+- **What goes into the free pages is people** (`GOES_IN`): a favour, an hour with somebody, two who want different things, something that goes well, a new face. Things that cannot be explained are for worlds that have such things.
 - **What stays open** (`buildLeftRequest`, `person.loose`) goes into the next days, and into every talk.
 - **Own moments run through** (`storyHolds`) where they only settle something of the player's person, or where the next one follows within a day. A House is chosen first (`buildChosenRequest`), so that the pages after it know it. Going back to such a page unsettles it again (`chosen` of the last days).
 - **A page has a place** (`at`), a town it names or where they live, and the map goes there (`runtime/flyTo.js`).
 - Where the chain cannot be told, the days are told page by page, as before.
+
+## The people of an ordinary life
+
+"Do you think it is playable, like have relations, talks, role like a normal life" (a player, 2026-12-26). A young man was played who moves into a flat in Rosario with two strangers.
+
+- **Who they are** (`AI/personPortrait.js`): asked for once more, in plain words, for everybody known: three sentences on what they have lived through and what is good and hard about them, how they are to talk to, and one thing they hide. (A line in a form gave "moves quietly, avoids eye contact", and so she did on every page. Asked for a habit and a thing they carry, a flatmate clicked her keychain on every page.) What they hide is for the model alone.
+- **A talk is a talk** (`buildSaidRequest`): the lines go to the model turn by turn, and the answer is plain words, in 2 s. What it comes to (an agreement, a feeling, a wish) is read from it afterwards.
+- **A scene is played, then judged** (`buildPlayRequest`): a paragraph of what comes of it and the lines of the others; the form only asks how it stands. Somebody who lives in another town is left out, or a flatmate says "Julian isn't here, so don't wait for him".
+- **Why they feel so** (`why`): closer or colder by what happened on the pages, in a line the player reads beside the name. Nobody comes closer by more than `DAYS_MOST` in one day.
+- **New people stay** (`met` of `buildLeftRequest`), and family in another town rings (`away`).
 
 ## A world to live in
 

@@ -52,6 +52,9 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 400).toLowerCase();
 export const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 export const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
+// (Asked for a first try of whatever was planned, it had one of everything: foam was bought three times in four days.)
+const ONE_GO = "one go";
+const OVER_DAYS = "goes on for days";
 export const pick = (values, description) => ({ type: "string", enum: [...values], ...(description ? { description } : {}) });
 export const inLanguage = (language) => (language && fold(language) !== "english" ? `Write every text in ${text(language, 40)}.` : "");
 
@@ -114,13 +117,14 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       lives: words(10, 150, "Their home, the one the player writes of, by its name if it has one, and who lives there with them."),
       pay: pick(Object.keys(PAY), "Their pay beside that of other people in the country."),
       home_costs: pick(Object.keys(HOME_COSTS), "What the roof over their head costs."),
-      savings: pick(Object.keys(SAVINGS), "What they have put by."),
+      savings: pick(Object.keys(SAVINGS), "What they have put by. In debt only where the player writes of a debt."),
       known: pick(Object.keys(KNOWN), `Where people know the name ${text(person.name, 60)}, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not.${person.trueName ? " That name is not the real one: whoever lives hidden is known to hardly anybody, however famous their family is." : ""}`),
-      people: { type: "array", minItems: people, maxItems: people, description: "The people in their life: at home, at work, a friend, somebody difficult. Everybody they are said to know comes first.", items: record({
+      people: { type: "array", minItems: people, maxItems: people + 3, description: "The people in their life. First every single one the player names or speaks of, at home, at work and in the family, also whom they are about to meet; then a friend or somebody difficult, up to the number.", items: record({
         // (Asked for in one, the names were "Father" and "Bar Manager".)
         first_name: words(2, 24, "A first name as people there have, or an animal's. Never what they are: no \"Father\", no \"Boss\"."), family_name: words(0, 24, "Their family name; the player's own for close family. Empty for an animal."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
         wants: words(10, 150, "What they want of this person now. Everyone wants something else."),
         feels: pick(["loves or trusts them", "likes them", "is neutral to them", "is cold to them", "cannot stand them"]),
+        ...(life ? {} : { lives: pick(["under the same roof", "in the same town", "in another place, far away"], "Where they live, seen from this person.") }),
         ...(life?.stages?.place ? { at: pick([AT_SCHOOL, "elsewhere"], `Whether they are at ${text(life.stages.place.town, 60)} themselves, as a pupil or as one who works there.`) } : {}),
       }) },
       trouble: words(20, 320, "In one short sentence: one thing in this life that cannot stay as it is."),
@@ -145,7 +149,9 @@ export const readBorn = (answer, person, { life = null } = {}) => {
   const own = person.name.includes(" ") ? person.name.split(" ").at(-1) : "";
   const named = list(answer?.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
-    .map((one) => ({ name: text(one.name, 60), is: text(one.is, 80), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.at === AT_SCHOOL ? { at: "school" } : {}) }));
+    .map((one) => ({ name: text(one.name, 60), is: text(one.is, 80), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL ? { at: "school" } : {}) }))
+    // (One husband twice, once with his family name: he stays with it.)
+    .filter((one, index, all) => !all.some((other, at) => at !== index && fold(other.is) === fold(one.is) && fold(other.name).split(" ")[0] === fold(one.name).split(" ")[0] && (other.name.length > one.name.length || (other.name.length === one.name.length && at < index))));
   if (!text(answer?.work) || !people.length) return null;
   return {
     age: Number(answer.age) || 0, work: opening(text(answer.work, 160)), town: person.town || text(answer.town, 80), lives: opening(text(answer.lives, 200)), trouble: opening(text(answer.trouble, 340)), people,
@@ -198,8 +204,8 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           reach: pick(["easy for them", "hard for them", "out of their reach"]),
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
           }),
-          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."} Never what ${name} feels, answers or decides.`),
-          ...(!notesOf(plan) && !stop && days >= 2 ? { begins: words(0, 200, "Only for what is tried more than once, or goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
+          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
+          ...(!notesOf(plan) && !stop && days >= 2 ? { lasts: pick([ONE_GO, OVER_DAYS], "How such a thing goes: to buy, ask, visit, cook, repair or say something is one go, also where it takes an afternoon; to learn, to train, to win somebody over, to search for long or to build something takes days."), begins: words(0, 200, "Only for what goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
           others: pick(answersFor(plan), "What those it depends on said to it."),
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
           ...(!notesOf(plan) && !stop ? { grave: pick([NOT_GRAVE, GRAVE], "Whether somebody dies, is about to die or is maimed in this very deed, on that day. A danger that may come of it one day is none.") } : {}),
@@ -262,7 +268,7 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), ...(text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });

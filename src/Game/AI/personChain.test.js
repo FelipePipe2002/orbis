@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LOOSE_MOST, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { isStuck, LOOSE_MOST, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
@@ -86,4 +86,28 @@ test("a page says where it is, by the towns it names and nobody's own name", () 
   const after = withDaysLived(eli, { plans: [{ id: "k", text: "I ask the knight to move", date: "1991-09-03", went: "done", comes: "It moves.", title: "Half a Step", story: "You wait.", lines: [], nth: 0, spot: { name: "Hogsmeade", lng: -4.8, lat: 57.1 } }] }, { from: "1991-09-02", to: "1991-09-04", round: 2 });
   assert.equal(after.diary.find((entry) => entry.kind === "plan").at.name, "Hogsmeade");
   assert.equal(after.plans.length, 0, "a place is no page of the scenario's");
+});
+
+test("a page that says one thing over and over says it once, and is asked for again where little is left", () => {
+  const loop = `# 1. The Key\nPim looks for the key of the shed in his coat, his hat and the dog's basket. ${"“I lost it,” he says. ".repeat(40)}`;
+  assert.deepEqual(readPages(loop, [{ date: "2001-02-01" }]), []);
+  const [page] = readPages(`# 1. The Key\nPim looks for the key of the shed in his coat, his hat and the dog's basket. “I lost it,” he says. “I lost it,” he says. You hold the lamp while Mara climbs in by the window, which was open all the time, and she opens the door from inside with a bow. “After you,” she says, and hands him a rake.`, [{ date: "2001-02-01" }]);
+  assert.equal(page.text.split("I lost it").length, 2);
+});
+
+test("what is asked at the end stands on the last page", () => {
+  const last = "Mara holds up two tickets. “Are you coming or not?” she says.";
+  assert.equal(readLeft({ asks: "Mara", ask: "Are you coming or not?" }, null, { last }).ask, "Are you coming or not?");
+  assert.equal(readLeft({ asks: "Mara", ask: "What does this last page leave?" }, null, { last }).ask, "");
+});
+
+test("a page stuck in a turn of phrase is asked for again", () => {
+  assert.equal(isStuck("The owl brings a letter, which is a thing that happens. You put it away, which is a thing you do, and close the trunk, which is a thing it needs."), true);
+  assert.equal(isStuck("“It's a light one,” she says, and it is not. “My sister will say she told me so,” she says, and she sits down. Pim lifts it alone."), false);
+});
+
+test("a page is told to you, and never by an I", () => {
+  const told = (who) => `# 1. The Rule\n${who} ask Mara for a bread without a rule in it. “I have one,” she says, “and it is that there is one.” ${who} put the flour on the table and look for the salt, which she has hidden behind the clock since the winter.`;
+  assert.deepEqual(readPages(told("I"), [{ date: "2001-02-01" }]), []);
+  assert.equal(readPages(told("You"), [{ date: "2001-02-01" }]).length, 1);
 });

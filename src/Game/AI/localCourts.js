@@ -62,7 +62,7 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
   const others = (name) => [...new Set([player, ...countries])].filter((other) => text(other) && !same(other, name));
   const story = (whose) => ({
     day: { type: "integer", minimum: 1, maximum: Math.max(1, Math.round(days)), description: "The day of the period it happens on." },
-    title: words(12, 110, `The headline: ${whose}, by its name, and what it did.`),
+    title: words(12, 110, `The headline a newspaper sets over it: ${whose} with a verb after it, what was done, and to whom.`),
     description: words(140, 800, "The story under it, three to five sentences: who decided it, what exactly is done, to whom, and what it already changed."),
   });
   const moveOf = (guest) => {
@@ -132,7 +132,8 @@ export const readLocalCourts = (answer, guests, { player = "", finished = [], fr
   const events = [];
   const outreach = [];
   const news = (said, country, extra = {}) => {
-    const title = text(said?.title, 110);
+    // (Asked for "Colombia, by its name, and what it did", that is what the headline was.)
+    const title = /by its name|what it did|with a verb/i.test(said?.title ?? "") ? text(text(said?.description, 400).split(/(?<=[.!?])\s/)[0].replace(/\.$/, ""), 110) : text(said?.title, 110);
     const description = whole(said?.description, 800);
     if (!title || !description || toldBefore(title) || events.some((event) => same(event.title, title))) return;
     events.push({ date: dateOf(Number(said.day) || 1), title, description, importance: "minor", kind: "world", tags: ["Diplomacy"], places: [`country: ${text(country, 60)}`], impacts: {}, ...extra });

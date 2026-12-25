@@ -195,3 +195,8 @@ test("in a long period not everything they set out to do is on one day", () => {
   const dates = readPlans({ plan1: one, plan2: one, plan3: one, after: {} }, nell, { from: "1993-02-14", days: 75 }).plans.map((plan) => plan.date);
   assert.deepEqual(dates, ["1993-02-15", "1993-03-24", "1993-04-18"]);
 });
+
+test("somebody who comes twice, once without a family name, is one person", () => {
+  const born = readBorn({ work: "Baker in the old town", people: [{ name: "Rui", is: "her ex-husband" }, { name: "Rui Prado", is: "her ex-husband" }, { name: "Rui Lima", is: "her brother" }] }, { name: "Ines Prado", about: "", town: "Porto" });
+  assert.deepEqual(born.people.map((one) => one.name), ["Rui Prado", "Rui Lima"]);
+});

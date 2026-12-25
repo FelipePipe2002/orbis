@@ -61,3 +61,8 @@ test("a life begins with the rules typed for it", () => {
   assert.deepEqual(worldWithPerson({}, { name: "Mara", rules: "No dragons" }).kept.rules.map((one) => one.what), ["No dragons"]);
   assert.equal(worldWithPerson({}, { name: "Mara" }).kept, undefined);
 });
+
+// (The pages of a life were written by new requests for a while, and the player's rules were told to none of them.)
+test("whoever tells the days of a life, or of a government, is told the rules", () => {
+  for (const task of ["personIdeas", "personPages", "personPortrait", "personScene", "personTalk", "localChain", "localPlayerEvents"]) assert.notEqual(withKeptRules("Write.", sorted(), task), "Write.", task);
+});

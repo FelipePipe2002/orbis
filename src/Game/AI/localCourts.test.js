@@ -70,3 +70,8 @@ test("what came of a secret is one story of its parts, and none ends in half a s
   const deed = `${"The army marched through La Paz with all it had bought. ".repeat(5)}And then the president of the country was about to say that`.padEnd(340, " x");
   assert.match(read({ outcome1: { ...answer.outcome1, deed } }).events.find(bolivia).description, /all it had bought\. The markets/);
 });
+
+test("a headline that repeats what was asked for gives way to the first sentence of the story", () => {
+  const { events } = read({ country2: { ...answer.country2, ...answer.country1, title: "Peru, by its name, and what it did" } });
+  assert.equal(events.some((event) => /by its name|what it did/.test(event.title)), false);
+});

@@ -84,7 +84,7 @@ const ownLife = (person, one) => (!one.own?.length ? "" : [
 const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
-export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [] } = {}) => {
+export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
   const named = talkedSum(person, one, said);
@@ -96,11 +96,13 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       name: "submit_reply", description: `What ${one.name} answers.`,
       schema: record({
         // (Told to explain, a landlord said three times that he would once his offer was accepted: the answer comes first, by itself.)
+        ...(replied ? {} : {
         asked: words(0, 140, `What ${person.name} has just asked or not understood, in a few words. Empty if nothing.`),
         fact: words(0, 260, `The plain answer to that, as ${one.name} knows it, with its details: what it is, where, when, how much by the prices above. Settled now where nothing is written. Empty only if nothing was asked.`),
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
+        }),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
-        says: one.animal ? words(8, 260, `What ${one.name} does now, as anybody sees it, in one or two sentences. Not a single spoken word.`) : words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`),
+        ...(replied ? {} : { says: one.animal ? words(8, 260, `What ${one.name} does now, as anybody sees it, in one or two sentences. Not a single spoken word.`) : words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`) }),
         ...(untold.length ? { told: pick([TOLD_NOTHING, ...untold.map((entry) => entry.text)], `Which of what is new in the life of ${one.name} was told in these very words.`) } : {}),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
@@ -138,9 +140,46 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       `Answer what was just said, as this one person would, with your own humour and temper. Say yes to what you would say yes to and no to what you would not; be hurt, tease, change the subject or end the talk as it comes. Small things are given freely; what is dear is not given only because it is asked. Of ${person.name} you know only what is written here. Of your own home, work, offers and plans you know everything: asked about them, tell it plainly, and where nothing is written, settle an ordinary detail yourself (what, where, when, how much, by the prices above) and stay with it. Whoever does not understand is not refusing: explain it in other words. Do not say again what was said already, and do not talk of prices and hard times unless ${person.name} does.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `${conversation(person, one, said, date)}\n\n(In the last line "I" is ${person.name} and "you" is ${one.name}.) What does ${one.name} answer?`,
+    userMessage: `${conversation(person, one, said, date)}\n\n(In the last line "I" is ${person.name} and "you" is ${one.name}.) ${replied ? `And this is what ${one.name} has answered:\n${one.name}: ${replied}\n\nWhat has been said and settled by these last words, and by nothing else?` : `What does ${one.name} answer?`}`,
   };
 };
+
+// What they say, by itself and in plain words, as in any talk: the turns are the talk so far. What it settles is read from it afterwards
+// (buildTalkRequest `said`). (Asked for in a form between "what goes through their head" and "which work was offered", a flatmate who had
+// been cooked a dinner said: "It was acceptable.")
+const TURNS_READ = 14;
+export const buildSaidRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
+  const one = person.people.find((entry) => entry.name === who);
+  const call = one.voice?.calls || person.name.split(" ")[0];
+  const news = spokenOf(papers, one, said);
+  const lines = one.talk.slice(-TURNS_READ);
+  const turns = lines.map((line, index) => ({ me: line.me, text: `${line.date && line.date !== lines[index - 1]?.date && line.date !== date ? `[${dayName(line.date)}] ` : ""}${line.me ? wordsAsRead(line.text, person.name) : line.text}` }));
+  return {
+    systemPrompt: [
+      `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
+      one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
+      one.voice?.way ? `You talk so: ${one.voice.way}` : "", one.animal ? "You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make." : "",
+      worldLine({ country, date, facts, rules }),
+      letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
+      [keeps, one.hides].filter(Boolean).length ? `[What you know and keep to yourself: you do not say it, and not that there is something. Asked for it, you turn the talk as you would, or lie. Only to somebody you love, in the right moment, it may slip out]\n${[keeps, one.hides].filter(Boolean).join(" ")}` : "",
+      WARMTH.find(([most]) => one.feels < most)[1], one.why?.text ? `Lately: ${one.why.text}` : "",
+      whatTheyKnow(person, one, recalled), loreShared(person, one, shared),
+      one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You do not say it in these words.` : "",
+      ownLife(person, one),
+      // (With it before them every time, everybody spoke of prices in every second line.)
+      timesTold(person) && !one.animal && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
+      news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
+      `Prices, if it comes to them: ${pricesTold(person.money)}`,
+      `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. What stands in brackets in what ${person.name} says has really happened before your eyes. Of your own home, work and plans you know everything, and settle a detail where nothing is written. Do not speak for ${person.name}, and use no quotation marks.`,
+      inLanguage(language),
+    ].filter(Boolean).join("\n\n"),
+    turns: [...turns, { me: true, text: `${lines.length && lines.at(-1).date !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
+  };
+};
+// (Its words between quotation marks all the same, now and then: between asterisks is what is done, and the rest is said.)
+// (Now and then as a novel tells it: I laughed until I cried. "Badly? You spun so fast …" Then what stands outside the marks is what is done.)
+const asPlayed = (answer) => (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
+export const readSaid = (answer, person, who) => plain(asPlayed(String(answer ?? "")).replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
 
 // The sum the last words are about: the one just named, else the one the other named before.
 export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit) || sumNamed([...list(one?.talk)].reverse().find((line) => !line.me)?.text ?? "", person.money.unit);

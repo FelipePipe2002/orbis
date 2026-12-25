@@ -21,7 +21,7 @@ const SCALE = "none: has never done it; beginner: knows the first steps; trained
 
 // ---- What they are good at ------------------------------------------------------------------------
 
-const SKILLS_ASKED = 3;
+const SKILLS_ASKED = 5;
 // `subjects`: what everybody learns there, and `cap`, how far somebody of their stage can have come (runtime/lifeWorld.js).
 const levelsTo = (cap) => LEVEL_WORDS.filter((word) => valueOf(word, false, 0) <= cap);
 export const buildGiftsRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", subjects = [], cap = 100 } = {}) => {
@@ -32,12 +32,12 @@ export const buildGiftsRequest = (person, { country = "", date = "", facts = "",
     tool: { name: "submit_gifts", description: "What this person is good at.", schema: record({
       ...Object.fromEntries(Object.entries(GENERAL).filter(([name]) => !set.has(fold(name))).map(([name, what]) => [name.toLowerCase(), pick(GENERAL_WORDS, `${name}: ${what}. Two or three of all these stand out, for better or worse; the others are average.`)])),
       ...Object.fromEntries(subjects.filter((subject) => !set.has(fold(subject.name))).map((subject, index) => [`subject${index + 1}`, pick(levelsTo(cap), `${subject.name}: ${subject.what}. How far they have come in it. They are better at two or three and worse at others.`)])),
-      ...(own.length || subjects.length ? {} : { skills: { type: "array", minItems: 1, maxItems: SKILLS_ASKED, description: "What they have learned: their trade first, then a sport, an art, a craft, a science or a language they are said to know. No habits, and nothing made up to fill the list.", items: record({
+      ...(own.length || subjects.length ? {} : { skills: { type: "array", minItems: 3, maxItems: SKILLS_ASKED, description: "What they can do: their trade first, then what the player says they are good at, then a craft, a sport, an art, a kitchen or a language that fits a life like theirs. No habits and no traits.", items: record({
         name: words(3, SKILL_NAME_MOST, "In one or two words: \"Welding\"."), level: pick(LEVEL_WORDS.slice(1), SCALE), talent: pick(Object.keys(TALENTS), "Ordinary, unless what is written shows otherwise."),
       }) } }),
       ...Object.fromEntries(own.map((skill, index) => [`talent${index + 1}`, pick(Object.keys(TALENTS), `How gifted they are at ${text(skill.name, 40)}. Ordinary, unless what is written shows otherwise.`)])),
     }) },
-    systemPrompt: ["You set up one person of a life-simulation game: what they are good at.", worldLine({ country, date, facts, rules }), "What the player wrote is true. Somebody who has worked in a trade for years is a professional at it; whoever has just begun is a beginner; a hobby of some years is trained. Only the famous are world class.", inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: ["You set up one person of a life-simulation game: what they are good at.", worldLine({ country, date, facts, rules }), "What the player wrote is true. Somebody who has worked in a trade for years is a professional at it; whoever has just begun is a beginner; a hobby of some years is trained; what the player says they are good at is at least trained. Only the famous are world class.", inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: [
       `${person.name}${person.age ? `, ${person.age}` : ""}. ${person.work}`, person.about ? `In the player's words: ${text(person.about, 1200)}` : "", person.lore?.length ? `The story behind them: ${text(person.lore.map((one) => one.text).join(" "), 3000)}` : "", person.lives ? `Home: ${person.lives}` : "",
       person.diary.length > 1 ? `[Lately]\n${person.diary.filter((entry) => entry.kind === "plan").slice(-8).map((entry) => `- ${text(entry.plan || entry.title, 140)}: ${text(entry.title, 90)}`).join("\n")}` : "",
