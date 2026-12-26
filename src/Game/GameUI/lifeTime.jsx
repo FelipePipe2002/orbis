@@ -19,7 +19,7 @@ export const SetOut = ({ person }) => {
         <Section className="time-plans" data-life-set-out={plans.length}>
         <Label>What you set out to do</Label>
         {plans.length > 0
-            ? <ul data-no-translate>{plans.map((text) => <li key={text}><Words text={text} /></li>)}</ul>
+            ? <ul data-no-translate>{plans.map((text, index) => <li key={person?.plans?.[index]?.id ?? "draft"}><Words text={text} /></li>)}</ul>
             : <Meta>Nothing yet. The days will bring what they bring.</Meta>}
         <Button quiet onClick={() => openLife("actions")}>{plans.length ? "Change it" : "Write what you do"}</Button>
         </Section>
