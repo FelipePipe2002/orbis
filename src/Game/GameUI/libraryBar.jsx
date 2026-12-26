@@ -2,6 +2,7 @@
 import { Session, Tool } from "./orbis/Frame.jsx";
 import { Button, Icon, Panel, Tag } from "./orbis/parts.jsx";
 import "./orbis/library.css";
+import "./orbis/newGame.css";
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SCREEN_HEIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -2037,6 +2038,36 @@ const EditorDrawer = ({
     </div>
   );
 };
+
+// Only the level's public description and effects belong here. Instructions for
+// the simulation stay in the runtime, out of both the view and its tooltips.
+function DifficultyChoice({ busy, onChoose, onBack }) {
+  const [choice, setChoice] = useState("medium");
+  const level = DIFFICULTY_LEVELS.find(item => item.id === choice);
+  return (
+    <>
+      <div className="start-comparison">
+        <div role="group" aria-label="Difficulty" className="start-levels">
+          {DIFFICULTY_LEVELS.map(({ id, label, blurb }) => (
+            <button key={id} type="button" aria-pressed={id === choice} autoFocus={id === "medium"}
+              onClick={() => setChoice(id)}>
+              <strong>{label}</strong><span>{blurb}</span>
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite" className="start-effects" key={choice}>
+          <h3>{level.label}</h3>
+          <p>{level.description}</p>
+          <ul>{level.effects.map(effect => <li key={effect}>{effect}</li>)}</ul>
+        </div>
+      </div>
+      <div className="start-confirm">
+        <Button onClick={onBack}><Icon name="back" />Back</Button>
+        <Button primary disabled={busy} onClick={() => onChoose(choice)}>Start game</Button>
+      </div>
+    </>
+  );
+}
 
 const LibraryTopBar = ({ onOpenSettings }) => {
   const {
@@ -4233,7 +4264,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
         {(countryPicker) => (
         <div
           onClick={closeCountryPicker}
-          style={{ position: "fixed", inset: 0, zIndex: 10060, background: "var(--orb-panel)", backdropFilter: "none", display: "flex", alignItems: isMobile ? "flex-start" : "center", justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}` }}
+          style={{ position: "fixed", inset: 0, zIndex: 10060, background: "var(--orb-scrim)", display: "flex", alignItems: isMobile ? "flex-start" : "center", justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}` }}
         >
           {/* On a phone the card takes the whole screen height rather than 80%
               of it: the search, the map, the list and the buttons need every
@@ -4242,32 +4273,24 @@ const LibraryTopBar = ({ onOpenSettings }) => {
               (above the top of the screen, for a moment) every time the
               keyboard came up for the search box, and squeezed its map
               (mobileUi.js SCREEN_HEIGHT). */}
-          <div
+          <Panel engraved={!isMobile} className="new-game" data-kind={pickerTab} role="dialog" aria-modal="true" aria-labelledby="start-heading"
             onClick={(e) => e.stopPropagation()}
             style={{
-              ...themeSurfaceStyle,
-              background: "var(--orb-raised)",
-              border: "1px solid var(--orb-line-soft)",
-              boxShadow: "var(--orb-shadow)",
-              borderRadius: "var(--orb-radius-in)",
-              width: difficultyPick ? "min(460px, 92vw)" : isMobile ? "min(640px, 94vw)" : "min(1120px, 95vw)",
-              maxHeight: isMobile ? `calc(${SCREEN_HEIGHT} - 1.5rem - ${SAFE_TOP} - ${SAFE_BOTTOM})` : "88vh",
-              height: isMobile || difficultyPick ? undefined : "min(720px, 86vh)",
+              width: difficultyPick ? "min(920px, 94vw)" : isMobile ? "min(640px, 94vw)" : "min(1420px, 94vw)",
+              maxHeight: isMobile ? `calc(${SCREEN_HEIGHT} - 1.5rem - ${SAFE_TOP} - ${SAFE_BOTTOM})` : "94dvh",
+              height: isMobile || difficultyPick ? undefined : "min(940px, 90vh)",
               marginTop: isMobile ? "0.75rem" : undefined,
               display: "flex",
               flexDirection: "column",
               padding: isMobile ? "1rem" : "1.25rem 1.5rem",
               color: "var(--orb-text)",
               fontFamily: "var(--orb-body)",
-              overflow: difficultyPick ? "visible" : isMobile ? "auto" : "hidden",
+              overflow: difficultyPick || isMobile ? "auto" : "hidden",
             }}
           >
-            {difficultyPick ? (
+            {difficultyPick && (
               <>
-                <div style={{ fontWeight: 700, fontSize: "var(--orb-title)", letterSpacing: "-0.01em" }}>Choose your difficulty</div>
-                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", margin: "0.2rem 0 0.85rem" }}>
-                  How hard should the world fight back?
-                </div>
+                <h2 id="start-heading">Choose your difficulty</h2>
                 {selectedCountryOption && (() => {
                   const flagUrl = flagImageUrlFromGid(selectedCountryOption.code) || flagImageUrlFromGid(selectedCountryOption.name)
                     || (gidToAlpha2(selectedCountryOption.code) ? bundledFlagUrl(`https://flagcdn.com/${gidToAlpha2(selectedCountryOption.code)}.svg`) : null);
@@ -4298,115 +4321,33 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                     </div>
                   </div>
                 )}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem", overflowY: "auto" }}>
-                  {DIFFICULTY_LEVELS.map((level) => (
-                    <button
-                      key={level.id}
-                      type="button"
-                      onClick={() => pickDifficulty(level.id)}
-                      style={{
-                        ...themeButtonStyle,
-                        alignItems: "center",
-                        background: "var(--orb-raised)",
-                        border: "1px solid var(--orb-line-soft)",
-                        borderRadius: "var(--orb-radius-in)",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "0.3rem",
-                        padding: "0.9rem 0.6rem",
-                        transition: "background 0.15s ease, border-color 0.15s ease",
-                      }}
-                    >
-                      <span style={{ fontSize: "var(--orb-page)", lineHeight: 1 }}>{level.emoji}</span>
-                      <span style={{ fontWeight: 700, fontSize: "var(--orb-base)" }}>{level.label}</span>
-                      <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", textAlign: "center", lineHeight: 1.3 }}>{level.blurb}</span>
-                    </button>
-                  ))}
-                </div>
-                <button type="button" className="oh-tap-row" onClick={() => setDifficultyPick(null)} style={touchFit({ ...themeButtonStyle, marginTop: "0.85rem", borderRadius: "var(--orb-radius-in)", padding: "0.6rem" }, touch)}>
-                  Back
-                </button>
+                {(difficultyPick.person || difficultyPick.faction) && (
+                  <strong data-no-translate>{difficultyPick.person?.name || difficultyPick.faction?.name}</strong>
+                )}
+                <DifficultyChoice busy={isBusy} onChoose={pickDifficulty} onBack={() => setDifficultyPick(null)} />
               </>
-            ) : (
-              <>
-                <div style={{ display: "flex", alignItems: isMobile ? "flex-start" : "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.6rem", marginBottom: "0.75rem", flexShrink: 0 }}>
+            )}
+            {/* Leave the creator mounted so Back keeps names, map selections and written notes. */}
+            <div style={{ display: difficultyPick ? "none" : "contents" }}>
+                <div className="start-top">
                   <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                      <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--orb-muted)", background: "var(--orb-raised)", padding: "0.15rem 0.45rem", borderRadius: "var(--orb-radius-in)" }}>
-                        Scenario
-                      </span>
-                      <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 600 }}>
-                        {countryPicker.name}
-                      </span>
-                    </div>
-                    <div style={{ fontWeight: 700, fontSize: isMobile ? "var(--orb-read)" : "var(--orb-title)", marginTop: "0.2rem", letterSpacing: "-0.01em" }}>
+                    <span data-no-translate>{countryPicker.name}</span>
+                    <h2 id={difficultyPick ? undefined : "start-heading"}>
                       {pickerTab === "group" ? "Play as a group" : pickerTab === "person" ? "Live as a person" : "Choose your country"}
-                    </div>
+                    </h2>
                   </div>
 
                   {/* Mode switcher tabs (a scenario made to be lived in has nothing to govern) */}
                   {!playGameId && !pickerLife && (
-                    <div
-                      style={{
-                        display: "flex",
-                        background: "var(--orb-sunken)",
-                        padding: 3,
-                        borderRadius: "var(--orb-radius-in)",
-                        border: "1px solid var(--orb-line-soft)",
-                        gap: 2,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={() => setPickerTab("country")}
-                        style={touchFit({
-                          ...themeButtonStyle,
-                          border: "none",
-                          borderRadius: "var(--orb-radius-in)",
-                          fontSize: "var(--orb-small)",
-                          fontWeight: 700,
-                          background: pickerTab === "country" ? "var(--orb-hover)" : "transparent",
-                          color: pickerTab === "country" ? "var(--orb-text)" : "var(--orb-muted)",
-                          padding: "0.4rem 0.85rem",
-                        }, touch)}
-                      >
-                        Pick a country
-                      </button>
-                      <button
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={() => setPickerTab("group")}
-                        style={touchFit({
-                          ...themeButtonStyle,
-                          border: "none",
-                          borderRadius: "var(--orb-radius-in)",
-                          fontSize: "var(--orb-small)",
-                          fontWeight: 700,
-                          background: pickerTab === "group" ? "var(--orb-hover)" : "transparent",
-                          color: pickerTab === "group" ? "var(--orb-text)" : "var(--orb-muted)",
-                          padding: "0.4rem 0.85rem",
-                        }, touch)}
-                      >
-                        Play as a group
-                      </button>
-                      <button
-                        type="button"
-                        className="oh-tap-row"
-                        onClick={() => setPickerTab("person")}
-                        style={touchFit({
-                          ...themeButtonStyle,
-                          border: "none",
-                          borderRadius: "var(--orb-radius-in)",
-                          fontSize: "var(--orb-small)",
-                          fontWeight: 700,
-                          background: pickerTab === "person" ? "var(--orb-hover)" : "transparent",
-                          color: pickerTab === "person" ? "var(--orb-text)" : "var(--orb-muted)",
-                          padding: "0.4rem 0.85rem",
-                        }, touch)}
-                      >
-                        Live as a person
-                      </button>
+                    <div className="orb-tabs" role="group" aria-label="Play as">
+                      {[
+                        ["country", "Pick a country"],
+                        ["group", "Play as a group"],
+                        ["person", "Live as a person"],
+                      ].map(([id, label]) => (
+                        <button key={id} className="orb-tab" type="button" aria-pressed={pickerTab === id}
+                          onClick={() => setPickerTab(id)}>{label}</button>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -4524,9 +4465,8 @@ const LibraryTopBar = ({ onOpenSettings }) => {
                     </div>
                   </>
                 )}
-              </>
-            )}
-          </div>
+            </div>
+          </Panel>
         </div>
         )}
       </Presence>
@@ -4721,7 +4661,7 @@ const LibraryTopBar = ({ onOpenSettings }) => {
           phone the pages are a row across the top, and the actions head the
           page by name. */}
       <Presence open={menuOpen}>
-        <div className="library-shell" style={{ flexDirection: isMobile ? "column" : "row" }}>
+        <div inert={Boolean(countryPicker)} className="library-shell" style={{ flexDirection: isMobile ? "column" : "row" }}>
           {isMobile ? (
             <div className="library-mobile">
               <div

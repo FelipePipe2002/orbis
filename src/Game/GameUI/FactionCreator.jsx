@@ -10,6 +10,7 @@
 // group's description (what the AI is told it is), and the regions are the area
 // it controls, not land it owns (runtime/groups.js).
 
+import { Icon } from "./orbis/parts.jsx";
 import { lazy, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
@@ -22,26 +23,26 @@ import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 const CountryPickerMap = lazy(() => import("./CountryPickerMap.jsx"));
 const FlagPicker = lazy(() => import("../../Editor/FlagPicker.jsx"));
 
-const label = { color: "rgba(255,255,255,0.7)", fontSize: "0.78rem", fontWeight: 700, margin: "0.1rem 0 0.3rem" };
+const label = { color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, margin: "0.1rem 0 0.3rem" };
 const field = {
-  background: "rgba(0,0,0,0.28)",
-  border: "1px solid rgba(255,255,255,0.16)",
-  borderRadius: 8,
-  color: "#fff",
-  fontFamily: "sans-serif",
-  fontSize: "0.85rem",
+  background: "var(--orb-sunken)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-base)",
   outline: "none",
   padding: "0.55rem 0.7rem",
   width: "100%",
   boxSizing: "border-box",
 };
 const pill = (active) => ({
-  background: active ? "rgba(0,0,0,0.39)" : "rgba(255,255,255,0.06)",
-  border: `1px solid ${active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)"}`,
-  borderRadius: 999,
-  color: "#fff",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+  border: `1px solid ${active ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   padding: "0.35rem 0.85rem",
 });
@@ -116,7 +117,7 @@ const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackgroun
             className="oh-tap"
             value={color}
             onChange={(e) => setColor(e.target.value)}
-            style={{ width: 48, height: 34, background: "none", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 8, cursor: "pointer" }}
+            style={{ width: 48, height: 34, background: "none", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", cursor: "pointer" }}
           />
         </div>
         <div style={{ flex: 1 }}>
@@ -124,9 +125,9 @@ const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackgroun
           {/* Wraps on a narrow phone rather than pushing Remove off the card. */}
           <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             {flag ? (
-              <img src={bundledFlagUrl(flag)} alt="" style={{ width: 34, height: 22, objectFit: "contain", borderRadius: 3, border: "1px solid rgba(255,255,255,0.25)" }} />
+              <img src={bundledFlagUrl(flag)} alt="" style={{ width: 34, height: 22, objectFit: "contain", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line)" }} />
             ) : (
-              <span aria-hidden="true" style={{ fontSize: "1.4rem" }}>🏳️</span>
+              <Icon name="flag" />
             )}
             <button type="button" className="oh-tap-row" onClick={() => setFlagOpen(true)} style={pill(false)}>
               {flag ? "Change flag" : "Choose flag"}
@@ -152,21 +153,21 @@ const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackgroun
       <div>
         <div style={label}>{group ? GROUP_CREATOR_TEXTS.areaLabel : "Starting territory"}</div>
         <div style={{ display: "flex", gap: "0.4rem", marginBottom: "0.4rem" }}>
-          <button type="button" className="oh-tap-row" onClick={() => setLandless(true)} style={pill(landless)}>{group ? GROUP_CREATOR_TEXTS.noArea : "Start landless"}</button>
-          <button type="button" className="oh-tap-row" onClick={() => setLandless(false)} style={pill(!landless)}>{group ? GROUP_CREATOR_TEXTS.someArea : "Claim regions"}</button>
+          <button type="button" className="oh-tap-row" aria-pressed={landless} onClick={() => setLandless(true)} style={pill(landless)}>{group ? GROUP_CREATOR_TEXTS.noArea : "Start landless"}</button>
+          <button type="button" className="oh-tap-row" aria-pressed={!landless} onClick={() => setLandless(false)} style={pill(!landless)}>{group ? GROUP_CREATOR_TEXTS.someArea : "Claim regions"}</button>
         </div>
         {landless ? (
-          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.76rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
             {group ? GROUP_CREATOR_TEXTS.noAreaText : "You begin with no territory — a stateless power. Your campaign is to gain or retake land."}
           </div>
         ) : (
           <>
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginBottom: "0.3rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.3rem" }}>
               {group
                 ? (regionIds.size === 1 ? "1 region controlled" : `${regionIds.size} regions controlled`)
                 : (regionIds.size === 1 ? "1 region claimed" : `${regionIds.size} regions claimed`)}
             </div>
-            <Suspense fallback={<div style={{ color: "rgba(255,255,255,0.5)", padding: "2rem 0", textAlign: "center" }}>Loading map…</div>}>
+            <Suspense fallback={<div style={{ color: "var(--orb-muted)", padding: "2rem 0", textAlign: "center" }}>Loading map…</div>}>
               <CountryPickerMap
                 countryOptions={[]}
                 onPickCountry={() => {}}
@@ -192,6 +193,7 @@ const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackgroun
           disabled={!canCreate}
           style={{
             ...pill(true),
+            background: "var(--orb-act)", color: "var(--orb-act-ink)",
             flex: 1,
             opacity: canCreate ? 1 : 0.5,
             cursor: canCreate ? "pointer" : "not-allowed",

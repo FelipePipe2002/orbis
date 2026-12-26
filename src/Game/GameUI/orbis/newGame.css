@@ -1,0 +1,62 @@
+.new-game { box-sizing: border-box; }
+.new-game h2 { margin: 0 0 8px; color: var(--orb-brass-bright); font: 600 26px/1.2 var(--orb-display); }
+.new-game button { font-family: var(--orb-body); }
+.new-game .orb-act { font-family: var(--orb-display); }
+.start-top, .start-confirm {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--orb-line);
+}
+.start-top h2 { margin: 2px 0 0; }
+.start-top > div > span { font-size: var(--orb-small); color: var(--orb-muted); }
+.start-top .orb-tabs { flex-wrap: wrap; }
+.start-top .orb-tab { font-size: var(--orb-small); min-height: 38px; }
+.new-game .oh-tap-row:hover:not(:disabled), .new-game .nation-choice:focus-visible { background: var(--orb-hover) !important; }
+.new-game .oh-tap-row[aria-pressed=true] { box-shadow: inset 0 -2px var(--orb-brass-lit); }
+.new-game :is(input,textarea):not([type=checkbox],[type=radio],[type=color],[type=file]) {
+  background: var(--orb-paper) !important; color: var(--orb-ink) !important;
+  border-color: var(--orb-paper-edge) !important; font-size: var(--orb-read) !important;
+}
+.new-game :is(input,textarea)::placeholder { color: var(--orb-ink-muted); }
+.new-game .nation-choice { flex: none; }
+.country-atlas .ol-zoom { background: var(--orb-panel); border: 1px solid var(--orb-line); border-radius: var(--orb-radius-in); padding: 2px; }
+.country-atlas .ol-zoom button { background: var(--orb-raised); color: var(--orb-brass-bright); border: 0; min-height: 34px; min-width: 34px; border-radius: var(--orb-radius-in); cursor: pointer; }
+.country-atlas .ol-zoom button:hover { background: var(--orb-hover); color: var(--orb-text); }
+.start-comparison {
+  display: grid; grid-template-columns: minmax(14rem, 36%) 1fr; gap: 20px; margin-top: 12px;
+}
+.start-levels { display: flex; flex-direction: column; }
+.start-levels button {
+  flex: 1; display: flex; flex-direction: column; padding: 10px 12px; align-items: stretch; gap: 3px;
+  color: inherit; background: var(--orb-sunken); border: 0; border-bottom: 1px solid var(--orb-line-soft);
+  border-inline-start: 2px solid transparent; cursor: pointer; font-size: var(--orb-base); text-align: start;
+}
+.start-levels button:hover { background: var(--orb-hover); }
+.start-levels button[aria-pressed=true] { background: var(--orb-raised); border-inline-start-color: var(--orb-brass-bright); color: var(--orb-brass-bright); }
+.start-levels span { font-size: var(--orb-meta); color: var(--orb-muted); line-height: 1.45; }
+.start-effects { font-size: var(--orb-base); overflow-wrap: anywhere; padding: 6px; }
+.start-effects h3 { margin: 0; font: 600 24px/1.15 var(--orb-display); color: var(--orb-brass-bright); }
+.start-effects ul { padding-inline-start: 18px; }
+.start-effects li { margin-block-end: 8px; }
+.start-effects li::marker { color: var(--orb-brass-lit); }
+.start-confirm { border-top: 1px solid var(--orb-line); border-bottom: none; padding: 14px 0 0; margin: 12px 0 0; }
+.start-confirm .orb-act { width: min(62%, 272px); min-height: 46px; }
+@media (max-width: 767px) {
+  .start-comparison { display: block; }
+  .start-levels { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .start-effects { margin-top: 12px; }
+  .start-top .orb-tab { padding-inline: 6px; }
+  .start-confirm { position: sticky; bottom: -1rem; padding: 12px 0; background: var(--orb-panel); }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .new-game button, .country-atlas .ol-zoom button { min-height: 44px; min-width: 44px; }
+}
+
+.new-game[data-kind=person] form { max-width: 960px; margin-inline: auto; }
+.new-game[data-kind=person] form > p { max-width: 76ch; }
+.new-game[data-kind=person] form details { border-top: 1px solid var(--orb-line); padding-top: 12px; }
+.new-game[data-kind=person] form summary { color: var(--orb-brass-bright) !important; }
+.new-game .start-levels button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--orb-line-chosen); }
+@media (min-width: 980px) {
+  .new-game[data-kind=person] form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .new-game[data-kind=person] form > :not(label) { grid-column: 1 / -1; }
+}

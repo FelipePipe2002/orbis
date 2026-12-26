@@ -12,14 +12,14 @@ import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, perso
 import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
 
-const LABEL = { color: "rgba(255,255,255,0.75)", display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.3rem" };
-const FIELD = { background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 8, boxSizing: "border-box", color: "#fff", fontFamily: "sans-serif", fontSize: "0.88rem", minHeight: "2.5rem", padding: "0.55rem 0.7rem", width: "100%" };
-const HINT = { color: "rgba(255,255,255,0.58)", fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.3rem" };
-const OPTION = { background: "#1c1c20", color: "#fff" };
+const LABEL = { color: "var(--orb-text)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.3rem" };
+const FIELD = { background: "var(--orb-sunken)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-text)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-base)", minHeight: "2.5rem", padding: "0.55rem 0.7rem", width: "100%" };
+const HINT = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.3rem" };
+const OPTION = { background: "var(--orb-panel)", color: "var(--orb-text)" };
 const PAIR = { display: "grid", gap: "0.8rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" };
-const BUTTON = { border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, color: "#fff", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.86rem", fontWeight: 700, minHeight: "2.6rem", padding: "0 1.1rem" };
+const BUTTON = { border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontFamily: "var(--orb-body)", fontSize: "var(--orb-base)", fontWeight: 700, minHeight: "2.6rem", padding: "0 1.1rem" };
 
-const LINK = { background: "none", border: "none", color: "#e8c37a", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.8rem", fontWeight: 700, minHeight: "2rem", padding: 0 };
+const LINK = { background: "none", border: "none", color: "var(--orb-brass-bright)", cursor: "pointer", fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 700, minHeight: "2rem", padding: 0 };
 const PROBLEM_TOLD = Object.freeze({
   [NO_JSON]: "There is no JSON in that which can be read. It begins with { and ends with }.",
   [NO_NAME]: "It has no name: write one.",
@@ -43,16 +43,16 @@ const FromJson = ({ life, world, first, busy, onRead }) => {
   };
   const copy = async () => setCopied(await copyToClipboard(personExample({ life, world })) ? "Copied. Paste it to any AI and write your idea at the end." : "That could not be copied.");
   return (
-    <div data-person-json="" style={{ background: "rgba(232,195,122,0.07)", border: "1px solid rgba(232,195,122,0.32)", borderRadius: 8, padding: "0.35rem 0.8rem 0.45rem" }}>
+    <div data-person-json="" style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.35rem 0.8rem 0.45rem" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.4rem" }}>
         <button type="button" className="oh-tap-row" aria-expanded={open} disabled={busy} style={LINK} onClick={() => { setOpen(!open); setTold([]); }}>Import from JSON</button>
         <button type="button" className="oh-tap-row" disabled={busy} style={LINK} onClick={copy}>Copy an example for another AI</button>
       </div>
       {open && (
         <div style={{ display: "grid", gap: "0.5rem", margin: "0.3rem 0 0.4rem" }}>
-          <textarea aria-label="The JSON" autoFocus={!isTouchPrimary()} value={pasted} rows={5} placeholder="Paste it here" style={{ ...FIELD, fontFamily: "ui-monospace, monospace", fontSize: "0.76rem", lineHeight: 1.45, resize: "vertical" }} onChange={(event) => setPasted(event.target.value)}
+          <textarea aria-label="The JSON" autoFocus={!isTouchPrimary()} value={pasted} rows={5} placeholder="Paste it here" style={{ ...FIELD, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", lineHeight: 1.45, resize: "vertical" }} onChange={(event) => setPasted(event.target.value)}
             onPaste={(event) => { const text = event.clipboardData?.getData("text") ?? ""; if (!pasted.trim() && personFromJson(text).person) { event.preventDefault(); read(text); } }} />
-          <button type="button" className="oh-tap-row" disabled={!pasted.trim()} style={{ ...BUTTON, background: "rgba(255,255,255,0.08)", justifySelf: "start", minHeight: "2.2rem", opacity: pasted.trim() ? 1 : 0.5 }} onClick={() => read(pasted)}>Fill in the form</button>
+          <button type="button" className="oh-tap-row" disabled={!pasted.trim()} style={{ ...BUTTON, background: "var(--orb-raised)", justifySelf: "start", minHeight: "2.2rem", opacity: pasted.trim() ? 1 : 0.5 }} onClick={() => read(pasted)}>Fill in the form</button>
         </div>
       )}
       <div role="status">{[...told, copied].filter(Boolean).map((line) => <p key={line} style={{ ...HINT, margin: "0.2rem 0 0" }}>{line}</p>)}</div>
@@ -95,7 +95,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
-      {!life && <p style={{ color: "rgba(255,255,255,0.68)", fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>
+      {!life && <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>}
       <FromJson life={life} world={world} first={first} busy={busy} onRead={fill} />
@@ -107,7 +107,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
             {life.starts.map((entry) => <option key={entry.date} value={entry.date} style={OPTION} data-no-translate>{entry.says}</option>)}
           </select></label>
           <input type="date" aria-label="The day it begins" value={start} min={first} onChange={(event) => setStart(event.target.value)} style={{ ...FIELD, colorScheme: "dark" }} />
-          {isDay ? life.stages?.day && <span style={{ ...HINT, marginTop: 0 }}><span>The school year begins on</span>{" "}<span data-no-translate>{formatGameDateReadable(`${start.slice(0, 4)}-${life.stages.day}`, "D MMMM")}</span></span> : <span role="alert" style={{ ...HINT, color: "#fca5a5", marginTop: 0 }}><span>Choose a day from this one on:</span>{" "}<span data-no-translate>{formatGameDateReadable(first, "D MMMM YYYY")}</span></span>}
+          {isDay ? life.stages?.day && <span style={{ ...HINT, marginTop: 0 }}><span>The school year begins on</span>{" "}<span data-no-translate>{formatGameDateReadable(`${start.slice(0, 4)}-${life.stages.day}`, "D MMMM")}</span></span> : <span role="alert" style={{ ...HINT, color: "var(--orb-brass-bright)", marginTop: 0 }}><span>Choose a day from this one on:</span>{" "}<span data-no-translate>{formatGameDateReadable(first, "D MMMM YYYY")}</span></span>}
         </div> : <label><span style={LABEL}>Your country</span>
           <select value={chosen} onChange={(event) => setCountry(event.target.value)} style={FIELD}>
             <option value="" style={OPTION}>Choose a country…</option>
@@ -156,8 +156,8 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
         <span style={{ ...HINT, display: "block" }}>{RULES_TOLD}</span>
       </details>
       <div style={{ display: "flex", gap: "0.5rem" }}>
-        <button type="submit" className="oh-tap-row" disabled={!ready} style={{ ...BUTTON, background: "#e8c37a", borderColor: "#e8c37a", color: "#221a0a", cursor: ready ? "pointer" : "default", flex: 1, opacity: ready ? 1 : 0.5 }}>{busy ? "Creating…" : "Begin this life"}</button>
-        <button type="button" className="oh-tap-row" onClick={onCancel} style={{ ...BUTTON, background: "rgba(255,255,255,0.06)" }}>Cancel</button>
+        <button type="submit" className="oh-tap-row" disabled={!ready} style={{ ...BUTTON, background: "var(--orb-act)", borderColor: "var(--orb-act-edge)", color: "var(--orb-act-ink)", cursor: ready ? "pointer" : "default", flex: 1, opacity: ready ? 1 : 0.5 }}>{busy ? "Creating…" : "Begin this life"}</button>
+        <button type="button" className="oh-tap-row" onClick={onCancel} style={{ ...BUTTON, background: "var(--orb-raised)" }}>Cancel</button>
       </div>
     </form>
   );

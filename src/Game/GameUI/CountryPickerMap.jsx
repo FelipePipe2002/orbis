@@ -1,3 +1,4 @@
+import { Icon } from "./orbis/parts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Map from "ol/Map";
 import View from "ol/View";
@@ -309,10 +310,8 @@ const CountryPickerMap = ({
       ? countryOptions.filter((c) => `${c.name} ${c.code}`.toLowerCase().includes(q))
       : countryOptions;
   }, [countryOptions, query]);
-  // The rows the list shows: the first few, and more of them once a search has
-  // narrowed it.
-  const rowLimit = query.trim() ? 30 : 12;
-  const shownOptions = useMemo(() => filteredOptions.slice(0, rowLimit), [filteredOptions, rowLimit]);
+  // Every playable country stays reachable by scrolling, also without a search.
+  const shownOptions = filteredOptions;
   // A row taken away under the pointer (the search narrowing the list) gets no
   // mouseleave and no blur, so the hover is told which rows are left.
   useEffect(() => {
@@ -576,7 +575,7 @@ const CountryPickerMap = ({
         }}
       >
         {regionMode && regionHint !== undefined ? regionHint : regionMode ? (
-          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.78rem", marginBottom: "0.4rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.4rem" }}>
             Click regions on the map to claim them as your faction's starting
             territory. Click again to release one.
           </div>
@@ -590,21 +589,23 @@ const CountryPickerMap = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search countries…"
+            aria-label="Search countries"
             style={{
               padding: "0.55rem 0.75rem",
-              borderRadius: 8,
-              border: "1px solid rgba(255,255,255,0.16)",
-              background: "rgba(0,0,0,0.32)",
-              color: "#fff",
-              outline: "none",
-              fontFamily: "sans-serif",
-              fontSize: "0.85rem",
+              borderRadius: "var(--orb-radius-in)",
+              border: "1px solid var(--orb-line-soft)",
+              background: "var(--orb-sunken)",
+              color: "var(--orb-text)",
+              outlineOffset: -2,
+              fontFamily: "var(--orb-body)",
+              fontSize: "var(--orb-base)",
               marginBottom: "0.4rem",
             }}
           />
         ) : null}
         <div
           ref={containerRef}
+          className="country-atlas"
           style={{
             width: "100%",
             display: searching ? "none" : "block",
@@ -614,13 +615,13 @@ const CountryPickerMap = ({
             // height, not the visible one, which shrinks with the keyboard and
             // took the map down to 150 px with it.
             height: ownHeight ? regionMapHeight : isMobile ? `clamp(150px, calc(${SCREEN_HEIGHT} - 28rem), 320px)` : regionMode ? "480px" : "100%",
-            minHeight: ownHeight ? "220px" : isMobile ? undefined : "480px",
-            flex: ownHeight ? "1 1 0" : undefined,
-            borderRadius: 14,
+            minHeight: ownHeight ? "220px" : isMobile ? undefined : regionMode ? "480px" : 0,
+            flex: ownHeight || (!isMobile && !regionMode) ? "1 1 0" : undefined,
+            borderRadius: "var(--orb-radius-in)",
             overflow: "hidden",
-            border: "1px solid rgba(255,255,255,0.12)",
+            border: "1px solid var(--orb-line-soft)",
             background: customBackground ? CUSTOM_SEA : "#070e18",
-            boxShadow: "inset 0 0 24px rgba(0,0,0,0.5)",
+            boxShadow: "none",
             position: "relative",
           }}
         />
@@ -631,11 +632,11 @@ const CountryPickerMap = ({
               display: "flex",
               justifyContent: "space-between",
               marginTop: "0.5rem",
-              color: "rgba(255,255,255,0.45)",
-              fontSize: "0.74rem",
+              color: "var(--orb-muted)",
+              fontSize: "var(--orb-small)",
             }}
           >
-            <span>🌍 Drag to pan • Scroll to zoom • Click any nation to select</span>
+            <span>Drag to pan. Scroll to zoom. Select a country to continue.</span>
             <span>{countryOptions.length} playable nations</span>
           </div>
         )}
@@ -648,18 +649,20 @@ const CountryPickerMap = ({
             display: "flex",
             flexDirection: "column",
             flex: isMobile ? "1 1 auto" : "1 1 0",
+            minHeight: 0,
             minWidth: isMobile ? 0 : "300px",
-            maxWidth: isMobile ? undefined : "360px",
-            background: isMobile ? "transparent" : "rgba(0,0,0,0.22)",
-            borderRadius: 14,
-            border: isMobile ? "none" : "1px solid rgba(255,255,255,0.08)",
+            maxWidth: isMobile ? undefined : "390px",
+            boxSizing: "border-box",
+            background: isMobile ? "transparent" : "var(--orb-sunken)",
+            borderRadius: "var(--orb-radius-in)",
+            border: isMobile ? "none" : "1px solid var(--orb-line-soft)",
             padding: isMobile ? 0 : "0.85rem",
           }}
         >
           {!isMobile && (
             <div style={{ marginBottom: "0.6rem" }}>
-              <div style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.4rem" }}>
-                Select Nation
+              <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, marginBottom: "0.4rem" }}>
+                Countries
               </div>
               <input
                 autoFocus={!touchFirst && !isMobile}
@@ -667,17 +670,18 @@ const CountryPickerMap = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search countries or codes…"
+                aria-label="Search countries"
                 style={{
                   boxSizing: "border-box",
                   width: "100%",
                   padding: "0.6rem 0.8rem",
-                  borderRadius: 8,
-                  border: "1px solid rgba(255,255,255,0.16)",
-                  background: "rgba(0,0,0,0.35)",
-                  color: "#fff",
-                  outline: "none",
-                  fontFamily: "sans-serif",
-                  fontSize: "0.85rem",
+                  borderRadius: "var(--orb-radius-in)",
+                  border: "1px solid var(--orb-line-soft)",
+                  background: "var(--orb-sunken)",
+                  color: "var(--orb-text)",
+                  outlineOffset: -2,
+                  fontFamily: "var(--orb-body)",
+                  fontSize: "var(--orb-base)",
                 }}
               />
             </div>
@@ -689,31 +693,32 @@ const CountryPickerMap = ({
               className="oh-tap-row"
               onClick={onPickDefault}
               style={{
+                flexShrink: 0,
                 alignItems: "center",
-                background: "rgba(255,255,255,0.07)",
-                border: "1px solid rgba(255,255,255,0.16)",
-                borderLeft: "3.5px solid #eab308",
-                borderRadius: 8,
-                color: "#fff",
+                background: "var(--orb-raised)",
+                border: "1px solid var(--orb-line-soft)",
+                borderLeft: "3.5px solid var(--orb-line-chosen)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
                 cursor: "pointer",
                 display: "flex",
-                fontSize: "0.82rem",
+                fontSize: "var(--orb-base)",
                 fontWeight: 700,
                 gap: "0.55rem",
                 justifyContent: "flex-start",
                 minHeight: touch ? undefined : "2.2rem",
                 padding: "0.45rem 0.75rem",
-                textAlign: "left",
+                textAlign: "start",
                 marginBottom: "0.35rem",
                 transition: "background 0.15s ease, border-color 0.15s ease",
               }}
             >
-              <span aria-hidden="true" style={{ fontSize: "1.1rem", width: "1.5rem" }}>
-                ⭐
+              <span aria-hidden="true" style={{ fontSize: "var(--orb-read)", width: "1.5rem" }}>
+                <Icon name="flag" />
               </span>
               <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
                 <span>{playGameId ? "Keep scenario default" : "Scenario default"}</span>
-                <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", fontWeight: 400 }}>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 400 }}>
                   Start with the scenario's designated country
                 </span>
               </div>
@@ -724,8 +729,8 @@ const CountryPickerMap = ({
             style={{
               display: regionMode ? "none" : "flex",
               flexDirection: "column",
-              gap: 3,
-              maxHeight: isMobile ? (searching ? 240 : query.trim() ? 180 : 120) : "410px",
+              gap: 0,
+              maxHeight: isMobile ? (searching ? 240 : query.trim() ? 180 : 160) : undefined,
               overflowY: "auto",
               paddingRight: "0.15rem",
             }}
@@ -734,7 +739,7 @@ const CountryPickerMap = ({
               <button
                 key={c.code}
                 type="button"
-                className="oh-tap-row"
+                className="oh-tap-row nation-choice"
                 onClick={() => onPickCountry(c.code)}
                 // Pointing at a row lights its country on the map, with the
                 // pointer or with the keyboard focus, and leaving it puts it out
@@ -751,22 +756,23 @@ const CountryPickerMap = ({
                 onBlur={canHover ? () => hoverRef.current?.blurRow(c.code) : undefined}
                 style={{
                   alignItems: "center",
-                  background: "rgba(255,255,255,0.05)",
-                  border: "1px solid rgba(255,255,255,0.08)",
-                  borderLeft: `3.5px solid ${resolveCountryColor(c, colorPaletteRef.current)}`,
-                  borderRadius: 8,
-                  color: "rgba(246,246,248,0.95)",
+                  background: "transparent",
+                  border: 0,
+                  borderBottom: "1px solid var(--orb-line-soft)",
+                  borderLeft: `3px solid ${resolveCountryColor(c, colorPaletteRef.current)}`,
+                  borderRadius: "var(--orb-radius-in)",
+                  color: "var(--orb-text)",
                   cursor: "pointer",
                   display: "flex",
-                  fontSize: "0.82rem",
+                  fontSize: "var(--orb-base)",
                   fontWeight: 600,
                   gap: "0.6rem",
                   justifyContent: "flex-start",
                   // Left to .oh-tap-row on a touch screen, which an inline
                   // min-height would override.
-                  minHeight: touch ? undefined : "2rem",
+                  minHeight: touch ? undefined : "38px",
                   padding: "0.38rem 0.75rem",
-                  textAlign: "left",
+                  textAlign: "start",
                   transition: "background 0.15s ease, border-color 0.15s ease",
                 }}
               >
@@ -774,10 +780,10 @@ const CountryPickerMap = ({
                   aria-hidden="true"
                   style={{
                     alignItems: "center",
-                    background: resolveCountryFlag(c) ? "rgba(0,0,0,0.3)" : resolveCountryColor(c, colorPaletteRef.current),
-                    border: "1px solid rgba(255,255,255,0.18)",
-                    borderRadius: 3,
-                    boxShadow: "0 1px 3px rgba(0,0,0,0.5)",
+                    background: resolveCountryFlag(c) ? "var(--orb-sunken)" : resolveCountryColor(c, colorPaletteRef.current),
+                    border: "1px solid var(--orb-line)",
+                    borderRadius: "var(--orb-radius-in)",
+                    boxShadow: "var(--orb-shadow)",
                     display: "inline-flex",
                     flexShrink: 0,
                     height: "1.05rem",
@@ -808,12 +814,12 @@ const CountryPickerMap = ({
                 {c.code && c.code !== c.name && c.code.length <= 4 && (
                   <span
                     style={{
-                      background: "rgba(255,255,255,0.06)",
-                      border: "1px solid rgba(255,255,255,0.06)",
-                      borderRadius: 4,
-                      color: "rgba(255,255,255,0.45)",
-                      fontFamily: "monospace",
-                      fontSize: "0.68rem",
+                      background: "var(--orb-raised)",
+                      border: "1px solid var(--orb-line-soft)",
+                      borderRadius: "var(--orb-radius-in)",
+                      color: "var(--orb-muted)",
+                      fontFamily: "var(--orb-body)",
+                      fontSize: "var(--orb-meta)",
                       letterSpacing: "0.05em",
                       marginLeft: "auto",
                       padding: "0.1rem 0.4rem",
@@ -824,10 +830,8 @@ const CountryPickerMap = ({
                 )}
               </button>
             ))}
-            {filteredOptions.length > rowLimit && (
-              <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", padding: "0.4rem", textAlign: "center" }}>
-                {filteredOptions.length - rowLimit} more… type to search
-              </div>
+            {query.trim() && !shownOptions.length && (
+              <p role="status" className="orb-meta">No countries match your search.</p>
             )}
           </div>
         </div>

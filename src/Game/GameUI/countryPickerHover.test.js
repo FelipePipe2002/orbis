@@ -192,6 +192,6 @@ test("a row points at its country by its code, with the pointer and with the foc
 });
 
 test("the rows the list shows are the rows the hover is told about", () => {
-  assert.match(picker, /const shownOptions = useMemo\(\(\) => filteredOptions\.slice\(0, rowLimit\), \[filteredOptions, rowLimit\]\);/);
+  assert.match(picker, /const shownOptions = filteredOptions;/, "the complete list, including matches past the first 30, can be focused");
   assert.match(picker, /hoverRef\.current\?\.rowsShown\(shownOptions\.map\(\(c\) => c\.code\)\);\s*\}, \[shownOptions\]\);/);
 });
