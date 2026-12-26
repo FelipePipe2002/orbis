@@ -16,6 +16,7 @@ import {
     loadRollbackSnapshotIndex,
 } from "../../runtime/assets.js";
 import { undoableTurns } from "../../runtime/turnCommit.js";
+import { BeforeThen } from "./lifeComing.jsx";
 import { SetOut, hoursOn, partTold } from "./lifeTime.jsx";
 import { keepPlanDraft } from "./planDraft.js";
 import "./timeline.css";
@@ -1096,6 +1097,7 @@ const TimelineSkipPanel = ({
                     )}
                 </div>
                 {person && <SetOut person={person} />}
+                {person && !busy && <BeforeThen person={person} date={currentDate} days={automatic ? 7 : Number(duration)} />}
                 <Section>
                     <Label>How long?</Label>
                     <div className="time-choices" role="group" aria-label="How long?">

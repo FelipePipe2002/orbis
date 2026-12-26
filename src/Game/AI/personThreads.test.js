@@ -51,3 +51,9 @@ test("when its day has come: what was seen to comes to pass, what was not has it
   const far = normalizePerson(mara); far.people[1].far = true;
   assert.match(threadBeats(far, { quiet: far.threads[1], on: "2001-02-07" })[0].told, /comes up again[\s\S]*Ida Lund is somewhere else/);
 });
+
+test("tomorrow is a day with a name, or it would be tomorrow every time it is read", () => {
+  const { old, fresh } = readThreads({ open1: { did: "x", now: moved, stands: "Pim waits for you tomorrow at four.", day: "no day" }, open2: { now: untouched }, new1: { what: "You promised Pim to come over tonight.", who: "Pim Holt", day: "no day", else: "He eats alone." } }, mara, { date: "2001-02-05" });
+  assert.equal(old.a.stands, "Pim waits for you on Tuesday 6 February at four.");
+  assert.equal(fresh[0].what, "You promised Pim to come over on the evening of Monday 5 February.");
+});

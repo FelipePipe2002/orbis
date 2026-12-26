@@ -1,0 +1,25 @@
+/*! Open Historia — what a person must not forget © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+.coming { padding-inline: 0; }
+.coming > .orb-meta { display: block; margin: 0 0 var(--orb-1); line-height: 1.5; }
+.coming-list { margin: 0; padding: 0; list-style: none; }
+.coming-list > li {
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 2px var(--orb-2); align-items: start;
+  padding-block: var(--orb-1); border-top: 1px solid var(--orb-line-soft);
+}
+.coming-list > li:first-child { border-top: 0; }
+.coming-when { padding-top: 2px; font-size: var(--orb-small); line-height: 1.45; color: var(--orb-muted); }
+.coming-when b { display: block; color: var(--orb-text); }
+.coming-when[data-soon] b { color: var(--orb-brass-bright); }
+.coming-what p { margin: 0; font-size: var(--orb-small); line-height: 1.5; color: var(--orb-text); }
+.coming-kept { padding-top: 2px; }
+.coming-before { border-inline-start: 2px solid var(--orb-line-chosen); padding-inline-start: var(--orb-2); }
+@container (max-width: 26rem) {
+  .coming-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .coming-when { grid-column: 1 / -1; }
+  .coming-when b { display: inline; }
+}
+@media (max-width: 640px) {
+  .coming-list > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .coming-when { grid-column: 1 / -1; }
+  .coming-when b { display: inline; }
+}

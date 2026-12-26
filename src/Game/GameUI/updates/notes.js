@@ -54,6 +54,21 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/comingUp.js, GameUI/lifeComing.jsx.
+    id: "2027-01-do-not-forget",
+    kind: "minor",
+    date: "2027-01-08",
+    banners: [{
+      title: "Do not forget",
+      items: [
+        "Under Actions you see what is open in your life: who waits for you, for what, and by which day.",
+        "Before you let time pass, the Timeline shows what falls into those days and is not planned yet.",
+        "Press Plan it, and it stands in the box, ready to be changed or set out to.",
+        "After the last page of your days, the matters of the next week are listed too.",
+      ],
+    }],
+  },
+  {
     // runtime/facts.js, AI/personFacts.js, AI/personSlips.js; gameplay.js withFactsHeld, withHangsSettled; lifeWorld.js belongsTo.
     id: "2027-01-it-stays-so",
     kind: "minor",

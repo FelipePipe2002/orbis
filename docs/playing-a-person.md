@@ -234,6 +234,15 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
 - **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 
+## Do not forget
+
+"I forgot about Oliver's meet at dawn, because I played it a few days later: how can I know about it without having to simulate, notice it, go back and write an action about it?" (a player, 2026-12-27). The threads had known it all along, with its day, and had told nobody. `runtime/comingUp.js`, `GameUI/lifeComing.jsx`.
+
+- **One row of what is agreed, open and asked** (`comingUp`), what comes first first, one thing once (`isOne`). What comes of it if nothing is done (`else`) is not among it.
+- **In three places:** under Actions (`DoNotForget`), in the Timeline for the days that are about to pass and only what is not planned (`BeforeThen`, `forgotten`), and after the last page of the days.
+- **"Plan it"** writes it down as the player would: "You must practise your grip" becomes "I practise my grip", with its day (`asPlan`; in English, elsewhere as it stands). It goes into the box and is not set out to yet.
+- **No "tomorrow" in a thread:** kept as it was said, it was tomorrow with every turn, and a rival waited at his board for three weeks. It is written down by its day (`readThreads`).
+
 ## Facts that hold
 
 A silver key was with the teacher who had asked for it, lost by the boy who had given it back, and in the crop of his owl, within a week; a sister of eight stood in a tower far from home. `runtime/facts.js`, `AI/personFacts.js`, `AI/personSlips.js`; `withFactsHeld` in `gameplay.js`.

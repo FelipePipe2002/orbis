@@ -12,10 +12,12 @@ import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { todoAt } from "../../runtime/lifeWorld.js";
 import { PLANS_MOST, ballotOf, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
+import { comingUp } from "../../runtime/comingUp.js";
 import { suggestDeeds } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
+import { ComingList, DoNotForget } from "./lifeComing.jsx";
 import { partTold } from "./lifeTime.jsx";
 import { keepPlanDraft, setPlanDraft, usePlanDraft } from "./planDraft.js";
 import { LifeProgress } from "./lifeProgress.jsx";
@@ -89,7 +91,7 @@ const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
     </div>
 );
 
-const Plans = ({ person, turnRunning, ballot, parties, ideas = null, onSave }) => (
+const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSave, onAll }) => (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "thin" }}>
     {!hasLived(person) && <Beginning person={person} />}
     {person.ready && (
@@ -102,6 +104,7 @@ const Plans = ({ person, turnRunning, ballot, parties, ideas = null, onSave }) =
         {person.plans.map((plan) => <OrderRow key={plan.id} locked={turnRunning} deleteTitle="Remove this plan" deleteLabel="Remove this plan" onDelete={() => onSave((now) => ({ ...now, plans: (now.plans ?? []).filter((one) => one.id !== plan.id) }))}><Words text={plan.text} /></OrderRow>)}
         </div>
         </div>
+        <DoNotForget person={person} date={date} disabled={turnRunning} onAll={onAll} />
         {ideas}
         <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: 0 }}>A word to the storyteller goes between braces: something that comes true, {"{I find one}"}, or where time is to stop, {"{stop when I arrive}"}.</p>
         </>
@@ -163,13 +166,20 @@ const Results = ({ person }) => {
     );
 };
 
-const Going = ({ person, disabled, onSave }) => {
+const Going = ({ person, date, disabled, onSave }) => {
+    const open = comingUp(person, { date }).filter((one) => one.kind !== "agreed");
     const change = (one, next) => onSave((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
     const item = { borderTop: "1px solid var(--orb-line-soft)", listStyle: "none", padding: "0.65rem 0" };
     const words = { color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, lineHeight: 1.4 };
     return (
         <div style={resultsStyle}>
-        {!person.agreed.length && !person.pursuits.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>Nothing under way. What you begin and what you agree on with others stands here until it comes about.</p>}
+        {open.length > 0 && (
+            <section>
+            <h3 style={resultsHeading}>Open</h3>
+            <ComingList items={open} disabled={disabled} />
+            </section>
+        )}
+        {!open.length && !person.agreed.length && !person.pursuits.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>Nothing under way. What you begin and what you agree on with others stands here until it comes about.</p>}
         {person.agreed.length > 0 && (
             <section>
             <h3 style={resultsHeading}>Agreed</h3>
@@ -251,16 +261,16 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         try { setThought(await suggestDeeds({ ideas: offered })); } catch (failure) { setError(failure?.message || "The AI had nothing to suggest."); } finally { setThinking(false); }
     };
     const pick = (idea) => { setDraft(idea); window.setTimeout(() => input.current?.focus(), 0); };
-    const going = (person?.agreed.length ?? 0) + (person?.pursuits.length ?? 0);
+    const going = person ? comingUp(person, { date }).length + person.pursuits.length : 0;
     return (
         <>
         {person && (
             <Panel as="section" engraved className="orders-panel" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
             {grips}
             <PanelTabs tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, going]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
-            {tab === "results" ? <Results person={person} /> : tab === "going" ? <Going person={person} disabled={turnRunning} onSave={save} /> : (
+            {tab === "results" ? <Results person={person} /> : tab === "going" ? <Going person={person} date={date} disabled={turnRunning} onSave={save} /> : (
                 <>
-                <Plans person={person} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={pick} onAsk={think} />} />
+                <Plans person={person} date={date} onAll={() => setTab("going")} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={pick} onAsk={think} />} />
                 {error && <div role="alert" style={{ color: "var(--orb-risk)", fontSize: "var(--orb-small)", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>{error}</div>}
                 {person.ready && <OrderComposer boxRef={input} value={draft} onChange={setDraft} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Set out to do this" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}

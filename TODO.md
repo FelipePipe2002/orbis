@@ -141,7 +141,7 @@ These are estimates. Measure each when it is built.
 **What we want.** One page after the days:
 - **What changed:** the marks of A3, money, skills that took a step.
 - **Who** has come closer or cooled, and by what (`bonds` is there already).
-- **What is open,** and until when (`person.threads`; without what happens if nothing is done).
+- **What is open,** and until when. (Built: `DoNotForget`, `lifeComing.jsx`. Here it only has to be put together with the rest.)
 - **Three temptations** made from the player's own threads: one plain, one bold, one funny. A press makes one a plan.
 
 **How.** Everything but the temptations is read from the record, without a request. The temptations are asked behind the pages, while the player reads. New screens are built in the look of [STYLE.md](STYLE.md); it says how.

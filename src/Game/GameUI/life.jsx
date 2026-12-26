@@ -21,6 +21,7 @@ import { canGoBackInLastDays, findGifts, locatePerson, stepIn, takeBack, tellNex
 import { useTurnRunning } from "./useTurnRunning.js";
 import { hasSkills } from "../../runtime/skills.js";
 import { LEVEL_TOLD } from "./skills.jsx";
+import { DoNotForget } from "./lifeComing.jsx";
 import "./life.css";
 import "./journal.css";
 
@@ -395,6 +396,7 @@ export const LifeDays = ({ active = true }) => {
                         <Button onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
                     </div>
                 ))}
+                {!turnRunning && <DoNotForget person={person} date={date} within={7} most={3} asked={false} onAll={() => openLife("actions")} />}
                 {!turnRunning && <Button onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
                 {(earlier.length > 0 || person.chapters.length > 0) && <div className="journal-archive">
                     <Label>Earlier days</Label>

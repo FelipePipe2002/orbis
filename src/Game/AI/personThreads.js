@@ -39,7 +39,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
       ...Object.fromEntries(threads.map((_, index) => [`open${index + 1}`, record({
         did: words(4, 200, `What the pages and talks do with it, in one sentence, with who does what. "Nothing" where they do not touch it.`),
         now: pick(Object.values(NOW), "What that makes of it."),
-        stands: words(4, 200, "How it stands now, in one short sentence, to the player as \"you\"."),
+        stands: words(4, 200, "How it stands now, in one short sentence, to the player as \"you\". A day by its name, never \"tomorrow\" or \"tonight\"."),
         day,
       })])),
       ...Object.fromEntries(Array.from({ length: only === "old" ? 0 : asked }, (_, index) => [`new${index + 1}`, record({
@@ -67,7 +67,9 @@ export const readThreads = (answer, person, { date = "" } = {}) => {
   if (!answer || typeof answer !== "object") return null;
   const dates = new Map(daysFrom(date));
   const threads = list(person.threads);
-  const toPlayer = (told) => toYou(told.replace(/\bthe player\b/gi, person.name), person);
+  // ("Tomorrow at four", kept as it was said, was tomorrow with every turn: a rival waited at his board for three weeks.)
+  const named = (told) => told.replace(/\b(?:on )?tomorrow\b/gi, (_, at) => `${at ? "on" : "On"} ${dayName(addGameDays(date, 1))}`).replace(/\btonight\b/gi, `on the evening of ${dayName(date)}`);
+  const toPlayer = (told) => named(toYou(told.replace(/\bthe player\b/gi, person.name), person));
   const old = Object.fromEntries(threads.flatMap((one, index) => {
     const said = answer[`open${index + 1}`];
     if (!said) return [];
