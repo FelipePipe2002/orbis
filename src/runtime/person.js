@@ -68,6 +68,16 @@ const OLDER_MOST = 24;
 const LASTING_MOST = 4;
 const ASKS_MOST = 5;
 const TALK_MOST = 24;
+// A talk lasts for one game day. Its first line still counts for undo
+// and duplicate replies even after a dozen exchanges. Once another
+// day starts, only the usual recent history needs to stay.
+const keptTalk = (lines) => {
+  const last = lines.at(-1)?.date;
+  if (!last || lines.length <= TALK_MOST) return lines.slice(-TALK_MOST);
+  let first = lines.length - 1;
+  while (first && lines[first - 1].date === last) first -= 1;
+  return lines.slice(Math.min(first, lines.length - TALK_MOST));
+};
 // (A great scene of nine turns has sixty: with room for twenty-four, its page forgot how it had begun.)
 const LINES_MOST = 90;
 const PURSUITS_MOST = 6;
@@ -113,7 +123,7 @@ const normalizeKnown = (raw) => {
   return {
     name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     ...remembered(raw),
-    talk: list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
+    talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
@@ -607,7 +617,7 @@ export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).l
   people: person.people.map((one) => list(lives).filter((life) => fold(life.who) === fold(one.name)).reduce((now, life) => ({
     ...now, ...(life.matter ? { matter: life.matter } : {}),
     own: [...list(now.own), { date: life.date, text: life.text, ...(clean(life.message) ? { known: true } : life.secret ? { secret: true } : {}) }].slice(-OWN_MOST),
-    ...(clean(life.message) ? { since: life.date, talk: [...now.talk, { me: false, text: clean(life.message, 600), date: life.date }].slice(-TALK_MOST) } : {}),
+    ...(clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
   }), one)),
 });
 // What they have not told yet and would, and that they have told it now.
@@ -691,7 +701,7 @@ export const withLost = (person, names, { date = "" } = {}) => {
 export const wantsDue = (person) => {
   const fresh = (date) => !person.wantsSince || compareGameDates(date, person.wantsSince) >= 0;
   return person.people.some((one) => one.wants && !one.animal)
-    && (person.diary.some((entry) => fresh(entry.date) && (["done", "part"].includes(entry.went) || entry.lines?.some((line) => line.me))) || person.people.some((one) => one.talk.some((line) => line.me && fresh(line.date))));
+    && (person.diary.some((entry) => fresh(entry.date) && (entry.you || ["done", "part"].includes(entry.went) || entry.lines?.some((line) => line.me))) || person.people.some((one) => one.talk.some((line) => line.me && fresh(line.date))));
 };
 // `found`: [{ who, met, so, wants }]. Who has had what they wanted is glad of it, remembers it, and wants something else.
 export const withWants = (person, found, { date = "", since = date } = {}) => ({
@@ -753,7 +763,7 @@ const heard = (people, name, { date = "", feels = 0, text = "", wants = "", says
   // (The more they like them, the less one more hour adds: a boy she had met that morning was as close to her as her father.)
   ...one, ...grownBy(one, feels, date), since: date || one.since, ...(clean(wants) ? { wants: clean(wants, 200) } : {}),
   memory: text ? [...one.memory, { date, text: clean(text, 200) }] : one.memory,
-  talk: clean(says) ? [...one.talk, { me: false, text: clean(says, 600), date }].slice(-TALK_MOST) : one.talk,
+  talk: clean(says) ? keptTalk([...one.talk, { me: false, text: clean(says, 600), date }]) : one.talk,
 }));
 
 // What a piece of news does to a life it reaches: once, in days of pay; or from
@@ -970,6 +980,7 @@ export const withBallot = (person, vote, { from = "", to = "", round = 0 } = {})
 // vain, and how they take that is told by the AI (livePersonDays).
 
 const SPOKE = "They talked: ";
+export const hasTalkNote = (one, date) => list(one.memory).some((entry) => entry.date === date && entry.text.startsWith(SPOKE));
 const SWAY = Object.freeze({ "the same": 0, closer: 3, colder: -5 });
 const SWAY_MOST = [-12, 6];
 

@@ -48,3 +48,12 @@ test("only those are asked about whom these days have to do with", () => {
   assert.deepEqual(now(), ["Ron Weasley", "Oliver Wood", "Lavender Brown", "Mary Harker"]);
   assert.deepEqual(now({ fixed: (other) => other.name.startsWith("Ron") }), ["Oliver Wood", "Lavender Brown", "Mary Harker"]);
 });
+
+test("a finished job on an ordinary day counts even without a plan", () => {
+  const day = { id: "d", date: "2026-07-29", kind: "days", you: true, title: "The evening shift", text: "Elena is there. " + "You pack another box. ".repeat(15) + "Your employer gives you a permanent contract." };
+  const person = carlos({ diary: [day], wantsSince: "2026-07-28" });
+  assert.equal(wantsDue(person), true);
+  assert.match(buildWantsRequest(person).systemPrompt, /permanent contract/);
+  assert.equal(wantsDue(withWants(person, [], { date: "2026-07-29", since: "2026-07-30" })), false);
+  assert.doesNotMatch(buildWantsRequest(carlos({ diary: [{ ...day, you: false }] })).systemPrompt, /permanent contract/);
+});

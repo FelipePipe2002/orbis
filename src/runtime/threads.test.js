@@ -57,3 +57,17 @@ test("one whose day nobody told of keeps it, and comes with the next days", () =
   const next = withThreadsRead(person, { old: { a: { moved: false } }, fresh: [] }, { round: 2, date: "2001-02-05" });
   assert.deepEqual(dueThreads(next, { from: "2001-02-05", to: "2001-02-08" }).map((one) => [one.id, one.on]), [["a", "2001-02-06"]]);
 });
+
+test("a passed deadline never renews itself and later progress can set a real new date", () => {
+  const person = mara({ threads: [{ id: "a", what: "Finish the garden work by Saturday", who: "Pim", due: "2001-02-03" }] });
+  const now = { round: 3, date: "2001-02-06" };
+  const untouched = withThreadsRead(person, { old: { a: { moved: false, due: "2001-02-10" } } }, now);
+  assert.equal(untouched.threads[0].due, "2001-02-03");
+  assert.match(threadLines(untouched, now)[0], /deadline of 2001-02-03 has passed/);
+  const after = normalizePerson(withDayTold(untouched, ["a"], now.date));
+  assert.match(threadLines(after, now)[0], /deadline of 2001-02-03 has passed/);
+  assert.deepEqual(dueThreads(after, { from: now.date, to: "2001-03-01" }), []);
+  const revised = withThreadsRead(after, { old: { a: { moved: true, due: "2001-02-12" } } }, now);
+  assert.match(threadLines(revised, now)[0], /by 2001-02-12/);
+  assert.equal(revised.threads[0].pastDue, undefined);
+});

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes } from "./personTalk.js";
+import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
 import { layDays, chainTold } from "./personChain.js";
@@ -22,6 +22,36 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.match(userMessage, /Carlos Gomez: Are you free on Saturday\?/);
   assert.ok(tool.schema.properties.day.enum.includes("Saturday 25 July") && tool.schema.properties.day.enum[1].startsWith("today"));
   assert.equal("money" in tool.schema.properties, false);
+});
+
+test("the first reply in a long talk is still known after a reload", () => {
+  const who = "Ana Ruiz";
+  let person = carlos();
+  for (let index = 0; index < 16; index += 1) {
+    person = withTalk(person, { who, said: "Another?", reply: { says: "At stop " + index } }, { date });
+  }
+  const saved = normalizePerson(JSON.parse(JSON.stringify(person)));
+  assert.deepEqual(freshAnswers(saved, who, "Where?", ["At stop 0", "At stop 16"]), ["At stop 16"]);
+  const talk = (current) => current.people.find((one) => one.name === who).talk;
+  assert.equal(talk(withTalkBegunAnew(saved, who)).length, 0);
+  const next = withTalk(saved, { who, said: "Hello", reply: { says: "A new day!" } }, { date: "2026-07-20" });
+  assert.equal(talk(next).length, 24);
+});
+
+test("only fresh speech can be selected, including at the saved message length", () => {
+  const who = "Ana Ruiz";
+  const line = "You know I take the early train.";
+  const long = "x".repeat(600);
+  const person = carlos({ people: [{ name: who, talk: [
+    { date: "2026-07-12", me: false, text: line }, { date, me: true, text: "When?" },
+    { date, me: false, text: long },
+  ] }] });
+  assert.deepEqual(freshAnswers(person, who, "And now?", [line, line.toUpperCase(), long + " changed"]), []);
+  assert.deepEqual(freshAnswers(person, who, "And now?", [line, "At ten.", "At ten!", "When?"]), ["At ten.", "When?"]);
+  assert.equal(repeatedAnswer(person.people[0], line), true);
+  const request = buildSaidRequest(person, who, "And now?", { date });
+  assert.match(request.turns[0].text, /12 July/);
+  assert.match(request.turns[1].text, /Today, .*19 July/);
 });
 
 test("both sides of a declined favour are marked and undo restores only removed meeting notes", () => {

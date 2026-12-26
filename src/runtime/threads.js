@@ -33,6 +33,7 @@ export const normalizeThreads = (raw, was = []) => {
   return all.map((one, index) => ({
     id: clean(one?.id, 40) || `t-${index + 1}`, what: clean(one?.what, 200), who: clean(one?.who, 60), due: clean(one?.due, 20), else: clean(one?.else, 240), stands: clean(one?.stands, 220),
     opened: clean(one?.opened, 20), touched: clean(one?.touched, 20),
+    ...(one?.pastDue && !one.due ? { pastDue: clean(one.pastDue, 20) } : {}),
   })).filter((one) => one.what && !ids.has(one.id) && ids.add(one.id)).slice(0, THREADS_MOST);
 };
 
@@ -60,7 +61,7 @@ export const quietThread = (person, { date }) => list(person?.threads).filter((o
 
 // Those whose day has been told of have it no longer. (Of five that came in one week two were told, and a match went by without a word:
 // the others keep theirs, and come with the next days.)
-export const withDayTold = (person, ids, date) => ({ ...person, threads: list(person.threads).map((one) => (ids.includes(one.id) ? { ...one, due: "", else: "", opened: date, touched: date } : one)) });
+export const withDayTold = (person, ids, date) => ({ ...person, threads: list(person.threads).map((one) => (ids.includes(one.id) ? { ...one, ...(one.due ? { pastDue: one.due } : {}), due: "", else: "", opened: date, touched: date } : one)) });
 
 // `found` (AI/personThreads.js readThreads): { old: { id: { over, moved, stands, due, else? } }, fresh: [{ what, who, due, else }] }, or null
 // where nothing could be read: then they stay as they are, and are gone through the next time. `round`, `date`: up to where was read.
@@ -70,9 +71,11 @@ export const withThreadsRead = (person, found, { round, date, played = false }) 
     const now = found.old?.[one.id];
     if (now?.over) return [];
     // (A day that has gone by while something was done about it is no day any more.)
-    const due = now?.due || (one.due && (!now?.moved || compareGameDates(one.due, date) > 0) ? one.due : "");
+    // An untouched obligation keeps its original date, even when overdue.
+    // A model filling a day field must not renew it just by mentioning it.
+    const due = (now?.moved && now.due) || (one.due && (!now?.moved || compareGameDates(one.due, date) > 0) ? one.due : "");
     const who = one.who || (list(person.people).find((other) => fold(one.what).includes(fold(other.name).split(" ")[0]))?.name ?? "");
-    return [{ ...one, who, due, else: one.else || now?.else || "", ...(now?.moved ? { touched: date, ...(now.stands ? { stands: now.stands } : {}) } : { touched: one.touched || date }), opened: one.opened || date }];
+    return [{ ...one, who, due, ...(!due && one.due ? { pastDue: one.due } : {}), else: one.else || now?.else || "", ...(now?.moved ? { touched: date, ...(now.stands ? { stands: now.stands } : {}) } : { touched: one.touched || date }), opened: one.opened || date }];
   });
   const fresh = list(found.fresh).map((one, index) => ({ stands: "", ...one, id: `t${round}${played ? "p" : ""}-${index + 1}`, opened: date, touched: date }));
   // (Too many: the one without a day that nobody has touched for longest goes first.)
@@ -82,4 +85,9 @@ export const withThreadsRead = (person, found, { round, date, played = false }) 
 };
 
 // Each in one line, for whoever writes or speaks. (`else` is not told: it would happen on the next page.) `day`: how a date is said.
-export const threadLines = (person, { day = (date) => date } = {}) => list(person?.threads).map((one) => `${one.what.replace(/[.\s]*$/, "")}${one.who && !fold(one.what).includes(fold(one.who).split(" ")[0]) ? ` (${one.who})` : ""}${one.due ? `, by ${day(one.due)}` : ""}.${one.stands ? ` So far: ${one.stands}` : ""}`);
+export const threadLines = (person, { day = (date) => date, date = "" } = {}) => list(person?.threads).map((one) => {
+  const deadline = one.due || one.pastDue;
+  const expired = date && deadline && compareGameDates(deadline, date) < 0;
+  const when = expired ? ` (the deadline of ${day(deadline)} has passed)` : one.due ? `, by ${day(one.due)}` : "";
+  return `${one.what.replace(/[.\s]*$/, "")}${one.who && !fold(one.what).includes(fold(one.who).split(" ")[0]) ? ` (${one.who})` : ""}${when}.${one.stands ? ` So far: ${one.stands}` : ""}`;
+});

@@ -57,3 +57,20 @@ test("tomorrow is a day with a name, or it would be tomorrow every time it is re
   assert.equal(old.a.stands, "Pim waits for you on Tuesday 6 February at four.");
   assert.equal(fresh[0].what, "You promised Pim to come over on the evening of Monday 5 February.");
 });
+
+test("an unchanged deadline stays put even when the same thread comes back among the new ones", () => {
+  const day = "Thursday 15 February (in 6 days)";
+  const read = readThreads({ open2: { did: "Nothing", now: untouched, day }, new1: { what: mara.threads[1].what, who: "Ida Lund", day } }, mara, { date: "2001-02-09" });
+  assert.deepEqual(read.fresh, []);
+  assert.equal(read.old.b.due, "");
+});
+
+test("a weekday quoted on an earlier page belongs to that week", () => {
+  const date = "2001-02-12";
+  const page = { ...mara.diary[0], text: "Pim asks you to finish the roof by Friday." };
+  const person = { ...mara, diary: [page] };
+  const request = buildThreadsRequest(person, unreadOf(person), { date });
+  assert.ok(request.tool.schema.properties.new1.properties.source.enum.includes(page.date));
+  const read = readThreads({ new1: { what: page.text, who: "Pim Holt", source: page.date, day: "Friday 16 February (in 4 days)" } }, person, { date });
+  assert.equal(read.fresh[0].due, "2001-02-09");
+});

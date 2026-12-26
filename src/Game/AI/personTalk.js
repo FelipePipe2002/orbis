@@ -10,7 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
-import { factLines } from "../../runtime/facts.js";
+import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { meetingKey, meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
@@ -49,7 +49,7 @@ const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index
 
 // What this one knows of the other: what they lived through together, and what anybody sees.
 // (`recalled`: the older pages lived with them that what is said now has to do with, personMemory.js.)
-const whatTheyKnow = (person, one, recalled = []) => [
+const whatTheyKnow = (person, one, recalled = [], date = "") => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
@@ -58,7 +58,7 @@ const whatTheyKnow = (person, one, recalled = []) => [
   ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${page}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 1200 : 700)}`),
-  ...factLines(person, { about: [one.name] }).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
+  ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
   ...meetingsWith(person, one.name).map((hour) => `- Current agreement (supersedes older plans): ${meetingTold(hour)}`),
 ].filter(Boolean).join("\n");
@@ -72,7 +72,7 @@ const conversation = (person, one, said = "", date = "") => {
   const now = [...lines.filter((line) => !before.includes(line)).map(told), ...(said ? [wordsAsRead(said, person.name)] : [])];
   if (!before.length) return now.join("\n");
   const days = [...new Set(before.map((line) => line.date))].slice(-2);
-  return `${days.map((day) => `[They talked on ${dayName(day)}. That is over; what was to be done then has been done]\n${before.filter((line) => line.date === day).slice(-4).map(told).join("\n")}`).join("\n\n")}\n\n[Now, ${dayName(date)}, they meet again]\n${now.join("\n")}`;
+  return `${days.map((day) => `[They talked on ${dayName(day)}. That is over. Keep unfinished promises. An old deadline does not renew itself.]\n${before.filter((line) => line.date === day).slice(-4).map(told).join("\n")}`).join("\n\n")}\n\n[Now, ${dayName(date)}, they meet again]\n${now.join("\n")}`;
 };
 
 // The papers are laid before somebody only where the talk is about what they write: with the headlines of the
@@ -142,7 +142,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       note ? `[Who you are]\n${note}` : "",
       keeps ? `[What you know and keep to yourself: you do not say it, hint at it, or say that there is something you do not say. Asked for it, you turn the talk as you would, or lie]\n${keeps}` : "",
       WARMTH.find(([most]) => one.feels < most)[1],
-      whatTheyKnow(person, one, recalled),
+      whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date),
       // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
       loreShared(person, one, shared),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
@@ -169,7 +169,16 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
   const call = one.voice?.calls || person.name.split(" ")[0];
   const news = spokenOf(papers, one, said);
   const lines = one.talk.slice(-TURNS_READ);
-  const turns = lines.map((line, index) => ({ me: line.me, text: `${line.date && line.date !== lines[index - 1]?.date && line.date !== date ? `[${dayName(line.date)}] ` : ""}${line.me ? wordsAsRead(line.text, person.name) : asPlayed(line.text)}` }));
+  const earlier = previousTalk(lines, one, person.name, date);
+  const turns = earlier ? [{ me: true, text: earlier }] : [];
+  let lastDate = earlier ? lines.find((line) => line.date && line.date !== date)?.date : "";
+  for (const line of lines) {
+    if (earlier && line.date && line.date !== date) continue;
+    const prefix = line.date && line.date !== lastDate && (lastDate || line.date !== date)
+      ? `[${line.date === date ? "Today, " : ""}${dayName(line.date)}] ` : "";
+    turns.push({ me: line.me, text: prefix + (line.me ? wordsAsRead(line.text, person.name) : asPlayed(line.text)) });
+    lastDate = line.date;
+  }
   return {
     systemPrompt: [
       `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
@@ -179,7 +188,7 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
       [keeps, one.hides].filter(Boolean).length ? `[What you know and keep to yourself: you do not say it, and not that there is something. Asked for it, you turn the talk as you would, or lie. Only to somebody you love, in the right moment, it may slip out]\n${[keeps, one.hides].filter(Boolean).join(" ")}` : "",
       WARMTH.find(([most]) => one.feels < most)[1], one.why?.text ? `Lately: ${one.why.text}` : "",
-      whatTheyKnow(person, one, recalled), loreShared(person, one, shared),
+      whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date), loreShared(person, one, shared),
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You do not say it in these words.` : "",
       ownLife(person, one),
       // (With it before them every time, everybody spoke of prices in every second line.)
@@ -189,7 +198,7 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
       `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. Of your own home, work and plans you know everything, and settle a detail where nothing is written. Do not speak for ${person.name}, and use no quotation marks.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    turns: [...turns, { me: true, text: `${lines.length && lines.at(-1).date !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
+    turns: [...turns, { me: true, text: `${date && lastDate && lastDate !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
   };
 };
 // (Its words between quotation marks all the same, now and then: between asterisks is what is done, and the rest is said.)
@@ -269,6 +278,27 @@ export const logUnchangedYes = (answer, who, before, after, log) => {
   });
 };
 
+// Compare what the contact will actually retain (including its length
+// limit), after speaker labels, quotation marks and names are resolved.
+const speechKey = (words) => text(words, 600).normalize("NFKC").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
+export const repeatedAnswer = (other, words) => {
+  const key = speechKey(words);
+  return Boolean(key) && list(other?.talk).some((line) => !line.me && speechKey(line.text) === key);
+};
+export const freshAnswers = (person, who, said, drafts) => {
+  const other = person.people.find((entry) => entry.name === who);
+  const seen = new Set();
+  return drafts.filter((draft) => {
+    if (!draft) return false;
+    const words = readTalk({ says: draft }, person, who, said)?.says;
+    if (!words || repeatedAnswer(other, words)) return false;
+    const key = speechKey(words);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
@@ -312,7 +342,7 @@ export const buildLinesRequest = (person, who, { lore = [], country = "", date =
     tool: { name: "submit_lines", description: "Three things to say.", schema: record(answering
       ? { warm: line("Going along with what was just said, or part of it."), curious: line("Asking for more: why, how, on what terms."), firm: line("Saying no to it, or setting a limit.") }
       : { warm: line("Something for the other: about them, or what they want."), curious: line("A favour or a proposal of their own."), firm: line("Something difficult that should be said.") }) },
-    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ country, date, facts, rules }), whatTheyKnow(person, one), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ country, date, facts, rules }), whatTheyKnow(person, one, [], date), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: one.talk.length ? `${conversation(person, one, "", date)}\n\nWhat could ${person.name} say now?` : `Nothing has been said yet. How could ${person.name} begin?`,
   };
 };

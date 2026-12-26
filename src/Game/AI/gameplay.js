@@ -562,7 +562,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, checkQualifiedWeek, logUnchangedYes } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
@@ -21005,7 +21005,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     // The last day alone cannot say who was nearby across a change of term.
     const nearby = life ? (one, date) => !isFar(life, person, one, date, storyNow) && !isLost(life, person, one, date, storyNow) : undefined;
     const laid = layDays(writer, beats, { partial: isHours, nearby, count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: since, days: Math.max(1, diffGameDays(since, targetDate) ?? 1), others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
-    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName }), others: cast, before: person.diary.filter((entry) => ["plan", "people", "story", "opening", "days", "next"].includes(entry.kind)).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
+    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: person.diary.filter((entry) => ["plan", "people", "story", "opening", "days", "next"].includes(entry.kind)).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
     const asked = buildIdeasRequest(writer, laid, there);
     let events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...asked, signal }), laid, person);
     // (The plot is read by an editor before a page is written: personBest.js.)
@@ -21209,13 +21209,23 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const asked = buildSaidRequest(person, who, words, about);
   const first = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal });
   const again = isNovel(first) ? await askLocalTalk(PERSON_TALK_TASK, { ...asked, systemPrompt: `${asked.systemPrompt}\n\n${PLAY}`, signal }) : "";
-  let replied = readSaid(again && !isNovel(again) ? again : first, person, who);
+  const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who)];
   // (They have an answer more than once, and give the best: personBest.js.)
   if (isAnsweredLocally() && !person.people.find((one) => one.name === who)?.animal) {
-    const all = [replied].filter(Boolean);
-    for (let nth = 1; nth < TRIES.talk; nth += 1) { const other = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal }); const said = isNovel(other) ? "" : readSaid(other, person, who); if (said && !all.includes(said)) all.push(said); }
-    const other = person.people.find((one) => one.name === who);
-    replied = all[await bestTry("talk", all, `${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
+    // Old lines can sound convincing to a judge because they are familiar.
+    // Keep them out of the vote, even when every new draft repeats one.
+    for (let nth = 1; nth < TRIES.talk; nth += 1) { const other = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal }); const said = isNovel(other) ? "" : readSaid(other, person, who); if (said) drafts.push(said); }
+  }
+  const other = person.people.find((one) => one.name === who);
+  let all = freshAnswers(person, who, words, drafts);
+  if (!all.length) {
+    const request = { ...asked, signal, systemPrompt: asked.systemPrompt + "\n\nAnswer the latest words in a new way. Never repeat an earlier reply. " + (other?.animal ? "" : PLAY) };
+    const retry = await askLocalTalk(PERSON_TALK_TASK, request);
+    all = freshAnswers(person, who, words, [readSaid(retry, person, who)]);
+  }
+  let replied = all[0];
+  if (all.length > 1) {
+    replied = all[await bestTry("talk", all, `[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
   }
   if (!replied) throw new Error("They did not answer. Try again.");
   const request = buildTalkRequest(person, who, words, { ...about, replied });
@@ -21238,6 +21248,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   await mutateWorldState((latest) => {
     const now = normalizePerson(latest?.person);
     if (!now) return null;
+    if (repeatedAnswer([...now.people, ...normalizeArray(now.archive)].find((one) => one.name === who), reply.says)) throw new Error("They did not answer. Try again.");
     next = withTalk(now, { who, said: words, reply, sum: reply.sum, id: `agreed-${Date.now().toString(36)}` }, { date: context.date });
     if (reply.shows) next = normalizePerson(withKnowingShown(next, who));
     return { ...latest, person: next };

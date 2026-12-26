@@ -43,7 +43,9 @@ export const buildWantsRequest = (person, { plans = [], after = {}, country = ""
   const did = (plan) => splitWords(plan.plan ?? plan.text).filter(({ kind }) => kind !== "note").map((part) => part.text).join(" ");
   const happened = [
     `${name} now:${after.workNow || person.work ? ` Work: ${after.workNow || person.work}.` : ""}${person.lives ? ` Home: ${after.homeNow || person.lives}` : ""}`,
-    ...person.diary.filter((entry) => ["plan", "people", "start"].includes(entry.kind)).slice(-PAGES).map((entry) => `${entry.date} ${entry.plan ? `${name} set out to: ${text(did(entry), 160)} (${entry.went === "done" ? "done" : entry.went === "part" ? "done in part" : entry.went === "going" ? "under way" : "it came to nothing"}). ` : ""}${pageTold(entry, 220)}`),
+    // An ordinary page can finish a job, often in its last sentence. A
+    // partial view of just the plans left people asking for it once more.
+    ...person.diary.filter((entry) => ["plan", "people", "start", "story", "next", "opening"].includes(entry.kind) || (entry.kind === "days" && (entry.you || entry.lines?.length))).slice(-PAGES).map((entry) => `${entry.date} ${entry.plan ? `${name} set out to: ${text(did(entry), 160)} (${entry.went === "done" ? "done" : entry.went === "part" ? "done in part" : entry.went === "going" ? "under way" : "it came to nothing"}). ` : ""}${pageTold(entry, 1200)}`),
     ...plans.map((plan) => `${plan.date} ${name} set out to: ${text(did(plan), 160)} (${plan.went}). ${text(plan.comes, 260)}`),
     ...others.flatMap((one) => one.memory.slice(-3).map((entry) => `${entry.date} ${one.name} remembers: ${entry.text}`)),
   ];
