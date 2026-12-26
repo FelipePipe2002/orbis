@@ -23,7 +23,8 @@ test("flags in the Country drawer and region popup show the whole image without 
   // Full flag proportions require the popup banner itself to grow or shrink,
   // not merely object-fit: contain inside the old fixed 96px slot.
   assert.match(mapPopup, /src=\{bundledFlagUrl\(flagState\.imageUrl\)\}[\s\S]{0,260}height: "auto"/);
-  assert.match(mapPopup, /height: "96px"/, "an empty/loading banner retains a predictable height");
+  assert.match(mapPopup, /aria-expanded=\{largeFlag\}/, "the compact heading expands to show the full flag");
+  assert.match(mapPopup, /showFlagImage && largeFlag &&/, "the full flag only takes space when requested");
   assert.match(mapPopup, /ref=\{popupBodyRef\}/);
   assert.match(mapPopup, /clampAnchoredCardTop\(screenPos\.y, popupBodyHeight \+ pointerHeight, window\.innerHeight\)/);
   assert.match(mapPopup, /top: popupTop/);

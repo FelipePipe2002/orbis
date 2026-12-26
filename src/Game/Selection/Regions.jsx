@@ -774,7 +774,7 @@ const RegionPopup = () => {
             </button>
         </div>
         {showFlagImage && largeFlag && (
-            <img src={bundledFlagUrl(flagState.imageUrl)} alt="" style={{ display: "block", width: "100%", maxHeight: "30dvh", objectFit: "contain" }} />
+            <img src={bundledFlagUrl(flagState.imageUrl)} alt="" style={{ display: "block", width: "100%", height: "auto", maxHeight: "30dvh", objectFit: "contain" }} />
         )}
         <div style={{ padding: "8px 10px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", minHeight: "26px" }}>
