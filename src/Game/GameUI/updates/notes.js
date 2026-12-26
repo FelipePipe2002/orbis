@@ -172,6 +172,9 @@ const NEW_UPDATES = [
         { heading: "Game Master tools", icon: "gear", items: [
           "Search Cheats for a tool by name or by what it does. Cheats and the AI debug console both warn you about spoilers.",
         ] },
+        { heading: "Update history", icon: "note", items: [
+          "Choose the compass on the main menu, then jump to a month to see what changed.",
+        ] },
       ],
       button: "Back to the game",
     }],

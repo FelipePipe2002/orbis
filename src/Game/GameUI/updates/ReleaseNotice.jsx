@@ -10,6 +10,7 @@
 //
 // Flat shapes only (noGradients.test.js): depth is layers of flat colour, light is flat shapes at low opacity.
 
+import { Reader } from "./Reader.jsx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { GREETINGS } from "../../../runtime/greetings.js";
@@ -521,16 +522,8 @@ export const ReleaseNotice = ({ update, onClose }) => {
   const [active, setActive] = useState(-1);
   const chapters = update.chapters ?? [];
   const grain = useMemo(() => grainUrl(), []);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape") closeRef.current?.();
-    };
-    window.addEventListener("keydown", onKey);
     scrollerRef.current?.focus({ preventScroll: true });
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   // --p and data-step for every tracked part, the reading bar, and the chapter in view.
@@ -597,13 +590,13 @@ export const ReleaseNotice = ({ update, onClose }) => {
   }, [still]);
 
   return (
-    <div
+    <Reader onClose={onClose}
       aria-label={update.title}
       aria-modal="true"
       className="ohr-root"
       data-narrow={narrow || undefined}
       data-still={still || undefined}
-      ref={rootRef}
+      panelRef={rootRef}
       role="dialog"
       style={{ zIndex: NOTICE_Z }}
     >
@@ -673,7 +666,7 @@ export const ReleaseNotice = ({ update, onClose }) => {
         </nav>
       )}
       {grain && <div aria-hidden="true" className="ohr-grain" style={{ backgroundImage: `url(${grain})` }} />}
-    </div>
+    </Reader>
   );
 };
 

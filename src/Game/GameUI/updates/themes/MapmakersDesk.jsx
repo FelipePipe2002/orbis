@@ -47,6 +47,9 @@ export default function MapmakersDesk({ banner, update }) {
           <Meta>{noticeDate(update.date)}</Meta>
           <h1>{banner.title}</h1>
           <p>{banner.lead}</p>
+        </div>
+        {!narrow && <Chart still={still} />}
+        <div className="desk-columns">
           {banner.sections.map(section => (
             <Section key={section.heading}>
               <Label><Icon name={({ eye: "search", note: "news", sun: "time", people: "person", gear: "settings" })[section.icon] ?? section.icon} />{section.heading}</Label>
@@ -54,7 +57,6 @@ export default function MapmakersDesk({ banner, update }) {
             </Section>
           ))}
         </div>
-        {!narrow && <Chart still={still} />}
         {narrow && <div className="desk-stamp"><Chart still={still} /></div>}
       </div>
     </Plate>

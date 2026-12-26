@@ -2,11 +2,11 @@
 @keyframes orbSurvey { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .desk-notice {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 12rem;
   align-items: center;
   gap: var(--orb-4);
-  padding: calc(2 * var(--orb-4));
-  font: 400 var(--orb-base)/1.6 var(--orb-body);
+  padding: var(--orb-4) calc(2 * var(--orb-4)) calc(2 * var(--orb-4));
+  font: 400 var(--orb-base)/1.5 var(--orb-body);
   color: var(--orb-text);
   overflow-wrap: anywhere;
 }
@@ -15,6 +15,12 @@
 .desk-notice h1 + p { font-size: var(--orb-read); margin-bottom: var(--orb-4); }
 .desk-chart { width: 100%; color: var(--orb-brass-lit); }
 .desk-stamp { width: 112px; justify-self: center; }
+.desk-columns { grid-column: 1 / -1; }
+@media (min-width: 740px) {
+  .desk-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--orb-4) calc(2 * var(--orb-4)); }
+  .desk-columns .orb-section { margin-top: 0; border: none; padding-top: 0; }
+  .desk-columns .orb-section:nth-child(odd):last-child { grid-column: 1 / -1; }
+}
 @media (max-width: 739px) {
   .desk-notice { grid-template-columns: minmax(0, 1fr); padding: var(--orb-4); gap: var(--orb-1); font-size: 14px; }
   .desk-notice h1 { font-size: 29px; }

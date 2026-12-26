@@ -9,18 +9,15 @@
 // shown where it stands. Opened from the main menu's mark (libraryBar.jsx
 // MenuRail); nothing in it is remembered as seen.
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../../../runtime/mobileUi.js";
+import { Button, Icon } from "../orbis/parts.jsx";
+import { Reader } from "./Reader.jsx";
 import { UPDATES } from "./notes.js";
-import { NOTICE_Z, formatUpdateDate, noticeDate, useStill, motion } from "./updateKit.jsx";
+import { formatUpdateDate, noticeDate, useStill, motion } from "./updateKit.jsx";
 import { UpdateNotice, chromeOf } from "./UpdateNotice.jsx";
 
-const INK = "#f4f4f5";
-const SOFT = "rgba(244,244,245,0.66)";
-const FAINT = "rgba(244,244,245,0.42)";
-const LINE = "rgba(255,255,255,0.12)";
-// The month an update falls in, as the timeline heads it: "October 2026" (in the player's language).
 const monthOf = (date) => formatUpdateDate(String(date || "").slice(0, 7), { month: "long", year: "numeric" });
 
 const UpdateCard = ({ update, onView, delay }) => {
@@ -29,83 +26,36 @@ const UpdateCard = ({ update, onView, delay }) => {
   const major = update.kind === "major" || release;
   const first = release ? { title: update.title, subtitle: update.subtitle, lead: update.lead } : update.banners?.[0] ?? {};
   const chrome = chromeOf({ update, banner: first });
-  const accent = release ? "#d9a441" : major ? chrome.dot.on : "rgba(244,244,245,0.5)";
+  const accent = release || !major ? "var(--orb-brass)" : chrome.dot.on;
   return (
-    <li style={{ listStyle: "none", margin: "0 0 0.9rem", paddingLeft: "2.4rem", position: "relative", ...motion(still, "ohUpdRise", 500, delay) }}>
-      <span
-        aria-hidden="true"
-        style={{
-          background: major ? accent : "#0b0c0f",
-          border: `2px solid ${accent}`,
-          borderRadius: major ? "4px" : "50%",
-          height: major ? "0.95rem" : "0.6rem",
-          left: major ? "0.62rem" : "0.8rem",
-          position: "absolute",
-          top: major ? "0.95rem" : "1.05rem",
-          transform: major ? "rotate(45deg)" : "none",
-          width: major ? "0.95rem" : "0.6rem",
-        }}
-      />
-      <div
-        style={{
-          background: major ? "#15181d" : "rgba(255,255,255,0.03)",
-          border: `1px solid ${major ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.06)"}`,
-          borderLeft: `3px solid ${accent}`,
-          borderRadius: "10px",
-          padding: major ? "0.85rem 1rem 0.9rem" : "0.6rem 0.85rem 0.65rem",
-        }}
-      >
-        <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-          <span style={{ color: major ? accent : FAINT, fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{release ? <>Version <span data-no-translate>{update.version}</span></> : major ? <>Major update</> : <>Minor update</>}</span>
-          <span style={{ color: FAINT, fontSize: "0.72rem" }}>{noticeDate(update.date)}</span>
-          {update.channel === "beta" && <span style={{ border: `1px solid ${LINE}`, borderRadius: "999px", color: FAINT, fontSize: "0.64rem", padding: "0 0.4rem" }}>First on the beta</span>}
-          {update.channel === "alpha" && <span style={{ border: `1px solid ${LINE}`, borderRadius: "999px", color: FAINT, fontSize: "0.64rem", padding: "0 0.4rem" }}>First on the alpha</span>}
-        </div>
-        <div style={{ color: INK, fontSize: major ? "1.15rem" : "0.92rem", fontWeight: 800, marginTop: "0.2rem" }}>
-          {first.title}
-          {major && first.subtitle && <span style={{ color: SOFT, fontWeight: 600 }}> · {first.subtitle}</span>}
-        </div>
-        {major && first.lead && <p style={{ color: SOFT, fontSize: "0.84rem", lineHeight: 1.5, margin: "0.35rem 0 0" }}>{first.lead}</p>}
-        {major && !release && update.banners.length > 1 && (
-          <div style={{ color: FAINT, fontSize: "0.76rem", marginTop: "0.4rem" }}>
-            {update.banners.map((banner) => banner.title).join(" · ")}
-          </div>
-        )}
-        {!major && (
-          <ul style={{ color: SOFT, fontSize: "0.8rem", lineHeight: 1.5, margin: "0.35rem 0 0", paddingLeft: "1.05rem" }}>
-            {update.banners.flatMap((banner) => banner.items ?? []).map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        )}
-        {major && (
-          <button
-            className="oh-tap"
-            onClick={() => onView(update)}
-            style={{ borderRadius: "8px", cursor: "pointer", fontSize: "0.8rem", fontWeight: 800, marginTop: "0.7rem", minHeight: "2.1rem", padding: "0.35rem 1rem", ...chrome.button }}
-            type="button"
-          >
-            View
-          </button>
-        )}
+    <li className="history-entry" style={{ "--edition": accent, ...motion(still, "ohUpdFade", 240, delay) }}>
+      <div className="history-stamp">
+        <span>{release ? <>Version <span data-no-translate>{update.version}</span></> : major ? <>Major update</> : <>Minor update</>}</span>
+        {update.channel === "beta" && <span>First on the beta</span>}
+        {update.channel === "alpha" && <span>First on the alpha</span>}
+        <time dateTime={update.date}>{noticeDate(update.date)}</time>
       </div>
+      <h3>{first.title}{major && first.subtitle && <span> · {first.subtitle}</span>}</h3>
+      {major && first.lead && <p>{first.lead}</p>}
+      {major ? (
+        <footer>
+          {!release && update.banners.length > 1 && (
+            <span>{update.banners.slice(1).map(banner => banner.title).join(" · ")}</span>
+          )}
+          <Button onClick={() => onView(update)}>View <Icon name="next" /></Button>
+        </footer>
+      ) : (
+        <ul>
+          {update.banners.flatMap(banner => banner.items ?? []).map((item, index) => <li key={index}>{item}</li>)}
+        </ul>
+      )}
     </li>
   );
 };
 
-// The timeline, over the main menu. `onClose` takes it away.
 export const UpdateHistory = ({ onClose, updates = UPDATES }) => {
   const still = useStill();
   const [viewing, setViewing] = useState(null);
-  const viewingRef = useRef(null);
-  viewingRef.current = viewing;
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape" && !viewingRef.current) closeRef.current?.();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
   const months = useMemo(() => {
     const groups = [];
     for (const update of updates) {
@@ -115,50 +65,55 @@ export const UpdateHistory = ({ onClose, updates = UPDATES }) => {
     }
     return groups;
   }, [updates]);
+  const log = useRef(null);
+  const [current, setCurrent] = useState(0);
+  const jump = index => {
+    const section = log.current?.children[index];
+    if (!section) return;
+    log.current.scrollTop = section.offsetTop;
+    setCurrent(index);
+  };
+  const syncMonth = event => {
+    const list = event.currentTarget;
+    const bottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+    const next = Array.from(list.children).findIndex(section => section.offsetTop > list.scrollTop + 2);
+    setCurrent(bottom || next < 0 ? list.children.length - 1 : Math.max(0, next - 1));
+  };
   let order = 0;
   return (
     <>
-      <div
-        aria-label="Update history"
-        aria-modal="true"
-        className="oh-upd-anim"
-        data-oh-no-motion={still ? "" : undefined}
-        role="dialog"
-        style={{ background: "#0b0c0f", color: INK, display: "flex", flexDirection: "column", fontFamily: "sans-serif", inset: 0, position: "fixed", zIndex: NOTICE_Z - 10, ...motion(still, "ohUpdFade", 250) }}
-      >
-        <div style={{ alignItems: "center", borderBottom: `1px solid ${LINE}`, display: "flex", flexShrink: 0, gap: "0.8rem", padding: `calc(0.8rem + ${SAFE_TOP}) calc(1rem + ${SAFE_RIGHT}) 0.8rem calc(1rem + ${SAFE_LEFT})` }}>
-          <img alt="" src="/logo.png" style={{ height: "2.2rem", width: "2.2rem" }} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: "1.05rem", fontWeight: 850 }}>Update history</div>
-            <div style={{ color: FAINT, fontSize: "0.74rem" }}>Every update to Orbis, newest first.</div>
-          </div>
-          <button
-            aria-label="Close"
-            className="oh-tap"
-            onClick={onClose}
-            style={{ background: "rgba(255,255,255,0.06)", border: `1px solid ${LINE}`, borderRadius: "999px", color: INK, cursor: "pointer", fontSize: "1.1rem", height: "2.3rem", width: "2.3rem" }}
-            type="button"
-          >
-            ×
-          </button>
-        </div>
-        <div className="oh-upd-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: `1.2rem calc(1rem + ${SAFE_RIGHT}) calc(2rem + ${SAFE_BOTTOM}) calc(1rem + ${SAFE_LEFT})` }}>
-          <div style={{ margin: "0 auto", maxWidth: "46rem", position: "relative" }}>
-            <span aria-hidden="true" style={{ background: LINE, bottom: 0, left: "1.06rem", position: "absolute", top: "0.4rem", width: "2px" }} />
-            {months.map((group) => (
+      <Reader aria-label="Update history" className="history-book oh-upd-anim" data-oh-no-motion={still ? "" : undefined}
+        onClose={onClose} style={{ ...motion(still, "ohUpdFade", 250) }}>
+        <header style={{ padding: `calc(.8rem + ${SAFE_TOP}) calc(1rem + ${SAFE_RIGHT}) .8rem calc(1rem + ${SAFE_LEFT})` }}>
+          <img alt="" src="/logo.png" />
+          <h1>Update history</h1>
+          <Button className="oh-tap" aria-label="Close" onClick={onClose}><Icon name="close" /></Button>
+        </header>
+        <div className="history-index" style={{ paddingInline: `${SAFE_LEFT} ${SAFE_RIGHT}`, paddingBottom: SAFE_BOTTOM, boxSizing: "border-box" }}>
+          <nav aria-label="Jump to month">
+            {months.map(({ month, updates: entries }, i) => (
+              <button key={month} type="button" onClick={() => jump(i)} aria-current={current === i ? "location" : undefined}>
+                {month}<span>{entries.length}</span>
+              </button>
+            ))}
+          </nav>
+          <select className="orb-field history-jump" aria-label="Jump to month" value={current} onChange={e => jump(Number(e.target.value))}>
+            {months.map(({ month }, i) => <option key={month} value={i}>{month}</option>)}
+          </select>
+          <div className="history-log oh-upd-scroll" tabIndex={0} ref={log} onScroll={syncMonth} style={{ position: "relative" }}>
+            {months.map(group => (
               <section key={group.month}>
-                <div style={{ background: "#0b0c0f", color: FAINT, fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.14em", margin: "0.4rem 0 0.8rem", paddingLeft: "2.4rem", position: "relative", textTransform: "uppercase" }}>{group.month}</div>
-                <ul style={{ margin: 0, padding: 0 }}>
-                  {group.updates.map((update) => {
-                    order += 1;
-                    return <UpdateCard delay={Math.min(order, 12) * 50} key={update.id} onView={setViewing} update={update} />;
-                  })}
+                <h2>{group.month}</h2>
+                <ul className="history-month">
+                  {group.updates.map(update => (
+                    <UpdateCard delay={Math.min(order++, 8) * 35} key={update.id} onView={setViewing} update={update} />
+                  ))}
                 </ul>
               </section>
             ))}
           </div>
         </div>
-      </div>
+      </Reader>
       {viewing && <UpdateNotice onClose={() => setViewing(null)} updates={[viewing]} />}
     </>
   );

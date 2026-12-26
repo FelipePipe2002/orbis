@@ -3,14 +3,14 @@
    nothing purple. */
 
 .ohr-root {
-  --ohr-display: "Bahnschrift", "DIN Alternate", "Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
-  --ohr-body: "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif;
-  --ohr-gold: #d9a441;
-  --ohr-ink: #f2eee5;
-  --ohr-soft: rgba(242, 238, 229, 0.74);
-  --ohr-faint: rgba(242, 238, 229, 0.42);
+  --ohr-display: var(--orb-display);
+  --ohr-body: var(--orb-body);
+  --ohr-gold: var(--orb-brass-bright);
+  --ohr-ink: var(--orb-text);
+  --ohr-soft: var(--orb-text);
+  --ohr-faint: var(--orb-muted);
   --ohr-read: 0;
-  background: #06080b;
+  background: var(--orb-ground);
   color: var(--ohr-ink);
   font-family: var(--ohr-body);
   inset: 0;
@@ -23,7 +23,7 @@
 .ohr-root [data-scene="table"] { --ohr-accent: #d9a441; }
 .ohr-root [data-scene="world"] { --ohr-accent: #8cc7a1; }
 .ohr-root [data-scene="map"] { --ohr-accent: #5cc3c9; }
-.ohr-root [data-scene="yours"] { --ohr-accent: var(--oh-ui-accent, #e0b35a); }
+.ohr-root [data-scene="yours"] { --ohr-accent: var(--orb-brass-bright); }
 .ohr-root [data-scene="engine"] { --ohr-accent: #c9d2dc; }
 
 .ohr-scroller {
@@ -32,7 +32,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   position: absolute;
-  scrollbar-color: rgba(217, 164, 65, 0.45) transparent;
+  scrollbar-color: var(--orb-scroll) var(--orb-track);
   scrollbar-width: thin;
 }
 .ohr-stage { height: 100vh; overflow: hidden; position: sticky; top: 0; }
@@ -76,7 +76,7 @@
   text-transform: uppercase;
 }
 .ohr-hero-title {
-  color: #f6f1e6;
+  color: var(--orb-brass-bright);
   font-family: var(--ohr-display);
   font-size: clamp(3.1rem, 10vw, 9rem);
   font-stretch: 80%;
@@ -117,7 +117,7 @@
 .ohr-scroll-cue i { animation: ohrCue 1800ms ease-in-out infinite; border-bottom: 2px solid var(--ohr-gold); border-right: 2px solid var(--ohr-gold); height: 0.8rem; transform: rotate(45deg); width: 0.8rem; }
 
 /* ── The introduction and the contents ──────────────────────────────── */
-.ohr-intro { background: #06080b; padding: 16vh 8vw 14vh; position: relative; }
+.ohr-intro { background: var(--orb-ground); padding: 16vh 8vw 14vh; position: relative; }
 .ohr-intro-lead {
   font-family: var(--ohr-display);
   font-size: clamp(1.3rem, 2.6vw, 2.1rem);
@@ -138,7 +138,7 @@
 }
 .ohr-contents ol { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); list-style: none; margin: 1.4rem 0 0; padding: 0; }
 .ohr-contents-item {
-  background: #0c1015;
+  background: var(--orb-panel);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-top: 3px solid var(--ohr-accent);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
@@ -153,7 +153,7 @@
   transition: background-color 200ms linear, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   width: 100%;
 }
-.ohr-contents-item:hover { background: #121820; transform: translateY(-3px); }
+.ohr-contents-item:hover { background: var(--orb-hover); transform: translateY(-3px); }
 .ohr-contents-item:focus-visible { outline: 2px solid var(--ohr-accent); outline-offset: 3px; }
 .ohr-contents-number { color: transparent; font-family: var(--ohr-display); font-size: 2.6rem; font-weight: 800; line-height: 1; -webkit-text-stroke: 1.5px var(--ohr-accent); }
 .ohr-contents-title { font-family: var(--ohr-display); font-size: 1.25rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -201,7 +201,7 @@
 .ohr-chapter-subtitle { color: var(--ohr-accent); font-family: var(--ohr-display); font-size: 1.15rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
 .ohr-chapter-lead { color: var(--ohr-soft); font-size: 1.08rem; line-height: 1.65; margin: 1.1rem 0 0; }
 .ohr-card {
-  background: rgba(9, 12, 16, 0.9);
+  background: var(--orb-panel);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-left: 4px solid var(--ohr-accent);
   box-sizing: border-box;
@@ -215,14 +215,14 @@
 [data-ohr-reveal][data-in] { opacity: 1; transform: none; }
 
 /* ── Every change in a chapter ──────────────────────────────────────── */
-.ohr-ledger { background: #0a0d11; border-top: 1px solid rgba(255, 255, 255, 0.06); padding: 12vh 6vw 14vh calc(6vw + 9rem); position: relative; }
+.ohr-ledger { background: var(--orb-sunken); border-top: 1px solid var(--orb-line-soft); padding: 12vh 6vw 14vh calc(6vw + 9rem); position: relative; }
 .ohr-ledger-head { display: grid; gap: 0.4rem; margin-bottom: 3rem; }
 .ohr-ledger-label { color: var(--ohr-accent); }
 .ohr-ledger-title { font-family: var(--ohr-display); font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 800; text-transform: uppercase; }
 .ohr-ledger-rule { background: var(--ohr-accent); display: block; height: 3px; width: 6rem; }
 .ohr-ledger-columns { column-gap: 3rem; columns: 3 19rem; }
 .ohr-entry { break-inside: avoid; margin: 0 0 2.2rem; }
-.ohr-entry-date { color: var(--ohr-faint); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; }
+.ohr-entry-date { color: var(--ohr-faint); font-size: var(--orb-meta); letter-spacing: 0.16em; text-transform: uppercase; }
 .ohr-entry-title { font-family: var(--ohr-display); font-size: 1.15rem; font-weight: 700; letter-spacing: 0.03em; margin: 0.25rem 0 0.5rem; }
 .ohr-entry ul { list-style: none; margin: 0; padding: 0; }
 .ohr-entry li { color: var(--ohr-soft); font-size: 0.9rem; line-height: 1.55; margin-top: 0.4rem; padding-left: 1.1rem; position: relative; }
@@ -283,7 +283,7 @@
 .ohr-hud-bar { background: rgba(255, 255, 255, 0.12); flex: 1; height: 2px; }
 .ohr-hud-bar span { background: var(--ohr-gold); display: block; height: 100%; transform: scaleX(var(--ohr-read)); transform-origin: left center; }
 .ohr-skip {
-  background: rgba(6, 8, 11, 0.7);
+  background: var(--orb-panel);
   border: 1px solid rgba(217, 164, 65, 0.6);
   color: var(--ohr-ink);
   cursor: pointer;

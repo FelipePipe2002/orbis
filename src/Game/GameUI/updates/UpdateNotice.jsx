@@ -12,6 +12,8 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 import { SAFE_BOTTOM, SAFE_TOP } from "../../../runtime/mobileUi.js";
+import { Reader } from "./Reader.jsx";
+import { Icon } from "../orbis/parts.jsx";
 import { THEMES } from "./themes/index.js";
 import { ACCENT, Brackets, Emblem, FeatureCards, NOTICE_Z, Plate, Reveal, Rule, motion, noticeDate, useStill } from "./updateKit.jsx";
 import { noticePages } from "./updateNotices.js";
@@ -19,19 +21,19 @@ import { noticePages } from "./updateNotices.js";
 // A release's announcement (notesReleases.js), a page of its own: loaded only when one is shown.
 const ReleaseNotice = lazy(() => import("./ReleaseNotice.jsx"));
 
-const INK = "#f4f4f5";
-const SOFT = "rgba(244,244,245,0.72)";
-const FAINT = "rgba(244,244,245,0.5)";
+const INK = "var(--orb-text)";
+const SOFT = "var(--orb-text)";
+const FAINT = "var(--orb-muted)";
 
 // A minor update's banner: a plain card, a title and a few lines.
 export const MinorBanner = ({ banner, update }) => (
-  <Plate surface={{ background: "#1c1e22", borderRadius: "14px", padding: "1.2rem 1.3rem" }}>
-    <div style={{ color: FAINT, fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+  <Plate surface={{ background: "var(--orb-panel)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius)", padding: "1.2rem 1.3rem" }}>
+    <div style={{ color: FAINT, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
       Update{update.date ? <> · {noticeDate(update.date)}</> : null}
     </div>
-    <div style={{ color: INK, fontSize: "1.05rem", fontWeight: 800, marginTop: "0.3rem" }}>{banner.title}</div>
+    <div style={{ color: INK, font: "600 var(--orb-title)/1.3 var(--orb-display)", marginTop: "0.3rem" }}>{banner.title}</div>
     {(banner.items ?? []).length > 0 && (
-      <ul style={{ color: SOFT, fontSize: "0.82rem", lineHeight: 1.5, margin: "0.6rem 0 0", paddingLeft: "1.1rem" }}>
+      <ul style={{ color: SOFT, fontSize: "var(--orb-base)", lineHeight: 1.5, margin: "0.6rem 0 0", paddingLeft: "1.1rem" }}>
         {banner.items.map((item) => <li key={item}>{item}</li>)}
       </ul>
     )}
@@ -41,20 +43,20 @@ export const MinorBanner = ({ banner, update }) => (
 // Several minor updates shown together (updateNotices.js noticePages): one plain card, a changelog of them, newest
 // first, each its date in the accent, then its banners' titles and lines. A long one scrolls in the notice.
 export const ChangelogBanner = ({ banner, updates = [] }) => (
-  <Plate surface={{ background: "#1c1e22", borderRadius: "14px", padding: "1.2rem 1.3rem" }}>
-    <div style={{ color: FAINT, fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Updates</div>
-    <div style={{ color: INK, fontSize: "1.05rem", fontWeight: 800, marginTop: "0.3rem" }}>{banner.title}</div>
+  <Plate surface={{ background: "var(--orb-panel)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius)", padding: "1.2rem 1.3rem" }}>
+    <div style={{ color: FAINT, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Updates</div>
+    <div style={{ color: INK, font: "600 var(--orb-title)/1.3 var(--orb-display)", marginTop: "0.3rem" }}>{banner.title}</div>
     <ol style={{ listStyle: "none", margin: "0.4rem 0 0", padding: 0 }}>
       {updates.map((update, at) => (
-        <li key={update.id} style={{ borderTop: at === 0 ? "none" : "1px solid rgba(255,255,255,0.08)", padding: "0.75rem 0 0.1rem" }}>
+        <li key={update.id} style={{ borderTop: at === 0 ? "none" : "1px solid var(--orb-line)", padding: "0.75rem 0 0.1rem" }}>
           {update.date && (
-            <div style={{ color: ACCENT, fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{noticeDate(update.date)}</div>
+            <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{noticeDate(update.date)}</div>
           )}
           {(update.banners ?? []).map((entry, index) => (
             <div key={`${update.id}#${index}`} style={{ marginTop: index === 0 ? "0.15rem" : "0.55rem" }}>
               <div style={{ color: INK, fontSize: "0.92rem", fontWeight: 800 }}>{entry.title}</div>
               {(entry.items ?? []).length > 0 && (
-                <ul style={{ color: SOFT, fontSize: "0.82rem", lineHeight: 1.5, margin: "0.35rem 0 0", paddingLeft: "1.1rem" }}>
+                <ul style={{ color: SOFT, fontSize: "var(--orb-base)", lineHeight: 1.5, margin: "0.35rem 0 0", paddingLeft: "1.1rem" }}>
                   {entry.items.map((item) => <li key={item}>{item}</li>)}
                 </ul>
               )}
@@ -117,9 +119,9 @@ export const chromeOf = (page) => {
   const { banner, update } = page;
   if (update.kind !== "major") {
     return {
-      button: { background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.16)", color: INK },
+      button: { background: "var(--orb-act)", border: "1px solid var(--orb-act-edge)", color: "var(--orb-act-ink)" },
       arrow: {},
-      dot: { on: "rgba(244,244,245,0.85)", off: "rgba(255,255,255,0.22)" },
+      dot: { on: "var(--orb-brass-bright)", off: "var(--orb-line)" },
       skip: {},
     };
   }
@@ -137,9 +139,9 @@ export const chromeOf = (page) => {
 
 const arrow = (disabled) => ({
   alignItems: "center",
-  background: "rgba(255,255,255,0.07)",
-  border: "1px solid rgba(255,255,255,0.14)",
-  borderRadius: "999px",
+  background: "var(--orb-panel)",
+  border: "1px solid var(--orb-line)",
+  borderRadius: "var(--orb-radius-in)",
   color: INK,
   cursor: disabled ? "default" : "pointer",
   display: "inline-flex",
@@ -157,26 +159,24 @@ const NoticePages = ({ updates = [], onClose }) => {
   const still = useStill();
   const last = at >= pages.length - 1;
   const move = (step) => setAt((now) => Math.max(0, Math.min(pages.length - 1, now + step)));
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const countRef = useRef(pages.length);
-  countRef.current = pages.length;
+  const markers = useRef(null);
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape") closeRef.current?.();
-      else if (event.key === "ArrowRight") setAt((now) => Math.min(countRef.current - 1, now + 1));
-      else if (event.key === "ArrowLeft") setAt((now) => Math.max(0, now - 1));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    markers.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [at]);
   if (pages.length === 0) return null;
   const page = pages[Math.min(at, pages.length - 1)];
   const minor = page.update.kind !== "major";
   const chrome = chromeOf(page);
   const several = pages.length > 1;
   return (
-    <div
+    <Reader
+      onClose={onClose}
+      onKeyDown={event => {
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          event.preventDefault();
+          move(event.key === "ArrowRight" ? 1 : -1);
+        }
+      }}
       aria-label={page.banner.title}
       aria-modal="true"
       className="oh-upd-anim"
@@ -184,7 +184,7 @@ const NoticePages = ({ updates = [], onClose }) => {
       role="dialog"
       style={{
         alignItems: "center",
-        background: "rgba(4, 6, 9, 0.84)",
+        background: "var(--orb-scrim)",
         boxSizing: "border-box",
         display: "flex",
         inset: 0,
@@ -195,15 +195,15 @@ const NoticePages = ({ updates = [], onClose }) => {
         ...motion(still, "ohUpdFade", 400),
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem", maxHeight: "100%", maxWidth: minor ? "28rem" : "62rem", width: "100%" }}>
-        <div className="oh-upd-scroll" key={page.key} style={{ minHeight: 0, overflowY: "auto" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem", maxHeight: "100%", maxWidth: minor ? "39rem" : "62rem", width: "100%" }}>
+        <div className="oh-upd-scroll" tabIndex={0} key={page.key} style={{ minHeight: 0, overflowY: "auto" }}>
           <BannerView page={page} />
         </div>
-        <div style={{ alignItems: "center", display: "flex", flex: "0 0 auto", flexWrap: "wrap", gap: "0.6rem", justifyContent: several ? "space-between" : "flex-end" }}>
+        <div style={{ alignItems: "center", display: "flex", flex: "0 0 auto", flexWrap: "wrap", gap: "0.6rem", borderRadius: "var(--orb-radius)", padding: ".3rem .45rem", background: "var(--orb-panel)", border: "1px solid var(--orb-line)", justifyContent: several ? "space-between" : "flex-end" }}>
           {several && (
             <div style={{ alignItems: "center", display: "flex", gap: "0.25rem", maxWidth: "100%" }}>
-              <button aria-label="Previous" className="oh-tap" disabled={at === 0} onClick={() => move(-1)} style={{ ...arrow(at === 0), ...chrome.arrow }} type="button">‹</button>
-              <div aria-label={`Update notice ${at + 1} of ${pages.length}`} style={{ display: "flex", minWidth: 0, overflowX: "auto" }}>
+              <button aria-label="Previous" className="oh-tap" disabled={at === 0} onClick={() => move(-1)} style={{ ...arrow(at === 0), ...chrome.arrow }} type="button"><Icon name="back" /></button>
+              <div ref={markers} aria-label={`Update notice ${at + 1} of ${pages.length}`} style={{ display: "flex", minWidth: 0, overflowX: "auto" }}>
                 {pages.map((entry, index) => (
                   <button
                     aria-label={entry.banner.title}
@@ -214,21 +214,21 @@ const NoticePages = ({ updates = [], onClose }) => {
                     style={{ display: "grid", placeItems: "center", flex: "none", background: "transparent", border: 0, cursor: "pointer", minWidth: 28, minHeight: 32, padding: 0 }}
                     type="button"
                   >
-                    <span aria-hidden="true" style={{ background: index === at ? chrome.dot.on : chrome.dot.off, borderRadius: chrome.dot.radius ?? "999px", height: "0.5rem", width: index === at ? "1.4rem" : "0.5rem" }} />
+                    <span aria-hidden="true" style={{ background: index === at ? chrome.dot.on : chrome.dot.off, borderRadius: chrome.dot.radius ?? "var(--orb-radius-in)", height: "0.5rem", width: index === at ? "1.4rem" : "0.5rem" }} />
                   </button>
                 ))}
               </div>
-              <button aria-label="Next" className="oh-tap" disabled={last} onClick={() => move(1)} style={{ ...arrow(last), ...chrome.arrow }} type="button">›</button>
+              <button aria-label="Next" className="oh-tap" disabled={last} onClick={() => move(1)} style={{ ...arrow(last), ...chrome.arrow }} type="button"><Icon name="next" /></button>
             </div>
           )}
-          <div style={{ alignItems: "center", display: "flex", gap: "0.8rem" }}>
+          <div style={{ alignItems: "center", display: "flex", gap: "0.8rem", marginInlineStart: "auto" }}>
             {several && !last && (
               <button className="oh-tap" onClick={onClose} style={{ background: "none", border: "none", color: FAINT, cursor: "pointer", fontSize: "0.8rem", fontWeight: 700, ...chrome.skip }} type="button">Skip</button>
             )}
             <button
               className="oh-tap"
               onClick={() => (last ? onClose() : move(1))}
-              style={{ borderRadius: "8px", cursor: "pointer", fontSize: "0.88rem", fontWeight: 800, minHeight: "2.4rem", padding: "0.45rem 1.25rem", ...chrome.button }}
+              style={{ borderRadius: "var(--orb-radius-in)", cursor: "pointer", fontSize: "0.88rem", fontWeight: 800, minHeight: "2.4rem", padding: "0.45rem 1.25rem", ...chrome.button }}
               type="button"
             >
               {last ? page.banner.button || "Continue" : "Next"}
@@ -236,7 +236,7 @@ const NoticePages = ({ updates = [], onClose }) => {
           </div>
         </div>
       </div>
-    </div>
+    </Reader>
   );
 };
 
