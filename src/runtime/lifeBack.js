@@ -97,7 +97,7 @@ export const cutDays = (days, pages, { upTo }) => {
   next.story = list(lived.story).filter((one) => isIn(`story-${one.point.id}`, one.point.date));
   if (!kept.has(days.ids?.days)) next.days = null;
   // (What the last page asked and left open was never reached.)
-  if (gone.size) for (const key of ["ask", "loose", "bonds", "met"]) delete next[key];
+  if (gone.size) for (const key of ["ask", "bonds", "met"]) delete next[key];
   // (What stood at the end of it all is only true where all of it was done.)
   if (next.plans.length < list(lived.plans).length) next.after = { health: lived.after?.health, mood: lived.after?.mood };
   return { date, kept, days: { ...days, to: date, lived: next, ids: { ...days.ids, ...ids }, points: list(days.points).filter((point) => isIn(`story-${point.id}`, point.date)), posts: list(days.posts).filter((post) => !post?.date || compareGameDates(post.date, date) <= 0), everyday: list(days.everyday).filter((scene) => isIn(`story-${scene.id}`, scene.date)) } };

@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStuck, LOOSE_MOST, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { isStuck, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
@@ -58,9 +58,8 @@ test("the pages before stand in view, how they stop is said, and what is open is
   assert.match(systemPrompt, /Still open from before[\s\S]*Tom waits/);
   assert.match(systemPrompt, /ended so: … [\s\S]*the light goes out/);
   assert.ok(systemPrompt.length < 6000);
-  const left = readLeft({ asks: "Tom", ask: "Are you in?", could: [], loose: ["Tom waits for an answer, Thursday", "Tom waits for an answer, Thursday", "short"] });
-  assert.deepEqual([left.ask, left.loose], ["Are you in?", ["Tom waits for an answer, Thursday"]]);
-  assert.equal(buildLeftRequest(eli, [{ ...event, title: "Two", text: "You go." }]).tool.schema.properties.loose.maxItems, LOOSE_MOST);
+  const left = readLeft({ asks: "Tom", ask: "Are you in?", could: [] });
+  assert.equal(left.ask, "Are you in?");
 });
 
 test("the pages stand in the diary in the order they were told, and say who \"you\" is", () => {
@@ -68,11 +67,11 @@ test("the pages stand in the diary in the order they were told, and say who \"yo
     plans: [{ id: "k", text: "I ask the knight to move", date: "1991-09-03", went: "done", comes: "It moves.", title: "Half a Step", story: "You wait, and it moves.", lines: [], nth: 2 }],
     between: [{ date: "1991-09-03", title: "First", story: "You lose a shoe.", nth: 0 }, { date: "1991-09-03", title: "Last", story: "Tom looks at you.", nth: 3, could: ["I nod."] }],
     story: [{ point: { id: "x", date: "1991-09-03" }, title: "Second", story: "A hat sings.", lines: [], nth: 1 }],
-    loose: ["Tom waits for an answer"], ask: { who: "Tom Boot", text: "Are you in?", date: "1991-09-03" },
+    ask: { who: "Tom Boot", text: "Are you in?", date: "1991-09-03" },
   }, { from: "1991-09-02", to: "1991-09-04", round: 2 });
   const pages = after.diary.filter((entry) => entry.round === 2 && !["skill", "money"].includes(entry.kind));
   assert.deepEqual(pages.map((entry) => entry.title), ["First", "Second", "Half a Step", "Last"]);
-  assert.deepEqual([pages[3].could, after.loose, after.asks.map((ask) => ask.text)], [["I nod."], ["Tom waits for an answer"], ["Are you in?"]]);
+  assert.deepEqual([pages[3].could, after.asks.map((ask) => ask.text)], [["I nod."], ["Are you in?"]]);
   assert.match(pageTold(pages[0]), /“You” is the player.*You lose a shoe/);
   assert.deepEqual(normalizePerson(after), after);
 });

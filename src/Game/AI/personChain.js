@@ -22,7 +22,6 @@ export const PERSON_LEFT_TASK = "personLeft";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const EVENTS_MOST = 12;
-export const LOOSE_MOST = 5;
 export const PERSON_IDEAS_TASK = "personIdeas";
 // In one answer, where each is paid for. (With a local model three at once were no quicker, and of three one was the note over again: one at a time.)
 export const PAGES_AT_ONCE = 3;
@@ -141,7 +140,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
 
 // ---- What happens in them ------------------------------------------------------------------------------
 
-const openTold = (loose) => (loose.length ? `[Still open from before: some of it moves on in these days, and what has a day comes on that day]\n${loose.map((one) => `- ${text(one, 170)}`).join("\n")}` : "");
+const openTold = (loose) => (loose.length ? `[Still open from before: some of it moves on in these days, and what has a day comes on that day]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "");
 // (Only how the last one ended: shown the whole of it, the first new page was that page once more, word for word.)
 const lastTold = (before) => { const [last] = before.slice(-1); return last ? `[What has been, and does not happen again]\n${before.slice(-6, -1).map((page) => `- ${dayName(page.date)}. ${text(page.title, 120)}`).concat(`- ${dayName(last.date)}. ${text(last.title, 120)}. It ended so: … ${last.text.slice(-320)}`).join("\n")}` : ""; };
 // The manner, shown and not described: two days of another life altogether, as they are thought up and as they are told, given as if they
@@ -250,7 +249,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   const knows = (sentence) => names.some((name) => sentence.includes(String(name).split(" ")[0]) && STRANGERS.test(name));
   // (Nor of the note, where it speaks of the game: "Pancho comes to you of his own accord. It is about what this person wants of you.")
   // (Nor a word of the example: asked for the first page of a life, it gave the goat and the forty cheeses.)
-  const said = new Set([...SHOWN.map((one) => one.text), ...events.filter((event) => /^[pano]/.test(event.of ?? "")).map((event) => event.told), ...soFar.map((one) => one.text)].flatMap((told) => sentencesOf(told).map(bare)));
+  const said = new Set([...SHOWN.map((one) => one.text), ...events.filter((event) => /^[panot]/.test(event.of ?? "")).map((event) => event.told), ...soFar.map((one) => one.text)].flatMap((told) => sentencesOf(told).map(bare)));
   const items = itemsOf(answer, /^[ \t*]*(?:#+[ \t*]*(?:page[ \t]*)?(?=\d{1,2}[ \t.:)])|(?=\d{1,2}[.)][ \t]))(\d{1,2})[.:)]?[ \t]*/gim);
   const read = [];
   return events.flatMap((event, index) => {
@@ -269,8 +268,8 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
 
 const CLOSER = "closer";
 const COLDER = "colder";
-// What the last page leaves: who asks what, what one could do, and what is still open.
-export const buildLeftRequest = (person, pages, { loose = [], language = "" } = {}) => ({
+// What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
+export const buildLeftRequest = (person, pages, { language = "" } = {}) => ({
   tool: { name: "submit_left", description: "What the last page leaves.", schema: record({
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
@@ -281,9 +280,8 @@ export const buildLeftRequest = (person, pages, { loose = [], language = "" } = 
       who: pick(person.people.map((one) => one.name)), now: pick([CLOSER, COLDER]), because: words(12, 130, "By what, in a few words, as one would remember it: \"You carried her bags up five floors.\" To the player, who is \"you\"."),
     }) } } : {}),
     met: { type: "array", minItems: 0, maxItems: 2, description: `Whom ${person.name} has got to know on these pages, by a name, and will go on seeing. Nobody known already, and nobody who only sold a ticket.`, items: record({ name: words(2, 50, "The name, as it stands on the page."), is: words(4, 70, `What they are to ${person.name}: "a neighbour from the third floor".`) }) },
-    loose: { type: "array", minItems: 1, maxItems: LOOSE_MOST, description: "What is still open after these pages and could come back one day: a promise, something strange seen, a debt, somebody's plan, a quarrel; each in one line with a name and, where there is one, its day. What was open before and still is, is among them.", items: words(12, 150, "One of them.") },
   }) },
-  systemPrompt: [`You read the last pages of a life game. The player is ${person.name}, "you" on the pages.`, loose.length ? `[Open before these pages]\n${loose.map((one) => `- ${text(one, 170)}`).join("\n")}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You read the last pages of a life game. The player is ${person.name}, "you" on the pages.`, inLanguage(language)].filter(Boolean).join("\n\n"),
   // (All of them in one row, what could be done was about a page in the middle.)
   userMessage: `[The pages before]\n${pages.slice(-9, -1).map((page) => `${dayName(page.date)}. ${page.title}\n${page.text}`).join("\n\n") || "None"}\n\n[The last page: here they are now]\n${pages.slice(-1).map((page) => `${dayName(page.date)}. ${page.title}\n${page.text}`).join("")}\n\nWhat does this last page leave, in its very last sentence?`,
 });
@@ -292,7 +290,7 @@ const onPage = (ask, last) => { const first = bare(ask).split(" ").slice(0, 4).j
 export const readLeft = (answer, person = null, { last = "" } = {}) => ({
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150) })),
   met: list(answer?.met).map((one) => ({ name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80) })).filter((one) => /^\p{Lu}/u.test(one.name) && one.is && one.name !== person?.name && !person?.people.some((other) => other.name === one.name || other.name.split(" ")[0] === one.name.split(" ")[0])).slice(0, 2),
-  asks: text(answer?.asks, 60), ask: onPage(spoken(answer?.ask), last), could: list(answer?.could).length ? readCould(answer.could) : [], loose: [...new Set(list(answer?.loose).map((one) => text(one, 170)).filter((one) => one.length > 11))].slice(0, LOOSE_MOST) });
+  asks: text(answer?.asks, 60), ask: onPage(spoken(answer?.ask), last), could: list(answer?.could).length ? readCould(answer.could) : [] });
 
 // The pages, back where they belong: { plans, acts, news, story: { index: page }, between: [page] }, each with `nth`, its place in the chain.
 export const chainTold = (pages) => pages.reduce((all, page, nth) => {
