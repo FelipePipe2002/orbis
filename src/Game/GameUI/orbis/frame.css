@@ -5,7 +5,7 @@
 }
 .orb-session-group { position: fixed; gap: var(--orb-2); z-index: 9996; }
 .orb-session { gap: var(--orb-2); padding: 0 var(--orb-3); min-height: 46px; max-width: min(34rem, calc(100vw - 43rem)); }
-.orb-session > svg { flex: none; color: var(--orb-brass-lit); }
+.orb-session > img { flex: none; }
 .orb-session > div { min-width: 0; }
 .orb-session strong { display: block; color: var(--orb-brass-bright); font: 600 var(--orb-page)/1 var(--orb-display); }
 .orb-session .orb-meta, .orb-today .orb-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

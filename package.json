@@ -136,7 +136,7 @@
           ]
         }
       ],
-      "icon": "public/icon-512.png",
+      "icon": "electron/orbis.ico",
       "artifactName": "Open-Historia-Setup-${os}.${ext}"
     },
     "nsis": {

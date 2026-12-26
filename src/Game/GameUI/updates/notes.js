@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-windows-compass",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "A new compass for Orbis",
+      items: [
+        "Look for the brass compass on a dark green globe as the game opens.",
+        "Choose the compass on the main menu to read what changed in each update.",
+        "On Windows, the same compass marks Orbis on your desktop and taskbar.",
+      ],
+    }],
+  },
+  {
     // runtime/comingUp.js, GameUI/lifeComing.jsx.
     id: "2027-01-do-not-forget",
     kind: "minor",

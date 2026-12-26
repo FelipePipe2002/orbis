@@ -102,7 +102,14 @@ const NATIVE_DOWNLOAD_URL = process.platform === "win32"
 // every field that app does not know about dropped. Sharing one library would make
 // testing the beta a way to quietly damage a real campaign.
 const USER_ROOT = app.getPath("userData");
-const DATA_DIR = path.join(USER_ROOT, "server", "data");
+// The local Windows launcher opens the same library as node server/server.js.
+// Keep Chromium's profile separate and never redirect an installed or beta app.
+const PROJECT_LIBRARY = !app.isPackaged && !IS_BETA && process.env.ORBIS_PROJECT_LIBRARY === "1";
+const localLauncher = PROJECT_LIBRARY && process.platform === "win32" && process.env.ORBIS_LOCAL_LAUNCHER;
+const LOCAL_APP_ID = "io.github.felipepipe2002.orbis.local";
+if (localLauncher) app.setAppUserModelId(LOCAL_APP_ID);
+const LIBRARY_ROOT = PROJECT_LIBRARY ? path.resolve(__dirname, "..") : USER_ROOT;
+const DATA_DIR = path.join(LIBRARY_ROOT, "server", "data");
 // The world map is the exception, and it is the safe one to share: ~35MB of
 // pmtiles that scripts/map-assets.json pins by sha256, identical on both branches
 // (so a change to those pins has to reach every branch in the same release),
@@ -113,7 +120,7 @@ const DATA_DIR = path.join(USER_ROOT, "server", "data");
 const STABLE_LIBRARY_NAME = "open-historia";
 const ASSETS_DIR = IS_BETA && app.isPackaged
   ? path.join(app.getPath("appData"), STABLE_LIBRARY_NAME, "public", "assets")
-  : path.join(USER_ROOT, "public", "assets");
+  : path.join(LIBRARY_ROOT, "public", "assets");
 
 // The map manifest lists paths relative to a project root ("public/assets/...",
 // "server/data/stock/..."). The server reads them from these two folders, and
@@ -798,9 +805,19 @@ app.on("child-process-gone", (_event, details) => {
 });
 
 const createMainWindow = () => {
+  // A fresh checkout has no remembered display. Put the local launcher on
+  // the primary screen even if the pointer is on a different monitor.
+  const area = localLauncher && require("electron").screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
+    ...(area && {
+      x: area.x + Math.max(0, Math.floor((area.width - 1440) / 2)),
+      y: area.y + Math.max(0, Math.floor((area.height - 900) / 2)),
+      width: Math.min(1440, area.width),
+      height: Math.min(900, area.height),
+    }),
+    ...(process.platform === "win32" && !IS_BETA && { icon: path.join(__dirname, "orbis.ico") }),
     minWidth: 1024,
     minHeight: 640,
     autoHideMenuBar: true,
@@ -811,6 +828,16 @@ const createMainWindow = () => {
     // this window needs a context menu at all is to surface what this enables.
     webPreferences: { spellcheck: true },
   });
+  // The development runtime defaults to "Electron" in the taskbar. A pinned
+  // copy should also reopen the launcher so it gets the latest local build.
+  if (localLauncher) {
+    win.setAppDetails({
+      appId: LOCAL_APP_ID,
+      appIconPath: localLauncher,
+      relaunchCommand: '"' + localLauncher + '"',
+      relaunchDisplayName: APP_NAME,
+    });
+  }
   // Ctrl+= zooms in as Ctrl+- zooms out (zoomKeys.cjs).
   attachZoomKeys(win.webContents);
   // The Advisor's microphone, for the game's own page only (microphone.cjs).
@@ -1053,8 +1080,10 @@ const boot = async () => {
   });
   installDesktopDisplayMode();
   installSystemSpeech();
-  relocateLegacyStockMap();
-  relocateOwnFolderMap();
+  if (!PROJECT_LIBRARY) {
+    relocateLegacyStockMap();
+    relocateOwnFolderMap();
+  }
   let pending = missingAssets();
   while (pending.length) {
     await openSetupWindow();

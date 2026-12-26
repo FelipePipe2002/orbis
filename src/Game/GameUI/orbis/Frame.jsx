@@ -11,12 +11,7 @@ export function Session({ country, game, summary }) {
   const name = useRuntimeState("world", playerName);
   return (
     <Panel className="orb-session" title={summary}>
-      <svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor">
-        <circle cx="16" cy="16" r="12" />
-        <path d="m7 7 18 18M7 25 25 7" opacity=".6" />
-        <path d="M16 1 19 13 31 16 19 19 16 31 13 19 1 16 13 13Z" fill="var(--orb-sunken)" />
-        <path d="M16 1v15l3-3ZM31 16H16l3 3ZM16 31V16l-3 3ZM1 16h15l-3-3Z" fill="currentColor" />
-      </svg>
+      <img src="/logo.png" alt="" width="28" height="28" />
       <div>
         <strong>Orbis</strong>
         <Meta as="div" data-no-translate>{[name || game, country].filter(Boolean).join(" · ")}</Meta>
