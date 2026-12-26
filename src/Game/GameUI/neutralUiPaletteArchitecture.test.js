@@ -41,6 +41,6 @@ test("recent scenario-authoring surfaces use the shared neutral UI tokens", () =
     "libraryBar.jsx",
   ].filter((file) => existsSync(new URL(file, gameUiUrl)))) {
     const source = readFileSync(new URL(name, gameUiUrl), "utf8");
-    assert.match(source, /var\(--oh-grey-(?:raised|selected|border-strong|text|muted)\)/, `${name} should use the shared neutral palette`);
+    assert.match(source, /var\(--(?:oh-grey-(?:raised|selected|border-strong|text|muted)|orb-(?:text|muted|raised|line))\)/, `${name} should use the shared neutral palette`);
   }
 });

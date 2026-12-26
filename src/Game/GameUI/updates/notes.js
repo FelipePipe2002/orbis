@@ -96,6 +96,10 @@ const NEW_UPDATES = [
           "Search for a country to start a conversation. Check your networks, warnings and latest reports in Intelligence.",
           "Reports tied to a world event arrive when you reach that event.",
         ] },
+        { heading: "Institutions", icon: "book", items: [
+          "Search by name or type. On a wide screen, read the agenda beside your proposal while you write.",
+          "Your role and the voting rule stay in view as you move between sections.",
+        ] },
       ],
       button: "Back to the game",
     }],

@@ -22,7 +22,7 @@ test("institution workspace restores browser, logos, governance and documents", 
   assert.match(source, /commitInstitutionalPlayerProposal/);
   assert.match(source, /commitInstitutionalPlayerVoteRequest/);
   assert.match(source, /commitInstitutionGovernanceCommand/);
-  assert.match(source, /documentsReadableBy/);
+  assert.match(source, /documentsReadableBy\(withoutUnseenReports\(world\?\.reports, unseen\), playerCountry\)/);
   assert.match(source, /Your institutions/);
   assert.match(source, /View all/);
   assert.match(source, /Agenda/);

@@ -23,7 +23,10 @@ test("institution identity, facts and navigation remain outside the council scro
   assert.match(workspace, /data-institution-facts="persistent"/);
   assert.match(workspace, /data-institution-tabs="persistent"/);
   assert.match(workspace, /\[\["overview", "Overview"\], \["council", "Council"\]/);
-  assert.match(workspace, /overflowY: section === "council" \? "hidden" : "auto"/);
+  assert.match(workspace, /data-institution-content=\{section\}/);
+  const style = read("./institutions.css");
+  assert.match(style, /\[data-institution-content\] \{[^}]*overflow-y: auto/);
+  assert.match(style, /\[data-institution-content="council"\] \{[^}]*overflow: hidden/);
 });
 
 test("only the council message pane auto-scrolls when the conversation grows", () => {

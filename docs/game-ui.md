@@ -138,7 +138,7 @@ Every launcher uses a `hasOpened` latch so the panel body isn't mounted until fi
 
 ### 3.1 ChatPanel (diplomacy)
 
-The shared conversation layout in `conversation.css` keeps the roster beside the thread on a desktop. On a narrow panel the roster and thread take turns. Personal conversations keep a draft per recipient in local component state. Private simulation fields stay outside the rendered messages. Country chat applies the unseen-event filter to threads, messages and intercepts. Intelligence and Institutions also apply `withoutUnseenReports` before checking access and counting, sorting or previewing documents.
+The shared conversation layout in `conversation.css` keeps the roster beside the thread on a desktop. On a narrow panel the roster and thread take turns. Personal conversations keep a draft per recipient in local component state. Private simulation fields stay outside the rendered messages. Country chat applies the unseen-event filter to threads, messages and intercepts. Intelligence and Institutions also apply `withoutUnseenReports` before checking access and counting, sorting or previewing documents. The institution browser searches names, abbreviations and types within the selected list. Membership controls whether the public or member view is built. The selected institution keeps the heading, facts and navigation outside the scrolling body. The agenda places open business first and the proposal form alongside it on a wide panel.
 
 | Concern | Detail | Connects to |
 |---|---|---|
