@@ -33,24 +33,28 @@ const barStyle = {
   alignItems: "center",
   gap: "0.6rem",
   padding: "0.55rem 0.8rem",
-  borderRadius: "12px",
-  border: "1px solid rgba(255,255,255,0.16)",
-  backgroundColor: "var(--oh-ui-overlay-strong, rgba(16,21,24,0.96))",
-  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-  color: "white",
-  fontFamily: "sans-serif",
-  fontSize: "0.78rem",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-soft)",
+  backgroundColor: "var(--orb-panel)",
+  boxSizing: "border-box",
+  maxHeight: "min(65dvh, 30rem)",
+  overflowY: "auto",
+  overflowWrap: "anywhere",
+  boxShadow: "var(--orb-shadow)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-base)",
   pointerEvents: "auto",
 };
 
 const scoreStyle = {
-  width: "1.5rem",
-  height: "1.5rem",
-  borderRadius: "6px",
-  border: "1px solid rgba(255,255,255,0.16)",
-  backgroundColor: "rgba(0,0,0,0.25)",
-  color: "rgba(255,255,255,0.8)",
-  fontSize: "0.7rem",
+  width: "2rem",
+  height: "2rem",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-soft)",
+  backgroundColor: "var(--orb-sunken)",
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   cursor: "pointer",
   padding: 0,
@@ -144,7 +148,7 @@ export const GenerationRatingToast = () => {
         type="button"
         className="oh-tap"
         onClick={() => setPending(null)}
-        style={{ ...scoreStyle, width: "auto", padding: "0 0.5rem", color: "rgba(255,255,255,0.6)" }}
+        style={{ ...scoreStyle, width: "auto", padding: "0 0.5rem", color: "var(--orb-muted)" }}
       >
         Skip
       </button>

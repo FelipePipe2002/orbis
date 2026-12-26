@@ -10,6 +10,7 @@
 // The writing may change with the model, and a player who does not know why
 // will blame the game; that is the whole reason this exists.
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useState } from "react";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 
@@ -26,13 +27,17 @@ const noticeStyle = {
   gap: "0.6rem",
   maxWidth: "min(34rem, calc(100vw - 2rem))",
   padding: "0.6rem 0.8rem",
-  borderRadius: "12px",
-  border: "1px solid rgba(96,165,250,0.32)",
-  backgroundColor: "var(--oh-ui-overlay-strong, rgba(16,21,24,0.96))",
-  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-  color: "#dbeafe",
-  fontFamily: "sans-serif",
-  fontSize: "0.76rem",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-chosen)",
+  backgroundColor: "var(--orb-panel)",
+  boxSizing: "border-box",
+  maxHeight: "min(65dvh, 30rem)",
+  overflowY: "auto",
+  overflowWrap: "anywhere",
+  boxShadow: "var(--orb-shadow)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-base)",
   lineHeight: 1.45,
   pointerEvents: "auto",
 };
@@ -75,16 +80,16 @@ export const FallbackSwitchNotice = () => {
     <div role="status" aria-live="polite" style={{ ...noticeStyle, flexDirection: "column", ...(isMobile ? phoneNoticeStyle : null) }}>
       {notices.map((notice) => (
         <div key={notice.id} style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", width: "100%" }}>
-          <span aria-hidden="true" style={{ color: "#93c5fd", fontWeight: 800 }}>↓</span>
+          <Icon name="undo" />
           <span style={{ flex: 1 }}>{notice.message}</span>
           <button
             type="button"
             className="oh-tap"
             aria-label="Dismiss"
             onClick={() => setNotices((current) => current.filter((item) => item.id !== notice.id))}
-            style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: "0.9rem", lineHeight: 1, padding: 0 }}
+            style={{ display: "grid", placeItems: "center", minWidth: "2rem", minHeight: "2rem", background: "transparent", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", lineHeight: 1, padding: 0 }}
           >
-            ×
+            <Icon name="close" />
           </button>
         </div>
       ))}

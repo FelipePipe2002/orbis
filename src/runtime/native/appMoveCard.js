@@ -52,18 +52,18 @@ export const newAppApk = async (track, fetcher = fetch) => {
 const CARD_ID = "oh-app-move";
 const css = `
 #${CARD_ID}{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:rgba(9,9,11,.82);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  background:var(--orb-scrim);font-family:var(--orb-body);-webkit-font-smoothing:antialiased}
 #${CARD_ID} *{box-sizing:border-box}
-#${CARD_ID} .oh-am-box{width:100%;max-width:440px;background:#1d1d20;color:#f6f6f7;border:1px solid rgba(240,240,242,.29);
-  border-radius:12px;padding:20px;box-shadow:0 .75rem 2rem rgba(0,0,0,.5)}
-#${CARD_ID} h2{margin:0 0 10px;font-size:1.1rem;font-weight:700}
-#${CARD_ID} p{margin:0 0 6px;font-size:.92rem;line-height:1.5;color:rgba(246,246,247,.78)}
-#${CARD_ID} .oh-am-bar{height:4px;border-radius:2px;background:rgba(246,246,247,.14);overflow:hidden;margin:12px 0 4px}
-#${CARD_ID} .oh-am-bar i{display:block;height:100%;width:0;background:#2bc1f3;transition:width .2s}
+#${CARD_ID} .oh-am-box{width:100%;max-width:440px;background:var(--orb-panel);color:var(--orb-text);border:1px solid var(--orb-line);
+  border-radius:var(--orb-radius);padding:20px;box-shadow:var(--orb-shadow);max-height:100%;overflow:auto}
+#${CARD_ID} h2{margin:0 0 10px;font:600 var(--orb-title)/1.2 var(--orb-display)}
+#${CARD_ID} p{margin:0 0 6px;font-size:.92rem;line-height:1.5;color:var(--orb-muted)}
+#${CARD_ID} .oh-am-bar{height:4px;border-radius:2px;background:var(--orb-line-soft);overflow:hidden;margin:12px 0 4px}
+#${CARD_ID} .oh-am-bar i{display:block;height:100%;width:0;background:var(--orb-brass-lit);transition:width .2s}
 #${CARD_ID} .oh-am-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-#${CARD_ID} button{flex:1 1 140px;min-height:44px;border-radius:9px;border:1px solid rgba(240,240,242,.29);background:transparent;
-  color:#f6f6f7;font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;padding:10px 14px}
-#${CARD_ID} button.oh-am-main{background:#2bc1f3;border-color:#2bc1f3;color:#0b1418}
+#${CARD_ID} button{flex:1 1 140px;min-height:44px;border-radius:var(--orb-radius-in);border:1px solid var(--orb-line);background:transparent;
+  color:var(--orb-text);font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;padding:10px 14px}
+#${CARD_ID} button.oh-am-main{background:var(--orb-act);border-color:var(--orb-act-edge);color:var(--orb-act-ink)}
 #${CARD_ID} button:disabled{opacity:.5;cursor:default}
 `;
 
@@ -120,7 +120,7 @@ export const showHandoverCard = ({ db, track = "stable", storage = localStorage 
     if (stage === "ready") acts.append(button("move", move, true), button("later", close));
     if (stage === "moved") acts.append(button("open", () => { openApp().catch(() => {}); }, true), button("moveAgain", move), button("close", close));
     const errorLine = error ? make("p", { textContent: say(error) }) : null;
-    if (errorLine) errorLine.style.color = "#f3a32b";
+    if (errorLine) errorLine.style.color = "var(--orb-watch)";
     box.replaceChildren(...[make("h2", { textContent: say("title") }), make("p", { textContent: say(text) }), errorLine, bar, acts].filter(Boolean));
     if (bar) bar.firstChild.style.width = `${Math.round(progress * 100)}%`;
   };
@@ -179,9 +179,9 @@ export const showArrivalNotice = (notice) => {
   if (bootTranslated()) note.setAttribute("data-no-translate", "");
   Object.assign(note.style, {
     position: "fixed", left: "50%", top: "calc(env(safe-area-inset-top, 0px) + 1rem)", transform: "translateX(-50%)", zIndex: "2147483000",
-    maxWidth: "min(32rem, calc(100vw - 2rem))", padding: "0.75rem 1rem", borderRadius: "12px",
-    background: "#1d1d20", color: "#f6f6f7", border: "1px solid rgba(240,240,242,0.29)",
-    font: "400 0.9rem/1.45 system-ui, 'Segoe UI', sans-serif", boxShadow: "0 0.75rem 2rem rgba(0,0,0,0.5)",
+    maxWidth: "min(32rem, calc(100vw - 2rem))", padding: "0.75rem 1rem", borderRadius: "var(--orb-radius)",
+    background: "var(--orb-panel)", color: "var(--orb-text)", border: "1px solid var(--orb-line)",
+    font: "400 var(--orb-base)/1.45 var(--orb-body)", boxShadow: "var(--orb-shadow)",
   });
   note.addEventListener("click", () => note.remove());
   document.body.append(note);

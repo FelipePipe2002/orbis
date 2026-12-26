@@ -6,45 +6,45 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
     <title>Setting up Orbis</title>
     <style>
-      :root { color-scheme: dark; }
+      /* This isolated page opens before the game bundle and its fonts. */
+      :root {
+        color-scheme: dark;
+        --orb-ground: #090d0d; --orb-panel: #101615; --orb-text: #d8c49d; --orb-muted: #a6977a;
+        --orb-line: rgb(181 135 69 / 42%); --orb-brass-lit: #c49a55; --orb-act: #7d5829;
+        --orb-act-edge: #c09650; --orb-act-ink: #f0d7a5; --orb-act-hover: #8b6430;
+      }
       body {
-        margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
-        background: #131315;
-        color: #f4ead0; font: 400 14px/1.5 system-ui, sans-serif; user-select: none;
+        margin: 0; min-height: 100vh; display: grid; align-items: center;
+        background: var(--orb-ground); color: var(--orb-text);
+        font: 400 16px/1.4 Georgia, serif; user-select: none;
       }
-      .wrap { width: 100%; padding: 0 44px; text-align: left; }
-      h1 { font-size: 1.15rem; font-weight: 700; margin: 0 0 6px; letter-spacing: .01em; }
-      p { margin: 0; color: rgba(244, 234, 208, .62); font-size: .86rem; }
+      .wrap {
+        margin: 14px; padding: 20px; border: 1px solid var(--orb-line); border-radius: 4px;
+        background: var(--orb-panel); min-width: 0;
+      }
+      h1 { font-size: 1.45rem; margin: 0 0 8px; }
+      p { margin: 0; color: var(--orb-muted); font-size: .95rem; }
       .bar {
-        height: 10px; margin: 22px 0 10px; border-radius: 99px; overflow: hidden;
-        background: rgba(244, 234, 208, .12); border: 1px solid rgba(212, 175, 55, .3);
+        height: 8px; margin: 15px 0 8px; overflow: hidden;
+        background: var(--orb-ground); border: 1px solid var(--orb-line);
       }
-      /* Width is the only thing that animates, so the bar stays smooth even while
-         the download saturates the connection. */
-      .bar > i { display: block; height: 100%; width: 0; border-radius: 99px;
-        background: #c6a02b; transition: width .25s ease; }
+      .bar > i { display: block; height: 100%; width: 0; background: var(--orb-brass-lit); transition: width .25s ease; }
+      @media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
       .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-      .pct { font-weight: 700; font-size: .86rem; color: #f4ead0; }
-      .file { color: rgba(244, 234, 208, .5); font-size: .78rem;
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .failed { margin-top: 14px; }
-      .failed[hidden] { display: none; }
+      .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+      .file { color: var(--orb-muted); font-size: .85rem; overflow-wrap: anywhere; }
+      .failed, .update { margin-top: 10px; }
       .failed p + p { margin-top: 2px; }
-      .actions { display: flex; gap: 10px; margin-top: 14px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
       .actions button {
-        font: 700 .82rem/1 system-ui, sans-serif; padding: 9px 14px; border-radius: 8px; cursor: pointer;
-        color: #131315; background: #c6a02b; border: 1px solid #d4af37;
+        font: 700 .9rem/1.2 Georgia, serif; padding: 9px 14px; border-radius: 3px; cursor: pointer;
+        background: var(--orb-act); color: var(--orb-act-ink); border: 1px solid var(--orb-act-edge);
       }
-      .actions button.quiet { color: #f4ead0; background: transparent; border-color: rgba(212, 175, 55, .3); }
-      .actions button:disabled { opacity: .5; cursor: default; }
-      /* The one the page recommends: the same gold as a main button, larger, with a ring round it. */
-      .actions button.recommended { font-size: .92rem; padding: 11px 18px; box-shadow: 0 0 0 3px rgba(212, 175, 55, .35); }
-      .actions button.recommended:hover { background: #d4af37; box-shadow: 0 0 0 4px rgba(212, 175, 55, .5); }
-      .beta p b { color: #f4ead0; }
-      .update { margin-top: 14px; }
-      .update[hidden] { display: none; }
-      .beta { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(244, 234, 208, .12); }
-      .beta[hidden] { display: none; }
+      .actions button.quiet { color: var(--orb-text); background: transparent; border-color: var(--orb-line); }
+      .actions button:disabled { opacity: .6; cursor: default; }
+      .actions button:enabled:hover { background: var(--orb-act-hover); color: var(--orb-act-ink); }
+      .beta { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--orb-line); }
+      .beta p b { color: var(--orb-text); }
     </style>
   </head>
   <body>
@@ -65,13 +65,13 @@
         </div>
       </div>
       <div class="update" id="update" hidden>
-        <p>Or play on this version now: the update then installs when you close the game.</p>
+        <p>Play now and install the update when you quit.</p>
         <div class="actions">
           <button type="button" class="quiet" id="later">Open the game now</button>
         </div>
       </div>
       <div class="beta" id="beta" hidden>
-        <p><b>Do you want the Native or the Beta version for the best experience?</b> Native runs smoothest, with the best performance; the beta gets new features first. Each is a separate app: it installs beside this one and keeps its own saves.</p>
+        <p><b>Other editions</b><br>Choose Native for performance or the beta for early features. Each installs separately and keeps its own saves.</p>
         <div class="actions">
           <button type="button" class="recommended" id="getNative">Download Native</button>
           <button type="button" class="quiet" id="getBeta">Download the beta</button>
@@ -112,7 +112,7 @@
         document.title = "Updating Orbis";
         title.textContent = "Updating Orbis";
         lede.textContent = version
-          ? `Version ${version} is downloading. The game opens on it as soon as it is installed — your games are kept.`
+          ? `Version ${version} is downloading. Your saves will carry over.`
           : "A new version is downloading. The game opens on it as soon as it is installed — your games are kept.";
         file.textContent = "";
         if (opening) {

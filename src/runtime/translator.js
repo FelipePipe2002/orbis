@@ -310,9 +310,9 @@ const showProgress = () => {
   progressEl.setAttribute("data-no-translate", "");
   progressEl.style.cssText =
     `position:fixed;bottom:5.2rem;left:50%;transform:translateX(-50%);z-index:${CARD_Z};` +
-    "background:var(--oh-ui-surface,rgba(24,24,27,0.96));border:1px solid var(--oh-ui-line,rgba(255,255,255,0.25));border-radius:999px;" +
-    "color:var(--oh-ui-text,#fff);font-family:sans-serif;font-size:0.8rem;font-weight:600;padding:0.45rem 0.95rem;" +
-    "box-shadow:0 6px 24px rgba(0,0,0,0.5);pointer-events:none;";
+    "background:var(--orb-panel);border:1px solid var(--orb-line);border-radius:var(--orb-radius);" +
+    "color:var(--orb-text);font-family:var(--orb-body);font-size:0.8rem;font-weight:600;padding:0.45rem 0.95rem;" +
+    "box-shadow:var(--orb-shadow);pointer-events:none;";
   document.body.appendChild(progressEl);
 };
 
@@ -764,16 +764,16 @@ const modelCard = (code) => {
   modelCardEl.setAttribute("data-no-translate", "");
   modelCardEl.style.cssText =
     `position:fixed;inset:0;z-index:${CARD_Z};display:flex;align-items:center;justify-content:center;` +
-    "padding:1rem;box-sizing:border-box;background:rgba(0,0,0,0.55);";
+    "padding:1rem;box-sizing:border-box;background:var(--orb-scrim);";
   const card = document.createElement("div");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-modal", "true");
   card.dir = isRtlLanguage(code) ? "rtl" : "ltr";
   card.style.cssText =
-    "width:min(26rem,100%);box-sizing:border-box;background:var(--oh-ui-surface,#1b1b1e);" +
-    "border:1px solid var(--oh-ui-line,rgba(255,255,255,0.14));border-radius:12px;" +
-    "color:var(--oh-ui-text,#f4f4f5);font-family:sans-serif;font-size:0.88rem;line-height:1.45;" +
-    "padding:1rem 1.1rem;box-shadow:0 18px 48px rgba(0,0,0,0.55);";
+    "width:min(30rem,100%);max-height:100%;overflow:auto;box-sizing:border-box;background:var(--orb-panel);" +
+    "border:1px solid var(--orb-line);border-radius:var(--orb-radius);" +
+    "color:var(--orb-text);font-family:var(--orb-body);font-size:var(--orb-base);line-height:1.45;" +
+    "padding:1rem 1.1rem;box-shadow:var(--orb-shadow);";
   modelCardEl.append(card);
   document.body.appendChild(modelCardEl);
   return card;
@@ -806,10 +806,10 @@ const cardButton = (label, primary, onClick) => {
   button.type = "button";
   button.textContent = label;
   button.style.cssText =
-    "font:inherit;font-weight:600;border-radius:7px;padding:0.45rem 0.95rem;cursor:pointer;" +
+    "font:inherit;font-weight:600;min-height:44px;border-radius:var(--orb-radius-in);padding:0.45rem 0.95rem;cursor:pointer;" +
     (primary
-      ? "background:var(--oh-ui-text,#f4f4f5);color:var(--oh-ui-bg,#0b0b0d);border:1px solid var(--oh-ui-text,#f4f4f5);"
-      : "background:transparent;color:var(--oh-ui-text,rgba(255,255,255,0.85));border:1px solid var(--oh-ui-line,rgba(255,255,255,0.25));");
+      ? "background:var(--orb-act);color:var(--orb-act-ink);border:1px solid var(--orb-act-edge);"
+      : "background:transparent;color:var(--orb-text);border:1px solid var(--orb-line);");
   button.addEventListener("click", onClick);
   return button;
 };
@@ -873,9 +873,9 @@ const askForModel = (code) => new Promise((resolve) => {
       card.setAttribute("role", "status");
       const text = cardText(card, say(MODEL_PROMPT_TEXT.downloading, { progress: 0 }, words));
       const track = document.createElement("div");
-      track.style.cssText = "height:4px;border-radius:2px;background:rgba(255,255,255,0.12);overflow:hidden;";
+      track.style.cssText = "height:4px;border-radius:2px;background:var(--orb-field);overflow:hidden;";
       const fill = document.createElement("span");
-      fill.style.cssText = "display:block;height:100%;width:0;background:var(--oh-ui-text,#f4f4f5);transition:width .25s;";
+      fill.style.cssText = "display:block;height:100%;width:0;background:var(--orb-brass-lit);transition:width .25s;";
       track.append(fill);
       card.append(track);
       prepareModel(code, (percent) => {

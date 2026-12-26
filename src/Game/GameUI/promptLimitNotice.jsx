@@ -4,6 +4,7 @@
 // the AI reads the built-in passage in its place. Styled as the other game
 // notices (bordersFallbackNotice.jsx), until dismissed.
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useState } from "react";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import {
@@ -23,13 +24,17 @@ const noticeStyle = {
   gap: "0.6rem",
   maxWidth: "min(34rem, calc(100vw - 2rem))",
   padding: "0.6rem 0.8rem",
-  borderRadius: "12px",
-  border: "1px solid color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 32%, transparent)",
-  backgroundColor: "var(--oh-ui-overlay-strong, rgba(16,21,24,0.96))",
-  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-  color: "#e5e7eb",
-  fontFamily: "sans-serif",
-  fontSize: "0.76rem",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 32%, transparent)",
+  backgroundColor: "var(--orb-panel)",
+  boxSizing: "border-box",
+  maxHeight: "min(65dvh, 30rem)",
+  overflowY: "auto",
+  overflowWrap: "anywhere",
+  boxShadow: "var(--orb-shadow)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-base)",
   lineHeight: 1.45,
   pointerEvents: "auto",
 };
@@ -61,14 +66,14 @@ export const PromptLimitNotice = () => {
   if (!entries.length) return null;
   return (
     <div role="status" aria-live="polite" style={{ ...noticeStyle, ...(isMobile ? phoneNoticeStyle : null) }}>
-      <span aria-hidden="true" style={{ color: "#2bc1f3", fontWeight: 800 }}>!</span>
+      <Icon name="alert" />
       <span style={{ flex: 1 }}>
         <span>
           {entries.length === 1
             ? "A prompt passage in this game is more than 20% longer than the built-in one, so the AI uses the built-in passage instead. Shorten it in the Prompts tab to use it."
             : "Some prompt passages in this game are more than 20% longer than the built-in ones, so the AI uses the built-in passages instead. Shorten them in the Prompts tab to use them."}
         </span>
-        <span style={{ display: "block", marginTop: "0.3rem", color: "rgba(255,255,255,0.62)" }}>
+        <span style={{ display: "block", marginTop: "0.3rem", color: "var(--orb-muted)" }}>
           {entries.map((entry) => (
             <span key={entry.id} style={{ display: "block" }}>
               <span>{entry.sectionLabel}</span>
@@ -83,9 +88,9 @@ export const PromptLimitNotice = () => {
         className="oh-tap"
         aria-label="Dismiss"
         onClick={() => setEntries([])}
-        style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: "0.9rem", lineHeight: 1, padding: 0 }}
+        style={{ display: "grid", placeItems: "center", minWidth: "2rem", minHeight: "2rem", background: "transparent", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", lineHeight: 1, padding: 0 }}
       >
-        ×
+        <Icon name="close" />
       </button>
     </div>
   );

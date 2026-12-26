@@ -1,5 +1,6 @@
 /*! Open Historia — in-app update banner © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 
+import { Icon } from "../Game/GameUI/orbis/parts.jsx";
 import { useEffect, useRef, useState } from "react";
 import {
   APP_UPDATE_CHECK_INTERVAL_MS,
@@ -95,31 +96,31 @@ const bar = {
   gap: "0.75rem",
   padding: "0.55rem max(0.9rem, env(safe-area-inset-left)) 0.55rem max(0.9rem, env(safe-area-inset-right))",
   paddingTop: "max(0.55rem, env(safe-area-inset-top))",
-  background: "var(--oh-ui-surface, #131315)",
-  borderBottom: "1px solid rgba(212,175,55,0.35)",
-  color: "#f4ead0",
-  font: "600 0.85rem/1.3 system-ui, sans-serif",
-  boxShadow: "0 6px 20px rgba(0,0,0,0.45)",
+  background: "var(--orb-raised)",
+  borderBottom: "1px solid var(--orb-line-chosen)",
+  color: "var(--orb-brass-bright)",
+  font: "600 var(--orb-base)/1.3 var(--orb-body)",
+  boxShadow: "var(--orb-shadow)",
 };
 const text = { flex: 1, minWidth: 0 };
-const sub = { display: "block", fontWeight: 400, fontSize: "0.72rem", color: "rgba(244,234,208,0.6)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const sub = { display: "block", fontWeight: 400, fontSize: "var(--orb-small)", color: "var(--orb-brass-bright)", overflowWrap: "anywhere" };
 const btn = {
   flex: "0 0 auto",
-  background: "var(--oh-ui-accent, #c6a02b)",
-  border: "1px solid rgba(212,175,55,0.6)",
-  borderRadius: "9px",
-  color: "#1a1206",
+  background: "var(--orb-act)",
+  border: "1px solid var(--orb-line-chosen)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-act-ink)",
   cursor: "pointer",
-  font: "700 0.82rem system-ui, sans-serif",
+  font: "700 var(--orb-small)/1.3 var(--orb-body)",
   padding: "0.45rem 0.9rem",
 };
 const dismissBtn = {
   flex: "0 0 auto",
   background: "transparent",
   border: "none",
-  color: "rgba(244,234,208,0.6)",
+  color: "var(--orb-brass-bright)",
   cursor: "pointer",
-  fontSize: "1.1rem",
+  fontSize: "var(--orb-read)",
   lineHeight: 1,
   padding: "0.2rem 0.35rem",
 };
@@ -136,18 +137,18 @@ const cover = {
   paddingRight: "max(1rem, env(safe-area-inset-right))",
   paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
   paddingLeft: "max(1rem, env(safe-area-inset-left))",
-  background: "var(--oh-ui-surface, #131315)",
-  color: "#f4ead0",
-  font: "400 0.9rem/1.5 system-ui, sans-serif",
+  background: "var(--orb-raised)",
+  color: "var(--orb-brass-bright)",
+  font: "400 var(--orb-base)/1.5 var(--orb-body)",
 };
-const coverCard = { width: "100%", maxWidth: "26rem" };
-const coverTitle = { margin: "0 0 0.4rem", fontSize: "1.15rem", fontWeight: 700 };
-const coverText = { margin: 0, color: "rgba(244,234,208,0.62)", fontSize: "0.86rem" };
-const track = { height: "10px", margin: "1.3rem 0 0.6rem", borderRadius: "99px", overflow: "hidden", background: "rgba(244,234,208,0.12)", border: "1px solid rgba(212,175,55,0.3)" };
-const fill = { display: "block", height: "100%", borderRadius: "99px", background: "var(--oh-ui-accent, #c6a02b)", transition: "width 250ms" };
-const coverPct = { fontWeight: 700, fontSize: "0.86rem" };
-const quietBtn = { ...btn, marginTop: "1rem", color: "#f4ead0", background: "transparent", border: "1px solid rgba(212,175,55,0.3)" };
-const betaOffer = { marginTop: "1.1rem", paddingTop: "0.9rem", borderTop: "1px solid rgba(244,234,208,0.12)" };
+const coverCard = { width: "100%", maxWidth: "32rem", boxSizing: "border-box", padding: "1.5rem", background: "var(--orb-panel)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius)", boxShadow: "var(--orb-shadow)", maxHeight: "100%", overflowY: "auto" };
+const coverTitle = { margin: "0 0 0.4rem", font: "600 var(--orb-title)/1.2 var(--orb-display)" };
+const coverText = { margin: 0, color: "var(--orb-text)", fontSize: "var(--orb-base)" };
+const track = { height: "10px", margin: "1.3rem 0 0.6rem", borderRadius: "var(--orb-radius-in)", overflow: "hidden", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)" };
+const fill = { display: "block", height: "100%", borderRadius: "var(--orb-radius-in)", background: "var(--orb-brass-lit)", transition: "width 250ms" };
+const coverPct = { fontWeight: 700, fontSize: "var(--orb-base)" };
+const quietBtn = { ...btn, marginTop: "1rem", color: "var(--orb-brass-bright)", background: "transparent", border: "1px solid var(--orb-line-chosen)" };
+const betaOffer = { marginTop: "1.1rem", paddingTop: "0.9rem", borderTop: "1px solid var(--orb-line-chosen)" };
 
 export default function AppUpdateBanner() {
   // Two shapes of "an update exists", one banner. The native app asks its on-device
@@ -640,7 +641,7 @@ export default function AppUpdateBanner() {
         </button>
       ) : null}
       <button type="button" className="oh-tap" style={dismissBtn} onClick={onDismiss} aria-label="Dismiss update notice">
-        ×
+        <Icon name="close" />
       </button>
     </div>
   );

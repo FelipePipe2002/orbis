@@ -47,12 +47,12 @@ test("the main menu, its pages and the popups take the theme", () => {
   assert.doesNotMatch(menu, /"#12141a"/);
   assert.match(read("./communityHub.jsx"), /background: "var\(--orb-raised\)",/);
   for (const toast of ["generationRatingToast", "fallbackSwitchNotice", "agentWaitingNotice", "bordersFallbackNotice"]) {
-    assert.match(read(`./${toast}.jsx`), /backgroundColor: "var\(--oh-ui-overlay-strong, rgba\(16,21,24,0\.96\)\)"/, toast);
+    assert.match(read(`./${toast}.jsx`), /backgroundColor: "var\(--orb-panel\)"/, toast);
   }
-  assert.match(read("../../runtime/AppUpdateBanner.jsx"), /background: "var\(--oh-ui-surface, #131315\)",/);
+  assert.match(read("../../runtime/AppUpdateBanner.jsx"), /background: "var\(--orb-raised\)",/);
   const translator = read("../../runtime/translator.js");
-  assert.match(translator, /background:var\(--oh-ui-surface,#1b1b1e\);/, "the translation prompt");
-  assert.match(translator, /background:var\(--oh-ui-text,#f4f4f5\);color:var\(--oh-ui-bg,#0b0b0d\)/, "no blue in the prompt");
+  assert.match(translator, /background:var\(--orb-panel\);/, "the translation prompt");
+  assert.match(translator, /background:var\(--orb-act\);color:var\(--orb-act-ink\)/, "no blue in the prompt");
 });
 
 test("Actions, Projects and diplomatic conversation chrome consume tokens while status colors remain semantic", () => {

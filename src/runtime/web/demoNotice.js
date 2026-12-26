@@ -16,23 +16,21 @@ import { bootText, bootTranslated } from "./bootTexts.js";
 // Scoped under .oh-demo-modal so nothing leaks into the game.
 const css = `
 .oh-demo-modal{
-  --marble:#1a1a1f;--marble2:#212128;--ink:#ece4d2;--sepia:#a4987f;--line2:rgba(233,220,192,.26);--bronze:#c9932f;--gold-l:#dcb954;
-  --serif:'EB Garamond',Georgia,'Times New Roman',serif;--display:'Cinzel',Georgia,'Times New Roman',serif;
   position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;
-  background:rgba(9,9,11,.88);backdrop-filter:blur(4px);font-family:var(--serif);-webkit-font-smoothing:antialiased}
+  background:var(--orb-scrim);font-family:var(--orb-body);-webkit-font-smoothing:antialiased}
 .oh-demo-modal *{box-sizing:border-box}
-.oh-demo-box{max-width:520px;width:100%;background:var(--marble);border:1px solid var(--line2);border-top:4px solid var(--bronze);border-radius:12px;padding:24px 24px 20px;box-shadow:0 18px 42px -22px rgba(0,0,0,.8);text-align:left}
-.oh-demo-h{color:var(--ink);font-size:1.28rem;font-weight:700;margin:0 0 10px;font-family:var(--display);letter-spacing:.02em}
-.oh-demo-p{color:var(--sepia);font-size:.95rem;line-height:1.55;margin:0 0 11px}
+.oh-demo-box{max-width:520px;width:100%;background:var(--orb-panel);border:1px solid var(--orb-line);border-top:1px solid var(--orb-brass);border-radius:var(--orb-radius);max-height:100%;overflow:auto;padding:24px 24px 20px;box-shadow:var(--orb-shadow);text-align:left}
+.oh-demo-h{color:var(--orb-text);font-size:var(--orb-title);font-weight:700;margin:0 0 10px;font-family:var(--orb-display);letter-spacing:.02em}
+.oh-demo-p{color:var(--orb-muted);font-size:.95rem;line-height:1.55;margin:0 0 11px}
 .oh-demo-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.oh-demo-btn{flex:1 1 190px;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-family:var(--display);font-size:.9rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;
-  cursor:pointer;border-radius:11px;padding:14px 20px;border:1px solid transparent;transition:transform .12s ease,background .2s}
+.oh-demo-btn{flex:1 1 190px;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;font-family:var(--orb-body);font-size:var(--orb-base);font-weight:700;
+  cursor:pointer;border-radius:var(--orb-radius-in);padding:14px 20px;border:1px solid transparent;transition:transform .12s ease,background .2s}
 .oh-demo-btn:hover{transform:translateY(-2px)}
 .oh-demo-btn:focus-visible{outline:2px solid var(--gold-l);outline-offset:3px}
-.oh-demo-btn.ghost{background:var(--marble);border-color:var(--line2);color:var(--ink)}
-.oh-demo-btn.ghost:hover{background:var(--marble2)}
-.oh-demo-btn.primary{background:#892333;color:#f7eccf;border-color:rgba(255,222,160,.4);box-shadow:0 12px 30px -12px rgba(0,0,0,.85);font-size:1rem}
-.oh-demo-btn.primary:hover{background:#962839}
+.oh-demo-btn.ghost{background:var(--orb-panel);border-color:var(--orb-line);color:var(--orb-text)}
+.oh-demo-btn.ghost:hover{background:var(--orb-hover)}
+.oh-demo-btn.primary{background:var(--orb-act);color:var(--orb-act-ink);border-color:var(--orb-act-edge);font-size:var(--orb-base)}
+.oh-demo-btn.primary:hover{background:var(--orb-act-hover)}
 `;
 
 const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); Object.assign(n, props); for (const k of kids) if (k != null) n.append(k); return n; };

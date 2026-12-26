@@ -29,10 +29,10 @@ const button = (label, onClick, extra = {}) => {
   element.className = "oh-tap";
   element.textContent = label;
   Object.assign(element.style, {
-    background: "rgba(255,255,255,0.1)",
-    border: "1px solid rgba(255,255,255,0.18)",
-    borderRadius: "8px",
-    color: "#f4f4f5",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line)",
+    borderRadius: "var(--orb-radius)",
+    color: "var(--orb-text)",
     cursor: "pointer",
     flexShrink: "0",
     font: "inherit",
@@ -54,13 +54,13 @@ export const showSavedNotice = ({ fileName, onShare = null }) => {
   box.setAttribute("aria-live", "polite");
   Object.assign(box.style, {
     alignItems: "center",
-    background: "rgba(24,24,27,0.97)",
-    border: "1px solid rgba(255,255,255,0.12)",
-    borderRadius: "12px",
+    background: "var(--orb-panel)",
+    border: "1px solid var(--orb-line)",
+    borderRadius: "var(--orb-radius)",
     bottom: "calc(env(safe-area-inset-bottom, 0px) + 20px)",
-    boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
+    boxShadow: "var(--orb-shadow)",
     boxSizing: "border-box",
-    color: "#f4f4f5",
+    color: "var(--orb-text)",
     display: "flex",
     gap: "10px",
     left: "50%",
@@ -80,7 +80,7 @@ export const showSavedNotice = ({ fileName, onShare = null }) => {
   const place = document.createElement("div");
   place.setAttribute("data-no-translate", "");
   place.textContent = `Open Historia / ${fileName}`;
-  Object.assign(place.style, { color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", overflowWrap: "anywhere" });
+  Object.assign(place.style, { color: "var(--orb-muted)", fontSize: "var(--orb-meta)", overflowWrap: "anywhere" });
   text.append(title, place);
   box.append(text);
 

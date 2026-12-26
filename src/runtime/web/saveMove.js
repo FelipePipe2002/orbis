@@ -392,9 +392,9 @@ const showNotice = (text) => {
     note.textContent = text;
     Object.assign(note.style, {
       position: "fixed", left: "50%", top: "1rem", transform: "translateX(-50%)", zIndex: "2147483000",
-      maxWidth: "min(32rem, calc(100vw - 2rem))", padding: "0.75rem 1rem", borderRadius: "12px",
-      background: "#1d1d20", color: "#f6f6f7", border: "1px solid rgba(240,240,242,0.29)",
-      font: "400 0.9rem/1.45 system-ui, 'Segoe UI', sans-serif", boxShadow: "0 0.75rem 2rem rgba(0,0,0,0.5)",
+      maxWidth: "min(32rem, calc(100vw - 2rem))", padding: "0.75rem 1rem", borderRadius: "var(--orb-radius)",
+      background: "var(--orb-panel)", color: "var(--orb-text)", border: "1px solid var(--orb-line)",
+      font: "400 var(--orb-base)/1.45 var(--orb-body)", boxShadow: "var(--orb-shadow)",
     });
     note.addEventListener("click", () => note.remove());
     document.body.append(note);

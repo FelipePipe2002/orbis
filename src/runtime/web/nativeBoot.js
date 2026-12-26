@@ -45,23 +45,23 @@ const css = `
 #${BOOT_ID}{
   position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:22px;padding:32px;
-  background:#131315;color:#e8eaf2;
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--orb-ground);color:var(--orb-text);
+  font-family:var(--orb-body);
   opacity:1;transition:opacity 260ms ease;
   -webkit-font-smoothing:antialiased;
 }
 #${BOOT_ID}.oh-boot-out{opacity:0}
 #${BOOT_ID} .oh-boot-mark{
-  font-size:clamp(22px,7vw,34px);letter-spacing:.16em;text-transform:uppercase;
+  font-family:var(--orb-display);font-size:clamp(28px,8vw,46px);letter-spacing:.03em;
   font-weight:600;text-align:center;line-height:1.25;
 }
-#${BOOT_ID} .oh-boot-mark b{font-weight:700;color:#c9a227}
+#${BOOT_ID} .oh-boot-mark{color:var(--orb-brass-bright)}
 #${BOOT_ID} .oh-boot-track{
   width:min(240px,62vw);height:2px;border-radius:2px;overflow:hidden;
-  background:rgba(232,234,242,.14);
+  background:var(--orb-line-soft);
 }
 #${BOOT_ID} .oh-boot-track i{
-  display:block;height:100%;width:40%;border-radius:2px;background:#c9a227;
+  display:block;height:100%;width:40%;border-radius:2px;background:var(--orb-brass-lit);
   animation:oh-boot-slide 1.15s ease-in-out infinite;
 }
 @keyframes oh-boot-slide{
@@ -69,7 +69,7 @@ const css = `
   100%{transform:translateX(255%)}
 }
 #${BOOT_ID} .oh-boot-status{
-  font-size:13px;color:rgba(232,234,242,.62);text-align:center;min-height:1.4em;
+  font-size:var(--orb-base);color:var(--orb-muted);text-align:center;min-height:1.4em;
 }
 /* A player who has asked for less motion still needs to see that it is working,
    so the bar becomes a steady half-width rule rather than disappearing. */
@@ -105,7 +105,7 @@ export const showNativeBoot = () => {
 
   const mark = document.createElement("div");
   mark.className = "oh-boot-mark";
-  mark.append("Open ", Object.assign(document.createElement("b"), { textContent: "Historia" }));
+  mark.textContent = "Orbis";
 
   const root = document.createElement("div");
   root.id = BOOT_ID;

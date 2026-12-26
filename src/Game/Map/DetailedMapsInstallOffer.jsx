@@ -12,22 +12,29 @@ import React, { useEffect, useRef, useState } from "react";
 import { formatBytes, installOfficialBasemap } from "../../runtime/tiledBasemaps.js";
 
 const panel = {
-  padding: "12px 14px",
-  borderRadius: 12,
-  background: "rgba(14, 17, 22, 0.86)",
-  border: "1px solid rgba(255,255,255,0.10)",
-  color: "rgba(239,242,246,0.94)",
-  fontSize: 13,
+  boxSizing: "border-box",
+  padding: "1rem",
+  fontFamily: "var(--orb-body)",
+  overflowWrap: "anywhere",
+  maxHeight: "min(36rem, 75dvh)",
+  overflowY: "auto",
+  borderRadius: "var(--orb-radius-in)",
+  background: "var(--orb-panel)",
+  border: "1px solid var(--orb-line)",
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-base)",
   lineHeight: 1.4,
   marginBottom: "0.9rem",
 };
 const button = {
   padding: "6px 12px",
-  borderRadius: 8,
-  border: "1px solid rgba(255,255,255,0.18)",
-  background: "rgba(255,255,255,0.10)",
+  minHeight: 36,
+  fontFamily: "inherit",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line)",
+  background: "var(--orb-hover)",
   color: "inherit",
-  fontSize: 12.5,
+  fontSize: "var(--orb-small)",
   cursor: "pointer",
 };
 const keyOf = (offer) => `${offer.id}@${offer.version}`;
@@ -77,35 +84,35 @@ export default function DetailedMapsInstallOffer({ offers, onDone, title = "This
   if (downloading) {
     return (
       <div role="status" aria-live="polite" style={panel}>
-        <div style={{ fontWeight: 600, marginBottom: 8 }}>
+        <div style={{ font: "600 var(--orb-read)/1.3 var(--orb-display)", marginBottom: 8 }}>
           Downloading <span data-no-translate>{downloading.name}</span>…{downloading.percent !== null ? ` ${downloading.percent}%` : ""}
         </div>
-        <button type="button" style={button} onClick={() => controllerRef.current?.abort()}>Cancel</button>
+        <button type="button" className="oh-tap-row" style={button} onClick={() => controllerRef.current?.abort()}>Cancel</button>
       </div>
     );
   }
   return (
     <div role="status" aria-live="polite" style={panel}>
-      <div style={{ fontWeight: 600, marginBottom: 4 }}>{title}</div>
-      <div style={{ opacity: 0.8, marginBottom: 10 }}>{intro}</div>
+      <div style={{ font: "600 var(--orb-read)/1.3 var(--orb-display)", marginBottom: 4 }}>{title}</div>
+      <div style={{ color: "var(--orb-muted)", marginBottom: 10 }}>{intro}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
         {offers.map((offer) => (
-          <label key={keyOf(offer)} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
-            <input type="checkbox" checked={ticked.has(keyOf(offer))} onChange={() => toggle(offer)} />
+          <label key={keyOf(offer)} style={{ display: "flex", alignItems: "center", minHeight: "2.75rem", flexWrap: "wrap", gap: 8, borderBlockEnd: "1px solid var(--orb-line-soft)", cursor: "pointer" }}>
+            <input type="checkbox" style={{ accentColor: "var(--orb-brass-lit)" }} checked={ticked.has(keyOf(offer))} onChange={() => toggle(offer)} />
             <span data-no-translate style={{ fontWeight: 600 }}>{offer.name}</span>
-            <span style={{ opacity: 0.65 }}>{formatBytes(offer.bytes)}</span>
-            {offer.starting && <span style={{ opacity: 0.65 }}>★ the starting map</span>}
-            {offer.have ? <span style={{ opacity: 0.65 }}>an update</span> : null}
+            <span style={{ color: "var(--orb-muted)" }}>{formatBytes(offer.bytes)}</span>
+            {offer.starting && <span style={{ color: "var(--orb-muted)" }}>the starting map</span>}
+            {offer.have ? <span style={{ color: "var(--orb-muted)" }}>an update</span> : null}
           </label>
         ))}
       </div>
-      {error && <div style={{ color: "#f3a8a8", marginBottom: 8 }}>{error}</div>}
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        <button type="button" style={button} onClick={() => onDone?.()}>Not now</button>
+      {error && <div style={{ color: "var(--orb-brass-bright)", marginBottom: 8 }}>{error}</div>}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+        <button type="button" className="oh-tap-row" style={button} onClick={() => onDone?.()}>Not now</button>
         <button
           type="button"
           disabled={!chosen.length}
-          style={{ ...button, background: "rgba(96,165,250,0.28)", borderColor: "rgba(96,165,250,0.5)", opacity: chosen.length ? 1 : 0.5 }}
+          className="oh-tap-row" style={{ ...button, background: "var(--orb-act)", color: "var(--orb-act-ink)", borderColor: "var(--orb-act-edge)", opacity: chosen.length ? 1 : 0.5 }}
           onClick={start}
         >
           {total ? `Download ${formatBytes(total)}` : "Download"}

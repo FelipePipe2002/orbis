@@ -18,26 +18,31 @@ const panel = {
   left: "50%",
   transform: "translateX(-50%)",
   zIndex: 6,
-  width: 340,
+  width: "28rem",
   maxWidth: "calc(100vw - 32px)",
-  padding: "12px 14px",
-  borderRadius: 12,
-  background: "rgba(14, 17, 22, 0.86)",
-  border: "1px solid rgba(255,255,255,0.10)",
-  boxShadow: "0 12px 36px rgba(0,0,0,0.28)",
-  color: "rgba(239,242,246,0.94)",
-  fontSize: 13,
+  boxSizing: "border-box",
+  padding: "1rem",
+  fontFamily: "var(--orb-body)",
+  overflowWrap: "anywhere",
+  maxHeight: "min(36rem, 75dvh)",
+  overflowY: "auto",
+  borderRadius: "var(--orb-radius-in)",
+  background: "var(--orb-panel)",
+  border: "1px solid var(--orb-line)",
+  boxShadow: "var(--orb-shadow)",
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-base)",
   lineHeight: 1.4,
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
 };
 const button = {
   padding: "6px 12px",
-  borderRadius: 8,
-  border: "1px solid rgba(255,255,255,0.18)",
-  background: "rgba(255,255,255,0.10)",
+  minHeight: 36,
+  fontFamily: "inherit",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line)",
+  background: "var(--orb-hover)",
   color: "inherit",
-  fontSize: 12.5,
+  fontSize: "var(--orb-small)",
   cursor: "pointer",
 };
 
@@ -100,33 +105,33 @@ export default function TiledBasemapOffer({ basemap, atInstall = false, onDone, 
     <div role="status" aria-live="polite" style={atInstall ? atInstallPanel : panel}>
       {phase === "downloading" ? (
         <>
-          <div style={{ fontWeight: 600, marginBottom: 8 }}>Downloading {name}…</div>
-          <div style={{ height: 4, borderRadius: 999, background: "rgba(255,255,255,0.10)", overflow: "hidden", marginBottom: 8 }}>
-            <div style={{ height: "100%", width: `${percent ?? 8}%`, borderRadius: 999, background: "rgba(226,232,240,0.86)", transition: "width 200ms ease-out" }} />
+          <div style={{ font: "600 var(--orb-read)/1.3 var(--orb-display)", marginBottom: 8 }}>Downloading {name}…</div>
+          <div style={{ height: 4, borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", overflow: "hidden", marginBottom: 8 }}>
+            <div style={{ height: "100%", width: `${percent ?? 8}%`, borderRadius: "var(--orb-radius-in)", background: "var(--orb-brass-lit)", transition: "width 200ms ease-out" }} />
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={{ opacity: 0.75 }}>
+            <span style={{ color: "var(--orb-muted)" }}>
               {formatBytes(progress.received) || "0 KB"}{progress.total ? ` of ${formatBytes(progress.total)}` : ""}
             </span>
-            <button type="button" style={button} onClick={() => controllerRef.current?.abort()}>Cancel</button>
+            <button type="button" className="oh-tap-row" style={button} onClick={() => controllerRef.current?.abort()}>Cancel</button>
           </div>
         </>
       ) : (
         <>
-          <div style={{ fontWeight: 600, marginBottom: 4 }}>{words.title}</div>
-          <div style={{ opacity: 0.8, marginBottom: 10 }}>{words.body}</div>
+          <div style={{ font: "600 var(--orb-read)/1.3 var(--orb-display)", marginBottom: 4 }}>{words.title}</div>
+          <div style={{ color: "var(--orb-muted)", marginBottom: 10 }}>{words.body}</div>
           {moreDetailedMaps > 0 && (
-            <div style={{ opacity: 0.65, fontSize: 12, marginBottom: 10 }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: 10 }}>
               {moreDetailedMaps === 1
                 ? "This scenario has 1 more detailed map; get it by picking it in Settings → Map."
                 : `This scenario has ${moreDetailedMaps} more detailed maps; get them by picking one in Settings → Map.`}
             </div>
           )}
-          {phase === "failed" && <div style={{ color: "#f3a8a8", marginBottom: 8 }}>{error}</div>}
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button type="button" style={button} onClick={() => { setPhase("dismissed"); onDismiss?.(); }}>{words.decline}</button>
+          {phase === "failed" && <div style={{ color: "var(--orb-brass-bright)", marginBottom: 8 }}>{error}</div>}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+            <button type="button" className="oh-tap-row" style={button} onClick={() => { setPhase("dismissed"); onDismiss?.(); }}>{words.decline}</button>
             {canDownload && (
-              <button type="button" style={{ ...button, background: "rgba(96,165,250,0.28)", borderColor: "rgba(96,165,250,0.5)" }} onClick={start}>
+              <button type="button" className="oh-tap-row" style={{ ...button, background: "var(--orb-act)", color: "var(--orb-act-ink)", borderColor: "var(--orb-act-edge)" }} onClick={start}>
                 {phase === "failed" ? "Try again" : words.accept}
               </button>
             )}

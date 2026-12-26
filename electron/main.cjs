@@ -673,7 +673,7 @@ const createSetupWindow = () =>
     resizable: false,
     // No menu bar, no dev chrome — this is a setup dialog, not a browser.
     autoHideMenuBar: true,
-    backgroundColor: "#131315",
+    backgroundColor: "#090d0d",
     show: false,
     webPreferences: { preload: path.join(__dirname, "preload.cjs") },
   });
@@ -804,7 +804,7 @@ const createMainWindow = () => {
     minWidth: 1024,
     minHeight: 640,
     autoHideMenuBar: true,
-    backgroundColor: "#131315",
+    backgroundColor: "#090d0d",
     show: false,
     title: APP_NAME,
     // Explicit even though it's already Electron's default — the whole reason

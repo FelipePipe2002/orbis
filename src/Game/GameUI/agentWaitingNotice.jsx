@@ -7,6 +7,7 @@
 // entry of the Fallback list (Use API key), or Cancel. A time skip says the
 // same in its own progress row (time.jsx).
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useSyncExternalStore } from "react";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { agentClient, openAgentFolder } from "../AI/agentConnection.js";
@@ -35,14 +36,18 @@ const noticeStyle = {
   gap: "0.5rem 0.7rem",
   maxWidth: "min(42rem, calc(100vw - 2rem))",
   padding: "0.6rem 0.85rem",
-  borderRadius: "12px",
+  borderRadius: "var(--orb-radius-in)",
   // The colours of the game's other notices (fallbackSwitchNotice.jsx).
-  border: "1px solid rgba(96,165,250,0.32)",
-  backgroundColor: "var(--oh-ui-overlay-strong, rgba(16,21,24,0.96))",
-  boxShadow: "0 10px 30px rgba(0,0,0,0.5)",
-  color: "#dbeafe",
-  fontFamily: "sans-serif",
-  fontSize: "0.8rem",
+  border: "1px solid var(--orb-line-chosen)",
+  backgroundColor: "var(--orb-panel)",
+  boxSizing: "border-box",
+  maxHeight: "min(65dvh, 30rem)",
+  overflowY: "auto",
+  overflowWrap: "anywhere",
+  boxShadow: "var(--orb-shadow)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-base)",
   lineHeight: 1.45,
   pointerEvents: "auto",
 };
@@ -51,12 +56,12 @@ const noticeStyle = {
 const phoneNoticeStyle = { top: "4.75rem", width: "max-content" };
 
 export const AGENT_BUTTON_STYLE = {
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.18)",
-  borderRadius: "8px",
-  color: "white",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.74rem",
+  fontSize: "var(--orb-small)",
   padding: "0.28rem 0.7rem",
   whiteSpace: "nowrap",
 };
@@ -75,7 +80,7 @@ export const AgentWaitingNotice = () => {
   const canPassOn = agentHasEntryBelow();
   return (
     <div role="status" aria-live="polite" style={{ ...noticeStyle, ...(isMobile ? phoneNoticeStyle : null) }}>
-      <span aria-hidden="true" style={{ color: "#93c5fd", fontWeight: 800 }}>⏳</span>
+      <Icon name="time" />
       <span style={{ display: "flex", flexDirection: "column", flex: "1 1 14rem", minWidth: 0 }}>
         {kinds.map((kind) => <span key={kind}>{WAITING_TEXTS[kind]}</span>)}
       </span>
