@@ -726,3 +726,5 @@ Map cards keep an eight-pixel gap at the viewport edges. The phone sheet covers 
 The live war room and after-action reports use `orbis/command.js`. `warRoomTheme.js` retains the historical update artwork. Only the existing spy and reconnaissance rules can reveal enemy plans.
 
 Rostra uses `MapPanel` with a 40rem desktop default and resizes in both directions. While events are still being revealed, Rostra keeps earlier posts and the player’s posts. The latest round’s new voices, poll results and place requests wait for the end of the reveal.
+
+The Cheats index groups the available tools, searches their names and descriptions, and leaves room for picking on the map. Both it and the AI debug console warn that they expose hidden information. These are deliberate administrative views. Keep their data out of ordinary play. Debug records keep the full prompt and raw response collapsed.

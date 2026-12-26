@@ -3419,7 +3419,7 @@ const SettingsMenu = ({
             <QuickMenuPanel title="Tools">
                 <div style={grid}>
                     {typeof onOpenCheats === "function" && (
-                        <QuickAction title="Cheats" description="Game master tools and world editing" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
+                        <QuickAction title="Cheats" description="Reveal hidden information and edit the world" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
                     )}
                     {typeof onOpenEvents === "function" && (
                         <QuickAction title="Events / Timeline" description="Review the current turn and world history" symbol="time" onClick={() => runAndClose(onOpenEvents)} />
@@ -3427,7 +3427,7 @@ const SettingsMenu = ({
                     {/* This branch's own tool, in the same row: every AI call with its prompt,
                         answer and cost. Continuum has no counterpart. */}
                     {typeof onOpenDebugConsole === "function" && (
-                        <QuickAction title="AI debug console" description="Every AI call, its prompt, answer and cost" symbol="console" onClick={() => runAndClose(onOpenDebugConsole)} />
+                        <QuickAction title="AI debug console" description="View private prompts, answers and costs. May reveal spoilers." symbol="console" onClick={() => runAndClose(onOpenDebugConsole)} />
                     )}
                     {/* The last slot of the row is the community's: two half-width
                         tiles, each nothing but the brand's own mark on the brand's own

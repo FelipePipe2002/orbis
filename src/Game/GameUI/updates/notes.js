@@ -169,6 +169,9 @@ const NEW_UPDATES = [
           "Find each drawing tool by name. Switch to Panels to edit countries, layers and the rest of your map.",
           "The save line tells you when a draft is safe but the scenario still needs saving.",
         ] },
+        { heading: "Game Master tools", icon: "gear", items: [
+          "Search Cheats for a tool by name or by what it does. Cheats and the AI debug console both warn you about spoilers.",
+        ] },
       ],
       button: "Back to the game",
     }],

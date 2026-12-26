@@ -10,7 +10,7 @@ import "./mapPanel.css";
 // The stored size belongs to this device. A temporary move should never put
 // the title out of reach after a resize or a rotation, so clamp the offsets
 // in CSS against the current plate size, including while its corner moves.
-function usePanelMove(ref) {
+export function usePanelMove(ref) {
   const move = (x, y) => {
     ref.current.style.setProperty("--move-x", x + "px");
     ref.current.style.setProperty("--move-y", y + "px");

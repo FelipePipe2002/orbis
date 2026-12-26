@@ -69,23 +69,23 @@ test("Tools / Cheats chrome consumes theme tokens without changing administrativ
   assert.match(settings, /const QuickMenuTabButton = [\s\S]*?className="orb-tab" aria-pressed=\{selected\}/);
   assert.match(settings, /className=\{\x60oh-menu-card/);
   assert.match(settings, /background: "var\(--orb-panel\)"/);
-  assert.match(cheats, /const inputStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-strong,/);
-  assert.match(cheats, /const homeToolButtonStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-card,/);
-  assert.match(cheats, /className="oh-hud-panel"[\s\S]*?background: "var\(--oh-ui-overlay,/);
-  assert.match(cheats, /const primaryButtonStyle = \{[\s\S]*?background: "var\(--oh-ui-active,/);
+  assert.match(cheats, /const inputStyle = \{[\s\S]*?background: "var\(--orb-field/);
+  assert.match(cheats, /className="desk-tools"/);
+  assert.match(cheats, /className="oh-hud-panel desk-admin"[\s\S]*?background: "var\(--orb-panel/);
+  assert.match(cheats, /const primaryButtonStyle = \{[\s\S]*?background: "var\(--orb-act/);
   assert.match(cheats, /const TOOLS = \[/);
   assert.match(cheats, /const TOOL_GROUPS = \[/);
 });
 
 test("AI Debug console chrome follows theme while status and ratings stay semantic", () => {
-  assert.match(debug, /bg: "var\(--oh-ui-bg, #0a0e11\)"/);
-  assert.match(debug, /panel: "var\(--oh-ui-header, #101518\)"/);
-  assert.match(debug, /border: "var\(--oh-ui-line, #353538\)"/);
-  assert.match(debug, /accent: "var\(--oh-ui-active, #3b82f6\)"/);
-  assert.match(debug, /backgroundColor: selected \? "var\(--oh-ui-active,/);
-  assert.match(debug, /danger: "#f85149"/);
-  assert.match(debug, /gold: "#d29922"/);
-  assert.match(debug, /ok: "#3fb950"/);
+  assert.match(debug, /bg: "var\(--orb-panel\)"/);
+  assert.match(debug, /panel: "var\(--orb-sunken\)"/);
+  assert.match(debug, /border: "var\(--orb-line-soft\)"/);
+  assert.match(debug, /accent: "var\(--orb-act\)"/);
+  assert.match(debug, /backgroundColor: selected \? "var\(--orb-hover/);
+  assert.match(debug, /danger: "var\(--orb-risk\)"/);
+  assert.match(debug, /gold: "var\(--orb-watch\)"/);
+  assert.match(debug, /ok: "var\(--orb-good\)"/);
   assert.match(debug, /const statusColor = \(record\) => \(record\.ok === false \? COLORS\.danger/);
 });
 

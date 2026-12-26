@@ -1,0 +1,86 @@
+/* Orbis · Game Master tools and AI diagnostics */
+.admin-title {
+  color: var(--orb-text);
+  font: 600 var(--orb-title)/1.15 var(--orb-display);
+  margin: 0;
+}
+.desk-admin { box-sizing: border-box; overflow-wrap: anywhere; }
+.desk-admin button, .debug-desk button { min-height: 2rem; }
+.desk-admin :is(input, select, textarea, button):focus-visible,
+.debug-desk :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--orb-brass-bright) !important;
+  outline-offset: -2px;
+}
+.desk-admin button:not(:disabled):hover, .debug-desk button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--orb-brass-lit);
+}
+.desk-caution {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: var(--orb-watch);
+  font: 500 var(--orb-small)/1.45 var(--orb-body);
+}
+.desk-filter {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-inline: .75rem;
+  background: var(--orb-field);
+  border: 1px solid var(--orb-line);
+  border-radius: var(--orb-radius-in);
+  margin-block: .75rem .35rem;
+  color: var(--orb-brass-lit);
+}
+.desk-filter input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: var(--orb-text);
+  padding: .65rem 0;
+}
+.desk-index { overflow-y: auto; overscroll-behavior: contain; padding-inline-end: .5rem; }
+.desk-index h3 {
+  margin: .8rem 0 .3rem;
+  font: 600 var(--orb-read)/1.25 var(--orb-display);
+  color: var(--orb-brass-bright);
+}
+.desk-tools {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(auto-fit,minmax(min(19rem,100%),1fr));
+  background: var(--orb-line-soft);
+  border-block: 1px solid var(--orb-line-soft);
+}
+.desk-tools button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .7rem;
+  padding: .6rem .7rem;
+  background: var(--orb-raised);
+  color: var(--orb-brass-lit);
+  text-align: start;
+  font: 400 var(--orb-small)/1.35 var(--orb-body);
+  cursor: pointer;
+  border: none;
+}
+.desk-tools button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.desk-tools button:hover { background: var(--orb-hover); }
+.desk-tools button span { color: var(--orb-muted); }
+.desk-tools button strong { display: block; font-size: var(--orb-base); color: var(--orb-text); }
+.debug-desk .desk-caution { padding: .5rem 1rem; border-bottom: 1px solid var(--orb-line-soft); }
+@media (pointer: coarse) {
+  .desk-admin :is(button, select, input:not([type="checkbox"])), .debug-desk :is(button, select, input) { min-height: 44px; }
+}
+@media (min-width: 701px) and (pointer: fine) {
+  .desk-admin {
+    translate: clamp(100% - var(--room-width), var(--move-x, 0px), 0px)
+               clamp(0px, var(--move-y, 0px), var(--room-height) - 100%);
+    resize: vertical;
+    min-height: min(18rem, var(--room-height));
+  }
+  .desk-handle { cursor: move; user-select: none; touch-action: none; }
+}

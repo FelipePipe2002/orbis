@@ -1,6 +1,9 @@
 /*! Open Historia — cheats panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { usePanelMove } from "./orbis/MapPanel.jsx";
+import "./orbis/admin.css";
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { APP_HEIGHT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
+import { APP_HEIGHT, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import {
@@ -146,71 +149,61 @@ const transferWholeCountry = async (source, owner, game) => {
 };
 
 const TOOLS = [
-    { id: "master-ai", title: "GM Console", subtitle: "Master AI · AI-assisted world intervention and canonical changes", icon: "✦", badge: "AI" },
-    { id: "reminders", title: "Simulation Reminders", subtitle: "Standing facts every AI in the game is told until you withdraw them — and what the next skip will hear", icon: "❖" },
-    { id: "roll-back-turn", title: "Roll Back Turn", subtitle: "Restore the game to the start of an earlier turn", icon: "↶" },
-    { id: "your-country", title: "Play As Country", subtitle: "Change which country you're currently controlling", icon: "♛" },
-    { id: "difficulty", title: "Difficulty", subtitle: "Decide how things tend to go for you", icon: "◈" },
-    { id: "annex-country", title: "Annex Country", subtitle: "Transfer an entire country's mapped territory", icon: "⇢" },
-    { id: "annex-regions", title: "Annex Regions", subtitle: "Transfer individual map regions to another country", icon: "⌖" },
-    { id: "edit-country", title: "Country Editor", subtitle: "Edit a country's identity and properties", icon: "◆" },
-    { id: "add-country", title: "Add Country", subtitle: "Create a new polity for custom or fantasy campaigns", icon: "+", badge: "Advanced" },
-    { id: "regions", title: "Region Inspector", subtitle: "Inspect control, sovereignty, claims, and region identity", icon: "▦" },
-    { id: "groups", title: "Groups", subtitle: "Cartels, militias, outbreaks: groups that control an area without owning it, and what each is", icon: "⬡" },
-    { id: "puppets", title: "Puppet States", subtitle: "Protectorates, puppet states and client states: who answers to whom, how loyally, and ending it", icon: "⛓" },
-    { id: "edit-feature", title: "Map Feature Editor", subtitle: "Inspect and edit runtime features and scenario cities", icon: "◉" },
-    { id: "add-feature", title: "Add Map Feature", subtitle: "Place cities, HQs, landmarks, ports, and other world features", icon: "+" },
-    { id: "clear-features", title: "Clear Map Features", subtitle: "Remove custom features or restore standard cities", icon: "⌫", badge: "Advanced" },
-    { id: "events", title: "Event Editor", subtitle: "Search, create, and repair canonical timeline events", icon: "≡" },
-    { id: "interactive-event", title: "Interactive Event", subtitle: "Play any event on the record out as a scene, the way a time skip offers one now and then", icon: "⚡" },
-    { id: "history-document", title: "History Document", subtitle: "Read and edit the living history the AI is given in place of older events; the timeline keeps every event", icon: "≣" },
+    { id: "master-ai", title: "GM Console", subtitle: "Describe a change to the world and review the proposed edits", icon: "console" },
+    { id: "reminders", title: "Simulation Reminders", subtitle: "Review the reminders the AI receives each turn", icon: "bell" },
+    { id: "roll-back-turn", title: "Roll Back Turn", subtitle: "Restore the game to the start of an earlier turn", icon: "undo" },
+    { id: "your-country", title: "Play As Country", subtitle: "Change which country you're currently controlling", icon: "flag" },
+    { id: "difficulty", title: "Difficulty", subtitle: "Decide how things tend to go for you", icon: "settings" },
+    { id: "annex-country", title: "Annex Country", subtitle: "Transfer an entire country's mapped territory", icon: "globe" },
+    { id: "annex-regions", title: "Annex Regions", subtitle: "Transfer individual map regions to another country", icon: "map" },
+    { id: "edit-country", title: "Country Editor", subtitle: "Edit a country's identity and properties", icon: "flag" },
+    { id: "add-country", title: "Add Country", subtitle: "Create a new polity for custom or fantasy campaigns", icon: "city" },
+    { id: "regions", title: "Region Inspector", subtitle: "Inspect control, sovereignty, claims, and region identity", icon: "pin" },
+    { id: "groups", title: "Groups", subtitle: "Inspect areas controlled by groups or affected by outbreaks", icon: "person" },
+    { id: "puppets", title: "Puppet States", subtitle: "Review loyalties and end dependent relationships", icon: "orders" },
+    { id: "edit-feature", title: "Map Feature Editor", subtitle: "Edit cities and landmarks on the map", icon: "pin" },
+    { id: "add-feature", title: "Add Map Feature", subtitle: "Place cities, HQs, landmarks, ports, and other world features", icon: "map" },
+    { id: "clear-features", title: "Clear Map Features", subtitle: "Remove custom features or restore standard cities", icon: "trash" },
+    { id: "events", title: "Event Editor", subtitle: "Find, add or correct events on the timeline", icon: "book" },
+    { id: "interactive-event", title: "Interactive Event", subtitle: "Play a past event as a scene", icon: "chat" },
+    { id: "history-document", title: "History Document", subtitle: "Edit the summary of past events the AI reads", icon: "news" },
 ];
 
 const TOOL_GROUPS = [
     {
         id: "gm-history",
         title: "GM & History",
-        subtitle: "Intervene in the world, repair canon, or restore an earlier state.",
-        icon: "✦",
         tools: ["master-ai", "reminders", "events", "interactive-event", "history-document", "roll-back-turn"],
     },
     {
         id: "countries-territory",
         title: "Countries & Territory",
-        subtitle: "Edit political actors, borders, and individual regions.",
-        icon: "◇",
         tools: ["edit-country", "annex-country", "annex-regions", "regions", "groups", "puppets", "add-country"],
     },
     {
         id: "military",
         title: "Military",
-        subtitle: "Inspect and manually manipulate forces on the map.",
-        icon: "⚔",
         tools: ["forces"],
     },
     {
         id: "simulation",
         title: "Simulation",
-        subtitle: "Change player control and simulation challenge settings.",
-        icon: "◈",
         tools: ["difficulty", "your-country"],
     },
     {
         id: "map",
         title: "Map",
-        subtitle: "Manage visible cities, landmarks, and custom map features.",
-        icon: "⌖",
         tools: ["edit-feature", "add-feature", "clear-features"],
     },
 ];
 
 const inputStyle = {
-    background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.28))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.16))",
-    borderRadius: 8,
+    background: "var(--orb-field)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
     boxSizing: "border-box",
-    color: "#fff",
-    fontSize: "0.83rem",
+    color: "var(--orb-text)",
+    fontSize: "var(--orb-base)",
     outline: "none",
     padding: "0.5rem 0.6rem",
     width: "100%",
@@ -218,13 +211,13 @@ const inputStyle = {
 
 const buttonStyle = {
     alignItems: "center",
-    background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
-    borderRadius: 8,
-    color: "#fff",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-text)",
     cursor: "pointer",
     display: "flex",
-    fontSize: "0.82rem",
+    fontSize: "var(--orb-base)",
     fontWeight: 600,
     gap: "0.4rem",
     justifyContent: "center",
@@ -233,55 +226,23 @@ const buttonStyle = {
 
 const primaryButtonStyle = {
     ...buttonStyle,
-    background: "var(--oh-ui-active, rgba(255,255,255,0.1))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.28))",
-};
-
-const homeToolButtonStyle = {
-    ...buttonStyle,
-    alignItems: "center",
-    background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.09))",
-    borderRadius: 10,
-    gap: "0.65rem",
-    justifyContent: "flex-start",
-    padding: "0.62rem 0.7rem",
-    textAlign: "left",
-    width: "100%",
-};
-
-const iconTileStyle = {
-    alignItems: "center",
-    background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-    borderRadius: 8,
-    color: "#f4f4f5",
-    display: "flex",
-    flex: "0 0 2rem",
-    fontSize: "0.9rem",
-    fontWeight: 800,
-    height: "2rem",
-    justifyContent: "center",
-    width: "2rem",
+    background: "var(--orb-act)",
+    color: "var(--orb-act-ink)",
+    border: "1px solid var(--orb-act-edge)",
 };
 
 const badgeStyle = {
-    background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-    borderRadius: 999,
-    color: "rgba(255,255,255,0.52)",
-    flexShrink: 0,
-    fontSize: "0.58rem",
-    fontWeight: 800,
-    letterSpacing: "0.045em",
-    padding: "0.16rem 0.38rem",
-    textTransform: "uppercase",
+    background: "var(--orb-sunken)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
+    fontSize: "var(--orb-meta)",
+    padding: "0.1rem 0.4rem",
 };
 
 const labelStyle = {
-    color: "rgba(255,255,255,0.75)",
+    color: "var(--orb-text)",
     display: "block",
-    fontSize: "0.72rem",
+    fontSize: "var(--orb-small)",
     fontWeight: 700,
     letterSpacing: "0.04em",
     margin: "0.6rem 0 0.25rem",
@@ -353,7 +314,7 @@ const PolitySelect = ({ polities, value, onChange, placeholder = "Pick a country
     <select value={value} onChange={(event) => onChange(event.target.value)} style={{ ...inputStyle, colorScheme: "dark", cursor: "pointer" }}>
     <option value="">{placeholder}</option>
     {polities.map((polity) => (
-        <option key={polity.code} value={polity.code} style={{ background: "#18181b", color: "#fff" }}>
+        <option key={polity.code} value={polity.code} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }}>
         {polity.name}
         </option>
     ))}
@@ -361,6 +322,9 @@ const PolitySelect = ({ polities, value, onChange, placeholder = "Pick a country
 );
 
 const CheatsPanel = ({ open, onClose, onOpenForces }) => {
+    const panel = useRef(null);
+    const move = usePanelMove(panel);
+    const [query, setQuery] = useState("");
     const [tool, setTool] = useState(null);
     const [busy, setBusy] = useState(false);
     const [status, setStatus] = useState("");
@@ -394,6 +358,7 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
             void refresh();
         } else {
             setTool(null);
+            setQuery("");
             setClickMode(null);
         }
     }, [open]);
@@ -445,20 +410,32 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
 
     if (!open) return null;
 
+    const search = query.trim().toLocaleLowerCase();
+    const sections = TOOL_GROUPS.map((group) => ({
+        ...group,
+        tools: group.tools.map((id) => {
+            if (id === "forces" && typeof onOpenForces === "function") {
+                return { id, title: "Force Manager", subtitle: "Deploy, inspect and edit forces on the map", icon: "swords" };
+            }
+            if (id === "groups" && !groupsOn) return null;
+            return TOOLS.find((entry) => entry.id === id);
+        }).filter((entry) => entry && [group.title, entry.title, entry.subtitle].some((text) => text.toLocaleLowerCase().includes(search))),
+    })).filter((group) => group.tools.length);
+
     const header = (title, subtitle) => (
-        <div style={{ borderBottom: "1px solid rgba(255,255,255,0.08)", marginBottom: "0.7rem", paddingBottom: "0.6rem" }}>
+        <div className="desk-handle" {...(!isMobile ? { ...move, tabIndex: 0, title: "Drag to move. Use the arrow keys to move or Home to reset." } : {})} style={{ borderBottom: "1px solid var(--orb-line-soft)", marginBottom: "0.7rem", paddingBottom: "0.6rem" }}>
         <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between" }}>
         <div style={{ alignItems: "center", display: "flex", gap: "0.45rem", minWidth: 0 }}>
         {tool && (
             <button type="button" className="oh-tap" aria-label="Back to the cheat tools" onClick={() => { setTool(null); setStatus(""); }} style={{ ...buttonStyle, padding: "0.25rem 0.5rem" }}>
-            ←
+            <Icon name="back" />
             </button>
         )}
-        <div style={{ fontSize: "1rem", fontWeight: 800 }}>{title}</div>
+        <h2 className="admin-title">{title}</h2>
         </div>
-        <button type="button" className="oh-tap" aria-label="Close cheats" onClick={onClose} style={{ ...buttonStyle, padding: "0.25rem 0.55rem" }}>✕</button>
+        <button type="button" className="oh-tap" aria-label="Close cheats" onClick={onClose} style={{ ...buttonStyle, padding: "0.25rem 0.55rem" }}><Icon name="close" /></button>
         </div>
-        {subtitle && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.74rem", marginTop: "0.2rem" }}>{subtitle}</div>}
+        {subtitle && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.2rem" }}>{subtitle}</div>}
         </div>
     );
 
@@ -468,106 +445,63 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
             screen's: centred from 50%, it could only use half the screen and
             broke a one-line instruction over four. */}
         {clickMode && (
-            <div className="oh-hud-popover" style={{ alignItems: "center", display: "flex", gap: "0.6rem", background: "rgba(24, 24, 27, 0.96)", border: "1px solid rgba(0,0,0,0.19)", borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.35)", color: "#fff", fontFamily: "sans-serif", fontSize: "0.85rem", left: "50%", padding: "0.6rem 0.9rem", position: "fixed", top: PANEL_TOP, transform: "translateX(-50%)", zIndex: 10070, ...(isMobile ? { boxSizing: "border-box", maxWidth: "calc(100vw - 1rem)", width: "max-content" } : null) }}>
+            <div className="oh-hud-popover" style={{ alignItems: "center", display: "flex", gap: "0.6rem", background: "var(--orb-panel)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxShadow: "var(--orb-shadow)", color: "var(--orb-text)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-base)", left: "50%", padding: "0.6rem 0.9rem", position: "fixed", top: PANEL_TOP, transform: "translateX(-50%)", zIndex: 10070, ...(isMobile ? { boxSizing: "border-box", maxWidth: "calc(100vw - 1rem)", width: "max-content" } : null) }}>
             <span>{clickMode.label}</span>
             <button type="button" className="oh-tap-row" onClick={endClickMode} style={{ ...primaryButtonStyle, padding: "0.3rem 0.6rem" }}>Done</button>
             </div>
         )}
 
         <div
-        className="oh-hud-panel"
+        ref={panel} className="oh-hud-panel desk-admin"
         style={{
-            background: "var(--oh-ui-overlay, rgba(24, 24, 27, 0.96))",
-            backdropFilter: "blur(8px)",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-            borderRadius: 18,
-            boxShadow: "-4px 0 24px rgba(0,0,0,0.4)",
-            color: "white",
+            background: "var(--orb-panel)",
+            border: "1px solid var(--orb-line)",
+            borderRadius: "var(--orb-radius-in)",
+            boxShadow: "var(--orb-shadow)",
+            color: "var(--orb-text)",
             display: clickMode ? "none" : "flex",
             flexDirection: "column",
-            fontFamily: "sans-serif",
-            maxHeight: `calc(${APP_HEIGHT} - ${PANEL_TOP} - ${SAFE_TOP} - 1rem)`,
+            fontFamily: "var(--orb-body)",
+            "--room-height": `calc(${APP_HEIGHT} - ${PANEL_TOP} - ${SAFE_TOP} - 1rem)`,
+            maxHeight: "var(--room-height)",
             overflow: "hidden",
             padding: "0.9rem",
             position: "fixed",
             right: `calc(0.65rem + ${SAFE_RIGHT})`,
             top: `calc(${PANEL_TOP} + ${SAFE_TOP})`,
-            width: ["edit-country", "events", "history-document", "edit-feature", "add-feature"].includes(tool) ? "min(31rem, calc(100vw - 1rem))" : "min(25.5rem, calc(100vw - 1rem))",
+            width: !tool ? "48rem" : ["edit-country", "master-ai", "events", "history-document", "edit-feature", "add-feature"].includes(tool) ? "42rem" : "33rem",
+            "--room-width": `calc(100vw - 1.3rem - ${SAFE_RIGHT} - ${SAFE_LEFT})`,
+            maxWidth: "var(--room-width)",
             zIndex: 10045,
         }}
         >
         {!tool ? (
             <>
-            {header("Cheats", "Game Master, world editing, and simulation administration")}
-            <div style={{ overflowY: "auto", paddingRight: "0.15rem" }}>
-            <div style={{
-                alignItems: "center",
-                background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))",
-                border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.09))",
-                borderRadius: 11,
-                display: "flex",
-                gap: "0.65rem",
-                marginBottom: "0.8rem",
-                padding: "0.62rem 0.7rem",
-            }}>
-                <div style={{ ...iconTileStyle, flexBasis: "2.15rem", height: "2.15rem", width: "2.15rem" }}>⌘</div>
-                <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: "0.78rem", fontWeight: 800 }}>Canonical world tools</div>
-                    <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.66rem", lineHeight: 1.35, marginTop: "0.08rem" }}>
-                        Edits become the current canonical state, not permanent locks. Normal simulation remains free to evolve them afterward.
-                    </div>
-                </div>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-            {TOOL_GROUPS.map((group) => (
-                <section key={group.id}>
-                    <div style={{ alignItems: "flex-start", display: "flex", gap: "0.45rem", marginBottom: "0.36rem", padding: "0 0.1rem" }}>
-                        <span style={{ color: "#e4e4e7", fontSize: "0.75rem", lineHeight: "1rem" }}>{group.icon}</span>
-                        <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: "0.69rem", fontWeight: 850, letterSpacing: "0.055em", textTransform: "uppercase" }}>{group.title}</div>
-                            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", lineHeight: 1.35, marginTop: "0.04rem" }}>{group.subtitle}</div>
-                        </div>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.34rem" }}>
-                    {group.tools.map((toolId) => {
-                        if (toolId === "forces") {
-                            if (typeof onOpenForces !== "function") return null;
-                            return (
-                                <button key="forces" type="button" onClick={onOpenForces} style={homeToolButtonStyle}>
-                                    <span style={iconTileStyle}>⚔</span>
-                                    <span style={{ flex: 1, minWidth: 0 }}>
-                                        <span style={{ display: "block", fontSize: "0.78rem", fontWeight: 760 }}>Force Manager</span>
-                                        <span style={{ color: "rgba(255,255,255,0.45)", display: "block", fontSize: "0.65rem", fontWeight: 500, lineHeight: 1.35, marginTop: "0.08rem" }}>Deploy, inspect, edit, and repair forces on the map</span>
+            {header("Cheats")}
+            <div className="desk-caution"><Icon name="privacy" /><span>These tools reveal hidden information and can change your saved game. The world keeps evolving after each edit.</span></div>
+            <label className="desk-filter"><Icon name="search" />
+                <input type="search" aria-label="Find a tool" placeholder="Find a tool" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </label>
+            <div className="desk-index">
+                {sections.length === 0 && <p role="status">No tools match your search.</p>}
+                {sections.map(({ id, title, tools }) => (
+                    <section key={id}>
+                        <h3>{title}</h3>
+                        <div className="desk-tools">
+                            {tools.map((entry) => (
+                                <button key={entry.id} type="button"
+                                    onClick={entry.id === "forces" ? onOpenForces : () => { setTool(entry.id); setStatus(""); }}>
+                                    <Icon name={entry.icon} />
+                                    <span>
+                                        <strong>{entry.title}</strong>
+                                        <span>{entry.subtitle}</span>
                                     </span>
-                                    <span style={badgeStyle}>2.0</span>
+                                    <Icon name="next" />
                                 </button>
-                            );
-                        }
-
-                        const entry = TOOLS.find((candidate) => candidate.id === toolId);
-                        if (!entry) return null;
-                        if (toolId === "groups" && !groupsOn) return null;
-                        return (
-                            <button
-                            key={entry.id}
-                            type="button"
-                            onClick={() => { setTool(entry.id); setStatus(""); }}
-                            style={homeToolButtonStyle}
-                            >
-                                <span style={iconTileStyle}>{entry.icon || "•"}</span>
-                                <span style={{ flex: 1, minWidth: 0 }}>
-                                    <span style={{ display: "block", fontSize: "0.78rem", fontWeight: 760 }}>{entry.title}</span>
-                                    <span style={{ color: "rgba(255,255,255,0.45)", display: "block", fontSize: "0.65rem", fontWeight: 500, lineHeight: 1.35, marginTop: "0.08rem" }}>{entry.subtitle}</span>
-                                </span>
-                                {entry.badge && <span style={badgeStyle}>{entry.badge}</span>}
-                            </button>
-                        );
-                    })}
-                    </div>
-                </section>
-            ))}
-            </div>
+                            ))}
+                        </div>
+                    </section>
+                ))}
             </div>
             </>
         ) : (
@@ -588,7 +522,7 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
             />
         )}
         {status && !tool && (
-            <div style={{ color: "rgba(191,219,254,0.9)", fontSize: "0.76rem", marginTop: "0.6rem" }}>{status}</div>
+            <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>{status}</div>
         )}
         </div>
         </>
@@ -604,13 +538,13 @@ const cleanEditorNumber = (value) => {
 };
 
 const MAP_FEATURE_STATUS_META = {
-    planned: { label: "Planned", color: "#e4e4e7" },
-    under_construction: { label: "Under construction", color: "#fcd34d" },
-    active: { label: "Active", color: "#86efac" },
-    damaged: { label: "Damaged", color: "#fca5a5" },
-    inactive: { label: "Inactive", color: "#d1d1d5" },
-    abandoned: { label: "Abandoned", color: "#fdba74" },
-    destroyed: { label: "Destroyed", color: "#f87171" },
+    planned: { label: "Planned", color: "var(--orb-text)" },
+    under_construction: { label: "Under construction", color: "var(--orb-brass-bright)" },
+    active: { label: "Active", color: "var(--orb-good)" },
+    damaged: { label: "Damaged", color: "var(--orb-brass-bright)" },
+    inactive: { label: "Inactive", color: "var(--orb-text)" },
+    abandoned: { label: "Abandoned", color: "var(--orb-brass-bright)" },
+    destroyed: { label: "Destroyed", color: "var(--orb-risk)" },
 };
 
 const mapFeatureStatusMeta = (status) =>
@@ -630,28 +564,28 @@ const notifyCitiesUpdated = () => {
 };
 
 const editorFieldStyle = {
-    background: "rgba(0,0,0,0.22)",
-    border: "1px solid rgba(255,255,255,0.11)",
-    borderRadius: 9,
+    background: "var(--orb-sunken)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
     padding: "0.55rem",
 };
 
 const editorSectionLabelStyle = {
-    color: "rgba(255,255,255,0.48)",
-    fontSize: "0.63rem",
-    fontWeight: 850,
+    color: "var(--orb-muted)",
+    fontSize: "var(--orb-meta)",
+    fontWeight: 700,
     letterSpacing: "0.07em",
     marginBottom: "0.45rem",
     textTransform: "uppercase",
 };
 
 const debugPreStyle = {
-    background: "rgba(0,0,0,0.3)",
-    border: "1px solid rgba(255,255,255,0.1)",
-    borderRadius: 8,
-    color: "rgba(255,255,255,0.72)",
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    fontSize: "0.61rem",
+    background: "var(--orb-sunken)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-text)",
+    fontFamily: "var(--orb-body)",
+    fontSize: "var(--orb-meta)",
     lineHeight: 1.42,
     margin: "0.3rem 0 0",
     overflow: "auto",
@@ -1013,20 +947,20 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
 
     return (
         <>
-        {header(meta.title, "Identity, Political World, national baseline, and present-state administration")}
+        {header(meta.title, "Edit identity, politics and national statistics")}
         <div style={{ overflowY: "auto", paddingRight: "0.12rem" }}>
             <div style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                borderRadius: 11,
+                background: "var(--orb-raised)",
+                border: "1px solid var(--orb-line-soft)",
+                borderRadius: "var(--orb-radius-in)",
                 marginBottom: "0.72rem",
                 padding: "0.62rem 0.7rem",
             }}>
-                <div style={{ color: "#f4f4f5", fontSize: "0.66rem", fontWeight: 900, letterSpacing: "0.065em", textTransform: "uppercase" }}>
-                    Canonical now · evolvable later
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.065em", textTransform: "uppercase" }}>
+                    How edits work
                 </div>
-                <div style={{ color: "rgba(255,255,255,0.52)", fontSize: "0.67rem", lineHeight: 1.4, marginTop: "0.16rem" }}>
-                    A manual edit sets the country's current baseline. Later wars, annexations, losses, growth, crises, and other world events remain free to change it.
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.16rem" }}>
+                    Edits take effect now. Future events can change the country again.
                 </div>
             </div>
 
@@ -1074,12 +1008,12 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                 {target ? "Pick another country on map →" : "Pick a country on map →"}
             </button>
 
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.66rem", lineHeight: 1.4, marginTop: "0.35rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.35rem" }}>
                 Click any owned region. The editor resolves the region's current live owner, not the map's historical provenance.
             </div>
 
             <details style={{ ...editorFieldStyle, marginTop: "0.6rem", padding: "0.5rem 0.6rem" }}>
-                <summary style={{ cursor: "pointer", fontSize: "0.7rem", fontWeight: 800, ...(touch ? TOUCH_SUMMARY : null) }}>
+                <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>
                     Advanced · choose from country list
                 </summary>
                 <div style={{ marginTop: "0.5rem" }}>
@@ -1095,7 +1029,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
             </details>
 
             {loading && (
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.75rem", marginTop: "0.75rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.75rem" }}>
                     Loading canonical country state…
                 </div>
             )}
@@ -1104,7 +1038,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                 <>
                     <div style={{ ...editorFieldStyle, marginTop: "0.75rem" }}>
                         <div style={editorSectionLabelStyle}>Identity</div>
-                        <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.61rem", marginBottom: "0.4rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginBottom: "0.4rem" }}>
                             Stable key: <code>{target}</code>
                         </div>
                         <label style={{ ...labelStyle, marginTop: 0 }}>Display name</label>
@@ -1124,7 +1058,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             <input
                                 type="color"
                                 className="oh-tap"
-                                value={hexToRgb(form.color) ? (String(form.color).startsWith("#") ? form.color : `#${form.color}`) : "rgba(255,255,255,0.22)"}
+                                value={hexToRgb(form.color) ? (String(form.color).startsWith("#") ? form.color : `#${form.color}`) : "var(--orb-muted)"}
                                 onChange={(event) => change("color", event.target.value)}
                                 style={{ background: "none", border: "none", cursor: "pointer", height: "2.2rem", padding: 0, width: "2.8rem" }}
                             />
@@ -1135,17 +1069,17 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
                             <div>
                                 <div style={editorSectionLabelStyle}>Political World</div>
-                                <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.62rem", lineHeight: 1.4 }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4 }}>
                                     Canonical political truth used by the Advisor, diplomacy, institutions and simulation. This is not a Stats-side copy.
                                 </div>
                             </div>
-                            <span style={{ background: politicsForm.exists ? "rgba(34,197,94,0.12)" : "rgba(245,158,11,0.12)", border: `1px solid ${politicsForm.exists ? "rgba(34,197,94,0.28)" : "rgba(245,158,11,0.28)"}`, borderRadius: 999, color: politicsForm.exists ? "#86efac" : "#fbbf24", flexShrink: 0, fontSize: "0.58rem", fontWeight: 850, padding: "0.14rem 0.42rem", textTransform: "uppercase" }}>
+                            <span style={{ background: politicsForm.exists ? "var(--orb-good-bg)" : "var(--orb-watch-bg)", border: `1px solid ${politicsForm.exists ? "var(--orb-line-chosen)" : "var(--orb-line-chosen)"}`, borderRadius: "var(--orb-radius-in)", color: politicsForm.exists ? "var(--orb-good)" : "var(--orb-brass-bright)", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.14rem 0.42rem", textTransform: "uppercase" }}>
                                 {politicsForm.exists ? "Canonical actor" : "New actor"}
                             </span>
                         </div>
 
                         <details open style={{ marginTop: "0.65rem" }}>
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Government & political system</summary>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Government & political system</summary>
                             <div style={{ display: "grid", gap: "0.48rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.58rem" }}>
                                 {politicsPairedField("Government form", "governmentForm")}
                                 {politicsPairedField("Government ideology", "governmentIdeology")}
@@ -1196,8 +1130,8 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         </details>
 
                         <details open style={{ marginTop: "0.7rem" }}>
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Strategic outlook · goals, fears, ambitions, pressure</summary>
-                            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", lineHeight: 1.4, marginTop: "0.35rem" }}>One item per line. These are canonical causal inputs, not flavor text.</div>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Strategic outlook · goals, fears, ambitions, pressure</summary>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.35rem" }}>One item per line. These are canonical causal inputs, not flavor text.</div>
                             {politicsTextarea("Goals", "goalsText", "One goal per line")}
                             {politicsTextarea("Fears", "fearsText", "One fear per line")}
                             {politicsTextarea("Ambitions", "ambitionsText", "One ambition per line")}
@@ -1205,9 +1139,9 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         </details>
 
                         <details open style={{ marginTop: "0.7rem" }}>
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Parties / political entities ({politicsForm.parties?.length || 0})</summary>
-                            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", lineHeight: 1.4, marginTop: "0.35rem" }}>Party roles update the government's actual party IDs. Support (%) and legislature seats are separate measures; blank seats mean unknown, while 0 means no seats.</div>
-                            <div role={composition.error ? "alert" : "status"} style={{ color: composition.error ? "#fca5a5" : "rgba(255,255,255,0.55)", fontSize: "0.64rem", lineHeight: 1.45, marginTop: "0.38rem" }}>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Parties / political entities ({politicsForm.parties?.length || 0})</summary>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.35rem" }}>Party roles update the government's actual party IDs. Support (%) and legislature seats are separate measures; blank seats mean unknown, while 0 means no seats.</div>
+                            <div role={composition.error ? "alert" : "status"} style={{ color: composition.error ? "var(--orb-brass-bright)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.38rem" }}>
                                 {composition.error || (
                                     <>
                                         {composition.totalSeats === null
@@ -1222,8 +1156,8 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             </div>
                             <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.55rem" }}>
                                 {(politicsForm.parties || []).map((party, index) => (
-                                    <details key={party._editorKey || party.id || index} style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 9, padding: "0.5rem" }}>
-                                        <summary style={{ cursor: "pointer", fontSize: "0.7rem", fontWeight: 800 }}>
+                                    <details key={party._editorKey || party.id || index} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem" }}>
+                                        <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>
                                             {party.name || `Political entity ${index + 1}`}{party.ruling ? " · Government" : party.coalition ? " · Coalition" : ""}
                                         </summary>
                                         <div style={{ display: "grid", gap: "0.44rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.55rem" }}>
@@ -1256,7 +1190,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                         <label style={labelStyle}>Public description</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={party.publicDescription ?? ""} onChange={(event) => changeParty(index, "publicDescription", event.target.value)} />
                                         <label style={labelStyle}>Public priorities · one per line</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={party.publicPrioritiesText ?? ""} onChange={(event) => changeParty(index, "publicPrioritiesText", event.target.value)} />
                                         <label style={labelStyle}>Foreign-policy outlook · one per line</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={party.publicForeignPolicyText ?? ""} onChange={(event) => changeParty(index, "publicForeignPolicyText", event.target.value)} />
-                                        <button type="button" onClick={() => removeParty(index)} style={{ ...buttonStyle, color: "#fca5a5", marginTop: "0.5rem", width: "100%" }}>Remove political entity</button>
+                                        <button type="button" onClick={() => removeParty(index)} style={{ ...buttonStyle, color: "var(--orb-brass-bright)", marginTop: "0.5rem", width: "100%" }}>Remove political entity</button>
                                     </details>
                                 ))}
                             </div>
@@ -1264,11 +1198,11 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         </details>
 
                         <details style={{ marginTop: "0.7rem" }}>
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Power blocs / non-party actors ({politicsForm.powerBlocs?.length || 0})</summary>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Power blocs / non-party actors ({politicsForm.powerBlocs?.length || 0})</summary>
                             <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginTop: "0.55rem" }}>
                                 {(politicsForm.powerBlocs || []).map((bloc, index) => (
-                                    <details key={bloc.id || index} style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 9, padding: "0.5rem" }}>
-                                        <summary style={{ cursor: "pointer", fontSize: "0.7rem", fontWeight: 800 }}>{bloc.name || `Power bloc ${index + 1}`}</summary>
+                                    <details key={bloc.id || index} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem" }}>
+                                        <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>{bloc.name || `Power bloc ${index + 1}`}</summary>
                                         <div style={{ display: "grid", gap: "0.44rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.55rem" }}>
                                             {[["Name", "name"], ["Short name", "shortName"], ["Kind", "kind"], ["Status", "status"], ["Leader", "leader"], ["Ideology", "ideology"], ["Influence label", "influenceLabel"]].map(([label, key]) => (
                                                 <div key={key}><label style={{ ...labelStyle, marginTop: 0 }}>{label}</label><input style={inputStyle} value={bloc[key] ?? ""} onChange={(event) => changeBloc(index, key, event.target.value)} /></div>
@@ -1278,7 +1212,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                         <label style={labelStyle}>Public description</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={bloc.publicDescription ?? ""} onChange={(event) => changeBloc(index, "publicDescription", event.target.value)} />
                                         <label style={labelStyle}>Public priorities · one per line</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={bloc.publicPrioritiesText ?? ""} onChange={(event) => changeBloc(index, "publicPrioritiesText", event.target.value)} />
                                         <label style={labelStyle}>Foreign-policy outlook · one per line</label><textarea rows={3} style={{ ...inputStyle, resize: "vertical" }} value={bloc.publicForeignPolicyText ?? ""} onChange={(event) => changeBloc(index, "publicForeignPolicyText", event.target.value)} />
-                                        <button type="button" onClick={() => removeBloc(index)} style={{ ...buttonStyle, color: "#fca5a5", marginTop: "0.5rem", width: "100%" }}>Remove power bloc</button>
+                                        <button type="button" onClick={() => removeBloc(index)} style={{ ...buttonStyle, color: "var(--orb-brass-bright)", marginTop: "0.5rem", width: "100%" }}>Remove power bloc</button>
                                     </details>
                                 ))}
                             </div>
@@ -1286,8 +1220,8 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         </details>
 
                         <details open style={{ marginTop: "0.75rem" }} data-political-trait-catalog="true">
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Political traits · full supported catalog ({POLITICAL_TRAIT_REGISTRY.length})</summary>
-                            <div style={{ color: "rgba(255,255,255,0.46)", fontSize: "0.62rem", lineHeight: 1.45, marginTop: "0.35rem" }}>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Political traits · full supported catalog ({POLITICAL_TRAIT_REGISTRY.length})</summary>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.35rem" }}>
                                 Every supported Political World trait is listed here. Blank means <strong>not specified</strong>, not 0. Values run from 0 to 100 and shape how this government behaves.
                             </div>
                             <div style={{ display: "grid", gap: "0.5rem", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", marginTop: "0.6rem" }}>
@@ -1295,10 +1229,10 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                     const rawValue = politicsForm.traitValues?.[trait.key] ?? "";
                                     const isSet = rawValue !== "" && rawValue !== null && rawValue !== undefined;
                                     return (
-                                        <div key={trait.key} style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 9, padding: "0.52rem" }}>
+                                        <div key={trait.key} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.52rem" }}>
                                             <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "space-between" }}>
                                                 <label style={{ ...labelStyle, margin: 0 }}>{trait.label}</label>
-                                                <span style={{ color: isSet ? "#86efac" : "rgba(255,255,255,0.35)", fontSize: "0.56rem", fontWeight: 800, textTransform: "uppercase" }}>{isSet ? "set" : "unset"}</span>
+                                                <span style={{ color: isSet ? "var(--orb-good)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase" }}>{isSet ? "set" : "unset"}</span>
                                             </div>
                                             <input
                                                 type="number"
@@ -1310,8 +1244,8 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                                 value={rawValue}
                                                 onChange={(event) => changeTrait(trait.key, event.target.value)}
                                             />
-                                            <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.57rem", lineHeight: 1.35, marginTop: "0.32rem" }}>{trait.description}</div>
-                                            <code style={{ color: "var(--oh-grey-muted)", display: "block", fontSize: "0.55rem", marginTop: "0.3rem" }}>{trait.key}</code>
+                                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.32rem" }}>{trait.description}</div>
+                                            <code style={{ color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-meta)", marginTop: "0.3rem" }}>{trait.key}</code>
                                         </div>
                                     );
                                 })}
@@ -1319,15 +1253,15 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                         </details>
 
                         <details style={{ marginTop: "0.75rem" }} data-political-structured-json="true">
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Advanced structured traits & perceptions</summary>
-                            <div style={{ color: "rgba(255,255,255,0.44)", fontSize: "0.61rem", lineHeight: 1.45, marginTop: "0.35rem" }}>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Advanced structured traits & perceptions</summary>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.35rem" }}>
                                 Raw JSON remains available for power users and legacy extension traits. Registered canonical trait keys stay synchronized with the controls above whenever this JSON is valid.
                             </div>
                             <label style={labelStyle}>Traits JSON</label>
                             <textarea
                                 rows={10}
                                 spellCheck={false}
-                                style={{ ...inputStyle, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "0.65rem", lineHeight: 1.4, resize: "vertical" }}
+                                style={{ ...inputStyle, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", lineHeight: 1.4, resize: "vertical" }}
                                 value={politicsForm.traitsJson ?? "{}"}
                                 onChange={(event) => changeTraitsJson(event.target.value)}
                             />
@@ -1335,15 +1269,15 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             <textarea
                                 rows={12}
                                 spellCheck={false}
-                                style={{ ...inputStyle, fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "0.65rem", lineHeight: 1.4, resize: "vertical" }}
+                                style={{ ...inputStyle, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", lineHeight: 1.4, resize: "vertical" }}
                                 value={politicsForm.perceptionsJson ?? "{}"}
                                 onChange={(event) => changePolitics("perceptionsJson", event.target.value)}
                             />
                         </details>
 
                         <details style={{ marginTop: "0.75rem" }} data-political-debug="true">
-                            <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 850 }}>Political Debug · prove what the simulator sees</summary>
-                            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.61rem", lineHeight: 1.45, marginTop: "0.35rem" }}>
+                            <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Political Debug · prove what the simulator sees</summary>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.35rem" }}>
                                 Read-only canonical and derived state. This includes values the editor cannot directly modify, plus the complete supported trait catalog with unset dimensions preserved.
                             </div>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.42rem", marginTop: "0.55rem" }}>
@@ -1364,9 +1298,9 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                 <div style={editorSectionLabelStyle}>All supported traits · current canonical values</div>
                                 <div style={{ display: "grid", gap: "0.3rem", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", marginTop: "0.4rem" }}>
                                     {(politicsDebug?.traitCatalog?.traits || POLITICAL_TRAIT_REGISTRY.map((trait) => ({ ...trait, value: null, status: "unset" }))).map((trait) => (
-                                        <div key={trait.key} style={{ alignItems: "center", background: "rgba(255,255,255,0.025)", borderRadius: 7, display: "flex", fontSize: "0.62rem", justifyContent: "space-between", padding: "0.35rem 0.45rem" }}>
+                                        <div key={trait.key} style={{ alignItems: "center", background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", display: "flex", fontSize: "var(--orb-meta)", justifyContent: "space-between", padding: "0.35rem 0.45rem" }}>
                                             <span>{trait.label}</span>
-                                            <code style={{ color: trait.value == null ? "rgba(255,255,255,0.34)" : "var(--oh-grey-text)" }}>{trait.value == null ? "unset" : trait.value}</code>
+                                            <code style={{ color: trait.value == null ? "var(--orb-muted)" : "var(--orb-text)" }}>{trait.value == null ? "unset" : trait.value}</code>
                                         </div>
                                     ))}
                                 </div>
@@ -1384,7 +1318,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                 readOnly
                                 rows={18}
                                 spellCheck={false}
-                                style={{ ...inputStyle, color: "rgba(255,255,255,0.72)", fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace", fontSize: "0.62rem", lineHeight: 1.4, resize: "vertical" }}
+                                style={{ ...inputStyle, color: "var(--orb-text)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", lineHeight: 1.4, resize: "vertical" }}
                                 value={decisionContextText || ""}
                             />
                         </details>
@@ -1392,11 +1326,11 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
 
                     {!hasComponentBaseline ? (
                         <div style={{
-                            background: "rgba(245,158,11,0.08)",
-                            border: "1px solid rgba(245,158,11,0.24)",
-                            borderRadius: 10,
-                            color: "rgba(254,243,199,0.88)",
-                            fontSize: "0.7rem",
+                            background: "var(--orb-watch-bg)",
+                            border: "1px solid var(--orb-line-chosen)",
+                            borderRadius: "var(--orb-radius-in)",
+                            color: "var(--orb-brass-bright)",
+                            fontSize: "var(--orb-small)",
                             lineHeight: 1.45,
                             marginTop: "0.65rem",
                             padding: "0.62rem 0.7rem",
@@ -1408,7 +1342,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             <div style={{ ...editorFieldStyle, marginTop: "0.65rem" }}>
                                 <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
                                     <div style={editorSectionLabelStyle}>National baseline</div>
-                                    <span style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.6rem" }}>
+                                    <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                                         {baseline.componentCount} territorial component{baseline.componentCount === 1 ? "" : "s"}
                                     </span>
                                 </div>
@@ -1417,16 +1351,16 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                     {pairedField("GDP (€ billions) · whole polity", "gdpB", { type: "number", min: "0.001", step: "0.1" })}
                                     <div style={{ minWidth: 0 }}>
                                         <label style={{ ...labelStyle, marginTop: 0 }}>GDP / capita · derived</label>
-                                        <div style={{ ...inputStyle, color: "rgba(255,255,255,0.62)", cursor: "default" }}>{perCapitaText}</div>
+                                        <div style={{ ...inputStyle, color: "var(--orb-muted)", cursor: "default" }}>{perCapitaText}</div>
                                     </div>
                                     {pairedField("GDP growth (%)", "gdpGrowth", { type: "number", step: "0.1" })}
                                 </div>
                                 <div style={{
-                                    background: "rgba(59,130,246,0.07)",
-                                    border: "1px solid rgba(96,165,250,0.18)",
-                                    borderRadius: 8,
-                                    color: "rgba(219,234,254,0.72)",
-                                    fontSize: "0.61rem",
+                                    background: "var(--orb-hover)",
+                                    border: "1px solid var(--orb-line-chosen)",
+                                    borderRadius: "var(--orb-radius-in)",
+                                    color: "var(--orb-brass-lit)",
+                                    fontSize: "var(--orb-meta)",
                                     lineHeight: 1.45,
                                     marginTop: "0.5rem",
                                     padding: "0.5rem 0.58rem",
@@ -1450,7 +1384,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             </div>
 
                             <details style={{ ...editorFieldStyle, marginTop: "0.65rem" }}>
-                                <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 800, ...(touch ? TOUCH_SUMMARY : null) }}>
+                                <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>
                                     Strategic indices
                                 </summary>
                                 <div style={{ display: "grid", gap: "0.48rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.6rem" }}>
@@ -1464,21 +1398,21 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                             </details>
 
                             <details style={{ ...editorFieldStyle, marginTop: "0.65rem" }}>
-                                <summary style={{ cursor: "pointer", fontSize: "0.72rem", fontWeight: 800, ...(touch ? TOUCH_SUMMARY : null) }}>
+                                <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>
                                     GDP sector breakdown
                                 </summary>
                                 <div style={{ display: "flex", flexDirection: "column", gap: "0.72rem", marginTop: "0.65rem" }}>
                                     {[
-                                        ["Agriculture", "agriculture", "#22c55e"],
-                                        ["Industry", "industry", "#3b82f6"],
-                                        ["Services", "services", "#d4d4d8"],
+                                        ["Agriculture", "agriculture", "var(--orb-good)"],
+                                        ["Industry", "industry", "var(--orb-info)"],
+                                        ["Services", "services", "var(--orb-text)"],
                                     ].map(([label, key, tone]) => {
                                         const value = Math.max(0, Math.min(100, Math.round(Number(form[key]) || 0)));
                                         return (
                                             <div key={key} style={{ minWidth: 0 }}>
                                                 <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.32rem" }}>
                                                     <span style={{ ...labelStyle, margin: 0 }}>{label}</span>
-                                                    <span data-no-translate style={{ color: tone, fontSize: "0.72rem", fontWeight: 900 }}>{value}%</span>
+                                                    <span data-no-translate style={{ color: tone, fontSize: "var(--orb-small)", fontWeight: 700 }}>{value}%</span>
                                                 </div>
                                                 <input
                                                     aria-label={`${label} share`}
@@ -1495,18 +1429,18 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                                     })}
                                 </div>
                                 <div style={{
-                                    borderRadius: "999px",
+                                    borderRadius: "var(--orb-radius-in)",
                                     display: "flex",
                                     height: "7px",
                                     marginTop: "0.72rem",
                                     overflow: "hidden",
                                     width: "100%",
                                 }}>
-                                    <div style={{ background: "#22c55e", width: `${Math.max(0, Math.min(100, Number(form.agriculture) || 0))}%` }} />
-                                    <div style={{ background: "#3b82f6", width: `${Math.max(0, Math.min(100, Number(form.industry) || 0))}%` }} />
-                                    <div style={{ background: "rgba(255,255,255,0.07)", width: `${Math.max(0, Math.min(100, Number(form.services) || 0))}%` }} />
+                                    <div style={{ background: "var(--orb-good-bg)", width: `${Math.max(0, Math.min(100, Number(form.agriculture) || 0))}%` }} />
+                                    <div style={{ background: "var(--orb-raised)", width: `${Math.max(0, Math.min(100, Number(form.industry) || 0))}%` }} />
+                                    <div style={{ background: "var(--orb-raised)", width: `${Math.max(0, Math.min(100, Number(form.services) || 0))}%` }} />
                                 </div>
-                                <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.61rem", lineHeight: 1.4, marginTop: "0.45rem" }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.45rem" }}>
                                     Always totals 100%. Moving one sector keeps that value and redistributes the remainder across the other two in proportion to their current shares.
                                 </div>
                             </details>
@@ -1530,7 +1464,7 @@ const CountryEditorView = ({ meta, header, busy, status, polities, refresh, runB
                 </>
             )}
             {status && (
-                <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.76rem", marginTop: "0.6rem" }}>
+                <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
                     {status}
                 </div>
             )}
@@ -1597,13 +1531,13 @@ const sortEventsChronologically = (events) => events
     })
     .map(({ event }) => event);
 
-const eventBadgeStyle = (tone = "rgba(255,255,255,0.55)") => ({
-    background: "rgba(255,255,255,0.05)",
+const eventBadgeStyle = (tone = "var(--orb-muted)") => ({
+    background: "var(--orb-raised)",
     border: `1px solid ${tone}`,
-    borderRadius: 999,
+    borderRadius: "var(--orb-radius-in)",
     color: tone,
-    fontSize: "0.55rem",
-    fontWeight: 800,
+    fontSize: "var(--orb-meta)",
+    fontWeight: 700,
     letterSpacing: "0.04em",
     lineHeight: 1,
     padding: "0.2rem 0.38rem",
@@ -1613,10 +1547,10 @@ const eventBadgeStyle = (tone = "rgba(255,255,255,0.55)") => ({
 
 const eventFilterButtonStyle = (active) => ({
     ...buttonStyle,
-    background: active ? "rgba(0,0,0,0.39)" : "rgba(255,255,255,0.05)",
-    borderColor: active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)",
-    color: active ? "#f4f4f5" : "rgba(255,255,255,0.7)",
-    fontSize: "0.66rem",
+    background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+    borderColor: active ? "var(--orb-line)" : "var(--orb-line-soft)",
+    color: active ? "var(--orb-text)" : "var(--orb-text)",
+    fontSize: "var(--orb-meta)",
     padding: "0.36rem 0.5rem",
 });
 
@@ -1681,10 +1615,10 @@ const RemindersView = ({ meta, header, busy, status, game, runBusy }) => {
         return "Reminder withdrawn. The next time skip is told it no longer holds.";
     });
 
-    const cardStyle = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "0.5rem 0.6rem" };
-    const noteStyle = { color: "rgba(255,255,255,0.48)", fontSize: "0.68rem", lineHeight: 1.45 };
+    const cardStyle = { background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.6rem" };
+    const noteStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45 };
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.72rem", marginTop: "0.55rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.55rem" }}>
             {status}
         </div>
     );
@@ -1735,14 +1669,14 @@ const RemindersView = ({ meta, header, busy, status, game, runBusy }) => {
                                 </>
                             ) : (
                                 <>
-                                <div style={{ fontSize: "0.76rem", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{entry.text}</div>
+                                <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.45, whiteSpace: "pre-wrap" }}>{entry.text}</div>
                                 <div style={{ alignItems: "center", display: "flex", gap: "0.35rem", justifyContent: "space-between", marginTop: "0.35rem" }}>
-                                    <span style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.62rem" }}>
+                                    <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                                         {entry.date ? `since ${readable(entry.date)}` : ""}{entry.round ? ` · round ${entry.round}` : ""}
                                     </span>
                                     <span style={{ display: "flex", gap: "0.3rem" }}>
-                                        <button type="button" className="oh-tap-row" disabled={busy} onClick={() => { setEditingId(entry.id); setEditText(entry.text); }} style={{ ...buttonStyle, fontSize: "0.64rem", padding: "0.22rem 0.45rem" }}>Edit</button>
-                                        <button type="button" className="oh-tap-row" disabled={busy} onClick={() => withdraw(entry.id)} style={{ ...buttonStyle, borderColor: "rgba(244,63,94,0.32)", color: "#fda4af", fontSize: "0.64rem", padding: "0.22rem 0.45rem" }}>Withdraw</button>
+                                        <button type="button" className="oh-tap-row" disabled={busy} onClick={() => { setEditingId(entry.id); setEditText(entry.text); }} style={{ ...buttonStyle, fontSize: "var(--orb-meta)", padding: "0.22rem 0.45rem" }}>Edit</button>
+                                        <button type="button" className="oh-tap-row" disabled={busy} onClick={() => withdraw(entry.id)} style={{ ...buttonStyle, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", padding: "0.22rem 0.45rem" }}>Withdraw</button>
                                     </span>
                                 </div>
                                 </>
@@ -1762,8 +1696,8 @@ const RemindersView = ({ meta, header, busy, status, game, runBusy }) => {
                     : (
                         <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
                             {pending.map((entry) => (
-                                <div key={entry.id} style={{ ...cardStyle, fontSize: "0.7rem", lineHeight: 1.4 }}>
-                                    <span style={{ color: "#e4e4e7", fontSize: "0.6rem", fontWeight: 750, marginRight: "0.4rem", textTransform: "uppercase" }}>{gmChangeKindLabel(entry.kind)}</span>
+                                <div key={entry.id} style={{ ...cardStyle, fontSize: "var(--orb-small)", lineHeight: 1.4 }}>
+                                    <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, marginRight: "0.4rem", textTransform: "uppercase" }}>{gmChangeKindLabel(entry.kind)}</span>
                                     {entry.summary}
                                 </div>
                             ))}
@@ -1829,10 +1763,10 @@ const InteractiveEventView = ({ meta, header, busy, status, game, runBusy, close
         return "The offer is gone. Nothing else changed.";
     });
 
-    const noteStyle = { color: "rgba(255,255,255,0.48)", fontSize: "0.68rem", lineHeight: 1.45 };
-    const warnStyle = { background: "rgba(250,204,21,0.08)", border: "1px solid rgba(250,204,21,0.32)", borderRadius: 8, color: "#fde68a", fontSize: "0.68rem", lineHeight: 1.45, padding: "0.5rem 0.6rem" };
+    const noteStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45 };
+    const warnStyle = { background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.5rem 0.6rem" };
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.72rem", marginTop: "0.55rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.55rem" }}>
             {status}
         </div>
     );
@@ -1879,11 +1813,11 @@ const InteractiveEventView = ({ meta, header, busy, status, game, runBusy, close
                     const revealing = unseen.has(id);
                     const wouldBeOffered = isOfferableEvent(event);
                     return (
-                        <div key={id || `${event.title}-${event.date}`} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "0.5rem 0.6rem" }}>
-                            <div data-no-translate style={{ fontSize: "0.76rem", fontWeight: 700, lineHeight: 1.35 }}>{cleanEventText(event.title) || "Untitled event"}</div>
+                        <div key={id || `${event.title}-${event.date}`} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.6rem" }}>
+                            <div data-no-translate style={{ fontSize: "var(--orb-small)", fontWeight: 700, lineHeight: 1.35 }}>{cleanEventText(event.title) || "Untitled event"}</div>
                             <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.25rem" }}>
-                                {isGameDate(event.date) && <span data-no-translate style={{ ...noteStyle, fontSize: "0.64rem" }}>{formatGameDateReadable(event.date)}</span>}
-                                <span style={eventBadgeStyle(wouldBeOffered ? "rgba(134,239,172,0.5)" : "rgba(255,255,255,0.28)")}>
+                                {isGameDate(event.date) && <span data-no-translate style={{ ...noteStyle, fontSize: "var(--orb-meta)" }}>{formatGameDateReadable(event.date)}</span>}
+                                <span style={eventBadgeStyle(wouldBeOffered ? "var(--orb-good)" : "var(--orb-muted)")}>
                                     {wouldBeOffered ? "a skip could offer this" : "a skip never would"}
                                 </span>
                             </div>
@@ -2196,8 +2130,8 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
 
     const renderQuoteEditor = (form, setForm) => (
         <details style={{ ...editorFieldStyle, marginTop: "0.5rem", padding: "0.45rem 0.55rem" }}>
-            <summary style={{ cursor: "pointer", fontSize: "0.68rem", fontWeight: 750, ...(touch ? TOUCH_SUMMARY : null) }}>Optional quotation</summary>
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.6rem", lineHeight: 1.4, marginTop: "0.45rem" }}>
+            <summary style={{ cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>Optional quotation</summary>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.45rem" }}>
                 Quotes are occasional presentation metadata, not a mechanical impact. Leave blank for ordinary events.
             </div>
             <label style={{ display: "block", marginTop: "0.5rem" }}>
@@ -2227,10 +2161,10 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
     // thumb-sized one here.
     const choiceButton = (active) => ({
         ...buttonStyle,
-        background: active ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.05)",
-        borderColor: active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)",
-        color: active ? "#f4f4f5" : "rgba(255,255,255,0.7)",
-        fontSize: "0.64rem",
+        background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+        borderColor: active ? "var(--orb-line)" : "var(--orb-line-soft)",
+        color: active ? "var(--orb-text)" : "var(--orb-text)",
+        fontSize: "var(--orb-meta)",
         minHeight: touch ? "2.75rem" : "2rem",
         padding: "0.34rem 0.48rem",
         textTransform: "capitalize",
@@ -2238,7 +2172,7 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
 
     const renderMetadataEditor = (form, setForm) => (
         <details style={{ ...editorFieldStyle, marginTop: "0.5rem", padding: "0.45rem 0.55rem" }}>
-            <summary style={{ cursor: "pointer", fontSize: "0.68rem", fontWeight: 750, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced event metadata</summary>
+            <summary style={{ cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced event metadata</summary>
             <div style={{ marginTop: "0.55rem" }}>
                 <span style={labelStyle}>Importance</span>
                 <div style={{ display: "grid", gap: "0.35rem", gridTemplateColumns: `repeat(${Math.max(1, Math.min(importanceOptions.length, 4))}, minmax(0, 1fr))` }}>
@@ -2272,11 +2206,11 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                 </div>
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem 1rem", marginTop: "0.55rem" }}>
-                <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "0.7rem", gap: "0.38rem" }}>
+                <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "var(--orb-small)", gap: "0.38rem" }}>
                     <input type="checkbox" checked={Boolean(form.notable)} onChange={(e) => setForm({ ...form, notable: e.target.checked })} />
                     Notable
                 </label>
-                <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "0.7rem", gap: "0.38rem" }}>
+                <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "var(--orb-small)", gap: "0.38rem" }}>
                     <input type="checkbox" checked={Boolean(form.playerRelated)} onChange={(e) => setForm({ ...form, playerRelated: e.target.checked })} />
                     Player-related
                 </label>
@@ -2287,8 +2221,8 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
     const renderNpcReactionEditor = (form, setForm) => (
         <div style={{
             ...editorFieldStyle,
-            background: form.allowNpcReactions ? "rgba(16,185,129,0.07)" : editorFieldStyle.background,
-            borderColor: form.allowNpcReactions ? "rgba(52,211,153,0.28)" : editorFieldStyle.border,
+            background: form.allowNpcReactions ? "var(--orb-good-bg)" : editorFieldStyle.background,
+            borderColor: form.allowNpcReactions ? "var(--orb-line-chosen)" : editorFieldStyle.border,
             marginTop: "0.5rem",
             padding: "0.55rem 0.62rem",
         }}>
@@ -2300,10 +2234,10 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                     style={{ marginTop: "0.12rem" }}
                 />
                 <span>
-                    <span style={{ color: form.allowNpcReactions ? "#a7f3d0" : "rgba(255,255,255,0.82)", display: "block", fontSize: "0.7rem", fontWeight: 800 }}>
+                    <span style={{ color: form.allowNpcReactions ? "var(--orb-good)" : "var(--orb-text)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700 }}>
                         Allow NPC diplomatic reactions
                     </span>
-                    <span style={{ color: "rgba(255,255,255,0.42)", display: "block", fontSize: "0.6rem", lineHeight: 1.4, marginTop: "0.14rem" }}>
+                    <span style={{ color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.14rem" }}>
                         After a 12-second undo window, the AI may send one natural diplomatic follow-up — or none. Minor friendly reactions such as congratulations, condolences, curiosity, or simple goodwill are allowed; enabling this never guarantees a message.
                     </span>
                 </span>
@@ -2312,7 +2246,7 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
     );
 
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.72rem", marginTop: "0.55rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.55rem" }}>
             {status}
         </div>
     );
@@ -2322,15 +2256,15 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
         {header(meta.title, meta.subtitle)}
         <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0, overflowY: "auto", paddingRight: "0.12rem" }}>
             <div style={{
-                background: "rgba(255,255,255,0.045)",
-                border: "1px solid rgba(96,165,250,0.2)",
-                borderRadius: 10,
-                color: "rgba(219,234,254,0.78)",
-                fontSize: "0.66rem",
+                background: "var(--orb-raised)",
+                border: "1px solid var(--orb-line-chosen)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-brass-lit)",
+                fontSize: "var(--orb-meta)",
                 lineHeight: 1.4,
                 padding: "0.55rem 0.65rem",
             }}>
-                <strong style={{ color: "#dbeafe" }}>Canonical history editor.</strong> Text, optional quotations, and metadata edits immediately change the persistent timeline. Already-applied state effects are deliberately not replayed, reverted, or reinterpreted here.
+                <strong style={{ color: "var(--orb-brass-lit)" }}>Canonical history editor.</strong> Text, optional quotations, and metadata edits immediately change the persistent timeline. Already-applied state effects are deliberately not replayed, reverted, or reinterpreted here.
             </div>
 
             <div style={{ display: "grid", gap: "0.4rem", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", marginTop: "0.55rem" }}>
@@ -2341,8 +2275,8 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                     ["Manual", counts.manual],
                 ].map(([label, value]) => (
                     <div key={label} style={{ ...editorFieldStyle, minWidth: 0, padding: "0.45rem 0.5rem" }}>
-                        <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.52rem", fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</div>
-                        <div style={{ fontSize: "0.9rem", fontWeight: 850, marginTop: "0.1rem" }}>{value}</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</div>
+                        <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.1rem" }}>{value}</div>
                     </div>
                 ))}
             </div>
@@ -2352,9 +2286,9 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
             </button>
 
             {creating && (
-                <div style={{ ...editorFieldStyle, borderColor: "rgba(255,255,255,0.23)", marginTop: "0.55rem" }}>
-                    <div style={{ color: "#f4f4f5", fontSize: "0.7rem", fontWeight: 850, letterSpacing: "0.04em", textTransform: "uppercase" }}>New canonical event</div>
-                    <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.62rem", lineHeight: 1.35, marginTop: "0.18rem" }}>
+                <div style={{ ...editorFieldStyle, borderColor: "var(--orb-line)", marginTop: "0.55rem" }}>
+                    <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>New canonical event</div>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.18rem" }}>
                         Inserts history directly and links it into the normal Events panel. Optional NPC reactions are evaluated separately only after the undo window.
                     </div>
                     <label style={{ display: "block", marginTop: "0.55rem" }}>
@@ -2448,14 +2382,14 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                 ].map(([value, label]) => (
                     <button key={value} type="button" className="oh-tap-row" onClick={() => { setFilter(value); setLimit(80); }} style={eventFilterButtonStyle(filter === value)}>{label}</button>
                 ))}
-                <span style={{ alignSelf: "center", color: "rgba(255,255,255,0.34)", fontSize: "0.62rem", marginLeft: "auto" }}>
+                <span style={{ alignSelf: "center", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginLeft: "auto" }}>
                     {filtered.length} match{filtered.length === 1 ? "" : "es"}
                 </span>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.5rem" }}>
-                {events === null && <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.74rem", padding: "0.5rem" }}>Loading canonical timeline…</div>}
-                {events !== null && filtered.length === 0 && <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.74rem", padding: "0.5rem" }}>No matching events.</div>}
+                {events === null && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", padding: "0.5rem" }}>Loading canonical timeline…</div>}
+                {events !== null && filtered.length === 0 && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", padding: "0.5rem" }}>No matching events.</div>}
 
                 {filtered.slice(0, limit).map(({ event, sourceIndex, editorKey }) => {
                     const isEditing = editingKey === editorKey;
@@ -2477,11 +2411,11 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                     const failedReactionAttempts = Math.max(0, Math.trunc(Number(event?.npcReaction?.attempts) || 0));
                     const failedReactionError = cleanEventText(event?.npcReaction?.lastError);
                     return (
-                        <div key={editorKey} style={{ ...editorFieldStyle, borderColor: isEditing ? "rgba(255,255,255,0.23)" : "rgba(255,255,255,0.1)", padding: "0.55rem 0.6rem" }}>
+                        <div key={editorKey} style={{ ...editorFieldStyle, borderColor: isEditing ? "var(--orb-line)" : "var(--orb-line-soft)", padding: "0.55rem 0.6rem" }}>
                             <div style={{ alignItems: "flex-start", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
                                 <div style={{ minWidth: 0 }}>
-                                    <div data-no-translate style={{ color: "rgba(255,255,255,0.46)", fontSize: "0.62rem", fontWeight: 700 }}>{event.date || "Undated"}</div>
-                                    <div style={{ fontSize: "0.78rem", fontWeight: 780, lineHeight: 1.28, marginTop: "0.08rem" }}>{event.title || "(untitled)"}</div>
+                                    <div data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700 }}>{event.date || "Undated"}</div>
+                                    <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, lineHeight: 1.28, marginTop: "0.08rem" }}>{event.title || "(untitled)"}</div>
                                 </div>
                                 <div style={{ display: "flex", flexShrink: 0, gap: "0.3rem" }}>
                                     <button type="button" className="oh-tap-row" disabled={busy} style={{ ...buttonStyle, padding: "0.28rem 0.5rem" }} onClick={() => isEditing ? setEditingKey(null) : beginEdit(event, editorKey)}>{isEditing ? "Close" : "Edit"}</button>
@@ -2491,7 +2425,7 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                                         disabled={busy}
                                         aria-label="Delete event"
                                         title="Delete event from canonical history"
-                                        style={{ ...buttonStyle, borderColor: "rgba(244,63,94,0.32)", color: "#fda4af", padding: "0.28rem 0.48rem" }}
+                                        style={{ ...buttonStyle, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)", padding: "0.28rem 0.48rem" }}
                                         onClick={() => {
                                             const warning = impact.count
                                                 ? `Delete “${event.title || "this event"}” from canonical history?\n\nThis event has ${impact.count} structured state impact(s). Deleting the timeline record will NOT undo state changes that were already applied.`
@@ -2507,40 +2441,40 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                                                     : "Event removed from canonical history. Existing world state was left untouched.";
                                             });
                                         }}
-                                    >🗑</button>
+                                    ><Icon name="trash" /></button>
                                 </div>
                             </div>
 
                             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.28rem", marginTop: "0.38rem" }}>
-                                {major && <span style={eventBadgeStyle("rgba(251,191,36,0.85)")}>Major</span>}
-                                {event.notable && <span style={eventBadgeStyle("#e4e4e7")}>Notable</span>}
-                                {event.playerRelated && <span style={eventBadgeStyle("rgba(96,165,250,0.85)")}>Player</span>}
-                                {manual && <span style={eventBadgeStyle("rgba(52,211,153,0.85)")}>Manual</span>}
-                                {event?.quote?.text && <span style={eventBadgeStyle("rgba(148,163,184,0.82)")}>Quote</span>}
-                                {pendingReaction && <span style={eventBadgeStyle("rgba(52,211,153,0.9)")}>NPC reaction pending · {pendingReactionSeconds}s</span>}
-                                {!pendingReaction && reactionResult === "sent" && <span style={eventBadgeStyle("rgba(96,165,250,0.85)")}>NPC chat sent</span>}
-                                {impact.count > 0 && <span title={impact.text} style={eventBadgeStyle("rgba(248,113,113,0.82)")}>State-linked · {impact.count}</span>}
+                                {major && <span style={eventBadgeStyle("var(--orb-watch)")}>Major</span>}
+                                {event.notable && <span style={eventBadgeStyle("var(--orb-muted)")}>Notable</span>}
+                                {event.playerRelated && <span style={eventBadgeStyle("var(--orb-info)")}>Player</span>}
+                                {manual && <span style={eventBadgeStyle("var(--orb-good)")}>Manual</span>}
+                                {event?.quote?.text && <span style={eventBadgeStyle("var(--orb-muted)")}>Quote</span>}
+                                {pendingReaction && <span style={eventBadgeStyle("var(--orb-good)")}>NPC reaction pending · {pendingReactionSeconds}s</span>}
+                                {!pendingReaction && reactionResult === "sent" && <span style={eventBadgeStyle("var(--orb-info)")}>NPC chat sent</span>}
+                                {impact.count > 0 && <span title={impact.text} style={eventBadgeStyle("var(--orb-muted)")}>State-linked · {impact.count}</span>}
                                 <span style={eventBadgeStyle()}>{cleanEventText(event.kind) || "world"}</span>
                             </div>
 
                             {!isEditing && event.description && (
-                                <div style={{ color: "rgba(255,255,255,0.49)", fontSize: "0.66rem", lineHeight: 1.4, marginTop: "0.38rem" }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.38rem" }}>
                                     {event.description.length > 260 ? `${event.description.slice(0, 257)}…` : event.description}
                                 </div>
                             )}
                             {pendingReaction && !isEditing && (
-                                <div style={{ alignItems: "center", background: "rgba(16,185,129,0.055)", border: "1px solid rgba(52,211,153,0.18)", borderRadius: 8, display: "flex", gap: "0.5rem", justifyContent: "space-between", marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
+                                <div style={{ alignItems: "center", background: "var(--orb-good-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.5rem", justifyContent: "space-between", marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
                                     {pendingReactionAttempts > 0 ? (
-                                        <div style={{ color: "rgba(167,243,208,0.72)", fontSize: "0.61rem", lineHeight: 1.35, minWidth: 0, overflowWrap: "anywhere" }}>
+                                        <div style={{ color: "var(--orb-good)", fontSize: "var(--orb-meta)", lineHeight: 1.35, minWidth: 0, overflowWrap: "anywhere" }}>
                                             <div>
                                                 {pendingReactionAttempts === 1
                                                     ? `The reaction request failed once. Trying again in ${pendingReactionSeconds}s.`
                                                     : `The reaction request failed ${pendingReactionAttempts} times. Trying again in ${pendingReactionSeconds}s.`}
                                             </div>
-                                            {pendingReactionError && <div style={{ color: "rgba(254,202,202,0.72)", marginTop: "0.15rem" }}>{`Last error: ${pendingReactionError}`}</div>}
+                                            {pendingReactionError && <div style={{ color: "var(--orb-brass-bright)", marginTop: "0.15rem" }}>{`Last error: ${pendingReactionError}`}</div>}
                                         </div>
                                     ) : (
-                                        <div style={{ color: "rgba(167,243,208,0.72)", fontSize: "0.61rem", lineHeight: 1.35 }}>
+                                        <div style={{ color: "var(--orb-good)", fontSize: "var(--orb-meta)", lineHeight: 1.35 }}>
                                             NPCs may react after the grace window. Editing this event before delivery changes what they evaluate. Delivery check in {pendingReactionSeconds}s.
                                         </div>
                                     )}
@@ -2558,15 +2492,15 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                                             await syncReactionQueueForEvent(persistedEvent, false);
                                             return "Pending NPC reaction cancelled. The event remains canonical.";
                                         })}
-                                        style={{ ...buttonStyle, flexShrink: 0, fontSize: "0.62rem", padding: "0.3rem 0.45rem" }}
+                                        style={{ ...buttonStyle, flexShrink: 0, fontSize: "var(--orb-meta)", padding: "0.3rem 0.45rem" }}
                                     >
                                         Cancel delivery
                                     </button>
                                 </div>
                             )}
                             {!pendingReaction && !isEditing && reactionResult === "failed" && (
-                                <div style={{ alignItems: "center", background: "rgba(127,29,29,0.13)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, display: "flex", gap: "0.5rem", justifyContent: "space-between", marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
-                                    <div style={{ color: "rgba(254,202,202,0.78)", fontSize: "0.61rem", lineHeight: 1.35, minWidth: 0, overflowWrap: "anywhere" }}>
+                                <div style={{ alignItems: "center", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.5rem", justifyContent: "space-between", marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
+                                    <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.35, minWidth: 0, overflowWrap: "anywhere" }}>
                                         <div>
                                             {failedReactionAttempts > 1
                                                 ? `The reaction request failed ${failedReactionAttempts} times, so it was given up. No chat message was sent.`
@@ -2588,29 +2522,29 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                                             if (persistedEvent) await syncReactionQueueForEvent(persistedEvent, true, { restart: true });
                                             return "NPC reaction queued again. It is checked after the grace window.";
                                         })}
-                                        style={{ ...buttonStyle, flexShrink: 0, fontSize: "0.62rem", padding: "0.3rem 0.45rem" }}
+                                        style={{ ...buttonStyle, flexShrink: 0, fontSize: "var(--orb-meta)", padding: "0.3rem 0.45rem" }}
                                     >
                                         Retry
                                     </button>
                                 </div>
                             )}
                             {!pendingReaction && !isEditing && reactionResult === "silent" && (
-                                <div style={{ background: "rgba(148,163,184,0.055)", border: "1px solid rgba(148,163,184,0.16)", borderRadius: 8, color: "rgba(212,212,216,0.72)", fontSize: "0.61rem", lineHeight: 1.35, marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
+                                <div style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
                                     NPC reaction check complete. No chat message sent.
                                 </div>
                             )}
                             {!pendingReaction && !isEditing && reactionResult === "sent" && (
-                                <div style={{ background: "rgba(59,130,246,0.055)", border: "1px solid rgba(96,165,250,0.18)", borderRadius: 8, color: "rgba(191,219,254,0.78)", fontSize: "0.61rem", lineHeight: 1.35, marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
+                                <div style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.45rem", padding: "0.4rem 0.48rem" }}>
                                     NPC reaction check complete. 1 chat message sent.
                                 </div>
                             )}
                             {!isEditing && event?.quote?.text && (
-                                <div style={{ borderLeft: "2px solid rgba(148,163,184,0.38)", marginTop: "0.45rem", padding: "0.08rem 0 0.08rem 0.58rem" }}>
-                                    <div style={{ color: "rgba(247,247,249,0.78)", fontSize: "0.65rem", fontStyle: "italic", lineHeight: 1.45 }}>
+                                <div style={{ borderLeft: "2px solid var(--orb-line-chosen)", marginTop: "0.45rem", padding: "0.08rem 0 0.08rem 0.58rem" }}>
+                                    <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontStyle: "italic", lineHeight: 1.45 }}>
                                         “{event.quote.text}”
                                     </div>
                                     {(event.quote.speaker || event.quote.role) && (
-                                        <div style={{ color: "rgba(206,206,210,0.46)", fontSize: "0.58rem", marginTop: "0.2rem" }}>
+                                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.2rem" }}>
                                             — {event.quote.speaker || "Unknown speaker"}{event.quote.role ? `, ${event.quote.role}` : ""}
                                         </div>
                                     )}
@@ -2618,7 +2552,7 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                             )}
 
                             {isEditing && (
-                                <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: "0.55rem", paddingTop: "0.5rem" }}>
+                                <div style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.55rem", paddingTop: "0.5rem" }}>
                                     <label>
                                         <span style={labelStyle}>Date</span>
                                         <input type="date" style={{ ...inputStyle, colorScheme: "dark" }} value={editForm.date ?? ""} onChange={(e) => setEditForm({ ...editForm, date: e.target.value })} />
@@ -2635,16 +2569,16 @@ const EventEditorView = ({ meta, header, busy, status, game, runBusy }) => {
                                     {renderMetadataEditor(editForm, setEditForm)}
                                     {renderNpcReactionEditor(editForm, setEditForm)}
                                     {pendingReaction && (
-                                        <div style={{ color: "rgba(167,243,208,0.72)", fontSize: "0.61rem", lineHeight: 1.4, marginTop: "0.45rem" }}>
+                                        <div style={{ color: "var(--orb-good)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.45rem" }}>
                                             Reaction evaluation is pending. Saving text/date changes does not reset the timer; the worker will re-read this exact event before delivery.
                                         </div>
                                     )}
                                     {impact.count > 0 && (
-                                        <div style={{ background: "rgba(127,29,29,0.13)", border: "1px solid rgba(248,113,113,0.2)", borderRadius: 8, color: "rgba(254,202,202,0.78)", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.5rem", padding: "0.45rem 0.52rem" }}>
+                                        <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.5rem", padding: "0.45rem 0.52rem" }}>
                                             <strong>Structured state already applied:</strong> {impact.text}. Saving this editor changes the canonical event record only; those effects are preserved exactly as they are.
                                         </div>
                                     )}
-                                    <div style={{ color: "rgba(255,255,255,0.28)", fontSize: "0.56rem", marginTop: "0.45rem", overflowWrap: "anywhere" }}>
+                                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.45rem", overflowWrap: "anywhere" }}>
                                         ID {event.id} · source {source}
                                     </div>
                                     <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.55rem" }}>
@@ -2879,19 +2813,19 @@ const GroupsView = ({ meta, header, busy, status, game, runBusy, beginClickMode,
     };
 
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.76rem", marginTop: "0.6rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
         {status}
         </div>
     );
     const swatch = (color, size = "0.8rem") => (
-        <span aria-hidden="true" style={{ background: color, borderRadius: 3, boxShadow: "0 0 0 1px rgba(0,0,0,0.5)", display: "inline-block", flexShrink: 0, height: size, width: size }} />
+        <span aria-hidden="true" style={{ background: color, borderRadius: "var(--orb-radius-in)", boxShadow: "var(--orb-shadow)", display: "inline-block", flexShrink: 0, height: size, width: size }} />
     );
 
     return (
         <>
         {header(meta.title, meta.subtitle)}
         <div style={{ overflowY: "auto", paddingRight: "0.08rem" }}>
-            <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.17)", borderRadius: 10, color: "#e4e4e7", fontSize: "0.68rem", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
+            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
                 A group controls an area without owning it: the regions stay their countries', and the map outlines and tints the group's area in its colour. The description is what the AI is told the group is; the AI can found, change, move and erase groups too.
             </div>
 
@@ -2899,20 +2833,20 @@ const GroupsView = ({ meta, header, busy, status, game, runBusy, beginClickMode,
                 <>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.32rem", marginTop: "0.55rem" }}>
                     {world === null ? (
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>Loading…</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Loading…</div>
                     ) : names.length === 0 ? (
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>No groups yet.</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>No groups yet.</div>
                     ) : names.map((name) => (
                         <button
                             key={name}
                             type="button"
                             className="oh-tap-row"
                             onClick={() => open(name)}
-                            style={{ ...buttonStyle, alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "flex-start", textAlign: "left", width: "100%" }}
+                            style={{ ...buttonStyle, alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "flex-start", textAlign: "start", width: "100%" }}
                         >
                             {swatch(groups[name].color)}
-                            <span style={{ flex: 1, fontWeight: 750, minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
-                            <span style={{ color: "rgba(255,255,255,0.45)", flexShrink: 0, fontSize: "0.66rem" }}>
+                            <span style={{ flex: 1, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
+                            <span style={{ color: "var(--orb-muted)", flexShrink: 0, fontSize: "var(--orb-meta)" }}>
                                 {(areas[name] ?? []).length === 1 ? "1 region" : `${(areas[name] ?? []).length} regions`}
                             </span>
                         </button>
@@ -2950,7 +2884,7 @@ const GroupsView = ({ meta, header, busy, status, game, runBusy, beginClickMode,
                                 className="oh-tap"
                                 aria-label={color}
                                 onClick={() => setForm({ ...form, color })}
-                                style={{ background: color, border: normalizeGroupColor(form.color) === color ? "2px solid #fff" : "1px solid rgba(0,0,0,0.5)", borderRadius: 5, cursor: "pointer", height: "1.5rem", padding: 0, width: "1.5rem" }}
+                                style={{ background: color, border: normalizeGroupColor(form.color) === color ? "2px solid var(--orb-line-chosen)" : "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", cursor: "pointer", height: "1.5rem", padding: 0, width: "1.5rem" }}
                             />
                         ))}
                         <input
@@ -2970,7 +2904,7 @@ const GroupsView = ({ meta, header, busy, status, game, runBusy, beginClickMode,
                 {selected && current && (
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem" }}>
                         <div style={editorSectionLabelStyle}>Area</div>
-                        <div style={{ color: currentArea.length ? "#f4f4f5" : "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.45, overflowWrap: "anywhere" }}>
+                        <div style={{ color: currentArea.length ? "var(--orb-text)" : "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, overflowWrap: "anywhere" }}>
                             {currentArea.length
                                 ? `${currentArea.length === 1 ? "1 region" : `${currentArea.length} regions`}: ${currentArea.slice(0, 24).map((id) => regionNames.get(id) || id).join(", ")}${currentArea.length > 24 ? ` and ${currentArea.length - 24} more` : ""}`
                                 : "It controls no area yet."}
@@ -2992,7 +2926,7 @@ const GroupsView = ({ meta, header, busy, status, game, runBusy, beginClickMode,
                         className="oh-tap-row"
                         disabled={busy}
                         onClick={() => (deleteArmed ? erase() : setDeleteArmed(true))}
-                        style={{ ...buttonStyle, borderColor: "rgba(248,113,113,0.5)", color: "#fca5a5", marginTop: "0.55rem", width: "100%" }}
+                        style={{ ...buttonStyle, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)", marginTop: "0.55rem", width: "100%" }}
                     >
                         {deleteArmed ? `Erase ${selected} and its area — click again to confirm` : "Erase group"}
                     </button>
@@ -3118,7 +3052,7 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
     });
 
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.76rem", marginTop: "0.6rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
         {status}
         </div>
     );
@@ -3130,10 +3064,10 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
             type="button"
             className="oh-tap-row"
             onClick={() => openRow(row)}
-            style={{ ...buttonStyle, alignItems: "flex-start", display: "flex", flexDirection: "column", gap: "0.15rem", justifyContent: "flex-start", textAlign: "left", width: "100%" }}
+            style={{ ...buttonStyle, alignItems: "flex-start", display: "flex", flexDirection: "column", gap: "0.15rem", justifyContent: "flex-start", textAlign: "start", width: "100%" }}
         >
-            <span style={{ fontWeight: 750, overflowWrap: "anywhere" }}>{row.overlord} → {row.puppet}</span>
-            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.66rem", fontWeight: 500 }}>
+            <span style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{row.overlord} → {row.puppet}</span>
+            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 500 }}>
                 {`${kindName(row.kind)} · ${row.secrecy === "covert" ? "Covert" : "Openly known"} · Loyalty ${loyaltyNumber(row.loyalty)}`}
             </span>
         </button>
@@ -3143,7 +3077,7 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
         <>
         {header(meta.title, meta.subtitle)}
         <div style={{ overflowY: "auto", paddingRight: "0.08rem" }}>
-            <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.17)", borderRadius: 10, color: "#e4e4e7", fontSize: "0.68rem", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
+            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
                 A puppet stays a separate country with its own land; its overlord directs it. The rules are the ledger's: one overlord each, no puppet holds puppets of its own, and a secret once public stays public. The next time skip is told of each change.
             </div>
 
@@ -3151,9 +3085,9 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
                 <>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.32rem", marginTop: "0.55rem" }}>
                     {world === null ? (
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>Loading…</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Loading…</div>
                     ) : rows.live.length === 0 ? (
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>No country is anyone's puppet now.</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>No country is anyone's puppet now.</div>
                     ) : rows.live.map(rowButton)}
                 </div>
                 <button type="button" className="oh-tap-row" disabled={busy || world === null} onClick={startNew} style={{ ...primaryButtonStyle, marginTop: "0.55rem", width: "100%" }}>
@@ -3161,10 +3095,10 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
                 </button>
                 {rows.ended.length > 0 && (
                     <details style={{ marginTop: "0.55rem" }}>
-                        <summary style={{ color: "rgba(255,255,255,0.55)", cursor: "pointer", fontSize: "0.7rem" }}>{`Ended arrangements (${rows.ended.length})`}</summary>
+                        <summary style={{ color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)" }}>{`Ended arrangements (${rows.ended.length})`}</summary>
                         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", marginTop: "0.4rem" }}>
                             {rows.ended.map((row, index) => (
-                                <div key={`${keyOf(row)}-${index}`} style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", overflowWrap: "anywhere" }}>
+                                <div key={`${keyOf(row)}-${index}`} style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", overflowWrap: "anywhere" }}>
                                     {`${row.overlord} → ${row.puppet} · ${capitalize(row.status)}${row.endedDate ? ` · ${(formatGameDateReadable(row.endedDate) || row.endedDate)}` : ""}`}
                                 </div>
                             ))}
@@ -3191,28 +3125,28 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
                     )}
                     <label style={labelStyle}>Kind</label>
                     <select value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })} style={{ ...inputStyle, colorScheme: "dark", cursor: "pointer" }}>
-                        {PUPPET_KIND_OPTIONS.map((option) => <option key={option.id} value={option.id} style={{ background: "#18181b", color: "#fff" }}>{option.label}</option>)}
+                        {PUPPET_KIND_OPTIONS.map((option) => <option key={option.id} value={option.id} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }}>{option.label}</option>)}
                     </select>
                     {editing === "" && (
                         <>
                         <label style={labelStyle}>Known</label>
                         <select value={form.secrecy} onChange={(event) => setForm({ ...form, secrecy: event.target.value })} style={{ ...inputStyle, colorScheme: "dark", cursor: "pointer" }}>
-                            {PUPPET_SECRECY_OPTIONS.map((option) => <option key={option.id} value={option.id} style={{ background: "#18181b", color: "#fff" }}>{option.label}</option>)}
+                            {PUPPET_SECRECY_OPTIONS.map((option) => <option key={option.id} value={option.id} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }}>{option.label}</option>)}
                         </select>
                         </>
                     )}
                     <label style={labelStyle}>Loyalty</label>
                     <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
                         <input type="range" min="0" max="100" value={loyalty} onChange={(event) => setForm({ ...form, loyalty: Number(event.target.value) })} style={{ flex: 1 }} aria-label="Loyalty" />
-                        <span style={{ fontSize: "0.76rem", textAlign: "right", width: "2rem" }}>{loyalty}</span>
+                        <span style={{ fontSize: "var(--orb-small)", textAlign: "end", width: "2rem" }}>{loyalty}</span>
                     </div>
                     {loyalty < PUPPET_COUP_LOYALTY && (
-                        <div style={{ color: "#fbbf24", fontSize: "0.68rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                        <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                             This low, the puppet starts plotting against its overlord.
                         </div>
                     )}
                     {current?.secrecy === "covert" && (
-                        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                             Covert: only the two of them know, until someone's spies find out.
                         </div>
                     )}
@@ -3242,7 +3176,7 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
                             className="oh-tap-row"
                             disabled={busy}
                             onClick={() => (armed === "annex" ? annex() : setArmed("annex"))}
-                            style={{ ...buttonStyle, borderColor: "rgba(248,113,113,0.5)", color: "#fca5a5", width: "100%" }}
+                            style={{ ...buttonStyle, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)", width: "100%" }}
                         >
                             {armed === "annex" ? `Annex ${current.puppet} and all its land into ${current.overlord} — click again to confirm` : "Annex"}
                         </button>
@@ -3414,7 +3348,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
     }, [tool]);
 
     const statusLine = status && (
-        <div style={{ color: status.startsWith("Failed") ? "#fca5a5" : "rgba(191,219,254,0.9)", fontSize: "0.76rem", marginTop: "0.6rem" }}>
+        <div style={{ color: status.startsWith("Failed") ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
         {status}
         </div>
     );
@@ -3428,7 +3362,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         return (
             <>
             {header(meta.title, meta.subtitle)}
-            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.72rem", lineHeight: 1.45 }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45 }}>
                 Groups are switched off for this game. Turn them back on in the scenario or game editor (Features) to edit them here.
             </div>
             </>
@@ -3567,11 +3501,11 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         };
         const eventRef = (entry) => `event ${entry._eventIndex}`;
         const exactRowStyle = {
-            background: "rgba(255,255,255,0.03)",
-            border: "1px solid rgba(255,255,255,0.07)",
-            borderRadius: 7,
-            color: "rgba(255,255,255,0.66)",
-            fontSize: "0.65rem",
+            background: "var(--orb-raised)",
+            border: "1px solid var(--orb-line-soft)",
+            borderRadius: "var(--orb-radius-in)",
+            color: "var(--orb-muted)",
+            fontSize: "var(--orb-meta)",
             lineHeight: 1.38,
             marginTop: "0.24rem",
             padding: "0.42rem 0.5rem",
@@ -3579,10 +3513,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         };
         const subsectionTitle = (title, count, note = "") => (
             <div style={{ alignItems: "baseline", display: "flex", gap: "0.35rem", justifyContent: "space-between", marginTop: "0.48rem" }}>
-                <div style={{ color: "rgba(255,255,255,0.76)", fontSize: "0.67rem", fontWeight: 750, letterSpacing: "0.02em" }}>
-                    {title} <span style={{ color: "rgba(147,197,253,0.72)", fontWeight: 600 }}>({count})</span>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.02em" }}>
+                    {title} <span style={{ color: "var(--orb-brass-lit)", fontWeight: 600 }}>({count})</span>
                 </div>
-                {note ? <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.58rem", textAlign: "right" }}>{note}</div> : null}
+                {note ? <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textAlign: "end" }}>{note}</div> : null}
             </div>
         );
 
@@ -3603,13 +3537,13 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     style={{
                         background: "transparent",
                         border: 0,
-                        color: "rgba(147,197,253,0.82)",
+                        color: "var(--orb-brass-lit)",
                         cursor: "pointer",
-                        fontSize: "0.63rem",
+                        fontSize: "var(--orb-meta)",
                         fontWeight: 650,
                         marginTop: "0.28rem",
                         padding: "0.15rem 0",
-                        textAlign: "left",
+                        textAlign: "start",
                     }}
                 >
                     {expanded ? "Show fewer" : `… ${hidden} more · click to show all`}
@@ -3644,11 +3578,11 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             <span
                 key={label}
                 style={{
-                    background: value ? "rgba(59,130,246,0.13)" : "rgba(255,255,255,0.04)",
-                    border: `1px solid ${value ? "rgba(96,165,250,0.28)" : "rgba(255,255,255,0.08)"}`,
-                    borderRadius: 999,
-                    color: value ? "rgba(219,234,254,0.95)" : "rgba(255,255,255,0.42)",
-                    fontSize: "0.66rem",
+                    background: value ? "var(--orb-hover)" : "var(--orb-raised)",
+                    border: `1px solid ${value ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`,
+                    borderRadius: "var(--orb-radius-in)",
+                    color: value ? "var(--orb-brass-lit)" : "var(--orb-muted)",
+                    fontSize: "var(--orb-meta)",
                     padding: "0.18rem 0.42rem",
                 }}
             >
@@ -3658,19 +3592,19 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
         return (
             <>
-            {header(meta.title, "Unified GM · natural-language canonical transaction planner")}
+            {header(meta.title, "Describe what should change and review the plan before applying it")}
             <div style={{ overflowY: "auto", paddingRight: "0.15rem" }}>
                 <div style={{
-                    background: "rgba(30,64,175,0.09)",
-                    border: "1px solid rgba(96,165,250,0.18)",
-                    borderRadius: 9,
-                    color: "rgba(219,234,254,0.82)",
-                    fontSize: "0.72rem",
+                    background: "var(--orb-hover)",
+                    border: "1px solid var(--orb-line-chosen)",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: "var(--orb-brass-lit)",
+                    fontSize: "var(--orb-small)",
                     lineHeight: 1.45,
                     marginBottom: "0.7rem",
                     padding: "0.55rem 0.65rem",
                 }}>
-                    <strong style={{ color: "#bfdbfe" }}>Preview → Apply.</strong> Generate a transaction, inspect every canonical operation, then apply that exact preview. Apply performs no second AI call, revalidates the live world immediately before writing, and never advances the date or round.
+                    <strong style={{ color: "var(--orb-brass-lit)" }}>Preview → Apply.</strong> Generate a transaction, inspect every canonical operation, then apply that exact preview. Apply performs no second AI call, revalidates the live world immediately before writing, and never advances the date or round.
                 </div>
 
                 <label style={labelStyle}>Mode</label>
@@ -3688,18 +3622,18 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 style={{
                                     ...buttonStyle,
                                     alignItems: "flex-start",
-                                    background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-                                    borderColor: active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)",
+                                    background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+                                    borderColor: active ? "var(--orb-line)" : "var(--orb-line-soft)",
                                     flexDirection: "column",
                                     gap: "0.18rem",
                                     justifyContent: "flex-start",
                                     minHeight: 74,
                                     padding: "0.55rem",
-                                    textAlign: "left",
+                                    textAlign: "start",
                                 }}
                             >
-                                <span style={{ color: active ? "#f4f4f5" : "rgba(255,255,255,0.8)", fontSize: "0.74rem" }}>{option.title}</span>
-                                <span style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.63rem", fontWeight: 400, lineHeight: 1.3 }}>{option.description}</span>
+                                <span style={{ color: active ? "var(--orb-text)" : "var(--orb-text)", fontSize: "var(--orb-small)" }}>{option.title}</span>
+                                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 400, lineHeight: 1.3 }}>{option.description}</span>
                             </button>
                         );
                     })}
@@ -3738,36 +3672,36 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 >
                     {busy ? "Planning canonical transaction…" : gmPreview ? "Generate New Preview" : "Generate Preview"}
                 </button>
-                <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.69rem", lineHeight: 1.4, marginTop: "0.45rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.45rem" }}>
                     AI interpretation is constrained by the live native GM schema. Wars, relations, agreements and subordinations are structured objects now — no encoded string mini-language and no turn simulation path.
                 </div>
 
                 {gmPreview && (
                     <div style={{
-                        background: "rgba(0,0,0,0.18)",
-                        border: "1px solid rgba(255,255,255,0.11)",
-                        borderRadius: 10,
+                        background: "var(--orb-sunken)",
+                        border: "1px solid var(--orb-line-soft)",
+                        borderRadius: "var(--orb-radius-in)",
                         marginTop: "0.8rem",
                         padding: "0.7rem",
                     }}>
                         <div style={{ alignItems: "center", display: "flex", gap: "0.45rem", justifyContent: "space-between" }}>
                             <div>
-                                <div style={{ color: gmApplied ? "#86efac" : "#93c5fd", fontSize: "0.65rem", fontWeight: 800, letterSpacing: "0.08em" }}>{gmApplied ? "APPLIED · CANON UPDATED" : "PREVIEW ONLY · NOTHING CHANGED"}</div>
-                                <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.62rem", marginTop: "0.16rem" }}>
+                                <div style={{ color: gmApplied ? "var(--orb-good)" : "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em" }}>{gmApplied ? "APPLIED · CANON UPDATED" : "PREVIEW ONLY · NOTHING CHANGED"}</div>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.16rem" }}>
                                     {gmPreview.date || "Current date"} · {gmPreview.mode} · source {gmPreview?.generation?.source || "unknown"}
                                 </div>
                             </div>
-                            <span style={{ border: "1px solid rgba(74,222,128,0.25)", borderRadius: 999, color: "#86efac", fontSize: "0.62rem", padding: "0.2rem 0.42rem" }}>
+                            <span style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-good)", fontSize: "var(--orb-meta)", padding: "0.2rem 0.42rem" }}>
                                 {gmApplied ? "APPLIED" : "VALIDATED"}
                             </span>
                         </div>
 
                         {/* The model's words, already in the player's language: not the interface's to translate. */}
-                        <div data-no-translate={gmPreview.summary ? "" : undefined} style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.75rem", lineHeight: 1.45, marginTop: "0.55rem" }}>
+                        <div data-no-translate={gmPreview.summary ? "" : undefined} style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.55rem" }}>
                             {gmPreview.summary || "No summary returned."}
                         </div>
                         {gmPreview.requestedMode === "auto" && (
-                            <div style={{ border: "1px solid rgba(147,197,253,0.2)", borderRadius: 8, color: "rgba(219,234,254,0.88)", fontSize: "0.68rem", lineHeight: 1.4, marginTop: "0.5rem", padding: "0.48rem 0.55rem" }}>
+                            <div style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.5rem", padding: "0.48rem 0.55rem" }}>
                                 <strong>Auto mode selected:</strong> {modeOptions.find((option) => option.id === gmPreview.mode)?.title || gmPreview.mode}.
                                 <span data-no-translate={gmPreview.modeReason ? "" : undefined}> {gmPreview.modeReason || "The selected native GM mode governs all proposed operations."}</span>
                             </div>
@@ -3781,18 +3715,18 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         className="oh-tap-row"
                                         disabled={busy}
                                         onClick={() => { setGmEditOpen((open) => !open); setGmEditText(""); }}
-                                        style={{ ...buttonStyle, fontSize: "0.68rem", padding: "0.38rem 0.65rem" }}
+                                        style={{ ...buttonStyle, fontSize: "var(--orb-meta)", padding: "0.38rem 0.65rem" }}
                                     >
                                         {gmEditOpen ? "Cancel Edit" : "Edit Preview"}
                                     </button>
                                     {gmPreview.revisionCount > 0 && (
-                                        <span style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.64rem" }}>
+                                        <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                                             {`Revision ${gmPreview.revisionCount}`}
                                         </span>
                                     )}
                                 </div>
                                 {gmEditOpen && (
-                                    <div style={{ background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, marginTop: "0.5rem", padding: "0.55rem" }}>
+                                    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.5rem", padding: "0.55rem" }}>
                                         <label style={labelStyle} htmlFor="gm-preview-revision">What should change?</label>
                                         <textarea
                                             id="gm-preview-revision"
@@ -3803,7 +3737,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                             rows={3}
                                             style={{ ...inputStyle, marginTop: "0.35rem", resize: "vertical" }}
                                         />
-                                        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.63rem", lineHeight: 1.35, marginTop: "0.35rem" }}>
+                                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.35rem" }}>
                                             Unmentioned operations stay in the preview. Nothing is applied until you approve the full revised transaction.
                                         </div>
                                         <button
@@ -3829,10 +3763,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         )}
 
                         {gmNotes.length > 0 && (
-                            <div style={{ border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, marginTop: "0.55rem", padding: "0.45rem 0.55rem" }}>
-                                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.6rem", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase" }}>Left out of this preview</div>
+                            <div style={{ border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.55rem", padding: "0.45rem 0.55rem" }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Left out of this preview</div>
                                 {gmNotes.map((text) => (
-                                    <div key={text} style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.7rem", lineHeight: 1.4, marginTop: "0.25rem" }}>{text}</div>
+                                    <div key={text} style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.25rem" }}>{text}</div>
                                 ))}
                             </div>
                         )}
@@ -3863,8 +3797,8 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 <div style={{ ...labelStyle, marginBottom: "0.3rem", marginTop: 0 }}>Authored events</div>
                                 <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
                                     {events.map((event, index) => (
-                                        <div key={event.id || `${event.date}-${index}`} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "0.5rem 0.55rem" }}>
-                                            <div style={{ color: "rgba(147,197,253,0.82)", fontSize: "0.61rem" }}>EVENT {index} · {event.date || "undated"}</div>
+                                        <div key={event.id || `${event.date}-${index}`} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.55rem" }}>
+                                            <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)" }}>EVENT {index} · {event.date || "undated"}</div>
                                             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", marginTop: "0.28rem" }}>
                                                 {[
                                                     String(event.importance || "minor").toUpperCase(),
@@ -3874,19 +3808,19 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                                     ...(event.warId ? [`WAR · ${event.warId}`] : []),
                                                 ].map((badge) => (
                                                     <span key={badge} style={{
-                                                        background: "rgba(255,255,255,0.05)",
-                                                        border: "1px solid rgba(255,255,255,0.09)",
-                                                        borderRadius: 999,
-                                                        color: "rgba(255,255,255,0.5)",
-                                                        fontSize: "0.56rem",
+                                                        background: "var(--orb-raised)",
+                                                        border: "1px solid var(--orb-line-soft)",
+                                                        borderRadius: "var(--orb-radius-in)",
+                                                        color: "var(--orb-muted)",
+                                                        fontSize: "var(--orb-meta)",
                                                         padding: "0.14rem 0.34rem",
                                                     }}>{badge}</span>
                                                 ))}
                                             </div>
-                                            <div data-no-translate style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.74rem", fontWeight: 650, marginTop: "0.22rem" }}>{event.title}</div>
-                                            <div data-no-translate style={{ color: "rgba(255,255,255,0.54)", fontSize: "0.68rem", lineHeight: 1.35, marginTop: "0.2rem" }}>{event.description}</div>
+                                            <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 650, marginTop: "0.22rem" }}>{event.title}</div>
+                                            <div data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.2rem" }}>{event.description}</div>
                                             {Array.isArray(event.combatants) && event.combatants.length > 0 ? (
-                                                <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", marginTop: "0.24rem" }}>Combatants: {event.combatants.join(" · ")}</div>
+                                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.24rem" }}>Combatants: {event.combatants.join(" · ")}</div>
                                             ) : null}
                                         </div>
                                     ))}
@@ -3896,7 +3830,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
                         <div style={{ marginTop: "0.72rem" }}>
                             <div style={{ ...labelStyle, marginBottom: "0.15rem", marginTop: 0 }}>Exact canonical changes</div>
-                            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.62rem", lineHeight: 1.35 }}>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35 }}>
                                 These are the individual operations the Apply step would execute. Authored prose above is not a substitute for these state changes.
                             </div>
 
@@ -3904,15 +3838,15 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 <div style={{ marginTop: "0.5rem" }}>
                                     {subsectionTitle("Territory · legal sovereignty", transferOps.length, transferOps.length ? "legal owner changes" : "unchanged")}
                                     {transferOps.length === 0 ? (
-                                        <div style={{ ...exactRowStyle, color: "rgba(134,239,172,0.72)" }}>
+                                        <div style={{ ...exactRowStyle, color: "var(--orb-good)" }}>
                                             NONE · legal sovereignty remains with the current sovereigns.
                                         </div>
                                     ) : visibleOperationRows("territory-sovereignty", transferOps).map((entry, index) => (
                                         <div key={`transfer-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{entry.regionName || entry.regionId || "Unknown region"}</strong>
+                                            <strong style={{ color: "var(--orb-text)" }}>{entry.regionName || entry.regionId || "Unknown region"}</strong>
                                             {` · ${entry.fromCode || "unclaimed"} → ${entry.toCode || "unclaimed"}${entry.wholeCountry ? " · whole country" : ""}`}
-                                            <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
-                                            {entry.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
+                                            <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
+                                            {entry.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
                                         </div>
                                     ))}
                                     {operationExpander("territory-sovereignty", transferOps.length)}
@@ -3928,9 +3862,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         if (entry.op === "clear_contest") detail = `CLEAR CONTEST · controller ${entry.fromCode || "unknown"}${entry.clearAll ? " · all claimants" : ` · claimant ${entry.claimantCode || "unknown"}`}`;
                                         return (
                                             <div key={`control-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                                <strong style={{ color: "rgba(255,255,255,0.88)" }}>{region}</strong> · {detail}
-                                                <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
-                                                {entry.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
+                                                <strong style={{ color: "var(--orb-text)" }}>{region}</strong> · {detail}
+                                                <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
+                                                {entry.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
                                             </div>
                                         );
                                     })}
@@ -3941,10 +3875,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         <div style={exactRowStyle}>NONE</div>
                                     ) : visibleOperationRows("territory-claims", claimOps).map((entry, index) => (
                                         <div key={`claim-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{entry.regionName || entry.regionId || "Unknown region"}</strong>
+                                            <strong style={{ color: "var(--orb-text)" }}>{entry.regionName || entry.regionId || "Unknown region"}</strong>
                                             {` · ${entry.drop ? "CLAIM WITHDRAWN" : "CLAIMED"} by ${entry.claimantCode || "unknown"}`}
-                                            <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
-                                            {entry.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
+                                            <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
+                                            {entry.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
                                         </div>
                                     ))}
                                     {operationExpander("territory-claims", claimOps.length)}
@@ -3963,16 +3897,16 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         ));
                                         return (
                                             <div key={`polity-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                                <strong style={{ color: "rgba(255,255,255,0.88)" }}>
+                                                <strong style={{ color: "var(--orb-text)" }}>
                                                     {String(entry.operation || "update").toUpperCase()} · {stableIdentity}{hasDistinctDisplayName ? ` → ${displayName}` : ""}
                                                 </strong>
-                                                <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
+                                                <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
                                                 {hasDistinctDisplayName ? (
-                                                    <div style={{ color: "rgba(147,197,253,0.62)", marginTop: "0.14rem" }}>
+                                                    <div style={{ color: "var(--orb-brass-lit)", marginTop: "0.14rem" }}>
                                                         Stable identity: {stableIdentity} · current/display name: {displayName}
                                                     </div>
                                                 ) : null}
-                                                {Object.keys(details).length > 0 ? <div style={{ color: "rgba(255,255,255,0.44)", marginTop: "0.14rem" }}>{compactJson(details)}</div> : null}
+                                                {Object.keys(details).length > 0 ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{compactJson(details)}</div> : null}
                                             </div>
                                         );
                                     })}
@@ -3987,11 +3921,11 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         try { args = JSON.parse(entry.argsJson); } catch { /* keep raw text */ }
                                         return (
                                             <div key={`politics-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                                <strong style={{ color: "rgba(255,255,255,0.88)" }}>
+                                                <strong style={{ color: "var(--orb-text)" }}>
                                                     {String(entry.op || "update").toUpperCase()} · {entry.polityKey || entry.polity || entry.country || "Unknown polity"}
                                                 </strong>
-                                                <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
-                                                <div style={{ color: "rgba(255,255,255,0.5)", marginTop: "0.14rem" }}>
+                                                <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
+                                                <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>
                                                     {compactJson(args)}
                                                 </div>
                                             </div>
@@ -4005,9 +3939,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Authoritative Stats baselines", statPatches.length)}
                                     {statPatches.map((entry, index) => (
                                         <div key={`stat-${entry.country}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{entry.country}</strong> · {compactJson(entry.patch)}
-                                            {Array.isArray(entry.eventIndexes) && entry.eventIndexes.length > 0 ? <span style={{ color: "rgba(255,255,255,0.34)" }}> · events {entry.eventIndexes.join(", ")}</span> : null}
-                                            {entry.reason ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.reason}</div> : null}
+                                            <strong style={{ color: "var(--orb-text)" }}>{entry.country}</strong> · {compactJson(entry.patch)}
+                                            {Array.isArray(entry.eventIndexes) && entry.eventIndexes.length > 0 ? <span style={{ color: "var(--orb-muted)" }}> · events {entry.eventIndexes.join(", ")}</span> : null}
+                                            {entry.reason ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.reason}</div> : null}
                                         </div>
                                     ))}
                                 </div>
@@ -4023,7 +3957,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         if (entry.op === "attack") detail = `ATTACK · ${entry.unitId || "unknown unit"} → ${entry.targetUnitId || "unknown target"}`;
                                         if (entry.op === "strength") detail = `STRENGTH · ${entry.unitId || "unknown unit"} → ${entry.strength ?? "?"}`;
                                         if (entry.op === "remove") detail = `REMOVE · ${entry.unitId || "unknown unit"}`;
-                                        return <div key={`unit-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}><strong style={{ color: "rgba(255,255,255,0.88)" }}>{detail}</strong><span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>{entry.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.note}</div> : null}</div>;
+                                        return <div key={`unit-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}><strong style={{ color: "var(--orb-text)" }}>{detail}</strong><span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>{entry.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.note}</div> : null}</div>;
                                     })}
                                 </div>
                             )}
@@ -4049,7 +3983,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                             if (changes.length) detail += ` · ${changes.join(" · ")}`;
                                         }
                                         if (entry.op === "rename") detail += ` → ${entry.newName || "unnamed"}`;
-                                        return <div key={`marker-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}><strong style={{ color: "rgba(255,255,255,0.88)" }}>{detail}</strong><span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>{patch.note || entry.marker?.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{patch.note || entry.marker?.note}</div> : null}</div>;
+                                        return <div key={`marker-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}><strong style={{ color: "var(--orb-text)" }}>{detail}</strong><span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>{patch.note || entry.marker?.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{patch.note || entry.marker?.note}</div> : null}</div>;
                                     })}
                                 </div>
                             )}
@@ -4061,13 +3995,13 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         const regions = Array.isArray(entry.regionIds) ? entry.regionIds : [];
                                         return (
                                             <div key={`group-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                                <strong style={{ color: "rgba(255,255,255,0.88)" }}>
+                                                <strong style={{ color: "var(--orb-text)" }}>
                                                     {String(entry.op || "update").toUpperCase()} · {entry.name || "Unnamed group"}{entry.newName ? ` → ${entry.newName}` : ""}
                                                 </strong>
-                                                <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
+                                                <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
                                                 {regions.length > 0 ? <div style={{ marginTop: "0.12rem" }}>{`Regions: ${regions.join(", ")}`}</div> : null}
-                                                {entry.description ? <div style={{ color: "rgba(255,255,255,0.44)", marginTop: "0.12rem" }}>{entry.description}</div> : null}
-                                                {entry.note ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
+                                                {entry.description ? <div style={{ color: "var(--orb-muted)", marginTop: "0.12rem" }}>{entry.description}</div> : null}
+                                                {entry.note ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.note}</div> : null}
                                             </div>
                                         );
                                     })}
@@ -4079,16 +4013,16 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Institutions", institutionOps.length, "world.institutions")}
                                     {institutionOps.map((entry, index) => (
                                         <div key={`institution-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>
+                                            <strong style={{ color: "var(--orb-text)" }}>
                                                 {String(entry.op || "update").toUpperCase()} · {entry.name || entry.institutionId || "Unknown institution"}
                                             </strong>
-                                            <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
+                                            <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
                                             <div style={{ marginTop: "0.12rem" }}>
                                                 {entry.targetPolity
                                                     ? `Actor: ${entry.actorPolity || "—"} · Target: ${entry.targetPolity}`
                                                     : `Actor: ${entry.actorPolity || "—"}`}
                                             </div>
-                                            {entry.reason || entry.terms ? <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.14rem" }}>{entry.reason || entry.terms}</div> : null}
+                                            {entry.reason || entry.terms ? <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>{entry.reason || entry.terms}</div> : null}
                                         </div>
                                     ))}
                                 </div>
@@ -4099,9 +4033,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Other operations", ops.length, field)}
                                     {ops.map((entry, index) => (
                                         <div key={`other-${field}-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{String(entry.op || entry.operation || "operation").toUpperCase()}</strong>
-                                            <span style={{ color: "rgba(255,255,255,0.34)" }}> · {eventRef(entry)}</span>
-                                            <div style={{ color: "rgba(255,255,255,0.5)", marginTop: "0.14rem" }}>
+                                            <strong style={{ color: "var(--orb-text)" }}>{String(entry.op || entry.operation || "operation").toUpperCase()}</strong>
+                                            <span style={{ color: "var(--orb-muted)" }}> · {eventRef(entry)}</span>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.14rem" }}>
                                                 {compactJson(Object.fromEntries(Object.entries(entry).filter(([key]) => !key.startsWith("_"))))}
                                             </div>
                                         </div>
@@ -4114,18 +4048,18 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Persistent storylines", storylineUpdates.length, "world.storylines")}
                                     {storylineUpdates.map((entry, index) => (
                                         <div key={`storyline-${entry.id}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>
+                                            <strong style={{ color: "var(--orb-text)" }}>
                                                 {String(entry.status || "active").toUpperCase()} · {entry.id || "unnamed-storyline"}
                                             </strong>
-                                            <span style={{ color: "rgba(255,255,255,0.46)" }}>
+                                            <span style={{ color: "var(--orb-muted)" }}>
                                                 {` · pressure ${Number.isFinite(Number(entry.pressure)) ? Number(entry.pressure) : "—"} · momentum ${Number.isFinite(Number(entry.momentum)) ? Number(entry.momentum) : "—"}`}
                                             </span>
-                                            {entry.title ? <div style={{ marginTop: "0.12rem", color: "rgba(255,255,255,0.68)" }}>{entry.title}</div> : null}
-                                            <div style={{ color: "rgba(255,255,255,0.38)", marginTop: "0.1rem" }}>
+                                            {entry.title ? <div style={{ marginTop: "0.12rem", color: "var(--orb-muted)" }}>{entry.title}</div> : null}
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>
                                                 Participants: {entry.participants?.join(", ") || "—"} · Events: {entry.eventIndexes?.join(", ") || "—"}
                                                 {entry.startedDate ? ` · Started: ${entry.startedDate}` : ""}
                                             </div>
-                                            {entry.state ? <div style={{ color: "rgba(255,255,255,0.48)", marginTop: "0.12rem", lineHeight: 1.35 }}>{entry.state}</div> : null}
+                                            {entry.state ? <div style={{ color: "var(--orb-muted)", marginTop: "0.12rem", lineHeight: 1.35 }}>{entry.state}</div> : null}
                                         </div>
                                     ))}
                                 </div>
@@ -4136,9 +4070,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Wars", warUpdates.length, "world.wars")}
                                     {warUpdates.map((entry, index) => (
                                         <div key={`war-${entry.id}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{String(entry.op || "update").toUpperCase()} · {entry.id}</strong>
+                                            <strong style={{ color: "var(--orb-text)" }}>{String(entry.op || "update").toUpperCase()} · {entry.id}</strong>
                                             <div style={{ marginTop: "0.12rem" }}>Actors: {entry.actors?.join(", ") || "—"}{entry.opponents?.length ? ` · Opponents: ${entry.opponents.join(", ")}` : ""}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.36)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.note ? ` · ${entry.note}` : ""}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.note ? ` · ${entry.note}` : ""}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -4149,8 +4083,8 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Relations", relationUpdates.length, "world.relations")}
                                     {relationUpdates.map((entry, index) => (
                                         <div key={`relation-${entry.a}-${entry.b}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{entry.a} ↔ {entry.b}</strong> · {entry.score} · {entry.status}
-                                            <div style={{ color: "rgba(255,255,255,0.38)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.summary ? ` · ${entry.summary}` : ""}</div>
+                                            <strong style={{ color: "var(--orb-text)" }}>{entry.a} ↔ {entry.b}</strong> · {entry.score} · {entry.status}
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.summary ? ` · ${entry.summary}` : ""}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -4161,9 +4095,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Agreements", agreementUpdates.length, "world.agreements")}
                                     {agreementUpdates.map((entry, index) => (
                                         <div key={`agreement-${entry.id}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{String(entry.op || "update").toUpperCase()} · {entry.id}</strong> · {entry.type}
+                                            <strong style={{ color: "var(--orb-text)" }}>{String(entry.op || "update").toUpperCase()} · {entry.id}</strong> · {entry.type}
                                             <div style={{ marginTop: "0.12rem" }}>Parties: {entry.parties?.join(", ") || "—"}{entry.title ? ` · ${entry.title}` : ""}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.38)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.terms ? ` · ${entry.terms}` : ""}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.terms ? ` · ${entry.terms}` : ""}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -4174,9 +4108,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Subordinations", puppetUpdates.length, "world.puppets")}
                                     {puppetUpdates.map((entry, index) => (
                                         <div key={`puppet-${entry.overlord}-${entry.puppet}-${entry.op}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>{String(entry.op || "update").toUpperCase()} · {entry.overlord || "Unknown overlord"} → {entry.puppet || "Unknown puppet"}</strong>
+                                            <strong style={{ color: "var(--orb-text)" }}>{String(entry.op || "update").toUpperCase()} · {entry.overlord || "Unknown overlord"} → {entry.puppet || "Unknown puppet"}</strong>
                                             <div style={{ marginTop: "0.12rem" }}>Kind: {entry.kind || "—"} · Secrecy: {entry.secrecy || "—"} · Loyalty: {Number.isFinite(Number(entry.loyalty)) ? Number(entry.loyalty) : "—"}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.38)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.note ? ` · ${entry.note}` : ""}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>Events: {entry.eventIndexes?.join(", ") || "—"}{entry.note ? ` · ${entry.note}` : ""}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -4187,17 +4121,17 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     {subsectionTitle("Diplomatic chats", eventChats.length + outreach.length)}
                                     {eventChats.map((entry, index) => (
                                         <div key={`event-chat-${entry._eventIndex}-${entry._opIndex}-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>EVENT CHAT · {entry.title || "Untitled"}</strong> · speaker {entry.speaker || "unknown"}
+                                            <strong style={{ color: "var(--orb-text)" }}>EVENT CHAT · {entry.title || "Untitled"}</strong> · speaker {entry.speaker || "unknown"}
                                             <div style={{ marginTop: "0.12rem" }}>Participants: {(entry.countries || []).map((country) => country?.name || country).filter(Boolean).join(", ") || "—"}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.1rem" }}>{entry.openingMessage || ""}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.3)", marginTop: "0.1rem" }}>{eventRef(entry)}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>{entry.openingMessage || ""}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>{eventRef(entry)}</div>
                                         </div>
                                     ))}
                                     {outreach.map((entry, index) => (
                                         <div key={`outreach-${index}`} style={exactRowStyle}>
-                                            <strong style={{ color: "rgba(255,255,255,0.88)" }}>OUTREACH · {entry.title || "Untitled"}</strong> · speaker {entry.speaker || "unknown"}
+                                            <strong style={{ color: "var(--orb-text)" }}>OUTREACH · {entry.title || "Untitled"}</strong> · speaker {entry.speaker || "unknown"}
                                             <div style={{ marginTop: "0.12rem" }}>Participants: {(entry.countries || []).map((country) => country?.name || country).filter(Boolean).join(", ") || "—"}</div>
-                                            <div style={{ color: "rgba(255,255,255,0.42)", marginTop: "0.1rem" }}>{entry.openingMessage || ""}</div>
+                                            <div style={{ color: "var(--orb-muted)", marginTop: "0.1rem" }}>{entry.openingMessage || ""}</div>
                                         </div>
                                     ))}
                                 </div>
@@ -4231,7 +4165,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 ...primaryButtonStyle,
                                 cursor: busy || gmApplied ? "not-allowed" : "pointer",
                                 bottom: "0.45rem",
-                                boxShadow: "0 -10px 24px rgba(8,12,20,0.88)",
+                                boxShadow: "var(--orb-shadow)",
                                 marginTop: "0.75rem",
                                 opacity: busy || gmApplied ? 0.52 : 1,
                                 position: "sticky",
@@ -4241,7 +4175,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         >
                             {busy ? "Applying canonical transaction…" : gmApplied ? "Applied ✓" : "Apply Transaction"}
                         </button>
-                        <div style={{ color: gmApplied ? "rgba(134,239,172,0.72)" : "rgba(255,255,255,0.4)", fontSize: "0.64rem", lineHeight: 1.35, marginTop: "0.35rem", textAlign: "center" }}>
+                        <div style={{ color: gmApplied ? "var(--orb-good)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.35rem", textAlign: "center" }}>
                             {gmApplied
                                 ? `Applied as ${gmApplyResult.transactionId}. Date and round were not advanced.`
                                 : "Apply uses this exact preview, revalidates current canon, writes through native seams, and records a persistent GM audit entry."}
@@ -4307,14 +4241,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             {/* Scrolls on a phone: a sixteen-row document under the notes is
                 taller than a phone's panel, which cut off the Save buttons. */}
             <div style={{ display: "flex", flexDirection: "column", minHeight: 0, ...(isMobile || touch ? { overflowY: "auto" } : null) }}>
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginBottom: "0.5rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.5rem" }}>
             Every event stays in the timeline in full. When enough have piled up, a pass folds the older ones into this document — the first pass writes it, every later one rewrites it with the new period added and unimportant older material condensed to stay near {HISTORY_CONSOLIDATION.documentWordBudget} words — and the AI is shown the document in their place, plus the newest {HISTORY_CONSOLIDATION.retainEvents} events one by one.
             </div>
             {data === null && (
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.76rem" }}>Reading the campaign…</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Reading the campaign…</div>
             )}
             {data !== null && (
-                <div style={{ ...editorFieldStyle, color: "rgba(255,255,255,0.72)", fontSize: "0.74rem", lineHeight: 1.45, marginBottom: "0.5rem" }}>
+                <div style={{ ...editorFieldStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginBottom: "0.5rem" }}>
                 <div>{data.totalEvents} events in the timeline. {data.status.text}</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.45rem" }}>
                 {confirmingReset ? (
@@ -4363,7 +4297,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             )}
             {passes.length > 0 && (
                 <details style={{ marginTop: "0.6rem" }}>
-                <summary style={{ cursor: "pointer", color: "rgba(255,255,255,0.6)", fontSize: "0.74rem", ...(touch ? TOUCH_SUMMARY : null) }}>{passes.length} pass{passes.length === 1 ? "" : "es"} so far — what each one folded</summary>
+                <summary style={{ cursor: "pointer", color: "var(--orb-muted)", fontSize: "var(--orb-small)", ...(touch ? TOUCH_SUMMARY : null) }}>{passes.length} pass{passes.length === 1 ? "" : "es"} so far — what each one folded</summary>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.4rem", maxHeight: "18rem", overflowY: "auto" }}>
                 {passes.map((entry, index) => {
                     const summary = String(entry?.summary ?? "");
@@ -4376,9 +4310,9 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         entry?.source === "fallback" ? "written without the AI" : "",
                     ].filter(Boolean).join(" · ");
                     return (
-                        <div key={`${entry?.throughEventId || "pass"}-${index}`} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "0.5rem 0.6rem" }}>
-                        <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.68rem", marginBottom: "0.3rem" }}>{metaLine}</div>
-                        <div style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.74rem", lineHeight: 1.45, maxHeight: "8rem", overflowY: "auto", whiteSpace: "pre-wrap" }}>{summary}</div>
+                        <div key={`${entry?.throughEventId || "pass"}-${index}`} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.6rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginBottom: "0.3rem" }}>{metaLine}</div>
+                        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, maxHeight: "8rem", overflowY: "auto", whiteSpace: "pre-wrap" }}>{summary}</div>
                         </div>
                     );
                 })}
@@ -4397,14 +4331,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             <>
             {header(meta.title, meta.subtitle)}
             <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginBottom: "0.5rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.5rem" }}>
             Restore the game to how it was at the start of an earlier turn. This permanently discards every turn played after the one you pick.
             </div>
             {items === null && (
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.76rem" }}>Loading restore points…</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Loading restore points…</div>
             )}
             {items !== null && snapshots.length === 0 && (
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.76rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
                 No restore points yet — one is captured automatically at the start of each turn. Play a turn, then come back.
                 </div>
             )}
@@ -4413,11 +4347,11 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 const confirming = editingId === snap.id;
                 const dateLabel = snap.fromDate ? String(snap.fromDate) : "";
                 return (
-                    <div key={snap.id} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "0.5rem 0.6rem" }}>
+                    <div key={snap.id} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.6rem" }}>
                     <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "space-between" }}>
                     <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: "0.82rem", fontWeight: 700 }}>Round {snap.round}{dateLabel ? ` · ${dateLabel}` : ""}</div>
-                    <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.68rem" }}>
+                    <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>Round {snap.round}{dateLabel ? ` · ${dateLabel}` : ""}</div>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                     {index === 0 ? "undoes the most recent turn" : `undoes the last ${index + 1} turns`}
                     </div>
                     </div>
@@ -4474,7 +4408,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             <>
             {header(meta.title, meta.subtitle)}
             <div>
-            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.78rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
             Currently playing: <strong>{nameOf(game?.country)}</strong>
             </div>
             <label style={labelStyle}>New country</label>
@@ -4515,16 +4449,16 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             {header(meta.title, meta.subtitle)}
             <div style={{ overflowY: "auto", paddingRight: "0.12rem" }}>
                 <div style={{
-                    background: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.21)",
-                    borderRadius: 9,
-                    color: "rgba(255,255,255,0.72)",
-                    fontSize: "0.68rem",
+                    background: "var(--orb-raised)",
+                    border: "1px solid var(--orb-line)",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: "var(--orb-text)",
+                    fontSize: "var(--orb-meta)",
                     lineHeight: 1.45,
                     marginBottom: "0.55rem",
                     padding: "0.58rem 0.68rem",
                 }}>
-                    <strong style={{ color: "#f4f4f5", display: "block", fontSize: "0.72rem", marginBottom: "0.12rem" }}>
+                    <strong style={{ color: "var(--orb-text)", display: "block", fontSize: "var(--orb-small)", marginBottom: "0.12rem" }}>
                         HOW THINGS GO FOR YOU
                     </strong>
                     Difficulty decides how things tend to go for you. On the easy levels your orders usually succeed and luck breaks your way; on Medium the world is realistic; on the hard levels your orders fall short and luck breaks against you. At every level each outcome has a cause, and what you order is always attempted.
@@ -4550,39 +4484,39 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 style={{
                                     ...buttonStyle,
                                     alignItems: "flex-start",
-                                    background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.05)",
-                                    border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.10)",
+                                    background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+                                    border: active ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
                                     flexDirection: "column",
                                     gap: "0.26rem",
                                     minHeight: "6.1rem",
                                     padding: "0.58rem 0.62rem",
-                                    textAlign: "left",
+                                    textAlign: "start",
                                 }}
                             >
                                 <div style={{ alignItems: "center", display: "flex", gap: "0.42rem", width: "100%" }}>
-                                    <span style={{ fontSize: "1.15rem", lineHeight: 1 }}>{level.emoji}</span>
+                                    <span style={{ fontSize: "var(--orb-title)", lineHeight: 1 }}>{level.emoji}</span>
                                     <div style={{ minWidth: 0 }}>
                                         <div style={{ alignItems: "center", display: "flex", gap: "0.3rem" }}>
-                                            <strong style={{ color: "#fff", fontSize: "0.76rem" }}>{level.label}</strong>
+                                            <strong style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{level.label}</strong>
                                             {active && (
                                                 <span style={{
-                                                    background: "rgba(255,255,255,0.1)",
-                                                    border: "1px solid rgba(255,255,255,0.23)",
-                                                    borderRadius: 999,
-                                                    color: "#f4f4f5",
-                                                    fontSize: "0.5rem",
-                                                    fontWeight: 900,
+                                                    background: "var(--orb-hover)",
+                                                    border: "1px solid var(--orb-line)",
+                                                    borderRadius: "var(--orb-radius-in)",
+                                                    color: "var(--orb-text)",
+                                                    fontSize: "var(--orb-meta)",
+                                                    fontWeight: 700,
                                                     letterSpacing: "0.04em",
                                                     padding: "0.08rem 0.28rem",
                                                 }}>ACTIVE</span>
                                             )}
                                         </div>
-                                        <div style={{ color: active ? "#e4e4e7" : "rgba(255,255,255,0.48)", fontSize: "0.58rem", marginTop: "0.06rem" }}>
+                                        <div style={{ color: active ? "var(--orb-text)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.06rem" }}>
                                             {level.blurb}
                                         </div>
                                     </div>
                                 </div>
-                                <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.59rem", lineHeight: 1.35 }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35 }}>
                                     {level.description}
                                 </div>
                             </button>
@@ -4593,44 +4527,44 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 <div style={{ ...editorFieldStyle, marginTop: "0.58rem" }}>
                     <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
                         <div>
-                            <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.56rem", fontWeight: 900, letterSpacing: "0.08em" }}>CURRENT BEHAVIOR</div>
-                            <div style={{ color: "#fff", fontSize: "0.82rem", fontWeight: 800, marginTop: "0.08rem" }}>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em" }}>CURRENT BEHAVIOR</div>
+                            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.08rem" }}>
                                 {currentMeta.emoji} {currentMeta.label}
                             </div>
                         </div>
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.58rem", textAlign: "right" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textAlign: "end" }}>
                             Applies from the next AI decision
                         </div>
                     </div>
 
                     <div style={{ display: "grid", gap: "0.34rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.5rem" }}>
                         {profileRows.map(([label, value]) => (
-                            <div key={label} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 7, padding: "0.38rem 0.45rem" }}>
-                                <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.51rem", fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</div>
-                                <div style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.67rem", fontWeight: 700, marginTop: "0.08rem" }}>{value}</div>
+                            <div key={label} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.38rem 0.45rem" }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>{label}</div>
+                                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.08rem" }}>{value}</div>
                             </div>
                         ))}
                     </div>
 
                     <div style={{ display: "grid", gap: "0.22rem", marginTop: "0.48rem" }}>
                         {(currentMeta.effects ?? []).map((effect) => (
-                            <div key={effect} style={{ color: "rgba(255,255,255,0.56)", fontSize: "0.6rem", lineHeight: 1.38 }}>
-                                <span style={{ color: "#d4d4d8", marginRight: "0.28rem" }}>◆</span>{effect}
+                            <div key={effect} style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.38 }}>
+                                <span style={{ color: "var(--orb-text)", marginRight: "0.28rem" }}>◆</span>{effect}
                             </div>
                         ))}
                     </div>
                 </div>
 
                 <div style={{
-                    border: "1px solid rgba(34,197,94,0.20)",
-                    borderRadius: 8,
-                    color: "rgba(255,255,255,0.48)",
-                    fontSize: "0.58rem",
+                    border: "1px solid var(--orb-line-chosen)",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: "var(--orb-muted)",
+                    fontSize: "var(--orb-meta)",
                     lineHeight: 1.42,
                     marginTop: "0.5rem",
                     padding: "0.48rem 0.58rem",
                 }}>
-                    <strong style={{ color: "rgba(187,247,208,0.82)" }}>Difficulty-neutral systems:</strong> GM/Cheats edits, canonical Stats arithmetic, geography resolution, territory/control semantics, timeline curation, and unit/territory directors. Difficulty cannot silently rewrite those systems.
+                    <strong style={{ color: "var(--orb-good)" }}>Difficulty-neutral systems:</strong> GM/Cheats edits, canonical Stats arithmetic, geography resolution, territory/control semantics, timeline curation, and unit/territory directors. Difficulty cannot silently rewrite those systems.
                 </div>
 
                 {statusLine}
@@ -4717,7 +4651,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             >
             Start clicking the map
             </button>
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", marginTop: "0.5rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.5rem" }}>
             The map repaints ownership within ~5 seconds of each change.
             </div>
             {statusLine}
@@ -4794,7 +4728,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         const isContested = claimants.length > 0;
         const isOccupied = Boolean(controller && sovereign && controller !== sovereign);
         const stateLabel = !controller ? "Unclaimed" : isOccupied ? "Occupied" : isContested ? "Disputed" : "Held";
-        const stateTone = isOccupied ? "#fcd34d" : isContested ? "#e4e4e7" : controller ? "#86efac" : "rgba(255,255,255,0.55)";
+        const stateTone = isOccupied ? "var(--orb-brass-bright)" : isContested ? "var(--orb-text)" : controller ? "var(--orb-good)" : "var(--orb-muted)";
 
         const normalizeClaimants = (raw, currentOwner = "") => [...new Set(
             (Array.isArray(raw)
@@ -4923,10 +4857,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             return message;
         };
 
-        const infoRow = (label, value, tone = "rgba(255,255,255,0.86)") => (
+        const infoRow = (label, value, tone = "var(--orb-muted)") => (
             <div style={{ display: "grid", gap: "0.45rem", gridTemplateColumns: "7.4rem minmax(0, 1fr)", alignItems: "start" }}>
-                <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.66rem", fontWeight: 750, textTransform: "uppercase" }}>{label}</div>
-                <div style={{ color: tone, fontSize: "0.76rem", fontWeight: 650, minWidth: 0, overflowWrap: "anywhere" }}>{value || "—"}</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase" }}>{label}</div>
+                <div style={{ color: tone, fontSize: "var(--orb-small)", fontWeight: 650, minWidth: 0, overflowWrap: "anywhere" }}>{value || "—"}</div>
             </div>
         );
 
@@ -4934,8 +4868,8 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             <>
             {header(meta.title, meta.subtitle)}
             <div style={{ overflowY: "auto", paddingRight: "0.08rem" }}>
-                <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.17)", borderRadius: 10, color: "#e4e4e7", fontSize: "0.68rem", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
-                    <strong style={{ color: "#f4f4f5" }}>Canonical now · evolvable later.</strong> Region edits change the present territorial state only. Future wars, treaties and simulated events remain free to move it again.
+                <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.55rem 0.65rem" }}>
+                    Region edits take effect now. Later wars and treaties can change borders again.
                 </div>
 
                 <button
@@ -4962,25 +4896,25 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem", padding: "0.58rem 0.65rem" }}>
                         <div style={{ alignItems: "flex-start", display: "flex", gap: "0.65rem", justifyContent: "space-between" }}>
                             <div style={{ minWidth: 0 }}>
-                                <div style={{ color: "#fff", fontSize: "0.92rem", fontWeight: 850, overflowWrap: "anywhere" }}>{fields.name || regionId}</div>
-                                <div style={{ color: "rgba(255,255,255,0.36)", fontSize: "0.61rem", marginTop: "0.12rem" }}>{regionId}</div>
+                                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, overflowWrap: "anywhere" }}>{fields.name || regionId}</div>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.12rem" }}>{regionId}</div>
                             </div>
-                            <span style={{ background: `${stateTone}18`, border: `1px solid ${stateTone}55`, borderRadius: 999, color: stateTone, flexShrink: 0, fontSize: "0.6rem", fontWeight: 800, letterSpacing: "0.04em", padding: "0.22rem 0.5rem", textTransform: "uppercase" }}>
+                            <span style={{ background: `${stateTone}18`, border: `1px solid ${stateTone}55`, borderRadius: "var(--orb-radius-in)", color: stateTone, flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", padding: "0.22rem 0.5rem", textTransform: "uppercase" }}>
                                 {stateLabel}
                             </span>
                         </div>
-                        <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", display: "grid", gap: "0.38rem", marginTop: "0.52rem", paddingTop: "0.52rem" }}>
+                        <div style={{ borderTop: "1px solid var(--orb-line-soft)", display: "grid", gap: "0.38rem", marginTop: "0.52rem", paddingTop: "0.52rem" }}>
                             {infoRow("Base geography", nameOf(fields.baseOwner) || countryNameFromBaseCode(fields.baseGid0))}
-                            {fields.baseGid0 && infoRow("Base GID₀", fields.baseGid0, "rgba(255,255,255,0.58)")}
-                            {infoRow("Controller", nameOf(controller), isOccupied ? "#fcd34d" : "#d1fae5")}
-                            {infoRow("Sovereign", nameOf(sovereign), isOccupied ? "#fde68a" : "rgba(255,255,255,0.86)")}
-                            {infoRow("Claimants", claimants.length ? claimants.map(nameOf).join(", ") : "None", claimants.length ? "#f4f4f5" : "rgba(255,255,255,0.55)")}
+                            {fields.baseGid0 && infoRow("Base GID₀", fields.baseGid0, "var(--orb-muted)")}
+                            {infoRow("Controller", nameOf(controller), isOccupied ? "var(--orb-watch)" : "var(--orb-good)")}
+                            {infoRow("Sovereign", nameOf(sovereign), isOccupied ? "var(--orb-watch)" : "var(--orb-muted)")}
+                            {infoRow("Claimants", claimants.length ? claimants.map(nameOf).join(", ") : "None", claimants.length ? "var(--orb-text)" : "var(--orb-muted)")}
                         </div>
                     </div>
 
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem" }}>
                         <div style={editorSectionLabelStyle}>De-facto control</div>
-                        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.65rem", lineHeight: 1.4, marginBottom: "0.45rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginBottom: "0.45rem" }}>
                             Changes who physically administers the region. This uses the same canonical control semantics as occupation/liberation: legal sovereignty stays put and displaced parties may remain claimants.
                         </div>
                         <PolitySelect polities={polities} value={fields.controllerTarget ?? controller} onChange={(value) => setFields({ ...fields, controllerTarget: value })} placeholder="Unclaimed / no controller" />
@@ -5037,7 +4971,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem" }}>
                         <div style={editorSectionLabelStyle}>Legal sovereignty</div>
-                        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.65rem", lineHeight: 1.4, marginBottom: "0.45rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginBottom: "0.45rem" }}>
                             Formal title only. A legal transfer also moves administration when the old sovereign still controls the ground; a genuine third-party occupier is preserved.
                         </div>
                         <PolitySelect polities={polities} value={fields.sovereignTarget ?? sovereign} onChange={(value) => setFields({ ...fields, sovereignTarget: value })} placeholder="Pick legal sovereign…" />
@@ -5063,14 +4997,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem" }}>
                         <div style={editorSectionLabelStyle}>Claims & disputed state</div>
-                        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.65rem", lineHeight: 1.4, marginBottom: "0.45rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginBottom: "0.45rem" }}>
                             A claim marks the region disputed — striped in the claimant's colour — without moving the border.
                         </div>
                         {claimants.length ? (
                             <div style={{ display: "flex", flexDirection: "column", gap: "0.32rem" }}>
                                 {claimants.map((claimant) => (
-                                    <div key={claimant} style={{ alignItems: "center", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.38rem 0.5rem" }}>
-                                        <span style={{ color: "#f4f4f5", fontSize: "0.73rem", fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{nameOf(claimant)}</span>
+                                    <div key={claimant} style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.38rem 0.5rem" }}>
+                                        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>{nameOf(claimant)}</span>
                                         <button
                                             type="button"
                                             className="oh-tap-row"
@@ -5084,7 +5018,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                                     note: "Region Inspector withdraws a claim",
                                                 }],
                                             }, `${nameOf(claimant)}'s claim withdrawn.`))}
-                                            style={{ ...buttonStyle, flexShrink: 0, fontSize: "0.66rem", padding: "0.24rem 0.42rem" }}
+                                            style={{ ...buttonStyle, flexShrink: 0, fontSize: "var(--orb-meta)", padding: "0.24rem 0.42rem" }}
                                         >
                                             Withdraw
                                         </button>
@@ -5092,7 +5026,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 ))}
                             </div>
                         ) : (
-                            <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>No active claimants.</div>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>No active claimants.</div>
                         )}
 
                         <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.5rem" }}>
@@ -5141,14 +5075,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     {groupsOn && (
                     <div style={{ ...editorFieldStyle, marginTop: "0.55rem" }}>
                         <div style={editorSectionLabelStyle}>Group control</div>
-                        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.65rem", lineHeight: 1.4, marginBottom: "0.45rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginBottom: "0.45rem" }}>
                             A group controls the region without owning it: the border stays where it is, and the group's area is outlined and tinted in its colour. Groups are made in the Groups tool.
                         </div>
                         {fields.group ? (
-                            <div style={{ alignItems: "center", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.38rem 0.5rem" }}>
+                            <div style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.38rem 0.5rem" }}>
                                 <span style={{ alignItems: "center", display: "flex", gap: "0.4rem", minWidth: 0 }}>
-                                    <span aria-hidden="true" style={{ background: fields.groupRegistry?.[fields.group]?.color, borderRadius: 3, flexShrink: 0, height: "0.75rem", width: "0.75rem" }} />
-                                    <span style={{ color: "#f4f4f5", fontSize: "0.73rem", fontWeight: 700, overflowWrap: "anywhere" }}>{fields.group}</span>
+                                    <span aria-hidden="true" style={{ background: fields.groupRegistry?.[fields.group]?.color, borderRadius: "var(--orb-radius-in)", flexShrink: 0, height: "0.75rem", width: "0.75rem" }} />
+                                    <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, overflowWrap: "anywhere" }}>{fields.group}</span>
                                 </span>
                                 <button
                                     type="button"
@@ -5157,13 +5091,13 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     onClick={() => runBusy(() => applyTerritoryImpacts({
                                         groupOps: [{ op: "release", name: fields.group, regionIds: [regionId], note: "Region Inspector ends a group's control" }],
                                     }, `${fields.group} no longer controls the region.`))}
-                                    style={{ ...buttonStyle, flexShrink: 0, fontSize: "0.66rem", padding: "0.24rem 0.42rem" }}
+                                    style={{ ...buttonStyle, flexShrink: 0, fontSize: "var(--orb-meta)", padding: "0.24rem 0.42rem" }}
                                 >
                                     Release
                                 </button>
                             </div>
                         ) : (
-                            <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem" }}>No group controls this region.</div>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>No group controls this region.</div>
                         )}
                         {Object.keys(fields.groupRegistry ?? {}).length > 0 && (
                             <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.5rem" }}>
@@ -5194,7 +5128,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     )}
 
                     <details style={{ ...editorFieldStyle, marginTop: "0.55rem", padding: "0.5rem 0.6rem" }}>
-                        <summary style={{ cursor: "pointer", fontSize: "0.69rem", fontWeight: 800, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced · region identity</summary>
+                        <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced · region identity</summary>
                         <div style={{ marginTop: "0.5rem" }}>
                             <label style={labelStyle}>Region name</label>
                             <input
@@ -5203,7 +5137,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 disabled={!fields.canRename}
                                 onChange={(event) => setFields({ ...fields, name: event.target.value })}
                             />
-                            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                                 {fields.canRename
                                     ? "This scenario has editable custom region geometry. Renaming preserves the stable region ID."
                                     : "Stock-map region names come from immutable map tiles, so this name is read-only here."}
@@ -5233,7 +5167,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     Save region name
                                 </button>
                             )}
-                            <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.4)", fontSize: "0.62rem", lineHeight: 1.45, marginTop: "0.5rem", paddingTop: "0.45rem" }}>
+                            <div style={{ borderTop: "1px solid var(--orb-line-soft)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.5rem", paddingTop: "0.45rem" }}>
                                 Region ID: <code>{regionId}</code><br />
                                 Base geography: {nameOf(fields.baseOwner) || countryNameFromBaseCode(fields.baseGid0) || "unknown"}
                                 {fields.baseGid0 ? <> · GID₀ <code>{fields.baseGid0}</code></> : null}
@@ -5244,7 +5178,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 )}
 
                 {!regionId && (
-                    <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.45, marginTop: "0.55rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.55rem" }}>
                         Pick any map region to inspect who holds it, who claims it, and its geographic provenance.
                     </div>
                 )}
@@ -5267,10 +5201,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             || String(kind || "landmark").replace(/\b\w/g, (letter) => letter.toUpperCase());
         const choiceButton = (active) => ({
             ...buttonStyle,
-            background: active ? "rgba(0,0,0,0.48)" : "rgba(255,255,255,0.05)",
-            border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.1)",
-            color: active ? "#f4f4f5" : "rgba(255,255,255,0.72)",
-            fontSize: "0.68rem",
+            background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+            border: active ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
+            color: active ? "var(--orb-text)" : "var(--orb-text)",
+            fontSize: "var(--orb-meta)",
             padding: "0.38rem 0.45rem",
         });
         const setFeatureTab = (featureTab) => {
@@ -5379,22 +5313,22 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
         return (
             <>
-            {header(meta.title, "Runtime world features + scenario-authored cities")}
+            {header(meta.title, "Edit cities and landmarks on the map")}
             {/* On a phone the whole tool scrolls as one, the list with it: with
                 the notes, tabs and search held in place, a phone held sideways
                 had no room left for the list at all. */}
             <div style={{ display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden", ...(isMobile || touch ? { overflow: "auto" } : null) }}>
                 <div style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: 10,
-                    color: "rgba(255,255,255,0.55)",
-                    fontSize: "0.66rem",
+                    background: "var(--orb-raised)",
+                    border: "1px solid var(--orb-line-soft)",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: "var(--orb-muted)",
+                    fontSize: "var(--orb-meta)",
                     lineHeight: 1.45,
                     marginBottom: "0.55rem",
                     padding: "0.55rem 0.62rem",
                 }}>
-                    <strong style={{ color: "#f4f4f5" }}>Two native layers, one editor.</strong> Runtime features live in the canonical world and coexist with cities. Scenario cities are the authored historical city set used when this scenario has custom cities enabled.
+                    <strong style={{ color: "var(--orb-text)" }}>Two native layers, one editor.</strong> Runtime features live in the canonical world and coexist with cities. Scenario cities are the authored historical city set used when this scenario has custom cities enabled.
                 </div>
 
                 <button
@@ -5424,7 +5358,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.38rem", marginTop: "0.5rem", overflowY: isMobile || touch ? "visible" : "auto", paddingRight: "0.08rem" }}>
                 {activeTab === "runtime" && markerRows.length === 0 && (
-                    <div style={{ color: "rgba(255,255,255,0.44)", fontSize: "0.72rem", lineHeight: 1.45, padding: "0.55rem 0" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, padding: "0.55rem 0" }}>
                         No runtime world features match this view. Use + Add new map feature above to create HQs, ports, landmarks, temporary markers, and more without replacing the city layer.
                     </div>
                 )}
@@ -5433,17 +5367,17 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     const key = `marker:${marker.id}`;
                     const isEditing = editingId === key;
                     return (
-                        <div key={key} style={{ background: "rgba(255,255,255,0.04)", border: isEditing ? "1px solid rgba(0,0,0,0.5)" : "1px solid rgba(255,255,255,0.09)", borderRadius: 10, padding: "0.55rem 0.62rem" }}>
+                        <div key={key} style={{ background: "var(--orb-raised)", border: isEditing ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.62rem" }}>
                             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
                                 <div style={{ minWidth: 0 }}>
                                     <div style={{ alignItems: "center", display: "flex", gap: "0.36rem", minWidth: 0 }}>
-                                        <span style={{ color: "#f4f4f5", fontSize: "0.8rem", fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{marker.name}</span>
-                                        <span style={{ ...badgeStyle, color: "#e4e4e7" }}>RUNTIME</span>
+                                        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{marker.name}</span>
+                                        <span style={{ ...badgeStyle, color: "var(--orb-text)" }}>RUNTIME</span>
                                         <span style={{ ...badgeStyle, color: mapFeatureStatusMeta(marker.status).color }}>
                                             {mapFeatureStatusMeta(marker.status).label}
                                         </span>
                                     </div>
-                                    <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.63rem", marginTop: "0.1rem" }}>
+                                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.1rem" }}>
                                         {kindLabel(marker.kind)}{marker.ownerCode ? ` · ${nameOf(marker.ownerCode)}` : ""}
                                     </div>
                                 </div>
@@ -5489,7 +5423,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                                 return `${marker.name} deleted.`;
                                             });
                                         }}
-                                        style={{ ...buttonStyle, color: "#fda4af", padding: "0.25rem 0.5rem" }}
+                                        style={{ ...buttonStyle, color: "var(--orb-brass-bright)", padding: "0.25rem 0.5rem" }}
                                     >
                                         Delete
                                     </button>
@@ -5497,7 +5431,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                             </div>
 
                             {isEditing && (
-                                <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
+                                <div style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
                                     <label style={{ ...labelStyle, marginTop: 0 }}>Name</label>
                                     <input style={inputStyle} value={fields.name ?? ""} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
 
@@ -5507,7 +5441,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     <div style={{ display: "grid", gap: "0.28rem", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))" }}>
                                     {MAP_FEATURE_KINDS.map((kind) => (
                                         <button key={kind.id} type="button" className="oh-tap-row" onClick={() => setFields({ ...fields, kind: kind.id })} style={choiceButton(fields.kind === kind.id)}>
-                                            {kind.icon} {kind.label}
+                                            {kind.label}
                                         </button>
                                     ))}
                                     </div>
@@ -5525,7 +5459,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                         style={{ ...inputStyle, colorScheme: "dark", cursor: "pointer" }}
                                     >
                                         {MARKER_STATUSES.map((markerStatus) => (
-                                            <option key={markerStatus} value={markerStatus} style={{ background: "#18181b", color: "#fff" }}>
+                                            <option key={markerStatus} value={markerStatus} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }}>
                                                 {mapFeatureStatusMeta(markerStatus).label}
                                             </option>
                                         ))}
@@ -5578,7 +5512,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     </div>
 
                                     <details style={{ marginTop: "0.45rem" }}>
-                                        <summary style={{ color: "rgba(255,255,255,0.48)", cursor: "pointer", fontSize: "0.64rem", ...(touch ? TOUCH_SUMMARY : null) }}>Manual coordinates · advanced</summary>
+                                        <summary style={{ color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-meta)", ...(touch ? TOUCH_SUMMARY : null) }}>Manual coordinates · advanced</summary>
                                         <div style={{ display: "grid", gap: "0.38rem", gridTemplateColumns: "1fr 1fr", marginTop: "0.38rem" }}>
                                             <input style={inputStyle} value={fields.lng ?? ""} onChange={(event) => setFields({ ...fields, lng: event.target.value })} placeholder="Longitude" />
                                             <input style={inputStyle} value={fields.lat ?? ""} onChange={(event) => setFields({ ...fields, lat: event.target.value })} placeholder="Latitude" />
@@ -5591,13 +5525,13 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 })}
 
                 {activeTab === "cities" && !data.customCities && (
-                    <div style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.22)", borderRadius: 9, color: "rgba(253,230,138,0.92)", fontSize: "0.68rem", lineHeight: 1.45, padding: "0.55rem 0.62rem" }}>
+                    <div style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.55rem 0.62rem" }}>
                         This campaign currently uses the stock PMTiles city database. Those source records are immutable at runtime. Add Map Feature will therefore create new cities as runtime world features instead of replacing every stock city.
                     </div>
                 )}
 
                 {activeTab === "cities" && data.customCities && cityRows.length === 0 && (
-                    <div style={{ color: "rgba(255,255,255,0.44)", fontSize: "0.72rem", lineHeight: 1.45, padding: "0.55rem 0" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, padding: "0.55rem 0" }}>
                         No scenario cities match this view.
                     </div>
                 )}
@@ -5609,14 +5543,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     const isEditing = editingId === key;
                     const tier = Math.max(1, Math.min(4, Number(props.tier) || (props.capital === "primary" || props.capital === true ? 4 : 2)));
                     return (
-                        <div key={key} style={{ background: "rgba(255,255,255,0.04)", border: isEditing ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.09)", borderRadius: 10, padding: "0.55rem 0.62rem" }}>
+                        <div key={key} style={{ background: "var(--orb-raised)", border: isEditing ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.62rem" }}>
                             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
                                 <div style={{ minWidth: 0 }}>
                                     <div style={{ alignItems: "center", display: "flex", gap: "0.36rem", minWidth: 0 }}>
-                                        <span style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{props.city || props.name || `City ${index + 1}`}</span>
-                                        <span style={{ ...badgeStyle, color: "#bfdbfe" }}>CITY</span>
+                                        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{props.city || props.name || `City ${index + 1}`}</span>
+                                        <span style={{ ...badgeStyle, color: "var(--orb-brass-lit)" }}>CITY</span>
                                     </div>
-                                    <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.63rem", marginTop: "0.1rem" }}>
+                                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.1rem" }}>
                                         {CITY_PROMINENCE.find((entry) => entry.tier === tier)?.label || `Tier ${tier}`}{Number(props.population) > 0 ? ` · ${Number(props.population).toLocaleString()}` : ""}
                                     </div>
                                 </div>
@@ -5656,7 +5590,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                                 return `${name} deleted from the scenario city layer.`;
                                             });
                                         }}
-                                        style={{ ...buttonStyle, color: "#fda4af", padding: "0.25rem 0.5rem" }}
+                                        style={{ ...buttonStyle, color: "var(--orb-brass-bright)", padding: "0.25rem 0.5rem" }}
                                     >
                                         Delete
                                     </button>
@@ -5664,7 +5598,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                             </div>
 
                             {isEditing && (
-                                <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
+                                <div style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.5rem", paddingTop: "0.5rem" }}>
                                     <label style={{ ...labelStyle, marginTop: 0 }}>Name</label>
                                     <input style={inputStyle} value={fields.name ?? ""} onChange={(event) => setFields({ ...fields, name: event.target.value })} />
 
@@ -5680,7 +5614,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                     <label style={labelStyle}>Population</label>
                                     <input type="number" min="0" step="1000" style={inputStyle} value={fields.population ?? ""} onChange={(event) => setFields({ ...fields, population: event.target.value })} />
 
-                                    <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.63rem", lineHeight: 1.45, marginTop: "0.4rem" }}>
+                                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.4rem" }}>
                                         Tier controls historical-map visibility: Town → City → Major city → Capital. Capital uses the renderer's canonical <code>primary</code> flag.
                                     </div>
 
@@ -5724,7 +5658,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                             Save city
                                         </button>
                                     </div>
-                                    <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.6rem", marginTop: "0.35rem" }}>
+                                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.35rem" }}>
                                         Coordinates: {Number(coords[0]).toFixed?.(4) ?? "—"}, {Number(coords[1]).toFixed?.(4) ?? "—"}
                                     </div>
                                 </div>
@@ -5745,10 +5679,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         const customKind = type === "other" ? String(fields.customKind ?? "").trim() : type;
         const choiceStyle = (active) => ({
             ...buttonStyle,
-            background: active ? "rgba(0,0,0,0.48)" : "rgba(255,255,255,0.05)",
-            border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.1)",
-            color: active ? "#f4f4f5" : "rgba(255,255,255,0.72)",
-            fontSize: "0.68rem",
+            background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+            border: active ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
+            color: active ? "var(--orb-text)" : "var(--orb-text)",
+            fontSize: "var(--orb-meta)",
             padding: "0.42rem 0.45rem",
         });
         const currentUsesCustomCities = Boolean(items && !Array.isArray(items) && items.customCities);
@@ -5839,7 +5773,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 >
                     ← Back to Map Feature Editor
                 </button>
-                <div style={{ background: "rgba(59,130,246,0.07)", border: "1px solid rgba(96,165,250,0.2)", borderRadius: 10, color: "rgba(219,234,254,0.82)", fontSize: "0.66rem", lineHeight: 1.45, marginBottom: "0.55rem", padding: "0.55rem 0.62rem" }}>
+                <div style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginBottom: "0.55rem", padding: "0.55rem 0.62rem" }}>
                     <strong>Safe coexistence:</strong> HQs, ports, landmarks, and other live features go into <code>world.markers</code>. A new city joins the scenario city dataset only when this scenario already uses one; otherwise it becomes a runtime city marker so the stock city database stays intact.
                 </div>
 
@@ -5847,7 +5781,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 <div style={{ display: "grid", gap: "0.3rem", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))" }}>
                 {kindChoices.map((kind) => (
                     <button key={kind.id} type="button" className="oh-tap-row" onClick={() => setFields({ ...fields, addType: kind.id })} style={choiceStyle(type === kind.id)}>
-                        {kind.icon} {kind.label}
+                        {kind.label}
                     </button>
                 ))}
                 </div>
@@ -5870,14 +5804,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                     </div>
                     <label style={labelStyle}>Population (optional)</label>
                     <input type="number" min="0" step="1000" style={inputStyle} value={fields.population ?? ""} onChange={(event) => setFields({ ...fields, population: event.target.value })} />
-                    <div style={{ color: "#bfdbfe", fontSize: "0.63rem", lineHeight: 1.45, marginTop: "0.4rem" }}>
+                    <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.4rem" }}>
                         This scenario already uses historical custom cities, so the new city will join that same authored layer with proper population and prominence metadata.
                     </div>
                     </>
                 ) : (
                     <>
                     {isCity && (
-                        <div style={{ background: "rgba(245,158,11,0.07)", border: "1px solid rgba(245,158,11,0.18)", borderRadius: 8, color: "rgba(253,230,138,0.82)", fontSize: "0.63rem", lineHeight: 1.45, marginTop: "0.5rem", padding: "0.45rem 0.52rem" }}>
+                        <div style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.5rem", padding: "0.45rem 0.52rem" }}>
                             This campaign uses immutable stock cities. The new city will therefore be a runtime city marker so the stock database stays intact. Runtime markers do not currently carry city population/prominence fields.
                         </div>
                     )}
@@ -5890,12 +5824,12 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         style={{ ...inputStyle, colorScheme: "dark", cursor: "pointer" }}
                     >
                         {MARKER_STATUSES.map((markerStatus) => (
-                            <option key={markerStatus} value={markerStatus} style={{ background: "#18181b", color: "#fff" }}>
+                            <option key={markerStatus} value={markerStatus} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }}>
                                 {mapFeatureStatusMeta(markerStatus).label}
                             </option>
                         ))}
                     </select>
-                    <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                         Planned and under-construction features remain canonical map objects before they become operational; damaged, abandoned, and destroyed features also remain visible historical objects.
                     </div>
                     <label style={labelStyle}>Note (optional)</label>
@@ -5908,7 +5842,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                 <button type="button" className="oh-tap-row" disabled={busy || !String(fields.name ?? "").trim()} onClick={beginPlacement} style={{ ...primaryButtonStyle, marginTop: "0.72rem", width: "100%" }}>
                     Place on map →
                 </button>
-                <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.62rem", lineHeight: 1.45, marginTop: "0.38rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.38rem" }}>
                     Placement changes the present canonical world only. Normal future simulation remains free to rename or lifecycle-update the same stable feature; historical damage/destruction changes status rather than deleting its identity.
                 </div>
                 {statusLine}
@@ -5925,16 +5859,16 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         const cityCount = data.cities?.length ?? 0;
         return (
             <>
-            {header(meta.title, "Destructive cleanup for runtime features and scenario city layers")}
+            {header(meta.title, "Remove features or restore the original cities")}
             <div style={{ overflowY: "auto" }}>
                 <div style={{ display: "grid", gap: "0.42rem", gridTemplateColumns: "1fr 1fr" }}>
-                    <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 9, padding: "0.55rem" }}>
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase" }}>Runtime features</div>
-                        <div style={{ fontSize: "1rem", fontWeight: 850, marginTop: "0.12rem" }}>{markerCount}</div>
+                    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase" }}>Runtime features</div>
+                        <div style={{ fontSize: "var(--orb-read)", fontWeight: 700, marginTop: "0.12rem" }}>{markerCount}</div>
                     </div>
-                    <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 9, padding: "0.55rem" }}>
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase" }}>Scenario cities</div>
-                        <div style={{ fontSize: "1rem", fontWeight: 850, marginTop: "0.12rem" }}>{data.customCities ? cityCount : "Stock"}</div>
+                    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase" }}>Scenario cities</div>
+                        <div style={{ fontSize: "var(--orb-read)", fontWeight: 700, marginTop: "0.12rem" }}>{data.customCities ? cityCount : "Stock"}</div>
                     </div>
                 </div>
 
@@ -5949,7 +5883,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                             return "All runtime world features removed.";
                         });
                     }}
-                    style={{ ...buttonStyle, color: markerCount ? "#fda4af" : "rgba(255,255,255,0.35)", marginTop: "0.65rem", width: "100%" }}
+                    style={{ ...buttonStyle, color: markerCount ? "var(--orb-brass-bright)" : "var(--orb-muted)", marginTop: "0.65rem", width: "100%" }}
                 >
                     Delete all runtime features
                 </button>
@@ -5966,15 +5900,15 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 return "Scenario city layer cleared.";
                             });
                         }}
-                        style={{ ...buttonStyle, color: cityCount ? "#fda4af" : "rgba(255,255,255,0.35)", marginTop: "0.42rem", width: "100%" }}
+                        style={{ ...buttonStyle, color: cityCount ? "var(--orb-brass-bright)" : "var(--orb-muted)", marginTop: "0.42rem", width: "100%" }}
                     >
                         Delete all scenario cities
                     </button>
                 )}
 
-                <details style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 9, marginTop: "0.55rem", padding: "0.5rem 0.58rem" }}>
-                    <summary style={{ cursor: "pointer", fontSize: "0.68rem", fontWeight: 800, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced · city-layer source</summary>
-                    <div style={{ color: "rgba(255,255,255,0.43)", fontSize: "0.63rem", lineHeight: 1.45, marginTop: "0.45rem" }}>
+                <details style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.55rem", padding: "0.5rem 0.58rem" }}>
+                    <summary style={{ cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, ...(touch ? TOUCH_SUMMARY : null) }}>Advanced · city-layer source</summary>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.45rem" }}>
                         Turning off scenario cities restores the stock PMTiles city database. On historical scenarios this may reintroduce modern/anachronistic cities, so this is intentionally not the default cleanup action.
                     </div>
                     <button

@@ -12,6 +12,8 @@
 // inline like the rest of GameUI (the fork's version leaned on Tailwind and
 // an icon library, neither of which this app carries).
 
+import "./orbis/admin.css";
+import { Icon } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     GENERATION_COMPLETE_EVENT,
@@ -29,16 +31,16 @@ import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from ".
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 
 const COLORS = {
-    bg: "var(--oh-ui-bg, #0a0e11)",
-    panel: "var(--oh-ui-header, #101518)",
-    raised: "var(--oh-ui-surface, #1a1a1c)",
-    border: "var(--oh-ui-line, #353538)",
-    text: "var(--oh-ui-text, #cdcdd1)",
-    muted: "var(--oh-ui-muted, #8b949e)",
-    accent: "var(--oh-ui-active, #3b82f6)",
-    danger: "#f85149",
-    gold: "#d29922",
-    ok: "#3fb950",
+    bg: "var(--orb-panel)",
+    panel: "var(--orb-sunken)",
+    raised: "var(--orb-raised)",
+    border: "var(--orb-line-soft)",
+    text: "var(--orb-text)",
+    muted: "var(--orb-muted)",
+    accent: "var(--orb-act)",
+    danger: "var(--orb-risk)",
+    gold: "var(--orb-watch)",
+    ok: "var(--orb-good)",
 };
 
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -61,31 +63,31 @@ const stableKey = (value) => String(value ?? "");
 
 const buttonStyle = {
     padding: "0.35rem 0.7rem",
-    borderRadius: "8px",
+    borderRadius: "var(--orb-radius-in)",
     border: `1px solid ${COLORS.border}`,
-    backgroundColor: "var(--oh-ui-raised, #262628)",
-    color: "white",
-    fontSize: "0.72rem",
+    backgroundColor: "var(--orb-raised)",
+    color: "var(--orb-text)",
+    fontSize: "var(--orb-small)",
     fontWeight: 700,
     cursor: "pointer",
     whiteSpace: "nowrap",
 };
 
-const primaryButtonStyle = { ...buttonStyle, backgroundColor: COLORS.accent, borderColor: COLORS.accent };
+const primaryButtonStyle = { ...buttonStyle, backgroundColor: COLORS.accent, color: "var(--orb-act-ink)", borderColor: "var(--orb-act-edge)" };
 
 const selectStyle = {
     backgroundColor: COLORS.bg,
     border: `1px solid ${COLORS.border}`,
-    borderRadius: "6px",
+    borderRadius: "var(--orb-radius-in)",
     padding: "0.3rem 0.5rem",
-    color: "white",
-    fontSize: "0.72rem",
+    color: "var(--orb-text)",
+    fontSize: "var(--orb-small)",
     fontWeight: 700,
 };
 
-const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "0.72rem", color: COLORS.text };
-const thStyle = { textAlign: "left", padding: "0.45rem 0.6rem", backgroundColor: COLORS.raised, color: COLORS.muted, fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.08em" };
-const tdStyle = { padding: "0.35rem 0.6rem", borderTop: "1px solid var(--oh-ui-line, #262628)" };
+const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: "var(--orb-small)", color: COLORS.text };
+const thStyle = { textAlign: "start", padding: "0.45rem 0.6rem", backgroundColor: COLORS.raised, color: COLORS.muted, fontSize: "var(--orb-meta)", textTransform: "uppercase", letterSpacing: "0.08em" };
+const tdStyle = { padding: "0.35rem 0.6rem", borderTop: "1px solid var(--orb-line-soft)" };
 const monoTd = { ...tdStyle, fontFamily: MONO };
 
 const Card = ({ label, value, sub, accent }) => (
@@ -93,13 +95,13 @@ const Card = ({ label, value, sub, accent }) => (
         flex: "1 1 150px",
         minWidth: "150px",
         padding: "0.8rem",
-        borderRadius: "10px",
-        border: `1px solid ${accent ? "rgba(59,130,246,0.5)" : COLORS.border}`,
-        backgroundColor: accent ? "var(--oh-ui-active, rgba(59,130,246,0.06))" : COLORS.raised,
+        borderRadius: "var(--orb-radius-in)",
+        border: `1px solid ${accent ? "var(--orb-line-chosen)" : COLORS.border}`,
+        backgroundColor: accent ? "var(--orb-hover)" : COLORS.raised,
     }}>
-        <div style={{ fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted, marginBottom: "0.25rem" }}>{label}</div>
-        <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "white", lineHeight: 1 }}>{value}</div>
-        {sub && <div style={{ fontSize: "0.66rem", color: COLORS.muted, marginTop: "0.3rem" }}>{sub}</div>}
+        <div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted, marginBottom: "0.25rem" }}>{label}</div>
+        <div style={{ fontSize: "var(--orb-title)", fontWeight: 700, color: "var(--orb-text)", lineHeight: 1 }}>{value}</div>
+        {sub && <div style={{ fontSize: "var(--orb-meta)", color: COLORS.muted, marginTop: "0.3rem" }}>{sub}</div>}
     </div>
 );
 
@@ -107,11 +109,11 @@ const Card = ({ label, value, sub, accent }) => (
 // Beside a 10rem name and a 7rem figure, the bar itself had no width left.
 const Bar = ({ label, value, max, right, compact = false }) => (
     <div style={{ display: "flex", alignItems: "center", gap: "0.7rem", padding: "0.2rem 0", ...(compact ? { flexWrap: "wrap", rowGap: "0.2rem" } : null) }}>
-        <div style={{ width: compact ? "100%" : "10rem", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.72rem", fontWeight: 700, color: COLORS.text }} title={label}>{label || "—"}</div>
-        <div style={{ flex: 1, height: "1rem", backgroundColor: COLORS.bg, borderRadius: "4px", overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
-            <div style={{ height: "100%", background: "rgba(231,231,234,0.65)", width: max > 0 ? `${Math.max(2, Math.round((value / max) * 100))}%` : "0%" }} />
+        <div style={{ width: compact ? "100%" : "10rem", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "var(--orb-small)", fontWeight: 700, color: COLORS.text }} title={label}>{label || "—"}</div>
+        <div style={{ flex: 1, height: "1rem", backgroundColor: COLORS.bg, borderRadius: "var(--orb-radius-in)", overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
+            <div style={{ height: "100%", background: "var(--orb-hover)", width: max > 0 ? `${Math.max(2, Math.round((value / max) * 100))}%` : "0%" }} />
         </div>
-        <div style={{ width: compact ? "auto" : "7rem", flexShrink: 0, textAlign: "right", fontSize: "0.72rem", fontWeight: 700, color: COLORS.muted, fontFamily: MONO }}>{right ?? fmtInt(value)}</div>
+        <div style={{ width: compact ? "auto" : "7rem", flexShrink: 0, textAlign: "end", fontSize: "var(--orb-small)", fontWeight: 700, color: COLORS.muted, fontFamily: MONO }}>{right ?? fmtInt(value)}</div>
     </div>
 );
 
@@ -131,15 +133,15 @@ const RatingWidget = ({ rating, onRate }) => {
                 style={{
                     ...buttonStyle,
                     padding: "0.15rem 0.35rem",
-                    fontSize: "0.68rem",
+                    fontSize: "var(--orb-meta)",
                     color: rating >= value ? COLORS.gold : COLORS.muted,
-                    backgroundColor: rating >= value ? "rgba(210,153,34,0.15)" : "var(--oh-ui-raised, #262628)",
+                    backgroundColor: rating >= value ? "var(--orb-hover)" : "var(--orb-raised)",
                 }}
             >
                 {value}
             </button>
         ))}
-        <span style={{ marginLeft: "0.4rem", fontSize: "0.66rem", fontWeight: 700, color: COLORS.muted, fontFamily: MONO }}>{rating ? `${rating}/10` : "unrated"}</span>
+        <span style={{ marginLeft: "0.4rem", fontSize: "var(--orb-meta)", fontWeight: 700, color: COLORS.muted, fontFamily: MONO }}>{rating ? `${rating}/10` : "unrated"}</span>
     </div>
     );
 };
@@ -153,7 +155,7 @@ const CopyButton = ({ text }) => {
         <button
             type="button"
             className="oh-tap-row"
-            style={{ ...buttonStyle, padding: "0.15rem 0.5rem", fontSize: "0.66rem" }}
+            style={{ ...buttonStyle, padding: "0.15rem 0.5rem", fontSize: "var(--orb-meta)" }}
             title="Copy to clipboard"
             onClick={async () => {
                 setResult((await copyToClipboard(text)) ? "copied" : "failed");
@@ -168,7 +170,7 @@ const CopyButton = ({ text }) => {
 const Section = ({ title, right, children }) => (
     <div style={{ marginBottom: "1.4rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-            <h3 style={{ margin: 0, fontSize: "0.7rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--oh-ui-accent, #60a5fa)" }}>{title}</h3>
+            <h3 style={{ margin: 0, fontSize: "var(--orb-small)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--orb-brass-lit)" }}>{title}</h3>
             {right}
         </div>
         {children}
@@ -181,12 +183,12 @@ const PreBlock = ({ title, text, emptyText = "(empty)" }) => {
     return (
         <div style={{ marginBottom: "0.8rem" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.25rem" }}>
-                <span style={{ fontSize: "0.64rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted }}>
+                <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted }}>
                     {title} · {content ? `${content.length.toLocaleString()} chars` : "—"}
                 </span>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                     {content.length > 4000 && (
-                        <button type="button" className="oh-tap-row" onClick={() => setExpanded((current) => !current)} style={{ ...buttonStyle, padding: "0.15rem 0.5rem", fontSize: "0.66rem" }}>
+                        <button type="button" className="oh-tap-row" onClick={() => setExpanded((current) => !current)} style={{ ...buttonStyle, padding: "0.15rem 0.5rem", fontSize: "var(--orb-meta)" }}>
                             {expanded ? "Collapse" : "Expand"}
                         </button>
                     )}
@@ -197,12 +199,12 @@ const PreBlock = ({ title, text, emptyText = "(empty)" }) => {
                 <pre style={{
                     margin: 0,
                     fontFamily: MONO,
-                    fontSize: "0.66rem",
+                    fontSize: "var(--orb-meta)",
                     lineHeight: 1.5,
                     color: COLORS.text,
                     backgroundColor: COLORS.bg,
                     border: `1px solid ${COLORS.border}`,
-                    borderRadius: "8px",
+                    borderRadius: "var(--orb-radius-in)",
                     padding: "0.6rem",
                     overflow: "auto",
                     whiteSpace: "pre-wrap",
@@ -212,7 +214,7 @@ const PreBlock = ({ title, text, emptyText = "(empty)" }) => {
                     {content}
                 </pre>
             ) : (
-                <div style={{ fontSize: "0.7rem", color: COLORS.muted, fontStyle: "italic" }}>{emptyText}</div>
+                <div style={{ fontSize: "var(--orb-small)", color: COLORS.muted, fontStyle: "italic" }}>{emptyText}</div>
             )}
         </div>
     );
@@ -245,41 +247,41 @@ const GenerationRow = ({ record, selected, onSelect, compact = false }) => {
         onClick={() => onSelect(record.id)}
         style={{
             width: "100%",
-            textAlign: "left",
+            textAlign: "start",
             padding: "0.45rem 0.7rem",
             border: "none",
-            borderBottom: "1px solid var(--oh-ui-line, #262628)",
-            backgroundColor: selected ? "var(--oh-ui-active, rgba(0,0,0,0.42))" : "transparent",
+            borderBottom: "1px solid var(--orb-line-soft)",
+            backgroundColor: selected ? "var(--orb-hover)" : "transparent",
             color: COLORS.text,
             cursor: "pointer",
             display: "flex",
             alignItems: "center",
             gap: "0.5rem",
-            fontSize: "0.7rem",
+            fontSize: "var(--orb-small)",
             ...(compact ? { flexWrap: "wrap", rowGap: "0.2rem" } : null),
         }}
     >
-        <span style={{ width: "0.4rem", height: "0.4rem", borderRadius: "50%", flexShrink: 0, backgroundColor: statusColor(record) }} />
+        <span style={{ width: "0.4rem", height: "0.4rem", borderRadius: "var(--orb-radius-in)", flexShrink: 0, backgroundColor: statusColor(record) }} />
         <span style={{ width: "7.5rem", flexShrink: 0, color: COLORS.muted, fontFamily: MONO }}>{fmtTime(record.startedAt)}</span>
         <span style={{ width: "9rem", flexShrink: 0, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...(compact ? { flex: "1 1 auto", minWidth: 0, width: "auto" } : null) }}>
             {record.taskKey || "direct"}{record.batch ? " (batch)" : ""}{record.maxAttempts > 1 ? ` #${record.attempt}` : ""}
         </span>
         <span style={{ flex: compact ? "1 1 100%" : 1, minWidth: 0, color: COLORS.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={record.model}>{record.model || "unknown model"}</span>
-        <span style={{ ...figure("4.2rem"), flexShrink: 0, textAlign: "right", color: COLORS.muted, fontFamily: MONO, ...(compact && !record.lookups?.calls ? { display: "none" } : null) }} title={record.lookups?.calls ? `${record.lookups.calls} lookup call${record.lookups.calls === 1 ? "" : "s"} over ${record.lookups.rounds} round${record.lookups.rounds === 1 ? "" : "s"}` : undefined}>
+        <span style={{ ...figure("4.2rem"), flexShrink: 0, textAlign: "end", color: COLORS.muted, fontFamily: MONO, ...(compact && !record.lookups?.calls ? { display: "none" } : null) }} title={record.lookups?.calls ? `${record.lookups.calls} lookup call${record.lookups.calls === 1 ? "" : "s"} over ${record.lookups.rounds} round${record.lookups.rounds === 1 ? "" : "s"}` : undefined}>
             {record.lookups?.calls ? `fn ×${record.lookups.calls}` : ""}
         </span>
-        <span style={{ ...figure("3.6rem"), flexShrink: 0, textAlign: "right", color: requestCount(record) > 1 ? COLORS.gold : COLORS.muted, fontFamily: MONO, ...(compact && requestCount(record) == null ? { display: "none" } : null) }} title={requestCount(record) == null ? undefined : requestsTitle(record)}>
+        <span style={{ ...figure("3.6rem"), flexShrink: 0, textAlign: "end", color: requestCount(record) > 1 ? COLORS.gold : COLORS.muted, fontFamily: MONO, ...(compact && requestCount(record) == null ? { display: "none" } : null) }} title={requestCount(record) == null ? undefined : requestsTitle(record)}>
             {requestCount(record) == null ? "" : `req ×${requestCount(record)}`}
         </span>
-        <span style={{ ...figure("8rem"), flexShrink: 0, textAlign: "right", color: COLORS.muted, fontFamily: MONO }}>
+        <span style={{ ...figure("8rem"), flexShrink: 0, textAlign: "end", color: COLORS.muted, fontFamily: MONO }}>
             {record.usage ? `↑${fmtInt(record.usage.promptTokens)} ↓${fmtInt(record.usage.outputTokens)}` : "no usage"}
         </span>
-        <span style={{ ...figure("3.5rem"), flexShrink: 0, textAlign: "right", color: COLORS.muted, fontFamily: MONO }} title={record.skip ? `The request ${fmtMs(record.latencyMs)}; the whole time skip ${fmtMs(record.skip.totalMs)}` : undefined}>{fmtMs(record.latencyMs)}</span>
+        <span style={{ ...figure("3.5rem"), flexShrink: 0, textAlign: "end", color: COLORS.muted, fontFamily: MONO }} title={record.skip ? `The request ${fmtMs(record.latencyMs)}; the whole time skip ${fmtMs(record.skip.totalMs)}` : undefined}>{fmtMs(record.latencyMs)}</span>
         {/* A time skip's own request: the whole skip's time beside it (telemetry.js attachSkipTiming). */}
-        <span style={{ ...figure("5.4rem"), flexShrink: 0, textAlign: "right", color: COLORS.gold, fontFamily: MONO, ...(compact && !record.skip ? { display: "none" } : null) }}>
+        <span style={{ ...figure("5.4rem"), flexShrink: 0, textAlign: "end", color: COLORS.gold, fontFamily: MONO, ...(compact && !record.skip ? { display: "none" } : null) }}>
             {record.skip ? `skip ${fmtMs(record.skip.totalMs)}` : ""}
         </span>
-        <span style={{ ...figure("2.8rem"), flexShrink: 0, textAlign: "right", color: COLORS.gold, fontFamily: MONO }}>{record.rating ? `${record.rating}/10` : ""}</span>
+        <span style={{ ...figure("2.8rem"), flexShrink: 0, textAlign: "end", color: COLORS.gold, fontFamily: MONO }}>{record.rating ? `${record.rating}/10` : ""}</span>
     </button>
     );
 };
@@ -306,7 +308,7 @@ const SUMMARY_FIELDS = [
 const GenerationDetail = ({ record, onRate }) => {
     if (!record) {
         return (
-            <div style={{ padding: "1.5rem", textAlign: "center", color: COLORS.muted, fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+            <div style={{ padding: "1.5rem", textAlign: "center", color: COLORS.muted, fontSize: "var(--orb-small)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
                 Select a generation to inspect it
             </div>
         );
@@ -315,8 +317,8 @@ const GenerationDetail = ({ record, onRate }) => {
     return (
         <div style={{ padding: "0.9rem", overflow: "auto", height: "100%", boxSizing: "border-box" }}>
             <div style={{ marginBottom: "0.7rem" }}>
-                <div style={{ fontSize: "0.9rem", fontWeight: 800, color: "white" }}>{record.taskKey || "direct"}</div>
-                <div style={{ fontSize: "0.66rem", color: COLORS.muted, fontFamily: MONO }}>
+                <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, color: "var(--orb-text)" }}>{record.taskKey || "direct"}</div>
+                <div style={{ fontSize: "var(--orb-meta)", color: COLORS.muted, fontFamily: MONO }}>
                     {fmtTime(record.startedAt)} · {record.provider || "?"} · {record.model || "?"} · attempt {record.attempt}/{record.maxAttempts}
                     {record.batch ? " · batch" : ""}
                     {Number.isFinite(record.staticPrefixEnd) && record.staticPrefixEnd > 0 ? ` · cacheable prefix ${fmtInt(record.staticPrefixEnd)} chars` : ""}
@@ -334,8 +336,8 @@ const GenerationDetail = ({ record, onRate }) => {
                     <Card label="Requests" value={fmtInt(requestCount(record))} sub={requestsTitle(record)} />
                 ) : null}
                 {record.skip?.phases?.length ? (
-                    <div style={{ flex: "1 1 100%", fontSize: "0.66rem", color: COLORS.muted, fontFamily: MONO }}>
-                        <div style={{ fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.2rem" }}>Where the time skip's time went</div>
+                    <div style={{ flex: "1 1 100%", fontSize: "var(--orb-meta)", color: COLORS.muted, fontFamily: MONO }}>
+                        <div style={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.2rem" }}>Where the time skip's time went</div>
                         {record.skip.phases.map((line) => (
                             <div key={line.label}>{`${line.label} · ${fmtMs(line.ms)}${line.requests ? ` · ${line.requests} request${line.requests === 1 ? "" : "s"}` : ""}`}</div>
                         ))}
@@ -356,7 +358,7 @@ const GenerationDetail = ({ record, onRate }) => {
             </div>
 
             {record.parsedSummary && (
-                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "8px", backgroundColor: COLORS.raised, border: `1px solid ${COLORS.border}`, display: "flex", flexWrap: "wrap", gap: "0.3rem 1rem", fontSize: "0.7rem", color: COLORS.text }}>
+                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "var(--orb-radius-in)", backgroundColor: COLORS.raised, border: `1px solid ${COLORS.border}`, display: "flex", flexWrap: "wrap", gap: "0.3rem 1rem", fontSize: "var(--orb-small)", color: COLORS.text }}>
                     {SUMMARY_FIELDS.filter(([key]) => record.parsedSummary[key]).map(([key, label]) => (
                         <span key={key}>{label}: <b>{record.parsedSummary[key]}</b></span>
                     ))}
@@ -365,14 +367,14 @@ const GenerationDetail = ({ record, onRate }) => {
             )}
 
             {record.validationError && (
-                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "8px", backgroundColor: "rgba(73,2,2,0.6)", border: "1px solid rgba(248,81,73,0.4)", color: "#ff7b72", fontSize: "0.7rem", whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "10rem", overflow: "auto" }}>
-                    <div style={{ fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.25rem" }}>Validation failure</div>
+                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "var(--orb-radius-in)", backgroundColor: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", color: "var(--orb-risk)", fontSize: "var(--orb-small)", whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: "10rem", overflow: "auto" }}>
+                    <div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.25rem" }}>Validation failure</div>
                     {record.validationError}
                 </div>
             )}
             {record.error && (
-                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "8px", backgroundColor: "rgba(73,2,2,0.6)", border: "1px solid rgba(248,81,73,0.4)", color: "#ff7b72", fontSize: "0.7rem" }}>
-                    <div style={{ fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.25rem" }}>Call error</div>
+                <div style={{ marginBottom: "0.9rem", padding: "0.6rem", borderRadius: "var(--orb-radius-in)", backgroundColor: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", color: "var(--orb-risk)", fontSize: "var(--orb-small)" }}>
+                    <div style={{ fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: "0.25rem" }}>Call error</div>
                     {record.error}
                 </div>
             )}
@@ -382,10 +384,10 @@ const GenerationDetail = ({ record, onRate }) => {
             </Section>
 
             {record.lookups?.entries?.length ? (
-                <Section title="Function calls" right={<span style={{ color: COLORS.muted, fontFamily: MONO, fontSize: "0.62rem" }}>{record.lookups.rounds} round{record.lookups.rounds === 1 ? "" : "s"} before the answer</span>}>
+                <Section title="Function calls" right={<span style={{ color: COLORS.muted, fontFamily: MONO, fontSize: "var(--orb-meta)" }}>{record.lookups.rounds} round{record.lookups.rounds === 1 ? "" : "s"} before the answer</span>}>
                     {/* What each round's request cost: every round is a whole request. */}
                     {(record.lookups.roundUsage ?? []).length ? (
-                        <div style={{ marginBottom: "0.6rem", fontSize: "0.66rem", color: COLORS.muted, fontFamily: MONO, lineHeight: 1.6 }}>
+                        <div style={{ marginBottom: "0.6rem", fontSize: "var(--orb-meta)", color: COLORS.muted, fontFamily: MONO, lineHeight: 1.6 }}>
                             {record.lookups.roundUsage.map((round, index) => (
                                 <div key={`usage-${round.round}-${index}`}>
                                     {round.cachedTokens
@@ -447,7 +449,7 @@ const addRecordToRow = (row, record) => {
 };
 
 const RowsTable = ({ rows, firstHeader }) => (
-    <div style={{ borderRadius: "10px", border: `1px solid ${COLORS.border}`, overflow: "auto" }}>
+    <div style={{ borderRadius: "var(--orb-radius-in)", border: `1px solid ${COLORS.border}`, overflow: "auto" }}>
         <table style={tableStyle}>
             <thead>
                 <tr>
@@ -627,26 +629,28 @@ export const DebugConsole = ({ open, onClose }) => {
         refresh();
     };
 
-    const emptyNote = (text) => <div style={{ color: COLORS.muted, fontSize: "0.72rem", fontStyle: "italic" }}>{text}</div>;
+    const emptyNote = (text) => <div style={{ color: COLORS.muted, fontSize: "var(--orb-small)", fontStyle: "italic" }}>{text}</div>;
 
     // On a phone the console is the whole screen, clear of the notch and the
     // home indicator, with no frame around it: the frame's margin was room the
     // four tabs and the list did not have.
     return (
-        <div style={{ position: "fixed", inset: 0, zIndex: 10001, backgroundColor: "rgba(0,0,0,0.8)", display: "flex", alignItems: "center", justifyContent: "center", padding: isMobile ? 0 : "1rem", boxSizing: "border-box", fontFamily: "sans-serif" }}>
-            <div style={{ width: "100%", height: "100%", maxWidth: "1600px", backgroundColor: COLORS.bg, border: `2px solid ${COLORS.border}`, borderRadius: "14px", boxShadow: "0 0 80px rgba(0,0,0,0.9)", display: "flex", flexDirection: "column", overflow: "hidden", ...(isMobile ? { border: "none", borderRadius: 0, boxShadow: "none", boxSizing: "border-box", paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, paddingTop: SAFE_TOP } : null) }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 1rem", backgroundColor: COLORS.raised, borderBottom: `2px solid ${COLORS.border}`, flexShrink: 0, ...(isMobile ? { flexWrap: "wrap", gap: "0.4rem", padding: "0.5rem 0.75rem" } : null) }}>
+        <div className="debug-desk" style={{ position: "fixed", inset: 0, zIndex: 10001, backgroundColor: "var(--orb-scrim)", display: "flex", alignItems: "center", justifyContent: "center", padding: isMobile ? 0 : "1rem", boxSizing: "border-box", fontFamily: "var(--orb-body)" }}>
+            <div style={{ width: "100%", height: "100%", maxWidth: "1600px", backgroundColor: COLORS.bg, border: `1px solid var(--orb-line)`, borderRadius: "var(--orb-radius-in)", boxShadow: "var(--orb-shadow)", display: "flex", flexDirection: "column", overflow: "hidden", ...(isMobile ? { border: "none", borderRadius: 0, boxShadow: "none", boxSizing: "border-box", paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, paddingTop: SAFE_TOP } : null) }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 1rem", backgroundColor: COLORS.raised, borderBottom: `1px solid var(--orb-line)`, flexShrink: 0, ...(isMobile ? { flexWrap: "wrap", gap: "0.4rem", padding: "0.5rem 0.75rem" } : null) }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
-                        <span style={{ fontSize: "0.8rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", color: "white" }}>AI debug console</span>
-                        <span style={{ fontSize: "0.66rem", fontWeight: 700, color: COLORS.muted, backgroundColor: COLORS.bg, border: `1px solid ${COLORS.border}`, padding: "0.1rem 0.5rem", borderRadius: "6px", fontFamily: MONO }}>
-                            {records.length} generation{records.length === 1 ? "" : "s"}
+                        <Icon name="console" /><h2 className="admin-title">AI debug console</h2>
+                        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, color: COLORS.muted, backgroundColor: COLORS.bg, border: `1px solid ${COLORS.border}`, padding: "0.1rem 0.5rem", borderRadius: "var(--orb-radius-in)", fontFamily: MONO }}>
+                            {fmtInt(records.length)}
                         </span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
                         <button type="button" className="oh-tap-row" onClick={refresh} title="Refresh" style={buttonStyle}>Refresh</button>
-                        <button type="button" className="oh-tap" onClick={onClose} title="Close" aria-label="Close the AI debug console" style={buttonStyle}>✕ Close</button>
+                        <button type="button" className="oh-tap" onClick={onClose} title="Close" aria-label="Close the AI debug console" style={buttonStyle}><Icon name="close" /></button>
                     </div>
                 </div>
+
+                <div className="desk-caution"><Icon name="privacy" />Records and exports can reveal private messages and hidden events. Review them before sharing.</div>
 
                 {/* Two by two on a phone, where the four tabs in a row ran past the
                     edge with Export out of sight. */}
@@ -656,14 +660,14 @@ export const DebugConsole = ({ open, onClose }) => {
                             key={tab.id}
                             type="button"
                             className="oh-tap-row"
+                            aria-pressed={activeTab === tab.id}
                             onClick={() => setActiveTab(tab.id)}
                             style={{
                                 ...buttonStyle,
                                 border: "none",
                                 backgroundColor: activeTab === tab.id ? COLORS.accent : "transparent",
-                                color: activeTab === tab.id ? "white" : COLORS.muted,
-                                textTransform: "uppercase",
-                                letterSpacing: "0.08em",
+                                color: activeTab === tab.id ? "var(--orb-act-ink)" : COLORS.muted,
+                                flex: 1,
                             }}
                         >
                             {tab.label}
@@ -706,12 +710,12 @@ export const DebugConsole = ({ open, onClose }) => {
                                 <div style={{ display: "flex", flexDirection: "column", borderRight: `1px solid ${COLORS.border}`, width: selected ? "46%" : "100%", minWidth: 0, ...(isMobile ? { borderBottom: selected ? `1px solid ${COLORS.border}` : "none", borderRight: "none", flex: selected ? "0 0 40%" : "1 1 auto", minHeight: 0, width: "100%" } : null) }}>
                                     <div style={{ flex: 1, overflow: "auto" }}>
                                         {filtered.length === 0 ? (
-                                            <div style={{ padding: "2rem", textAlign: "center", color: COLORS.muted, fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+                                            <div style={{ padding: "2rem", textAlign: "center", color: COLORS.muted, fontSize: "var(--orb-small)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
                                                 No generations recorded yet — play a turn, then come back.
                                             </div>
                                         ) : (
                                             <>
-                                                <div style={{ padding: "0.25rem 0.7rem", fontSize: "0.6rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted, borderBottom: "1px solid #262628", backgroundColor: COLORS.bg }}>
+                                                <div style={{ padding: "0.25rem 0.7rem", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: COLORS.muted, borderBottom: "1px solid var(--orb-line-chosen)", backgroundColor: COLORS.bg }}>
                                                     {sortBy === "requests" ? `${filtered.length} shown (most requests first)` : `${filtered.length} shown (newest first)`}
                                                 </div>
                                                 {filtered.map((record) => (
@@ -756,7 +760,7 @@ export const DebugConsole = ({ open, onClose }) => {
                         <div style={{ height: "100%", overflow: "auto", padding: "1rem", boxSizing: "border-box" }}>
                             <Section title="Model comparison (from recorded generations)">
                                 {models.length === 0 ? emptyNote("No data yet — run a few turns first.") : <RowsTable rows={modelRows} firstHeader="Model" />}
-                                <div style={{ fontSize: "0.66rem", color: COLORS.muted, marginTop: "0.5rem" }}>
+                                <div style={{ fontSize: "var(--orb-meta)", color: COLORS.muted, marginTop: "0.5rem" }}>
                                     Compare models by running the same tasks with different per-task overrides (Settings → provider → Per-task models).
                                 </div>
                             </Section>
@@ -770,16 +774,16 @@ export const DebugConsole = ({ open, onClose }) => {
                                     <button type="button" className="oh-tap-row" onClick={handleExportJson} style={primaryButtonStyle}>All generations (JSON, raw prompts)</button>
                                     <button type="button" className="oh-tap-row" onClick={handleExportCsv} style={buttonStyle}>Summary (CSV)</button>
                                     <button type="button" className="oh-tap-row" onClick={handleExportWorld} style={buttonStyle}>World state (JSON)</button>
-                                    <button type="button" className="oh-tap-row" onClick={handleClear} style={{ ...buttonStyle, color: "#ff7b72" }}>Clear all telemetry</button>
+                                    <button type="button" className="oh-tap-row" onClick={handleClear} style={{ ...buttonStyle, color: "var(--orb-risk)" }}>Clear all telemetry</button>
                                 </div>
-                                <div style={{ fontSize: "0.66rem", color: COLORS.muted, marginTop: "0.7rem", lineHeight: 1.5 }}>
+                                <div style={{ fontSize: "var(--orb-meta)", color: COLORS.muted, marginTop: "0.7rem", lineHeight: 1.5 }}>
                                     The JSON export carries every recorded generation at full fidelity — system prompt, user message, raw
                                     response, token usage, model, latency, validation errors and ratings. The CSV is a flat per-call summary.
                                     Prompts contain campaign text only; API keys never enter a record.
                                 </div>
                             </Section>
                             <Section title="Storage">
-                                <div style={{ fontSize: "0.7rem", color: COLORS.text, fontFamily: MONO }}>
+                                <div style={{ fontSize: "var(--orb-small)", color: COLORS.text, fontFamily: MONO }}>
                                     {records.length} generation record(s) retained (200 persisted across sessions, 500 within this session).
                                 </div>
                             </Section>
