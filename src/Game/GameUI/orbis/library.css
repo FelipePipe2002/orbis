@@ -79,7 +79,7 @@
 .library-save .library-cover { height: auto; aspect-ratio: 16 / 10; }
 .library-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--orb-muted); font-size: var(--orb-small); }
 .library-name h3 { width: 100%; color: var(--orb-text); font-size: 21px; }
-.library-tools { position: relative; justify-content: end; }
+.library-tools { position: relative; justify-content: end; max-width: 204px; }
 .library-popover { position: absolute; z-index: 2; inset-inline-end: 0; top: calc(100% + 4px); width: min(265px, 80vw); padding: 6px; max-height: 44dvh; overflow-y: auto; }
 .library-popover[data-above=true] { top: auto; bottom: calc(100% + 4px); }
 .library-popover button { text-align: start; display: block; color: inherit; background: none; font: inherit; padding: 6px 12px; width: 100%; border: 0; }

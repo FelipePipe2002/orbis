@@ -996,7 +996,9 @@ const ScenarioCard = ({ onClone, onEdit, onPlay, onSelect, onUpdate, scenario, s
         {updateAvailable && !updateIsPrimary && !updating && (
           <Button onClick={() => onUpdate(scenario)} title={UPDATE_NEWER_TITLE}><ButtonIcon kind="update" /> Update</Button>
         )}
-        {updateNote && updateAvailable && !updating && <p role="status" title={updateNote}>{updateNote}</p>}
+        {updateNote && updateAvailable && !updating && (
+          <p role="status" title={updateNote}>{updateNote}</p>
+        )}
       </div>
     </Panel>
   );
@@ -1106,11 +1108,16 @@ const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete
       <GameFacts game={game} />
       <div className="library-tools">
         <Button onClick={() => onActivate(game.id)} disabled={busy}><ButtonIcon kind="play" /> Play</Button>
-        {game.archived && (
-          <Button onClick={() => onArchive(game)} disabled={busy} title="Move back into your library">
-            <ButtonIcon kind="archive" /> {game.archived ? "Unarchive" : "Archive"}
-          </Button>
-        )}
+        {game.archived ? (
+          <>
+            <Button onClick={() => onArchive(game)} disabled={busy} title="Move back into your library">
+              <ButtonIcon kind="archive" /> {game.archived ? "Unarchive" : "Archive"}
+            </Button>
+            {onDelete && game.canDelete && (
+              <button type="button" className="orb-button is-risk" disabled={busy} onClick={() => onDelete(game)}>Delete</button>
+            )}
+          </>
+        ) : null}
         <button ref={cardMenuButtonRef} aria-haspopup="menu" aria-expanded={cardMenuOpen}
           aria-label={busy ? "Working…" : `More for ${game.name}`} className="orb-button" disabled={busy}
           onClick={event => {

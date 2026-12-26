@@ -114,11 +114,11 @@ test("a note is a new map on every change, and a listener hears one change for o
   assert.equal(heard, 2);
 });
 
-test("the scenario card shows what the last Update left to say, on every shelf", async () => {
+test("the scenario card shows what the last Update left to say, in the single collection", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../Game/GameUI/libraryBar.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(source, /const scenarioUpdateNotes = useSyncExternalStore\(scenarioUpdates\.subscribe, scenarioUpdates\.notes, scenarioUpdates\.notes\);/);
-  assert.equal(source.split('updateNote={scenarioUpdateNotes.get(scenario.id) ?? ""}').length - 1, 2, "both shelves");
+  assert.equal(source.split('updateNote={scenarioUpdateNotes.get(scenario.id) ?? ""}').length - 1, 1, "one status per scenario");
   assert.match(source, /scenarioUpdates\.end\(scenario\.id, outcome\);/);
   assert.match(source, /tell\(`Update failed: \$\{nextError\.message\}`\);/);
   assert.match(source, /\{updateNote && updateAvailable && !updating && \(/, "only while the card still offers Update, and not under the ring");

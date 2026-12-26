@@ -95,7 +95,7 @@ test("archiving or deleting the open game leaves it, and every game's card can d
   assert.match(bar, /\.\.\.\(onDelete && game\.canDelete \? \[\["Delete", \(\) => \{ setCardMenuOpen\(false\); onDelete\(game\); \}, busy\]\] : \[\]\),/);
   assert.match(bar, /\{game\.archived \? \([\s\S]+?\{onDelete && game\.canDelete && \(\s+<button[\s\S]+?onClick=\{\(\) => onDelete\(game\)\}[\s\S]+?\) : null\}/);
   assert.match(bar, /const handleGameDelete = async \(game\) => \{\s+if \(!game\?\.canDelete \|\| !window\.confirm\(gameDeleteQuestion\(game\.name\)\)\) return;/);
-  assert.equal(bar.match(/onDelete=\{handleGameDelete\}/g).length, 2);
+  assert.equal(bar.match(/onDelete=\{handleGameDelete\}/g).length, 1);
   assert.match(bar, /const handleEmpty = \(\) => \{\s+setConfirmEmpty\(false\);\s+run\(\(\) => emptyTrash\(kind\)\);\s+\};/);
   assert.match(bar, /action=\{confirmEmpty \? \([\s\S]+?onClick=\{\(\) => setConfirmEmpty\(false\)\}[\s\S]+?onClick=\{handleEmpty\}[\s\S]+?onClick=\{\(\) => setConfirmEmpty\(true\)\}[\s\S]+?description=\{confirmEmpty \? question : description\}/);
 });
