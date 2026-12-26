@@ -260,6 +260,7 @@ test("every helper tolerates junk without throwing", () => {
   assert.deepEqual(filterProjects(null, {}), []);
   assert.deepEqual(collectProjectTags(null), []);
   assert.equal(describeTimeline(null, ""), "");
+  assert.equal(describeTimeline(project({ targetDate: "1963-02-01" }), "1963-01-01", date => date.slice(0, 4)), "1962 → 1963 (31d left)");
   assert.deepEqual(filterProjects([null, undefined], {}), []);
 });
 

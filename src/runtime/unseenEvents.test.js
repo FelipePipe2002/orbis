@@ -22,6 +22,7 @@ import {
   withoutUnseenEvents,
   withoutUnseenIntercepts,
   withoutUnseenMessages,
+  withoutUnseenProjects,
   withoutUnseenReports,
 } from "./unseenEvents.js";
 
@@ -111,4 +112,12 @@ test("what an unseen event brought is not shown: its thread, its message, its st
 
   const reports = [{ id: "a", sourceEventId: "e1" }, { id: "b", sourceEventId: "e3" }];
   assert.deepEqual(withoutUnseenReports(reports, unseen).map((report) => report.id), ["a"]);
+});
+
+test("a board entry waits for its latest linked event, including after reloading a partial reveal", () => {
+  const projects = [{ id: "standing" }, { id: "road", eventIds: ["e3", "e1"] }, { id: "clinic", eventIds: ["e1"] }];
+  const latest = withTurnUnseen(null, turn);
+  assert.deepEqual(withoutUnseenProjects(projects, unseenIn(latest, turn)).map(row => row.id), ["standing", "clinic"]);
+  assert.deepEqual(withoutUnseenProjects(projects, new Set(["e4"])), projects);
+  assert.equal(withoutUnseenProjects(projects, new Set()), projects);
 });

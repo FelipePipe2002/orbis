@@ -38,6 +38,7 @@
 // nobody has mentioned in three rounds) is computed here from the game clock by
 // runtime/projects.js, NOT read off what the model last wrote. That is what keeps
 // the board honest between AI turns.
+import { Button, Icon, Meta, Tag } from "./orbis/parts.jsx";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 
@@ -131,13 +132,13 @@ const buildCounterPrompt = (project, owner) => (owner
 const PANEL_HEIGHT = `var(--oh-actions-panel-height, min(calc(${APP_HEIGHT} - 9rem), max(calc(${APP_HEIGHT} - 16rem), 30rem)))`;
 
 const STATUS_TONES = {
-  proposed: { label: "Proposed", color: "#93c5fd", bg: "rgba(59,130,246,0.16)" },
-  active: { label: "Active", color: "#4ade80", bg: "rgba(34,197,94,0.16)" },
-  stalled: { label: "Stalled", color: "#fbbf24", bg: "rgba(245,158,11,0.18)" },
-  paused: { label: "Paused", color: "rgba(255,255,255,0.6)", bg: "rgba(255,255,255,0.08)" },
-  complete: { label: "Complete", color: "#67e8f9", bg: "rgba(6,182,212,0.16)" },
-  failed: { label: "Failed", color: "#f87171", bg: "rgba(239,68,68,0.18)" },
-  cancelled: { label: "Cancelled", color: "rgba(255,255,255,0.45)", bg: "rgba(255,255,255,0.06)" },
+  proposed: { label: "Proposed", color: "var(--orb-brass-lit)", bg: "var(--orb-hover)" },
+  active: { label: "Active", color: "var(--orb-good)", bg: "var(--orb-good-bg)" },
+  stalled: { label: "Stalled", color: "var(--orb-brass-bright)", bg: "var(--orb-watch-bg)" },
+  paused: { label: "Paused", color: "var(--orb-muted)", bg: "var(--orb-raised)" },
+  complete: { label: "Complete", color: "var(--orb-brass-lit)", bg: "var(--orb-hover)" },
+  failed: { label: "Failed", color: "var(--orb-risk)", bg: "var(--orb-risk-bg)" },
+  cancelled: { label: "Cancelled", color: "var(--orb-muted)", bg: "var(--orb-raised)" },
 };
 
 const statusTone = (status) => STATUS_TONES[status] || STATUS_TONES.active;
@@ -145,35 +146,33 @@ const statusTone = (status) => STATUS_TONES[status] || STATUS_TONES.active;
 // Progress reads against the project's health, not a fixed ramp: a stalled
 // programme at 80% is not doing well, and colouring it green would say it was.
 const progressColor = (project, flags) => {
-  if (project.status === "complete") return "#22d3ee";
-  if (project.status === "failed" || project.status === "cancelled") return "rgba(255,255,255,0.25)";
-  if (flags.overdue) return "#ef4444";
-  if (flags.stale || flags.milestoneMissed) return "#f59e0b";
-  return "#22c55e";
+  if (project.status === "complete") return "var(--orb-info)";
+  if (project.status === "failed" || project.status === "cancelled") return "var(--orb-muted)";
+  if (flags.overdue) return "var(--orb-risk)";
+  if (flags.stale || flags.milestoneMissed) return "var(--orb-watch)";
+  return "var(--orb-good)";
 };
 
-const SECRECY_GLYPH = { restricted: "🔒", covert: "🕵" };
+const SECRECY_LABEL = { restricted: "Restricted", covert: "Covert" };
 
 // How far an entry can be trusted, when it came from a spy at all. Never says
 // WHY — the player is not told their agent was turned, only that the analysts
 // stopped trusting the channel, which is the same thing the Spy tab shows.
 const VERIFICATION_BADGE = {
-  doubted: { label: "Doubtful", color: "#fbbf24", background: "rgba(251,191,36,0.14)", border: "rgba(251,191,36,0.4)", title: "Our analysts do not trust how we came by this. Put someone else in place to settle it." },
-  confirmed: { label: "Confirmed", color: "#86efac", background: "rgba(34,197,94,0.14)", border: "rgba(34,197,94,0.4)", title: "A second source stands this up." },
-  refuted: { label: "Fabricated", color: "#fca5a5", background: "rgba(248,113,113,0.14)", border: "rgba(248,113,113,0.4)", title: "A second source showed there was never anything here." },
+  doubted: { label: "Doubtful", color: "var(--orb-brass-bright)", background: "var(--orb-watch-bg)", border: "var(--orb-line-chosen)", title: "Our analysts do not trust how we came by this. Put someone else in place to settle it." },
+  confirmed: { label: "Confirmed", color: "var(--orb-good)", background: "var(--orb-good-bg)", border: "var(--orb-line-chosen)", title: "A second source stands this up." },
+  refuted: { label: "Fabricated", color: "var(--orb-risk)", background: "var(--orb-risk-bg)", border: "var(--orb-risk-line)", title: "A second source showed there was never anything here." },
 };
 
 const cardStyle = {
-  backgroundColor: "var(--oh-ui-surface, rgba(255,255,255,0.05))",
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: "12px",
-  padding: "0.7rem 0.8rem",
+  borderTop: "1px solid var(--orb-line)",
+  padding: "var(--orb-3) var(--orb-1)",
 };
 
 const chipBase = {
-  borderRadius: "999px",
+  borderRadius: "var(--orb-radius-in)",
   cursor: "pointer",
-  fontSize: "0.66rem",
+  fontSize: "var(--orb-meta)",
   fontWeight: 600,
   letterSpacing: "0.02em",
   padding: "0.2rem 0.55rem",
@@ -182,24 +181,24 @@ const chipBase = {
 };
 
 const selectStyle = {
-  backgroundColor: "var(--oh-ui-surface, rgba(255,255,255,0.06))",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "8px",
-  color: "white",
-  fontFamily: "sans-serif",
-  fontSize: "0.72rem",
+  backgroundColor: "var(--orb-field)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.3rem 0.4rem",
 };
 
 const ghostButtonStyle = {
-  background: "var(--oh-ui-raised, rgba(255,255,255,0.06))",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "8px",
-  color: "rgba(255,255,255,0.85)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontFamily: "sans-serif",
-  fontSize: "0.7rem",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-small)",
   fontWeight: 600,
   padding: "0.3rem 0.6rem",
   transition: "all 0.12s ease",
@@ -208,10 +207,10 @@ const ghostButtonStyle = {
 // Reused from stats.jsx's Bar — a 6px pill track with a coloured fill that
 // animates its width.
 const Bar = ({ value, color }) => (
-  <div style={{ backgroundColor: "rgba(255,255,255,0.1)", borderRadius: "999px", height: "6px", overflow: "hidden" }}>
+  <div style={{ backgroundColor: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "6px", overflow: "hidden" }}>
     <div style={{
       backgroundColor: color,
-      borderRadius: "999px",
+      borderRadius: "var(--orb-radius-in)",
       height: "100%",
       transition: "width 0.4s",
       width: `${Math.max(0, Math.min(100, Math.round(Number(value) || 0)))}%`,
@@ -225,9 +224,9 @@ const Pill = ({ children, color, bg, title }) => (
     title={title}
     style={{
       backgroundColor: bg,
-      borderRadius: "999px",
+      borderRadius: "var(--orb-radius-in)",
       color,
-      fontSize: "0.62rem",
+      fontSize: "var(--orb-meta)",
       fontWeight: 700,
       letterSpacing: "0.05em",
       padding: "0.15rem 0.45rem",
@@ -244,12 +243,13 @@ const Chip = ({ active, children, onClick, title }) => (
     type="button"
     className="oh-tap-row"
     title={title}
+    aria-pressed={active}
     onClick={onClick}
     style={{
       ...chipBase,
-      background: active ? "rgba(0,0,0,0.39)" : "rgba(255,255,255,0.05)",
-      border: `1px solid ${active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)"}`,
-      color: active ? "#f4f4f5" : "rgba(255,255,255,0.6)",
+      background: active ? "var(--orb-raised)" : "var(--orb-panel)",
+      border: `1px solid ${active ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
+      color: active ? "var(--orb-brass-bright)" : "var(--orb-muted)",
     }}
   >
     {children}
@@ -293,14 +293,14 @@ const OwnerBadge = ({ flagUrl, mine, name }) => {
     <div style={{ alignItems: "center", display: "flex", gap: "0.35rem", marginTop: "0.25rem", minWidth: 0 }}>
       <span style={{
         alignItems: "center",
-        backgroundColor: "rgba(59,130,246,0.16)",
-        border: "1px solid rgba(255,255,255,0.12)",
-        borderRadius: "3px",
-        color: "#93c5fd",
+        backgroundColor: "var(--orb-hover)",
+        border: "1px solid var(--orb-line-soft)",
+        borderRadius: "var(--orb-radius-in)",
+        color: "var(--orb-brass-lit)",
         display: "flex",
         flexShrink: 0,
-        fontSize: "0.5rem",
-        fontWeight: 800,
+        fontSize: "var(--orb-meta)",
+        fontWeight: 700,
         height: "0.85rem",
         justifyContent: "center",
         overflow: "hidden",
@@ -320,8 +320,8 @@ const OwnerBadge = ({ flagUrl, mine, name }) => {
         data-no-translate
         title={name}
         style={{
-          color: mine ? "rgba(255,255,255,0.55)" : "rgba(253,186,116,0.85)",
-          fontSize: "0.68rem",
+          color: mine ? "var(--orb-muted)" : "var(--orb-brass-bright)",
+          fontSize: "var(--orb-meta)",
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
@@ -330,7 +330,7 @@ const OwnerBadge = ({ flagUrl, mine, name }) => {
         {name}
       </span>
       {!mine && (
-        <Pill color="rgba(253,186,116,0.9)" bg="rgba(249,115,22,0.16)" title="Another power's effort. You are tracking it, not running it.">
+        <Pill color="var(--orb-risk)" bg="var(--orb-risk-bg)" title="Another power's effort. You are tracking it, not running it.">
           Foreign
         </Pill>
       )}
@@ -341,47 +341,28 @@ const OwnerBadge = ({ flagUrl, mine, name }) => {
 // ---- one card --------------------------------------------------------------
 
 const PRIORITY_OPTIONS = [
-  { glyph: "▲", key: "high", label: "High priority — the advisor briefs it first and the simulation is told to keep it moving" },
-  { glyph: "●", key: "normal", label: "Normal priority" },
-  { glyph: "▼", key: "low", label: "Low priority — allowed to drift while more urgent work moves" },
+  { short: "High", key: "high", label: "High priority — the advisor briefs it first and the simulation is told to keep it moving" },
+  { short: "Normal", key: "normal", label: "Normal priority" },
+  { short: "Low", key: "low", label: "Low priority — allowed to drift while more urgent work moves" },
 ];
 
 const PRIORITY_PILL = {
-  high: { bg: "rgba(245,158,11,0.16)", color: "#fcd34d", label: "High" },
-  low: { bg: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.5)", label: "Low" },
+  high: { bg: "var(--orb-watch-bg)", color: "var(--orb-brass-bright)", label: "High" },
+  low: { bg: "var(--orb-raised)", color: "var(--orb-muted)", label: "Low" },
 };
 
 // A three-segment control rather than a <select>: there are exactly three values,
 // the current one has to be readable at a glance on a card the player is scanning,
 // and a dropdown would hide the setting behind a click on every card.
 const PrioritySwitch = ({ busy, onSelect, value }) => (
-  <div style={{ display: "flex", gap: "0.15rem" }} role="group" aria-label="Priority">
-    {PRIORITY_OPTIONS.map((option) => {
-      const active = value === option.key;
-      return (
-        <button
-          key={option.key}
-          type="button"
-          className="oh-tap"
-          disabled={busy}
-          title={option.label}
-          aria-label={option.label}
-          aria-pressed={active}
-          onClick={() => onSelect(option.key)}
-          style={{
-            ...ghostButtonStyle,
-            background: active ? "rgba(0,0,0,0.39)" : "rgba(255,255,255,0.06)",
-            border: `1px solid ${active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.12)"}`,
-            color: active ? "#f4f4f5" : "rgba(255,255,255,0.5)",
-            cursor: busy ? "default" : "pointer",
-            opacity: busy ? 0.5 : 1,
-            padding: "0.3rem 0.45rem",
-          }}
-        >
-          {option.glyph}
-        </button>
-      );
-    })}
+  <div className="project-priority" role="group" aria-label="Priority">
+    <Meta>Priority</Meta>
+    {PRIORITY_OPTIONS.map(option => (
+      <Button key={option.key} quiet disabled={busy} title={option.label} aria-label={option.label}
+        aria-pressed={value === option.key} onClick={() => onSelect(option.key)}>
+        {option.short}
+      </Button>
+    ))}
   </div>
 );
 
@@ -413,8 +394,8 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
     const timer = setTimeout(() => setConfirmingAbandon(false), 4000);
     return () => clearTimeout(timer);
   }, [confirmingAbandon, isTouch]);
-  const timeline = describeTimeline(project, gameDate);
-  const secrecy = SECRECY_GLYPH[project.secrecy];
+  const timeline = describeTimeline(project, gameDate, date => formatGameDateReadable(date, "D MMM YYYY") || date);
+  const secrecy = SECRECY_LABEL[project.secrecy];
   // A blank ownerCode means the player (see isPlayerProject) — so their own cards
   // fall back to their own country rather than showing no owner at all, which is
   // what made a foreign entry indistinguishable from theirs in the first place.
@@ -432,23 +413,23 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
     : [];
 
   return (
-    <div style={cardStyle}>
-      <div style={{ alignItems: "baseline", display: "flex", gap: "0.4rem", justifyContent: "space-between" }}>
+    <div className="order-project" style={cardStyle}>
+      <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.4rem", justifyContent: "space-between" }}>
         <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.35rem", minWidth: 0 }}>
-          <span aria-hidden="true">{project.kind === "operation" ? "⚔" : "🔬"}</span>
-          <span data-no-translate style={{ fontSize: "0.86rem", fontWeight: 700, wordBreak: "break-word" }}>
+          <Icon name={project.kind === "operation" ? "swords" : "orders"} />
+          <span data-no-translate style={{ font: "600 1.22rem/1.25 var(--orb-display)", wordBreak: "break-word" }}>
             {project.name}
           </span>
-          {secrecy && <span title={project.secrecy}>{secrecy}</span>}
+          {secrecy && <Tag>{secrecy}</Tag>}
           {VERIFICATION_BADGE[project.verification] && (
             <span
               title={VERIFICATION_BADGE[project.verification].title}
               style={{
                 background: VERIFICATION_BADGE[project.verification].background,
                 border: `1px solid ${VERIFICATION_BADGE[project.verification].border}`,
-                borderRadius: "999px",
+                borderRadius: "var(--orb-radius-in)",
                 color: VERIFICATION_BADGE[project.verification].color,
-                fontSize: "0.62rem",
+                fontSize: "var(--orb-meta)",
                 fontWeight: 700,
                 letterSpacing: "0.04em",
                 padding: "0.1rem 0.4rem",
@@ -467,7 +448,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             </Pill>
           )}
           {flags.ongoing && (
-            <Pill color="rgba(255,255,255,0.55)" bg="rgba(255,255,255,0.08)" title="A standing effort with no planned end">
+            <Pill color="var(--orb-muted)" bg="var(--orb-raised)" title="A standing effort with no planned end">
               Ongoing
             </Pill>
           )}
@@ -486,7 +467,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       )}
 
       {project.summary && (
-        <p style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.75rem", lineHeight: 1.45, margin: "0.4rem 0 0" }}>
+        <p style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, margin: "0.4rem 0 0" }}>
           {project.summary}
         </p>
       )}
@@ -498,10 +479,10 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
               key={tag}
               data-no-translate
               style={{
-                backgroundColor: "rgba(255,255,255,0.06)",
-                borderRadius: "999px",
-                color: "rgba(255,255,255,0.5)",
-                fontSize: "0.62rem",
+                backgroundColor: "var(--orb-raised)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-muted)",
+                fontSize: "var(--orb-meta)",
                 padding: "0.1rem 0.4rem",
               }}
             >
@@ -513,9 +494,9 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
 
       <div style={{ marginTop: "0.55rem" }}>
         <div style={{
-          color: "rgba(255,255,255,0.45)",
+          color: "var(--orb-muted)",
           display: "flex",
-          fontSize: "0.65rem",
+          fontSize: "var(--orb-meta)",
           justifyContent: "space-between",
           marginBottom: "0.25rem",
         }}
@@ -528,11 +509,11 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       </div>
 
       {flags.nextMilestone && (
-        <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem", marginTop: "0.45rem" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.45rem" }}>
           {flags.nextMilestone.repeat ? "↻" : "▸"} Next: {flags.nextMilestone.title}
           {flags.nextMilestone.date ? ` — ${(formatGameDateReadable(flags.nextMilestone.date) || flags.nextMilestone.date)}` : ""}
           {flags.nextMilestone.repeat && (
-            <span style={{ color: "rgba(255,255,255,0.35)" }}>
+            <span style={{ color: "var(--orb-muted)" }}>
               {" "}({flags.nextMilestone.repeat}
               {flags.nextMilestone.completedCount > 0 ? `, done ${flags.nextMilestone.completedCount}×` : ""})
             </span>
@@ -541,7 +522,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       )}
 
       {project.lastUpdate && (
-        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", fontStyle: "italic", marginTop: "0.35rem" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", marginTop: "0.35rem" }}>
           {project.lastUpdate}
         </div>
       )}
@@ -551,17 +532,17 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       {(flags.overdue || flags.dueSoon || flags.milestoneMissed || flags.stale) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.5rem" }}>
           {flags.overdue && (
-            <Pill color="#fca5a5" bg="rgba(239,68,68,0.18)" title={`Target date passed ${Math.abs(flags.daysToTarget)} days ago`}>
-              ⚠ Overdue
+            <Pill color="var(--orb-risk)" bg="var(--orb-risk-bg)" title={`Target date passed ${Math.abs(flags.daysToTarget)} days ago`}>
+              Overdue
             </Pill>
           )}
           {flags.dueSoon && (
-            <Pill color="#fcd34d" bg="rgba(245,158,11,0.16)" title="A milestone falls inside the next month">
-              ⏳ Due in {flags.daysToMilestone}d
+            <Pill color="var(--orb-brass-bright)" bg="var(--orb-watch-bg)" title="A milestone falls inside the next month">
+              Due in {flags.daysToMilestone}d
             </Pill>
           )}
           {flags.milestoneMissed && !flags.overdue && (
-            <Pill color="#fcd34d" bg="rgba(245,158,11,0.16)" title="A milestone's date passed while it was still pending">
+            <Pill color="var(--orb-brass-bright)" bg="var(--orb-watch-bg)" title="A milestone's date passed while it was still pending">
               Milestone slipped
             </Pill>
           )}
@@ -571,8 +552,8 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
               about our sources and not about their shipyard. */}
           {flags.stale && (
             <Pill
-              color="rgba(255,255,255,0.55)"
-              bg="rgba(255,255,255,0.07)"
+              color="var(--orb-muted)"
+              bg="var(--orb-raised)"
               title={mine
                 ? "No progress reported for several rounds"
                 : "Nothing has reached us about this for several rounds"}
@@ -591,10 +572,10 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
           onClick={() => onAskAdvisor(mine
             ? buildBriefPrompt(project)
             : buildForeignBriefPrompt(project, ownerLabel))}
-          onMouseEnter={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.09)"; }}
-          onMouseLeave={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+          onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
+          onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
         >
-          🧭 {mine ? "Ask advisor" : "What do we know?"}
+          <Icon name="person" /> {mine ? "Ask advisor" : "What do we know?"}
         </button>
         {/* The one thing the player CAN do about a rival's programme, offered where
             the priority dial would have been: not a lever on their work, a question
@@ -606,10 +587,10 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             className="oh-tap-row"
             style={ghostButtonStyle}
             onClick={() => onAskAdvisor(buildCounterPrompt(project, ownerLabel))}
-            onMouseEnter={(event) => { event.currentTarget.style.background = "rgba(249,115,22,0.25)"; }}
-            onMouseLeave={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+            onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-risk-bg)"; }}
+            onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
           >
-            ⚖ Our options
+            <Icon name="book" /> Our options
           </button>
         )}
         {hasFocus && (
@@ -618,22 +599,23 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             className="oh-tap-row"
             style={ghostButtonStyle}
             onClick={() => onShowOnMap(project)}
-            onMouseEnter={(event) => { event.currentTarget.style.background = "rgba(59,130,246,0.25)"; }}
-            onMouseLeave={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+            onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-hover)"; }}
+            onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
           >
-            📍 Show on map
+            <Icon name="pin" /> Show on map
           </button>
         )}
         {project.eventIds.length > 0 && (
           <button
             type="button"
+            aria-expanded={expanded}
             className="oh-tap-row"
             style={ghostButtonStyle}
             onClick={() => onToggleExpand(project.id)}
-            onMouseEnter={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.12)"; }}
-            onMouseLeave={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+            onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-hover)"; }}
+            onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
           >
-            {expanded ? "▾" : "▸"} Activity ({project.eventIds.length})
+            <Icon name={expanded ? "up" : "down"} /> Activity ({project.eventIds.length})
           </button>
         )}
       </div>
@@ -643,9 +625,9 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
           programme has no controls for anyone and needs no note about it. */}
       {!mine && open && (
         <div style={{
-          borderTop: "1px solid rgba(255,255,255,0.07)",
-          color: "rgba(255,255,255,0.38)",
-          fontSize: "0.66rem",
+          borderTop: "1px solid var(--orb-line-soft)",
+          color: "var(--orb-muted)",
+          fontSize: "var(--orb-meta)",
           lineHeight: 1.45,
           marginTop: "0.6rem",
           paddingTop: "0.55rem",
@@ -662,7 +644,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       {open && mine && (
         <div style={{
           alignItems: "center",
-          borderTop: "1px solid rgba(255,255,255,0.07)",
+          borderTop: "1px solid var(--orb-line-soft)",
           display: "flex",
           flexWrap: "wrap",
           gap: "0.35rem",
@@ -689,9 +671,9 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             onBlur={() => setConfirmingAbandon(false)}
             style={{
               ...ghostButtonStyle,
-              background: confirmingAbandon ? "rgba(239,68,68,0.25)" : "rgba(255,255,255,0.06)",
-              border: `1px solid ${confirmingAbandon ? "rgba(239,68,68,0.6)" : "rgba(255,255,255,0.12)"}`,
-              color: confirmingAbandon ? "#fca5a5" : "rgba(255,255,255,0.55)",
+              background: confirmingAbandon ? "var(--orb-risk-bg)" : "var(--orb-raised)",
+              border: `1px solid ${confirmingAbandon ? "var(--orb-risk-line)" : "var(--orb-line-soft)"}`,
+              color: confirmingAbandon ? "var(--orb-brass-bright)" : "var(--orb-muted)",
               cursor: busy ? "default" : "pointer",
               opacity: busy ? 0.5 : 1,
             }}
@@ -702,15 +684,15 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
       )}
 
       {expanded && (
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", marginTop: "0.6rem", paddingTop: "0.5rem" }}>
+        <div style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.6rem", paddingTop: "0.5rem" }}>
           {activity.length === 0 ? (
-            <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.68rem", fontStyle: "italic" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontStyle: "italic" }}>
               The events behind this are no longer in the log.
             </div>
           ) : activity.map(({ id, entry }) => (
-            <div key={id} style={{ display: "flex", fontSize: "0.68rem", gap: "0.5rem", marginBottom: "0.25rem" }}>
-              <span data-no-translate style={{ color: "rgba(255,255,255,0.35)", flexShrink: 0 }}>{entry.date || "—"}</span>
-              <span style={{ color: "rgba(255,255,255,0.65)" }}>{entry.title}</span>
+            <div key={id} style={{ display: "flex", fontSize: "var(--orb-meta)", gap: "0.5rem", marginBottom: "0.25rem" }}>
+              <span data-no-translate style={{ color: "var(--orb-muted)", flexShrink: 0 }}>{formatGameDateReadable(entry.date, "D MMM YYYY") || entry.date || "—"}</span>
+              <span style={{ color: "var(--orb-muted)" }}>{entry.title}</span>
             </div>
           ))}
         </div>
@@ -754,10 +736,10 @@ const TAG_MENU_MAX_HEIGHT_SCROLLING = `min(18rem, max(11rem, calc(${PANEL_HEIGHT
 const TAG_ITEM_SELECTOR = "[role=\"menuitemcheckbox\"]";
 
 const tagMenuBoxStyle = {
-  backgroundColor: "var(--oh-ui-surface, #1b1b1e)",
-  border: "1px solid rgba(255,255,255,0.14)",
-  borderRadius: "10px",
-  boxShadow: "0 12px 30px rgba(0,0,0,0.5)",
+  backgroundColor: "var(--orb-field)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  boxShadow: "var(--orb-shadow)",
   display: "flex",
   flexDirection: "column",
   // Under the whole row of chips and as wide as it, not hung from the button:
@@ -774,12 +756,12 @@ const tagMenuBoxStyle = {
 // The count on the button, in the accent: what says a filter is at work while
 // the menu is shut.
 const tagCountStyle = {
-  backgroundColor: "rgba(43,193,243,0.14)",
-  border: "1px solid rgba(43,193,243,0.38)",
-  borderRadius: "999px",
-  color: "#2bc1f3",
-  fontSize: "0.6rem",
-  fontWeight: 800,
+  backgroundColor: "var(--orb-hover)",
+  border: "1px solid var(--orb-line-chosen)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-brass-lit)",
+  fontSize: "var(--orb-meta)",
+  fontWeight: 700,
   lineHeight: 1,
   // Pulled in so the button stands no taller than the chips beside it.
   margin: "-0.1rem 0",
@@ -802,10 +784,10 @@ const TagTick = ({ checked }) => (
     aria-hidden="true"
     style={{
       alignItems: "center",
-      backgroundColor: checked ? "#2bc1f3" : "transparent",
-      border: `1px solid ${checked ? "#2bc1f3" : "rgba(255,255,255,0.32)"}`,
-      borderRadius: "4px",
-      color: "#0e0e10",
+      backgroundColor: checked ? "var(--orb-raised)" : "transparent",
+      border: `1px solid ${checked ? "var(--orb-line-chosen)" : "var(--orb-line)"}`,
+      borderRadius: "var(--orb-radius-in)",
+      color: "var(--orb-text)",
       display: "flex",
       flexShrink: 0,
       height: "0.95rem",
@@ -825,7 +807,7 @@ const TagTick = ({ checked }) => (
 // Attached only where a pointer can hover (useCanHover): a tap fires mouseenter
 // and nothing fires mouseleave after it, so on a phone the last tag tapped
 // would stay lit as though it meant something.
-const lightTagRow = (event) => { event.currentTarget.style.background = "rgba(255,255,255,0.07)"; };
+const lightTagRow = (event) => { event.currentTarget.style.background = "var(--orb-raised)"; };
 const dimTagRow = (event) => { event.currentTarget.style.background = "transparent"; };
 
 // What the open menu holds. A component of its own so that it exists only
@@ -883,7 +865,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
 
   return (
     <div id={id} style={{ ...tagMenuBoxStyle, maxHeight }}>
-      <div style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", flexShrink: 0, gap: "0.35rem", padding: "0.35rem" }}>
+      <div style={{ alignItems: "center", borderBottom: "1px solid var(--orb-line-soft)", display: "flex", flexShrink: 0, gap: "0.35rem", padding: "0.35rem" }}>
         {searchable && (
           <input
             ref={searchRef}
@@ -896,18 +878,18 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
               event.preventDefault();
               tagItems()[0]?.focus();
             }}
-            onFocus={(event) => { event.currentTarget.style.borderColor = "rgba(43,193,243,0.6)"; }}
-            onBlur={(event) => { event.currentTarget.style.borderColor = "rgba(255,255,255,0.12)"; }}
+            onFocus={(event) => { event.currentTarget.style.borderColor = "var(--orb-line-chosen)"; }}
+            onBlur={(event) => { event.currentTarget.style.borderColor = "var(--orb-line-soft)"; }}
             placeholder="Find a tag…"
             aria-label="Find a tag…"
             style={{
-              backgroundColor: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "8px",
-              color: "white",
+              backgroundColor: "var(--orb-raised)",
+              border: "1px solid var(--orb-line-soft)",
+              borderRadius: "var(--orb-radius-in)",
+              color: "var(--orb-text)",
               flex: 1,
-              fontFamily: "sans-serif",
-              fontSize: "0.72rem",
+              fontFamily: "var(--orb-body)",
+              fontSize: "var(--orb-small)",
               minWidth: 0,
               outline: "none",
               padding: "0.3rem 0.5rem",
@@ -955,7 +937,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
             // The end of the list is not a reason to start scrolling the board.
             overscrollBehavior: "contain",
             padding: "0.3rem",
-            scrollbarColor: "rgba(255,255,255,0.22) transparent",
+            scrollbarColor: "var(--orb-muted) transparent",
             scrollbarWidth: "thin",
           }}
         >
@@ -975,12 +957,12 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
                   alignItems: "center",
                   background: "transparent",
                   border: "none",
-                  borderRadius: "7px",
-                  color: checked ? "#f4f4f5" : "rgba(255,255,255,0.68)",
+                  borderRadius: "var(--orb-radius-in)",
+                  color: checked ? "var(--orb-text)" : "var(--orb-muted)",
                   cursor: "pointer",
                   display: "flex",
-                  fontFamily: "sans-serif",
-                  fontSize: "0.72rem",
+                  fontFamily: "var(--orb-body)",
+                  fontSize: "var(--orb-small)",
                   gap: "0.45rem",
                   padding: "0.3rem 0.45rem",
                   textAlign: "start",
@@ -996,7 +978,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
           })}
         </div>
       ) : (
-        <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.72rem", fontStyle: "italic", padding: "0.75rem 0.6rem", textAlign: "center" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", padding: "0.75rem 0.6rem", textAlign: "center" }}>
           Nothing matched the search.
         </div>
       )}
@@ -1068,9 +1050,9 @@ const TagMenu = ({ maxHeight, onClear, onOpenChange, onToggle, open, selected, t
         style={{
           ...chipBase,
           alignItems: "center",
-          background: lit ? "rgba(0,0,0,0.39)" : "rgba(255,255,255,0.05)",
-          border: `1px solid ${lit ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.1)"}`,
-          color: lit ? "#f4f4f5" : "rgba(255,255,255,0.6)",
+          background: lit ? "var(--orb-sunken)" : "var(--orb-raised)",
+          border: `1px solid ${lit ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
+          color: lit ? "var(--orb-text)" : "var(--orb-muted)",
           display: "inline-flex",
           gap: "0.3rem",
         }}
@@ -1100,7 +1082,6 @@ const TagMenu = ({ maxHeight, onClear, onOpenChange, onToggle, open, selected, t
 
 // Store slices, so a world write that touched neither the board nor the polity
 // registry never reaches this panel.
-const selectProjects = (world) => (Array.isArray(world?.projects) ? world.projects : []);
 const selectPolities = (world) => world?.polityOverrides ?? {};
 const selectGameStamp = (game) => ({
   country: game?.country || "",
@@ -1109,8 +1090,7 @@ const selectGameStamp = (game) => ({
 });
 
 // `isOpen`: the Actions panel is open on this tab. Closing either is closing the board.
-const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
-  const projects = useRuntimeState("world", selectProjects);
+const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   const polityOverrides = useRuntimeState("world", selectPolities);
   const { country, gameDate, round } = useRuntimeState("game", selectGameStamp);
   const [eventTitles, setEventTitles] = useState(() => new Map());
@@ -1432,14 +1412,14 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
           desktop it is not there as far as layout goes (display: contents),
           so its children keep the panel's indentation. */}
       <div style={scrollAsOne
-        ? { display: "flex", flex: 1, flexDirection: "column", minHeight: 0, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.22) transparent" }
+        ? { display: "flex", flex: 1, flexDirection: "column", minHeight: 0, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--orb-muted) transparent" }
         : { display: "contents" }}
       >
       {!isEmptyBoard && (
-        <div style={{ borderBottom: "1px solid rgba(255,255,255,0.07)", padding: "0.6rem 1rem 0.7rem" }}>
+        <div style={{ borderBottom: "1px solid var(--orb-line-soft)", padding: "0.6rem 1rem 0.7rem" }}>
           <div style={{ position: "relative" }}>
             <span style={{
-              color: "rgba(255,255,255,0.35)",
+              color: "var(--orb-muted)",
               display: "flex",
               left: "0.55rem",
               position: "absolute",
@@ -1455,12 +1435,12 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
               placeholder="Search projects…"
               data-no-translate
               style={{
-                backgroundColor: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                borderRadius: "9px",
-                color: "white",
-                fontFamily: "sans-serif",
-                fontSize: "0.75rem",
+                backgroundColor: "var(--orb-raised)",
+                border: "1px solid var(--orb-line-soft)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
+                fontFamily: "var(--orb-body)",
+                fontSize: "var(--orb-small)",
                 outline: "none",
                 padding: "0.4rem 0.5rem 0.4rem 1.7rem",
                 width: "100%",
@@ -1478,7 +1458,7 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
               data-no-translate
             >
               {PROJECT_SORTS.map((sort) => (
-                <option key={sort.key} value={sort.key} style={{ backgroundColor: "#18181b" }}>
+                <option key={sort.key} value={sort.key} style={{ backgroundColor: "var(--orb-panel)" }}>
                   {sort.label}
                 </option>
               ))}
@@ -1527,10 +1507,10 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
 
       {nearLimit && (
         <div style={{
-          backgroundColor: "rgba(245,158,11,0.12)",
-          borderBottom: "1px solid rgba(245,158,11,0.3)",
-          color: "rgba(253,230,138,0.95)",
-          fontSize: "0.7rem",
+          backgroundColor: "var(--orb-watch-bg)",
+          borderBottom: "1px solid var(--orb-line-chosen)",
+          color: "var(--orb-brass-bright)",
+          fontSize: "var(--orb-small)",
           lineHeight: 1.45,
           padding: "0.5rem 1rem",
         }}
@@ -1541,9 +1521,9 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
         </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem", ...(scrollAsOne ? { flexShrink: 0 } : { flex: 1, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.22) transparent" }), padding: "0.75rem 1rem 1rem" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem", ...(scrollAsOne ? { flexShrink: 0 } : { flex: 1, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--orb-muted) transparent" }), padding: "0.75rem 1rem 1rem" }}>
         {!hasLoaded && (
-          <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.75rem", padding: "1rem 0", textAlign: "center" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", padding: "1rem 0", textAlign: "center" }}>
             Loading…
           </div>
         )}
@@ -1553,17 +1533,17 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
             prompt carries that history, so it can reconstruct the board. */}
         {isEmptyBoard && (
           <div style={{
-            border: "1px dashed rgba(255,255,255,0.15)",
-            borderRadius: "12px",
+            border: "1px dashed var(--orb-line-soft)",
+            borderRadius: "var(--orb-radius-in)",
             padding: "1.1rem 1rem",
             textAlign: "center",
           }}
           >
-            <div style={{ fontSize: "1.5rem", marginBottom: "0.4rem" }}>🗂</div>
-            <div style={{ color: "rgba(255,255,255,0.75)", fontSize: "0.8rem", fontWeight: 600 }}>
+            <div style={{ fontSize: "var(--orb-page)", marginBottom: "0.4rem" }}><Icon name="orders" size={26} /></div>
+            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 600 }}>
               Nothing on the board yet
             </div>
-            <p style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.5, margin: "0.4rem 0 0.85rem" }}>
+            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: "0.4rem 0 0.85rem" }}>
               Projects and operations are opened by your advisor and by what happens in the world —
               you don&apos;t add them by hand. If you already have efforts under way, ask your advisor
               to put them on the board.
@@ -1573,28 +1553,28 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
               className="oh-tap-row"
               onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}
               style={{
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.25)",
-                borderRadius: "10px",
-                color: "white",
+                background: "var(--orb-raised)",
+                border: "1px solid var(--orb-line)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
                 cursor: "pointer",
-                fontFamily: "sans-serif",
-                fontSize: "0.75rem",
+                fontFamily: "var(--orb-body)",
+                fontSize: "var(--orb-small)",
                 fontWeight: 600,
                 padding: "0.45rem 0.8rem",
               }}
             >
-              🧭 Ask your advisor to populate this
+              <Icon name="person" /> Ask your advisor to populate this
             </button>
           </div>
         )}
 
         {hasLoaded && projects.length > 0 && visible.length === 0 && (
           <div style={{
-            border: "1px dashed rgba(255,255,255,0.14)",
-            borderRadius: "10px",
-            color: "rgba(255,255,255,0.4)",
-            fontSize: "0.73rem",
+            border: "1px dashed var(--orb-line-soft)",
+            borderRadius: "var(--orb-radius-in)",
+            color: "var(--orb-muted)",
+            fontSize: "var(--orb-small)",
             fontStyle: "italic",
             padding: "0.9rem",
             textAlign: "center",
@@ -1615,7 +1595,7 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
                   style={{
                     background: "none",
                     border: "none",
-                    color: "#e4e4e7",
+                    color: "var(--orb-text)",
                     cursor: "pointer",
                     font: "inherit",
                     padding: 0,
@@ -1660,10 +1640,10 @@ const ProjectsBoard = ({ isOpen, onOpenAdvisor, mapRef }) => {
             className="oh-tap-row"
             onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}
             style={{ ...ghostButtonStyle, marginTop: "0.2rem", padding: "0.45rem" }}
-            onMouseEnter={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.07)"; }}
-            onMouseLeave={(event) => { event.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
+            onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
+            onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
           >
-            🧭 Ask the advisor to review or extend the board
+            <Icon name="person" /> Ask the advisor to review or extend the board
           </button>
         )}
       </div>

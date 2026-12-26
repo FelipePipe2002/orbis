@@ -3,6 +3,7 @@
 // orderResults.jsx): their plans where a government has its orders, what came
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
 // saying who they are and the ballot. Time passes from the Timeline (time.jsx).
+import { Panel } from "./orbis/parts.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
@@ -21,7 +22,7 @@ import { LifeProgress } from "./lifeProgress.jsx";
 import { LifeRewrite, useFirstWriting } from "./lifeRewrite.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
 
-const linkStyle = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.72rem", fontWeight: 650, padding: "0.1rem 0" };
+const linkStyle = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.1rem 0" };
 // (A word to the storyteller is no part of what they set out to do.)
 const asSetOut = (plan) => splitWords(plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ");
 const WENT_COLOR = Object.freeze({ done: RESULT_COLORS.better, part: RESULT_COLORS.part, going: RESULT_COLORS.begun, refused: RESULT_COLORS.worse, impossible: RESULT_COLORS.worse });
@@ -89,7 +90,7 @@ const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
 );
 
 const Plans = ({ person, turnRunning, ballot, parties, ideas = null, onSave }) => (
-    <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "none" }}>
+    <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "thin" }}>
     {!hasLived(person) && <Beginning person={person} />}
     {person.ready && (
         <>
@@ -102,7 +103,7 @@ const Plans = ({ person, turnRunning, ballot, parties, ideas = null, onSave }) =
         </div>
         </div>
         {ideas}
-        <p style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.45, margin: 0 }}>A word to the storyteller goes between braces: something that comes true, {"{I find one}"}, or where time is to stop, {"{stop when I arrive}"}.</p>
+        <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: 0 }}>A word to the storyteller goes between braces: something that comes true, {"{I find one}"}, or where time is to stop, {"{stop when I arrive}"}.</p>
         </>
     )}
     </div>
@@ -128,8 +129,8 @@ const Changes = ({ entry, unit }) => {
     return (
         <span role="list" style={{ display: "flex", flexWrap: "wrap", gap: "0.15rem 0.8rem", marginTop: "0.35rem" }}>
         {parts.map(({ key, label, name, numbers, word, way }) => (
-            <span role="listitem" key={key} style={{ color: RESULT_COLORS.plain, fontSize: "0.72rem", lineHeight: 1.5 }}>
-            {label && <><span>{label}</span>{" "}</>}{name && <><span data-no-translate style={{ color: "#fff" }}>{name}</span>{" "}</>}
+            <span role="listitem" key={key} style={{ color: RESULT_COLORS.plain, fontSize: "var(--orb-small)", lineHeight: 1.5 }}>
+            {label && <><span>{label}</span>{" "}</>}{name && <><span data-no-translate style={{ color: "var(--orb-text)" }}>{name}</span>{" "}</>}
             {numbers && <span data-no-translate style={{ color: way > 0 ? RESULT_COLORS.better : RESULT_COLORS.worse, fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{numbers}</span>}
             {word && <span style={{ color: way > 0 ? RESULT_COLORS.better : RESULT_COLORS.worse, fontWeight: 700 }}>{word}</span>}
             </span>
@@ -139,6 +140,7 @@ const Changes = ({ entry, unit }) => {
 };
 
 const Results = ({ person }) => {
+    const [reading, setReading] = useState(null);
     const pages = [...person.diary].reverse().filter((entry) => entry.kind === "plan");
     const months = [];
     for (const entry of pages) {
@@ -148,12 +150,12 @@ const Results = ({ person }) => {
     }
     return (
         <div style={resultsStyle}>
-        {!pages.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>Nothing yet. Set out to do something, let time pass, and what came of it is listed here.</p>}
+        {!pages.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>Nothing yet. Set out to do something, let time pass, and what came of it is listed here.</p>}
         {months.map(({ month, pages: own }) => (
             <section key={month}>
             <h3 data-no-translate style={resultsHeading}>{month}</h3>
             <ul style={{ margin: 0, padding: 0 }}>
-            {own.map((entry) => <ResultRow key={entry.id} title={asSetOut(entry.plan) || entry.title} outcome={entry.went ? { label: WENT_TOLD[entry.went], color: WENT_COLOR[entry.went] } : null} line={entry.title} changes={<Changes entry={entry} unit={person.money.unit} />} story={entry.lines?.length ? pageTold({ ...entry, title: "" }, 3000).replace(/^\.\s*/, "") : entry.text} />)}
+            {own.map((entry) => <ResultRow key={entry.id} open={reading === entry.id} onToggle={() => setReading(reading === entry.id ? null : entry.id)} title={asSetOut(entry.plan) || entry.title} outcome={entry.went ? { label: WENT_TOLD[entry.went], color: WENT_COLOR[entry.went] } : null} line={entry.title} changes={<Changes entry={entry} unit={person.money.unit} />} story={entry.lines?.length ? pageTold({ ...entry, title: "" }, 3000).replace(/^\.\s*/, "") : entry.text} />)}
             </ul>
             </section>
         ))}
@@ -163,11 +165,11 @@ const Results = ({ person }) => {
 
 const Going = ({ person, disabled, onSave }) => {
     const change = (one, next) => onSave((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
-    const item = { borderTop: "1px solid rgba(255,255,255,0.08)", listStyle: "none", padding: "0.65rem 0" };
-    const words = { color: "#fff", fontSize: "0.8rem", fontWeight: 700, lineHeight: 1.4 };
+    const item = { borderTop: "1px solid var(--orb-line-soft)", listStyle: "none", padding: "0.65rem 0" };
+    const words = { color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, lineHeight: 1.4 };
     return (
         <div style={resultsStyle}>
-        {!person.agreed.length && !person.pursuits.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "0.8rem", lineHeight: 1.5, margin: 0 }}>Nothing under way. What you begin and what you agree on with others stands here until it comes about.</p>}
+        {!person.agreed.length && !person.pursuits.length && <p style={{ color: RESULT_COLORS.faint, fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>Nothing under way. What you begin and what you agree on with others stands here until it comes about.</p>}
         {person.agreed.length > 0 && (
             <section>
             <h3 style={resultsHeading}>Agreed</h3>
@@ -175,7 +177,7 @@ const Going = ({ person, disabled, onSave }) => {
             {person.agreed.map((one) => (
                 <li key={one.id} data-life-agreed={one.day || "open"} style={item}>
                 <div data-no-translate style={{ ...words, ...(one.broken ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>{one.text}</div>
-                <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "0.72rem", fontWeight: 750, marginTop: "0.2rem" }}>{[one.day ? formatGameDateReadable(one.day, "D MMMM") || one.day : "", one.who].filter(Boolean).join(" · ")}</div>
+                <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[one.day ? formatGameDateReadable(one.day, "D MMMM") || one.day : "", one.who].filter(Boolean).join(" · ")}</div>
                 {one.day
                     ? <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
                     : <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, null)}>Let it drop</button>}
@@ -191,7 +193,7 @@ const Going = ({ person, disabled, onSave }) => {
             {person.pursuits.map((one) => (
                 <li key={one.id} data-life-pursuit={one.id} style={item}>
                 <div data-no-translate style={words}>{one.text}</div>
-                {one.so && <div data-no-translate style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.76rem", lineHeight: 1.45, marginTop: "0.15rem" }}>{one.so}</div>}
+                {one.so && <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.15rem" }}>{one.so}</div>}
                 <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => onSave((now) => ({ ...now, pursuits: (now.pursuits ?? []).filter((entry) => entry.id !== one.id) }))}>Give it up</button>
                 </li>
             ))}
@@ -253,20 +255,20 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     return (
         <>
         {person && (
-            <section aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
+            <Panel as="section" engraved className="orders-panel" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
             {grips}
             <PanelTabs tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, going]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
             {tab === "results" ? <Results person={person} /> : tab === "going" ? <Going person={person} disabled={turnRunning} onSave={save} /> : (
                 <>
                 <Plans person={person} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={pick} onAsk={think} />} />
-                {error && <div role="alert" style={{ color: "rgba(253,186,116,0.9)", fontSize: "0.72rem", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>{error}</div>}
+                {error && <div role="alert" style={{ color: "var(--orb-risk)", fontSize: "var(--orb-small)", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>{error}</div>}
                 {person.ready && <OrderComposer boxRef={input} value={draft} onChange={setDraft} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Set out to do this" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
                 {person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} />}
                 </>
             )}
-            </section>
+            </Panel>
         )}
         <Launcher isOpen={isOpen} title="Actions" icon={icon} count={person?.plans.length ?? 0} onToggle={onToggle} />
         </>

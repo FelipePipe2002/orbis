@@ -1,7 +1,9 @@
 /*! Open Historia — portions (panel sizing on small screens) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import "./orders.css";
+import { Button, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import React from "react";
-import { APP_HEIGHT, APP_HEIGHT_VAR, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
+import { APP_HEIGHT, APP_HEIGHT_VAR, SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import dayjs from "dayjs";
@@ -28,6 +30,8 @@ import { useFailureReportButton } from "../../runtime/saveDebugLog.js";
 import { queuedActionIds, selectSavedSuggestions, suggestionsFellBack } from "./actionSuggestions.js";
 import { DecisionCard, useOpenDecision } from "./decisionCard.jsx";
 import { OrderResults } from "./orderResults.jsx";
+import { useUnseenEventIds } from "./useUnseenEvents.js";
+import { withoutUnseenProjects } from "../../runtime/unseenEvents.js";
 import { ProjectsBoard, ProjectsTabIcon } from "./projects.jsx";
 import {
     PANEL_HEIGHT_VAR,
@@ -69,14 +73,6 @@ export const ensureActionsStyles = () => {
         to { transform: rotate(360deg); }
     }
 
-    .actions-composer {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-    }
-
-    .actions-composer::-webkit-scrollbar {
-        display: none;
-    }
     `;
     document.head.appendChild(style);
 };
@@ -99,7 +95,7 @@ const SendIcon = () => (
     </svg>
 );
 
-const SpinnerRing = ({ size = 14, tone = "rgba(255,255,255,0.88)" }) => {
+const SpinnerRing = ({ size = 14, tone = "currentColor" }) => {
     React.useEffect(() => {
         ensureActionsStyles();
     }, []);
@@ -113,7 +109,7 @@ const SpinnerRing = ({ size = 14, tone = "rgba(255,255,255,0.88)" }) => {
         aria-hidden="true"
         style={{ animation: "actions-spin 0.7s linear infinite" }}
         >
-        <circle cx="12" cy="12" r="8" stroke="rgba(255,255,255,0.2)" strokeWidth="2.2" />
+        <circle cx="12" cy="12" r="8" stroke="var(--orb-line)" strokeWidth="2.2" />
         <path d="M12 4a8 8 0 0 1 8 8" stroke={tone} strokeWidth="2.2" strokeLinecap="round" />
         </svg>
     );
@@ -135,7 +131,7 @@ const FailureReportButton = ({ buildIncident }) => {
         title={loggingOn
             ? "Saves the diagnostics log as a file, with this error's details at the top. Attach the file to your bug report."
             : "Copies this error's details. Diagnostics logging is off — turn it on in Settings → Diagnostics to save the full log instead."}
-        style={{ background: "none", border: "1px solid rgba(251,191,36,0.3)", borderRadius: "6px", color: "#fde68a", cursor: busy ? "default" : "pointer", flexShrink: 0, fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}
+        style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: busy ? "default" : "pointer", flexShrink: 0, fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}
         >
         {label}
         </button>
@@ -145,7 +141,7 @@ const FailureReportButton = ({ buildIncident }) => {
 // An amber line saying an AI answer is not the model's, with the report button
 // when there is something to report.
 const AiFailureNote = ({ children, incident }) => (
-    <div role="status" style={{ alignItems: "center", color: "rgba(253,186,116,0.9)", display: "flex", flexWrap: "wrap", fontSize: "0.72rem", gap: "0.4rem", lineHeight: "1.45" }}>
+    <div role="status" style={{ alignItems: "center", color: "var(--orb-brass-bright)", display: "flex", flexWrap: "wrap", fontSize: "var(--orb-small)", gap: "0.4rem", lineHeight: "1.45" }}>
     <span style={{ flex: "1 1 12rem", minWidth: 0 }}>{children}</span>
     {incident && <FailureReportButton buildIncident={() => incident} />}
     </div>
@@ -190,36 +186,16 @@ const movesUnit = (action) => Boolean(action?.unitRevert) && (action.status ?? "
 // the queue again before it writes it.
 // One order, or one plan of a person's (lifeActions.jsx): what it is, in the words it was given, and the ✕.
 export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null }) => {
-    const [hovered, setHovered] = React.useState(false);
-    // The ✕ appears with the pointer over the row. Nothing hovers on a touch
-    // screen, so there it is always shown, or an order could never be deleted.
-    const canHover = useCanHover();
-    const showDelete = hovered || !canHover;
     return (
-        <div
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        style={{ alignItems: "center", backgroundColor: hovered ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "10px", color: "rgba(255,255,255,0.85)", display: "flex", gap: "0.5rem", justifyContent: "space-between", lineHeight: "1.75", padding: "0.55rem 0.85rem", transition: "background 0.15s" }}
-        >
-        <div style={{ flex: 1, minWidth: 0 }}>
-        {/* The player's own order, as typed: never the interface's to translate. */}
-        {title && <div data-no-translate style={{ color: "rgba(255,255,255,0.95)", fontSize: "0.78rem", fontWeight: 700, marginBottom: "0.15rem" }}>{title}</div>}
-        <div data-no-translate style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.82rem", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{children}</div>
-        {note && <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.68rem", letterSpacing: "0.06em", marginTop: "0.25rem", textTransform: "uppercase" }}>{note}</div>}
-        </div>
-        {onDelete && (
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={onDelete}
-        disabled={locked}
-        title={deleteTitle}
-        aria-label={deleteLabel}
-        style={{ alignItems: "center", background: hovered && !locked ? "rgba(239,68,68,0.1)" : "none", border: "none", borderRadius: "6px", color: locked ? "rgba(255,255,255,0.18)" : hovered ? "rgba(239,68,68,0.95)" : "rgba(239,68,68,0.8)", cursor: locked ? "not-allowed" : "pointer", display: "flex", flexShrink: 0, fontSize: "1rem", lineHeight: 1, opacity: showDelete ? 1 : 0, padding: "0.18rem 0.3rem", pointerEvents: showDelete ? "auto" : "none", transition: "opacity 0.15s, color 0.15s, background 0.15s" }}
-        >
-        {"\u2715"}
-        </button>
-        )}
+        <div className="order-row">
+            <div>
+                {title && <strong data-no-translate>{title}</strong>}
+                <div data-no-translate>{children}</div>
+                {note && <Meta>{note}</Meta>}
+            </div>
+            {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel}>
+                <Icon name="close" />
+            </Button>}
         </div>
     );
 };
@@ -243,14 +219,10 @@ const ActionItem = ({ action, onDelete, locked = false }) => {
 
 // The caret of every collapsible part of the panel (the two lists and the
 // standing goal), so the three read as one family.
-const SectionCaret = ({ open }) => (
-    <span aria-hidden="true" style={{ color: "rgba(255,255,255,0.5)", display: "inline-block", flexShrink: 0, fontSize: "0.7rem", transform: open ? "rotate(90deg)" : "none", transition: "transform 0.15s" }}>{"\u25B6"}</span>
-);
-
-const SECTION_TITLE_STYLE = { fontSize: "0.78rem", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" };
-
-export const PanelHeading = ({ children }) => <p style={{ ...SECTION_TITLE_STYLE, color: "rgba(255,255,255,0.9)", margin: "0 0 0.5rem 0" }}>{children}</p>;
-export const PanelEmpty = ({ children }) => <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.8rem", fontStyle: "italic", margin: 0 }}>{children}</p>;
+const SectionCaret = ({ open }) => <Icon name={open ? "down" : "next"} />;
+const SECTION_TITLE_STYLE = { font: "600 var(--orb-small)/1.35 var(--orb-display)", color: "var(--orb-brass-lit)", letterSpacing: ".07em", textTransform: "uppercase" };
+export const PanelHeading = ({ children }) => <Label>{children}</Label>;
+export const PanelEmpty = ({ children }) => <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", margin: 0 }}>{children}</p>;
 
 const SectionHeader = ({ title, count, open, onToggle }) => (
     <button
@@ -262,28 +234,28 @@ const SectionHeader = ({ title, count, open, onToggle }) => (
         alignItems: "center",
         background: "none",
         border: "none",
-        color: "rgba(255,255,255,0.9)",
+        color: "var(--orb-text)",
         cursor: "pointer",
         display: "flex",
         flexShrink: 0,
         gap: "0.5rem",
         padding: "0.3rem 0",
-        textAlign: "left",
+        textAlign: "start",
         width: "100%",
     }}
     >
     <SectionCaret open={open} />
     <span style={{ ...SECTION_TITLE_STYLE, flex: 1 }}>{title}</span>
-    <span data-no-translate style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem" }}>{count}</span>
+    <span data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>{count}</span>
     </button>
 );
 
 const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
     <div
     style={{
-        background: "rgba(255,255,255,0.04)",
-                                                border: "1px solid rgba(255,255,255,0.08)",
-                                                borderRadius: "12px",
+        background: "var(--orb-raised)",
+                                                border: "1px solid var(--orb-line-soft)",
+                                                borderRadius: "var(--orb-radius-in)",
                                                 display: "flex",
                                                 flexDirection: "column",
                                                 gap: "0.55rem",
@@ -291,8 +263,8 @@ const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
     }}
     >
     <div>
-    <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.8rem", fontWeight: 700 }}>{topic.title}</div>
-    <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", lineHeight: "1.5", marginTop: "0.2rem" }}>
+    <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{topic.title}</div>
+    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: "1.5", marginTop: "0.2rem" }}>
     {topic.description}
     </div>
     </div>
@@ -307,20 +279,20 @@ const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
             disabled={isQueued}
             onClick={() => onQueue(action)}
             style={{
-                background: isQueued ? "rgba(34,197,94,0.12)" : "rgba(255,255,255,0.04)",
-                border: isQueued ? "1px solid rgba(74,222,128,0.35)" : "1px solid rgba(255,255,255,0.12)",
-                borderRadius: "10px",
-                color: "rgba(255,255,255,0.9)",
+                background: isQueued ? "var(--orb-good-bg)" : "var(--orb-raised)",
+                border: isQueued ? "1px solid var(--orb-line-chosen)" : "1px solid var(--orb-line-soft)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
                 cursor: isQueued ? "default" : "pointer",
-                fontFamily: "sans-serif",
+                fontFamily: "var(--orb-body)",
                 padding: "0.55rem 0.7rem",
-                textAlign: "left",
+                textAlign: "start",
             }}
             >
-            <div style={{ fontSize: "0.76rem", fontWeight: 700 }}>
+            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
             {isQueued ? `✓ Queued — ${action.title}` : action.title}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", lineHeight: "1.45", marginTop: "0.18rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: "1.45", marginTop: "0.18rem" }}>
             {action.text}
             </div>
             </button>
@@ -331,13 +303,13 @@ const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
 );
 
 const goalButtonStyle = (enabled, tone = "neutral") => ({
-    background: tone === "primary" ? (enabled ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.07)") : "none",
-    border: tone === "primary" ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.14)",
-    borderRadius: "8px",
-    color: enabled ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.4)",
+    background: tone === "primary" ? (enabled ? "var(--orb-hover)" : "var(--orb-raised)") : "none",
+    border: tone === "primary" ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
+    color: enabled ? "var(--orb-text)" : "var(--orb-muted)",
     cursor: enabled ? "pointer" : "not-allowed",
-    fontFamily: "sans-serif",
-    fontSize: "0.74rem",
+    fontFamily: "var(--orb-body)",
+    fontSize: "var(--orb-small)",
     fontWeight: 600,
     padding: "0.3rem 0.7rem",
 });
@@ -366,7 +338,7 @@ const GoalProgress = ({ country, round, turnRunning }) => {
         }
     };
 
-    const muted = { color: "rgba(255,255,255,0.55)", fontSize: "0.72rem" };
+    const muted = { color: "var(--orb-muted)", fontSize: "var(--orb-small)" };
     if (!progress) {
         return (
             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
@@ -383,7 +355,7 @@ const GoalProgress = ({ country, round, turnRunning }) => {
     const list = (title, items) => items.length > 0 && (
         <div>
         <span style={{ ...muted, fontWeight: 700 }}>{title}</span>
-        <ul style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.74rem", lineHeight: "1.45", margin: "0.15rem 0 0", paddingLeft: "1.1rem" }}>
+        <ul style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: "1.45", margin: "0.15rem 0 0", paddingLeft: "1.1rem" }}>
         {items.map((item) => <li key={item}>{item}</li>)}
         </ul>
         </div>
@@ -392,19 +364,19 @@ const GoalProgress = ({ country, round, turnRunning }) => {
         <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
         <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
         <div role="progressbar" aria-label="Goal progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.progress}
-        style={{ background: "rgba(255,255,255,0.1)", borderRadius: "999px", flex: 1, height: "6px", overflow: "hidden" }}>
-        <div style={{ background: "#7dd3fc", height: "100%", width: `${progress.progress}%` }} />
+        style={{ background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", flex: 1, height: "6px", overflow: "hidden" }}>
+        <div style={{ background: "var(--orb-raised)", height: "100%", width: `${progress.progress}%` }} />
         </div>
-        <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.76rem", fontWeight: 700 }}>{progress.progress}%</span>
-        {change !== 0 && <span style={{ color: change > 0 ? "#86efac" : "#fca5a5", fontSize: "0.72rem" }}>{change > 0 ? `+${change}` : change}</span>}
+        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{progress.progress}%</span>
+        {change !== 0 && <span style={{ color: change > 0 ? "var(--orb-good)" : "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{change > 0 ? `+${change}` : change}</span>}
         <button type="button" className="oh-tap" disabled={busy || turnRunning} onClick={() => void assess()}
         title={turnRunning ? "A turn is running." : "Assess again"} aria-label="Assess progress again"
-        style={{ background: "none", border: "none", color: "rgba(255,255,255,0.45)", cursor: busy || turnRunning ? "not-allowed" : "pointer", fontSize: "0.8rem", padding: 0 }}>
+        style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: busy || turnRunning ? "not-allowed" : "pointer", fontSize: "var(--orb-small)", padding: 0 }}>
         {busy ? "…" : "↻"}
         </button>
         </div>
         <button type="button" className="oh-tap" onClick={() => setOpen((value) => !value)} aria-expanded={open}
-        style={{ background: "none", border: "none", color: "rgba(255,255,255,0.78)", cursor: "pointer", fontSize: "0.74rem", lineHeight: "1.45", padding: 0, textAlign: "left" }}>
+        style={{ background: "none", border: "none", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", lineHeight: "1.45", padding: 0, textAlign: "start" }}>
         {progress.summary}
         </button>
         {open && (
@@ -503,18 +475,16 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
     };
 
     const label = (
-        <span style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.72rem", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         Standing goal
         </span>
     );
 
     if (editing) {
         return (
-            <div style={{ background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.08))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.18))", borderRadius: "10px", display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.6rem 0.75rem" }}>
+            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.6rem 0.75rem" }}>
             {label}
-            <textarea
-            ref={draftRef}
-            className="actions-composer"
+            <Write ref={draftRef} className="actions-composer orders-goal"
             aria-label="Standing goal"
             maxLength={PLAYER_GOAL_MAX_CHARS}
             placeholder="What is your government steering toward? e.g. Keep out of the war and grow the economy"
@@ -523,20 +493,6 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             enterKeyHint="enter"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
-            style={{
-                background: "var(--oh-ui-bg, rgba(0,0,0,0.25))",
-                border: "1px solid rgba(255,255,255,0.15)",
-                borderRadius: "8px",
-                boxSizing: "border-box",
-                color: "white",
-                fontFamily: "sans-serif",
-                fontSize: "0.8rem",
-                lineHeight: "1.45",
-                outline: "none",
-                padding: "0.5rem 0.65rem",
-                resize: "vertical",
-                width: "100%",
-            }}
             />
             <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "flex-end" }}>
             {goal && (
@@ -552,7 +508,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             </button>
             </div>
             {(error || turnRunning) && (
-                <span style={{ color: "rgba(253,186,116,0.9)", fontSize: "0.72rem" }}>{error || lockedNote}</span>
+                <span style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error || lockedNote}</span>
             )}
             </div>
         );
@@ -562,30 +518,18 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         return (
             <button
             type="button"
-            className="oh-tap-row"
+            className="orb-button orders-set-goal"
             disabled={turnRunning}
             onClick={startEditing}
             title={turnRunning ? lockedNote : "Your advisor, the time skip and the AI suggestions steer by it. Foreign leaders never see it."}
-            style={{
-                background: "none",
-                border: "1px dashed rgba(255,255,255,0.2)",
-                borderRadius: "10px",
-                color: turnRunning ? "rgba(255,255,255,0.45)" : "#e4e4e7",
-                cursor: turnRunning ? "not-allowed" : "pointer",
-                fontFamily: "sans-serif",
-                fontSize: "0.78rem",
-                padding: "0.5rem 0.9rem",
-                textAlign: "left",
-                width: "100%",
-            }}
             >
-            {"\u{1F3AF} Set a standing goal"}
+            <Icon name="flag" /> Set a standing goal
             </button>
         );
     }
 
     return (
-        <div style={{ background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.08))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.15))", borderRadius: "10px", display: "flex", flexDirection: "column", flexShrink: 0, gap: "0.3rem", padding: open ? "0.55rem 0.75rem" : "0.35rem 0.75rem" }}>
+        <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", flexShrink: 0, gap: "0.3rem", padding: open ? "0.55rem 0.75rem" : "0.35rem 0.75rem" }}>
         <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
         {/* The header row, the whole of the card when it is minimized. */}
         <button
@@ -594,15 +538,15 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         aria-expanded={open}
         onClick={onToggle}
         title={open ? undefined : goal}
-        style={{ alignItems: "center", background: "none", border: "none", color: "rgba(255,255,255,0.9)", cursor: "pointer", display: "flex", flex: 1, fontFamily: "sans-serif", gap: "0.5rem", minWidth: 0, padding: "0.15rem 0", textAlign: "left" }}
+        style={{ alignItems: "center", background: "none", border: "none", color: "var(--orb-text)", cursor: "pointer", display: "flex", flex: 1, fontFamily: "var(--orb-body)", gap: "0.5rem", minWidth: 0, padding: "0.15rem 0", textAlign: "start" }}
         >
         <SectionCaret open={open} />
         <span style={{ ...SECTION_TITLE_STYLE, flexShrink: 0 }}>Standing goal</span>
         {!open && (
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.72)", flex: 1, fontSize: "0.76rem", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal}</span>
+            <span data-no-translate style={{ color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-small)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{goal}</span>
         )}
         {!open && percent !== null && (
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.6)", flexShrink: 0, fontSize: "0.72rem", fontWeight: 700, marginLeft: "auto" }}>{`${percent}%`}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)", flexShrink: 0, fontSize: "var(--orb-small)", fontWeight: 700, marginLeft: "auto" }}>{`${percent}%`}</span>
         )}
         </button>
         <button
@@ -611,15 +555,15 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         disabled={turnRunning}
         onClick={startEditing}
         title={turnRunning ? lockedNote : "Change or clear the goal"}
-        style={{ background: "none", border: "none", color: turnRunning ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.28)", cursor: turnRunning ? "not-allowed" : "pointer", flexShrink: 0, fontFamily: "sans-serif", fontSize: "0.74rem", padding: 0 }}
+        style={{ background: "none", border: "none", color: turnRunning ? "var(--orb-muted)" : "var(--orb-muted)", cursor: turnRunning ? "not-allowed" : "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", padding: 0 }}
         >
         Edit
         </button>
         </div>
         {open && (
             <>
-            <span title={goal} style={{ color: "rgba(255,255,255,0.82)", display: "-webkit-box", fontSize: "0.8rem", lineHeight: "1.45", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: 3 }}>
-            {"\u{1F3AF} "}{goal}
+            <span title={goal} style={{ color: "var(--orb-text)", display: "-webkit-box", fontSize: "var(--orb-small)", lineHeight: "1.45", overflow: "hidden", WebkitBoxOrient: "vertical", WebkitLineClamp: 3 }}>
+            {goal}
             </span>
             <GoalProgress country={country} round={round} turnRunning={turnRunning} />
             </>
@@ -639,7 +583,7 @@ const ACTIONS_TABS = [
     ["projects", "Projects"],
 ];
 
-const selectProjectCount = (world) => (Array.isArray(world?.projects) ? world.projects.length : 0);
+const selectProjects = (world) => (Array.isArray(world?.projects) ? world.projects : []);
 
 export const ResultsTabIcon = () => (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -659,91 +603,33 @@ export const OrdersTabIcon = () => (
 // overflow up) either way (actionsPanelLayout.js panelHeightCss). In
 // a variable, which the Projects tab sizes its tag menu by.
 const actionsPanelStyle = ({ isOpen, panelHeight = null, width = panelSizeCss("actions", null).width }) => ({
-    backdropFilter: "blur(8px)",
-    backgroundColor: "var(--oh-ui-bg, rgba(24, 24, 27, 0.95))",
-    border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.1))",
-    borderRadius: "16px",
-    bottom: isOpen ? "4.25rem" : `calc(-1 * ${APP_HEIGHT})`,
-    boxShadow: "-4px 0 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06)",
-    color: "white",
-    display: "flex",
-    flexDirection: "column",
-    fontFamily: "sans-serif",
     [PANEL_HEIGHT_VAR]: panelHeightCss(panelHeight, APP_HEIGHT),
     height: `var(${PANEL_HEIGHT_VAR})`,
-    minHeight: "10rem",
-    left: "0.5rem",
-    maxWidth: "calc(100vw - 1rem)",
-    opacity: isOpen ? 1 : 0,
-    overflow: "hidden",
-    pointerEvents: isOpen ? "auto" : "none",
-    position: "fixed",
-    transition: "bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease",
+    maxHeight: `calc(${APP_HEIGHT} - 9rem - ${SAFE_TOP} - ${SAFE_BOTTOM})`,
+    left: `calc(0.5rem + ${SAFE_LEFT})`,
+    bottom: `calc(4.9rem + ${SAFE_BOTTOM})`,
     width,
-    zIndex: 9998,
+    display: isOpen ? "flex" : "none",
 });
 
-// The strip over it: [key, label, icon, count], and the ✕.
-export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel, isTouch = false }) => (
-    <div style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: isTouch ? "0.6rem 0.9rem 0.55rem" : "0.8rem 1.75rem 0.65rem 1rem" }}>
-    <div role="tablist" style={{ display: "flex", gap: ".35rem", minWidth: 0, overflowX: "auto", scrollbarWidth: "none" }}>
-    {tabs.map(([key, label, icon, count]) => {
-        const active = tab === key;
-        return (
-            <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            className="oh-tap-row"
-            onClick={() => onTab(key)}
-            style={{ alignItems: "center", background: active ? "var(--oh-ui-active, var(--oh-grey-selected))" : "rgba(255,255,255,.025)", border: "1px solid " + (active ? "var(--oh-ui-accent, var(--oh-grey-border-strong))" : "rgba(255,255,255,.07)"), borderRadius: "8px", color: active ? "white" : "rgba(255,255,255,0.48)", cursor: "pointer", display: "flex", flex: "0 0 auto", fontFamily: "sans-serif", fontSize: ".8rem", fontWeight: 750, gap: ".38rem", padding: isTouch ? ".3rem .62rem" : ".36rem .74rem", whiteSpace: "nowrap" }}
-            >
-            <span aria-hidden="true" style={{ display: "inline-flex", opacity: .8 }}>{icon}</span>
-            <span>{label}</span>
-            {count > 0 && (
-                <span data-no-translate style={{ alignItems: "center", background: active ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.08)", borderRadius: 999, color: active ? "#fff" : "rgba(255,255,255,0.6)", display: "inline-flex", fontSize: ".57rem", fontWeight: 800, height: "1.05rem", justifyContent: "center", minWidth: "1.05rem", padding: "0 .25rem" }}>{count}</span>
-            )}
-            </button>
-        );
-    })}
-    </div>
-    <button
-    type="button"
-    className="oh-tap"
-    onClick={onClose}
-    aria-label={closeLabel}
-    style={{ background: "none", border: "none", borderRadius: "6px", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: "1.1rem", lineHeight: 1, padding: "0.15rem 0.3rem", transition: "color 0.15s, background 0.15s" }}
-    onMouseEnter={(event) => {
-        event.currentTarget.style.color = "white";
-        event.currentTarget.style.background = "rgba(255,255,255,0.08)";
-    }}
-    onMouseLeave={(event) => {
-        event.currentTarget.style.color = "rgba(255,255,255,0.5)";
-        event.currentTarget.style.background = "none";
-    }}
-    >
-    {"\u2715"}
-    </button>
-    </div>
+// Keep the top-edge resize control available in both modes.
+export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel }) => (
+    <header className="orders-head">
+        <Tabs role="group" aria-label="Orders">
+            {tabs.map(([key, label, icon, count]) => (
+                <Tab role="button" key={key} aria-pressed={tab === key} onClick={() => onTab(key)}>
+                    <span aria-hidden="true">{icon}</span>
+                    {label}
+                    {count > 0 && <Figure>{count}</Figure>}
+                </Tab>
+            ))}
+        </Tabs>
+        <Button quiet onClick={onClose} title={closeLabel} aria-label={closeLabel}><Icon name="close" /></Button>
+    </header>
 );
 
-// One of the buttons that share a row at the top of the panel.
 export const PanelButton = ({ children, strong = false, ...rest }) => (
-    <button
-    type="button"
-    className="oh-tap-row"
-    {...rest}
-    style={{ alignItems: "center", background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))", border: `1px solid var(--oh-ui-line, rgba(255,255,255,${strong ? 0.2 : 0.12}))`, borderRadius: "10px", color: strong ? "#e4e4e7" : "rgba(255,255,255,0.82)", cursor: rest.disabled ? "default" : "pointer", display: "flex", flex: "1 1 0", fontFamily: "inherit", fontSize: "0.8rem", fontWeight: strong ? 500 : 400, gap: "0.5rem", justifyContent: "center", minWidth: 0, opacity: rest.disabled ? 0.5 : 1, padding: "0.52rem 1rem", transition: "background 0.15s, border-color 0.15s" }}
-    onMouseEnter={(event) => {
-        event.currentTarget.style.background = "var(--oh-ui-hover, rgba(255,255,255,0.09))";
-        event.currentTarget.style.borderColor = "var(--oh-ui-accent, rgba(255,255,255,0.18))";
-    }}
-    onMouseLeave={(event) => {
-        event.currentTarget.style.background = "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))";
-        event.currentTarget.style.borderColor = `var(--oh-ui-line, rgba(255,255,255,${strong ? 0.2 : 0.12}))`;
-    }}
-    >{children}</button>
+    <Button className="orders-tool" quiet={!strong} {...rest}>{children}</Button>
 );
 
 const browserStorage = () => {
@@ -853,8 +739,8 @@ const PanelResizeHandle = ({ panelRef, height, onCommit, touch, shown = true }) 
         }}
         >
         <div style={{
-            backgroundColor: lit ? "var(--oh-ui-accent, #2bc1f3)" : hover ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.22)",
-            borderRadius: "2px",
+            backgroundColor: lit || hover ? "var(--orb-brass-lit)" : "var(--orb-brass-deep)",
+            borderRadius: "var(--orb-radius-in)",
             height: "3px",
             transition: "background-color 0.15s",
             width: "42px",
@@ -896,7 +782,10 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     // The board is drawn from the first time its tab is opened and then kept,
     // so its search and its ticked tags survive a look at the orders.
     const [boardOpened, setBoardOpened] = React.useState(false);
-    const projectCount = useRuntimeState("world", selectProjectCount);
+    const savedProjects = useRuntimeState("world", selectProjects);
+    const unseen = useUnseenEventIds();
+    const projects = React.useMemo(() => withoutUnseenProjects(savedProjects, unseen), [savedProjects, unseen]);
+    const projectCount = projects.length;
     React.useEffect(() => {
         if (ACTIONS_TABS.some(([key]) => key === requestedTab?.tab)) setTab(requestedTab.tab);
     }, [requestedTab]);
@@ -1166,20 +1055,17 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     const suggestionButtonLabel = "AI Suggestions";
 
     return (
-        <div
-        ref={panelRef}
-        style={panelStyle}
-        >
+        <Panel as="section" engraved aria-label="Actions" className="orders-panel" ref={panelRef} style={panelStyle}>
         {grips}
         <PanelTabs
-        tabs={ACTIONS_TABS.map(([key, label]) => [key, label, key === "projects" ? <ProjectsTabIcon key={key} /> : key === "results" ? <ResultsTabIcon key={key} /> : <OrdersTabIcon key={key} />, key === "projects" ? projectCount : 0])}
+        tabs={ACTIONS_TABS.map(([key, label]) => [key, label, key === "projects" ? <ProjectsTabIcon key={key} /> : key === "results" ? <ResultsTabIcon key={key} /> : <OrdersTabIcon key={key} />, key === "projects" ? projectCount : key === "actions" ? submittedActions.length : 0])}
         tab={tab} onTab={setTab} onClose={onClose} closeLabel="Close actions" isTouch={isTouch}
         />
 
         {/* The Projects & Operations board, under the same header (projects.jsx). */}
         {boardOpened && (
             <div style={{ display: tab === "projects" ? "flex" : "none", flex: 1, flexDirection: "column", minHeight: 0 }}>
-            <ProjectsBoard isOpen={isOpen && tab === "projects"} onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} />
+            <ProjectsBoard projects={projects} isOpen={isOpen && tab === "projects"} onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} />
             </div>
         )}
 
@@ -1187,7 +1073,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 
         {tab === "actions" && (
         <>
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", padding: "0.875rem 1.25rem", flex: 1, minHeight: 0, ...(scrollAsOne ? { overflowY: "auto", scrollbarWidth: "none" } : { overflow: "hidden" }) }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem", padding: "0.875rem 1.25rem", flex: 1, minHeight: 0, ...(scrollAsOne ? { overflowY: "auto", scrollbarWidth: "thin" } : { overflowY: "auto" }) }}>
 
         {decision && <DecisionCard decision={decision} />}
         <StandingGoal country={game.country} round={game.round} gameDate={game.gameDate} isOpen={isOpen} open={layout.goalOpen} onToggle={() => dispatchLayout({ type: "goal" })} />
@@ -1220,7 +1106,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                 display: "flex",
                 flexDirection: "column",
                 gap: "0.4rem",
-                ...(scrollAsOne ? null : { flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "none" }),
+                ...(scrollAsOne ? null : { flex: 1, minHeight: 0, overflowY: "auto", scrollbarWidth: "thin" }),
             };
             return (
                 <>
@@ -1235,7 +1121,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                             </AiFailureNote>
                         )}
                         {!suggestionError && hasRequestedSuggestions && !isSuggesting && suggestions.length === 0 && (
-                            <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.78rem", fontStyle: "italic", margin: 0 }}>
+                            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", margin: 0 }}>
                             No AI suggestions generated yet.
                             </p>
                         )}
@@ -1261,12 +1147,12 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                 {submittedOpen && (
                     <div style={listStyle}>
                     {submittedActions.length === 0 && (
-                        <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.8rem", fontStyle: "italic", margin: 0 }}>
-                        No actions submitted yet.
+                        <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", margin: 0 }}>
+                        Write an action below. When time passes, check Results to see what happened.
                         </p>
                     )}
                     {submittedActions.length === 0 && actions.some((action) => action?.status === "resolved") && (
-                        <button type="button" className="oh-tap-row" onClick={() => setTab("results")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 650, padding: "0.15rem 0" }}>
+                        <button type="button" className="oh-tap-row" onClick={() => setTab("results")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "var(--oh-ui-accent)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.15rem 0" }}>
                         See what came of your orders
                         </button>
                     )}
@@ -1292,7 +1178,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         )}
 
         {saveError && (
-            <div role="alert" style={{ color: "rgba(253,186,116,0.9)", fontSize: "0.72rem", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>
+            <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: "1.45", padding: "0 1.25rem 0.5rem" }}>
             {saveError}
             </div>
         )}
@@ -1306,7 +1192,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         />
         </>
         )}
-        </div>
+        </Panel>
     );
 };
 
@@ -1314,105 +1200,22 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit }) => {
     const ready = Boolean(value.trim()) && !busy && !helping && !disabled;
     return (
-        <div style={{ alignItems: "center", backgroundColor: "rgba(0,0,0,0.2)", borderTop: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.5rem", padding: "0.75rem 1rem" }}>
-        <div style={{ alignItems: "stretch", display: "flex", flex: 1, position: "relative" }}>
-        <textarea
-        ref={boxRef}
-        className="actions-composer"
-        placeholder={placeholder}
-        aria-label={submitLabel}
-        value={value}
-        maxLength={maxLength}
-        disabled={disabled}
-        enterKeyHint="enter"
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
-        style={{
-            background: "var(--oh-ui-overlay-strong, rgba(0,0,0,0.2))",
-            border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.15))",
-            borderRadius: "10px",
-            boxSizing: "border-box",
-            color: "white",
-            fontFamily: "sans-serif",
-            fontSize: "0.82rem",
-            outline: "none",
-            // Room on the right for the Improve button, bigger on a touch screen.
-            padding: !onHelp ? "0.7rem 0.85rem" : isTouch ? "0.7rem 3rem 0.7rem 0.85rem" : "0.7rem 2.8rem 0.7rem 0.85rem",
-            resize: "vertical",
-            transition: "border-color 0.2s",
-            minHeight: "3rem",
-            lineHeight: "1.45",
-            overflowY: "auto",
-            width: "100%",
-        }}
-        onFocus={(event) => {
-            event.target.style.borderColor = "var(--oh-ui-focus, rgba(255,255,255,0.25))";
-        }}
-        onBlur={(event) => {
-            event.target.style.borderColor = "var(--oh-ui-line, rgba(255,255,255,0.12))";
-        }}
-        />
-        {onHelp && (
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={onHelp}
-        title={helpTitle}
-        aria-label={helpTitle}
-        style={{
-            alignItems: "center",
-            background: "none",
-            border: "none",
-            borderRadius: "8px",
-            color: helping || value.trim() ? "var(--oh-ui-accent, #e4e4e7)" : "rgba(255,255,255,0.45)",
-            cursor: helping || value.trim() ? "pointer" : "default",
-            display: "flex",
-            height: "1.8rem",
-            justifyContent: "center",
-            padding: 0,
-            position: "absolute",
-            // Finger-sized on a touch screen (.oh-tap), and tucked into the
-            // corner so it stays inside the box at its smallest.
-            right: isTouch ? "0.125rem" : "0.45rem",
-            top: isTouch ? "0.125rem" : "0.55rem",
-            width: "1.8rem",
-        }}
-        >
-        {helping ? <StopIcon /> : <SparkleIcon />}
-        </button>
-        )}
-        </div>
-
-        <button
-        type="button"
-        className="oh-tap"
-        onClick={onSubmit}
-        disabled={!ready}
-        aria-label={submitLabel}
-        style={{
-            alignItems: "center",
-            background: ready ? "var(--oh-ui-active, #3b82f6)" : "var(--oh-ui-overlay-card, rgba(59,130,246,0.3))",
-            border: "none",
-            boxShadow: "inset 0 0 0 1px var(--oh-ui-accent, transparent)",
-            borderRadius: "10px",
-            color: "white",
-            cursor: ready ? "pointer" : "not-allowed",
-            display: "flex",
-            flexShrink: 0,
-            height: "2.2rem",
-            justifyContent: "center",
-            transition: "background 0.15s",
-            width: "2.2rem",
-        }}
-        onMouseEnter={(event) => {
-            if (ready) event.currentTarget.style.background = "var(--oh-ui-hover, #2563eb)";
-        }}
-        onMouseLeave={(event) => {
-            if (ready) event.currentTarget.style.background = "var(--oh-ui-active, #3b82f6)";
-        }}
-        >
-        {busy ? <SpinnerRing size={14} /> : <SendIcon />}
-        </button>
+        <div className="order-editor">
+            <Write ref={boxRef} className="actions-composer" value={value} placeholder={placeholder}
+                aria-label={submitLabel} maxLength={maxLength} disabled={disabled}
+                enterKeyHint="enter" rows={isTouch ? 2 : 3}
+                onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} />
+            <div className="order-send">
+                {onHelp && (
+                    <Button quiet onClick={onHelp} title={helpTitle} aria-label={helpTitle}>
+                        {helping ? <StopIcon /> : <SparkleIcon />} {helpTitle}
+                    </Button>
+                )}
+                {maxLength && <Meta><Figure>{value.length}/{maxLength}</Figure></Meta>}
+                <Button primary onClick={onSubmit} disabled={!ready} aria-label={submitLabel}>
+                    {submitLabel} {busy ? <SpinnerRing size={14} /> : <SendIcon />}
+                </Button>
+            </div>
         </div>
     );
 };

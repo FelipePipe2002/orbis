@@ -390,9 +390,9 @@ export const collectProjectTags = (projects) => {
 // A short, human summary of where a project stands, for the card's timeline row.
 // Kept here rather than in the panel so the wording is testable and the same
 // phrasing can be reused (the advisor's seed prompt quotes it).
-export const describeTimeline = (project, gameDate) => {
-  const started = asText(project?.startedAt);
-  const target = asText(project?.targetDate);
+export const describeTimeline = (project, gameDate, formatDate = value => value) => {
+  const started = asText(project?.startedAt) && formatDate(asText(project.startedAt));
+  const target = asText(project?.targetDate) && formatDate(asText(project.targetDate));
   // A standing effort is not "missing" its end date; say so, rather than showing
   // a bare start date that reads like an entry nobody finished filling in.
   if (project?.ongoing) return started ? `Began ${started} · ongoing` : "Ongoing";
@@ -400,7 +400,7 @@ export const describeTimeline = (project, gameDate) => {
   if (started && !target) return `Began ${started}`;
   if (!started) return `Target ${target}`;
 
-  const delta = signedDaysBetween(gameDate, target);
+  const delta = signedDaysBetween(gameDate, asText(project.targetDate));
   if (delta === null) return `${started} → ${target}`;
   if (delta < 0) return `${started} → ${target} (${Math.abs(delta)}d overdue)`;
   return `${started} → ${target} (${delta}d left)`;

@@ -34,11 +34,11 @@ test("Community reuses upstream themed cards while tinting neutral inputs", () =
   assert.match(community, /DISCORD_BLURPLE/);
 });
 
-test("Actions and Settings controls use opt-in palettes with original color fallbacks", () => {
-  assert.match(actions, /background: "var\(--oh-ui-overlay-card, rgba\(255,255,255,0\.05\)\)"/);
-  assert.match(actions, /event\.currentTarget\.style\.background = "var\(--oh-ui-hover,/);
-  assert.match(actions, /background: ready \? "var\(--oh-ui-active, #3b82f6\)"/);
-  assert.match(actions, /boxShadow: "inset 0 0 0 1px var\(--oh-ui-accent, transparent\)"/);
+test("Actions and Settings controls use the active palette", () => {
+  assert.match(actions, /<Button className="orders-tool"/);
+  assert.match(actions, /<Write ref=\{boxRef\} className="actions-composer"/);
+  assert.match(actions, /<Button primary onClick=\{onSubmit\} disabled=\{!ready\}/);
+  assert.doesNotMatch(actions, /#3b82f6|#2563eb/);
   assert.match(settings, /const primaryButtonStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-active,/);
   assert.match(settings, /backgroundColor: enabled \? \(inactive \? "var\(--oh-ui-hover,/);
   assert.match(settings, /data-oh-theme-hud=""/);

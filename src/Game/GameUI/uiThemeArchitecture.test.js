@@ -55,14 +55,14 @@ test("the main menu, its pages and the popups take the theme, the original colou
 });
 
 test("Actions, Projects and diplomatic conversation chrome consume tokens while status colors remain semantic", () => {
-  assert.match(actions, /backgroundColor: "var\(--oh-ui-bg,/);
-  assert.match(projects, /const cardStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-surface,/);
-  assert.match(projects, /const selectStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-surface,/);
+  assert.match(actions, /<Panel as="section" engraved aria-label="Actions"/);
+  assert.match(projects, /const cardStyle = \{[\s\S]*?borderTop: "1px solid var\(--orb-line\)"/);
+  assert.match(projects, /const selectStyle = \{[\s\S]*?backgroundColor: "var\(--orb-field\)"/);
   assert.match(diplomacy, /data-diplomacy-header="modern" className="talk-bar"/);
   assert.match(diplomacy, /data-diplomacy-composer="modern" className="talk-foot"/);
   assert.match(read("./conversation.css"), /\.talk-entry\[data-mine\] \.talk-words \{ background: var\(--orb-paper\)/);
   // These colors encode game meaning and must not be derived from user accent.
-  assert.match(projects, /if \(flags\.overdue\) return "#ef4444";/);
-  assert.match(projects, /if \(flags\.stale \|\| flags\.milestoneMissed\) return "#f59e0b";/);
-  assert.match(projects, /if \(project\.status === "complete"\) return "#22d3ee";/);
+  assert.match(projects, /if \(flags\.overdue\) return "var\(--orb-risk\)";/);
+  assert.match(projects, /if \(flags\.stale \|\| flags\.milestoneMissed\) return "var\(--orb-watch\)";/);
+  assert.match(projects, /if \(project\.status === "complete"\) return "var\(--orb-info\)";/);
 });

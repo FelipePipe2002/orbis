@@ -101,6 +101,20 @@ const NEW_UPDATES = [
           "Your role and the voting rule stay in view as you move between sections.",
         ] },
       ],
+    }, {
+      theme: "mapmakersDesk",
+      title: "Plans and orders",
+      lead: "Write your plans, see what’s waiting for the next turn and read how earlier orders turned out.",
+      sections: [
+        { heading: "Actions", icon: "note", items: [
+          "Your draft stays in view below the list. Use the cross beside a queued order to remove it.",
+          "In Results, open a story to read it alongside the changes your order made.",
+        ] },
+        { heading: "Projects", icon: "flag", items: [
+          "Set a high, normal or low priority for your own projects. See which milestones are due soon.",
+          "Project updates wait until you reach the events behind them.",
+        ] },
+      ],
       button: "Back to the game",
     }],
   },

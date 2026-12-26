@@ -205,3 +205,10 @@ export const withoutUnseenIntercepts = (intercepts, unseen) => {
 export const withoutUnseenReports = (reports, unseen) => (unseen?.size
   ? asArray(reports).filter((report) => !unseen.has(asText(report?.sourceEventId)))
   : reports);
+
+// The saved board contains the most recent version of each effort, including
+// its new status, tags and linked activity. Withhold any changed entry until
+// all its source events are readable, before counting or searching the board.
+export const withoutUnseenProjects = (projects, unseen) => unseen?.size
+  ? asArray(projects).filter(project => !asArray(project?.eventIds).some(id => unseen.has(asText(id))))
+  : projects;

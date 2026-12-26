@@ -93,6 +93,6 @@ test("Standing Goal card themes chrome but retains original goal state and progr
   assert.match(actions, /const StandingGoal = \(\{ country, round, gameDate, isOpen\b[^}]*\}\) =>/);
   assert.match(actions, /playerGoalOf\(world, country\)/);
   assert.match(actions, /<GoalProgress country=\{country\} round=\{round\} turnRunning=\{turnRunning\} \/>/);
-  assert.match(actions, /background: "var\(--oh-ui-overlay-card, rgba\(255,255,255,0\.08\)\)"/);
+  assert.match(actions, /<Write ref=\{draftRef\} className="actions-composer orders-goal"/);
   assert.match(actions, /withPlayerGoal\(current, country, text, \{ round, date: gameDate \}\)/);
 });
