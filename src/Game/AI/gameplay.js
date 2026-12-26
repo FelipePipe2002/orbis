@@ -20328,7 +20328,10 @@ export const locatePerson = async () => {
 
 // The older pages of their life that something has to do with (personMemory.js), as they are told; [] where there are none.
 const recallPages = async (person, about, { who = "", skip = new Set(), most = 2, signal } = {}) => {
-  const found = await nearestTo(vectors, about, pagesAbout(person, { who, skip }), { what: PAGES_ASKED, most, narrow: Boolean(who), signal });
+  const found = await nearestTo(vectors, about, pagesAbout(person, { who, skip }), {
+    what: PAGES_ASKED, most, narrow: Boolean(who), signal, waitMs: who ? 20000 : 4000, sharedDeadline: true,
+    onTimeout: ({ waitMs, count }) => logDebugEvent("turn", "Diary recall timed out.", { waitMs, count }),
+  });
   if (found.length) logDebugEvent("turn", "From long ago.", found.map((page) => `${page.score.toFixed(2)} ${page.told.slice(0, 120)}`), { verbose: true });
   return found.map((page) => page.told);
 };

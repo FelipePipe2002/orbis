@@ -185,6 +185,8 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 
 The opening and ordinary scenes (`days` written in the second person or with dialogue) take part in this same search. Old summaries of a stretch of days stay out. A talk still gets only pages the speaker lived through (`wasThere`), excluding those already in the recent history.
 
+A talk allows twenty seconds for the older pages and the question together. A plan allows four. On timeout the turn log gives the limit and number of pages, and the conversation or plan continues with what it already knew.
+
 ## The days as one chain
 
 "Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.

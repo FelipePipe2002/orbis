@@ -58,11 +58,12 @@ export const createVectorReader = ({ ask, carried, log = () => {} }) => {
   return { read, vectorOf: (model, one) => kept.get(`${model.id}\n${one}`) };
 };
 
+class ReadTimeout extends Error {}
 // Whatever takes longer than `ms` is done without.
 export const inTime = async (work, ms) => {
   let timer = null;
   try {
-    return await Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("It took too long.")), ms); })]);
+    return await Promise.race([work, new Promise((_, reject) => { timer = setTimeout(() => reject(new ReadTimeout("It took too long.")), ms); })]);
   } finally {
     clearTimeout(timer);
   }
@@ -72,12 +73,16 @@ const BEHIND = 0.07;
 const wordsOf = (value) => new Set(String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3));
 // The nearest of `docs` ([{ text, … }]) to what is asked, the nearest first: by meaning, and a little by the words they share,
 // for a name says more than its sense. [] where nothing is near, or nothing could be read.
-export const nearestTo = async (reader, question, docs, { what = "", most = 2, narrow = false, above = 0, waitMs = 4000, signal } = {}) => {
+export const nearestTo = async (reader, question, docs, { what = "", most = 2, narrow = false, above = 0, waitMs = 4000, signal, onTimeout, sharedDeadline = false } = {}) => {
   if (!docs.length || !String(question).trim()) return [];
+  const start = Date.now();
   try {
     const model = await inTime(reader.read(docs.map((doc) => doc.text), { signal }), waitMs);
     const asked = `${model.asks(what)}${String(question).trim().slice(0, 600)}`;
-    const other = await inTime(reader.read([asked], { signal }), waitMs);
+    // Give a conversation one deadline, even when both the pages and the question are slow.
+    const remaining = sharedDeadline ? waitMs - (Date.now() - start) : waitMs;
+    if (remaining <= 0) throw new ReadTimeout();
+    const other = await inTime(reader.read([asked], { signal }), remaining);
     if (other.id !== model.id) return [];
     const at = reader.vectorOf(model, asked);
     const said = wordsOf(question);
@@ -87,6 +92,7 @@ export const nearestTo = async (reader, question, docs, { what = "", most = 2, n
     return found.filter(({ score }) => score >= found[0].score - BEHIND).map(({ doc, score }) => ({ ...doc, score }));
   } catch (error) {
     if (signal?.aborted) throw error;
+    if (error instanceof ReadTimeout) onTimeout?.({ waitMs, count: docs.length });
     return [];
   }
 };

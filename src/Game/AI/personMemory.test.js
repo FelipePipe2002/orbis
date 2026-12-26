@@ -93,6 +93,35 @@ test("the opening and ordinary scenes can return to a witness, without repeating
   assert.deepEqual(pagesAbout(person, { skip: new Set(["life-1-p1"]) }).map((one) => one.id), ["life-2-p1", "life-3-p1"]);
 });
 
+test("a cold read of several seconds fits a talk, and the question shares its deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const read = (delay) => reader(async (texts) => {
+    await Promise.resolve(); // let inTime start the timer before moving the clock
+    t.mock.timers.tick(delay);
+    return { model, vectors: texts.map(vectorOf) };
+  });
+  const pages = pagesAbout(carlos(1));
+  const options = { narrow: true, waitMs: 20000, sharedDeadline: true };
+  assert.equal((await nearestTo(read(6900), "Tea", pages, options)).length, 1);
+  const logged = [];
+  assert.deepEqual(await nearestTo(read(11000), "Tea", pages, { ...options, onTimeout: (event) => logged.push(event) }), []);
+  assert.equal(logged.length, 1);
+});
+
+test("slow recall reports a timeout once, without logging the question or the page", async () => {
+  const logged = [];
+  const options = { waitMs: 10, onTimeout: (event) => logged.push(event) };
+  const never = () => new Promise(() => {});
+  const pages = pagesAbout(carlos(1));
+  assert.deepEqual(await nearestTo(reader(never), "Private", pages, options), []);
+  assert.deepEqual(logged, [{ waitMs: 10, count: 1 }]);
+  assert.deepEqual(await nearestTo(reader(), "Private", [], options), []);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(nearestTo(reader(async () => { throw controller.signal.reason; }), "Private", pages, { ...options, signal: controller.signal }), { name: "AbortError" });
+  assert.equal(logged.length, 1);
+});
+
 test("a life without anything to look back on is as it was", () => {
   const person = carlos(3);
   assert.deepEqual([person.chapters, chapterDue(person), siftDue(person), chapterPages(person)], [[], null, [], []]);
