@@ -17,6 +17,28 @@ test("it is asked who would come, of all who are there and with who the player i
   assert.doesNotMatch(request.systemPrompt, /owes the bank/, "with their troubles in view everybody came with those");
 });
 
+test("all eight ideas keep their fields and the same six motives, explained once", () => {
+  const { schema } = request.tool;
+  const motives = ["warm", "fun", "need", "matter", "contest", "spite"];
+  assert.deepEqual(schema.required, Array.from({ length: 8 }, (_, index) => `idea${index + 1}`));
+  for (const field of schema.required) {
+    const idea = schema.properties[field];
+    assert.deepEqual(idea.required, ["who", "new_one", "why", "does", "along", "spirit", "part"]);
+    assert.deepEqual(idea.properties.spirit.enum, motives);
+    assert.deepEqual(idea.properties.who.enum, who.enum);
+  }
+  assert.match(request.systemPrompt, /why .*5–9 words[\s\S]*does .*12–18 words/);
+  const answers = (values) => Object.fromEntries(values.map((value, index) => [`idea${index + 1}`, { who: "Pim Holt", does: "He challenges Mara to a race.", spirit: value }]));
+  const old = ["they like them, or want to know them better", "for fun, out of boredom or mischief", "they need something, or cannot do it alone", "something is going on, and they want them in it", "to measure themselves with them", "they look down on them, envy them or are angry, and mean to hurt or to scare"];
+  for (const value of old) {
+    assert.equal(request.systemPrompt.split(value).length, 2);
+    assert.ok(!JSON.stringify(schema).includes(value));
+  }
+  const ideas = readInitiative(answers(motives), mara);
+  assert.deepEqual(ideas.map((idea) => idea.spirit), motives);
+  assert.deepEqual(readInitiative(answers(old), mara), ideas);
+});
+
 test("the answer: known, new, and nothing that comes up by itself", () => {
   const idea = (more) => ({ who: "Pim Holt", new_one: "", why: "He is bored.", does: "Pim dares you to swim to the red buoy on Sunday.", along: "", spirit: spirit.enum[1], part: "morning", ...more });
   const all = readInitiative({

@@ -1,7 +1,7 @@
 /*! Open Historia — who comes to the player of their own accord © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // Run the tests: node --test src/runtime/initiative.test.js
 //
-// What the others might come with is thought up behind the last pages (AI/personInitiative.js), more of it than is needed. Here dice say how
+// What the others might come with is thought up for the chosen interval (AI/personInitiative.js), more of it than is needed. Dice say how
 // many of them come in the next days, who, and when: a week in which nobody comes is one, too.
 import { addGameDays, diffGameDays } from "./gameDates.js";
 import { PARTS, isPart } from "./lifeClock.js";
@@ -25,6 +25,20 @@ export const normalizeApproached = (raw) => list(raw).map((one) => ({ who: clean
 export const withApproached = (person, acts) => { const came = list(acts).filter((act) => act.idea); return came.length ? { ...person, approached: normalizeApproached([...list(person.approached), ...came.map((act) => ({ who: act.who, what: act.idea.does, spirit: act.idea.spirit, date: act.date }))]) } : person; };
 
 const howMany = (days, roll) => (days < 1 ? 0 : days < 3 ? (roll < 0.25 * days + 0.2 ? 1 : 0) : days < 7 ? (roll < 0.12 ? 0 : roll < 0.45 ? 1 : 2) : days < 14 ? (roll < 0.4 ? 2 : 3) : days < 28 ? 3 : 4);
+// Plan once, for the actual interval after today's talks. A forecast left
+// by an older save is usable once. Keep the history of actual visits, not
+// unused proposals for a future turn whose length the player has not chosen.
+export const visitsFor = async (person, { from, days, hours, busy, roll }, plan) => {
+  if (hours) return { person, coming: [], fallback: false };
+  const { ideas, ...rest } = person;
+  const many = roll("many");
+  if (!howMany(days, many)) return { person: rest, coming: [], fallback: false };
+  const ready = ideas && !ideasDue(person, from) ? person : await plan(rest, { date: from, days });
+  if (!ready?.ideas?.all.length) return { person: rest, coming: [], fallback: true };
+  const coming = whoComes(ready, { from, days, busy, roll: (key) => key === "many" ? many : roll(key) });
+  return { person: rest, coming, fallback: false };
+};
+
 // Those who come between `from` and `days` later: [{ who, date, idea }]. `busy`: who is somewhere else or in these days already; `roll`: (of) => 0..1.
 // (Unkindness is part of a life and not all of it: once at most in these days, and not by the same one as the last time.)
 export const whoComes = (person, { from, days = 1, busy = [], roll = () => 0.5 } = {}) => {

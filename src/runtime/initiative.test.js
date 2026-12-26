@@ -1,12 +1,38 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ideasDue, normalizeIdeas, whoComes } from "./initiative.js";
+import { ideasDue, normalizeIdeas, visitsFor, whoComes } from "./initiative.js";
 import { normalizePerson, withDaysLived } from "./person.js";
 
 const idea = (who, spirit = "warm", more = {}) => ({ who, why: "", does: `${who} asks you to a picnic by the river on Sunday`, along: "", spirit, part: "morning", ...more });
 const aldith = (more = {}) => normalizePerson({ name: "Aldith", ready: true, people: [{ name: "Godiva", is: "her neighbour", feels: 70 }, { name: "Edgar", is: "the reeve", feels: 30 }], ideas: { since: "1200-10-12", all: ["Godiva", "Osric", "Hild", "Wat"].map((who) => idea(who)) }, ...more });
 const dice = (seed) => (of) => { let n = seed; for (const letter of of) n = (n * 31 + letter.charCodeAt(0)) % 9973; return n / 9973; };
+
+test("visits are proposed for the real skip once, with no forecast for a future turn", async () => {
+  const requests = [];
+  const plan = async (person, interval) => {
+    requests.push(interval);
+    return { ...person, ideas: { since: interval.date, all: [idea("Godiva")] } };
+  };
+  const options = { from: "1200-10-12", days: 14, roll: () => 0.5 };
+  const old = aldith();
+  const partial = await visitsFor(old, { ...options, hours: true }, plan);
+  assert.equal(partial.person, old);
+  const saved = await visitsFor(old, options, plan);
+  assert.equal(requests.length, 0);
+  assert.ok(saved.coming.length);
+  assert.equal(saved.person.ideas, undefined);
+  const now = await visitsFor(saved.person, options, plan);
+  assert.deepEqual(requests, [{ date: options.from, days: 14 }]);
+  assert.equal(now.coming[0].who, "Godiva");
+  assert.equal(now.person.ideas, undefined);
+  const quiet = await visitsFor(now.person, { ...options, days: 1, roll: () => 0.99 }, plan);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(quiet.coming, []);
+  assert.equal(quiet.fallback, false);
+  const missing = await visitsFor(now.person, options, async (person) => person);
+  assert.equal(missing.fallback, true);
+});
 
 test("ideas are kept for some days, and through a save", () => {
   const person = aldith();

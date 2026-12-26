@@ -9,7 +9,7 @@ import { pageTold } from "../../runtime/person.js";
 import { unreadOf } from "../../runtime/threads.js";
 import { toYou } from "./personChain.js";
 import { deadlineOf } from "./personDeadlines.js";
-import { dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
+import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
 
 export const PERSON_THREADS_TASK = "personThreads";
 export const PERSON_DUE_TASK = "personDue";
@@ -61,6 +61,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
       `You keep account, for a life game, of what is open in the life of ${person.name}, who is "you" on its pages. It is ${dayName(date)}.`,
       person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}`).join("\n")}` : "",
       list(person.agreed).length ? `[Agreed for a day. That is kept elsewhere, and is nothing new here]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, ${dayName(one.day)}` : ""}: ${text(one.text, 160)}`).join("\n")}` : "",
+      COMPACT_FORM,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: [

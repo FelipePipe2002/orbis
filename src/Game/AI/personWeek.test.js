@@ -19,6 +19,24 @@ test("a week is asked of who they are, with those who are there", () => {
   assert.match(systemPrompt, /Lucia Ferri, 39\. Sings in a choir\. Work: Bookkeeper\.[\s\S]*Naples/);
 });
 
+test("the shared instructions leave all sixteen hours with their own day, part and company", () => {
+  const { tool, systemPrompt } = buildWeekRequest(lucia);
+  assert.equal(systemPrompt.match(/5–9 words/g)?.length, 1);
+  assert.equal(tool.schema.required.length, 16);
+  const reply = {};
+  for (const [index, { name }] of HOURS_ASKED.entries()) {
+    const key = `hour${index + 1}`;
+    const hour = tool.schema.properties[key];
+    assert.deepEqual(hour.required, ["what", "where", "with", "others"]);
+    assert.equal(hour.properties.what.description, name);
+    assert.deepEqual(hour.properties.with.enum, ["Marco", "nobody"]);
+    reply[key] = { what: `Rehearses the chorus of song ${index + 1}`, where: "the square", with: "Marco", others: "two neighbours" };
+  }
+  const hours = readWeek(reply, lucia);
+  assert.deepEqual(hours.map(({ days, part }) => [days, part]), HOURS_ASKED.map(({ days, part }) => [days, part]));
+  assert.ok(hours.every((hour) => hour.with === "Marco" && hour.others === "two neighbours" && hour.where === "the square"));
+});
+
 test("its answer, each thing once and with its days", () => {
   const hours = readWeek(answered([2, "evening", "Choir practice in the church.", { others: "the choir" }], [5, "evening", "choir practice in the church"], [3, "morning", "the books of the fishmonger", { with: "Marco" }], [0, "morning", "x"]), lucia);
   assert.deepEqual(hours.map((hour) => [hour.what, hour.with, hour.others, hour.days, hour.part]), [["Choir practice in the church", "", "the choir", [2], "evening"], ["the books of the fishmonger", "Marco", "", [3], "morning"]]);

@@ -72,6 +72,8 @@ export const whole = (value, asked, max = asked + 40) => {
 };
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 400).toLowerCase();
+// Whitespace in long forms costs generation time on a local model.
+export const COMPACT_FORM = "Return compact JSON on one line, with no whitespace outside strings. Keep all required fields.";
 export const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 export const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
 // (Asked for a first try of whatever was planned, it had one of everything: foam was bought three times in four days.)

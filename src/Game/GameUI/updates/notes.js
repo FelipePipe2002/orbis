@@ -62,10 +62,10 @@ const NEW_UPDATES = [
       items: [
         "Friends can recall your first day together and the ordinary days you shared.",
         "People who live alongside you can talk to you in person during term.",
-        "Agree on a weekly meeting, then change its day or call it off in a later conversation.",
-        "Your story keeps track of names you give things, promises you make and who owns what.",
+        "Move or cancel a weekly meeting in conversation. A change of day keeps the same meeting.",
+        "Your story keeps track of names and owners, and tells a request from a promise.",
         "Old friends stay in your chat list as you meet new people.",
-        "Long stretches of days take fewer drafts to write.",
+        "Friends can move past old deadlines and give fresh replies. Long skips take fewer drafts.",
       ],
     }],
   },

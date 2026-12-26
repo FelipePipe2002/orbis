@@ -102,6 +102,10 @@ export const figuresRoster = (world) => {
   return [...seen.values()];
 };
 
+// Until a country has a sheet or an almanac entry, even an effect on everyone
+// reaches nobody. The review still records the date and ages earlier changes.
+export const needsFigureJudgement = (world, fresh) => fresh.length > 0 && figuresRoster(world).length > 0;
+
 // The world after a review.
 //   found    [{ event, of, what, whom: [names], growth, inflation, unemployment, stability, reputation }]; the groups
 //            `of` one development in the order of how near they are to it, and a country is moved with the first it is in

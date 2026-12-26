@@ -557,7 +557,7 @@ import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins 
 import { PERSON_NEXT_TASK, PERSON_ODD_TASK, buildNextRequest, buildOddRequest, readNext, readOdd } from "./personNext.js";
 import { alsoBack, cutDays, keepBack, withTakenBack } from "../../runtime/lifeBack.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
-import { ideasDue, whoComes } from "../../runtime/initiative.js";
+import { visitsFor } from "../../runtime/initiative.js";
 import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
@@ -567,7 +567,7 @@ import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson,
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
-import { REVIEW_MONTHS, developmentsSince, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
+import { REVIEW_MONTHS, developmentsSince, needsFigureJudgement, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
 import { REPLY_TASK, WORDING_TASK, buildReplyRequest, buildWordingRequest, readReply, readWording } from "./diplomaticWording.js";
 import { ALMANAC_BATCH, ALMANAC_TASK, buildAlmanacRequest, readAlmanac } from "./almanacRequest.js";
 import { almanacEntry, almanacFigure, missingFrom, startingBackend, startingSheet, startingValues, withAlmanac } from "../../runtime/almanac.js";
@@ -15555,7 +15555,7 @@ export const reviewWorldFigures = async ({ asked = true } = {}) => {
     ...normalizeArray(world.storylines).filter((story) => story?.status === "active"),
   ].slice(0, 30);
   const found = [];
-  if (fresh.length) {
+  if (needsFigureJudgement(world, fresh)) {
     const when = { date, from, rules: normalizeString(world.simulationRules) };
     // (What it began since the last review is what it is asked about, not what went on before.)
     const answer = await askLocalModel(WORLD_FIGURES_TASK, buildJudgingRequest(fresh, { going: going.filter((one) => !(normalizeString(one.startedDate) >= from)), ...when }));
@@ -20821,8 +20821,6 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (timesDue(person)) ({ person, changed } = await withTimesLived(bundle, person, context, { date: from, seed: `${round}`, signal }));
   // (What an ordinary week of theirs is made of: thought up once, and again when their life is another.)
   if (!hours) person = await withWeekKnown(person, context, { date: from, stage: life ? `${stageTold(life, person.entered, targetDate)} ${termAt(life, person, targetDate) ? "there" : ""}` : "", signal });
-  // (What the others might come with is thought up behind the pages, for the next days; the first time it is thought up now.)
-  if (!hours && ideasDue(person, from)) person = await withIdeasOfOthers(person, context, { date: from, days, life, storyNow, round, signal });
   // (What was said and played since the last days may have settled something, or promised it.)
   if (!hours) person = await withThreadsHeld(person, context, { date: from, played: true, signal });
   // (Before anything else, what was said and done since: the day after, so that it is held against it once.)
@@ -20913,8 +20911,11 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const isHours = hours || (Boolean(halt) && targetDate === from);
   // (Where the others have ideas of their own, they come with those: personInitiative.js, runtime/initiative.js.)
   const taken = [...[...waited, ...judged.plans].map((entry) => entry.who), ...far, ...missing];
-  const coming = isHours || !person.ideas?.all.length ? [] : whoComes(person, { from, days, busy: taken, roll: (of) => hash(`${round}:${person.name}:${of}`) });
-  const acting = isHours || person.ideas?.all.length ? [] : whoActs(person, { days, round, date: from, far, busy: [...[...waited, ...judged.plans].map((entry) => entry.who), ...(person.company ? far : []), ...missing] });
+  const visits = await visitsFor(person, { from, days, hours: isHours, busy: taken, roll: (of) => hash(`${round}:${person.name}:${of}`) },
+    (current, interval) => withIdeasOfOthers(current, context, { ...interval, life, storyNow, round, signal }));
+  person = visits.person;
+  const coming = visits.coming;
+  const acting = !visits.fallback ? [] : whoActs(person, { days, round, date: from, far, busy: [...[...waited, ...judged.plans].map((entry) => entry.who), ...(person.company ? far : []), ...missing] });
   // Those they know have lives of their own, which go on once a week whatever the player does (personOthers.js).
   let others = [];
   // (What a teacher goes through is not told to a pupil: a headmaster wrote to a boy of eleven of coffee on his robes.)
@@ -21173,7 +21174,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
-  const withOpen = isHours ? next : await withIdeasOfOthers(await withFactsHeld(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, signal, talks: factTalks(person, from) }), context, { date: to, days, life, storyNow, round, signal });
+  const withOpen = isHours ? next : await withFactsHeld(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, signal, talks: factTalks(person, from) });
   const posts = [...(isActiveFeatureEnabled("socialMedia") ? postsOf(person, lived.others, to) : []), ...await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.near }, signal, phases })];
   return { person: withOpen, to, storyNow, events: storyEvents.sort((one, other) => compareGameDates(one.date, other.date)), posts, lifeDays: { ...lifeDays, posts } };
 };

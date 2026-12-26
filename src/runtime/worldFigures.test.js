@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "../Game/AI/worldFiguresRequest.js";
 import { normalizeWorldState } from "./gameState.js";
-import { countriesMeant, developmentsSince, figuresRoster, normalizeWorldFigures, reviewDue, withReview } from "./worldFigures.js";
+import { countriesMeant, developmentsSince, figuresRoster, needsFigureJudgement, normalizeWorldFigures, reviewDue, withReview } from "./worldFigures.js";
 
 const START = "2026-07-15";
 const line = (extra = {}) => ({ population: 10e6, gdp: 100e9, growth: 2, inflation: 3, unemployment: 5, stability: 60, reputation: 50, continent: "Europe", date: START, ...extra });
@@ -26,6 +26,29 @@ test("a review is due twice a year, and when a war or something great comes, unl
   assert.equal(due("2026-08-10", [event("a", "2026-07-20", { importance: "major" })], { worldFigures: { last: "2026-08-01" } }), "", "once judged is judged");
   assert.equal(due("2030-01-01", [event("a", "2029-07-20", { importance: "major" })], { worldFigures: { every: 0 } }), "");
   assert.deepEqual([normalizeWorldFigures({ every: 7 }).every, normalizeWorldState({}).worldFigures.every], [6, 6]);
+});
+
+test("a review with no figures still records the date without asking about effects that cannot reach anyone", () => {
+  const empty = world({ ownerCodes: ["Aland", "Shed"], countryStats: {}, almanac: {} });
+  const events = [event("strike", "2026-07-20", { importance: "major" })];
+  const when = { date: "2026-07-29", startDate: START };
+  assert.equal(reviewDue(events, empty, when), "called");
+  const { events: fresh } = developmentsSince(events, empty, when);
+  assert.equal(fresh.length, 1);
+  assert.equal(needsFigureJudgement(empty, fresh), false);
+  const effects = [{ event: "strike", what: "The ports closed.", whom: ["everyone", "NU", "Aland"], growth: -2 }];
+  const reviewed = withReview(empty, [], { ...when, events });
+  assert.deepEqual(reviewed, withReview(empty, effects, { ...when, events }));
+  assert.equal(reviewed.worldFigures.last, when.date);
+  assert.equal(reviewDue(events, reviewed, when), "");
+});
+
+test("one country sheet or one almanac entry is enough to judge new events", () => {
+  const fresh = [event("strike", "2026-07-20")];
+  for (const known of [{ countryStats: { Home: world().countryStats.Home } }, { almanac: { Aland: line() } }]) {
+    assert.equal(needsFigureJudgement(known, fresh), true);
+    assert.equal(needsFigureJudgement(known, []), false);
+  }
 });
 
 test("a name can be a country, a continent, a union or everybody", () => {

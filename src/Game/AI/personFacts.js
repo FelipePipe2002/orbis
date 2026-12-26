@@ -7,7 +7,7 @@ import { asAgreed, factText, sameFact } from "../../runtime/facts.js";
 import { pageTold } from "../../runtime/person.js";
 import { toYou } from "./personChain.js";
 import { wordsOf } from "./personThreads.js";
-import { dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
+import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
 
 export const PERSON_FACTS_TASK = "personFacts";
 const NOBODY = "nobody";
@@ -105,7 +105,7 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
       })])),
     }),
   }) },
-  systemPrompt: [`You keep the facts of a life game, so that nobody tells them wrongly later. In narration "you" is ${person.name}. In dialogue "I" is the speaker and "you" the listener. Write full names, including ${person.name}, instead of pronouns. Never turn a request, refusal, declined invitation or passing state into a fact. Appointments already have a calendar. Leave them out of promises. A loan changes who holds a thing, never its owner. It is ${dayName(date)}.`, person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You keep the facts of a life game, so that nobody tells them wrongly later. In narration "you" is ${person.name}. In dialogue "I" is the speaker and "you" the listener. Write full names, including ${person.name}, instead of pronouns. Never turn a request, refusal, declined invitation or passing state into a fact. Appointments already have a calendar. Leave them out of promises. A loan changes who holds a thing, never its owner. It is ${dayName(date)}.`, person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", COMPACT_FORM, inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `${only !== "new" && touched.length ? `[So it was]\n${touched.map((one, index) => `${index + 1}. ${factText(asAgreed(person, one))}`).join("\n")}\n\n` : ""}${talks.length ? `[Talk before these pages]\n${speakerAt(talks).map((label, i) => `${label}: ${talks[i].text}${talks[i].declined ? " [Declined or undecided. No promise.]" : ""}`).join("\n")}\n\n` : ""}[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 2400)}`).join("\n\n")}\n\n${only === "old" ? "How is each of these now?" : "What names, promises, ownership and lasting changes have been established?"}`,
 });
 export const readFacts = (answer, person, { touched = [], talks = [], pages = [], language = "" } = {}) => {

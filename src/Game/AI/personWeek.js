@@ -6,7 +6,7 @@
 // of life (runtime/week.js keeps it and says what comes when).
 import { feelingWord } from "../../runtime/person.js";
 import { meetingTold, WEEKDAYS as DAYS } from "../../runtime/week.js";
-import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
+import { COMPACT_FORM, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_WEEK_TASK = "personWeek";
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -24,10 +24,10 @@ export const buildWeekRequest = (person, { country = "", date = "", facts = "", 
   const near = person.people.filter((one) => !one.far && !one.away);
   return {
     tool: { name: "submit_week", description: `What ${person.name} does in these hours of an ordinary week.`, schema: record(Object.fromEntries(HOURS_ASKED.map((hour, index) => [`hour${index + 1}`, record({
-      what: words(8, 170, `${hour.name}: what they do then in most weeks, as particular as it is there: not "a lesson" or "work", but which, and what one does in it. Begin with what is done, without "I" and without their name. An hour one could tell of: nobody sleeps, dresses or washes in it. No event, nothing that goes wrong, nothing that happens only once, and not the matter of one single day.`),
-      where: words(3, 80, "Where, as people there call it."),
-      with: pick([...near.map((one) => one.name), ALONE], "Whom of those they know it is mostly with. One who truly would be there."),
-      others: words(0, 90, "Who else is always there and has no name yet, in a few words: a teacher, a regular, a neighbour. Empty if nobody."),
+      what: words(8, 170, hour.name),
+      where: words(3, 80),
+      with: pick([...near.map((one) => one.name), ALONE]),
+      others: words(0, 90),
     })]))) },
     systemPrompt: [
       `You know how people live, everywhere and at all times. You say what an ordinary week of one person is made of: their duties by day and hour, their meals, their ways, what they do for pleasure, and small habits with this one and that one. It is the life of their time, place, age and means, and of nobody else's.`,
@@ -37,7 +37,9 @@ export const buildWeekRequest = (person, { country = "", date = "", facts = "", 
       list(before).length ? `[What the last weeks were about]\n${before.map((page) => `- ${page.title}`).join("\n")}` : "",
       ...list(was?.hours).filter((hour) => hour.meeting).map((hour) => `Already scheduled separately. Do not repeat or move: ${meetingTold(hour)}`),
       list(was?.hours).length ? `[An ordinary week until now. What still fits stays]\n${was.hours.filter((hour) => !hour.meeting).map((hour) => `- ${hour.what} (${hour.where})`).join("\n")}` : "",
+      `[In each hour]\nwhat — One specific habit in 5–9 words. Begin with the action. Omit "I" and their own name. Give the particular task or lesson. Choose something worth telling that happens most weeks. Skip sleep, washing, dressing, mishaps and one-off events.\nwhere — The short local name of the place.\nwith — One person they know who would usually be there, or "${ALONE}".\nothers — Describe any unnamed regulars in a few words, or leave empty.`,
       // (Of somebody in Rosario it was told half in Spanish.)
+      COMPACT_FORM,
       inLanguage(language) || "Write every text in English, whatever is spoken there.",
     ].filter(Boolean).join("\n\n"),
     userMessage: `An ordinary week of ${person.name}. What do they do\n${HOURS_ASKED.map((hour, index) => `${index + 1}. ${hour.name}`).join("\n")}\n\nNo two are the same. Duties have their own days and hours, as they have there; days of rest are what they are to them. At least five are for pleasure or habits with people, each with somebody else.`,
