@@ -16,11 +16,11 @@
   <img src="https://img.shields.io/badge/status-early%20development-orange.svg?style=flat-square" alt="Early development" />
 </div>
 
-![A baker in Porto: a page of her days on the left, her pin on the map, and the people she knows on the right](docs/images/life.jpg)
+![Orbis on desktop. Isabel has opened a conversation with Ana beside her contact list. Back to chats sits above the messages.](docs/images/orbis-chat.jpg)
 
 > **Orbis is a fork of [Open Historia](https://github.com/Open-Historia/open-historia) 2.5.6**, an open-source game by Nicholas Krol and its [contributors](https://github.com/Open-Historia/open-historia/graphs/contributors), and has gone its own way since December 2026. It is not an official release of Open Historia, and neither project is affiliated with Pax Historia. Pax Historia™ and its trademarks belong to their owner.
 
-**Contents:** [What it is](#what-it-is) · [What you can do](#what-you-can-do) · [Start playing](#start-playing) · [Choose an AI](#choose-an-ai) · [How it works](#how-it-works) · [Find your way in the code](#find-your-way-in-the-code) · [Work on it](#work-on-it) · [Where it stands](#where-it-stands) · [Licence](#license--copyright)
+**Contents:** [What it is](#what-it-is) · [What you can do](#what-you-can-do) · [Start playing](#start-playing) · [Around the map](#around-the-map) · [Choose an AI](#choose-an-ai) · [How it works](#how-it-works) · [Find your way in the code](#find-your-way-in-the-code) · [Work on it](#work-on-it) · [Where it stands](#where-it-stands) · [Licence](#license--copyright)
 
 ---
 
@@ -41,7 +41,7 @@ Open Historia had the first of these, built for large hosted models. Orbis adds 
 | ![A talk with your daughter](docs/images/talk.jpg) | ![Governing Uruguay: events as a story, and the opposition, army and streets with their patience](docs/images/government.jpg) |
 | **Talk with the people you know.** They have a past, secrets and an opinion of you. | **Govern.** The opposition, the army and the streets want things, and have only so much patience. |
 
-*Everything on these pictures was written by a local model during play. It is fiction, also where it names real countries and offices.*
+*The two examples above come from games played with a local model in an earlier interface. The stories are fictional, even when they name real countries and offices.*
 
 ---
 
@@ -98,11 +98,20 @@ npm run build
 node server/server.js
 ```
 
-Open **http://localhost:3000**, choose your AI (next section), start a scenario, and pick a country or the tab **Live as a person**.
+Open **http://localhost:3000**, [choose your AI](#choose-an-ai) and select **New Game**. Choose a scenario, pick a country or **Live as a person**, then confirm the difficulty and start playing.
 
 Your games live in `server/data` (or the folder in `OH_DATA_DIR`). Back that folder up, and never commit it.
 
 > The installers, the website and the Android app of Open Historia are made by the original project. **They do not contain what is described here as new.** To play Orbis, build it as above. Playing from other devices, on a server without a screen, or as an app of your own: [docs/install.md](docs/install.md).
+
+### Around the map
+
+Orbis is designed for desktop. Drag a panel by its title to move it or pull its upper-right corner to resize it. A wide panel can show a list and the selected story or conversation side by side.
+
+- **Talk** opens the people you know when you play as a person. **Chat** opens your diplomatic contacts when you govern a country.
+- Choose a name to open a conversation. Select **Back to chats** above the messages or press **Esc** to return to the list. On a phone, the first Back gesture returns to the list and the next closes the panel. Unsent replies stay with their conversation while the game is open.
+- **Events** lets you read what happened one story at a time. Reports, letters and newspapers tied to a later event wait until you reach it.
+- **Timeline** shows the date you’ll reach and the AI request cost before you choose **Let time pass**.
 
 ### Scenarios
 
@@ -258,7 +267,7 @@ A key for that server, if it wants one, goes into the environment as `OH_PLAYTES
 - **Test the reading, play the writing.** Tests show that an answer is read well; only playing shows whether it is any good. Play some days before you call a prompt better.
 - **Say why in a comment.** Most oddities in the code are there because something failed. The comment beside them says what.
 - **What a player will notice gets an update notice** in `src/Game/GameUI/updates/notes.js`, and its texts go into `public/lang/catalog-en.json` ([guide](docs/update-notices.md)).
-- **The look is written down** in [STYLE.md](STYLE.md), with a [sample page](docs/style/specimen.html). The app is still to be moved over to it, screen by screen: a good thing to help with. No gradients, no purple, and check every screen at phone width.
+- **Follow [STYLE.md](STYLE.md)** and the [sample page](docs/style/specimen.html). Use the [shared interface components](src/Game/GameUI/orbis/) and [player visibility rules](docs/game-ui.md#desktop-layout-and-what-the-player-can-see). Design for desktop first and check each screen at phone width. Avoid gradients and purple.
 - **Never commit** `server/data`, keys or saves.
 
 Good first things to take on are in [TODO.md](TODO.md). Coding agents start with [AGENTS.md](AGENTS.md).
