@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
+import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
 import { layDays, chainTold } from "./personChain.js";
@@ -22,6 +22,75 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.match(userMessage, /Carlos Gomez: Are you free on Saturday\?/);
   assert.ok(tool.schema.properties.day.enum.includes("Saturday 25 July") && tool.schema.properties.day.enum[1].startsWith("today"));
   assert.equal("money" in tool.schema.properties, false);
+});
+
+test("changing only the order of two saved meetings is still an unchanged yes", () => {
+  const who = "Ana Ruiz";
+  const first = withMeeting(carlos(), who, { meeting: "Walk", weekday: "Sunday" });
+  const both = withMeeting(first, who, { meeting: "Coffee", weekday: "Friday" });
+  const log = [];
+  logUnchangedYes({ answer: "says yes" }, who, both, { ...both, week: { ...both.week, hours: [...both.week.hours].reverse() } }, (...args) => log.push(args));
+  assert.equal(log.length, 1);
+});
+
+test("an empty qualified answer gets a calendar check without treating counteroffers as agreements", async () => {
+  const person = carlos(), who = "Ana Ruiz", said = "Every Saturday evening at the park for a walk?", replied = "Saturday is fine, but bring a coat.";
+  const request = buildTalkRequest(person, who, said, { date, replied });
+  const about = { person, who, said, replied };
+  const form = { answer: "says yes on a condition", settled: "nothing is settled yet" };
+  const check = (value, first = form) => checkQualifiedWeek(first, request, about, async ({ tool, userMessage }) => {
+    assert.ok(userMessage.includes(replied));
+    const choices = tool.schema.properties.decision.enum;
+    return { decision: choices[2], proposed: "Every Saturday evening", accepted: "Saturday is fine", meeting: "Park walk", weekday: "Saturday", part: "evening", where: "the park", ...value };
+  });
+  for (const invalid of [{ decision: "asks for a different day or time" }, { proposed: "Every Friday" }, { accepted: "Yes, I'll go." }, { weekday: "none" }]) {
+    assert.equal(await check(invalid), form);
+  }
+  const ambiguous = { ...about, replied: "We could meet then if you finish early." };
+  const vague = await checkQualifiedWeek(form, request, ambiguous, async ({ tool }) => ({
+    decision: tool.schema.properties.decision.enum[2], proposed: "Every Saturday evening", accepted: "We could meet then",
+    meeting: "Park walk", weekday: "Saturday",
+  }));
+  assert.equal(vague, form);
+  assert.equal((await check({ accepted: replied + " More..." })).weekday, "Saturday");
+  const conflict = { ...form, settled: answer().settled, day: "no day was named", meeting: "Park walk", weekday: "Saturday" };
+  assert.equal((await check({}, conflict)).settled, (await check({})).settled);
+  const once = { ...conflict, day: "Saturday 25 July" };
+  assert.equal(await checkQualifiedWeek(once, request, about, assert.fail), once);
+  const read = readTalk({ ...await check({}), says: replied }, person, who, said, { date });
+  assert.equal(read.meeting.weekday, "Saturday");
+  for (const answer of ["says no", "will think about it"]) {
+    const original = { ...form, answer };
+    assert.equal(await checkQualifiedWeek(original, request, about, assert.fail), original);
+  }
+});
+
+test("a qualified yes with a weekday moves the meeting, a refusal or deferral leaves it alone", () => {
+  const who = "Ana Ruiz";
+  const person = withMeeting(carlos(), who, { meeting: "Market", weekday: "Sunday" });
+  const proposed = { which: "Market", weekday: "Monday", answer: "says yes on a condition",
+    settled: "they agree to meet every week or change their weekly meeting", says: "Monday works. But I need to leave early." };
+  const logs = [];
+  const play = (more) => {
+    const form = answer({ ...proposed, ...more });
+    const reply = readTalk(form, person, who, "Can we change days?", { date });
+    const next = withTalk(person, { who, said: "Can we change days?", reply }, { date });
+    logUnchangedYes(form, who, person, next, (...args) => logs.push(args));
+    return meetingsWith(next, who).map((hour) => hour.days);
+  };
+  const end = { settled: "they agree to end a weekly meeting" };
+  assert.deepEqual(play({}), [[1]]);
+  assert.deepEqual(play(end), []);
+  for (const verdict of ["says no", "will think about it"]) {
+    assert.deepEqual(play({ answer: verdict }), [[0]]);
+    assert.deepEqual(play({ ...end, answer: verdict }), [[0]]);
+    assert.equal(readTalk(answer({ answer: verdict }), person, who, "Saturday?", { date }).agreed, undefined);
+  }
+  assert.equal(logs.length, 0);
+  assert.deepEqual(play({ weekday: "none" }), [[0]]);
+  assert.deepEqual(play({ weekday: "Sunday", answer: "says yes" }), [[0]]);
+  assert.equal(logs.length, 2);
+  assert.equal(logs[0][2].weekday, "none");
 });
 
 test("a weekly meeting survives a new timetable and can move, end or be taken back", () => {

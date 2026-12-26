@@ -120,7 +120,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         // (Written anew after every line, a landlord's wish became that he stop asking.)
         still: pick(Object.values(WANTS), `What ${one.name} wants of ${person.name} in life, apart from how this talk goes.`),
         wants: words(0, 160, `Only if it is something else now: what ${one.name} wants of ${person.name} from now on, in one line. Else empty.`),
-        settled: pick(Object.values(SETTLED), "What both agree to NOW. A day is once only. Every week takes precedence over a single day or deed. Recalling a past agreement changes nothing."),
+        settled: pick(Object.values(SETTLED), "What both agree to NOW. A day is once only. Every week takes precedence over a single day or deed. A clear new weekly day accepted with a qualification still counts. A definite cancellation ends the named meeting. A question, reminder, refusal or undecided proposal alone changes nothing."),
         ...(meetings.length ? { which: pick(["none", ...meetings.map((one) => one.meeting)], "Which existing weekly agreement changes or ends? None for a new one.") } : {}),
         meeting: words(0, 80, "For a weekly meeting, its exact name or a short activity if unnamed. Otherwise empty."),
         activity: words(0, 120, "What they do at that weekly meeting and any exact hour agreed. Leave out its name, weekday and place. Empty if unchanged or unspecified."),
@@ -214,19 +214,76 @@ export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit
 
 const plain = (value, name) => text(value, 700).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*`, "i"), "").replace(/^["“”«]+|["“”»]+$/g, "").trim();
 
+// Sometimes a qualified acceptance is followed by an empty calendar
+// form. Check only the two lines they actually exchanged. An alternative
+// time or a choice of days still needs the other person's answer.
+const TOGETHER = "keeps that day and time, even if something else is required";
+export const checkQualifiedWeek = async (answer, request, { person, who, said, replied, language }, ask) => {
+  if (answer?.answer !== "says yes on a condition") return answer;
+  // A single date with a name and a weekly weekday but no actual
+  // calendar date uses the explicit weekly fields. A real date wins.
+  const conflict = answer.settled === SETTLED.day && answer.meeting && WEEKDAYS.includes(answer.weekday)
+    && answer.day === NO_DAY;
+  if (conflict) return { ...answer, settled: SETTLED.weekly };
+  if (answer.settled !== SETTLED.nothing) return answer;
+  const fields = request.tool.schema.properties;
+  const hours = meetingsWith(person, who);
+  const result = await ask({
+    tool: { name: "check_week", description: "Did they settle on a weekly meeting?", schema: record({
+      proposed: words(0, 120, "Quote the proposed weekly day and time from the first speaker, or leave empty."),
+      weekday: pick(["none", ...WEEKDAYS], "Which day of the week does the first speaker propose? None unless weekly."),
+      accepted: words(0, 160, "Quote the reply on availability exactly, including a condition or different time if any."),
+      decision: pick(["no weekly proposal, refusal, reminder or no decision", "asks for a different day or time", TOGETHER], "Compare the proposed schedule with the reply. A condition unrelated to scheduling leaves the proposed time intact."),
+      ...Object.fromEntries(["which", "meeting", "part", "where", "activity", "others"].filter((key) => fields[key]).map((key) => [key, fields[key]])),
+    }) },
+    systemPrompt: [
+      "Read the first speaker’s proposal and the reply. Decide whether the time itself was accepted, even conditionally. For example, ‘Saturday works if you bring a guest’ keeps Saturday. ‘Could we make it later?’ is a counteroffer. Record only what they really said, never infer a meeting from a reminder or from a single date.",
+      ...hours.map(meetingTold), inLanguage(language),
+    ].filter(Boolean).join("\n"),
+    userMessage: person.name + ": " + said + "\n" + who + ": " + replied,
+  });
+  // Use the first complete quoted statement. A later fragment may be
+  // cut off at the field limit. A vague “then” can refer to a different
+  // time, so the two cited phrases must share an actual word or number.
+  const quote = text(result?.accepted, 160).split(/(?<=[.!?。！？])\s/u)[0];
+  const terms = (line) => text(line, 160).toLowerCase().match(/\p{L}{3,}|\p{N}+/gu) ?? [];
+  const proposed = new Set(terms(result?.proposed));
+  if (result?.decision !== TOGETHER || !WEEKDAYS.includes(result.weekday)
+    || !text(result.proposed, 120) || !said.includes(text(result.proposed, 120))
+    || !terms(quote).some((word) => proposed.has(word))
+    || !quote || !replied.includes(quote) || !(result.meeting || (result.which && result.which !== "none"))) return answer;
+  return { ...answer, settled: SETTLED.weekly, which: result.which, meeting: result.meeting, weekday: result.weekday,
+    part: result.part, where: result.where, activity: result.activity, others: result.others };
+};
+
+// Compare the actual saved arrangements. A yes can be lost to a missing
+// weekday or an unknown meeting even when the model filled in the form.
+export const logUnchangedYes = (answer, who, before, after, log) => {
+  if (!after || !["says yes", "says yes on a condition"].includes(answer?.answer)) return;
+  const arrangements = (person) => JSON.stringify([
+    meetingsWith(person, who).map((hour) => JSON.stringify(hour)).sort(),
+    person.agreed.filter((entry) => entry.who === who).map(({ day, text }) => JSON.stringify([day, text])).sort(),
+  ]);
+  if (arrangements(before) === arrangements(after)) log("turn", "A yes left the arrangements unchanged.", {
+    who, answer: answer.answer, settled: answer.settled, which: answer.which, weekday: answer.weekday,
+  });
+};
+
 export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
   if (!one || !told) return null;
   const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
-  const settled = (answer.settled === SETTLED.day && answer.answer !== "says no") || (answer.settled === SETTLED.deed && answer.answer === "says yes");
-  const refused = answer.answer === "says no";
+  const refused = answer.answer === "says no" || answer.answer === "will think about it";
+  const settled = (answer.settled === SETTLED.day && !refused) || (answer.settled === SETTLED.deed && answer.answer === "says yes");
+  const yes = answer.answer === "says yes";
+  const conditional = answer.answer === "says yes on a condition";
   // A reminder is not a change. Resolve names against this speaker's own
   // agreements, so two people can have identically named meetings.
   const which = meetingsWith(person, who).find((hour) => hour.meeting === answer.which)?.meeting;
-  const weekly = answer.answer === "says yes" && answer.settled === SETTLED.weekly;
-  const ending = answer.answer === "says yes" && answer.settled === SETTLED.end && which;
+  const weekly = answer.settled === SETTLED.weekly && (yes || (conditional && WEEKDAYS.includes(answer.weekday)));
+  const ending = answer.settled === SETTLED.end && which && (yes || conditional);
   const named = talkedSum(person, one, said);
   return {
     // (Work somebody only speaks of is not given yet.)

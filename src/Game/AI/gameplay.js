@@ -562,7 +562,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, checkQualifiedWeek, logUnchangedYes } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
@@ -21218,7 +21218,18 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     replied = all[await bestTry("talk", all, `${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
   }
   if (!replied) throw new Error("They did not answer. Try again.");
-  const reply = readTalk({ ...await askLocalModel(PERSON_TALK_TASK, { ...buildTalkRequest(person, who, words, { ...about, replied }), signal }), says: replied }, person, who, words, context);
+  const request = buildTalkRequest(person, who, words, { ...about, replied });
+  const reading = await askLocalModel(PERSON_TALK_TASK, { ...request, signal });
+  const interpretation = await checkQualifiedWeek(reading, request, { person, who, said: words, replied, language: context.language }, async (check) => {
+    try {
+      return await askLocalModel(PERSON_TALK_TASK, { ...check, signal });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "Could not check the proposed weekly day.", error, { problem: true });
+      return null;
+    }
+  });
+  const reply = readTalk({ ...interpretation, says: replied }, person, who, words, context);
   if (!reply) throw new Error("They did not answer. Try again.");
   // (What one of the scenario's own people wants in life is not changed by a talk.)
   if (context.life && castOf(context.life, who)) reply.wants = "";
@@ -21231,6 +21242,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     if (reply.shows) next = normalizePerson(withKnowingShown(next, who));
     return { ...latest, person: next };
   });
+  logUnchangedYes(interpretation, who, person, next, logDebugEvent);
   const exchange = [...person.people.find((one) => one.name === who).talk.filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`), `${person.name}: ${words}`, `${who}: ${reply.says}`];
   secretsHeard({ who: [who], words: exchange.join("\n"), learnt: reply.learnt ?? "" }, context);
   noteKept([`${person.name} talks with ${who}.\n${exchange.slice(-2).join("\n")}`], context.date);
