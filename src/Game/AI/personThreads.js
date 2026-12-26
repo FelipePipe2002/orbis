@@ -114,7 +114,7 @@ export const threadBeats = (person, { due = [], quiet = null, on = "" } = {}) =>
   ...due.filter((one) => one.is === "done" || (one.is === "not" && one.else)).map((one, index) => ({
     id: `t${index}`, date: one.on,
     told: one.is === "done" ? `This is the day for something that was open: ${one.what} You have seen to it${one.stands ? ` (${one.stands})` : ""}, and now it comes to pass, before those it is about.${afar(person, one.who)}`
-      : `The day has come and gone for something that was open: ${one.what} You have not done it. So this happens now: ${one.else} It is as big as the thing itself, and no bigger.${afar(person, one.who)}`,
+      : `The day has come and gone for something that was open: ${one.what} You have not done it. So this happens now: ${one.else} It is as big as the thing itself and no bigger: over something small nobody weeps or breaks with you, and it can be told with a wink.${afar(person, one.who)}`,
   })),
   ...(quiet ? [{ id: `t${due.length}`, date: on, told: `Something comes up again of which nobody has spoken for weeks: ${quiet.what}${quiet.stands ? ` ${quiet.stands}` : ""} On this page it takes a step or comes to its end, by what somebody does.${afar(person, quiet.who)}` }] : []),
 ].sort((a, b) => compareGameDates(a.date, b.date));

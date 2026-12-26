@@ -69,6 +69,7 @@ The player said on 25 December: "i could even wait 5 minutes if that improves th
 | Eli, before | 98, 125, 148, 180 | |
 | Eli, five days, editor and 2 tries | 222 | flowery: marks alone like ornament |
 | Eli, five days, editor and 3 tries | 301 | |
+| Tomás, five days, with a week of his own | 302 | 25 of them behind the pages, 20 for the week, which holds for a month |
 | Eli, four days, with what is open (8 pages) | 292 | 19 of them behind the pages |
 | Tomás, four days, with what is open | 398 | about 220 until the pages can be read |
 | Tomás, four days, before that | 282 | about 150 until the pages can be read; the rest is the country's turn, behind them |
@@ -80,6 +81,8 @@ After Eli's 301 seconds the marks were changed to be given once for all three tr
 **There is no time left over.** Whatever is added has to save elsewhere, or run behind the pages (the table in [TODO.md](../TODO.md)).
 
 **What is open** is gone through after the days (some 27 seconds, once their pages can be read) and before the next ones where something was said or played in between.
+
+**An ordinary week** (`runtime/week.js`) is thought up once in four weeks. Its hours take the place of free pages, so that the days take no longer for them.
 
 ## How it writes
 

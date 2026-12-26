@@ -21,7 +21,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | [A6](#a6-people-with-lives-of-their-own) | People with lives of their own | large |
 | [A7](#a7-days-that-are-not-alike) | Days that are not alike | medium |
 | [A8](#a8-growing-into-somebody) | Growing into somebody | large |
-| [A9](#a9-everyday-life-in-between) | Everyday life in between | medium |
 | **[B. Lives to play and test](#b-lives-to-play-and-test)** | An ordinary month, the later school years, other models | |
 | **[C. Worlds to live in](#c-worlds-to-live-in)** | The world of a life in the Scenario Editor | |
 | **[D. Governments](#d-governments)** | Home politics elsewhere, secrets, parties, seats, promises | |
@@ -54,12 +53,11 @@ Three lives played with the local 35B were read page by page: Eli (seven weeks a
 ### In what order
 
 1. **A2.** Everything else rests on the story remembering rightly. (What is open and comes back, A1, is built: `runtime/threads.js`, [playing-a-person.md](docs/playing-a-person.md).)
-2. **A9.** The player asked for it on 25 December: the days between two great things are to be lived, too.
-3. **A3, A4 and A5.** Here the player feels it most.
-4. **A6 and A7.**
-5. **A8.** It asks most of the scenarios.
+2. **A3, A4 and A5.** Here the player feels it most.
+3. **A6 and A7.**
+4. **A8.** It asks most of the scenarios.
 
-After each of the five, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
+After each of the four, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
 
 ### How long a turn may take
 
@@ -71,7 +69,6 @@ The player is content with up to **five minutes**. Five days of Eli took 301 sec
 | A3, marks and later consequences | + 10 |
 | A4, risk and outcome | + 5 |
 | Free pages told twice instead of three times (`TRIES` in `personBest.js`); the player's own plans stay at three | − 40 |
-| A9, the week of a life: asked once, and again when it changes | 0 to 10 |
 | A5, A6 and A7: asked behind the first pages, while the player reads | 0 |
 
 These are estimates. Measure each when it is built.
@@ -236,34 +233,6 @@ These are estimates. Measure each when it is built.
 
 **Done when.** Two pupils played differently for two months are visibly different people, and one standing was won or lost by something the player did.
 
----
-
-### A9. Everyday life in between
-
-**Why.** In the player's words (2026-12-25): "add every day life events, to fill in the middle, because I sent an action but I want in the middle while we simulate add events, for example in the Harry Potter one a class of DADA, or a game of chess with Ron, or an event with a friend, etc. not just these ones, but while focusing on what the player wants and the lore develops, fill in the gaps to make it more immersive".
-
-What one does all day is what makes a place real. A plan is the point of a week, but a week has lessons, meals, shifts, a bus, a game somebody always loses.
-
-**Today.**
-- `layDays` (`personChain.js`) lays plans, visits, news and the scenario's story on their days and fills up with free events (`eventsFor`: 5 for one day, 8 for ten). What goes into those is drawn from `GOES_IN`: a favour, two who want different things, something that goes wrong. None of it says what an ordinary Tuesday there looks like.
-- A scenario may bring everyday scenes (`life.scenes`; `scenesFor`, `lifeWorld.js`): lessons, the library, a match. **One** comes in a stretch of up to twelve days, and only where an author has written them. Tomás in Buenos Aires has none, and a school week can pass without a lesson.
-
-**What we want.**
-- **The week of this life,** known to the game: what they do on which days and at what hour, with whom, where. For a pupil the timetable; for somebody in a workshop opening hours, regulars and the bus; for a mother of three the mornings. Thought up once for each life from what it is, and again when it changes (a new job, holidays, the next school year). A scenario's own scenes and lessons come first.
-- **Habits with people:** chess with Ron on Thursdays, the coffee with Vera before her shift. They come from what was done together twice or from what the player says, and they go on by themselves until somebody lets them drop.
-- **About a third of the pages of a week are of this kind,** laid between the great ones. They are full scenes and not lists: a lesson in which something happens to somebody.
-- **They serve the story.** An everyday page is where a thread moves on in passing, where two people get to know each other, where the hidden story leaves a trace: what one hears in a lesson matters a week later. What the player set out to do stays the longest page and comes first.
-- **They differ.** The same lesson has another matter each time, and grows: who could not lift a feather in September does so in October. What was there lately rests (A7).
-- **One can step in** as on any page, and what one is good at or practises counts (A8).
-
-**How.**
-- A record `person.week`: some eight to twelve entries (`what`, `with`, `where`, `days`, `hour`), asked in plain words and read afterwards, like all of it. The people in it are ones the player knows or the scenario has; dead or absent ones are left out by code.
-- `layDays` draws from it by weekday and hour for its free events, those that came longest ago first, and mixes one line of `GOES_IN` into it: the *where* from the week, the *what happens* from there. That is the smallest change that would already be felt.
-- With a scenario: more than one of `scenesFor` in a week, and the lessons of the timetable by year.
-- Holidays, Sundays, illness and a stay elsewhere change the week. Mind `termAt` and `person.place`.
-- More pages cost more time: some 15 seconds each. Better every third free page is an everyday one than three more pages.
-
-**Done when.** After a week of Eli one can say which lessons he had and what happened in one of them, and he has played, eaten or walked with a friend without having ordered it. After a week of Tomás one knows how a day in the workshop goes. And neither has pushed the player's own plans to the side.
 
 ---
 

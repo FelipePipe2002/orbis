@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/week.js, AI/personWeek.js; personChain.js hoursIn.
+    id: "2027-01-an-ordinary-tuesday",
+    kind: "minor",
+    date: "2027-01-05",
+    banners: [{
+      title: "An ordinary Tuesday",
+      items: [
+        "Whoever you play has a week of their own now: what they do, where, with whom and on which days.",
+        "Between your plans and the great events you live hours of it: a lesson, a shift, a meal, a game with a friend.",
+        "It fits any life, in any country and any century, and changes with your work, your home and your habits.",
+        "Something happens in each of them, and you can step in as on any other page.",
+        "Your own plans still come first.",
+      ],
+    }],
+  },
+  {
     // runtime/threads.js, AI/personThreads.js; gameplay.js withThreadsHeld, threadsNow.
     id: "2027-01-nothing-is-forgotten",
     kind: "minor",

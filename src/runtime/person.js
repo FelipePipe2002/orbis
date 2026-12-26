@@ -30,6 +30,7 @@ import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } fro
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
 import { normalizeThreads, threadLines } from "./threads.js";
+import { normalizeWeek, withHoursTold } from "./week.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value, 400).toLowerCase();
@@ -225,6 +226,8 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
+    // What an ordinary week of theirs is made of (week.js).
+    ...(normalizeWeek(raw.week) ? { week: normalizeWeek(raw.week) } : {}),
     // What is still open and comes back one day (threads.js), and up to where they have been gone through. (`loose`: the lines of an older save.)
     threads: normalizeThreads(raw.threads, raw.loose),
     ...(raw.threadsRead && Number.isFinite(Number(raw.threadsRead.round)) ? { threadsRead: { round: Number(raw.threadsRead.round), date: clean(raw.threadsRead.date, 20), ...(raw.threadsRead.played === true ? { played: true } : {}) } } : {}),
@@ -823,7 +826,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
-    ...person, money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
+    ...withHoursTold(person, list(lived?.between)), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),

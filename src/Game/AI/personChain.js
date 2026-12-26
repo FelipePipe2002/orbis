@@ -10,6 +10,7 @@
 // came of a plan, who comes and why, what the scenario's story brings), and what goes into those between: somebody of an earlier page, a
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
+import { hourFor } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { nameTold } from "../../runtime/lore.js";
 import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
@@ -26,6 +27,9 @@ export const PERSON_IDEAS_TASK = "personIdeas";
 // In one answer, where each is paid for. (With a local model three at once were no quicker, and of three one was the note over again: one at a time.)
 export const PAGES_AT_ONCE = 3;
 
+// So many are nobody's making and nobody's debt, whatever else comes: of eight pages seven were owed, asked or broken, and one was mate in a
+// kitchen.
+export const FREE_LEAST = 2;
 // How many events a stretch of days has: a day is not one page, and a month not thirty.
 export const eventsFor = (days, given = 0) => Math.min(EVENTS_MOST, Math.max(given + (days <= 1 ? 2 : days <= 7 ? 3 : 4), days < 1 ? 2 : days <= 1 ? 5 : days <= 3 ? 7 : days <= 10 ? 8 : days <= 45 ? 9 : 11));
 
@@ -100,8 +104,25 @@ const GOES_IN = Object.freeze({
   // (In a flat in Rosario it was a hum in the wall and the owner of a workshop in the corridor at night.)
   odd: ({ others }) => (!others.length ? "" : "Something very small happens in it that cannot be explained. Nobody explains it, and you are not sure you saw it."),
 });
+// An hour of their ordinary week (runtime/week.js), with something in the middle of it.
+const ordinary = (hour) => `${hour.what} (${[hour.where, hour.with ? `with ${hour.with}` : "", hour.others].filter(Boolean).join("; ")})`;
+const hourTold = (hour, goes) => `An hour as there is one in most weeks, and it is told as that hour, with what is really done there: ${ordinary(hour)}.${hour.note ? ` Told last under "${hour.note}": now it is about another thing, or has come further.` : ""}${goes ? ` In the middle of it: ${goes}` : ""}`;
+// About a third of the pages are such hours, where there is room between what is certain. `had`: those that are there already.
+const hoursIn = (person, laid, { had, roll }) => {
+  const free = laid.map((one, index) => (one.of ? -1 : index)).filter((index) => index >= 0);
+  const found = new Map();
+  // (Every other one first, so that they do not stand in a row.)
+  for (const index of [...free.filter((_, nr) => nr % 2 === 0), ...free.filter((_, nr) => nr % 2)]) {
+    if (found.size >= Math.max(FREE_LEAST, Math.round(laid.length / 3)) - had) break;
+    const sameDay = (one) => one && one.date === laid[index].date;
+    const [before, after] = [laid[index - 1], laid[index + 1]];
+    const hour = hourFor(person, { date: laid[index].date, from: sameDay(before) ? HOURS.indexOf(before.hour) : 0, to: sameDay(after) ? HOURS.indexOf(after.hour) : HOURS.length - 1, used: [...found.values()].map((one) => one.id), roll: roll(`hour:${index}`) });
+    if (hour) { found.set(index, hour); laid[index] = { ...laid[index], hour: HOURS[HOUR_OF[hour.part]] }; }
+  }
+  return found;
+};
 // `beats`: what is certain, the first first: [{ id, date, told, hour? }]. `roll`: (of) => 0..1. { of, date, hour, told, goes } each.
-export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "" } = {}) => {
+export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0 } = {}) => {
   const span = Math.max(1, Math.round(days));
   const extra = Math.max(0, count - beats.length);
   // (On the days that have least in them.)
@@ -129,11 +150,14 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const kinds = Object.keys(GOES_IN).map((kind) => [kind, roll(`goes:${kind}`)]).sort((a, b) => a[1] - b[1]).map(([kind]) => kind);
   let next = 0;
   const first = laid.findIndex((one) => !one.of);
+  const hours = hoursIn(person, laid, { had, roll });
   return laid.map((one, index) => {
     if (one.of) return one;
     let goes = "";
     for (let tries = 0; !goes && tries < kinds.length; tries += 1) { goes = GOES_IN[kinds[next % kinds.length]]({ person, others, talk, roll: roll(`what:${index}:${tries}`) }); next += 1; }
     // (What makes them a chain is asked for: left to itself, every page began anew.)
+    const hour = hours.get(index);
+    if (hour) return { ...one, week: hour.id, ordinary: ordinary(hour), goes: hourTold(hour, goes) };
     return { ...one, goes: `${goes}${index > 1 && index !== first ? " Somebody or something of an earlier page is in it again, and has moved on since: a boast that has grown, a thing that has been missed, a favour that is asked back." : ""}` };
   });
 };
@@ -295,7 +319,7 @@ export const readLeft = (answer, person = null, { last = "" } = {}) => ({
 // The pages, back where they belong: { plans, acts, news, story: { index: page }, between: [page] }, each with `nth`, its place in the chain.
 export const chainTold = (pages) => pages.reduce((all, page, nth) => {
   const [, kind, index, step] = /^([spnao])(\d+)(\+?)$/.exec(page.of) ?? [];
-  const told = { title: page.title, text: page.text, date: page.date, nth, ...(page.at ? { at: page.at } : {}) };
+  const told = { title: page.title, text: page.text, date: page.date, nth, ...(page.week ? { week: page.week } : {}), ...(page.at ? { at: page.at } : {}) };
   if (!kind || step) return { ...all, between: [...all.between, told] };
   return { ...all, [kind]: { ...all[kind], [index]: told } };
 }, { s: {}, p: {}, a: {}, n: {}, o: {}, between: [] });

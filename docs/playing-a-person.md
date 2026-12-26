@@ -219,9 +219,20 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **When.** After the days, once their pages can be read, so that nobody waits for it; and before the next days, for what was said and played in between (`unreadOf`, `threadsRead`): then only what is open with those who were there (`threadsWith`). Whoever goes back to an earlier page has the threads of before, and the pages that stay are gone through with the next days.
 - **Its day comes** (`dueThreads`, `buildDueRequest`): was it seen to, is a plan of these days about it, or was nothing done? Then it is a page of these days: it comes to pass, or its `else` does. A plan tells it itself.
 - **What nobody touches for two weeks** (`quietThread`) comes up once more, one at a time, and takes a step or ends.
-- **Four at most in a stretch of days,** in the place of free pages, so that the days do not grow longer. The others keep their day and come with the next ones: of five in one week two had been told, and a match went by without a word.
+- **Three at most in a stretch of days,** in the place of free pages, so that the days do not grow longer. The others keep their day and come with the next ones: of five in one week two had been told, and a match went by without a word.
 - **`else` is told to nobody else.** In view of whoever writes the pages it would happen on the next one.
 - A day by its name alone was a week late: each is named with how far off it is, "Sunday 26 July (in 2 days)".
+
+## An ordinary week
+
+"Add everyday life events, to fill in the middle … while focusing on what the player wants and the lore develops, fill in the gaps to make it more immersive" (a player, 2026-12-25), and of any life, not of one. `runtime/week.js`, `AI/personWeek.js`; `hoursIn` in `AI/personChain.js`.
+
+- **Each life has a week** (`person.week`): sixteen hours of it, each with what is done, where and with whom. The game names the hours ("Tuesday, in the evening", `HOURS_ASKED`), and the AI says what is done then: left to say the days itself, the 35B put a pupil's lessons on seven Wednesdays, and then everything on every working day. It thinks the week up from who they are, when and where; nothing in the code knows of lessons or shifts. Tried on a pupil, a repairer in Buenos Aires, a farmer of the year 1200 and a mother in Naples.
+- **It is asked once,** some 15 seconds, and again after four weeks or when the life is another (`weekKey`: work, home, town, and where a scenario's own world has them: a school year, the holidays). The last pages are in view then, so that new habits come into it, and what still fits stays.
+- **The game says which hour comes when** (`hourFor`): one that fits the day and the time of day, told longest ago, and with nobody who is away.
+- **About a third of the pages** are such hours, in the place of free ones, and two pages are always free (`FREE_LEAST`): in one week of Tomás seven of eight were owed, asked for or broken, and he wept over a floor. What is certain keeps its place, and the player's own plans stay the fullest. A scenario's everyday scenes (`scenesFor`) count among them.
+- **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
+- **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 
 ## The people of an ordinary life
 
