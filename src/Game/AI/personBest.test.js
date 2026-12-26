@@ -1,9 +1,74 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestOf, copied, plainness, buildEditorRequest, buildMarksRequest, readEditor, readMarks, withNotes } from "./personBest.js";
+import { bestOf, copied, firstGoodPage, forOnePage, plainness, buildEditorRequest, buildMarksRequest, readEditor, readMarks, withNotes } from "./personBest.js";
 
 const marks = (value) => ({ answers: value, own_voice: value, between_them: value, gives: value });
+
+test("the first clean page ends the search, without another generation or a vote", async () => {
+  const good = { title: "The roof", text: "“Which of us is going up first?” Pim props the ladder against the wall of the West Club." };
+  const options = { pages: [{ title: "The gate" }], elsewhere: ["Ida Moss"], meeting: "West Club" };
+  for (const first of [good, null, { ...good, title: "the GATE" }, { ...good, text: "“Look at the West Club,” says Ida." },
+    { ...good, text: "“Bring the ladder,” says Pim." }, { ...good, text: "Heavy shadows and silence descend upon the West Club." }]) {
+    let calls = 0;
+    const got = await firstGoodPage(async () => [calls++ ? good : first].filter(Boolean), options);
+    assert.deepEqual(got, [good]);
+    assert.equal(calls, first === good ? 1 : 2);
+  }
+  let calls = 0;
+  const note = "The west club has lent you another ladder and this time you brought it back.";
+  const got = await firstGoodPage(async () => [calls++ ? good : { title: "One", text: note }], { ...options, note });
+  assert.deepEqual([got, calls], [[good], 2]);
+});
+
+test("a barely positive draft still competes with later ones and can be kept as a fallback", async () => {
+  const quiet = { title: "A choice", text: "“Why?” You look at her and she hands you the last ticket to the fair." };
+  const lively = { title: "The queue", text: "“There's only one ticket left. Are we going to share it?” Pia laughs." };
+  const options = { pages: [], elsewhere: [] };
+  assert.ok(plainness(quiet.text) > 0 && plainness(quiet.text) < 8);
+  let calls = 0;
+  assert.deepEqual(await firstGoodPage(async () => [calls++ ? lively : quiet], options), [lively]);
+  assert.equal(calls, 2);
+  assert.deepEqual(await firstGoodPage(async () => [quiet], options), [quiet, quiet, quiet]);
+});
+
+test("a weekly scene keeps its day and time without censoring speech about a different day", async () => {
+  const good = { date: "2026-07-12", title: "Sunday lunch", text: "“It is morning in Tokyo,” says Pia at the Book Circle." };
+  const options = { pages: [], elsewhere: [], meeting: "Book Circle", part: "midday" };
+  const drafts = [{ ...good, title: "Monday lunch" }, { ...good, text: "It is evening at the Book Circle." }, good];
+  const got = await firstGoodPage(async () => [drafts.shift()], options);
+  assert.deepEqual(got, [good]);
+  const request = forOnePage({ userMessage: "Write one page." }, { ...options, hour: "at midday", number: 8 });
+  assert.match(request.userMessage, /at midday/);
+  assert.match(request.userMessage, /who holds each thing/);
+  assert.match(request.userMessage, /# 8\./);
+});
+
+test("only failed strict reads use the relaxed reader, and aborts propagate", async () => {
+  const page = { title: "Tea", text: "“Another cup?”" };
+  const options = { pages: [], elsewhere: [] };
+  const calls = [];
+  assert.deepEqual(await firstGoodPage(async (again = false) => { calls.push(again); return again ? [page] : []; }, options), [page]);
+  assert.deepEqual(calls, [false, false, false, true]);
+  await assert.rejects(firstGoodPage(async () => { throw new Error("cancelled"); }, options), /cancelled/);
+  assert.deepEqual(await firstGoodPage(async () => [], options), []);
+});
+
+test("recovery can reuse a draft after strict reads fail, and checks it just as carefully", async () => {
+  const page = { title: "A spill", text: "“Was that the last clean copy?” says Pia at the Book Circle." };
+  const request = { userMessage: "Write page 7", systemPrompt: "A life" };
+  assert.match(forOnePage(request, { meeting: "Book Circle" }).userMessage, /Book Circle/);
+  assert.match(forOnePage(request, { attempt: 1 }).userMessage, /different opening/);
+  const options = { pages: [], elsewhere: [], meeting: "Book Circle" };
+  let asks = 0;
+  const reread = () => {
+    assert.equal(asks, 3);
+    return [{ ...page, text: "“Where is it?”" }, page];
+  };
+  const got = await firstGoodPage(async () => { asks += 1; return []; }, { ...options, reread });
+  assert.deepEqual(got, [page]);
+  assert.equal(asks, 3);
+});
 
 test("marks are read in the order of the tries, whichever came first", () => {
   assert.deepEqual(readMarks({ try1: marks(3), try2: marks(9) }, 2), [12, 36]);

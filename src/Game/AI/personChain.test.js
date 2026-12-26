@@ -49,6 +49,12 @@ test("the notes and the pages are read from plain words, and find their way back
   const long = "You set it on your palm and wait, and it does what wood does. Tom says that he has known quicker tables. You put it back beside the lamp, where it looks at the wall.";
   const pages = readPages(`# 4. The Knight Declines\n${long}\n\n# 5. **A Shoe Too Few**\n${long.replaceAll("it", "she")}`, events, { at: 3 });
   assert.deepEqual(pages.map((page) => page.title), ["The Knight Declines", "A Shoe Too Few"]);
+  const single = "# A Shoe Too Few\n" + long;
+  assert.equal(readPages(single, [events[0]], { at: 3 })[0].title, "A Shoe Too Few");
+  assert.deepEqual(readPages(single, events, { at: 3 }), []);
+  assert.deepEqual(readPages(single + "\n# Another\n" + long, [events[0]], { at: 3 }), []);
+  assert.deepEqual(readPages("# 2. Another\n" + long, [events[0]], { at: 3 }), []);
+  assert.deepEqual(readPages("# Short\nNo.", [events[0]], { at: 3 }), []);
   assert.deepEqual(readPages(`4. The Knight Declines\n${long}\n\n**5. A Shoe Too Few**\n${long.replaceAll("it", "she")}`, events, { at: 3 }).map((page) => page.title), ["The Knight Declines", "A Shoe Too Few"]);
   const told = chainTold(pages);
   assert.deepEqual([told.p[0].nth, told.between[0].nth, told.between[0].title], [0, 1, "A Shoe Too Few"]);

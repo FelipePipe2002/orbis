@@ -8,7 +8,10 @@
 // settled; so he reads the plot, before a page is written.
 // For a model on the player's own computer (gameplay.js isAnsweredLocally): elsewhere every try is a request that is paid for.
 import { feelingWord } from "../../runtime/person.js";
+import { PARTS } from "../../runtime/lifeClock.js";
+import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { factsTold } from "./personChain.js";
+import { thereWrongly } from "./personSlips.js";
 import { inLanguage, text, worldLine } from "./personRequest.js";
 
 export const PERSON_BEST_TASK = "personBest";
@@ -67,6 +70,62 @@ export const plainness = (told) => {
 // stand in both, against all of its words.
 const runsOf = (told) => { const words = String(told).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []; return words.slice(4).map((_, index) => words.slice(index, index + 5).join(" ")); };
 export const copied = (told, note) => { const runs = runsOf(told), there = new Set(runsOf(note)); return runs.length ? runs.filter((run) => there.has(run)).length / runs.length : 0; };
+// Use the same adjustment to accept a draft and to rank the fallbacks.
+// Eight points is one fifth dialogue on a page with no style penalties.
+const pageStyle = (told, note) => plainness(told) - copied(told, note) * 60;
+// The local writer sends one page at a time. readPages has already checked
+// shape, opening, repetition and speech. Apply the hard checks and the same
+// style measures used by bestOf before spending another request on a page.
+export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting = "", part, reread } = {}) => {
+  const seen = new Set(pages.map((page) => page.title.trim().toLowerCase()));
+  const fresh = (page) => page.title.trim() && !seen.has(page.title.trim().toLowerCase());
+  const present = (page) => !thereWrongly(page.text, elsewhere).length;
+  const named = (page) => !meeting || page.text.toLowerCase().includes(meeting.toLowerCase());
+  // A headline dates the scene. Dialogue can refer to other days, so
+  // check only explicit statements of the current time in the narration.
+  const onTime = (page) => {
+    if (!meeting) return true;
+    const day = WEEKDAYS[weekdayAt(page.date)];
+    if (day && page.title.split(/\W+/).some((word) => WEEKDAYS.includes(word) && word !== day)) return false;
+    const narration = page.text.replace(/[“"][^”"]*[”"]/g, "");
+    return !part || !PARTS.some((other) => other !== part && new RegExp(`\\b(?:(?:it is|it[’']s) (?:already |still )?${other}|the ${other} is)\\b`, "i").test(narration));
+  };
+  const passes = (page) => fresh(page) && present(page) && named(page) && onTime(page)
+    && copied(page.text, note) <= 0.05 && pageStyle(page.text, note) >= 8;
+  const read = [];
+  for (let i = 0; i < TRIES.page; i += 1) {
+    const [page] = await ask();
+    if (!page) continue;
+    if (passes(page)) return [page];
+    read.push(page);
+  }
+  // Only after all strict reads have failed may we use the existing relaxed
+  // reader. Try the actual drafts first. A new request is unnecessary if one
+  // of those was readable and passes the same content checks.
+  if (!read.length && reread) {
+    const page = reread().find(passes);
+    if (page) return [page];
+  }
+  for (let i = 0; !read.length && i < TRIES.page - 1; i += 1) read.push(...await ask(true));
+  if (read.length && !read.some(present)) read.push(...(await ask()).filter(present));
+  return [present, onTime, named, fresh].reduce((all, check) => {
+    const better = all.filter(check);
+    return better.length ? better : all;
+  }, read);
+};
+
+// Avoid paying to rediscover the same copied opening. The writer knows
+// which page we need, and the short instruction follows the plot notes.
+export const forOnePage = (request, { meeting, hour, number, attempt = 0 } = {}) => ({
+  ...request, userMessage: [request.userMessage,
+    "Give this event its own short, unused headline. Aim for 130 words. Open inside the action with fresh words, without restating the note or announcing the day. Keep names exact.",
+    "Let us hear the conversation. Give one person a line only they would say and let the other react. Make clear who wants what, where everyone is and who holds each thing at the end. Keep the consequences consistent.",
+    meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. Use the exact name “${meeting}” in the first two sentences of the paragraph, in speech or in the action. Keep weekdays out of the headline.` : "",
+    number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
+    attempt ? "Try a different opening and headline. Start with a concrete detail or a line of dialogue. Keep the events, but use your own phrasing throughout." : "",
+  ].filter(Boolean).join("\n"),
+});
+
 // The best of `all` (strings), by marks given both ways round. `ask`: (request) => answer. The first where no marks come. (`note`: what a page
 // was to tell, and not to say over again.)
 export const bestOf = async (kind, all, { about = "", note = "", ask }) => {
@@ -77,7 +136,7 @@ export const bestOf = async (kind, all, { about = "", note = "", ask }) => {
     if (sums) given.push(sums);
   }
   if (!given.length) return 0;
-  const total = all.map((told, index) => given.reduce((sum, sums) => sum + sums[index], 0) / given.length + (kind === "page" ? plainness(told) - copied(told, note) * 60 : 0));
+  const total = all.map((told, index) => given.reduce((sum, sums) => sum + sums[index], 0) / given.length + (kind === "page" ? pageStyle(told, note) : 0));
   return total.indexOf(Math.max(...total));
 };
 
@@ -96,7 +155,7 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
     list(loose).length ? `[Still open]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "",
     inLanguage(language),
   ].filter(Boolean).join("\n\n"),
-  userMessage: `[The plot of the next days. "You" is the player, ${person.name}]\n${events.map((event, index) => `${index + 1}. ${event.date}, ${event.hour}.${event.of ? ` (Certain, and it stays as it is: ${text(event.told, 420)})` : event.ordinary ? ` (An hour of their ordinary week, and it stays that hour: ${text(event.ordinary, 300)})` : ""} ${event.happens}`).join("\n\n")}\n\nGo through it. For each: is somebody where they cannot be, does somebody know what they were not told, is it a thing that has been already, would these people do it, does anybody really want anything, is it only a repetition, is it the first thing one would think of? Then as a whole: does what was open move on, does one thing lead to the next, is there one moment to laugh and one that matters? For each number say in two or three short sentences what is weak, and what should happen instead: concretely, who does and says what, with the people and things that are there already, and with one thing nobody saw coming. What is certain is not changed, only what is made of it. What is good, call good.`,
+  userMessage: `[The plot of the next days. "You" is the player, ${person.name}]\n${events.map((event, index) => `${index + 1}. ${event.date}, ${event.hour}.${event.of ? ` (Certain, and it stays as it is: ${text(event.told, 420)})` : event.ordinary ? ` (An hour of their ordinary week, and it stays that hour: ${text(event.ordinary, 300)})` : ""} ${event.happens}`).join("\n\n")}\n\nGo through it. For each: is somebody where they cannot be, does somebody know what they were not told, is it a thing that has been already, would these people do it, does anybody really want anything, is it only a repetition, is it the first thing one would think of? Then as a whole: does what was open move on, does one thing lead to the next, is there one moment to laugh and one that matters? Return only one numbered line per event, at most 30 words each. Give one specific fix to what is weak, saying who does what with the people and things already there. Keep what is certain. For a good event simply write “Good”. No introduction or recap.`,
 });
 // What he says, in his own words; "" where it is about nothing. (Given a form, "Weak: … Instead: …", he wrote one sentence six times over:
 // "forcing you to trade the knight", "forcing you to trade a laugh".)

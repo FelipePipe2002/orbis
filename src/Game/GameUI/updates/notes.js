@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-keeping-in-touch",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Keeping in touch",
+      items: [
+        "Friends can recall your first day together and the ordinary days you shared.",
+        "People who live alongside you can talk to you in person during term.",
+        "Agree on a weekly meeting, then change its day or call it off in a later conversation.",
+        "Your story keeps track of names you give things, promises you make and who owns what.",
+        "Old friends stay in your chat list as you meet new people.",
+        "Long stretches of days take fewer drafts to write.",
+      ],
+    }],
+  },
+  {
     // runtime/personText.js, AI/personText.js, GameUI/PersonCreator.jsx FromText; runtime/facts.js; personChain.js comesBy.
     id: "2027-01-bring-your-own-character",
     kind: "minor",

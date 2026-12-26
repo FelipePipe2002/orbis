@@ -289,6 +289,10 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   // (Nor of the days before, `earlier`: "But at least you fixed it," said Vera over the mate, and the next week over the bank.)
   const said = new Set([...SHOWN.map((one) => one.text), ...events.filter((event) => /^[panot]\d/.test(event.of ?? "")).map((event) => event.told), ...soFar.map((one) => one.text), ...earlier].flatMap((told) => sentencesOf(told).map(bare)));
   const items = itemsOf(answer, /^[ \t*]*(?:#+[ \t*]*(?:page[ \t]*)?(?=\d{1,2}[ \t.:)])|(?=\d{1,2}[.)][ \t]))(\d{1,2})[.:)]?[ \t]*/gim);
+  // One requested page with just one Markdown heading has an unambiguous
+  // place even when the writer omitted its number. Keep every prose check.
+  if (events.length === 1 && !items.size && /^\s*# +\p{L}/u.test(answer)
+    && !/^\s*# +page\s+\d/i.test(answer) && !/\n[ \t]*#/.test(answer)) items.set(at + 1, String(answer).trim());
   const read = [];
   return events.flatMap((event, index) => {
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);

@@ -6,6 +6,7 @@
 // nothing for certain. So what is settled is written down, a line each, and held against the pages after them (AI/personFacts.js): who has
 // what and where it is, what is broken, sold or lost, what somebody is going through, who knows what.
 import { compareGameDates } from "./gameDates.js";
+import { WEEKDAYS } from "./week.js";
 
 // Kept, and shown at once to whoever writes. (With fourteen in all, a key given in September was forgotten by November.)
 export const FACTS_MOST = 60;
@@ -53,5 +54,23 @@ export const factLines = (person, { about = null, to = "", most = SHOWN_MOST } =
     ? one.by === name || one.to === name
     : factText(one).toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(String(name).toLowerCase().split(" ")[0])));
   const shown = new Set(all.map((one, index) => ({ one, near: partsOf(factText(one)).filter((word) => word.length > 3 && now.has(word)).length + partsOf(one.of).filter((word) => now.has(word)).length * 2, index })).sort((a, b) => b.near - a.near || b.index - a.index).slice(0, most).map(({ one }) => one));
-  return all.filter((one) => shown.has(one)).map(factText);
+  return all.filter((one) => shown.has(one)).map((one) => factText(asAgreed(person, one)));
+};
+
+// An earlier promise can still carry the old weekday in its subject even
+// after the detail was updated. The writer sees these as current facts.
+// Apply a changed day only for this pair and named weekly meeting, without
+// altering the historical record or what undoing a talk will bring back.
+const weekly = new RegExp("\\b(every|each) (" + WEEKDAYS.join("|") + ")\\b", "gi");
+const words = (value) => String(value).toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
+const asAgreed = (person, fact) => {
+  if (fact.kind !== "promise" || !person.week) return fact;
+  const partner = fact.by === person.name ? fact.to : fact.to === person.name ? fact.by : "";
+  if (!partner || !/\bmeet\b/i.test(fact.of)) return fact;
+  const subject = " " + words(fact.of + " " + fact.is) + " ";
+  const matches = person.week.hours.filter((hour) => hour.meeting && hour.with === partner && subject.includes(" " + words(hour.meeting) + " "));
+  if (matches.length !== 1) return fact;
+  const day = WEEKDAYS[matches[0].days[0]];
+  const current = (value) => value.replace(weekly, (_, often) => often + " " + day);
+  return { ...fact, of: current(fact.of), is: current(fact.is) };
 };

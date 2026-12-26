@@ -527,12 +527,12 @@ import {
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
-import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, readEditor, withNotes } from "./personBest.js";
+import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
 import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
-import { thereWrongly, withAwayMarked } from "./personSlips.js";
+import { withAwayMarked } from "./personSlips.js";
 import { PERSON_WEEK_TASK, buildWeekRequest, readWeek } from "./personWeek.js";
 import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, threadBeats } from "./personThreads.js";
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
@@ -21032,22 +21032,23 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     for (let at = 0; at < events.length; at += atOnce) {
       const some = events.slice(at, at + atOnce).map((event, index) => ({ ...event, nr: at + index })), last = at + atOnce >= events.length;
       phases.enter("living", { label: "Writing your days" });
-      const ask = async (again = false) => readPages(await askLocalText(PERSON_PAGES_TASK, { ...buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff }), signal }), some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, earlier: there.before.map((one) => one.text), again });
-      const got = await ask();
-      // (Told several times, and the best one kept. One that is no good at first has its other tries as well: it was the pages that failed
-      // which were taken as they came, and those told their note over again.)
+      const request = buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff });
+      const slot = some[0].week && writer.week?.hours.find((hour) => hour.id === some[0].week);
+      const meeting = slot?.meeting;
+      const drafts = [];
+      const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, earlier: there.before.map((one) => one.text), again });
+      const ask = async (again = false) => {
+        const asked = careful ? forOnePage(request, { meeting, hour: some[0].hour, number: at + 1, attempt: drafts.length }) : request;
+        const answer = await askLocalText(PERSON_PAGES_TASK, { ...asked, signal });
+        drafts.push(answer);
+        return read(answer, again);
+      };
+      let got;
       if (careful) {
-        for (let nth = 1; nth < TRIES.page; nth += 1) got.push(...await ask());
-        for (let nth = 0; !got.length && nth < TRIES.page - 1; nth += 1) { const [other] = await ask(true); if (other) got.push(other); }
-        // (One that has the title of another page has mostly its matter as well.)
-        const other = got.filter((page) => !pages.some((one) => one.title === page.title));
-        if (other.length && other.length < got.length) got.splice(0, got.length, ...other);
-        const rightly = got.filter((page) => !thereWrongly(page.text, elsewhere).length);
-        if (!rightly.length && got.length) rightly.push(...(await ask()).filter((page) => !thereWrongly(page.text, elsewhere).length));
-        if (rightly.length && rightly.length !== got.length) got.splice(0, got.length, ...rightly);
         const note = `${some[0].told ? `${some[0].told} ` : ""}${some[0].happens}`;
+        got = await firstGoodPage(ask, { pages, elsewhere, meeting, part: slot?.part, note: /^s/.test(some[0].of ?? "") ? "" : note, reread: () => drafts.flatMap((answer) => read(answer, true)) });
         if (got.length > 1) got.splice(0, got.length, got[await bestTry("page", got.map((page) => page.text), `${stands ? `${stands}\n\n` : ""}[Its note]\n${note}${pages.length ? `\n\n[The page before it]\n${pages.at(-1).text}` : ""}`, { note: /^s/.test(some[0].of ?? "") ? "" : note, signal })]);
-      }
+      } else got = await ask();
       // (Asked again, those that came the first time stay.)
       const more = got.length < some.length ? await ask(true) : [];
       pages.push(...some.flatMap(({ nr }) => [...got, ...more].find((page) => page.nr === nr) ?? []));

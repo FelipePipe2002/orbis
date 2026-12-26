@@ -5,6 +5,21 @@ import { normalizePerson } from "../../runtime/person.js";
 import { buildIdeasRequest, layDays, readPages } from "./personChain.js";
 import { buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
+
+test("the writer gets the current weekday for a named weekly promise and keeps unrelated dates", () => {
+  const promise = { kind: "promise", by: "Jess", to: "Mai", of: "meet every Monday", is: "at the Reading Room" };
+  const person = normalizePerson({ name: "Mai", facts: [
+    promise, { ...promise, of: "return a book by Monday" }, { ...promise, by: "Pia" },
+    { ...promise, of: "meet on Monday" }, { ...promise, of: "meet each Monday", is: "at the Art Room" },
+  ], week: { hours: [{ meeting: "Reading Room", days: [4], with: "Jess", what: "Read" }] } });
+  const lines = factLines(person);
+  assert.match(lines[0], /Jess promised Mai to meet every Thursday/);
+  assert.match(lines[1], /by Monday/);
+  assert.match(lines[2], /every Monday/);
+  assert.match(lines[3], /on Monday/);
+  assert.match(lines[4], /each Monday/);
+  assert.equal(person.facts[0].of, promise.of);
+});
 import { rightDays, thereWrongly, withAwayMarked } from "./personSlips.js";
 
 const mara = normalizePerson({
