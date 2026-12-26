@@ -20518,7 +20518,7 @@ const withFactsHeld = async (person, context, { date, signal, talks = [] } = {})
     const touched = factsTouched(person, [...pages, ...talks]);
     const ask = (only) => askLocalModel(PERSON_FACTS_TASK, { ...buildFactsRequest(person, pages, { ...context, touched, date, only, talks }), signal });
     const answer = isAnsweredLocally() ? { ...(touched.length ? await ask("old") : {}), ...await ask("new") } : await ask("");
-    const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched, talks }), { round, date }));
+    const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched, talks, pages, language: context.language }), { round, date }));
     logDebugEvent("turn", "What is so in their life.", factLines(next, { most: 60 }), { verbose: true });
     return next;
   } catch (error) {

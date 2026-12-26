@@ -24,6 +24,24 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.equal("money" in tool.schema.properties, false);
 });
 
+test("both sides of a declined favour are marked and undo restores only removed meeting notes", () => {
+  const who = "Ana Ruiz";
+  const note = { id: "a", kind: "promise", by: who, to: "Carlos Gomez", of: "meet every Sunday", is: "The River Walk" };
+  const item = { id: "b", kind: "owner", by: who, of: "boots", is: "At home" };
+  const old = withMeeting(carlos({ facts: [note, item] }), who, { meeting: "River Walk", weekday: "Sunday" });
+  const talk = (person, said, form) => withTalk(person, { who, said, reply: readTalk(answer(form), person, who, said, { date }) }, { date });
+  const no = talk(old, "Can I borrow them?", { answer: "says no", says: "No, I need them." });
+  assert.deepEqual(no.people[0].talk.map((line) => line.declined), [true, true]);
+  const moved = talk(no, "Monday?", { which: "River Walk", weekday: "Monday", settled: "they agree to meet every week or change their weekly meeting" });
+  assert.deepEqual(moved.facts.map((f) => f.id), ["b"]);
+  const closed = talk(moved, "End it?", { which: "River Walk", settled: "they agree to end a weekly meeting" });
+  assert.deepEqual(closed.facts.map((f) => f.id), ["b"]);
+  const restored = withTalkBegunAnew(normalizePerson(closed), who);
+  assert.deepEqual(restored.facts.find((f) => f.id === "a"), old.facts[0]);
+  assert.equal(restored.facts.length, 2);
+  assert.deepEqual(restored.week.hours[0].days, [0]);
+});
+
 test("a meeting has one identity across punctuation, articles, moves, reload and cancellation", () => {
   const who = "Ana Ruiz";
   const first = withMeeting(carlos(), who, { meeting: "The River Walk", weekday: "Monday", where: "Park" });

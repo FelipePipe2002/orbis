@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FACTS_MOST, factLines, sameOf, withFacts } from "./facts.js";
+import { FACTS_MOST, clearMeetingFacts, factLines, sameOf, withFacts } from "./facts.js";
 import { normalizePerson } from "./person.js";
 
 const mara = (facts = []) => normalizePerson({ name: "Mara Lund", ready: true, people: [{ name: "Pim Holt", is: "a neighbour", feels: 50 }], facts });
@@ -11,6 +11,39 @@ test("one thing under two names is one thing", () => {
   assert.equal(sameOf("the silver key", "the silver chalice"), false);
   assert.equal(sameOf("You", "you"), true);
   assert.equal(sameOf("Pim Holt", "Pim's ladder"), false);
+});
+
+test("one item keeps one owner through aliases, save reloads and later transfers", () => {
+  const first = { kind: "owner", of: "Mara’s brass key", by: "Mara Lund", is: "In the drawer." };
+  const last = { ...first, of: "the brass key", by: "Pim Holt", is: "A gift." };
+  const person = mara([first, last, { ...first, of: "the iron key" }]);
+  assert.deepEqual(person.facts.map((one) => one.by), ["Pim Holt", "Mara Lund"]);
+  const next = withFacts(person, { fresh: [{ ...first, of: "BRASS KEY." }] }, { round: 5, date: "2001-02-03" });
+  assert.deepEqual(next.facts.map((one) => one.by), ["Mara Lund", "Mara Lund"]);
+  assert.deepEqual(normalizePerson(JSON.parse(JSON.stringify(next))).facts, next.facts);
+  const two = mara([first, { ...last, of: "Pim's brass key" }]);
+  assert.equal(two.facts.length, 2);
+});
+
+test("the timetable replaces stale times and places without touching unrelated dates or similarly named things", () => {
+  const hour = { meeting: "The Bay Club", days: [1], with: "Pim Holt", what: "read aloud", where: "the quay", part: "morning" };
+  const stale = { kind: "promise", of: "attend Bay-Club each Friday", by: "Mara Lund", to: "Pim Holt", is: "In the evening at the park." };
+  const person = normalizePerson({ ...mara(), week: { hours: [hour] }, facts: [
+    stale, { of: "Bay Club", is: "Fridays at the park" }, { ...stale, of: "meet at Greybay Club every Tuesday" },
+    { ...stale, of: "bring a book by Friday" }, { ...stale, to: "Ria" },
+    { of: "Bay Club", kind: "name", is: "The name of our reading group" },
+  ] });
+  const lines = factLines(person);
+  for (const line of lines.slice(0, 2)) {
+    assert.match(line, /Monday morning.*the quay/);
+    assert.doesNotMatch(line, /Friday|park/);
+  }
+  assert.match(lines[2], /Tuesday/);
+  assert.match(lines[3], /by Friday/);
+  assert.match(lines[4], /Ria.*Friday/);
+  const cleared = clearMeetingFacts(person, hour);
+  assert.deepEqual(cleared.facts, person.facts.slice(2));
+  assert.equal(clearMeetingFacts(cleared, hour), cleared);
 });
 
 test("what has changed is put in the place of what was, and what is over goes", () => {

@@ -63,6 +63,77 @@ test("promises belong to the speaker, even when two people promise each other th
   assert.deepEqual(normalizePerson(JSON.parse(JSON.stringify(next))).facts, next.facts);
 });
 
+test("a request or its rejection cannot supply a promise, even when the reader labels it one", () => {
+  const date = "2001-02-05";
+  const person = normalizePerson({ ...mara, people: [{ ...mara.people[0], talk: [
+    { date, me: true, text: "Could you lend me your bicycle?" },
+    { date, me: false, text: "I have no bicycle." },
+    { date, me: true, text: "I will lend you my bicycle.", declined: true },
+    { date, me: false, text: "I don't want to borrow a bicycle.", declined: true },
+    { date, me: true, text: "Will you ask whether I will lend you my bicycle?" },
+    { date, me: false, text: "I'll lend you my bicycle." },
+  ] }] });
+  const talks = factTalks(person, date);
+  const source = buildFactsRequest(person, pages, { date, talks }).tool.schema.properties.lasting.items.properties.source.enum;
+  const claim = { kind: "promise", intent: "the speaker commits", of: "lend a bicycle", is: "this weekend" };
+  const read = (n, evidence, more = {}) => readFacts({ lasting: [{ ...claim, source: source[n], evidence, ...more }] }, person, { talks, pages }).fresh;
+  for (let n = 1; n <= 4; n += 1) assert.deepEqual(read(n, talks[n - 1].text), []);
+  assert.deepEqual(read(5, "I will lend you my bicycle"), []);
+  assert.deepEqual(read(1, "I'll lend you my bicycle."), []);
+  assert.deepEqual(read(6, "I'll lend you my bicycle.", { intent: "request, refusal or invitation" }), []);
+  assert.deepEqual(read(6, "I'll lend you my bicycle.", { of: "buy ice cream" }), []);
+  assert.deepEqual(read(6, "I'll lend you my bicycle."), [
+    { kind: "promise", of: "lend a bicycle", is: "this weekend", by: "Pim Holt", to: "Mara Lund", saidOn: date },
+  ]);
+});
+
+test("a promise requires the speaker's action, even when another clause shares the item", () => {
+  const read = (text, of, evidence = text) => {
+    const talks = [{ speaker: "Pim Holt", listener: "Mara Lund", text }];
+    const row = { kind: "promise", source: "T1 (Pim Holt to Mara Lund)", intent: "the speaker commits", of, is: "tomorrow", evidence };
+    return readFacts({ lasting: [row] }, mara, { talks }).fresh.map((one) => one.of);
+  };
+  const mixed = "I will bring the book, please lend me your van.";
+  assert.deepEqual(read(mixed, "lend a van"), []);
+  assert.deepEqual(read(mixed, "lend a van", "lend me your van"), []);
+  assert.deepEqual(read(mixed, "bring the book"), ["bring the book"]);
+  assert.deepEqual(read("I'll send a map.", "lend a map"), []);
+  assert.deepEqual(read("I promise to ask the porter.", "ask the porter"), ["ask the porter"]);
+  assert.deepEqual(read("I promise to ask the porter to lend a cart.", "lend a cart"), []);
+  assert.deepEqual(read("We will definitely send the map and return the key.", "return the key"), ["return the key"]);
+});
+
+test("a narrative promise needs a real undertaking in the cited page and keeps its original date", () => {
+  const date = "2001-02-05";
+  const recent = [{ date, title: "A visit", text: "Bring a parcel tomorrow. Pim promises to send a parcel on Friday." }];
+  const row = { kind: "promise", by: "Pim Holt", to: "Mara Lund", source: "on the pages", intent: "the speaker commits", of: "send a parcel", is: "By Friday." };
+  const read = (evidence) => readFacts({ lasting: [{ ...row, evidence }] }, mara, { pages: recent });
+  assert.deepEqual(read("Bring a parcel tomorrow.").fresh, []);
+  assert.deepEqual(read("I will send a parcel.").fresh, []);
+  const found = read("Pim promises to send a parcel");
+  const next = withFacts(mara, found, { round: 3, date: "2001-02-19" });
+  const lines = factLines(next, { render: (line, fact) => fact.saidOn ? fact.saidOn + " " + line : line });
+  assert.match(lines.at(-1), /^2001-02-05 Pim Holt promised Mara Lund/);
+});
+
+test("a cited commitment in another language still needs the matching speaker and a decision", () => {
+  const talks = [{ speaker: "Pim Holt", listener: "Mara Lund", text: "Je te promets de le rendre." }];
+  const row = { kind: "promise", of: "le rendre", is: "vendredi", source: "T1 (Pim Holt to Mara Lund)", intent: "the speaker commits", evidence: talks[0].text };
+  const read = () => readFacts({ lasting: [row] }, mara, { talks, language: "French" }).fresh;
+  assert.equal(read()[0].by, "Pim Holt");
+  talks[0].declined = true;
+  assert.deepEqual(read(), []);
+});
+
+test("a second mention by the borrower cannot override a known owner", () => {
+  const person = normalizePerson({ ...mara, facts: [{ kind: "owner", of: "Mara's compass", by: "Mara Lund", is: "In the drawer." }] });
+  const row = { kind: "owner", of: "the compass", by: "Pim Holt", source: "on the pages", is: "In Pim's pocket." };
+  const found = readFacts({ lasting: [row], thing1: { thing: "the compass", is: "Pim borrowed it." } }, person);
+  const next = withFacts(person, found, { round: 3, date: "2001-02-19" });
+  assert.deepEqual(next.facts.filter((one) => one.kind === "owner").map((one) => one.by), ["Mara Lund"]);
+  assert.match(factLines(next).join(" "), /Pim borrowed/);
+});
+
 test("named places and groups, ownership and custody last separately from passing states", () => {
   const date = "2001-02-05";
   const passing = { duration: "passing or empty", is: "at rest" };

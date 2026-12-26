@@ -29,7 +29,7 @@ import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
-import { factLines, normalizeFacts } from "./facts.js";
+import { clearMeetingFacts, factLines, normalizeFacts } from "./facts.js";
 import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
 import { normalizeThreads, threadLines } from "./threads.js";
 import { meetingsWith, normalizeWeek, withHoursTold, withMeeting } from "./week.js";
@@ -113,7 +113,7 @@ const normalizeKnown = (raw) => {
   return {
     name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     ...remembered(raw),
-    talk: list(raw.talk).map((line) => ({ me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
+    talk: list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text).slice(-TALK_MOST),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
@@ -139,6 +139,7 @@ const normalizeKnown = (raw) => {
     // What they felt and wanted before the last talk, to begin it anew.
     ...(clean(raw.before?.date, 20) ? { before: { date: clean(raw.before.date, 20), wants: clean(raw.before.wants, 200), feels: mark(raw.before.feels, 50),
       ...(Array.isArray(raw.before.meetings) ? { meetings: normalizeWeek({ hours: raw.before.meetings })?.hours.filter((hour) => hour.meeting && hour.with === name) ?? [] } : {}),
+      ...(list(raw.before.meetingFacts).length ? { meetingFacts: normalizeFacts(raw.before.meetingFacts) } : {}),
     } } : {}),
     // How far today's words have moved them already: talk alone wins nobody over in an afternoon.
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
@@ -1071,12 +1072,19 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(SPOKE))), { date, text: `${SPOKE}${clean(reply.remembers, 180)}` }] : other.memory;
   const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
   const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
+  const arranged = withMeeting(person, other.name, reply.meeting);
+  const oldHours = meetingsWith(person, other.name);
+  const changes = oldHours.filter((hour) => !meetingsWith(arranged, other.name).some((now) => now.id === hour.id && JSON.stringify(now) === JSON.stringify(hour)));
+  const current = changes.reduce(clearMeetingFacts, arranged);
+  const removed = current.facts === person.facts ? [] : list(person.facts).filter((fact) => !current.facts.includes(fact));
+  const before = other.before?.date === date ? other.before : other.swayed?.date === date ? undefined : { date, wants: other.wants, feels: other.feels, meetings: oldHours };
+  const refused = reply.declined ? { declined: true } : {};
   return normalizePerson({
-    ...withMeeting(person, other.name, reply.meeting), money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
+    ...current, money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
     people: person.people.map((one) => (one !== other ? one : {
       ...withTold(one, reply.told), ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since,
-      before: one.before?.date === date ? one.before : one.swayed?.date === date ? undefined : { date, wants: one.wants, feels: one.feels, meetings: meetingsWith(person, one.name) },
-      feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
+      before: before && removed.length ? { ...before, meetingFacts: [...list(before.meetingFacts), ...removed] } : before,
+      feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { ...refused, me: true, text: said, date }, { ...refused, me: false, text: reply.says, date }],
     })),
   });
 };
@@ -1095,6 +1103,7 @@ export const withTalkBegunAnew = (person, who) => {
   return normalizePerson({
     ...withNothingTold(person, one.name, last), agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
     ...(known?.meetings ? { week: { ...person.week, hours: [...list(person.week?.hours).filter((hour) => !hour.meeting || hour.with !== one.name), ...known.meetings] } } : {}),
+    ...(known?.meetingFacts?.length ? { facts: [...list(person.facts), ...known.meetingFacts] } : {}),
     people: person.people.map((other) => (other !== one ? other : {
       // (Of a talk begun before that was kept, what they wanted then is not known: nothing in particular.)
       ...rest, wants: known ? known.wants : "", feels: known ? known.feels : one.feels - (swayed?.date === last ? swayed.by : 0),

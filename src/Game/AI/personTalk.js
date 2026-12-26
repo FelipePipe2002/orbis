@@ -291,6 +291,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
     ...(text(answer.new_work).length > 7 && [TAKEN.yes, TAKEN.beside].includes(answer.work) && !refused ? { work: text(answer.new_work, 160), pay: answer.pay, ...(answer.work === TAKEN.beside ? { beside: true } : {}) } : {}),
     ...(toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
+    ...(refused ? { declined: true } : {}),
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(weekly ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),

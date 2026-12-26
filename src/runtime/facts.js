@@ -6,7 +6,7 @@
 // nothing for certain. So what is settled is written down, a line each, and held against the pages after them (AI/personFacts.js): who has
 // what and where it is, what is broken, sold or lost, what somebody is going through, who knows what.
 import { compareGameDates } from "./gameDates.js";
-import { WEEKDAYS } from "./week.js";
+import { meetingKey, meetingTold, WEEKDAYS } from "./week.js";
 
 // Kept, and shown at once to whoever writes. (With fourteen in all, a key given in September was forgotten by November.)
 export const FACTS_MOST = 60;
@@ -17,19 +17,44 @@ const clean = (value, most) => String(value ?? "").replace(/\s+/g, " ").trim().s
 // [{ id, of, is, since }]: of what or whom, and what is so. Those that were settled or changed last stand at the end.
 export const normalizeFacts = (raw) => {
   const seen = new Set();
-  return list(raw).map((one, index) => ({
+  const facts = list(raw).map((one, index) => ({
     id: clean(one?.id, 30) || `f-${index + 1}`, of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
     ...(["name", "promise", "owner"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
-  })).filter((one) => one.of && one.is && !seen.has(one.id) && seen.add(one.id)).slice(-FACTS_MOST);
+    ...(one?.kind === "promise" && one.saidOn ? { saidOn: clean(one.saidOn, 20) } : {}),
+  })).filter((one) => one.of && one.is && !seen.has(one.id) && seen.add(one.id));
+  // Old saves may already name two owners. Keep the latest statement.
+  // A loan or an item's whereabouts still have their own ordinary note.
+  const owners = [];
+  return facts.reverse().filter((fact) => {
+    if (fact.kind !== "owner") return true;
+    if (owners.some((one) => sameFact(one, fact))) return false;
+    owners.push(fact);
+    return true;
+  }).reverse().slice(-FACTS_MOST);
 };
 // "the silver key" and "Flitwick's silver key" are one thing.
 const partsOf = (value) => String(value ?? "").toLowerCase().replace(/['’]s\b/g, "").split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !["the", "your", "his", "her", "and", "for", "from", "with"].includes(word));
 export const sameOf = (one, other) => { const [a, b] = [partsOf(one), partsOf(other)]; const less = Math.min(a.length, b.length); return less ? a.filter((word) => b.includes(word)).length >= Math.max(1, Math.ceil(less * 0.67)) : String(one).toLowerCase() === String(other).toLowerCase(); };
+// Owners need a stricter match than the general note search. A brass key
+// and an iron one are two things. A change from "her brass key" to
+// "the brass key" alone must not manufacture a second owner.
+const itemOf = (name) => {
+  const parts = name.normalize("NFKC").toLowerCase().split(/['’]s\s+/u);
+  const words = (value) => (value.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+  const item = words(parts.pop()).replace(/^(?:a|an|the|my|your|his|her|their|our|its) /, "");
+  return { item, whose: words(parts.join(" ")) };
+};
+const sameItem = (a, b) => {
+  const left = itemOf(a), right = itemOf(b);
+  return left.item === right.item && (!left.whose || !right.whose || left.whose === right.whose
+    || left.whose.startsWith(right.whose + " ") || right.whose.startsWith(left.whose + " "));
+};
 // A promise in the opposite direction is another fact, as is the ownership
 // of a borrowed object. Its present holder can change without either changing.
 export const sameFact = (a, b) => {
   if (a.kind !== b.kind) return false;
   if (!a.kind) return sameOf(a.of, b.of);
+  if (a.kind === "owner") return sameItem(a.of, b.of);
   if (a.kind === "promise" && (a.by !== b.by || a.to !== b.to)) return false;
   return a.of.toLowerCase() === b.of.toLowerCase();
 };
@@ -43,34 +68,51 @@ export const factText = (one) => {
 export const withFacts = (person, found, { round, date }) => {
   if (!found) return person;
   const kept = list(person.facts).flatMap((one) => { const now = found.old?.[one.id]; return now?.gone ? [] : [now?.is ? { ...one, ...now, since: date } : one]; });
-  const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => compareGameDates(a.since, b.since));
+  // Older saves can lack dates. A new transfer still takes precedence.
+  const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
   return { ...person, facts: normalizeFacts(all) };
 };
 // In a line each, for whoever writes. `about`: only those that name one of these people, for somebody who can know no others. `to`: what it is
 // about just now (plans, what comes up): what has a word in common with that comes first, and then what was settled last.
-export const factLines = (person, { about = null, to = "", most = SHOWN_MOST } = {}) => {
+export const factLines = (person, { about = null, to = "", most = SHOWN_MOST, render = (line) => line } = {}) => {
   const now = new Set(partsOf(to));
   const all = list(person?.facts).filter((one) => !about || about.some((name) => one.kind
     ? one.by === name || one.to === name
     : factText(one).toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(String(name).toLowerCase().split(" ")[0])));
-  const shown = new Set(all.map((one, index) => ({ one, near: partsOf(factText(one)).filter((word) => word.length > 3 && now.has(word)).length + partsOf(one.of).filter((word) => now.has(word)).length * 2, index })).sort((a, b) => b.near - a.near || b.index - a.index).slice(0, most).map(({ one }) => one));
-  return all.filter((one) => shown.has(one)).map((one) => factText(asAgreed(person, one)));
+  const current = all.map((one) => asAgreed(person, one));
+  const shown = new Set(current.map((one, index) => ({ one, near: partsOf(factText(one)).filter((word) => word.length > 3 && now.has(word)).length + partsOf(one.of).filter((word) => now.has(word)).length * 2, index })).sort((a, b) => b.near - a.near || b.index - a.index).slice(0, most).map(({ one }) => one));
+  return current.filter((one) => shown.has(one)).map((one) => render(factText(one), one));
 };
 
-// An earlier promise can still carry the old weekday in its subject even
-// after the detail was updated. The writer sees these as current facts.
-// Apply a changed day only for this pair and named weekly meeting, without
-// altering the historical record or what undoing a talk will bring back.
-const weekly = new RegExp("\\b(every|each) (" + WEEKDAYS.join("|") + ")\\b", "gi");
-const words = (value) => String(value).toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
-const asAgreed = (person, fact) => {
-  if (fact.kind !== "promise" || !person.week) return fact;
-  const partner = fact.by === person.name ? fact.to : fact.to === person.name ? fact.by : "";
-  if (!partner || !/\bmeet\b/i.test(fact.of)) return fact;
-  const subject = " " + words(fact.of + " " + fact.is) + " ";
-  const matches = person.week.hours.filter((hour) => hour.meeting && hour.with === partner && subject.includes(" " + words(hour.meeting) + " "));
+// A named weekly arrangement can turn up twice, as a calendar hour and an
+// older note. Only the hour knows its current day, place and activity. Avoid
+// matching a name inside another word, or revising a separate one-off favour.
+const weekly = new RegExp("\\b(?:weekly|every|each|(?:" + WEEKDAYS.join("|") + ")s)\\b", "i");
+const weekday = new RegExp("\\b(?:" + WEEKDAYS.join("|") + ")\\b", "i");
+const namesMeeting = (line, key) => {
+  const words = line.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return words.some((word, i) => {
+    while (word.length < key.length && i + 1 < words.length) word += words[++i];
+    return word === key;
+  });
+};
+const describesMeeting = (person, fact, hour) => {
+  if (!hour?.meeting || fact.kind === "owner") return false;
+  if (fact.kind === "promise" && !((fact.by === person.name && fact.to === hour.with) || (fact.to === person.name && fact.by === hour.with))) return false;
+  const name = meetingKey(hour.meeting);
+  const line = fact.of + " " + fact.is;
+  if (meetingKey(fact.of) === name) return weekly.test(fact.is) || weekday.test(fact.is);
+  return weekly.test(line) && /\b(?:meet|meets|meeting|meetings|attend|gather)\b/i.test(line) && namesMeeting(line, name);
+};
+export const clearMeetingFacts = (person, hour) => {
+  const facts = list(person.facts).filter((one) => !describesMeeting(person, one, hour));
+  return facts.length === person.facts?.length || !person.facts ? person : { ...person, facts };
+};
+export const asAgreed = (person, fact) => {
+  const matches = list(person.week?.hours).filter((hour) => describesMeeting(person, fact, hour));
   if (matches.length !== 1) return fact;
-  const day = WEEKDAYS[matches[0].days[0]];
-  const current = (value) => value.replace(weekly, (_, often) => often + " " + day);
-  return { ...fact, of: current(fact.of), is: current(fact.is) };
+  const [hour] = matches;
+  if (fact.kind !== "promise") return { ...fact, of: hour.meeting, is: meetingTold(hour) };
+  const of = "meet every " + WEEKDAYS[hour.days[0]] + " " + hour.part + (hour.where ? " at " + hour.where : "");
+  return { ...fact, of, is: hour.meeting + ": " + hour.what };
 };
