@@ -20,6 +20,18 @@ test("open diplomacy has a participant header instead of the old text-only title
   assert.match(source, /headerFlagUrls/);
 });
 
+test("both chat modes have a full list and a visible way back on wide and narrow panels", () => {
+  const personal = fs.readFileSync(new URL("./lifeChat.jsx", import.meta.url), "utf8");
+  assert.match(personal, /\{one && <Talk /);
+  assert.doesNotMatch(personal, /one \?\? groups\[0\]/);
+  assert.match(personal, /onBack=\{one \? backToChats : null\}/);
+  assert.match(source, /onBack=\{inThread \? leaveActiveChat : null\}/);
+  assert.match(source, /backLabel = "Back to chats"/);
+  assert.match(source, /className="talk-back" onClick=\{onBack\}.*<span>\{backLabel\}<\/span>/);
+  assert.match(correspondence, /\.talk-split\[data-picked="false"\] \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.doesNotMatch(correspondence, /(?:\.talk-back|\.talk-bar > button)[^{]*\{[^}]*display: none/);
+});
+
 test("messages use bounded width, grouping, subtle accents and hover copy", () => {
   assert.match(correspondence, /\.talk-entry \{[^}]*max-width: min\(84%, 42rem\)/);
   assert.match(source, /compact = false/);

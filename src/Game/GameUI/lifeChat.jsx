@@ -86,7 +86,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
     const byLetter = life && isFar(life, person, one, today) ? life.letters : "";
     return (
         <div className="talk-detail">
-            <ConversationBar backLabel="Back to conversations" onBack={onBack} face={<Letter name={one.name} />}
+            <ConversationBar onBack={onBack} face={<Letter name={one.name} />}
                 tools={talkedToday && <BarTool title="What was said and agreed today is forgotten" disabled={working || disabled}
                     risk={sure} onBlur={() => setSure(false)} onClick={beginAnew}>
                     <RetryIcon />{sure ? "Forget what was said today?" : "Start over"}
@@ -165,13 +165,12 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     // comes in. A message is still sent only by the player's explicit action.
     const [sending, setSending] = useState(false);
     const [drafts, setDrafts] = useState(() => new Map());
-    const target = one ?? groups[0]?.people[0];
-    const choose = name => setWho(name);
+    const backToChats = () => setWho("");
     return (
         <>
             {person && (
-                <WorkspaceHeader title="Conversations" isOpen={isOpen} onClose={onToggle}>
-                    <div className="talk-split" data-personal="" data-picked={Boolean(one)}>
+                <WorkspaceHeader title="Conversations" isOpen={isOpen} onClose={onToggle} onBack={one ? backToChats : null}>
+                    <div className="talk-split" data-picked={Boolean(one)}>
                         <nav className="talk-contacts" aria-label="The people in your life">
                             {people.length > 0 && (
                                 <FilterPill on={waitingOnly && waiting.size > 0} disabled={!waiting.size}
@@ -185,15 +184,15 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
                                     <React.Fragment key={group.day || "never"}>
                                         <ChatGroupHeader label={group.day ? formatChatDateLabel(group.day) : "Not talked yet"} />
                                         {group.people.map(entry => (
-                                            <Contact key={entry.name} one={entry} asks={waiting.has(entry.name)} current={target === entry} onOpen={() => choose(entry.name)} />
+                                            <Contact key={entry.name} one={entry} asks={waiting.has(entry.name)} current={one === entry} onOpen={() => setWho(entry.name)} />
                                         ))}
                                     </React.Fragment>
                                 ))}
                             </Scroll>
                         </nav>
-                        {target && <Talk key={target.name} person={person} one={target} disabled={turnRunning || sending} setSending={setSending} isTouch={isTouch}
-                            draft={drafts.get(target.name) ?? ""} setDraft={text => setDrafts(previous => new Map(previous).set(target.name, text))}
-                            onBack={() => choose("")} />}
+                        {one && <Talk key={one.name} person={person} one={one} disabled={turnRunning || sending} setSending={setSending} isTouch={isTouch}
+                            draft={drafts.get(one.name) ?? ""} setDraft={text => setDrafts(previous => new Map(previous).set(one.name, text))}
+                            onBack={backToChats} />}
                     </div>
                 </WorkspaceHeader>
             )}

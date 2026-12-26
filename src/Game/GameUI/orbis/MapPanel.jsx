@@ -45,7 +45,7 @@ export function usePanelMove(ref) {
   };
 }
 
-export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, bodyRef, tall = true }) {
+export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, bodyRef, onKeyDown, tall = true }) {
   const panel = useRef(null);
   const close = useRef(null);
   const [size, setSize] = usePanelSize(sizeKey);
@@ -73,7 +73,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
 
   return (
     <Panel as="section" ref={panel} engraved={!mobile} className="orb-map-panel" aria-label={title}
-      data-panel={sizeKey} hidden={!isOpen} inert={!isOpen} style={{
+      data-panel={sizeKey} hidden={!isOpen} inert={!isOpen} onKeyDown={onKeyDown} style={{
         "--room-width": width, "--room-height": height,
         bottom: `calc(4.9rem + ${SAFE_BOTTOM})`, left: `calc(0.5rem + ${SAFE_LEFT})`,
         width: mobile ? width : dimensions.width, height: mobile ? height : dimensions.height,

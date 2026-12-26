@@ -93,8 +93,8 @@ const NEW_UPDATES = [
       lead: "Keep your place in a conversation while you check who else has written.",
       sections: [
         { heading: "Conversations", icon: "note", items: [
-          "On a wide screen, pick a name on the left to read and reply on the right.",
-          "When playing as a person, start a reply and switch to another name. Your draft stays with the person you wrote it for.",
+          "Pick a name to read and reply. Choose Back to chats or press Escape to see the full list again.",
+          "Switch conversations without losing your draft. Each reply stays with the person or country you wrote it for.",
         ] },
         { heading: "Advisor", icon: "people", items: [
           "Drag the edge of your conversation to give replies more room, or use the arrow keys on that edge.",

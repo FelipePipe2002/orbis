@@ -9,7 +9,7 @@
     display: grid; grid-template-columns: minmax(14rem, 30%) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr); min-height: 0; flex: 1; gap: var(--orb-3);
 }
-.talk-split[data-list] { grid-template-columns: minmax(0, 1fr); }
+.talk-split[data-picked="false"] { grid-template-columns: minmax(0, 1fr); }
 .talk-contacts { gap: var(--orb-2); }
 .talk-contacts > .orb-scroll { min-height: 0; flex: 1; overscroll-behavior: contain; }
 .talk-contacts > button { align-self: flex-start; }
@@ -35,7 +35,8 @@
 .talk-manage { display: flex; align-items: center; }
 .talk-manage button, .talk-bar > button, .talk-controls button, .talk-send button, .talk-copy { padding-inline: var(--orb-1); }
 .talk-bar { padding-block-end: var(--orb-2); border-bottom: 1px solid var(--orb-line-soft); }
-.talk-heading { min-width: 0; flex: 1 1 10rem; }
+.talk-heading { min-width: 0; flex: 1 1 9rem; overflow-wrap: anywhere; }
+.talk-back .orb-icon:dir(rtl) { transform: scaleX(-1); }
 .talk-heading > strong { font: 600 var(--orb-title)/1.2 var(--orb-display); }
 .talk-heading > .orb-meta { display: block; }
 .talk-detail { padding-inline-start: var(--orb-3); border-inline-start: 1px solid var(--orb-line-soft); }
@@ -78,7 +79,7 @@
 .talk-tip { margin-top: var(--orb-1); }
 @container chats (max-width: 47rem) {
     .talk-split { grid-template-columns: minmax(0, 1fr); }
-    .talk-split[data-picked="true"] > .talk-contacts, .talk-split[data-picked="false"] > .talk-detail { display: none; }
+    .talk-split[data-picked="true"] > .talk-contacts { display: none; }
     .talk-detail { padding-inline-start: 0; border: 0; }
     .talk-bar { gap: var(--orb-1); }
     .talk-entry { max-width: 92%; }
@@ -121,4 +122,3 @@
 .intel-country { grid-template-columns: minmax(0, 1fr) auto; min-height: 2.35rem; font-size: var(--orb-base); }
 @media (pointer: coarse) { .intel-country { min-height: 44px; } }
 .orb-map-panel[data-panel="chat"] [data-intelligence-workspace] > .orb-tabs .orb-tab { flex-basis: 0; padding-inline: var(--orb-1); }
-@container chats (min-width: 47.01rem) { .talk-split[data-personal] .talk-bar > button:first-child { display: none; } }

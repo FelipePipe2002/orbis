@@ -629,7 +629,8 @@ const Main = ({
 
   // On a phone, Back closes the panel on top instead of leaving the game
   // (runtime/backToClose.js; with a mouse nothing changes).
-  useBackToClose(Boolean(activeBottomPanel), () => setActiveBottomPanel(null));
+  // Chat registers its list and conversation together in WorkspaceHeader.
+  useBackToClose(Boolean(activeBottomPanel) && activeBottomPanel !== "chat", () => setActiveBottomPanel(null));
   useBackToClose(isAdvisorOpen, () => setIsAdvisorOpen(false));
   useBackToClose(isCountryOpen, () => setIsCountryOpen(false));
   useBackToClose(isWarRoomOpen, () => setIsWarRoomOpen(false));

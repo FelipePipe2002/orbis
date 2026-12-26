@@ -1037,7 +1037,7 @@ const selectWars = (world) => (Array.isArray(world?.wars) ? world.wars : NO_PEAC
 // `tried`: what the replies suggested so far did, so that the next does something else.
 const NO_WORDING = Object.freeze({ busy: false, text: "", error: "", reply: false, tried: [] });
 
-const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete, onBack, onMessagesUpdate, onThreadUpdate, unread = false, onToggleRead, draft = "", onDraftApplied, onInstitutionNavigate, onLifecycleResult, onInstitutionBusinessOpened, embeddedInstitution = false, puppetMarkers = {}, availableCountries = [] }) => {    // Two-step delete, matching the list row. Disarms on blur so a half-pressed
+const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete, onBack, onMessagesUpdate, onThreadUpdate, unread = false, onToggleRead, draft = "", onDraftApplied, draftsRef, onInstitutionNavigate, onLifecycleResult, onInstitutionBusinessOpened, embeddedInstitution = false, puppetMarkers = {}, availableCountries = [] }) => {    // Two-step delete, matching the list row. Disarms on blur so a half-pressed
     // delete never sits waiting to catch a later click.
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     useTouchDisarm(confirmingDelete, setConfirmingDelete);
@@ -1108,7 +1108,14 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const unseen = useUnseenEventIds();
     const [visibleMessageLimit, setVisibleMessageLimit] = useState(CHAT_INITIAL_RENDER_WINDOW);
     const [isLoading, setIsLoading]             = useState(false);
-    const [playerInput, setPlayerInput]         = useState("");
+    // Going back unmounts this view. Keep unsent text with its thread, in
+    // memory only, separate from the saved messages and the advisor's letters.
+    const [playerInput, setPlayerInput] = useState(() => draftsRef?.current.get(String(chat.id)) ?? "");
+    useEffect(() => {
+        if (!draftsRef) return;
+        if (playerInput) draftsRef.current.set(String(chat.id), playerInput);
+        else draftsRef.current.delete(String(chat.id));
+    }, [chat.id, draftsRef, playerInput]);
     const [pollComposerOpen, setPollComposerOpen] = useState(false);
     const [pollQuestion, setPollQuestion] = useState("");
     const [pollOptionsText, setPollOptionsText] = useState("Yes\nNo\nAbstain");
@@ -1123,6 +1130,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const wordingAbortRef = useRef(null);
     useEffect(() => () => wordingAbortRef.current?.abort(new DOMException("Chat closed.", "AbortError")), []);
     const [showAddMemberModal, setShowAddMemberModal] = useState(false);
+    useBackToClose(showAddMemberModal, () => setShowAddMemberModal(false));
 
     const lifecycleState = useMemo(() => {
         if (!isLifecycleConversation) return { institution: null, cases: [], responseCases: [], awaitingApprovalCases: [], resolvedCases: [], responseComplete: false };
@@ -2168,7 +2176,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 </button>}
                 </>
             ) : null) : (
-                <ConversationBar backLabel="Back to diplomacy" onBack={onBack} isTouch={isTouch}
+                <ConversationBar onBack={onBack} backLabel={chat.institutionId ? "Back to institution" : "Back to chats"}
                 face={(
                 <div style={{ display: "inline-flex", alignItems: "center", minWidth: headerCountries.length > 1 ? "2.5rem" : "1.55rem", paddingRight: headerCountries.length > 1 ? ".2rem" : 0, flexShrink: 0 }}>
                     {headerCountries.map((country, index) => (
@@ -2195,7 +2203,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                 onChange={(e) => setTitleDraft(e.target.value)}
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter") handleSaveTitle();
-                                    else if (e.key === "Escape") { setIsEditingTitle(false); setTitleDraft(""); }
+                                    else if (e.key === "Escape") { e.stopPropagation(); setIsEditingTitle(false); setTitleDraft(""); }
                                 }}
                                 onBlur={() => handleSaveTitle()}
                                 maxLength={60}
@@ -2852,19 +2860,48 @@ const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, un
 
 
 // Conversations and diplomacy share a panel, list, record and writing field.
-export const WorkspaceHeader = ({ title, closeLabel, onClose, isOpen, tools, children }) => (
-    <MapPanel title={title} icon="chat" onClose={onClose} closeLabel={closeLabel} isOpen={isOpen} sizeKey="chat" headerTools={tools}>
-        {children}
-    </MapPanel>
-);
+export const WorkspaceHeader = ({ title, closeLabel, onClose, isOpen, tools, onBack, children }) => {
+    // Register both steps together so a link straight into a conversation
+    // also goes back to the list before it closes the panel.
+    useBackToClose(isOpen, onClose);
+    useBackToClose(isOpen && Boolean(onBack), onBack);
+    const body = useRef(null);
+    const opened = useRef(null);
+    useLayoutEffect(() => {
+        if (!isOpen) return;
+        if (onBack) {
+            const row = body.current?.querySelector('.talk-person[aria-current="true"]');
+            if (row !== opened.current?.row && row?.matches(":focus-visible")) {
+                body.current.querySelector(".talk-back")?.focus({ preventScroll: true });
+            }
+            opened.current = { row };
+        } else if (opened.current) {
+            // Opening a thread can remove its row from the Unread filter.
+            const { row } = opened.current;
+            opened.current = null;
+            (row?.isConnected ? row : body.current?.querySelector(".talk-contacts button:enabled"))?.focus();
+        }
+    }, [isOpen, onBack]);
+    const handleKey = event => {
+        if (!onBack || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.stopPropagation();
+        onBack();
+    };
+    return (
+        <MapPanel title={title} icon="chat" onClose={onClose} closeLabel={closeLabel} isOpen={isOpen} sizeKey="chat" headerTools={tools}
+            bodyRef={body} onKeyDown={handleKey}>
+            {children}
+        </MapPanel>
+    );
+};
 
 export const FilterPill = ({ on, onToggle, disabled, children }) => (
     <Button quiet={!on} aria-pressed={on} onClick={onToggle} disabled={disabled}>{children}</Button>
 );
 
-export const ConversationBar = ({ backLabel, onBack, face, children, tools = null }) => (
+export const ConversationBar = ({ backLabel = "Back to chats", onBack, face, children, tools = null }) => (
     <header data-diplomacy-header="modern" className="talk-bar">
-        <Button quiet onClick={onBack} title={backLabel} aria-label={backLabel}><Icon name="back" /></Button>
+        <Button className="talk-back" onClick={onBack}><Icon name="back" /><span>{backLabel}</span></Button>
         {face}
         <div className="talk-heading">{children}</div>
         <div className="talk-controls">{tools}</div>
@@ -3698,12 +3735,13 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
     const [institutionAutomation, setInstitutionAutomation] = useState([]);
     const [showSelector, setShowSelector]         = useState(false);
     // On a phone, Back closes the country picker before the panel under it
-    // (runtime/backToClose.js; main.jsx does the panel). Only while the panel
+    // (runtime/backToClose.js; WorkspaceHeader does the panel). Only while the panel
     // shows: closing the panel leaves the picker as it was, off-screen.
     useBackToClose(isOpen && showSelector, () => setShowSelector(false));
     // A letter the advisor drafted, waiting for the conversation it belongs to to
     // mount. Tied to a chat id so navigating to a DIFFERENT chat never inherits it.
     const [composerDraft, setComposerDraft]       = useState(null);
+    const draftsRef = useRef(new Map());
     const [hasLoadedInitialData, setHasLoadedInitialData] = useState(false);
     // The threads as the player has been shown them (runtime/unseenEvents.js): a
     // thread an unseen event opened, or a letter one delivered, arrives when the
@@ -4170,6 +4208,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
     // control any more: two buttons that both close a chat only invited the
     // question of which one really deleted it.
     const handleDeleteChat = (id) => {
+        draftsRef.current.delete(String(id));
         setChats(prev => {
             const updated = prev.map(chat => sameChatId(chat.id, id) ? { ...chat, status: "closed" } : chat);
             persistChats(updated);
@@ -4200,6 +4239,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
         if (lifecycleTerminal) handleDeleteChat(activeChat.id);
         else setActiveChat(null);
         if (institutionId) navigateInstitution(institutionId, "overview");
+        else setView("chats");
     };
 
     // Open (or reuse) a 1-on-1 chat with a country requested from the region popup
@@ -4349,7 +4389,8 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
     );
 
     return (
-        <WorkspaceHeader title="Diplomacy" closeLabel="Close diplomacy panel" onClose={onClose} isOpen={isOpen} tools={tools}>
+        <WorkspaceHeader title="Diplomacy" closeLabel="Close diplomacy panel" onClose={onClose} isOpen={isOpen} tools={tools}
+            onBack={inThread ? leaveActiveChat : null}>
             <MarkdownStyleInjector />
             <div className="talk-workspace">
             {chatsLoadFailed ? (
@@ -4398,7 +4439,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                         focusRequest={institutionFocusRequest}
                     />
                 ) : (
-                    <div className="talk-split" data-picked={Boolean(inThread)} data-list={inThread ? undefined : ""}>
+                    <div className="talk-split" data-picked={Boolean(inThread)}>
                         <nav className="talk-contacts" aria-label="Contacts">
                             <div className="talk-actions">
                                 <Button onClick={() => setShowSelector(true)}><PlusIcon />Start New Chat</Button>
@@ -4427,7 +4468,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                             <div className="talk-detail">
                 <ConversationView key={String(activeChat.id)} chat={activeChat} puppetMarkers={puppetMarkers} playerCountry={playerCountry} gameDate={gameDate} world={worldSnapshot} onDelete={() => handleDeleteChat(activeChat.id)} onBack={leaveActiveChat} onMessagesUpdate={handleMessagesUpdate} onThreadUpdate={handleThreadUpdate}
                 unread={unreadIds.has(String(activeChat.id))} onToggleRead={() => toggleActiveChatRead(activeChat)}
-                draft={sameChatId(composerDraft?.chatId, activeChat.id) ? composerDraft.text : ""}
+                draftsRef={draftsRef} draft={sameChatId(composerDraft?.chatId, activeChat.id) ? composerDraft.text : ""}
                 onDraftApplied={() => setComposerDraft(null)}
                 availableCountries={availableCountries}
                 onInstitutionNavigate={(section) => { const institutionId = activeChat.institutionId || activeChat.lifecycleInstitutionId; if (institutionId) navigateInstitution(institutionId, section); }} onLifecycleResult={adoptInstitutionalResult} onInstitutionBusinessOpened={runInstitutionCouncilTurn} />
