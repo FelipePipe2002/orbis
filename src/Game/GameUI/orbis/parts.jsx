@@ -102,6 +102,10 @@ export function Said({ mine, name, children }) {
 }
 
 const paths = {
+  settings: <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8Zm6 6h4v4h-4ZM6 16h4v4H6Z" />,
+  console: <path d="M3 4h18v16H3ZM6 8l4 4-4 4m6 0h6" />,
+  privacy: <path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5Zm-4 9 3 3 5-6" />,
+  alert: <path d="M12 3 2 21h20ZM12 9v5m0 3v.5" />,
   trash: <path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7" />,
   bell: <path d="M5 11a7 7 0 1 1 14 0v4l2 3H3l2-3ZM10 21h4M12 4V2" />,
   sound: <path d="M3 9h4l6-5v16l-6-5H3Zm14-1q3 4 0 8m3-11q5 7 0 14" />,

@@ -139,6 +139,9 @@ const NEW_UPDATES = [
         { heading: "Community", icon: "people", items: [
           "Open a scenario by its title. Read the author’s description alongside the start date, languages and status of your own copy.",
         ] },
+        { heading: "Settings", icon: "gear", items: [
+          "On a wide screen, use the headings on the left to jump to a setting. Leave the API key field and its key is hidden again.",
+        ] },
         { heading: "Starting a game", icon: "flag", items: [
           "Scroll through every playable country. Compare difficulty levels and see how your choice affects the game before you start.",
           "Go back from difficulty to edit the person or group you created. Your draft stays in place.",

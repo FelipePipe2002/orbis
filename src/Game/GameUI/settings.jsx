@@ -1,4 +1,6 @@
 /*! Open Historia — portions (reasoning toggle + small-screen menu) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Button, Icon, Panel } from "./orbis/parts.jsx";
+import "./orbis/settings.css";
 import { Tool } from "./orbis/Frame.jsx";
 import React, { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -85,7 +87,7 @@ import { SCENARIO_TERRAIN_PAINTED } from "../Map/scenarioTerrain.js";
 const BasemapPicker = lazy(() => import("../../Editor/BasemapPicker.jsx"));
 import { getLibraryState, saveGame, useLibraryState } from "../../runtime/library.js";
 import { DISCORD_URL, REDDIT_URL } from "../../runtime/communityLinks.js";
-import { CommunityTile, DISCORD_BLURPLE, DiscordMark, REDDIT_ORANGERED, RedditMark } from "./communityLogos.jsx";
+import { CommunityTile, DiscordMark, RedditMark } from "./communityLogos.jsx";
 import { copyToClipboard } from "../../runtime/clipboard.js";
 import { openAgentFolder, readAgentFolder } from "../AI/agentConnection.js";
 import {
@@ -135,35 +137,35 @@ import {
 const baseStyle = {
     position: "fixed",
     backgroundColor: "var(--oh-hud-bg)",
-    backdropFilter: "var(--oh-hud-blur)",
+    backdropFilter: "none",
     zIndex: 9999,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    color: "white",
-    fontFamily: "sans-serif",
-    borderRadius: "14px",
-    border: "1px solid var(--oh-hud-border)",
+    color: "var(--orb-text)",
+    fontFamily: "var(--orb-body)",
+    borderRadius: "var(--orb-radius-in)",
+    border: "1px solid var(--orb-line)",
     boxShadow: "var(--oh-hud-shadow-soft)",
 };
 
 const labelStyle = {
     display: "block",
-    fontSize: "0.78rem",
+    fontSize: "var(--orb-small)",
     fontWeight: 650,
     marginBottom: "0.4rem",
-    color: "rgba(255,255,255,0.88)",
+    color: "var(--orb-text)",
     cursor: "text",
 };
 
 const inputStyle = {
     width: "100%",
     padding: "0.55rem 0.75rem",
-    borderRadius: "8px",
-    border: "1px solid rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(255,255,255,0.04)",
-    color: "#f8fafc",
-    fontSize: "0.82rem",
+    borderRadius: "var(--orb-radius-in)",
+    border: "1px solid var(--orb-line-soft)",
+    backgroundColor: "var(--orb-raised)",
+    color: "var(--orb-text)",
+    fontSize: "var(--orb-base)",
     outline: "none",
     boxSizing: "border-box",
     cursor: "text",
@@ -172,8 +174,8 @@ const inputStyle = {
 
 const helperStyle = {
     marginTop: "0.35rem",
-    fontSize: "0.72rem",
-    color: "rgba(255,255,255,0.48)",
+    fontSize: "var(--orb-small)",
+    color: "var(--orb-muted)",
     lineHeight: 1.45,
 };
 
@@ -183,11 +185,11 @@ const fieldGroupStyle = {
 
 const smallButtonStyle = {
     padding: "0.45rem 0.75rem",
-    borderRadius: "8px",
-    border: "1px solid rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(255,255,255,0.06)",
-    color: "#f8fafc",
-    fontSize: "0.78rem",
+    borderRadius: "var(--orb-radius-in)",
+    border: "1px solid var(--orb-line-soft)",
+    backgroundColor: "var(--orb-raised)",
+    color: "var(--orb-text)",
+    fontSize: "var(--orb-small)",
     fontWeight: 600,
     cursor: "pointer",
     transition: "background-color 150ms ease",
@@ -195,9 +197,9 @@ const smallButtonStyle = {
 
 const primaryButtonStyle = {
     ...smallButtonStyle,
-    backgroundColor: "var(--oh-ui-active, rgba(59,130,246,0.22))",
-    borderColor: "var(--oh-ui-accent, rgba(96,165,250,0.45))",
-    color: "var(--oh-ui-text, #93c5fd)",
+    backgroundColor: "var(--orb-act)",
+    borderColor: "var(--orb-act-edge)",
+    color: "var(--orb-act-ink)",
 };
 
 const listCardStyle = {
@@ -206,9 +208,9 @@ const listCardStyle = {
     justifyContent: "space-between",
     gap: "0.5rem",
     padding: "0.6rem 0.75rem",
-    borderRadius: "8px",
-    border: "1px solid rgba(255,255,255,0.08)",
-    backgroundColor: "rgba(255,255,255,0.025)",
+    borderRadius: "var(--orb-radius-in)",
+    border: "1px solid var(--orb-line-soft)",
+    backgroundColor: "var(--orb-raised)",
     marginBottom: "0.45rem",
 };
 
@@ -266,7 +268,7 @@ const LanguagePicker = ({ label, current, onSelect, saving = false, helperText, 
                 <button
                 type="button"
                 onClick={() => setQuery("")}
-                style={{ background: "none", border: "none", color: "#60a5fa", fontSize: "0.7rem", cursor: "pointer", padding: 0 }}
+                style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", cursor: "pointer", padding: 0 }}
                 >
                 Clear
                 </button>
@@ -277,7 +279,7 @@ const LanguagePicker = ({ label, current, onSelect, saving = false, helperText, 
             data-no-translate
             value={listed ? current : ""}
             onChange={(event) => onSelect(event.target.value)}
-            style={{ ...inputStyle, flex: "1 1 200px", cursor: "pointer", opacity: saving ? 0.6 : 1, borderColor: "rgba(96,165,250,0.3)" }}
+            style={{ ...inputStyle, flex: "1 1 200px", cursor: "pointer", opacity: saving ? 0.6 : 1, borderColor: "var(--orb-line-chosen)" }}
             >
             {!listed && (
                 <option value="" disabled>
@@ -285,7 +287,7 @@ const LanguagePicker = ({ label, current, onSelect, saving = false, helperText, 
                 </option>
             )}
             {filtered.map((option) => (
-                <option key={option.code} value={option.code} style={{ color: "black" }}>
+                <option key={option.code} value={option.code} style={{ color: "var(--orb-text)" }}>
                 {option.name}{option.native && option.native !== option.name ? ` — ${option.native}` : ""}
                 </option>
             ))}
@@ -463,7 +465,7 @@ const GameBasemapField = () => {
             ? uiString(BASEMAP_OPTION_LABELS.detailedToDownload, { name: map.name, size: formatBytes(here.bytes) })
             : uiString(BASEMAP_OPTION_LABELS.detailedNotHere, { name: map.name });
     };
-    const option = (map) => <option key={map.pick || "start"} value={map.pick} style={{ color: "black" }}>{labelOf(map)}</option>;
+    const option = (map) => <option key={map.pick || "start"} value={map.pick} style={{ color: "var(--orb-text)" }}>{labelOf(map)}</option>;
     const scenarioOwn = maps.filter((map) => !map.starting && map.kind !== "builtin");
     const builtin = maps.filter((map) => !map.starting && map.kind === "builtin");
     const grouped = scenarioOwn.length > 0 && builtin.length > 0;
@@ -548,7 +550,7 @@ const DefaultBasemapField = () => {
                     onChange={(event) => setMapSettingValue(DEFAULT_BASEMAP_KEY, event.target.value)}
                     style={{ ...inputStyle, cursor: useDefault ? "pointer" : "not-allowed", opacity: useDefault ? 1 : 0.6 }}
                 >
-                    {ESRI_BASEMAPS.map((basemap) => <option key={basemap.id} value={basemap.id} style={{ color: "black" }}>{basemap.label}</option>)}
+                    {ESRI_BASEMAPS.map((basemap) => <option key={basemap.id} value={basemap.id} style={{ color: "var(--orb-text)" }}>{basemap.label}</option>)}
                 </select>
                 <div style={helperStyle}>
                     {useDefault
@@ -575,74 +577,14 @@ const GlobeToggle = ({ enabled, onToggle }) => {
     );
 };
 
-// On a touch screen the whole row is the switch: the pill alone is 28 px tall,
-// under a thumb's width, and the label beside it is what a thumb goes for. The
-// pill keeps its size and stops shrinking when a long label wraps beside it.
-// disabled: the switch shows its state but is held there by something else
-// (the system's reduced-motion setting), so it does not respond.
-// `inactive`: the switch keeps its stored choice and can still be flipped, but
-// something else stops it working for now, which the line under the label says.
-const Toggle = ({ label, enabled, onToggle, disabled = false, inactive = "" }) => {
-    const touch = useTouchPrimary();
-    return (
-    <div
-    className="oh-tap-row"
-    onClick={touch && !disabled ? onToggle : undefined}
-    style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        padding: "0.35rem 0",
-        marginBottom: "0.65rem",
-        ...(touch ? { cursor: disabled ? "default" : "pointer", gap: "0.75rem" } : null),
-    }}
-    >
-    {inactive
-        ? (
-            <span style={{ minWidth: 0, paddingRight: "0.5rem" }}>
-            <span style={{ display: "block", fontSize: "0.86rem", fontWeight: 550, color: "rgba(255,255,255,0.9)" }}>{label}</span>
-            <span style={{ color: "rgba(255,255,255,0.45)", display: "block", fontSize: "0.7rem", marginTop: "0.15rem" }}>{inactive}</span>
-            </span>
-        )
-        : <span style={{ fontSize: "0.86rem", fontWeight: 550, color: "rgba(255,255,255,0.9)", paddingRight: "0.5rem" }}>{label}</span>}
-    <button
-    type="button"
-    onClick={touch || disabled ? undefined : onToggle}
-    disabled={disabled}
-    aria-label={label}
-    style={{
-        width: "2.75rem",
-        height: "1.5rem",
-        borderRadius: "9999px",
-        border: "none",
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.45 : 1,
-        position: "relative",
-        padding: "2px",
-        boxSizing: "border-box",
-        transition: "background-color 150ms ease, box-shadow 150ms ease",
-        backgroundColor: enabled ? (inactive ? "var(--oh-ui-hover, rgba(59,130,246,0.35))" : "var(--oh-ui-active, #3b82f6)") : "rgba(255,255,255,0.14)",
-        boxShadow: enabled && !inactive ? "0 0 10px var(--oh-ui-line, rgba(59,130,246,0.35))" : "none",
-        flexShrink: 0,
-        outline: "none",
-    }}
-    >
-    <div
-    style={{
-        width: "1.25rem",
-        height: "1.25rem",
-        backgroundColor: "#ffffff",
-        borderRadius: "50%",
-        transform: enabled ? "translateX(1.25rem)" : "translateX(0px)",
-        transition: "transform 150ms cubic-bezier(0.2, 0, 0, 1)",
-        boxShadow: "0 1px 3px rgba(0,0,0,0.35)",
-        pointerEvents: "none",
-    }}
-    />
+// The whole row is the switch. Explain a stored choice that cannot take effect.
+const Toggle = ({ label, enabled, onToggle, disabled = false, inactive = "" }) => (
+    <button className="pref-toggle oh-tap-row" type="button" role="switch"
+        aria-checked={Boolean(enabled)} disabled={disabled} onClick={onToggle}>
+        <span>{label}{inactive && <small>{inactive}</small>}</span>
+        <span className="pref-track" data-inactive={Boolean(inactive)} aria-hidden="true" />
     </button>
-    </div>
-    );
-};
+);
 
 const ApiProviderSelector = ({ provider, onProviderChange }) => {
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
@@ -667,7 +609,7 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
 
     return (
         <div style={{ marginBottom: "1rem" }}>
-        <label style={{ display: "block", fontSize: "0.9rem", marginBottom: "0.6rem", color: "white" }}>
+        <label style={{ display: "block", fontSize: "var(--orb-base)", marginBottom: "0.6rem", color: "var(--orb-text)" }}>
         AI Provider
         </label>
 
@@ -676,24 +618,24 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
         style={{
             width: "100%",
             padding: "0.8rem 0.9rem",
-            borderRadius: "10px",
-            border: "1px solid rgba(255,255,255,0.12)",
-            backgroundColor: "rgba(0,0,0,0.18)",
-            color: "white",
+            borderRadius: "var(--orb-radius-in)",
+            border: "1px solid var(--orb-line-soft)",
+            backgroundColor: "var(--orb-sunken)",
+            color: "var(--orb-text)",
             cursor: "pointer",
-            textAlign: "left",
+            textAlign: "start",
         }}
         >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
         <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: "0.9rem", fontWeight: 700 }}>
+        <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>
         {selectedProvider.label}
         </div>
-        <div style={{ marginTop: "0.2rem", fontSize: "0.72rem", color: "rgba(255,255,255,0.6)", lineHeight: 1.45 }}>
+        <div style={{ marginTop: "0.2rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)", lineHeight: 1.45 }}>
         {selectedProvider.group} · {selectedProvider.description}
         </div>
         </div>
-        <div style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.7)" }}>
+        <div style={{ fontSize: "var(--orb-base)", color: "var(--orb-text)" }}>
         {isCatalogOpen ? "Hide" : "Change"}
         </div>
         </div>
@@ -708,9 +650,9 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
             style={{
                 marginTop: "0.7rem",
                 padding: "0.75rem",
-                borderRadius: "10px",
-                border: "1px solid rgba(255,255,255,0.1)",
-                backgroundColor: "rgba(255,255,255,0.04)",
+                borderRadius: "var(--orb-radius-in)",
+                border: "1px solid var(--orb-line-soft)",
+                backgroundColor: "var(--orb-raised)",
             }}
             >
             <input
@@ -726,10 +668,10 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
             }}
             />
 
-            <div style={{ maxHeight: "12rem", overflowY: "auto", scrollbarWidth: "none", display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+            <div style={{ maxHeight: "12rem", overflowY: "auto", scrollbarWidth: "thin", display: "flex", flexDirection: "column", gap: "0.7rem" }}>
             {groupedProviders.length > 0 ? groupedProviders.map((group) => (
                 <div key={group.name}>
-                <div style={{ marginBottom: "0.35rem", fontSize: "0.68rem", fontWeight: 700, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                <div style={{ marginBottom: "0.35rem", fontSize: "var(--orb-meta)", fontWeight: 700, color: "var(--orb-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                 {group.name}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
@@ -743,26 +685,26 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
                         style={{
                             width: "100%",
                             padding: "0.7rem 0.75rem",
-                            borderRadius: "8px",
+                            borderRadius: "var(--orb-radius-in)",
                             border: "1px solid",
-                            borderColor: selected ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)",
-                            backgroundColor: selected ? "rgba(0,0,0,0.42)" : "rgba(0,0,0,0.16)",
-                            color: "white",
+                            borderColor: selected ? "var(--orb-line)" : "var(--orb-line-soft)",
+                            backgroundColor: selected ? "var(--orb-sunken)" : "var(--orb-sunken)",
+                            color: "var(--orb-text)",
                             cursor: "pointer",
-                            textAlign: "left",
+                            textAlign: "start",
                         }}
                         >
                         <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "center" }}>
-                        <span style={{ fontSize: "0.84rem", fontWeight: selected ? 700 : 600 }}>
+                        <span style={{ fontSize: "var(--orb-base)", fontWeight: selected ? 700 : 600 }}>
                         {option.label}
                         </span>
                         {selected && (
-                            <span style={{ fontSize: "0.68rem", color: "#93c5fd", fontWeight: 700 }}>
+                            <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-brass-lit)", fontWeight: 700 }}>
                             Active
                             </span>
                         )}
                         </div>
-                        <div style={{ marginTop: "0.18rem", fontSize: "0.72rem", lineHeight: 1.4, color: "rgba(255,255,255,0.6)" }}>
+                        <div style={{ marginTop: "0.18rem", fontSize: "var(--orb-small)", lineHeight: 1.4, color: "var(--orb-muted)" }}>
                         {option.description}
                         </div>
                         </button>
@@ -802,7 +744,7 @@ const StructuredModeSelect = ({ onChange, value }) => {
         style={{ ...inputStyle, cursor: "pointer" }}
         >
         {["auto", ...STRUCTURED_MODES].map((option) => (
-            <option key={option} value={option} style={{ color: "black" }}>
+            <option key={option} value={option} style={{ color: "var(--orb-text)" }}>
             {STRUCTURED_MODE_LABELS[option]}
             </option>
         ))}
@@ -843,6 +785,7 @@ const SettingsInput = ({
     suggestions = null,
 }) => {
     const listId = useId();
+    const fieldId = useId();
     const list = Array.isArray(suggestions) && suggestions.length ? suggestions : null;
     const [revealed, setRevealed] = useState(false);
     const isPassword = type === "password";
@@ -850,23 +793,27 @@ const SettingsInput = ({
 
     return (
         <div style={fieldGroupStyle}>
-        <label style={labelStyle}>
+        <label htmlFor={fieldId} style={labelStyle}>
         {label}
         </label>
         {multiline ? (
-            <textarea
+            <textarea id={fieldId}
             rows={4}
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             autoComplete="off"
             spellCheck={false}
-            style={{ ...inputStyle, fontFamily: "monospace", resize: "vertical" }}
+            style={{ ...inputStyle, fontFamily: "var(--orb-body)", resize: "vertical" }}
             />
         ) : isPassword ? (
-            <div style={{ alignItems: "center", display: "flex", position: "relative" }}>
-                <input
+            <div style={{ alignItems: "center", display: "flex", position: "relative" }}
+                onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setRevealed(false);
+                }}>
+                <input id={fieldId}
                 type={effectiveType}
+                data-no-translate
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
@@ -879,14 +826,15 @@ const SettingsInput = ({
                   type="button"
                   className="oh-tap"
                   onClick={() => setRevealed((v) => !v)}
+                  aria-pressed={revealed}
                   title={revealed ? "Hide API key" : "Show API key"}
                   aria-label={revealed ? "Hide API key" : "Show API key"}
                   style={{
                     alignItems: "center",
                     background: "transparent",
                     border: "none",
-                    borderRadius: "6px",
-                    color: revealed ? "#38bdf8" : "inherit",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: revealed ? "var(--orb-brass-lit)" : "inherit",
                     cursor: "pointer",
                     display: "inline-flex",
                     height: "2rem",
@@ -903,7 +851,7 @@ const SettingsInput = ({
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.opacity = "1";
-                    e.currentTarget.style.background = "rgba(128, 128, 128, 0.18)";
+                    e.currentTarget.style.background = "var(--orb-hover)";
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.opacity = revealed ? "1" : "0.65";
@@ -914,7 +862,7 @@ const SettingsInput = ({
                 </button>
             </div>
         ) : (
-            <input
+            <input id={fieldId}
             type={type}
             value={value}
             onChange={(event) => onChange(event.target.value)}
@@ -991,10 +939,10 @@ const formatAgo = (ms, at) => {
 };
 
 const STATUS_COLORS = {
-    ready: { color: "#86efac", border: "rgba(134,239,172,0.28)", background: "rgba(34,197,94,0.1)" },
-    spent: { color: "#fbbf24", border: "rgba(245,158,11,0.32)", background: "rgba(245,158,11,0.1)" },
-    unusable: { color: "#fca5a5", border: "rgba(248,113,113,0.34)", background: "rgba(239,68,68,0.1)" },
-    busy: { color: "#93c5fd", border: "rgba(96,165,250,0.3)", background: "rgba(59,130,246,0.1)" },
+    ready: { color: "var(--orb-good)", border: "var(--orb-line-chosen)", background: "var(--orb-good-bg)" },
+    spent: { color: "var(--orb-brass-bright)", border: "var(--orb-line-chosen)", background: "var(--orb-watch-bg)" },
+    unusable: { color: "var(--orb-brass-bright)", border: "var(--orb-risk-line)", background: "var(--orb-risk-bg)" },
+    busy: { color: "var(--orb-brass-lit)", border: "var(--orb-line-chosen)", background: "var(--orb-hover)" },
 };
 
 const describeRowStatus = (status, at) => {
@@ -1013,7 +961,7 @@ const describeRowStatus = (status, at) => {
 const StatusChip = ({ status, at }) => {
     const colors = STATUS_COLORS[status.status] ?? STATUS_COLORS.ready;
     return (
-        <span style={{ background: colors.background, border: `1px solid ${colors.border}`, borderRadius: "999px", color: colors.color, fontSize: "0.66rem", fontWeight: 750, padding: "0.12rem 0.5rem", whiteSpace: "nowrap" }}>
+        <span style={{ background: colors.background, border: `1px solid ${colors.border}`, borderRadius: "var(--orb-radius-in)", color: colors.color, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.12rem 0.5rem", whiteSpace: "nowrap" }}>
             {describeRowStatus(status, at)}
         </span>
     );
@@ -1081,7 +1029,7 @@ const AgentConnectionHelp = ({ connection = null }) => {
             </div>
         )}
         {folder && (
-            <div data-no-translate style={{ ...helperStyle, marginTop: "0.5rem", overflowWrap: "anywhere", fontFamily: "monospace" }}>{folder}</div>
+            <div data-no-translate style={{ ...helperStyle, marginTop: "0.5rem", overflowWrap: "anywhere", fontFamily: "var(--orb-body)" }}>{folder}</div>
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.6rem" }}>
         <button type="button" style={smallButtonStyle} onClick={() => { void openAgentFolder(); }}>Open the Agent folder</button>
@@ -1136,6 +1084,7 @@ const ConnectionFields = ({ connection, sharedBy = 1, entryId = "" }) => {
             />
         )}
         <SettingsInput
+        key={`key-${connection.id}-${connection.provider}`}
         label={selfHosted ? "API key (optional)" : `${meta.label} API key`}
         type="password"
         value={connection.apiKey}
@@ -1181,7 +1130,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
             <label style={labelStyle}>Connection</label>
             <select data-no-translate value={entry.connectionId} onChange={(event) => set("connectionId")(event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
             {connections.map((candidate) => (
-                <option key={candidate.id} value={candidate.id} style={{ color: "black" }}>
+                <option key={candidate.id} value={candidate.id} style={{ color: "var(--orb-text)" }}>
                 {connectionDisplayName(candidate)} — {getProviderMeta(candidate.provider).label}
                 </option>
             ))}
@@ -1211,7 +1160,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
             />
         )}
         <details style={{ marginBottom: "0.4rem" }}>
-        <summary style={{ cursor: "pointer", fontSize: "0.74rem", color: "rgba(255,255,255,0.62)", marginBottom: "0.6rem", ...(touch ? TOUCH_SUMMARY : null) }}>This model only</summary>
+        <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "0.6rem", ...(touch ? TOUCH_SUMMARY : null) }}>This model only</summary>
         <SettingsInput
         label="Custom parameters for this model (JSON)"
         multiline
@@ -1228,7 +1177,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
     );
 };
 
-const rowButtonStyle = { ...smallButtonStyle, padding: "0.25rem 0.5rem", fontSize: "0.72rem" };
+const rowButtonStyle = { ...smallButtonStyle, padding: "0.25rem 0.5rem", fontSize: "var(--orb-small)" };
 
 // The Fill button's panel: tick Connections, type models strongest first.
 const FillPanel = ({ connections, onDone }) => {
@@ -1241,17 +1190,17 @@ const FillPanel = ({ connections, onDone }) => {
         setAdded(fillFallbackList(order, models.split(/[\n,]/)));
     };
     return (
-        <div style={{ marginTop: "0.7rem", padding: "0.75rem", borderRadius: "10px", border: "1px solid rgba(255,255,255,0.1)", backgroundColor: "rgba(255,255,255,0.03)" }}>
-        <div style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "0.4rem" }}>Fill the list</div>
+        <div style={{ marginTop: "0.7rem", padding: "0.75rem", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line-soft)", backgroundColor: "var(--orb-raised)" }}>
+        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.4rem" }}>Fill the list</div>
         <div style={{ ...helperStyle, marginTop: 0, marginBottom: "0.6rem" }}>
         Every model on every ticked connection, strongest model first across all of
         them: the first model on each connection, then the second, and so on. Rows
         you already have are skipped.
         </div>
         {connections.map((connection) => (
-            <label key={connection.id} className="oh-tap-row" style={{ alignItems: "center", display: "flex", gap: "0.5rem", fontSize: "0.8rem", marginBottom: "0.35rem", cursor: "pointer" }}>
+            <label key={connection.id} className="oh-tap-row" style={{ alignItems: "center", display: "flex", gap: "0.5rem", fontSize: "var(--orb-small)", marginBottom: "0.35rem", cursor: "pointer" }}>
             <input type="checkbox" checked={ticked.includes(connection.id)} onChange={() => toggle(connection.id)} />
-            {connectionDisplayName(connection)} <span style={{ color: "rgba(255,255,255,0.45)" }}>({getProviderMeta(connection.provider).label})</span>
+            {connectionDisplayName(connection)} <span style={{ color: "var(--orb-muted)" }}>({getProviderMeta(connection.provider).label})</span>
             </label>
         ))}
         <SettingsInput label="Models, strongest first (one per line)" multiline value={models} onChange={setModels} placeholder={GEMINI_DEFAULT_CHAIN.join("\n")} />
@@ -1314,8 +1263,8 @@ const FallbackListSection = () => {
             <div key={entry.id} style={{ ...listCardStyle, flexDirection: "column", alignItems: "stretch" }}>
             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between", flexWrap: "wrap" }}>
             <div style={{ minWidth: 0, flex: 1 }}>
-            <div data-no-translate style={{ fontSize: "0.82rem", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <span style={{ color: "rgba(255,255,255,0.4)", marginRight: "0.4rem" }}>{index + 1}</span>
+            <div data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <span style={{ color: "var(--orb-muted)", marginRight: "0.4rem" }}>{index + 1}</span>
             {entry.resolved?.label ?? "(connection removed)"}
             </div>
             <div style={{ ...helperStyle, marginTop: "0.15rem" }}>
@@ -1330,7 +1279,7 @@ const FallbackListSection = () => {
             <button type="button" className="oh-tap" onClick={() => moveEntry(entry.id, index + 1)} disabled={index === entries.length - 1} aria-label="Move down" title="Move down" style={{ ...rowButtonStyle, opacity: index === entries.length - 1 ? 0.4 : 1 }}>↓</button>
             <button type="button" className="oh-tap-row" onClick={() => setEditingId(editingId === entry.id ? null : entry.id)} style={rowButtonStyle}>{editingId === entry.id ? "Done" : "Edit"}</button>
             {entry.status.status !== "ready" && <button type="button" className="oh-tap-row" onClick={() => resetEntryState(entry.id)} title="Clear this status. Every call tries this model again either way." style={rowButtonStyle}>Reset</button>}
-            <button type="button" className="oh-tap" onClick={() => remove(entry)} aria-label="Remove" title="Remove from the list" style={rowButtonStyle}>✕</button>
+            <button type="button" className="oh-tap" onClick={() => remove(entry)} aria-label="Remove" title="Remove from the list" style={rowButtonStyle}><Icon name="close" /></button>
             </div>
             {editingId === entry.id && (
                 <div style={{ marginTop: "0.75rem" }}>
@@ -1348,8 +1297,8 @@ const FallbackListSection = () => {
         <div style={{ ...fieldGroupStyle, marginTop: "0.9rem" }}>
         <label style={labelStyle}>When a model is rate limited</label>
         <select value={view.rateLimitPolicy} onChange={(event) => setRateLimitPolicy(event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-        <option value="next" style={{ color: "black" }}>Use the next one straight away (default)</option>
-        <option value="wait" style={{ color: "black" }}>Wait, then try it again</option>
+        <option value="next" style={{ color: "var(--orb-text)" }}>Use the next one straight away (default)</option>
+        <option value="wait" style={{ color: "var(--orb-text)" }}>Wait, then try it again</option>
         </select>
         <div style={helperStyle}>
         A rate limit is a short pause, not a used-up allowance, and it is usually
@@ -1395,16 +1344,16 @@ const ConnectionsSection = () => {
                 <div key={connection.id} style={{ ...listCardStyle, flexDirection: "column", alignItems: "stretch" }}>
                 <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: "0.82rem", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{connectionDisplayName(connection)}</div>
+                <div style={{ fontSize: "var(--orb-base)", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{connectionDisplayName(connection)}</div>
                 <div style={{ ...helperStyle, marginTop: "0.1rem" }}>
                 {getProviderMeta(connection.provider).label}
-                {connection.provider === AGENT_PROVIDER ? (connection.paused ? " · paused" : " · answers through /answer") : selfHosted ? ` · ${connection.endpoint || "no endpoint"}` : ` · key ${connection.apiKey.trim() ? "set" : "not set"}`}
+                {connection.provider === AGENT_PROVIDER ? (connection.paused ? " · paused" : " · answers through /answer") : selfHosted ? (connection.endpoint ? " · endpoint set" : " · no endpoint") : ` · key ${connection.apiKey.trim() ? "set" : "not set"}`}
                 {` · used by ${using} entr${using === 1 ? "y" : "ies"}`}
                 </div>
                 </div>
                 <div style={{ display: "flex", gap: "0.3rem", flexShrink: 0 }}>
                 <button type="button" className="oh-tap-row" onClick={() => setEditingId(editingId === connection.id ? null : connection.id)} style={rowButtonStyle}>{editingId === connection.id ? "Done" : "Edit"}</button>
-                <button type="button" className="oh-tap" onClick={() => remove(connection)} aria-label="Remove" title="Remove connection" style={rowButtonStyle}>✕</button>
+                <button type="button" className="oh-tap" onClick={() => remove(connection)} aria-label="Remove" title="Remove connection" style={rowButtonStyle}><Icon name="close" /></button>
                 </div>
                 </div>
                 {editingId === connection.id && (
@@ -1451,14 +1400,14 @@ const TaskPicks = () => {
             <div style={{ marginTop: "0.6rem" }}>
             {groups.map((group) => (
                 <div key={group}>
-                <div style={{ fontSize: "0.76rem", fontWeight: 700, opacity: 0.8, margin: "0.5rem 0 0.4rem" }}>{group}</div>
+                <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, opacity: 0.8, margin: "0.5rem 0 0.4rem" }}>{group}</div>
                 {AI_TASK_ROUTING.filter((entry) => entry.group === group).map(({ key, label, hint }) => (
                     <div key={key} style={fieldGroupStyle}>
                     <label style={labelStyle}>{label}</label>
                     <select value={withConnection.some((entry) => entry.id === picks[key]) ? picks[key] : ""} onChange={(event) => update(key, event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-                    <option value="" style={{ color: "black" }}>Start at the top of the list</option>
+                    <option value="" style={{ color: "var(--orb-text)" }}>Start at the top of the list</option>
                     {withConnection.map((entry, index) => (
-                        <option key={entry.id} value={entry.id} style={{ color: "black" }}>{index + 1}. {entry.resolved.label}</option>
+                        <option key={entry.id} value={entry.id} style={{ color: "var(--orb-text)" }}>{index + 1}. {entry.resolved.label}</option>
                     ))}
                     </select>
                     <div style={helperStyle}>{hint}</div>
@@ -1572,7 +1521,7 @@ const RequestBudgetSection = () => {
     const noLimitCap = noLimitCost.max;
     const noLimitRounds = noLimitCost.rounds;
     const share = day.limit > 0 ? Math.min(1, day.used / day.limit) : 0;
-    const barColor = share >= 0.9 ? "#f87171" : share >= 0.7 ? "#fbbf24" : "#60a5fa";
+    const barColor = share >= 0.9 ? "var(--orb-risk)" : share >= 0.7 ? "var(--orb-brass-bright)" : "var(--orb-brass-lit)";
 
     return (
         <SettingsSection
@@ -1599,24 +1548,24 @@ const RequestBudgetSection = () => {
             <div style={{ marginBottom: "0.95rem" }}>
                 {noLimit ? (
                     <div style={{ alignItems: "baseline", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-                        <div style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.82rem", fontWeight: 800 }}>
+                        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>
                             <span data-no-translate>{day.used}</span> used today
                         </div>
-                        <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.64rem" }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                             resets at <span data-no-translate>{formatResetTime(day.resetAt)}</span>
                         </div>
                     </div>
                 ) : (
                     <>
                         <div style={{ alignItems: "baseline", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-                            <div style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.82rem", fontWeight: 800 }}>
+                            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>
                                 <span data-no-translate>{day.used}</span> of <span data-no-translate>{day.limit}</span> used today
                             </div>
-                            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.64rem" }}>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
                                 resets at <span data-no-translate>{formatResetTime(day.resetAt)}</span>
                             </div>
                         </div>
-                        <div style={{ background: "rgba(255,255,255,0.07)", borderRadius: "999px", height: "6px", marginTop: "0.4rem", overflow: "hidden" }}>
+                        <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", height: "6px", marginTop: "0.4rem", overflow: "hidden" }}>
                             <div style={{ background: barColor, height: "100%", width: `${Math.round(share * 100)}%` }} />
                         </div>
                     </>
@@ -1630,10 +1579,10 @@ const RequestBudgetSection = () => {
                 </div>
                 {tasks.length > 0 && (
                     <details style={{ marginTop: "0.4rem" }}>
-                        <summary style={{ cursor: "pointer", fontSize: "0.74rem", color: "rgba(255,255,255,0.62)", ...(touch ? TOUCH_SUMMARY : null) }}>Used today, by task</summary>
+                        <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", color: "var(--orb-muted)", ...(touch ? TOUCH_SUMMARY : null) }}>Used today, by task</summary>
                         <div style={{ display: "grid", gap: "0.15rem", marginTop: "0.3rem" }}>
                             {tasks.map((row) => (
-                                <div key={row.label} style={{ color: "rgba(255,255,255,0.72)", display: "flex", fontSize: "0.72rem", gap: "0.5rem", justifyContent: "space-between" }}>
+                                <div key={row.label} style={{ color: "var(--orb-text)", display: "flex", fontSize: "var(--orb-small)", gap: "0.5rem", justifyContent: "space-between" }}>
                                     {/* A task this table does not name is shown as it was counted. */}
                                     <span data-no-translate={row.named ? undefined : true} style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.label}</span>
                                     <span data-no-translate>{row.count}</span>
@@ -1644,10 +1593,10 @@ const RequestBudgetSection = () => {
                 )}
             </div>
 
-            <div style={{ border: "1px solid rgba(248,113,113,0.18)", borderRadius: "10px", background: "rgba(239,68,68,0.055)", marginBottom: "0.95rem", padding: "0.7rem 0.75rem" }}>
+            <div style={{ border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", marginBottom: "0.95rem", padding: "0.7rem 0.75rem" }}>
                 <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.6rem", justifyContent: "space-between" }}>
                     <div style={{ minWidth: 0 }}>
-                        <div style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.76rem", fontWeight: 800 }}>Emergency AI stop</div>
+                        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>Emergency AI stop</div>
                         <div style={{ ...helperStyle, marginTop: "0.2rem" }}>
                             Cancels all live AI generation requests the client can abort, including retries and fallback attempts. It does not undo finished work; an already-submitted provider batch job, or an Android native-LAN request already inside the native HTTP plugin, cannot be recalled.
                         </div>
@@ -1657,17 +1606,17 @@ const RequestBudgetSection = () => {
                     onClick={cancelActiveRequests}
                     style={{
                         ...smallButtonStyle,
-                        backgroundColor: activeAiRequests ? "rgba(239,68,68,0.18)" : "rgba(255,255,255,0.06)",
-                        borderColor: activeAiRequests ? "rgba(248,113,113,0.4)" : "rgba(255,255,255,0.13)",
-                        color: activeAiRequests ? "#fecaca" : "rgba(255,255,255,0.72)",
+                        backgroundColor: activeAiRequests ? "var(--orb-risk-bg)" : "var(--orb-raised)",
+                        borderColor: activeAiRequests ? "var(--orb-risk-line)" : "var(--orb-line-soft)",
+                        color: activeAiRequests ? "var(--orb-brass-bright)" : "var(--orb-text)",
                         flexShrink: 0,
-                        fontWeight: 800,
+                        fontWeight: 700,
                     }}
                     >
                         Cancel all AI requests{activeAiRequests ? ` (${activeAiRequests})` : ""}
                     </button>
                 </div>
-                {cancelNotice && <div role="status" style={{ ...helperStyle, color: "rgba(255,255,255,0.68)", marginTop: "0.45rem" }}>{cancelNotice}</div>}
+                {cancelNotice && <div role="status" style={{ ...helperStyle, color: "var(--orb-muted)", marginTop: "0.45rem" }}>{cancelNotice}</div>}
             </div>
 
             {!noLimit && (
@@ -1705,7 +1654,7 @@ const RequestBudgetSection = () => {
 
             {noLimit && (
                 <details style={{ marginBottom: 0 }}>
-                    <summary style={{ cursor: "pointer", fontSize: "0.74rem", color: "rgba(255,255,255,0.62)", marginBottom: "0.6rem", ...(touch ? TOUCH_SUMMARY : null) }}>Advanced</summary>
+                    <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "0.6rem", ...(touch ? TOUCH_SUMMARY : null) }}>Advanced</summary>
                     <Toggle
                     label="AI lookup functions"
                     enabled={lookupsOn}
@@ -1744,11 +1693,11 @@ const SocialLinks = ({ discordUrl, redditUrl, githubUrl }) => {
                 rel="noopener noreferrer"
                 className="oh-tap-row"
                 style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.08)",
-                    borderRadius: "7px",
-                    color: "rgba(255,255,255,0.58)",
-                    fontSize: "0.68rem",
+                    background: "var(--orb-raised)",
+                    border: "1px solid var(--orb-line-soft)",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: "var(--orb-muted)",
+                    fontSize: "var(--orb-meta)",
                     fontWeight: 700,
                     padding: "0.38rem 0.55rem",
                     textDecoration: "none",
@@ -1890,17 +1839,17 @@ const NetworkSharing = () => {
 
         {state.lanEnabled && state.addresses?.length > 0 && (
             <div style={{
-                background: "rgba(59,130,246,0.12)",
-                border: "1px solid rgba(96,165,250,0.35)",
-                borderRadius: "8px",
-                fontSize: "0.74rem",
+                background: "var(--orb-hover)",
+                border: "1px solid var(--orb-line-chosen)",
+                borderRadius: "var(--orb-radius-in)",
+                fontSize: "var(--orb-small)",
                 lineHeight: 1.5,
                 marginBottom: "0.5rem",
                 padding: "0.5rem 0.6rem",
             }}>
             <div style={{ marginBottom: "0.25rem", opacity: 0.8 }}>Type this into the Android app:</div>
             {state.addresses.map((address) => (
-                <div key={address.url} style={{ fontFamily: "ui-monospace, monospace", fontWeight: 600, overflowWrap: "anywhere" }}>
+                <div key={address.url} style={{ fontFamily: "var(--orb-body)", fontWeight: 600, overflowWrap: "anywhere" }}>
                 {address.url}
                 {state.addresses.length > 1 && (
                     <span style={{ fontWeight: 400, opacity: 0.55 }}> ({address.interface})</span>
@@ -1912,11 +1861,11 @@ const NetworkSharing = () => {
 
         {state.lanEnabled && (
             <div style={{
-                background: "rgba(245,158,11,0.12)",
-                border: "1px solid rgba(245,158,11,0.35)",
-                borderRadius: "8px",
-                color: "#fbbf24",
-                fontSize: "0.72rem",
+                background: "var(--orb-watch-bg)",
+                border: "1px solid var(--orb-line-chosen)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-brass-bright)",
+                fontSize: "var(--orb-small)",
                 lineHeight: 1.45,
                 marginBottom: "0.4rem",
                 padding: "0.45rem 0.6rem",
@@ -1926,7 +1875,7 @@ const NetworkSharing = () => {
         )}
 
         {error && (
-            <div style={{ color: "#fca5a5", fontSize: "0.72rem", lineHeight: 1.4, marginBottom: "0.4rem" }}>{error}</div>
+            <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.4, marginBottom: "0.4rem" }}>{error}</div>
         )}
         </div>
     );
@@ -1992,7 +1941,7 @@ const DownloadCache = () => {
     return (
         <div>
         <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-        <span style={{ fontSize: "0.8rem" }}>
+        <span style={{ fontSize: "var(--orb-small)" }}>
         {usage.files === 0
             ? "No community downloads are stored."
             : usage.files === 1
@@ -2013,7 +1962,7 @@ const DownloadCache = () => {
         Scenarios, maps and flags you download from the community are kept so opening them again needs no new download. Past 1 GB, the ones used longest ago are removed on their own.
         </div>
         {error && (
-            <div style={{ color: "#fca5a5", fontSize: "0.72rem", lineHeight: 1.4, marginTop: "0.4rem" }}>{error}</div>
+            <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.4rem" }}>{error}</div>
         )}
         </div>
     );
@@ -2060,33 +2009,33 @@ const DiagnosticsLogViewer = () => {
         </button>
         </div>
         {desktopStatus === "unavailable" && (
-            <div style={{ fontSize: "0.68rem", color: "rgba(255,200,97,0.8)", marginBottom: "0.4rem" }}>
+            <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-brass-bright)", marginBottom: "0.4rem" }}>
             The desktop app&apos;s own entries could not be read just now.
             </div>
         )}
-        <div style={{ maxHeight: "18rem", overflowY: "auto", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "6px" }}>
+        <div style={{ maxHeight: "18rem", overflowY: "auto", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)" }}>
         {shown === null && <div style={viewerNoteStyle}>Reading the log…</div>}
         {shown !== null && entries.length === 0 && (
             <div style={viewerNoteStyle}>{onlyProblems ? "No problems logged." : "Nothing logged yet."}</div>
         )}
         {entries.map((entry, index) => (
-            <div key={`${entry.at}-${index}`} style={{ borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "0.3rem 0.45rem" }}>
+            <div key={`${entry.at}-${index}`} style={{ borderBottom: "1px solid var(--orb-line-soft)", padding: "0.3rem 0.45rem" }}>
             <div
             className="oh-tap-row"
             onClick={() => entry.detail && setExpanded(expanded === index ? null : index)}
-            style={{ cursor: entry.detail ? "pointer" : "default", display: "flex", gap: "0.45rem", fontSize: "0.72rem", alignItems: touch ? "center" : "baseline" }}
+            style={{ cursor: entry.detail ? "pointer" : "default", display: "flex", gap: "0.45rem", fontSize: "var(--orb-small)", alignItems: touch ? "center" : "baseline" }}
             >
-            <span style={{ color: "rgba(255,255,255,0.4)", whiteSpace: "nowrap" }}>{String(entry.at || "").slice(11, 19)}</span>
-            <span style={{ color: entry.problem ? "#ffb35c" : "rgba(255,255,255,0.55)", fontWeight: 700, whiteSpace: "nowrap" }}>{entry.category}</span>
-            <span style={{ color: "#fff", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
+            <span style={{ color: "var(--orb-muted)", whiteSpace: "nowrap" }}>{String(entry.at || "").slice(11, 19)}</span>
+            <span style={{ color: entry.problem ? "var(--orb-brass-bright)" : "var(--orb-muted)", fontWeight: 700, whiteSpace: "nowrap" }}>{entry.category}</span>
+            <span style={{ color: "var(--orb-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
             {entry.message}{entry.repeat > 1 ? ` (×${entry.repeat})` : ""}
             </span>
-            {entry.detail && <span style={{ color: "rgba(255,255,255,0.35)" }}>{expanded === index ? "▾" : "▸"}</span>}
+            {entry.detail && <span style={{ color: "var(--orb-muted)" }}>{expanded === index ? "▾" : "▸"}</span>}
             </div>
             {expanded === index && (
                 <pre style={{
-                    background: "rgba(0,0,0,0.35)", borderRadius: 6, color: "rgba(255,255,255,0.8)",
-                    fontSize: "0.68rem", margin: "0.3rem 0 0", maxHeight: "12rem", overflow: "auto", padding: "0.45rem",
+                    background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)",
+                    fontSize: "var(--orb-meta)", margin: "0.3rem 0 0", maxHeight: "12rem", overflow: "auto", padding: "0.45rem",
                     whiteSpace: "pre-wrap", wordBreak: "break-word",
                 }}>{entry.detail}</pre>
             )}
@@ -2097,7 +2046,7 @@ const DiagnosticsLogViewer = () => {
     );
 };
 
-const viewerNoteStyle = { padding: "0.6rem", fontSize: "0.72rem", color: "rgba(255,255,255,0.45)" };
+const viewerNoteStyle = { padding: "0.6rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)" };
 
 // The button picks its own game — whichever is being played — so both the tooltip
 // and the result name it. A campaign name can be long; the button is one line.
@@ -2232,7 +2181,7 @@ const DiagnosticsPanel = () => {
 
     return (
         <div>
-        <div style={{ marginBottom: "0.55rem", fontSize: "0.72rem", color: "rgba(255,255,255,0.45)", lineHeight: 1.35 }}>
+        <div style={{ marginBottom: "0.55rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)", lineHeight: 1.35 }}>
         The game keeps a running log of what you did — saves opened, orders queued, turns taken, and anything that went wrong. Send it with a bug report and it says what happened, in order. Saving it with the game attaches the campaign it happened in, which is what lets a fix be tested against it.
         </div>
 
@@ -2244,10 +2193,10 @@ const DiagnosticsPanel = () => {
         disabled={copyState === "copying"}
         style={{ ...diagnosticsButton, flex: 1 }}
         >
-        {copyState === "copied" ? "✓ Copied!" : copyState === "failed" ? "Couldn't copy" : copyState === "copying" ? "Copying…" : "📋 Copy log"}
+        {copyState === "copied" ? "✓ Copied!" : copyState === "failed" ? "Couldn't copy" : copyState === "copying" ? "Copying…" : "Copy log"}
         </button>
         <button type="button" className="oh-tap-row" onClick={handleDownload} style={{ ...diagnosticsButton, flex: 1 }}>
-        💾 Save log file
+        Save log file
         </button>
         </div>
 
@@ -2272,7 +2221,7 @@ const DiagnosticsPanel = () => {
             ? "Couldn't save the game"
             : attachState.kind === "saved"
             ? `✓ Saved ${enabled ? "log + " : ""}“${shortGameName(attachState.name)}” (${attachState.size})`
-            : enabled ? "💾 Save log file + game" : "💾 Save game"}
+            : enabled ? "Save log file + game" : "Save game"}
         </button>
         )}
 
@@ -2282,12 +2231,12 @@ const DiagnosticsPanel = () => {
         onClick={() => setViewing((value) => !value)}
         style={{ ...diagnosticsButton, width: "100%", marginBottom: "0.5rem" }}
         >
-        {viewing ? "Hide log" : "🔎 View log"}
+        {viewing ? "Hide log" : "View log"}
         </button>
         {viewing && <DiagnosticsLogViewer />}
 
         <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-        <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.4)" }}>
+        <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
         {/* The size, not just the count, because the cap is otherwise invisible:
             a player watching the count sit still cannot tell a quiet game from a
             log that is silently rolling its oldest entries off the front. */}
@@ -2307,13 +2256,13 @@ const DiagnosticsPanel = () => {
         className="oh-tap-row"
         onClick={handleClear}
         title="Empties the log. Do this just before reproducing a bug and the log will contain only the steps that caused it."
-        style={{ ...diagnosticsButton, padding: "0.3rem 0.55rem", fontSize: "0.7rem" }}
+        style={{ ...diagnosticsButton, padding: "0.3rem 0.55rem", fontSize: "var(--orb-small)" }}
         >
         Clear
         </button>
         </div>
 
-        <div style={{ margin: "0.5rem 0 1rem", fontSize: "0.68rem", color: "rgba(255,255,255,0.38)", lineHeight: 1.4 }}>
+        <div style={{ margin: "0.5rem 0 1rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", lineHeight: 1.4 }}>
         {/* The warning tracks the switch below rather than stating the worst
             case always: a player reading "your conversations are included" on a
             log that does not contain them learns to disbelieve this line, which
@@ -2355,21 +2304,21 @@ const DiagnosticsPanel = () => {
 const helperTextStyle = {
     marginTop: "-0.7rem",
     marginBottom: "0.7rem",
-    fontSize: "0.72rem",
-    color: "rgba(255,255,255,0.45)",
+    fontSize: "var(--orb-small)",
+    color: "var(--orb-muted)",
     lineHeight: 1.35,
 };
 
 const diagnosticsButton = {
     alignItems: "center",
-    background: "rgba(255,255,255,0.08)",
-    border: "1px solid rgba(255,255,255,0.18)",
-    borderRadius: "8px",
-    color: "white",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-text)",
     cursor: "pointer",
     display: "flex",
-    fontFamily: "sans-serif",
-    fontSize: "0.78rem",
+    fontFamily: "var(--orb-body)",
+    fontSize: "var(--orb-small)",
     fontWeight: 600,
     gap: "0.35rem",
     justifyContent: "center",
@@ -2392,47 +2341,15 @@ const GUIDES_HREF = import.meta.env.VITE_OH_NATIVE ? "https://openhistoria.com/g
 // own copy, the website its root page, and the Android app links to the website.
 const PRIVACY_HREF = import.meta.env.VITE_OH_NATIVE ? "https://openhistoria.com/privacy/" : "/privacy/";
 
-const QuickAction = ({ title, description, symbol, tone = "neutral", onClick, href, compact = false }) => {
-    const tones = {
-        neutral: { background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))", border: "var(--oh-ui-line, rgba(255,255,255,0.08))", icon: "var(--oh-ui-overlay-card, rgba(255,255,255,0.08))", color: "#f8fafc" },
-        slate: { background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))", border: "var(--oh-ui-line, rgba(255,255,255,0.12))", icon: "var(--oh-ui-overlay-card, rgba(255,255,255,0.08))", color: "#e4e4e7" },
-        blue: { background: "var(--oh-ui-active, rgba(59,130,246,0.08))", border: "var(--oh-ui-line, rgba(96,165,250,0.18))", icon: "var(--oh-ui-active, rgba(59,130,246,0.16))", color: "var(--oh-ui-text, #dbeafe)" },
-        amber: { background: "rgba(245,158,11,0.07)", border: "rgba(251,191,36,0.17)", icon: "rgba(245,158,11,0.14)", color: "#fde68a" },
-    };
-    const palette = tones[tone] ?? tones.neutral;
-    const common = {
-        alignItems: "center",
-        background: palette.background,
-        border: `1px solid ${palette.border}`,
-        borderRadius: compact ? "9px" : "11px",
-        color: palette.color,
-        cursor: "pointer",
-        display: "flex",
-        fontFamily: "inherit",
-        gap: compact ? "0.6rem" : "0.75rem",
-        minHeight: compact ? "3rem" : "4.35rem",
-        padding: compact ? "0.55rem 0.65rem" : "0.72rem 0.8rem",
-        textAlign: "left",
-        textDecoration: "none",
-        width: "100%",
-    };
-    const content = (
-        <>
-            <span aria-hidden="true" style={{ alignItems: "center", background: palette.icon, border: `1px solid ${palette.border}`, borderRadius: "8px", display: "inline-flex", flexShrink: 0, fontSize: compact ? "0.85rem" : "1rem", fontWeight: 900, height: compact ? "1.9rem" : "2.35rem", justifyContent: "center", width: compact ? "1.9rem" : "2.35rem" }}>{symbol}</span>
-            <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: compact ? "0.78rem" : "0.84rem", fontWeight: 850 }}>{title}</span>
-                {description && <span style={{ color: "rgba(255,255,255,0.38)", display: "block", fontSize: compact ? "0.61rem" : "0.64rem", lineHeight: 1.35, marginTop: "0.16rem" }}>{description}</span>}
-            </span>
-        </>
-    );
-
-    // Always a new window, never this one: a page opened in place ends the
-    // running skip or AI call, and the desktop window has no back button to
-    // return by (electron/main.cjs sends a new window to the system browser).
-    if (href) {
-        return <a href={href} target="_blank" rel="noopener noreferrer" style={common}>{content}</a>;
-    }
-    return <button type="button" onClick={onClick} style={common}>{content}</button>;
+const QuickAction = ({ title, description, symbol, onClick, href }) => {
+    const content = <>
+        <Icon name={symbol} />
+        <span><strong>{title}</strong>{description && <small>{description}</small>}</span>
+        <Icon name={href ? "go" : "next"} />
+    </>;
+    // External pages should never replace the running game.
+    if (href) return <a className="quick-action" href={href} target="_blank" rel="noopener noreferrer">{content}</a>;
+    return <button className="quick-action" type="button" onClick={onClick}>{content}</button>;
 };
 
 // Which path the map takes on this device (runtime/deviceProfile.js). Auto is
@@ -2456,7 +2373,7 @@ const PerformanceModeSetting = () => {
         <div style={fieldGroupStyle}>
         <label style={labelStyle} htmlFor="game-performance-mode">Performance mode</label>
         <select id="game-performance-mode" value={mode} onChange={(event) => choose(event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-        {PERFORMANCE_MODES.map((entry) => <option key={entry.key || "auto"} value={entry.key} style={{ color: "black" }}>{entry.label}</option>)}
+        {PERFORMANCE_MODES.map((entry) => <option key={entry.key || "auto"} value={entry.key} style={{ color: "var(--orb-text)" }}>{entry.label}</option>)}
         </select>
         <div style={helperStyle}>
         Auto picks Low memory in the Android app, on a touch screen with no mouse, and on a device with 4 GB of memory or less: the map loads in smaller steps with fewer workers. Full is faster on a strong tablet, and Low memory can steady a weak computer. A change applies after the game is reloaded.
@@ -2592,9 +2509,9 @@ const PlayerFocusSetting = () => {
         onChange={(event) => choose(event.target.value || null)}
         style={{ ...inputStyle, cursor: "pointer" }}
         >
-        <option value="" style={{ color: "black" }}>{`Scenario default (${scenarioLabel})`}</option>
+        <option value="" style={{ color: "var(--orb-text)" }}>{`Scenario default (${scenarioLabel})`}</option>
         {PLAYER_FOCUS_LEVELS.map((level) => (
-            <option key={level.key} value={level.key} style={{ color: "black" }}>
+            <option key={level.key} value={level.key} style={{ color: "var(--orb-text)" }}>
             {level.label}
             </option>
         ))}
@@ -2610,31 +2527,28 @@ const PlayerFocusSetting = () => {
         <div style={{ marginTop: 6 }}>
         It never invents events for you: in a quiet stretch the world fills the skip as usual, and what you have going on — orders, milestones due, wars, open threads — is what the share is measured against.
         </div>
-        {error ? <div style={{ color: "#fca5a5", marginTop: 6 }}>{error}</div> : null}
+        {error ? <div style={{ color: "var(--orb-brass-bright)", marginTop: 6 }}>{error}</div> : null}
         </div>
         </div>
     );
 };
 
 const SettingsSection = ({ title, description, right, children }) => (
-    <section style={{ background: "var(--oh-ui-surface, rgba(255,255,255,0.025))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.06))", borderRadius: "14px", padding: "1.1rem 1.25rem" }}>
-        <div style={{ alignItems: "flex-start", display: "flex", gap: "0.75rem", justifyContent: "space-between", marginBottom: "0.85rem" }}>
-            <div style={{ minWidth: 0 }}>
-                <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
-                    <span style={{ backgroundColor: "#3b82f6", borderRadius: "2px", display: "inline-block", height: "0.85rem", width: "3px" }} />
-                    <span style={{ color: "#f8fafc", fontSize: "0.92rem", fontWeight: 750, letterSpacing: "-0.01em" }}>{title}</span>
-                </div>
-                {description && <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", lineHeight: 1.45, marginTop: "0.22rem", paddingLeft: "0.7rem" }}>{description}</div>}
+    <section className="pref-section" data-pref-heading={title} tabIndex={-1}>
+        <header>
+            <div>
+                <h3>{title}</h3>
+                {description && <p>{description}</p>}
             </div>
             {right}
-        </div>
+        </header>
         {children}
     </section>
 );
 
 const ExperimentalPill = ({ children = "Experimental" }) => (
     <div style={{ alignItems: "center", display: "flex", gap: "0.45rem", marginBottom: "0.6rem" }}>
-        <span style={{ backgroundColor: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.28)", borderRadius: "999px", color: "#fbbf24", fontSize: "0.58rem", fontWeight: 850, padding: "0.18rem 0.48rem" }}>{children}</span>
+        <span style={{ backgroundColor: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.18rem 0.48rem" }}>{children}</span>
     </div>
 );
 
@@ -2677,7 +2591,7 @@ const DownloadedMusic = () => {
     const size = formatCacheSize(usage.bytes);
     return (
         <div style={{ alignItems: "center", display: "flex", gap: "0.75rem", justifyContent: "space-between", marginBottom: "0.85rem" }}>
-            <span style={{ fontSize: "0.9rem" }}>
+            <span style={{ fontSize: "var(--orb-base)" }}>
                 {count === 0
                     ? "Downloaded music: none"
                     : count === 1
@@ -2715,7 +2629,7 @@ const SoundSection = ({ musicOn, onToggleMusic, effectsOn, onToggleEffects }) =>
         <SettingsSection title="Sound" description="The game's music and sound effects.">
             <Toggle label="Music" enabled={musicOn} onToggle={onToggleMusic} />
             <label style={{ alignItems: "center", display: "flex", gap: "0.75rem", justifyContent: "space-between", marginBottom: "0.85rem", opacity: musicOn ? 1 : 0.5 }}>
-                <span style={{ fontSize: "0.9rem" }}>{"Music volume"}</span>
+                <span style={{ fontSize: "var(--orb-base)" }}>{"Music volume"}</span>
                 <span style={{ alignItems: "center", display: "flex", gap: "0.6rem" }}>
                     <input
                     type="range"
@@ -2726,9 +2640,9 @@ const SoundSection = ({ musicOn, onToggleMusic, effectsOn, onToggleEffects }) =>
                     disabled={!musicOn}
                     onChange={(event) => setMapSettingValue(MAP_SETTING_KEYS.musicVolume, String(musicVolumeOf(event.target.value)))}
                     aria-label="Music volume"
-                    style={{ accentColor: "#3b82f6", width: "9rem" }}
+                    style={{ accentColor: "var(--orb-brass-lit)", width: "9rem" }}
                     />
-                    <span data-no-translate style={{ color: "#93c5fd", fontSize: "0.78rem", minWidth: "2.6rem", textAlign: "right", fontWeight: 650 }}>{`${volume}%`}</span>
+                    <span data-no-translate style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", minWidth: "2.6rem", textAlign: "end", fontWeight: 650 }}>{`${volume}%`}</span>
                 </span>
             </label>
             <DownloadedMusic />
@@ -2773,7 +2687,7 @@ const PrivacyPolicyLink = () => {
         target="_blank"
         rel="noopener noreferrer"
         className="oh-tap-row"
-        style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(96,165,250,0.28)", borderRadius: "8px", color: "#93c5fd", fontSize: "0.72rem", fontWeight: 750, padding: "0.45rem 0.65rem", textDecoration: "none", whiteSpace: "nowrap", transition: "background-color 140ms ease", ...(touch ? { alignItems: "center", display: "inline-flex" } : null) }}
+        style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", fontWeight: 700, padding: "0.45rem 0.65rem", textDecoration: "none", whiteSpace: "nowrap", transition: "background-color 140ms ease", ...(touch ? { alignItems: "center", display: "inline-flex" } : null) }}
         >
         {"Privacy policy"}
         </a>
@@ -2816,11 +2730,11 @@ const PrivacySection = ({ discordPresenceOn, onToggleDiscordPresence }) => {
 };
 
 const SETTINGS_SECTIONS = [
-    { key: "general", label: "General", icon: "◫", description: "Language, display, accessibility, sound and privacy" },
-    { key: "sound", label: "Sound", icon: "♫", description: "The game's music and sound effects." },
-    { key: "map", label: "Map", icon: "◇", description: "Basemap, labels, globe and camera" },
-    { key: "ai", label: "AI", icon: "✦", description: "Models, backups, keys and reasoning" },
-    { key: "advanced", label: "Advanced", icon: "⌘", description: "Per-task models and expert controls" },
+    { key: "general", label: "General", icon: "settings", description: "Language, display, accessibility and privacy" },
+    { key: "sound", label: "Sound", icon: "sound", description: "The game's music and sound effects." },
+    { key: "map", label: "Map", icon: "map", description: "Basemap, labels, globe and camera" },
+    { key: "ai", label: "AI", icon: "chat", description: "Models, backups, keys and reasoning" },
+    { key: "advanced", label: "Advanced", icon: "console", description: "Per-task models and expert controls" },
 ];
 
 // The small menu becoming the workspace. `fromRect` is the small menu's card
@@ -2917,46 +2831,42 @@ const SettingsWorkspace = ({
         };
     }, [onBack]);
 
-    // On a phone the four categories share one row, each an icon over its name.
-    // Side by side at 9.6rem each only two fitted, and nothing said the strip
-    // scrolled to the other two.
+    // Derive jumps from the controls that exist in this scope and on this device.
+    // Only headings are indexed. Never copy input values or log contents into the rail.
+    const pageRef = useRef(null);
+    const [headings, setHeadings] = useState([]);
+    useLayoutEffect(() => {
+        const main = pageRef.current;
+        const collect = () => {
+            const next = Array.from(main.querySelectorAll("[data-pref-heading]"), node => node.dataset.prefHeading);
+            setHeadings(old => old.length === next.length && old.every((label, i) => next[i] === label) ? old : next);
+        };
+        main.scrollTop = 0;
+        collect();
+        const observer = new MutationObserver(collect);
+        observer.observe(main, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, [activeSection]);
+
     const nav = (
-        <nav style={{ display: "flex", flexDirection: isMobile ? "row" : "column", gap: "0.35rem", overflowX: isMobile ? "auto" : "visible", padding: isMobile ? "0.65rem" : "0.75rem 0.65rem", scrollbarWidth: "none" }}>
-            {SETTINGS_SECTIONS.map((section) => {
-                const selected = section.key === activeSection;
-                return (
-                    <button
-                    key={section.key}
-                    type="button"
-                    className="oh-tap-row"
-                    onClick={() => onSectionChange(section.key)}
-                    style={{
-                        alignItems: "center",
-                        background: selected ? "var(--oh-ui-active, rgba(59,130,246,0.12))" : "transparent",
-                        border: `1px solid ${selected ? "rgba(96,165,250,0.3)" : "transparent"}`,
-                        borderRadius: "10px",
-                        color: selected ? "var(--oh-ui-text, #ffffff)" : "rgba(255,255,255,0.6)",
-                        cursor: "pointer",
-                        display: "flex",
-                        flex: isMobile ? "1 1 0" : "none",
-                        fontFamily: "inherit",
-                        gap: "0.65rem",
-                        minWidth: 0,
-                        padding: "0.55rem 0.65rem",
-                        textAlign: "left",
-                        width: isMobile ? "auto" : "100%",
-                        transition: "background-color 140ms ease, border-color 140ms ease, color 140ms ease",
-                        ...(isMobile ? { flexDirection: "column", gap: "0.25rem", justifyContent: "center", padding: "0.45rem 0.2rem", textAlign: "center" } : null),
-                    }}
-                    >
-                        <span aria-hidden="true" style={{ alignItems: "center", background: selected ? "var(--oh-ui-active, rgba(59,130,246,0.24))" : "rgba(255,255,255,0.04)", border: `1px solid ${selected ? "rgba(96,165,250,0.4)" : "transparent"}`, borderRadius: "8px", color: selected ? "var(--oh-ui-accent, #60a5fa)" : "rgba(255,255,255,0.7)", display: "inline-flex", flexShrink: 0, fontSize: "0.85rem", fontWeight: 700, height: "1.9rem", justifyContent: "center", width: "1.9rem", transition: "all 140ms ease" }}>{section.icon}</span>
-                        <span>
-                            <span style={{ display: "block", fontSize: "0.8rem", fontWeight: selected ? 750 : 600, color: selected ? "var(--oh-ui-accent, #bfdbfe)" : "inherit" }}>{section.label}</span>
-                            {!isMobile && <span style={{ color: selected ? "rgba(191,219,254,0.65)" : "rgba(255,255,255,0.32)", display: "block", fontSize: "0.62rem", lineHeight: 1.35, marginTop: "0.12rem" }}>{section.description}</span>}
-                        </span>
-                    </button>
-                );
-            })}
+        <nav className="pref-nav" aria-label="Settings">
+            {SETTINGS_SECTIONS.map(section => (
+                <button key={section.key} type="button" aria-current={section.key === activeSection ? "page" : undefined}
+                    onClick={() => onSectionChange(section.key)}>
+                    <Icon name={section.icon} /><span>{section.label}</span>
+                </button>
+            ))}
+            {!isMobile && headings.length > 1 && (
+                <div className="pref-index">
+                    {headings.map((title, index) => (
+                        <button type="button" key={title} onClick={() => {
+                            const target = pageRef.current.querySelectorAll("[data-pref-heading]")[index];
+                            target?.focus({ preventScroll: true });
+                            target?.scrollIntoView({ block: "start" });
+                        }}>{title}</button>
+                    ))}
+                </div>
+            )}
         </nav>
     );
 
@@ -2966,22 +2876,19 @@ const SettingsWorkspace = ({
     const pageDescription = page?.description ?? "";
 
     const content = (
-        <div key={activeSection} className="oh-surface-in" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-            <div style={{ marginBottom: "0.2rem" }}>
-                <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
-                    <span style={{ color: "var(--oh-ui-accent, #60a5fa)", fontSize: "0.95rem" }}>{page?.icon}</span>
-                    <span style={{ color: "#f8fafc", fontSize: "1.1rem", fontWeight: 800, letterSpacing: "-0.01em" }}>{pageTitle}</span>
-                </div>
-                <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.72rem", marginTop: "0.2rem" }}>{pageDescription}</div>
-            </div>
+        <div key={activeSection} className="oh-surface-in pref-page">
+            {activeSection !== "sound" && <>
+                <h2>{pageTitle}</h2>
+                <p>{pageDescription}</p>
+            </>}
 
             {activeSection === "general" && (
                 <>
-                <SettingsSection title="Language" description="Interface language affects the UI. Chat language steers advisor and diplomatic replies.">
+                <SettingsSection title="Language" description="Choose the language for menus and the language people reply in.">
                     <LanguageSelector />
                     <ChatLanguageSelector />
                 </SettingsSection>
-                <SettingsSection title="Display" description="Window and presentation preferences that apply to the game client.">
+                <SettingsSection title="Display" description="Choose how the game fits your screen.">
                     <DisplayModeSelector isFullscreenEnabled={isFullscreenEnabled} onToggleFullscreen={onToggleFullscreen} />
                 </SettingsSection>
                 {!isWebsiteBuild(import.meta.env) && (
@@ -3121,10 +3028,10 @@ const SettingsWorkspace = ({
                 <ConnectionsSection />
                 <ReasoningSection />
                 <RequestBudgetSection />
-                <SettingsSection title="Generation behavior" description="Bound model waiting behavior without changing the deterministic fallback path.">
+                <SettingsSection title="Generation behavior" description="Choose how the game handles delays during a turn.">
                     {forGame ? <PlayerFocusSetting /> : (
                         <div style={{ ...helperStyle, marginBottom: "0.8rem" }}>
-                            Player focus is set for each game on its own: open the game, then ☰ → Settings → AI.
+                            Open AI settings while playing to change the focus for that game.
                         </div>
                     )}
                     <Toggle label="Limit AI generation" enabled={mapSettings.limitAiGeneration} onToggle={() => updateMapSetting("limitAiGeneration", MAP_SETTING_KEYS.limitAiGeneration, !mapSettings.limitAiGeneration)} />
@@ -3161,7 +3068,7 @@ const SettingsWorkspace = ({
                     type="button"
                     className="oh-tap-row"
                     onClick={() => onSectionChange("ai")}
-                    style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(96,165,250,0.24)", borderRadius: "8px", color: "#bfdbfe", cursor: "pointer", fontSize: "0.72rem", fontWeight: 750, padding: "0.45rem 0.65rem", whiteSpace: "nowrap" }}
+                    style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, padding: "0.45rem 0.65rem", whiteSpace: "nowrap" }}
                     >
                     AI settings
                     </button>
@@ -3177,7 +3084,7 @@ const SettingsWorkspace = ({
                     type="button"
                     className="oh-tap-row"
                     onClick={onOpenDebugConsole}
-                    style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(96,165,250,0.24)", borderRadius: "8px", color: "#bfdbfe", cursor: "pointer", fontSize: "0.72rem", fontWeight: 750, padding: "0.45rem 0.65rem", whiteSpace: "nowrap" }}
+                    style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, padding: "0.45rem 0.65rem", whiteSpace: "nowrap" }}
                     >
                     Open console
                     </button>
@@ -3214,29 +3121,28 @@ const SettingsWorkspace = ({
     // is widened by the notch and the home indicator so neither covers the ←, the
     // ✕ or the bottom of the page.
     return createPortal(
-        <div role="dialog" aria-modal="true" aria-label="Game settings" className={leaving ? "oh-fade-out" : closing ? "oh-fade-out-slow" : fromRect ? undefined : "oh-fade-in"} style={{ alignItems: "center", background: "rgba(8,9,11,0.75)", display: "flex", inset: 0, justifyContent: "center", padding: isMobile ? `calc(0.45rem + ${SAFE_TOP}) calc(0.45rem + ${SAFE_RIGHT}) calc(0.45rem + ${SAFE_BOTTOM}) calc(0.45rem + ${SAFE_LEFT})` : "clamp(0.8rem, 2vw, 1.6rem)", position: "fixed", zIndex: 2147483000, contain: "strict" }}>
-            <div ref={cardRef} className="oh-ws-card" style={{ background: "var(--oh-ui-bg, rgba(20,21,24,0.97))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.08))", borderRadius: isMobile ? "12px" : "18px", boxShadow: "0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04)", color: "white", display: "flex", flexDirection: "column", fontFamily: "sans-serif", height: isMobile ? `calc(${APP_HEIGHT} - 0.9rem - ${SAFE_TOP} - ${SAFE_BOTTOM})` : `min(800px, calc(${APP_HEIGHT} - 2.4rem))`, maxWidth: "1120px", overflow: "hidden", width: isMobile ? `calc(100vw - 0.9rem - ${SAFE_LEFT} - ${SAFE_RIGHT})` : "min(94vw, 1120px)" }}>
-                <div style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.75rem", padding: "0.85rem 1.1rem" }}>
-                    <button type="button" className="oh-tap" onClick={onBack} aria-label="Back to game menu" title="Back to game menu" style={{ alignItems: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "8px", color: "rgba(255,255,255,0.7)", cursor: "pointer", display: "flex", fontSize: "1rem", height: "2.1rem", justifyContent: "center", width: "2.1rem", transition: "background-color 140ms ease, color 140ms ease" }}>←</button>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem 0.65rem" }}>
-                            <span style={{ backgroundColor: "var(--oh-ui-accent, #3b82f6)", borderRadius: "3px", display: "inline-block", height: "1.05rem", width: "4px" }} />
-                            <span style={{ color: "#f8fafc", fontSize: "1.04rem", fontWeight: 800 }}>Settings</span>
-                            {forGame && context?.scenarioName && <span style={{ backgroundColor: "rgba(59,130,246,0.15)", border: "1px solid rgba(96,165,250,0.3)", borderRadius: "6px", color: "#93c5fd", fontSize: "0.7rem", fontWeight: 700, padding: "0.15rem 0.45rem" }}>{context.scenarioName}</span>}
-                        </div>
-                        <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.66rem", marginTop: "0.12rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <div role="dialog" aria-modal="true" aria-label="Game settings" className={leaving ? "oh-fade-out" : closing ? "oh-fade-out-slow" : fromRect ? undefined : "oh-fade-in"} style={{ alignItems: "center", background: "var(--orb-scrim)", display: "flex", inset: 0, justifyContent: "center", padding: isMobile ? `calc(0.45rem + ${SAFE_TOP}) calc(0.45rem + ${SAFE_RIGHT}) calc(0.45rem + ${SAFE_BOTTOM}) calc(0.45rem + ${SAFE_LEFT})` : "clamp(0.8rem, 2vw, 1.6rem)", position: "fixed", zIndex: 2147483000, contain: "strict" }}>
+            <Panel engraved={!isMobile} ref={cardRef} className="oh-ws-card" style={{
+                height: isMobile ? `calc(${APP_HEIGHT} - 0.9rem - ${SAFE_TOP} - ${SAFE_BOTTOM})` : `min(960px, calc(${APP_HEIGHT} - 3.5rem))`,
+                width: isMobile ? `calc(100vw - 0.9rem - ${SAFE_LEFT} - ${SAFE_RIGHT})` : "min(94vw, 1240px)",
+            }}>
+                <header className="pref-title">
+                    {forGame && <Button quiet onClick={onBack} aria-label="Back to game menu" title="Back to game menu"><Icon name="back" /></Button>}
+                    <div>
+                        <h2>Settings</h2>
+                        <div className="orb-meta">
                             {forGame
-                                ? [context?.countryName ? `Playing as ${context.countryName}` : "", context?.date || ""].filter(Boolean).join(" · ") || "Game preferences"
-                                : "For every game. A game's own settings are in its ☰ menu."}
+                                ? [context?.scenarioName, context?.countryName ? `Playing as ${context.countryName}` : "", context?.date].filter(Boolean).join(" · ") || "Game preferences"
+                                : "Applies to every game. Open the game menu for settings specific to one game."}
                         </div>
                     </div>
-                    <button type="button" className="oh-tap" onClick={onClose} aria-label="Close settings" style={{ alignItems: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "8px", color: "rgba(255,255,255,0.7)", cursor: "pointer", display: "flex", fontSize: "1.1rem", height: "2.1rem", justifyContent: "center", width: "2.1rem", transition: "background-color 140ms ease, color 140ms ease" }}>×</button>
+                    <Button quiet onClick={onClose} aria-label="Close settings"><Icon name="close" /></Button>
+                </header>
+                <div className="pref-layout" data-mobile={isMobile}>
+                    <aside>{nav}</aside>
+                    <main ref={pageRef}>{content}</main>
                 </div>
-                <div style={{ display: "grid", flex: 1, gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "235px minmax(0, 1fr)", gridTemplateRows: isMobile ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)", minHeight: 0 }}>
-                    <aside style={{ backgroundColor: "rgba(0,0,0,0.18)", borderBottom: isMobile ? "1px solid rgba(255,255,255,0.06)" : "none", borderRight: isMobile ? "none" : "1px solid rgba(255,255,255,0.06)", minHeight: 0, overflowY: isMobile ? "visible" : "auto" }}>{nav}</aside>
-                    <main style={{ minHeight: 0, overflowY: "auto", padding: isMobile ? "0.8rem" : "1.1rem 1.25rem 1.4rem", contain: "paint" }}>{content}</main>
-                </div>
-            </div>
+            </Panel>
         </div>,
         document.body,
     );
@@ -3251,35 +3157,14 @@ const QUICK_MENU_TABS = [
 
 // `fill` (a phone): the four tabs share the strip evenly, with room for all
 // four down to a 320 px screen.
-const QuickMenuTabButton = ({ label, selected, onClick, fill = false }) => (
-    <button
-    type="button"
-    className="oh-tap-row"
-    onClick={onClick}
-    style={{
-        background: selected ? "var(--oh-ui-active, rgba(0,0,0,0.42))" : "transparent",
-        border: `1px solid ${selected ? "var(--oh-ui-accent, rgba(255,255,255,0.28))" : "transparent"}`,
-        borderRadius: "8px",
-        color: selected ? "#f4f4f5" : "rgba(255,255,255,0.56)",
-        cursor: "pointer",
-        fontFamily: "inherit",
-        fontSize: "0.72rem",
-        fontWeight: 850,
-        padding: "0.5rem 0.8rem",
-        textTransform: "uppercase",
-        letterSpacing: "0.04em",
-        ...(fill ? { flex: "1 1 auto", padding: "0.5rem 0.45rem" } : null),
-    }}
-    >
-    {label}
-    </button>
+const QuickMenuTabButton = ({ label, selected, onClick }) => (
+    <button type="button" className="orb-tab" aria-pressed={selected} onClick={onClick}>{label}</button>
 );
 
-const QuickMenuPanel = ({ title, description, children }) => (
+const QuickMenuPanel = ({ title, children }) => (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
         <div>
-            <div style={{ color: "#f8fafc", fontSize: "0.82rem", fontWeight: 850 }}>{title}</div>
-            {description && <div style={{ color: "rgba(255,255,255,0.36)", fontSize: "0.64rem", lineHeight: 1.45, marginTop: "0.18rem" }}>{description}</div>}
+            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>{title}</div>
         </div>
         {children}
     </div>
@@ -3293,13 +3178,13 @@ const ContextSummaryCard = ({ context }) => {
     ];
 
     return (
-        <div style={{ background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.03))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", borderRadius: "11px", padding: "0.8rem 0.85rem" }}>
-            <div style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.74rem", fontWeight: 800, marginBottom: "0.6rem" }}>Current session</div>
+        <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.8rem 0.85rem" }}>
+            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.6rem" }}>Current session</div>
             <div style={{ display: "grid", gap: "0.45rem" }}>
                 {rows.map((row) => (
                     <div key={row.label} style={{ alignItems: "baseline", display: "grid", gap: "0.4rem", gridTemplateColumns: "5.2rem minmax(0, 1fr)" }}>
-                        <span style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.63rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>{row.label}</span>
-                        <span data-no-translate={row.label !== "Scenario" ? true : undefined} style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.72rem", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.value}</span>
+                        <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>{row.label}</span>
+                        <span data-no-translate={row.label !== "Scenario" ? true : undefined} style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 650, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.value}</span>
                     </div>
                 ))}
             </div>
@@ -3485,71 +3370,71 @@ const SettingsMenu = ({
         );
     }
 
-    const grid = { display: "grid", gap: "0.55rem", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "repeat(2, minmax(0, 1fr))" };
+    const grid = { display: "grid" };
     let panelContent = null;
     if (activeQuickTab === "game") {
         panelContent = (
-            <QuickMenuPanel title="Game" description="Campaign identity and management actions.">
+            <QuickMenuPanel title="Game">
                 <ContextSummaryCard context={context} />
                 {typeof onOpenGameManagement === "function" && (
-                    <QuickAction title="Game Management" description="Switch, duplicate, import or manage campaigns" symbol="▦" onClick={() => runAndClose(onOpenGameManagement)} />
+                    <QuickAction title="Game Management" description="Switch, duplicate, import or manage campaigns" symbol="home" onClick={() => runAndClose(onOpenGameManagement)} />
                 )}
             </QuickMenuPanel>
         );
     } else if (activeQuickTab === "settings") {
         panelContent = (
-            <QuickMenuPanel title="Settings" description="Jump straight into the options category you want.">
+            <QuickMenuPanel title="Settings">
                 <div style={grid}>
-                    <QuickAction title="General" description="Language, display, accessibility, sound and privacy" symbol="◫" onClick={() => openSettingsSection("general")} />
-                    <QuickAction title="Sound" description="The game's music and sound effects." symbol="♫" onClick={() => openSettingsSection("sound")} />
-                    <QuickAction title="Map" description="Basemap, labels, globe and camera" symbol="◇" onClick={() => openSettingsSection("map")} />
-                    <QuickAction title="AI" description="Models, backups, keys and reasoning" symbol="✦" onClick={() => openSettingsSection("ai")} />
-                    <QuickAction title="Advanced" description="Per-task models and expert controls" symbol="⌘" onClick={() => openSettingsSection("advanced")} />
+                    <QuickAction title="General" description="Language, display, accessibility and privacy" symbol="settings" onClick={() => openSettingsSection("general")} />
+                    <QuickAction title="Sound" description="The game's music and sound effects." symbol="sound" onClick={() => openSettingsSection("sound")} />
+                    <QuickAction title="Map" description="Basemap, labels, globe and camera" symbol="map" onClick={() => openSettingsSection("map")} />
+                    <QuickAction title="AI" description="Models, backups, keys and reasoning" symbol="chat" onClick={() => openSettingsSection("ai")} />
+                    <QuickAction title="Advanced" description="Per-task models and expert controls" symbol="console" onClick={() => openSettingsSection("advanced")} />
                 </div>
             </QuickMenuPanel>
         );
     } else if (activeQuickTab === "help") {
         panelContent = (
-            <QuickMenuPanel title="Help" description="Guides, bug reporting and community links.">
+            <QuickMenuPanel title="Help">
                 <div style={grid}>
-                    <QuickAction title="Wiki" description="How-to pages and setup help" symbol="?" href="/wiki/" />
+                    <QuickAction title="Wiki" description="How-to pages and setup help" symbol="book" href="/wiki/" />
                     <QuickAction
                         title={updateCheckResult.status === "checking" ? "Checking for updates…" : "Check for updates"}
                         description={appUpdateCheckDescription(updateCheckResult)}
-                        symbol="↻"
-                        tone="blue"
+                        symbol="undo"
+
                         onClick={checkForUpdatesNow}
                     />
-                    {reportBugUrl && <QuickAction title="Report a Bug" description="Open the issue/report page" symbol="!" tone="amber" href={reportBugUrl} />}
-                    <QuickAction title="Privacy" description="What the game keeps and sends" symbol="§" href={PRIVACY_HREF} />
+                    {reportBugUrl && <QuickAction title="Report a Bug" description="Open the issue/report page" symbol="alert" href={reportBugUrl} />}
+                    <QuickAction title="Privacy" description="What the game keeps and sends" symbol="privacy" href={PRIVACY_HREF} />
                 </div>
                 <div style={{ alignItems: isMobile ? "stretch" : "center", display: "flex", flexDirection: isMobile ? "column" : "row", gap: "0.55rem", justifyContent: "space-between" }}>
-                    <span style={{ color: "rgba(255,255,255,0.24)", fontSize: "0.6rem" }}>Community</span>
+                    <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>Community</span>
                     <SocialLinks discordUrl={discordUrl} redditUrl={redditUrl} githubUrl={githubUrl} />
                 </div>
             </QuickMenuPanel>
         );
     } else {
         panelContent = (
-            <QuickMenuPanel title="Tools" description="High-frequency in-game tools should stay one click away.">
+            <QuickMenuPanel title="Tools">
                 <div style={grid}>
                     {typeof onOpenCheats === "function" && (
-                        <QuickAction title="Cheats" description="Game master tools and world editing" symbol="⌁" tone="slate" onClick={() => runAndClose(onOpenCheats)} />
+                        <QuickAction title="Cheats" description="Game master tools and world editing" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
                     )}
                     {typeof onOpenEvents === "function" && (
-                        <QuickAction title="Events / Timeline" description="Review the current turn and world history" symbol="◷" tone="blue" onClick={() => runAndClose(onOpenEvents)} />
+                        <QuickAction title="Events / Timeline" description="Review the current turn and world history" symbol="time" onClick={() => runAndClose(onOpenEvents)} />
                     )}
                     {/* This branch's own tool, in the same row: every AI call with its prompt,
                         answer and cost. Continuum has no counterpart. */}
                     {typeof onOpenDebugConsole === "function" && (
-                        <QuickAction title="AI debug console" description="Every AI call, its prompt, answer and cost" symbol="◈" onClick={() => runAndClose(onOpenDebugConsole)} />
+                        <QuickAction title="AI debug console" description="Every AI call, its prompt, answer and cost" symbol="console" onClick={() => runAndClose(onOpenDebugConsole)} />
                     )}
                     {/* The last slot of the row is the community's: two half-width
                         tiles, each nothing but the brand's own mark on the brand's own
                         colour. No words - the logos say where they go. */}
                     <div style={{ display: "grid", gap: "0.55rem", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-                        <CommunityTile href={DISCORD_URL} label="Join the Discord" color={DISCORD_BLURPLE}><DiscordMark /></CommunityTile>
-                        <CommunityTile href={REDDIT_URL} label="Open r/OpenHistoria on Reddit" color={REDDIT_ORANGERED}><RedditMark /></CommunityTile>
+                        <CommunityTile href={DISCORD_URL} label="Join the Discord"><DiscordMark /></CommunityTile>
+                        <CommunityTile href={REDDIT_URL} label="Open r/OpenHistoria on Reddit"><RedditMark /></CommunityTile>
                     </div>
                 </div>
             </QuickMenuPanel>
@@ -3559,7 +3444,7 @@ const SettingsMenu = ({
     return (
         <div
         ref={menuRef}
-        className={`oh-menu-card ${menuEntrance}`}
+        className={`oh-menu-card ${menuEntrance} orb-panel`}
         style={{
             ...baseStyle,
             // On the button's own corner: the menu is the button, grown.
@@ -3577,25 +3462,25 @@ const SettingsMenu = ({
             alignItems: "stretch",
             justifyContent: "flex-start",
             height: "auto",
-            background: "var(--oh-ui-overlay, rgba(32,32,35,0.63))",
-            border: "1px solid var(--oh-ui-line, var(--oh-hud-border))",
-            boxShadow: "var(--oh-hud-shadow)",
+            background: "var(--orb-panel)",
+            border: "1px solid var(--orb-line-soft)",
+            boxShadow: "var(--orb-shadow)",
         }}
         >
-            <div style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.75rem", margin: "-0.1rem -0.1rem 0.75rem", padding: "0 0.1rem 0.7rem" }}>
-                <img alt="Orbis" src="/logo.png" style={{ borderRadius: "8px", flexShrink: 0, height: "2.25rem", width: "2.25rem" }} />
+            <div style={{ alignItems: "center", borderBottom: "1px solid var(--orb-line-soft)", display: "flex", gap: "0.75rem", margin: "-0.1rem -0.1rem 0.75rem", padding: "0 0.1rem 0.7rem" }}>
+                <img alt="Orbis" src="/logo.png" style={{ borderRadius: "var(--orb-radius-in)", flexShrink: 0, height: "2.25rem", width: "2.25rem" }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.55rem" }}>
-                        <span style={{ color: "#f8fafc", fontSize: "0.92rem", fontWeight: 900 }}>{context?.scenarioName || context?.gameName || "Orbis"}</span>
+                        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>{context?.scenarioName || context?.gameName || "Orbis"}</span>
                     </div>
-                    <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.61rem", marginTop: "0.15rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {[context?.countryName ? `Playing as ${context.countryName}` : "", context?.date || ""].filter(Boolean).join(" · ") || "Game menu"}
                     </div>
                 </div>
-                <button type="button" className="oh-tap" onClick={() => onClose?.()} aria-label="Close game menu" style={{ alignItems: "center", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "8px", color: "rgba(255,255,255,0.58)", cursor: "pointer", display: "flex", fontSize: "1rem", height: "2rem", justifyContent: "center", width: "2rem" }}>×</button>
+                <Button quiet onClick={() => onClose?.()} aria-label="Close game menu"><Icon name="close" /></Button>
             </div>
 
-            <div style={{ background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.03))", border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.07))", borderRadius: "10px", display: "flex", gap: "0.2rem", padding: "0.2rem", marginBottom: "0.8rem", overflowX: "auto", scrollbarWidth: "none" }}>
+            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", gap: "0.2rem", padding: "0.2rem", marginBottom: "0.8rem", overflowX: "auto", scrollbarWidth: "thin" }}>
                 {QUICK_MENU_TABS.map((tab) => (
                     <QuickMenuTabButton key={tab.key} label={tab.label} selected={activeQuickTab === tab.key} onClick={() => setActiveQuickTab(tab.key)} fill={isMobile} />
                 ))}

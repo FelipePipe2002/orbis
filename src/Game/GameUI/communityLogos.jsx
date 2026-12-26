@@ -19,12 +19,10 @@ export const DiscordMark = (props) => mark(DISCORD_PATH, props);
 export const RedditMark = (props) => mark(REDDIT_PATH, props);
 
 // The two brands' own colours, for the tile behind each mark.
-export const DISCORD_BLURPLE = "#5865f2";
-export const REDDIT_ORANGERED = "#ff4500";
 
-// A square tile that is nothing but the mark on its brand colour: the logo is
+// The two links share the surrounding panel’s palette. The logo is
 // the label, the tooltip and the accessible name say where it goes.
-export const CommunityTile = ({ href, label, color, children, minHeight = "4.35rem" }) => (
+export const CommunityTile = ({ href, label, children, minHeight = "3rem" }) => (
     <a
         href={href}
         target="_blank"
@@ -33,10 +31,10 @@ export const CommunityTile = ({ href, label, color, children, minHeight = "4.35r
         title={label}
         style={{
             alignItems: "center",
-            background: color,
-            border: "1px solid rgba(255,255,255,0.14)",
-            borderRadius: "11px",
-            color: "#fff",
+            background: "var(--orb-raised)",
+            border: "1px solid var(--orb-line)",
+            borderRadius: "var(--orb-radius-in)",
+            color: "var(--orb-brass-bright)",
             display: "flex",
             justifyContent: "center",
             minHeight,

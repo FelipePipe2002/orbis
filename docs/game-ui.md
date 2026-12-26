@@ -548,6 +548,8 @@ Ownership/name resolution is done in **one namespace** (country display name) �
 
 ## 10. Settings — `src/Game/GameUI/settings.jsx`
 
+The desktop workspace builds its section index from headings that are present for this device and scope. Choosing a page returns the reader to the top. A single switch button owns the whole row. Connection summaries show whether an endpoint is configured. Keys are masked when focus leaves the input and eye control, and when changing connections.
+
 `SettingsButton` (the ☰ game-menu button) sits top-left (z 9999) and toggles `SettingsMenu`. The menu has four quick tabs (`QUICK_MENU_TABS`): **Game** (the session card and **Game Management**), **Tools** (**Cheats**, **Events / Timeline**, the **AI debug console**, and the Discord and Reddit tiles), **Settings** (one button per section below) and **Help** (**Guides**, which opens `/guides/` in a new window that the desktop app hands to the system browser, or the website's copy on Android, whose APK leaves the guides out; **Report a Bug**; the community links). Cheats and Guides are buttons inside the Tools and Help panels, not tabs of their own. A Settings button opens `SettingsWorkspace`, a full-screen portal with four sections (`SETTINGS_SECTIONS`): General, Map, AI and Advanced.
 
 | Section | Group | Controls | Persists to / calls |

@@ -65,10 +65,10 @@ test("Events and Timeline use shared surfaces without changing skip guards", () 
 });
 
 test("Tools / Cheats chrome consumes theme tokens without changing administrative operations", () => {
-  assert.match(settings, /const QuickAction = [\s\S]*?neutral: \{ background: "var\(--oh-ui-overlay-card,/);
-  assert.match(settings, /const QuickMenuTabButton = [\s\S]*?background: selected \? "var\(--oh-ui-active,/);
+  assert.match(settings, /const QuickAction = [\s\S]*?className="quick-action"/);
+  assert.match(settings, /const QuickMenuTabButton = [\s\S]*?className="orb-tab" aria-pressed=\{selected\}/);
   assert.match(settings, /className=\{\x60oh-menu-card/);
-  assert.match(settings, /background: "var\(--oh-ui-overlay, rgba\(32,32,35,0\.63\)\)"/);
+  assert.match(settings, /background: "var\(--orb-panel\)"/);
   assert.match(cheats, /const inputStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-strong,/);
   assert.match(cheats, /const homeToolButtonStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-card,/);
   assert.match(cheats, /className="oh-hud-panel"[\s\S]*?background: "var\(--oh-ui-overlay,/);

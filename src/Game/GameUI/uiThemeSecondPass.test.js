@@ -37,8 +37,9 @@ test("Actions and Settings controls use the active palette", () => {
   assert.match(actions, /<Write ref=\{boxRef\} className="actions-composer"/);
   assert.match(actions, /<Button primary onClick=\{onSubmit\} disabled=\{!ready\}/);
   assert.doesNotMatch(actions, /#3b82f6|#2563eb/);
-  assert.match(settings, /const primaryButtonStyle = \{[\s\S]*?backgroundColor: "var\(--oh-ui-active,/);
-  assert.match(settings, /backgroundColor: enabled \? \(inactive \? "var\(--oh-ui-hover,/);
+  assert.match(settings, /const primaryButtonStyle = \{[\s\S]*?backgroundColor: "var\(--orb-act\)"/);
+  assert.match(settings, /role="switch"\s+aria-checked=\{Boolean\(enabled\)\}/);
+  assert.match(read("./orbis/settings.css"), /\.pref-toggle\[aria-checked=true\] \.pref-track \{ background: var\(--orb-act\)/);
   assert.match(settings, /data-oh-theme-hud=""/);
 });
 

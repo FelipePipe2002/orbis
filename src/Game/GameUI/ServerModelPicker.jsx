@@ -51,9 +51,9 @@ export const ServerModelPicker = ({ endpoint = "", apiKey = "", value = "", onCh
           onChange={(event) => onChange(event.target.value)}
           style={{ ...styles.input, cursor: models.length ? "pointer" : "default", flex: 1, minWidth: 0 }}
         >
-          <option value="" disabled style={{ color: "black" }}>{state === "loading" ? "Looking for models…" : "Choose a model"}</option>
+          <option value="" disabled style={{ color: "var(--orb-text)" }}>{state === "loading" ? "Looking for models…" : "Choose a model"}</option>
           {models.map((model) => (
-            <option key={model.id} value={model.id} data-no-translate style={{ color: "black" }}>{model.loaded ? `${model.id} ●` : model.id}</option>
+            <option key={model.id} value={model.id} data-no-translate style={{ color: "var(--orb-text)" }}>{model.loaded ? `${model.id} ●` : model.id}</option>
           ))}
         </select>
         <button type="button" className="oh-tap-row" onClick={() => setRound((current) => current + 1)} style={{ ...styles.button, flexShrink: 0 }}>Refresh</button>
