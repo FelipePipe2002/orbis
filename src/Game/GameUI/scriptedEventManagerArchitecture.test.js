@@ -26,7 +26,7 @@ test("scripted event rule authoring exposes no-conditions and independent writab
 });
 
 test("all native select options in the manager retain explicit dark popup colors", () => {
-  assert.match(source, /const optionStyle = \{\s*backgroundColor: "#1a1b1f",\s*color: "#f8fafc"/s);
+  assert.match(source, /const optionStyle = \{\s*backgroundColor: "var\(--orb-panel\)",\s*color: "var\(--orb-text\)"/s);
   const selectBlocks = [...source.matchAll(/<select\b[\s\S]*?<\/select>/g)].map((match) => match[0]);
   assert.ok(selectBlocks.length >= 5);
   for (const block of selectBlocks) {

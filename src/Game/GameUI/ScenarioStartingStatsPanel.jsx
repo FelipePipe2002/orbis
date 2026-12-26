@@ -15,12 +15,12 @@ import { fillStartingStats } from "../AI/startingStatsFill.js";
 import { fillBatch, fromSpreadsheet, missingRows, readFigure, shownFigures, startingRoster, startingRows, toSpreadsheet, withFigures } from "./scenarioStartingStats.js";
 
 const buttonStyle = {
-  alignItems: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "9px", color: "rgba(246,246,248,0.92)", cursor: "pointer",
-  display: "inline-flex", fontSize: "0.74rem", fontWeight: 700, gap: "0.35rem", justifyContent: "center", minHeight: "2rem", padding: "0 0.8rem",
+  alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer",
+  display: "inline-flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.35rem", justifyContent: "center", minHeight: "2rem", padding: "0 0.8rem",
 };
-const primaryStyle = { ...buttonStyle, background: "rgba(43,193,243,0.16)", borderColor: "rgba(43,193,243,0.4)", color: "#e0f6fe" };
-const hintStyle = { color: "rgba(255,255,255,0.55)", fontSize: "0.7rem", lineHeight: 1.5 };
-const inputStyle = { background: "#20242b", border: "1px solid rgba(255,255,255,0.13)", borderRadius: "8px", boxSizing: "border-box", color: "#f8fafc", colorScheme: "dark", fontSize: "0.8rem", padding: "0.5rem 0.6rem", width: "100%" };
+const primaryStyle = { ...buttonStyle, background: "var(--orb-act)", borderColor: "var(--orb-act-edge)", color: "var(--orb-act-ink)" };
+const hintStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
+const inputStyle = { background: "var(--orb-panel)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-text)", colorScheme: "dark", fontSize: "var(--orb-small)", padding: "0.5rem 0.6rem", width: "100%" };
 const SHOWN_FIRST = 12;
 const off = (disabled) => (disabled ? { cursor: "default", opacity: 0.5 } : {});
 
@@ -37,23 +37,23 @@ const CountryForm = ({ name, almanac, countryKey, rows, saving, onSave }) => {
     if (await onSave(Object.fromEntries(changed.map((row) => [row.key, readFigure(row, typed[row.key])])))) setTyped({});
   };
   return (
-    <form onSubmit={save} style={{ borderTop: "1px solid rgba(255,255,255,0.08)", display: "grid", gap: "0.85rem", padding: "0.8rem" }}>
+    <form onSubmit={save} style={{ borderTop: "1px solid var(--orb-line-soft)", display: "grid", gap: "0.85rem", padding: "0.8rem" }}>
       {groups.map((group) => (
         <fieldset key={group} style={{ border: 0, margin: 0, minWidth: 0, padding: 0 }}>
-          <legend style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.74rem", fontWeight: 800, marginBottom: "0.45rem", padding: 0 }}>{group}</legend>
+          <legend style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.45rem", padding: 0 }}>{group}</legend>
           <div style={{ display: "grid", gap: "0.6rem", gridTemplateColumns: "repeat(auto-fill, minmax(9.5rem, 1fr))" }}>
             {rows.filter((row) => row.group === group).map((row) => (
               <label key={row.key} style={{ display: "grid", gap: "0.25rem" }} title={row.description}>
-                <span style={{ color: "rgba(255,255,255,0.66)", fontSize: "0.68rem", fontWeight: 650 }}>{row.label}</span>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 650 }}>{row.label}</span>
                 <input
                   aria-invalid={wrong.has(row.key)}
                   inputMode={row.text ? undefined : "decimal"}
                   onChange={(event) => setTyped((now) => ({ ...now, [row.key]: event.target.value }))}
-                  style={{ ...inputStyle, ...(wrong.has(row.key) ? { borderColor: "#f87171" } : {}) }}
+                  style={{ ...inputStyle, ...(wrong.has(row.key) ? { borderColor: "var(--orb-risk-line)" } : {}) }}
                   type="text"
                   value={value(row.key)}
                 />
-                {wrong.has(row.key) ? <span role="alert" style={{ color: "#fca5a5", fontSize: "0.66rem" }}>{Number.isFinite(row.minimum) && Number.isFinite(row.maximum) ? `A number from ${row.minimum} to ${row.maximum}.` : "A number."}</span> : null}
+                {wrong.has(row.key) ? <span role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)" }}>{Number.isFinite(row.minimum) && Number.isFinite(row.maximum) ? `A number from ${row.minimum} to ${row.maximum}.` : "A number."}</span> : null}
               </label>
             ))}
           </div>
@@ -135,13 +135,13 @@ const ScenarioStartingStatsPanel = ({ details, onDetailsChange, definition, game
   const shown = showAll || wanted ? found : found.slice(0, SHOWN_FIRST);
   const brief = (key) => { const has = shownFigures(almanac, key, rows); return rows.filter((row) => !row.text && has[row.key] !== undefined).slice(0, 3).map((row) => `${row.label.replace(/ \(.*/, "")} ${Number(has[row.key]).toLocaleString(undefined, { maximumSignificantDigits: 3 })}${row.scale === 1e6 ? "M" : row.scale === 1e9 ? "B" : ""}`).join(" · "); };
   return (
-    <div data-oh-starting-stats="" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.92rem", fontWeight: 800 }}>What each country begins with</div>
+    <div data-oh-starting-stats="" style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginBottom: "0.95rem", padding: "0.9rem" }}>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>What each country begins with</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>
         A country with all its figures has its statistics from the first day of a game, the same in every game and without waiting for the AI. What you leave empty the AI works out in the game, from what you did fill in.
       </div>
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.8rem" }}>
-        <span style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.74rem", fontWeight: 700, marginRight: "0.3rem" }}>{`${filled} of ${roster.length} countries are complete.`}</span>
+        <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, marginRight: "0.3rem" }}>{`${filled} of ${roster.length} countries are complete.`}</span>
         {working === "fill"
           ? <button className="oh-tap" onClick={() => { stopped.current = true; }} style={buttonStyle} type="button">Stop</button>
           : <button className="oh-tap" disabled={Boolean(working) || !scenarioId || filled >= roster.length} onClick={fill} style={{ ...primaryStyle, ...off(Boolean(working) || !scenarioId || filled >= roster.length) }} type="button">Fill in what is missing with AI</button>}
@@ -149,26 +149,26 @@ const ScenarioStartingStatsPanel = ({ details, onDetailsChange, definition, game
         <button className="oh-tap" disabled={Boolean(working) || !scenarioId} onClick={() => file.current?.click()} style={{ ...buttonStyle, ...off(Boolean(working) || !scenarioId) }} type="button">{working === "load" ? "Reading…" : "Load a spreadsheet"}</button>
         <input accept={acceptFor(".csv,.tsv,.txt,text/csv")} aria-label="Load a spreadsheet" onChange={(event) => { const [picked] = event.target.files; event.target.value = ""; void upload(picked); }} ref={file} style={{ display: "none" }} type="file" />
       </div>
-      {progress ? <div aria-live="polite" style={{ ...hintStyle, color: "rgba(255,255,255,0.78)", marginTop: "0.5rem" }}>{progress}</div> : null}
-      {message ? <div aria-live="polite" style={{ ...hintStyle, color: "rgba(255,255,255,0.78)", marginTop: "0.5rem" }}>{message}</div> : null}
-      {error ? <div role="alert" style={{ ...hintStyle, color: "#fca5a5", marginTop: "0.5rem" }}>{error}</div> : null}
+      {progress ? <div aria-live="polite" style={{ ...hintStyle, color: "var(--orb-text)", marginTop: "0.5rem" }}>{progress}</div> : null}
+      {message ? <div aria-live="polite" style={{ ...hintStyle, color: "var(--orb-text)", marginTop: "0.5rem" }}>{message}</div> : null}
+      {error ? <div role="alert" style={{ ...hintStyle, color: "var(--orb-brass-bright)", marginTop: "0.5rem" }}>{error}</div> : null}
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.6rem", marginTop: "0.9rem" }}>
         <input aria-label="Find a country" onChange={(event) => setSearch(event.target.value)} placeholder="Find a country…" style={{ ...inputStyle, flex: "1 1 12rem", width: "auto" }} type="search" value={search} />
-        <label style={{ alignItems: "center", color: "rgba(255,255,255,0.78)", cursor: "pointer", display: "inline-flex", fontSize: "0.74rem", gap: "0.4rem", minHeight: touch ? "2.75rem" : "2rem" }}>
+        <label style={{ alignItems: "center", color: "var(--orb-text)", cursor: "pointer", display: "inline-flex", fontSize: "var(--orb-small)", gap: "0.4rem", minHeight: touch ? "2.75rem" : "2rem" }}>
           <input checked={onlyMissing} onChange={(event) => setOnlyMissing(event.target.checked)} type="checkbox" />Only those with something missing
         </label>
       </div>
-      <ul style={{ border: "1px solid rgba(255,255,255,0.08)", borderRadius: "11px", listStyle: "none", margin: "0.6rem 0 0", overflow: "hidden", padding: 0 }}>
+      <ul style={{ border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", listStyle: "none", margin: "0.6rem 0 0", overflow: "hidden", padding: 0 }}>
         {shown.map(({ key, name }, index) => {
           const opened = open === key;
           const has = counts.get(key);
           return (
-            <li key={key} style={{ background: opened ? "rgba(255,255,255,0.045)" : "transparent", borderTop: index ? "1px solid rgba(255,255,255,0.06)" : 0 }}>
-              <button aria-expanded={opened} onClick={() => setOpen(opened ? "" : key)} style={{ alignItems: "center", background: "none", border: 0, color: "inherit", cursor: "pointer", display: "flex", gap: "0.7rem", minHeight: touch ? "2.9rem" : "2.4rem", padding: "0.35rem 0.8rem", textAlign: "left", width: "100%" }} type="button">
-                <span aria-hidden="true" style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", width: "0.7rem" }}>{opened ? "▾" : "▸"}</span>
-                <span data-no-translate style={{ color: "rgba(255,255,255,0.93)", flex: "0 1 auto", fontSize: "0.8rem", fontWeight: 700 }}>{name}</span>
+            <li key={key} style={{ background: opened ? "var(--orb-raised)" : "transparent", borderTop: index ? "1px solid var(--orb-line-soft)" : 0 }}>
+              <button aria-expanded={opened} onClick={() => setOpen(opened ? "" : key)} style={{ alignItems: "center", background: "none", border: 0, color: "inherit", cursor: "pointer", display: "flex", gap: "0.7rem", minHeight: touch ? "2.9rem" : "2.4rem", padding: "0.35rem 0.8rem", textAlign: "start", width: "100%" }} type="button">
+                <span aria-hidden="true" style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", width: "0.7rem" }}>{opened ? "▾" : "▸"}</span>
+                <span data-no-translate style={{ color: "var(--orb-text)", flex: "0 1 auto", fontSize: "var(--orb-small)", fontWeight: 700 }}>{name}</span>
                 <span style={{ ...hintStyle, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{brief(key)}</span>
-                <span style={{ color: has === rows.length ? "#86efac" : has ? "#fde047" : "rgba(255,255,255,0.5)", flex: "0 0 auto", fontSize: "0.7rem", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{has === rows.length ? "Complete" : has ? `${has} of ${rows.length}` : "Empty"}</span>
+                <span style={{ color: has === rows.length ? "var(--orb-good)" : has ? "var(--orb-brass-bright)" : "var(--orb-muted)", flex: "0 0 auto", fontSize: "var(--orb-small)", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{has === rows.length ? "Complete" : has ? `${has} of ${rows.length}` : "Empty"}</span>
               </button>
               {opened ? <CountryForm almanac={almanac} countryKey={key} name={name} onSave={(figures) => doing("save", () => store(details, { [key]: figures }))} rows={rows} saving={working === "save"} /> : null}
             </li>

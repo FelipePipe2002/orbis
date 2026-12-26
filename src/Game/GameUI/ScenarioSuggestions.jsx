@@ -14,6 +14,7 @@
 //  - SuggestionsBanner / SuggestionCountBadge: the library telling an author
 //    that somebody suggested changes to their scenario.
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
@@ -52,46 +53,46 @@ import { languageDisplayName } from "../../runtime/i18n.js";
 // ---- looks (the library's own) -------------------------------------------------
 
 const cardStyle = {
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: "18px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   marginBottom: "0.95rem",
   padding: "0.9rem",
 };
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "9px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 600,
   gap: "0.4rem",
   justifyContent: "center",
   minHeight: "2.1rem",
   padding: "0 0.9rem",
 };
-const primaryButtonStyle = { ...buttonStyle, background: "color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 22%, transparent)", borderColor: "color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 50%, transparent)", color: "#fff" };
-const quietTextStyle = { color: "rgba(255,255,255,0.58)", fontSize: "0.78rem", lineHeight: 1.5 };
+const primaryButtonStyle = { ...buttonStyle, background: "color-mix(in srgb, var(--orb-brass-lit) 22%, transparent)", borderColor: "color-mix(in srgb, var(--orb-brass-lit) 50%, transparent)", color: "var(--orb-text)" };
+const quietTextStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
 const labelStyle = {
-  color: "rgba(255,255,255,0.72)",
+  color: "var(--orb-text)",
   display: "block",
-  fontSize: "0.72rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   letterSpacing: "0.05em",
   marginBottom: "0.4rem",
   textTransform: "uppercase",
 };
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "12px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "#f8fafc",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.88rem",
+  fontSize: "var(--orb-base)",
   outline: "none",
   padding: "0.7rem 0.8rem",
   width: "100%",
@@ -99,16 +100,16 @@ const inputStyle = {
 const tapFit = (style, touch) => (touch ? { ...style, minHeight: undefined } : style);
 
 const STATUS_COLORS = {
-  conflict: { background: "rgba(245,158,11,0.14)", border: "rgba(245,158,11,0.45)", color: "#fbbf24" },
-  applied: { background: "rgba(34,197,94,0.12)", border: "rgba(34,197,94,0.4)", color: "#86efac" },
-  missing: { background: "rgba(148,163,184,0.12)", border: "rgba(148,163,184,0.4)", color: "#cbd5e1" },
+  conflict: { background: "var(--orb-watch-bg)", border: "var(--orb-line-chosen)", color: "var(--orb-brass-bright)" },
+  applied: { background: "var(--orb-good-bg)", border: "var(--orb-line-chosen)", color: "var(--orb-good)" },
+  missing: { background: "var(--orb-hover)", border: "var(--orb-line-chosen)", color: "var(--orb-text)" },
 };
 const Badge = ({ kind, children, title }) => {
   const colors = STATUS_COLORS[kind] ?? STATUS_COLORS.missing;
   return (
     <span
       title={title}
-      style={{ background: colors.background, border: `1px solid ${colors.border}`, borderRadius: 999, color: colors.color, fontSize: "0.68rem", fontWeight: 700, padding: "0.15rem 0.5rem", whiteSpace: "nowrap" }}
+      style={{ background: colors.background, border: `1px solid ${colors.border}`, borderRadius: "var(--orb-radius-in)", color: colors.color, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.15rem 0.5rem", whiteSpace: "nowrap" }}
     >
       {children}
     </span>
@@ -187,15 +188,15 @@ const describeDetailChange = (change) => {
 const TrackedText = ({ before, after }) => {
   const parts = useMemo(() => diffWords(before, after), [before, after]);
   return (
-    <div data-no-translate style={{ background: "rgba(0,0,0,0.22)", borderRadius: 10, fontSize: "0.8rem", lineHeight: 1.55, maxHeight: "12rem", overflow: "auto", padding: "0.55rem 0.65rem", whiteSpace: "pre-wrap" }}>
+    <div data-no-translate style={{ background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-small)", lineHeight: 1.55, maxHeight: "12rem", overflow: "auto", padding: "0.55rem 0.65rem", whiteSpace: "pre-wrap" }}>
       {parts.map((part, index) => (
         <span
           key={index}
           style={part.type === "add"
-            ? { background: "rgba(34,197,94,0.18)", color: "#bbf7d0", textDecoration: "underline" }
+            ? { background: "var(--orb-good-bg)", color: "var(--orb-good)", textDecoration: "underline" }
             : part.type === "del"
-              ? { background: "rgba(248,113,113,0.16)", color: "#fecaca", textDecoration: "line-through" }
-              : { color: "rgba(255,255,255,0.78)" }}
+              ? { background: "var(--orb-risk-bg)", color: "var(--orb-brass-bright)", textDecoration: "line-through" }
+              : { color: "var(--orb-text)" }}
         >
           {part.text}
         </span>
@@ -238,9 +239,9 @@ const DetailValue = ({ change, coverBefore }) => {
     const src = change.to?.base64 ? `data:${change.to.contentType || "image/jpeg"};base64,${change.to.base64}` : null;
     return (
       <div style={{ alignItems: "center", display: "flex", gap: "0.6rem" }}>
-        {coverBefore ? <img alt="" src={coverBefore} style={{ borderRadius: 8, height: "3.4rem", objectFit: "cover", opacity: 0.6, width: "6rem" }} /> : <span style={quietTextStyle}>No cover</span>}
+        {coverBefore ? <img alt="" src={coverBefore} style={{ borderRadius: "var(--orb-radius-in)", height: "3.4rem", objectFit: "cover", opacity: 0.6, width: "6rem" }} /> : <span style={quietTextStyle}>No cover</span>}
         <span style={quietTextStyle}>→</span>
-        {src ? <img alt="" src={src} style={{ borderRadius: 8, height: "3.4rem", objectFit: "cover", width: "6rem" }} /> : <span style={quietTextStyle}>No cover</span>}
+        {src ? <img alt="" src={src} style={{ borderRadius: "var(--orb-radius-in)", height: "3.4rem", objectFit: "cover", width: "6rem" }} /> : <span style={quietTextStyle}>No cover</span>}
       </div>
     );
   }
@@ -261,11 +262,11 @@ const DetailValue = ({ change, coverBefore }) => {
       <div style={{ display: "grid", gap: "0.2rem" }}>
         <div style={quietTextStyle}>{text}</div>
         {paths.slice(0, POLITICS_PATHS_SHOWN).map((entry) => (
-          <div data-no-translate key={entry.path} style={{ fontSize: "0.76rem", lineHeight: 1.45, overflowWrap: "anywhere" }}>
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>{entry.path}: </span>
-            <span style={{ color: "#fecaca", textDecoration: "line-through" }}>{politicsValueText(entry.from)}</span>
-            <span style={{ color: "rgba(255,255,255,0.5)" }}> → </span>
-            <span style={{ color: "#bbf7d0" }}>{politicsValueText(entry.to)}</span>
+          <div data-no-translate key={entry.path} style={{ fontSize: "var(--orb-small)", lineHeight: 1.45, overflowWrap: "anywhere" }}>
+            <span style={{ color: "var(--orb-muted)" }}>{entry.path}: </span>
+            <span style={{ color: "var(--orb-brass-bright)", textDecoration: "line-through" }}>{politicsValueText(entry.from)}</span>
+            <span style={{ color: "var(--orb-muted)" }}> → </span>
+            <span style={{ color: "var(--orb-good)" }}>{politicsValueText(entry.to)}</span>
           </div>
         ))}
         {paths.length > POLITICS_PATHS_SHOWN ? <div data-no-translate style={quietTextStyle}>…</div> : null}
@@ -282,9 +283,9 @@ const DetailValue = ({ change, coverBefore }) => {
     const changed = Object.keys(after).filter((source) => before[source] !== after[source]).length;
     const removed = Object.keys(before).filter((source) => !Object.hasOwn(after, source)).length;
     return (
-      <div style={{ display: "grid", gap: "0.2rem", fontSize: "0.76rem" }}>
-        {changed ? <div style={{ color: "#bbf7d0" }}>{`${changed} new or changed translations`}</div> : null}
-        {removed ? <div style={{ color: "#fecaca" }}>{`${removed} translations taken out`}</div> : null}
+      <div style={{ display: "grid", gap: "0.2rem", fontSize: "var(--orb-small)" }}>
+        {changed ? <div style={{ color: "var(--orb-good)" }}>{`${changed} new or changed translations`}</div> : null}
+        {removed ? <div style={{ color: "var(--orb-brass-bright)" }}>{`${removed} translations taken out`}</div> : null}
       </div>
     );
   }
@@ -303,23 +304,23 @@ const DetailValue = ({ change, coverBefore }) => {
     return (
       <div style={{ display: "grid", gap: "0.2rem" }}>
         {louder.map((situation) => (
-          <div key={`volume-${situation}`} style={{ fontSize: "0.76rem", lineHeight: 1.45, overflowWrap: "anywhere" }}>
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>{MUSIC_SITUATION_LABELS[situation]}</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.55)" }}>{", "}</span>
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>{"Volume"}</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.55)" }}>{": "}</span>
-            <span data-no-translate style={{ color: "#fecaca", textDecoration: "line-through" }}>{`${volumeBefore[situation]}%`}</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.5)" }}>{" → "}</span>
-            <span data-no-translate style={{ color: "#bbf7d0" }}>{`${volumeAfter[situation]}%`}</span>
+          <div key={`volume-${situation}`} style={{ fontSize: "var(--orb-small)", lineHeight: 1.45, overflowWrap: "anywhere" }}>
+            <span style={{ color: "var(--orb-muted)" }}>{MUSIC_SITUATION_LABELS[situation]}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)" }}>{", "}</span>
+            <span style={{ color: "var(--orb-muted)" }}>{"Volume"}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)" }}>{": "}</span>
+            <span data-no-translate style={{ color: "var(--orb-brass-bright)", textDecoration: "line-through" }}>{`${volumeBefore[situation]}%`}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)" }}>{" → "}</span>
+            <span data-no-translate style={{ color: "var(--orb-good)" }}>{`${volumeAfter[situation]}%`}</span>
           </div>
         ))}
         {changed.map((situation) => (
-          <div key={situation} style={{ fontSize: "0.76rem", lineHeight: 1.45, overflowWrap: "anywhere" }}>
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>{MUSIC_SITUATION_LABELS[situation]}</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.55)" }}>{": "}</span>
-            <span data-no-translate style={{ color: "#fecaca", textDecoration: "line-through" }}>{idsOf(before, situation) || "—"}</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.5)" }}>{" → "}</span>
-            <span data-no-translate style={{ color: "#bbf7d0" }}>{idsOf(after, situation) || "—"}</span>
+          <div key={situation} style={{ fontSize: "var(--orb-small)", lineHeight: 1.45, overflowWrap: "anywhere" }}>
+            <span style={{ color: "var(--orb-muted)" }}>{MUSIC_SITUATION_LABELS[situation]}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)" }}>{": "}</span>
+            <span data-no-translate style={{ color: "var(--orb-brass-bright)", textDecoration: "line-through" }}>{idsOf(before, situation) || "—"}</span>
+            <span data-no-translate style={{ color: "var(--orb-muted)" }}>{" → "}</span>
+            <span data-no-translate style={{ color: "var(--orb-good)" }}>{idsOf(after, situation) || "—"}</span>
           </div>
         ))}
       </div>
@@ -327,12 +328,12 @@ const DetailValue = ({ change, coverBefore }) => {
   }
   const color = /^#[0-9a-f]{6}$/i;
   return (
-    <div data-no-translate style={{ alignItems: "center", display: "flex", flexWrap: "wrap", fontSize: "0.8rem", gap: "0.45rem" }}>
-      {color.test(String(change.from ?? "")) && <span style={{ background: change.from, borderRadius: 4, display: "inline-block", height: 14, width: 14 }} />}
-      <span style={{ color: "#fecaca", textDecoration: "line-through" }}>{valueText(change.from)}</span>
-      <span style={{ color: "rgba(255,255,255,0.5)" }}>→</span>
-      {color.test(String(change.to ?? "")) && <span style={{ background: change.to, borderRadius: 4, display: "inline-block", height: 14, width: 14 }} />}
-      <span style={{ color: "#bbf7d0" }}>{valueText(change.to)}</span>
+    <div data-no-translate style={{ alignItems: "center", display: "flex", flexWrap: "wrap", fontSize: "var(--orb-small)", gap: "0.45rem" }}>
+      {color.test(String(change.from ?? "")) && <span style={{ background: change.from, borderRadius: "var(--orb-radius-in)", display: "inline-block", height: 14, width: 14 }} />}
+      <span style={{ color: "var(--orb-brass-bright)", textDecoration: "line-through" }}>{valueText(change.from)}</span>
+      <span style={{ color: "var(--orb-muted)" }}>→</span>
+      {color.test(String(change.to ?? "")) && <span style={{ background: change.to, borderRadius: "var(--orb-radius-in)", display: "inline-block", height: 14, width: 14 }} />}
+      <span style={{ color: "var(--orb-good)" }}>{valueText(change.to)}</span>
     </div>
   );
 };
@@ -340,11 +341,11 @@ const DetailValue = ({ change, coverBefore }) => {
 const DetailChangeRow = ({ change, status, decision, canUndo = true, busy, readOnly, onAccept, onReject, onUndo, coverBefore, touch }) => {
   const label = describeDetailChange(change);
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, display: "grid", gap: "0.45rem", padding: "0.65rem 0.75rem" }}>
+    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "grid", gap: "0.45rem", padding: "0.65rem 0.75rem" }}>
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
-        <span style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>{label.tab}</span>
-        <span style={{ fontSize: "0.86rem", fontWeight: 700 }}>{label.title}</span>
-        {label.detail ? <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>{label.detail}</span> : null}
+        <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>{label.tab}</span>
+        <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{label.title}</span>
+        {label.detail ? <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>{label.detail}</span> : null}
         <span style={{ flex: 1 }} />
         {!readOnly && status === "conflict" && !decision && (
           <Badge kind="conflict" title="You changed this after you posted the scenario. Accepting replaces your version.">You changed this too</Badge>
@@ -356,7 +357,7 @@ const DetailChangeRow = ({ change, status, decision, canUndo = true, busy, readO
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
           {decision ? (
             <>
-              <span style={{ color: decision === "accepted" ? "#86efac" : "rgba(255,255,255,0.55)", fontSize: "0.78rem", fontWeight: 700 }}>
+              <span style={{ color: decision === "accepted" ? "var(--orb-good)" : "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 700 }}>
                 {decision === "accepted" ? "Accepted" : "Rejected"}
               </span>
               {canUndo
@@ -408,14 +409,14 @@ const MapChangeSummary = ({ changes, decided = null }) => {
         const regions = section.id === "borders" ? borderRegionCounts(changes) : null;
         return (
           <div key={section.id} style={{ display: "grid", gap: "0.1rem" }}>
-            <div style={{ display: "flex", fontSize: "0.82rem", gap: "0.5rem", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", fontSize: "var(--orb-base)", gap: "0.5rem", justifyContent: "space-between" }}>
               <span>{MAP_SECTION_LABELS[section.id]}</span>
-              <span style={{ color: "rgba(255,255,255,0.6)" }}>
+              <span style={{ color: "var(--orb-muted)" }}>
                 {decided ? `${entry.decided} of ${entry.total} decided` : entry.total === 1 ? "1 change" : `${entry.total} changes`}
               </span>
             </div>
             {regions && (regions.merged > 0 || regions.reshaped > 0 || regions.added > 0) && (
-              <div style={{ color: "rgba(255,255,255,0.55)", display: "flex", flexWrap: "wrap", fontSize: "0.76rem", gap: "0 0.6rem" }}>
+              <div style={{ color: "var(--orb-muted)", display: "flex", flexWrap: "wrap", fontSize: "var(--orb-small)", gap: "0 0.6rem" }}>
                 {regions.merged > 0 && <span>{regions.merged === 1 ? "1 region merged into others" : `${regions.merged} regions merged into others`}</span>}
                 {regions.reshaped > 0 && <span>{regions.reshaped === 1 ? "1 region reshaped" : `${regions.reshaped} regions reshaped`}</span>}
                 {regions.added > 0 && <span>{regions.added === 1 ? "1 new region" : `${regions.added} new regions`}</span>}
@@ -436,33 +437,33 @@ const DialogFrame = ({ title, subtitle, onClose, children, footer }) => {
   return (
     <div
       onClick={onClose}
-      style={{ alignItems: isMobile ? "flex-start" : "center", background: "rgba(0,0,0,0.55)", display: "flex", inset: 0, justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}`, position: "fixed", zIndex: 10070 }}
+      style={{ alignItems: isMobile ? "flex-start" : "center", background: "var(--orb-sunken)", display: "flex", inset: 0, justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}`, position: "fixed", zIndex: 10070 }}
     >
       <div
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         style={{
-          background: "var(--oh-ui-surface, #1b1b1e)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          borderRadius: isMobile ? 0 : 22,
-          boxShadow: "0 24px 64px rgba(0,0,0,0.55)",
-          color: "#fff",
+          background: "var(--orb-raised)",
+          border: "1px solid var(--orb-line-soft)",
+          borderRadius: isMobile ? 0 : "var(--orb-radius-in)",
+          boxShadow: "var(--orb-shadow)",
+          color: "var(--orb-text)",
           display: "flex",
           flexDirection: "column",
           maxHeight: isMobile ? APP_HEIGHT : `calc(${APP_HEIGHT} - 3rem)`,
           width: isMobile ? "100%" : "min(46rem, calc(100vw - 2rem))",
         }}
       >
-        <div style={{ alignItems: "flex-start", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", gap: "0.8rem", padding: "1rem 1.1rem 0.85rem" }}>
+        <div style={{ alignItems: "flex-start", borderBottom: "1px solid var(--orb-line-soft)", display: "flex", gap: "0.8rem", padding: "1rem 1.1rem 0.85rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: "1.2rem", fontWeight: 800, letterSpacing: "-0.02em" }}>{title}</div>
+            <div style={{ fontSize: "var(--orb-title)", fontWeight: 700, letterSpacing: "-0.02em" }}>{title}</div>
             {subtitle ? <div style={{ ...quietTextStyle, marginTop: "0.2rem" }}>{subtitle}</div> : null}
           </div>
-          <button type="button" aria-label="Close" className="oh-tap" onClick={onClose} style={{ ...buttonStyle, minWidth: "2.2rem", padding: 0 }}>✕</button>
+          <button type="button" aria-label="Close" className="oh-tap" onClick={onClose} style={{ ...buttonStyle, minWidth: "2.2rem", padding: 0 }}><Icon name="close" /></button>
         </div>
         <div style={{ display: "grid", gap: "0.8rem", overflowY: "auto", padding: "1rem 1.1rem" }}>{children}</div>
-        {footer ? <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: "0.8rem 1.1rem" }}>{footer}</div> : null}
+        {footer ? <div style={{ borderTop: "1px solid var(--orb-line-soft)", display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: "0.8rem 1.1rem" }}>{footer}</div> : null}
       </div>
     </div>
   );
@@ -575,7 +576,7 @@ export const SuggestChangesDialog = ({ scenario, onClose, onUpdate = null }) => 
     >
       {phase === "loading" && <div style={quietTextStyle}>Comparing your copy with the original on the hub…</div>}
       {phase === "error" && (
-        <div style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.34)", borderRadius: 14, color: "#fecaca", padding: "0.7rem 0.8rem" }}>
+        <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", padding: "0.7rem 0.8rem" }}>
           {error}
         </div>
       )}
@@ -583,7 +584,7 @@ export const SuggestChangesDialog = ({ scenario, onClose, onUpdate = null }) => 
         <div style={quietTextStyle}>Your copy is the same as the post. Change something first — in this editor or on the map — and save it, then suggest it.</div>
       )}
       {phase === "outdated" && (
-        <div style={{ ...quietTextStyle, color: "#fde68a" }}>
+        <div style={{ ...quietTextStyle, color: "var(--orb-brass-bright)" }}>
           {canUpdate
             ? "The file this copy came from is not one the community hub offers any more, so your changes cannot be compared with it. Update the scenario first, then make your changes and suggest them."
             : "The community hub no longer offers this scenario, so changes to it cannot be suggested."}
@@ -594,7 +595,7 @@ export const SuggestChangesDialog = ({ scenario, onClose, onUpdate = null }) => 
           <div style={quietTextStyle}>
             This saves a small file with only your changes, not the whole scenario, and opens the scenario's post on GitHub. Comment there with the file attached: the author's game shows them your suggestion, and they accept or reject each change.
           </div>
-          <div style={{ fontSize: "0.86rem", fontWeight: 700 }}>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>
             {counts.details + counts.map === 1 ? "1 change" : `${counts.details + counts.map} changes`}
           </div>
           {detailChanges.length > 0 && (
@@ -628,7 +629,7 @@ export const SuggestChangesDialog = ({ scenario, onClose, onUpdate = null }) => 
       )}
       {phase === "sent" && sent && (
         <>
-          <ol style={{ ...quietTextStyle, color: "rgba(255,255,255,0.82)", display: "grid", gap: "0.35rem", margin: 0, paddingLeft: "1.2rem" }}>
+          <ol style={{ ...quietTextStyle, color: "var(--orb-text)", display: "grid", gap: "0.35rem", margin: 0, paddingLeft: "1.2rem" }}>
             <li>{`The file ${sent.fileName} was saved.`}</li>
             <li>
               {sent.openedPost
@@ -638,7 +639,7 @@ export const SuggestChangesDialog = ({ scenario, onClose, onUpdate = null }) => 
             <li>{sent.copied ? "Paste the comment below: it is already copied." : "Copy the comment below and paste it there."}</li>
             <li>{`Drag ${sent.fileName} into the comment, then click Comment.`}</li>
           </ol>
-          <textarea readOnly data-no-translate style={{ ...inputStyle, fontFamily: "monospace", fontSize: "0.76rem", minHeight: "9rem" }} value={sent.comment} onFocus={(event) => event.target.select()} />
+          <textarea readOnly data-no-translate style={{ ...inputStyle, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", minHeight: "9rem" }} value={sent.comment} onFocus={(event) => event.target.select()} />
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
             <button type="button" className="oh-tap-row" onClick={async () => setSent({ ...sent, copied: await copyToClipboard(sent.comment) })} style={tapFit(buttonStyle, touch)}>Copy the comment</button>
             <a href={`${postUrl}#new_comment_field`} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={{ ...tapFit(buttonStyle, touch), textDecoration: "none" }}>Open the post ↗</a>
@@ -880,17 +881,17 @@ export const SuggestionReviewDialog = ({ scenario, source, onClose, onReviewMap,
     >
       {phase === "loading" && <div style={quietTextStyle}>Opening the suggestion…</div>}
       {error && (
-        <div style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.34)", borderRadius: 14, color: "#fecaca", padding: "0.7rem 0.8rem" }}>
+        <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", padding: "0.7rem 0.8rem" }}>
           {error}
         </div>
       )}
       {phase === "ready" && (
         <>
           {source?.ref?.url && (
-            <a href={source.ref.url} target="_blank" rel="noopener noreferrer" style={{ color: "#7dd3fc", fontSize: "0.8rem" }}>View the comment on GitHub ↗</a>
+            <a href={source.ref.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)" }}>View the comment on GitHub ↗</a>
           )}
           {note && (
-            <div data-no-translate style={{ borderLeft: "3px solid rgba(255,255,255,0.25)", color: "rgba(255,255,255,0.82)", fontSize: "0.84rem", lineHeight: 1.5, padding: "0.1rem 0 0.1rem 0.7rem", whiteSpace: "pre-wrap" }}>
+            <div data-no-translate style={{ borderLeft: "3px solid var(--orb-line)", color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, padding: "0.1rem 0 0.1rem 0.7rem", whiteSpace: "pre-wrap" }}>
               {note}
             </div>
           )}
@@ -931,7 +932,7 @@ export const SuggestionReviewDialog = ({ scenario, source, onClose, onReviewMap,
               <div style={quietTextStyle}>They open in the map editor, listed beside the map and marked on it, to accept or reject one by one. Save the map there to keep what you accepted.</div>
               <div>
                 <button type="button" className="oh-tap-row" disabled={busy} onClick={() => onReviewMap?.(suggestion, decisions, key)} style={tapFit(primaryButtonStyle, touch)}>
-                  🗺️ Review the map changes
+                  <Icon name="map" /> Review the map changes
                 </button>
               </div>
             </div>
@@ -953,16 +954,16 @@ const ContributorSuggestions = ({ login, refs, reviews, busy, touch, onReview, o
   <div style={{ display: "grid", gap: "0.4rem" }}>
     {login && refs.length > 1 && (
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-        <span style={{ flex: 1, fontSize: "0.8rem", fontWeight: 700 }}>{`@${login}: ${refs.length} suggestions`}</span>
+        <span style={{ flex: 1, fontSize: "var(--orb-small)", fontWeight: 700 }}>{`@${login}: ${refs.length} suggestions`}</span>
         <button type="button" className="oh-tap-row" disabled={busy} onClick={() => onRejectContributor?.(login)} style={tapFit(buttonStyle, touch)}>
           {`Reject all from @${login}`}
         </button>
       </div>
     )}
     {refs.map((ref) => (
-      <div key={ref.id} style={{ alignItems: "center", background: "color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 25%, transparent)", borderRadius: 12, display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: "0.5rem 0.65rem" }}>
+      <div key={ref.id} style={{ alignItems: "center", background: "color-mix(in srgb, var(--orb-brass-lit) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 25%, transparent)", borderRadius: "var(--orb-radius-in)", display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: "0.5rem 0.65rem" }}>
         <div style={{ flex: 1, minWidth: "10rem" }}>
-          <div style={{ fontSize: "0.84rem", fontWeight: 700 }}>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>
             {ref.author ? `Suggested changes from @${ref.author}` : "Suggested changes"}
           </div>
           <div style={quietTextStyle}>
@@ -1004,7 +1005,7 @@ export const ScenarioCommunityCard = ({ scenario, busy, onSuggest, onUnlink, onR
       {origin && (
         <div style={{ display: "grid", gap: "0.45rem" }}>
           <span style={labelStyle}>From the community</span>
-          <div style={{ fontSize: "0.88rem" }}>
+          <div style={{ fontSize: "var(--orb-base)" }}>
             {origin.author ? `“${postTitleOf(origin)}”, posted by ${origin.author}` : `“${postTitleOf(origin)}”`}
           </div>
           <div style={quietTextStyle}>
@@ -1036,7 +1037,7 @@ export const ScenarioCommunityCard = ({ scenario, busy, onSuggest, onUnlink, onR
           {published.postIds.length ? (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
               {published.postIds.map((postId) => (
-                <a key={postId} href={hubPostUrl(postId)} target="_blank" rel="noopener noreferrer" style={{ color: "#7dd3fc", fontSize: "0.84rem" }}>{`Post #${postId} ↗`}</a>
+                <a key={postId} href={hubPostUrl(postId)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-base)" }}>{`Post #${postId} ↗`}</a>
               ))}
             </div>
           ) : (
@@ -1069,7 +1070,7 @@ export const ScenarioCommunityCard = ({ scenario, busy, onSuggest, onUnlink, onR
                 <div style={{ display: "grid", gap: "0.35rem", marginTop: "0.45rem" }}>
                   {reviewed.map((ref) => (
                     <div key={ref.id} style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                      <span style={{ fontSize: "0.8rem" }}>{ref.author ? `@${ref.author}` : ref.id}</span>
+                      <span style={{ fontSize: "var(--orb-small)" }}>{ref.author ? `@${ref.author}` : ref.id}</span>
                       <span style={quietTextStyle}>{reviews[ref.id]?.status === "dismissed" ? "Dismissed" : "Reviewed"}</span>
                       <button type="button" className="oh-tap-row" disabled={busy} onClick={() => onReview?.({ ref })} style={tapFit(buttonStyle, touch)}>Open</button>
                     </div>
@@ -1083,7 +1084,7 @@ export const ScenarioCommunityCard = ({ scenario, busy, onSuggest, onUnlink, onR
               <span style={quietTextStyle}>Blocked contributors:</span>
               {blocked.map((login) => (
                 <span key={login} style={{ alignItems: "center", display: "inline-flex", gap: "0.3rem" }}>
-                  <span data-no-translate style={{ fontSize: "0.8rem" }}>{`@${login}`}</span>
+                  <span data-no-translate style={{ fontSize: "var(--orb-small)" }}>{`@${login}`}</span>
                   <button type="button" className="oh-tap-row" disabled={busy} onClick={() => onUnblockContributor?.(login)} style={tapFit({ ...buttonStyle, minHeight: "1.8rem", padding: "0 0.65rem" }, touch)}>Unblock</button>
                 </span>
               ))}
@@ -1141,7 +1142,7 @@ export const SuggestionCountBadge = ({ count, onClick }) => {
       type="button"
       onClick={onClick}
       title="People have suggested changes to this scenario"
-      style={{ alignItems: "center", background: "color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 22%, transparent)", border: "1px solid color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 55%, transparent)", borderRadius: 999, color: "#fff", cursor: "pointer", display: "inline-flex", fontSize: "0.7rem", fontWeight: 700, gap: "0.3rem", padding: "0.3rem 0.6rem", position: "relative", zIndex: 3 }}
+      style={{ alignItems: "center", background: "color-mix(in srgb, var(--orb-brass-lit) 22%, transparent)", border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 55%, transparent)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", display: "inline-flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", padding: "0.3rem 0.6rem", position: "relative", zIndex: 3 }}
     >
       {count === 1 ? "💬 1 suggestion" : `💬 ${count} suggestions`}
     </button>
@@ -1155,8 +1156,8 @@ export const SuggestionsBanner = ({ scenarios, onOpen }) => {
     .filter((row) => row.count > 0);
   if (!rows.length) return null;
   return (
-    <div style={{ alignItems: "center", background: "color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--oh-ui-accent, #2bc1f3) 30%, transparent)", borderRadius: 16, display: "flex", flexWrap: "wrap", gap: "0.6rem", marginBottom: "1rem", padding: "0.7rem 0.9rem" }}>
-      <span style={{ fontSize: "0.86rem", fontWeight: 700 }}>💬 People have suggested changes to your scenarios</span>
+    <div style={{ alignItems: "center", background: "color-mix(in srgb, var(--orb-brass-lit) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 30%, transparent)", borderRadius: "var(--orb-radius-in)", display: "flex", flexWrap: "wrap", gap: "0.6rem", marginBottom: "1rem", padding: "0.7rem 0.9rem" }}>
+      <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>💬 People have suggested changes to your scenarios</span>
       <span style={{ flex: 1 }} />
       {rows.map(({ scenario, count }) => (
         <button key={scenario.id} type="button" className="oh-tap-row" onClick={() => onOpen?.(scenario)} style={tapFit(buttonStyle, touch)}>

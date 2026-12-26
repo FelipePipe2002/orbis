@@ -25,15 +25,15 @@ const ScriptedEventsCheck = ({ text, currentDate, includeOrigin, isGame }) => {
     : "This date is before the scenario starts, so no time skip will reach it.";
   return (
     <div style={{ display: "grid", gap: "0.3rem", marginTop: "0.35rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.74rem" }}>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
         {count === 1 ? "1 beat recognised" : `${count} beats recognised`}
       </div>
       {ignored.map((entry, index) => (
-        <div key={`${index}:${entry.line}`} style={{ borderLeft: "2px solid rgba(251,191,36,0.6)", paddingLeft: "0.5rem" }}>
-          <div style={{ color: "#fde68a", fontSize: "0.72rem" }}>
+        <div key={`${index}:${entry.line}`} style={{ borderLeft: "2px solid var(--orb-line-chosen)", paddingLeft: "0.5rem" }}>
+          <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>
             {entry.problem === "passed" ? passedReason : IGNORED_LINE_REASONS[entry.problem]}
           </div>
-          <div data-no-translate style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.72rem", overflowWrap: "anywhere" }}>{entry.line}</div>
+          <div data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", overflowWrap: "anywhere" }}>{entry.line}</div>
         </div>
       ))}
     </div>
@@ -82,20 +82,21 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
 
   const choice = (active) => ({
     ...styles.actionButtonStyle,
-    background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-    borderColor: active ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.1)",
+    background: active ? "var(--orb-act)" : "var(--orb-raised)",
+    color: active ? "var(--orb-act-ink)" : "var(--orb-text)",
+    borderColor: active ? "var(--orb-act-edge)" : "var(--orb-line-soft)",
     minHeight: touch ? undefined : "2rem",
     padding: "0 0.7rem",
   });
 
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.82rem", lineHeight: 1.5, marginBottom: "0.85rem" }}>
+    <div>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-base)", lineHeight: 1.5, marginBottom: "0.85rem" }}>
         {isGame
           ? "What this game plays with. Anything left on the scenario default follows the scenario, including changes made to it later; On and Off are this game's own choice."
           : "What games made from this scenario play with. Each game can override these in its own editor."}
       </div>
-      <div style={{ display: "grid", gap: "0.7rem" }}>
+      <div className="feature-list">
         {FEATURE_DEFINITIONS.map((definition) => {
           const override = overrides[definition.key] ?? {};
           const enabledState = !isGame
@@ -103,22 +104,22 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
             : override.enabled === undefined ? "default" : override.enabled ? "on" : "off";
           const scenarioSays = base[definition.key].enabled ? "On" : "Off";
           return (
-            <div key={definition.key} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "14px", padding: "0.72rem 0.78rem" }}>
+            <div key={definition.key}>
               <div style={{ alignItems: "flex-start", display: "flex", flexWrap: "wrap", gap: "0.6rem", justifyContent: "space-between" }}>
                 <div style={{ flex: "1 1 14rem", minWidth: 0 }}>
-                  <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>{definition.label}</div>
-                  <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.78rem", lineHeight: 1.45, marginTop: "0.15rem" }}>{definition.description}</div>
+                  <div style={{ fontSize: "var(--orb-base)", fontWeight: 600 }}>{definition.label}</div>
+                  <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.15rem" }}>{definition.description}</div>
                 </div>
 {/* A feature with no on/off (Player focus) is a choice, not a switch. */}
                 {definition.toggleable !== false && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
                   {isGame && (
-                    <button type="button" className="oh-tap-row" style={choice(enabledState === "default")} onClick={() => setFeature(definition.key, { enabled: undefined })}>
+                    <button type="button" className="oh-tap-row" aria-pressed={enabledState === "default"} style={choice(enabledState === "default")} onClick={() => setFeature(definition.key, { enabled: undefined })}>
                       Scenario default ({scenarioSays})
                     </button>
                   )}
-                  <button type="button" className="oh-tap-row" style={choice(enabledState === "on")} onClick={() => setFeature(definition.key, { enabled: true })}>On</button>
-                  <button type="button" className="oh-tap-row" style={choice(enabledState === "off")} onClick={() => setFeature(definition.key, { enabled: false })}>Off</button>
+                  <button type="button" className="oh-tap-row" aria-pressed={enabledState === "on"} style={choice(enabledState === "on")} onClick={() => setFeature(definition.key, { enabled: true })}>On</button>
+                  <button type="button" className="oh-tap-row" aria-pressed={enabledState === "off"} style={choice(enabledState === "off")} onClick={() => setFeature(definition.key, { enabled: false })}>Off</button>
                 </div>
                 )}
               </div>
@@ -158,7 +159,7 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                             onUseScenarioDefault={() => setFeature(definition.key, { [setting.key]: undefined })}
                             onStartOverride={() => setFeature(definition.key, { [setting.key]: cloneScenario() })}
                           />
-                          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", marginTop: "0.3rem" }}>{setting.description}</div>
+                          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>{setting.description}</div>
                         </div>
                       );
                     }
@@ -175,15 +176,15 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                             <label style={{ ...styles.fieldLabelStyle, marginBottom: 0 }}>{setting.label}</label>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
                               {isGame && (
-                                <button type="button" className="oh-tap-row" style={choice(state === "default")} onClick={() => setFeature(definition.key, { [setting.key]: undefined })}>
+                                <button type="button" className="oh-tap-row" aria-pressed={state === "default"} style={choice(state === "default")} onClick={() => setFeature(definition.key, { [setting.key]: undefined })}>
                                   Scenario default ({scenarioOn ? "On" : "Off"})
                                 </button>
                               )}
-                              <button type="button" className="oh-tap-row" style={choice(state === "on")} onClick={() => setFeature(definition.key, { [setting.key]: true })}>On</button>
-                              <button type="button" className="oh-tap-row" style={choice(state === "off")} onClick={() => setFeature(definition.key, { [setting.key]: false })}>Off</button>
+                              <button type="button" className="oh-tap-row" aria-pressed={state === "on"} style={choice(state === "on")} onClick={() => setFeature(definition.key, { [setting.key]: true })}>On</button>
+                              <button type="button" className="oh-tap-row" aria-pressed={state === "off"} style={choice(state === "off")} onClick={() => setFeature(definition.key, { [setting.key]: false })}>Off</button>
                             </div>
                           </div>
-                          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", marginTop: "0.3rem" }}>{setting.description}</div>
+                          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>{setting.description}</div>
                         </div>
                       );
                     }
@@ -200,7 +201,7 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                           <label style={styles.fieldLabelStyle}>{setting.label}</label>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
                             {isGame && (
-                              <button type="button" className="oh-tap-row" style={choice(!overridden)} onClick={() => setFeature(definition.key, { [setting.key]: undefined })}>
+                              <button type="button" className="oh-tap-row" aria-pressed={!overridden} style={choice(!overridden)} onClick={() => setFeature(definition.key, { [setting.key]: undefined })}>
                                 Scenario default ({scenarioLabel})
                               </button>
                             )}
@@ -209,14 +210,14 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                                 key={option.value}
                                 type="button"
                                 className="oh-tap-row"
-                                style={choice(selected === option.value || (!isGame && effective[definition.key][setting.key] === option.value))}
+                                aria-pressed={selected === option.value || (!isGame && effective[definition.key][setting.key] === option.value)} style={choice(selected === option.value || (!isGame && effective[definition.key][setting.key] === option.value))}
                                 onClick={() => setFeature(definition.key, { [setting.key]: option.value })}
                               >
                                 {option.label}
                               </button>
                             ))}
                           </div>
-                          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", marginTop: "0.3rem" }}>
+                          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>
                             {shown?.description ? `${shown.label}: ${shown.description} ` : ""}{setting.description}
                           </div>
                         </div>
@@ -248,7 +249,7 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                           />
                           {isGame && (
                             <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.3rem" }}>
-                              <span style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.74rem" }}>
+                              <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
                                 {overridden ? "This game's own rules replace the scenario's." : "Following the scenario"}
                               </span>
                               {overridden && (
@@ -266,7 +267,7 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                               isGame={isGame}
                             />
                           )}
-                          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", marginTop: "0.3rem" }}>{setting.description}</div>
+                          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>{setting.description}</div>
                         </div>
                       );
                     }
@@ -303,9 +304,9 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                               else if (overridden && effective[definition.key][setting.key] !== override[setting.key]) setFeature(definition.key, { [setting.key]: effective[definition.key][setting.key] });
                             }}
                           />
-                          <span style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.8rem" }}>{setting.unit}</span>
+                          <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>{setting.unit}</span>
                           {isGame && (
-                            <span style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.74rem" }}>
+                            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
                               {overridden ? `Scenario default: ${base[definition.key][setting.key]}` : "Following the scenario"}
                             </span>
                           )}
@@ -315,7 +316,7 @@ const FeaturesSectionEditor = ({ kind, features, scenarioFeatures, world, scenar
                             </button>
                           )}
                         </div>
-                        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.72rem", marginTop: "0.3rem" }}>{setting.description}</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>{setting.description}</div>
                       </div>
                     );
                   })}

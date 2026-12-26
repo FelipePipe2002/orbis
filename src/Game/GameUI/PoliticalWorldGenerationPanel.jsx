@@ -35,22 +35,22 @@ const normalizeProgressSampleError = (value) => {
 };
 
 const panelStyle = {
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: "18px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   marginBottom: "0.95rem",
   padding: "0.9rem",
 };
 
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "999px",
-  color: "rgba(246,246,248,0.94)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   justifyContent: "center",
   minHeight: "2.1rem",
@@ -58,22 +58,22 @@ const buttonStyle = {
 };
 
 const selectStyle = {
-  background: "rgba(255,255,255,0.05)",
+  background: "var(--orb-raised)",
   colorScheme: "dark",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
-  color: "#f8fafc",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   minHeight: "2.2rem",
   padding: "0 0.6rem",
 };
 
 const textareaStyle = {
-  background: "rgba(0,0,0,0.2)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "12px",
-  color: "#e5e7eb",
-  fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-  fontSize: "0.72rem",
+  background: "var(--orb-sunken)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  fontSize: "var(--orb-small)",
   lineHeight: 1.45,
   minHeight: "13rem",
   padding: "0.75rem",
@@ -505,10 +505,10 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
   const politicalWorldAbsent = politicalWorldState.status === POLITICAL_WORLD_CAPABILITY.ABSENT;
   const politicalWorldSparse = politicalWorldState.status === POLITICAL_WORLD_CAPABILITY.SPARSE;
   const politicalWorldTone = politicalWorldAbsent
-    ? { background: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.28)", color: "#fde68a" }
+    ? { background: "var(--orb-watch-bg)", border: "var(--orb-line-chosen)", color: "var(--orb-brass-bright)" }
     : politicalWorldSparse
-      ? { background: "rgba(255,255,255,0.035)", border: "var(--oh-grey-border)", color: "var(--oh-grey-text)" }
-      : { background: "rgba(34,197,94,0.09)", border: "rgba(74,222,128,0.24)", color: "#bbf7d0" };
+      ? { background: "var(--orb-raised)", border: "var(--orb-line)", color: "var(--orb-text)" }
+      : { background: "var(--orb-good-bg)", border: "var(--orb-line-chosen)", color: "var(--orb-good)" };
   const selectedCount = rows.filter((row) => row.status === "valid" && row.selected).length;
   const pipelineBlocked = (pipelineResult?.blockingErrors?.length ?? 0) > 0;
   const pipelineReady = Boolean(pipelineResult?.complete && !pipelineBlocked);
@@ -1413,17 +1413,17 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
     <div style={panelStyle}>
       <div style={{ alignItems: "flex-start", display: "flex", gap: "0.75rem", justifyContent: "space-between" }}>
         <div>
-          <div style={{ fontSize: "1rem", fontWeight: 800 }}>Political World</div>
-          <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.78rem", lineHeight: 1.55, marginTop: "0.3rem" }}>
+          <div style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>Political World</div>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.55, marginTop: "0.3rem" }}>
             Give this scenario governments, Political Actors, domestic politics, institutions context and its starting geopolitical state. Generation is staged for review and does not change the scenario until you apply it.
           </div>
         </div>
-        <span style={{ background: politicalWorldTone.background, border: `1px solid ${politicalWorldTone.border}`, borderRadius: "999px", color: politicalWorldTone.color, flex: "0 0 auto", fontSize: "0.68rem", fontWeight: 800, padding: "0.35rem 0.6rem" }}>
+        <span style={{ background: politicalWorldTone.background, border: `1px solid ${politicalWorldTone.border}`, borderRadius: "var(--orb-radius-in)", color: politicalWorldTone.color, flex: "0 0 auto", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.35rem 0.6rem" }}>
           {politicalWorldStatus}
         </span>
       </div>
 
-      <div style={{ background: politicalWorldTone.background, border: `1px solid ${politicalWorldTone.border}`, borderRadius: 12, color: politicalWorldTone.color, fontSize: "0.72rem", lineHeight: 1.5, marginTop: "0.75rem", padding: "0.65rem 0.7rem" }}>
+      <div style={{ background: politicalWorldTone.background, border: `1px solid ${politicalWorldTone.border}`, borderRadius: "var(--orb-radius-in)", color: politicalWorldTone.color, fontSize: "var(--orb-small)", lineHeight: 1.5, marginTop: "0.75rem", padding: "0.65rem 0.7rem" }}>
         {politicalWorldAbsent
           ? "This scenario has no Political World yet. Politics-related systems will remain unavailable until you generate, review and apply one."
           : politicalWorldSparse
@@ -1432,32 +1432,32 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
       </div>
 
       <div style={{ display: "grid", gap: "0.55rem", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", marginTop: "0.85rem" }}>
-        <div style={{ background: "rgba(255,255,255,0.035)", borderRadius: 12, padding: "0.65rem" }}>
-          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.65rem", textTransform: "uppercase" }}>Start date</div>
-          <div style={{ fontSize: "0.82rem", fontWeight: 700, marginTop: "0.15rem" }}>{scenarioDate || "Not set"}</div>
+        <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textTransform: "uppercase" }}>Start date</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.15rem" }}>{scenarioDate || "Not set"}</div>
         </div>
-        <div style={{ background: "rgba(255,255,255,0.035)", borderRadius: 12, padding: "0.65rem" }}>
-          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.65rem", textTransform: "uppercase" }}>Polities</div>
-          <div style={{ fontSize: "0.82rem", fontWeight: 700, marginTop: "0.15rem" }}>{polityCount}</div>
+        <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textTransform: "uppercase" }}>Polities</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.15rem" }}>{polityCount}</div>
         </div>
-        <div style={{ background: "rgba(255,255,255,0.035)", borderRadius: 12, padding: "0.65rem" }}>
-          <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.65rem", textTransform: "uppercase" }}>Political actors</div>
-          <div style={{ fontSize: "0.82rem", fontWeight: 700, marginTop: "0.15rem" }}>{actorCount}</div>
+        <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textTransform: "uppercase" }}>Political actors</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.15rem" }}>{actorCount}</div>
         </div>
       </div>
 
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.55rem", marginTop: "0.85rem" }}>
         {!v2Ready && (
-          <button disabled={busy || applying || dateMismatch} onClick={() => generatePoliticalWorld({ retryDeferred: v2NeedsRetry })} style={{ ...buttonStyle, background: "var(--oh-grey-raised)", borderColor: "var(--oh-grey-border-strong)", minWidth: "11.5rem", opacity: busy || applying || dateMismatch ? 0.55 : 1 }} type="button">
+          <button disabled={busy || applying || dateMismatch} onClick={() => generatePoliticalWorld({ retryDeferred: v2NeedsRetry })} style={{ ...buttonStyle, background: "var(--orb-raised)", borderColor: "var(--orb-line-chosen)", minWidth: "11.5rem", opacity: busy || applying || dateMismatch ? 0.55 : 1 }} type="button">
             {busy && runKind === "political-world-v2" ? "Building Political World…" : (v2Checkpoint ? "Continue Generation" : "Generate Political World")}
           </button>
         )}
-        <button disabled={!applyReady || busy || applying || dateMismatch} onClick={applyPoliticalWorld} style={{ ...buttonStyle, background: "rgba(34,197,94,0.22)", borderColor: "rgba(74,222,128,0.34)", minWidth: "10.5rem", opacity: !applyReady || busy || applying || dateMismatch ? 0.5 : 1 }} type="button">
+        <button disabled={!applyReady || busy || applying || dateMismatch} onClick={applyPoliticalWorld} style={{ ...buttonStyle, background: "var(--orb-good-bg)", borderColor: "var(--orb-line-chosen)", minWidth: "10.5rem", opacity: !applyReady || busy || applying || dateMismatch ? 0.5 : 1 }} type="button">
           {applying ? "Applying to Scenario…" : "Apply to Scenario"}
         </button>
-        {busy && <button onClick={cancel} style={{ ...buttonStyle, background: "rgba(127,29,29,0.3)" }} type="button">Pause</button>}
+        {busy && <button onClick={cancel} style={{ ...buttonStyle, background: "var(--orb-risk-bg)" }} type="button">Pause</button>}
       </div>
-      <div style={{ color: "rgba(255,255,255,0.52)", fontSize: "0.7rem", lineHeight: 1.5, marginTop: "0.45rem" }}>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginTop: "0.45rem" }}>
         {busy && runKind === "political-world-v2"
           ? "Progress is saved as you go. You can pause and continue later."
           : v2NeedsRetry
@@ -1469,10 +1469,10 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
                 : "Generation is staged for review and saves progress as it goes. Nothing is written to the scenario until Apply to Scenario succeeds."}
       </div>
 
-      <details style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 12, marginTop: "0.7rem", padding: "0.55rem 0.65rem" }}>
-        <summary style={{ color: "rgba(255,255,255,0.62)", cursor: "pointer", fontSize: "0.72rem", fontWeight: 700 }}>Advanced generation settings & repair tools</summary>
+      <details style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.7rem", padding: "0.55rem 0.65rem" }}>
+        <summary style={{ color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Advanced generation settings & repair tools</summary>
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem", marginTop: "0.65rem" }}>
-          <label style={{ alignItems: "center", color: "rgba(255,255,255,0.58)", display: "inline-flex", fontSize: "0.68rem", gap: "0.35rem" }}>
+          <label style={{ alignItems: "center", color: "var(--orb-muted)", display: "inline-flex", fontSize: "var(--orb-meta)", gap: "0.35rem" }}>
             Maximum AI requests this run
             <input
               disabled={busy || applying}
@@ -1484,10 +1484,10 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
               value={v2CallBudget}
             />
           </label>
-          <label style={{ alignItems: "center", color: "rgba(255,255,255,0.58)", display: "inline-flex", fontSize: "0.68rem", gap: "0.35rem" }}>
+          <label style={{ alignItems: "center", color: "var(--orb-muted)", display: "inline-flex", fontSize: "var(--orb-meta)", gap: "0.35rem" }}>
             Generation mode
             <select disabled={busy || applying} onChange={(event) => setMode(event.target.value)} style={selectStyle} value={mode}>
-              {MODE_OPTIONS.map((option) => <option key={option.id} style={{ background: "#2b2b30", color: "#f8fafc" }} value={option.id}>{option.label}</option>)}
+              {MODE_OPTIONS.map((option) => <option key={option.id} style={{ background: "var(--orb-panel)", color: "var(--orb-text)" }} value={option.id}>{option.label}</option>)}
             </select>
           </label>
           <button disabled={busy || applying || dateMismatch} onClick={() => generate(false)} style={{ ...buttonStyle, opacity: busy || applying || dateMismatch ? 0.55 : 1 }} type="button">Generate Missing Politics</button>
@@ -1497,111 +1497,111 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
           <button disabled={busy || applying || dateMismatch} onClick={() => restoreRunLogInputRef.current?.click()} style={{ ...buttonStyle, opacity: busy || applying || dateMismatch ? 0.55 : 1 }} type="button">Restore Run Log</button>
           {result && !busy && runKind !== "governing-alignment-repair" && runKind !== "political-world-unified" && <button disabled={applying || dateMismatch} onClick={recheckHistory} style={buttonStyle} type="button">Re-check Timeline Canon</button>}
           {result && !busy && runKind !== "political-world-unified" && <button onClick={downloadRunLog} style={buttonStyle} type="button">Download Run Log</button>}
-          {v2NeedsRetry && <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.66rem" }}>Use Continue Generation above to retry unfinished polities.</span>}
+          {v2NeedsRetry && <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>Use Continue Generation above to retry unfinished polities.</span>}
           {v2Checkpoint && <button onClick={downloadPoliticalWorldV2Diagnostic} style={buttonStyle} type="button">Download Generation Diagnostic</button>}
           {v2Checkpoint && <button disabled={busy} onClick={exportPoliticalWorldV2Checkpoint} style={{ ...buttonStyle, opacity: busy ? 0.55 : 1 }} type="button">Export Checkpoint</button>}
         </div>
-        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.66rem", lineHeight: 1.45, marginTop: "0.5rem" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.5rem" }}>
           {MODE_OPTIONS.find((option) => option.id === mode)?.description}
         </div>
-        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.66rem", lineHeight: 1.45, marginTop: "0.35rem" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.35rem" }}>
           Generation mode applies to Generate Political World and to Generate Missing Politics.
         </div>
-        <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.66rem", lineHeight: 1.45, marginTop: "0.5rem" }}>
+        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.5rem" }}>
           Repair Governing Alignment can only fill missing rulingPartyIds / coalitionPartyIds from party IDs that already exist and never runs the temporal verifier.
         </div>
-        <label style={{ alignItems: "flex-start", color: "rgba(255,255,255,0.56)", display: "flex", fontSize: "0.68rem", gap: "0.45rem", lineHeight: 1.45, marginTop: "0.65rem" }}>
+        <label style={{ alignItems: "flex-start", color: "var(--orb-muted)", display: "flex", fontSize: "var(--orb-meta)", gap: "0.45rem", lineHeight: 1.45, marginTop: "0.65rem" }}>
           <input checked={allowRosterExpansion} disabled={busy || applying} onChange={(event) => setAllowRosterExpansion(event.target.checked)} type="checkbox" />
           <span><strong>Allow roster expansion proposals.</strong> This also affects the main Political World generation run. Leave it off for the safest preserve-authored-rosters behavior.</span>
         </label>
       </details>
 
       {dateMismatch && (
-        <div style={{ background: "rgba(245,158,11,0.11)", border: "1px solid rgba(245,158,11,0.28)", borderRadius: 12, color: "#fde68a", fontSize: "0.75rem", marginTop: "0.7rem", padding: "0.65rem" }}>
+        <div style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", marginTop: "0.7rem", padding: "0.65rem" }}>
           Save the Scenario Editor first: the visible date ({unsavedDate}) differs from the saved date ({scenarioDate}). Political World generation always uses saved scenario data.
         </div>
       )}
       {busy && progressInfo?.v2 && (
-        <div style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, marginTop: "0.7rem", padding: "0.65rem" }}>
-          <div style={{ alignItems: "center", display: "flex", fontSize: "0.7rem", gap: "0.6rem", justifyContent: "space-between" }}>
-            <span style={{ color: "rgba(255,255,255,0.76)", fontWeight: 700 }}>
+        <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.7rem", padding: "0.65rem" }}>
+          <div style={{ alignItems: "center", display: "flex", fontSize: "var(--orb-small)", gap: "0.6rem", justifyContent: "space-between" }}>
+            <span style={{ color: "var(--orb-text)", fontWeight: 700 }}>
               {progressReadyPolities} of {progressInfo.totalPolities ?? polityCount} polities ready
             </span>
-            <span style={{ color: "rgba(255,255,255,0.52)" }}>
+            <span style={{ color: "var(--orb-muted)" }}>
               <AiRequestsUsed calls={progressInfo.modelCalls ?? 0} ceiling={progressInfo.totalModelCallCeiling} />
             </span>
           </div>
-          <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: 999, height: 8, marginTop: "0.45rem", overflow: "hidden" }}>
-            <div style={{ background: "rgba(231,231,234,0.72)", borderRadius: 999, height: "100%", transition: "width 180ms ease", width: `${progressReadyPercent}%` }} />
+          <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", height: 8, marginTop: "0.45rem", overflow: "hidden" }}>
+            <div style={{ background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "100%", transition: "width 180ms ease", width: `${progressReadyPercent}%` }} />
           </div>
-          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", lineHeight: 1.5, marginTop: "0.45rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.45rem" }}>
             <LiveProgressCounts info={progressInfo} polityCount={polityCount} />
           </div>
         </div>
       )}
       {busy && progressTotal > 0 && !progressInfo?.v2 && (
-        <div style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, marginTop: "0.7rem", padding: "0.65rem" }}>
-          <div style={{ alignItems: "center", display: "flex", fontSize: "0.7rem", gap: "0.6rem", justifyContent: "space-between" }}>
-            <span style={{ color: "rgba(255,255,255,0.76)", fontWeight: 700 }}>
+        <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.7rem", padding: "0.65rem" }}>
+          <div style={{ alignItems: "center", display: "flex", fontSize: "var(--orb-small)", gap: "0.6rem", justifyContent: "space-between" }}>
+            <span style={{ color: "var(--orb-text)", fontWeight: 700 }}>
               {progressResolved} / {progressTotal} polities resolved
             </span>
-            <span style={{ color: "rgba(255,255,255,0.52)" }}>{progressPercent}%</span>
+            <span style={{ color: "var(--orb-muted)" }}>{progressPercent}%</span>
           </div>
           <div
             aria-valuemax={progressTotal}
             aria-valuemin={0}
             aria-valuenow={progressResolved}
             role="progressbar"
-            style={{ background: "rgba(255,255,255,0.08)", borderRadius: 999, height: 8, marginTop: "0.45rem", overflow: "hidden" }}
+            style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", height: 8, marginTop: "0.45rem", overflow: "hidden" }}
           >
-            <div style={{ background: "rgba(231,231,234,0.72)", borderRadius: 999, height: "100%", transition: "width 180ms ease", width: `${progressPercent}%` }} />
+            <div style={{ background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "100%", transition: "width 180ms ease", width: `${progressPercent}%` }} />
           </div>
-          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", lineHeight: 1.5, marginTop: "0.45rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.45rem" }}>
             <BatchProgressDetails info={progressInfo} etaMs={progressEtaMs} />
           </div>
           {progressSampleError && (
-            <div style={{ background: "rgba(127,29,29,0.13)", border: "1px solid rgba(248,113,113,0.18)", borderRadius: 10, color: "#fecaca", fontSize: "0.68rem", lineHeight: 1.45, marginTop: "0.5rem", padding: "0.5rem" }}>
+            <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.5rem", padding: "0.5rem" }}>
               <strong>Current rejection{progressSampleError.polityKey ? ` — ${progressSampleError.polityKey}` : ""}</strong>
               {progressSampleError.errors.slice(0, 2).map((entry) => <div key={entry}>• {entry}</div>)}
             </div>
           )}
         </div>
       )}
-      {progress && <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.75rem", marginTop: "0.7rem" }}>{progress}</div>}
+      {progress && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.7rem" }}>{progress}</div>}
       {v2Persistence?.durable === false && (
-        <div style={{ background: "rgba(245,158,11,0.11)", border: "1px solid rgba(245,158,11,0.28)", borderRadius: 12, color: "#fde68a", fontSize: "0.75rem", marginTop: "0.7rem", padding: "0.65rem" }}>
+        <div style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", marginTop: "0.7rem", padding: "0.65rem" }}>
           This device did not save the latest Political World progress. Reloading now would lose the work done since the last save.
         </div>
       )}
-      {error && <div style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.3)", borderRadius: 12, color: "#fecaca", fontSize: "0.75rem", marginTop: "0.7rem", padding: "0.65rem" }}>{error}</div>}
+      {error && <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", marginTop: "0.7rem", padding: "0.65rem" }}>{error}</div>}
       {lastApplied?.length > 0 && (
-        <div style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.24)", borderRadius: 12, color: "#bbf7d0", fontSize: "0.75rem", marginTop: "0.7rem", padding: "0.65rem" }}>
+        <div style={{ background: "var(--orb-good-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-good)", fontSize: "var(--orb-small)", marginTop: "0.7rem", padding: "0.65rem" }}>
           Applied: {lastApplied.map((entry) => entry.polityKey).join(", ")}
         </div>
       )}
 
       {v2Checkpoint && !busy && runKind === "political-world-v2" && (
-        <div style={{ background: v2Ready ? "rgba(34,197,94,0.08)" : "rgba(255,255,255,0.035)", border: `1px solid ${v2Ready ? "rgba(74,222,128,0.24)" : "var(--oh-grey-border)"}`, borderRadius: 12, marginTop: "0.8rem", padding: "0.75rem" }}>
+        <div style={{ background: v2Ready ? "var(--orb-good-bg)" : "var(--orb-raised)", border: `1px solid ${v2Ready ? "var(--orb-line-chosen)" : "var(--orb-line)"}`, borderRadius: "var(--orb-radius-in)", marginTop: "0.8rem", padding: "0.75rem" }}>
           <div style={{ alignItems: "center", display: "flex", gap: "0.6rem", justifyContent: "space-between" }}>
-            <div style={{ color: v2Ready ? "#bbf7d0" : "var(--oh-grey-text)", fontSize: "0.78rem", fontWeight: 800 }}>
+            <div style={{ color: v2Ready ? "var(--orb-good)" : "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>
               {v2Ready ? "Political World ready" : (v2NeedsRetry ? "Generation paused" : "Generation progress saved")}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.66rem" }}>{v2Ready ? "ready" : (v2NeedsRetry ? "needs another attempt" : "saved")}</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>{v2Ready ? "ready" : (v2NeedsRetry ? "needs another attempt" : "saved")}</div>
           </div>
-          <div style={{ color: "rgba(255,255,255,0.64)", fontSize: "0.7rem", lineHeight: 1.55, marginTop: "0.3rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.55, marginTop: "0.3rem" }}>
             <CheckpointCounts checkpoint={v2Checkpoint} counts={v2Counts} ready={v2PolitiesReady} total={v2TotalPolities} needsRetry={v2NeedsRetry} retryCount={v2RetryPolityCount} unresolvedCount={v2UnresolvedPolityCount} />
           </div>
           {v2PartiallyApplied > 0 && (
-            <div style={{ color: "rgba(255,255,255,0.64)", fontSize: "0.7rem", marginTop: "0.3rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>
               {v2PartiallyApplied === 1
                 ? "1 finished polity from this checkpoint is already in the scenario."
                 : `${v2PartiallyApplied} finished polities from this checkpoint are already in the scenario.`}
             </div>
           )}
           {v2Ready ? (
-            <div style={{ color: "#bbf7d0", fontSize: "0.7rem", marginTop: "0.45rem" }}>Quality checks passed. The Political World is ready to apply to the scenario.</div>
+            <div style={{ color: "var(--orb-good)", fontSize: "var(--orb-small)", marginTop: "0.45rem" }}>Quality checks passed. The Political World is ready to apply to the scenario.</div>
           ) : (
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.68rem", lineHeight: 1.5, marginTop: "0.45rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.45rem" }}>
               {/* In an element of its own, so it is translated as the sentence it is. */}
               <span>{v2Checkpoint.pauseReason === "model-call-budget"
                 ? "Generation paused at this run's AI-request limit. Completed work is saved. Continue Generation continues unfinished polities."
@@ -1618,7 +1618,7 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", marginTop: "0.5rem" }}>
                     <button disabled={applying} onClick={allowMoreV2Calls} style={{ ...buttonStyle, opacity: applying ? 0.55 : 1 }} type="button">Allow more AI calls</button>
                     <button disabled={applying || dateMismatch} onClick={applyCompleteV2Work} style={{ ...buttonStyle, opacity: applying || dateMismatch ? 0.55 : 1 }} type="button">{applying ? "Applying to Scenario…" : "Apply what is complete"}</button>
-                    <button disabled={applying} onClick={discardV2Checkpoint} style={{ ...buttonStyle, background: discardArmed ? "rgba(127,29,29,0.3)" : buttonStyle.background, opacity: applying ? 0.55 : 1 }} type="button">{discardArmed ? "Discard for good" : "Discard checkpoint"}</button>
+                    <button disabled={applying} onClick={discardV2Checkpoint} style={{ ...buttonStyle, background: discardArmed ? "var(--orb-risk-bg)" : buttonStyle.background, opacity: applying ? 0.55 : 1 }} type="button">{discardArmed ? "Discard for good" : "Discard checkpoint"}</button>
                   </div>
                   <div style={{ marginTop: "0.4rem" }}>Apply what is complete writes only the polities that passed every check into the scenario, with the institutions and standing agreements once all of them are done. Everything else stays in this checkpoint for a later run.</div>
                 </>
@@ -1628,30 +1628,30 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
         </div>
       )}
       {pipelineResult && !busy && runKind === "political-world-unified" && (
-        <div style={{ background: pipelineBlocked ? "rgba(127,29,29,0.12)" : "rgba(255,255,255,0.035)", border: `1px solid ${pipelineBlocked ? "rgba(248,113,113,0.28)" : "var(--oh-grey-border)"}`, borderRadius: 12, marginTop: "0.8rem", padding: "0.75rem" }}>
-          <div style={{ color: pipelineBlocked ? "#fecaca" : "var(--oh-grey-text)", fontSize: "0.78rem", fontWeight: 800 }}>Political World review</div>
-          <div style={{ color: "rgba(255,255,255,0.64)", fontSize: "0.7rem", lineHeight: 1.55, marginTop: "0.3rem" }}>
+        <div style={{ background: pipelineBlocked ? "var(--orb-risk-bg)" : "var(--orb-raised)", border: `1px solid ${pipelineBlocked ? "var(--orb-risk-line)" : "var(--orb-line)"}`, borderRadius: "var(--orb-radius-in)", marginTop: "0.8rem", padding: "0.75rem" }}>
+          <div style={{ color: pipelineBlocked ? "var(--orb-brass-bright)" : "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>Political World review</div>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.55, marginTop: "0.3rem" }}>
             Political Actors: {pipelineResult.politics?.generatedPolities ?? 0} accepted / {pipelineResult.politics?.failedPolities ?? 0} failed
             {pipelineResult.governingAlignment ? ` · Governing alignment: ${pipelineResult.governingAlignment.generatedPolities ?? 0} patch(es), ${pipelineResult.governingAlignment.governingAlignmentRepair?.nonPartisan?.length ?? 0} non-partisan, ${pipelineResult.governingAlignment.failedPolities ?? 0} failed` : ""}
             {pipelineResult.geopolitics ? ` · Geopolitics: ${pipelineResult.geopolitics.records?.length ?? 0} profiles, ${pipelineResult.geopolitics.institutionCatalog?.length ?? 0} institutions, ${pipelineResult.geopolitics.powerCalibration?.length ?? 0} power inputs, ${pipelineResult.geopolitics.agreements?.length ?? 0} agreements, ${pipelineResult.geopolitics.modelCalls ?? 0} AI call(s)` : ""}
           </div>
           {!!pipelineResult.geopolitics?.institutionCatalog?.length && (
-            <div style={{ color: "var(--oh-grey-muted)", fontSize: "0.66rem", lineHeight: 1.5, marginTop: "0.35rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.35rem" }}>
               Catalog sample: {pipelineResult.geopolitics.institutionCatalog.slice(0, 10).map((entry) => `${entry.shortName || entry.name} [${entry.id}]`).join(" · ")}{pipelineResult.geopolitics.institutionCatalog.length > 10 ? " …" : ""}
             </div>
           )}
           {pipelineBlocked ? (
-            <div style={{ background: "rgba(127,29,29,0.18)", border: "1px solid rgba(248,113,113,0.25)", borderRadius: 10, color: "#fecaca", fontSize: "0.68rem", lineHeight: 1.5, marginTop: "0.55rem", padding: "0.55rem" }}>
+            <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.55rem", padding: "0.55rem" }}>
               <strong>Apply to Scenario is blocked.</strong>
               {pipelineResult.blockingErrors.slice(0, 8).map((entry) => <div key={entry}>• {entry}</div>)}
               <div style={{ marginTop: "0.3rem" }}>This older combined run cannot be finished. Generate Political World builds the Political World again and saves its progress as it goes.</div>
             </div>
           ) : (
-            <div style={{ background: "rgba(34,197,94,0.09)", border: "1px solid rgba(74,222,128,0.2)", borderRadius: 10, color: "#bbf7d0", fontSize: "0.68rem", lineHeight: 1.5, marginTop: "0.55rem", padding: "0.55rem" }}>
+            <div style={{ background: "var(--orb-good-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-good)", fontSize: "var(--orb-meta)", lineHeight: 1.5, marginTop: "0.55rem", padding: "0.55rem" }}>
               Preview ready. No scenario data has been written yet. Review this summary, then use Apply to Scenario above.
             </div>
           )}
-          <button onClick={downloadPoliticalWorldDiagnostic} style={{ ...buttonStyle, background: "rgba(255,255,255,0.045)", marginTop: "0.55rem" }} type="button">Download Combined Diagnostic</button>
+          <button onClick={downloadPoliticalWorldDiagnostic} style={{ ...buttonStyle, background: "var(--orb-raised)", marginTop: "0.55rem" }} type="button">Download Combined Diagnostic</button>
         </div>
       )}
 
@@ -1664,7 +1664,7 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
               style={{ ...selectStyle, flex: 1, minWidth: 0 }}
               value={filter}
             />
-            <button disabled={!selectedCount || applying} onClick={applySelected} style={{ ...buttonStyle, background: "rgba(34,197,94,0.18)", borderColor: "rgba(34,197,94,0.3)", opacity: !selectedCount || applying ? 0.5 : 1 }} type="button">
+            <button disabled={!selectedCount || applying} onClick={applySelected} style={{ ...buttonStyle, background: "var(--orb-good-bg)", borderColor: "var(--orb-line-chosen)", opacity: !selectedCount || applying ? 0.5 : 1 }} type="button">
               {applying ? "Applying…" : `Apply Selected (${selectedCount})`}
             </button>
           </div>
@@ -1674,25 +1674,25 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
               const expanded = expandedPolity === row.polityKey;
               const failed = row.status === "failed";
               return (
-                <div key={row.polityKey} style={{ background: failed ? "rgba(127,29,29,0.16)" : "rgba(255,255,255,0.035)", border: `1px solid ${failed ? "rgba(248,113,113,0.25)" : "rgba(255,255,255,0.08)"}`, borderRadius: 13, padding: "0.65rem" }}>
+                <div key={row.polityKey} style={{ background: failed ? "var(--orb-risk-bg)" : "var(--orb-raised)", border: `1px solid ${failed ? "var(--orb-risk-line)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", padding: "0.65rem" }}>
                   <div style={{ alignItems: "center", display: "flex", gap: "0.55rem" }}>
                     {!failed && <input checked={row.selected} onChange={(event) => updateRow(row.polityKey, { selected: event.target.checked })} type="checkbox" />}
-                    <button onClick={() => setExpandedPolity(expanded ? "" : row.polityKey)} style={{ background: "none", border: 0, color: "#fff", cursor: "pointer", flex: 1, padding: 0, textAlign: "left" }} type="button">
+                    <button onClick={() => setExpandedPolity(expanded ? "" : row.polityKey)} style={{ background: "none", border: 0, color: "var(--orb-text)", cursor: "pointer", flex: 1, padding: 0, textAlign: "start" }} type="button">
                       <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "space-between" }}>
-                        <span style={{ fontSize: "0.82rem", fontWeight: 800 }}>{row.polityKey}</span>
-                        <span style={{ color: failed ? "#fca5a5" : "rgba(255,255,255,0.48)", fontSize: "0.64rem", textTransform: "uppercase" }}>{failed ? "failed" : `${row.depth} · ${row.confidence}`}</span>
+                        <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{row.polityKey}</span>
+                        <span style={{ color: failed ? "var(--orb-brass-bright)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", textTransform: "uppercase" }}>{failed ? "failed" : `${row.depth} · ${row.confidence}`}</span>
                       </div>
-                      {!failed && <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", marginTop: "0.18rem" }}>{patchSummary(row.actorPatchText)}</div>}
+                      {!failed && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.18rem" }}>{patchSummary(row.actorPatchText)}</div>}
                     </button>
                   </div>
 
                   {expanded && (
                     <div style={{ marginTop: "0.65rem" }}>
-                      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.68rem", marginBottom: "0.45rem" }}>
+                      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginBottom: "0.45rem" }}>
                         Needs: {row.needs.join(", ") || "none"}
                       </div>
                       {row.sourceErrors.length > 0 && (
-                        <div style={{ color: "#fecaca", fontSize: "0.7rem", lineHeight: 1.5, marginBottom: "0.55rem" }}>
+                        <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginBottom: "0.55rem" }}>
                           {row.sourceErrors.map((entry) => <div key={entry}>• {entry}</div>)}
                         </div>
                       )}
@@ -1705,7 +1705,7 @@ const PoliticalWorldGenerationPanel = ({ details, formState, onDetailsChange } =
                             style={textareaStyle}
                             value={row.actorPatchText}
                           />
-                          <label style={{ alignItems: "center", color: "rgba(255,255,255,0.62)", display: "flex", fontSize: "0.7rem", gap: "0.45rem", marginTop: "0.5rem" }}>
+                          <label style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", fontSize: "var(--orb-small)", gap: "0.45rem", marginTop: "0.5rem" }}>
                             <input
                               checked={row.allowEntityExpansion}
                               onChange={(event) => updateRow(row.polityKey, { allowEntityExpansion: event.target.checked })}

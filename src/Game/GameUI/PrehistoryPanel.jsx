@@ -31,49 +31,49 @@ import { formatGameDateReadable } from "../../runtime/gameDates.js";
 
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "9px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.76rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   justifyContent: "center",
   minHeight: "2rem",
   padding: "0 0.8rem",
 };
-const primaryButtonStyle = { ...buttonStyle, background: "rgba(43,193,243,0.16)", borderColor: "rgba(43,193,243,0.4)", color: "#e0f6fe" };
+const primaryButtonStyle = { ...buttonStyle, background: "var(--orb-act)", borderColor: "var(--orb-act-edge)", color: "var(--orb-act-ink)" };
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
-  color: "#f8fafc",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.78rem",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.6rem 0.66rem",
   width: "100%",
 };
 const labelStyle = {
-  color: "rgba(255,255,255,0.58)",
+  color: "var(--orb-muted)",
   display: "block",
-  fontSize: "0.63rem",
+  fontSize: "var(--orb-meta)",
   fontWeight: 700,
   letterSpacing: "0.05em",
   marginBottom: "0.3rem",
   textTransform: "uppercase",
 };
-const hintStyle = { color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", lineHeight: 1.5 };
-const sectionStyle = { background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, marginTop: "0.8rem", padding: "0.75rem" };
-const sectionTitleStyle = { color: "rgba(255,255,255,0.78)", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.06em", marginBottom: "0.5rem", textTransform: "uppercase" };
+const hintStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
+const sectionStyle = { background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.8rem", padding: "0.75rem" };
+const sectionTitleStyle = { color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.5rem", textTransform: "uppercase" };
 const choiceStyle = (active) => ({
   ...buttonStyle,
-  background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-  borderColor: active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)",
-  color: active ? "#f4f4f5" : "rgba(255,255,255,0.7)",
-  fontSize: "0.7rem",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+  borderColor: active ? "var(--orb-line)" : "var(--orb-line-soft)",
+  color: active ? "var(--orb-text)" : "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   minHeight: "1.8rem",
   padding: "0 0.6rem",
 });
@@ -100,7 +100,7 @@ const ProblemLine = ({ problem, startDate }) => {
     : problem === "date"
       ? "Give this event a date as YYYY-MM-DD; a negative year is BC."
       : `This event must come before the start date, ${(formatGameDateReadable(startDate) || startDate)}.`;
-  return <div style={{ color: "#fca5a5", fontSize: "0.68rem", lineHeight: 1.45 }}>{text}</div>;
+  return <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.45 }}>{text}</div>;
 };
 
 const DayOneRow = ({ row, onRemove, touch }) => {
@@ -124,8 +124,8 @@ const DayOneRow = ({ row, onRemove, touch }) => {
           : `Ongoing storyline: ${title}`;
   return (
     <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.3rem 0" }}>
-      <div style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.74rem", lineHeight: 1.45, minWidth: 0, overflowWrap: "anywhere" }}>{line}</div>
-      <button className="oh-tap" onClick={onRemove} style={touchFit({ ...buttonStyle, flex: "0 0 auto", fontSize: "0.68rem", minHeight: "1.7rem" }, touch)} type="button">Remove</button>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, minWidth: 0, overflowWrap: "anywhere" }}>{line}</div>
+      <button className="oh-tap" onClick={onRemove} style={touchFit({ ...buttonStyle, flex: "0 0 auto", fontSize: "var(--orb-meta)", minHeight: "1.7rem" }, touch)} type="button">Remove</button>
     </div>
   );
 };
@@ -138,7 +138,7 @@ const EventCard = ({ event, index, count, problems, startDate, onChange, onMove,
     onChange({ ...event, tags });
   };
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${problems.length ? "rgba(248,113,113,0.35)" : "rgba(255,255,255,0.08)"}`, borderRadius: 12, display: "grid", gap: "0.55rem", padding: "0.65rem" }}>
+    <div style={{ background: "var(--orb-raised)", border: `1px solid ${problems.length ? "var(--orb-risk-line)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", display: "grid", gap: "0.55rem", padding: "0.65rem" }}>
       {/* Side by side while there is room for both, stacked when there is not. */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.55rem" }}>
         <div style={{ flex: "1 1 8.5rem", maxWidth: isMobile ? "none" : "12rem" }}>
@@ -155,7 +155,7 @@ const EventCard = ({ event, index, count, problems, startDate, onChange, onMove,
         <textarea onChange={(e) => edit("description", e.target.value)} placeholder="What canonically happened?" rows={3} style={{ ...inputStyle, lineHeight: 1.45, resize: "vertical" }} value={event.description} />
       </div>
       <details>
-        <summary className="oh-tap-row" style={{ color: "rgba(255,255,255,0.72)", cursor: "pointer", fontSize: "0.7rem", fontWeight: 750 }}>Advanced event metadata</summary>
+        <summary className="oh-tap-row" style={{ color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>Advanced event metadata</summary>
         <div style={{ display: "grid", gap: "0.55rem", marginTop: "0.5rem" }}>
           <div>
             <span style={labelStyle}>Importance</span>
@@ -181,7 +181,7 @@ const EventCard = ({ event, index, count, problems, startDate, onChange, onMove,
               ))}
             </div>
           </div>
-          <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "0.72rem", gap: "0.4rem" }}>
+          <label className="oh-tap-row" style={{ alignItems: "center", cursor: "pointer", display: "flex", fontSize: "var(--orb-small)", gap: "0.4rem" }}>
             <input checked={Boolean(event.notable)} onChange={(e) => edit("notable", e.target.checked)} type="checkbox" />
             Notable
           </label>
@@ -320,12 +320,12 @@ const PrehistoryPanel = ({ details, onDetailsChange }) => {
   };
 
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.95rem", fontWeight: 800 }}>Pre-game history</div>
+    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginBottom: "0.95rem", padding: "0.9rem" }}>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>Pre-game history</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>The events before round one. A new game from this scenario starts with them on its timeline, without asking your AI for them.</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>Write them below, or generate them from a prompt and edit the result.</div>
       {!saved && briefing ? (
-        <div style={{ ...hintStyle, color: "#fde68a", marginTop: "0.45rem" }}>Until a pre-history is saved here, a new game from this scenario asks your AI to write one from World Before Round One when it first opens.</div>
+        <div style={{ ...hintStyle, color: "var(--orb-brass-bright)", marginTop: "0.45rem" }}>Until a pre-history is saved here, a new game from this scenario asks your AI to write one from World Before Round One when it first opens.</div>
       ) : null}
 
       <section style={sectionStyle}>
@@ -345,7 +345,7 @@ const PrehistoryPanel = ({ details, onDetailsChange }) => {
           </button>
           {generating ? <button className="oh-tap" onClick={cancelGeneration} style={touchFit(buttonStyle, touch)} type="button">Cancel</button> : null}
         </div>
-        {!startDate ? <div style={{ ...hintStyle, color: "#fde68a", marginTop: "0.4rem" }}>Set and save the scenario's game date first.</div> : null}
+        {!startDate ? <div style={{ ...hintStyle, color: "var(--orb-brass-bright)", marginTop: "0.4rem" }}>Set and save the scenario's game date first.</div> : null}
       </section>
 
       <section style={sectionStyle}>
@@ -395,9 +395,9 @@ const PrehistoryPanel = ({ details, onDetailsChange }) => {
         </section>
       ) : null}
 
-      {error ? <div style={{ color: "#fca5a5", fontSize: "0.72rem", lineHeight: 1.5, marginTop: "0.7rem", overflowWrap: "anywhere" }}>{error}</div> : null}
-      {message ? <div style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.72rem", lineHeight: 1.5, marginTop: "0.7rem" }}>{message}</div> : null}
-      {problems.length ? <div style={{ color: "#fca5a5", fontSize: "0.72rem", lineHeight: 1.5, marginTop: "0.7rem" }}>Fix the events marked above before saving.</div> : null}
+      {error ? <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginTop: "0.7rem", overflowWrap: "anywhere" }}>{error}</div> : null}
+      {message ? <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginTop: "0.7rem" }}>{message}</div> : null}
+      {problems.length ? <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginTop: "0.7rem" }}>Fix the events marked above before saving.</div> : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", marginTop: "0.75rem" }}>
         <button className="oh-tap" disabled={busy || !dirty || problems.length > 0} onClick={save} style={touchFit({ ...primaryButtonStyle, opacity: busy || !dirty || problems.length ? 0.55 : 1 }, touch)} type="button">Save pre-history</button>
         <button className="oh-tap" disabled={busy || !changed} onClick={discard} style={touchFit({ ...buttonStyle, opacity: busy || !changed ? 0.55 : 1 }, touch)} type="button">Discard changes</button>

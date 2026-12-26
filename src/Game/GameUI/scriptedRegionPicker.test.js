@@ -112,8 +112,8 @@ test("the picker draws the scenario's own regions on desktop and web through the
   assert.match(picker, /downloadScenarioJsonAsset\(scenarioId, "colors"\)/);
   assert.match(picker, /buildRegionCatalogForMap\(null\)/);
   assert.match(picker, /selectionMode="regions"/);
-  assert.match(picker, /selectionColor=\{ACCENT_HEX\}/);
-  assert.match(picker, /const ACCENT_HEX = "#2bc1f3";/);
+  assert.match(picker, /selectionColor=\{selectionInk\(\)\}/);
+  assert.match(picker, /getComputedStyle\(document.documentElement\).getPropertyValue\("--orb-brass-lit"\)/);
   assert.match(picker, /event\.key !== "Escape"/);
   assert.match(picker, /window\.addEventListener\("keydown", onKeyDown, true\)/);
   assert.match(picker, /aria-label=\{`Remove \$\{entry\.name\}`\}/);

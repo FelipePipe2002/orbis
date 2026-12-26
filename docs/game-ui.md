@@ -714,3 +714,7 @@ The standalone `ScenarioTopBar` (`scenarios.jsx`) and its `runtime/scenarios.js`
 ### Interface palette controls (Beta, 2026-11-05)
 
 The new Settings → General → Interface appearance control is documented in [Interface themes](ui-themes.md). Default (Original) deliberately clears all theme overrides to preserve each panel's authored legacy colors. Five opt-in themed presets and Custom recolor the Country, Advisor, Actions, Projects, Diplomacy, Events, Timeline, Tools, Cheats and AI Debug Console chrome from one validated device-local palette, while scenario-authored Stats values/order and semantic country, political, military and diplomatic colors remain unchanged. This is presentation state only and does not enter campaign canon or AI context. Existing hardcoded semantic colors must not be replaced merely to make them follow the theme.
+
+### Scenario and game editors
+
+`EditorDrawer` keeps the section list and save controls beside the page on desktop. The overview previews only public card fields in the local draft. World rules, prompts, scripted events and political traits stay inside their authoring sections. Phones use a grouped section selector. Errors sit above the scroll area.

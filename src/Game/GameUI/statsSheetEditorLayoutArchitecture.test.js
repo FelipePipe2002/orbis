@@ -7,8 +7,8 @@ const source = fs.readFileSync(new URL("./StatsSheetEditor.jsx", import.meta.url
 
 test("custom Stats sheet surfaces cannot grow wider than the editor drawer", () => {
   assert.match(source, /className="oh-stats-sheet-editor" style=\{\{[^}]*maxWidth: "100%"[^}]*minWidth: 0[^}]*width: "100%"/);
-  assert.match(source, /borderRadius: "13px", maxWidth: "100%", minWidth: 0, overflow: "hidden", width: "100%"/);
-  assert.match(source, /borderRadius: "11px", maxWidth: "100%", minWidth: 0, padding: "0\.6rem"/);
+  assert.match(source, /borderRadius: "var\(--orb-radius-in\)", maxWidth: "100%", minWidth: 0, overflow: "hidden", width: "100%"/);
+  assert.match(source, /borderRadius: "var\(--orb-radius-in\)", maxWidth: "100%", minWidth: 0, padding: "0\.6rem"/);
 });
 
 test("long stat metadata shrinks while edit and delete actions stay reachable", () => {

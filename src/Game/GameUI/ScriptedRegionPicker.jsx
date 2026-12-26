@@ -1,4 +1,5 @@
 /*! Open Historia — pick a scripted event's regions on a mini map of the scenario © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CountryPickerMap from "./CountryPickerMap.jsx";
@@ -14,12 +15,14 @@ import {
   togglePickerRegion,
 } from "./scriptedEventAuthoring.js";
 
-const ACCENT = "var(--oh-ui-accent, #2bc1f3)";
-const ACCENT_HEX = "#2bc1f3";
-const LINE = "var(--oh-ui-line, rgba(255,255,255,0.1))";
-const CARD = "var(--oh-ui-overlay-card, rgba(255,255,255,0.04))";
-const TEXT = "var(--oh-ui-text, #f4f4f5)";
-const MUTED = "rgba(255,255,255,0.55)";
+const ACCENT = "var(--orb-brass-lit)";
+// OpenLayers reads a literal colour when painting the canvas.
+const selectionInk = () => typeof document === "undefined" ? undefined
+  : getComputedStyle(document.documentElement).getPropertyValue("--orb-brass-lit").trim() || undefined;
+const LINE = "var(--orb-line-soft)";
+const CARD = "var(--orb-raised)";
+const TEXT = "var(--orb-text)";
+const MUTED = "var(--orb-muted)";
 
 let mapCache = null;
 
@@ -44,11 +47,11 @@ const smallButton = (extra = {}) => ({
   alignItems: "center",
   background: CARD,
   border: `1px solid ${LINE}`,
-  borderRadius: "8px",
+  borderRadius: "var(--orb-radius-in)",
   color: TEXT,
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.74rem",
+  fontSize: "var(--orb-small)",
   gap: "0.35rem",
   minHeight: "2rem",
   padding: "0 0.6rem",
@@ -56,21 +59,21 @@ const smallButton = (extra = {}) => ({
 });
 
 const fieldStyle = {
-  background: "rgba(0,0,0,0.3)",
+  background: "var(--orb-sunken)",
   border: `1px solid ${LINE}`,
-  borderRadius: "8px",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
   color: TEXT,
   colorScheme: "dark",
   fontFamily: "inherit",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   minHeight: "2.1rem",
   minWidth: 0,
   padding: "0 0.6rem",
   width: "100%",
 };
 
-const optionStyle = { backgroundColor: "#1a1b1f", color: "#f8fafc" };
+const optionStyle = { backgroundColor: "var(--orb-panel)", color: "var(--orb-text)" };
 
 const ScriptedRegionPicker = ({
   mapSource = {},
@@ -145,7 +148,7 @@ const ScriptedRegionPicker = ({
     <div
       role="presentation"
       onMouseDown={(event) => { if (event.target === event.currentTarget) onClose?.(); }}
-      style={{ alignItems: "center", background: "rgba(6,6,7,0.72)", display: "flex", inset: 0, justifyContent: "center", padding: isMobile ? 0 : "1rem", position: "fixed", zIndex: 2147483300 }}
+      style={{ alignItems: "center", background: "var(--orb-panel)", display: "flex", inset: 0, justifyContent: "center", padding: isMobile ? 0 : "1rem", position: "fixed", zIndex: 2147483300 }}
     >
       <div
         ref={dialogRef}
@@ -154,15 +157,15 @@ const ScriptedRegionPicker = ({
         aria-label={title}
         tabIndex={-1}
         style={{
-          background: "var(--oh-ui-surface, #1b1b1e)",
+          background: "var(--orb-raised)",
           border: isMobile ? "none" : `1px solid ${LINE}`,
-          borderRadius: isMobile ? 0 : "16px",
-          boxShadow: "0 24px 70px rgba(0,0,0,0.5)",
+          borderRadius: isMobile ? 0 : "var(--orb-radius-in)",
+          boxShadow: "var(--orb-shadow)",
           boxSizing: "border-box",
           color: TEXT,
           display: "flex",
           flexDirection: "column",
-          fontFamily: "sans-serif",
+          fontFamily: "var(--orb-body)",
           height: isMobile ? SCREEN_HEIGHT : `min(46rem, calc(${SCREEN_HEIGHT} - 2rem))`,
           outline: "none",
           overflow: "hidden",
@@ -170,17 +173,17 @@ const ScriptedRegionPicker = ({
         }}
       >
         <header style={{ alignItems: "center", borderBottom: `1px solid ${LINE}`, display: "flex", gap: "0.6rem", justifyContent: "space-between", padding: "0.65rem 0.8rem" }}>
-          <div style={{ fontSize: "0.98rem", fontWeight: 800 }}>{title}</div>
-          <button type="button" className="oh-tap" aria-label="Close region picker" onClick={onClose} style={smallButton({ fontSize: "1rem", justifyContent: "center", minWidth: "2.2rem", padding: 0 })}>×</button>
+          <div style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>{title}</div>
+          <button type="button" className="oh-tap" aria-label="Close region picker" onClick={onClose} style={smallButton({ fontSize: "var(--orb-read)", justifyContent: "center", minWidth: "2.2rem", padding: 0 })}><Icon name="close" /></button>
         </header>
 
         <div style={{ display: "flex", flex: 1, flexDirection: isMobile ? "column" : "row", gap: "0.7rem", minHeight: 0, padding: "0.7rem" }}>
           <div style={{ display: "flex", flex: isMobile ? "1 1 46%" : "1 1 0", flexDirection: "column", minHeight: 0, minWidth: 0 }}>
-            <div data-no-translate style={{ color: MUTED, fontSize: "0.72rem", minHeight: "1.1rem", marginBottom: "0.3rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div data-no-translate style={{ color: MUTED, fontSize: "var(--orb-small)", minHeight: "1.1rem", marginBottom: "0.3rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {hovered ? `${hovered.name}${hovered.owner ? ` · ${hovered.owner}` : ""}` : ""}
             </div>
             {failed ? (
-              <div role="alert" style={{ color: "#fca5a5", fontSize: "0.8rem", padding: "1rem" }}>This scenario's map could not be loaded.</div>
+              <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", padding: "1rem" }}>This scenario's map could not be loaded.</div>
             ) : loaded ? (
               <CountryPickerMap
                 countryOptions={[]}
@@ -191,7 +194,7 @@ const ScriptedRegionPicker = ({
                 selectionMode="regions"
                 selectedRegionIds={selectedIds}
                 onToggleRegion={toggle}
-                selectionColor={ACCENT_HEX}
+                selectionColor={selectionInk()}
                 regionHint={null}
                 regionBorders
                 focusRegionId={focusId}
@@ -199,7 +202,7 @@ const ScriptedRegionPicker = ({
                 regionMapHeight="auto"
               />
             ) : (
-              <div style={{ color: MUTED, fontSize: "0.8rem", padding: "1rem" }}>Loading the map…</div>
+              <div style={{ color: MUTED, fontSize: "var(--orb-small)", padding: "1rem" }}>Loading the map…</div>
             )}
           </div>
 
@@ -233,7 +236,7 @@ const ScriptedRegionPicker = ({
 
             {query.trim() ? (
               <div role="list" aria-label="Matching regions" style={{ display: "grid", gap: "0.25rem", maxHeight: isMobile ? "9rem" : "40%", overflowY: "auto" }}>
-                {matches.length === 0 && <div style={{ color: MUTED, fontSize: "0.74rem", padding: "0.3rem" }}>No region by that name.</div>}
+                {matches.length === 0 && <div style={{ color: MUTED, fontSize: "var(--orb-small)", padding: "0.3rem" }}>No region by that name.</div>}
                 {matches.map((row) => {
                   const on = selectedIds.has(row.id);
                   return (
@@ -244,10 +247,10 @@ const ScriptedRegionPicker = ({
                       aria-pressed={on}
                       className="oh-tap-row"
                       onClick={() => { toggle(row.id); setFocusId(row.id); }}
-                      style={smallButton({ background: on ? "rgba(0,0,0,0.42)" : CARD, borderColor: on ? ACCENT : LINE, justifyContent: "space-between", textAlign: "left", width: "100%" })}
+                      style={smallButton({ background: on ? "var(--orb-sunken)" : CARD, borderColor: on ? ACCENT : LINE, justifyContent: "space-between", textAlign: "start", width: "100%" })}
                     >
                       <span data-no-translate style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
-                      <span data-no-translate style={{ color: MUTED, flex: "0 0 auto", fontSize: "0.66rem" }}>{row.owner}</span>
+                      <span data-no-translate style={{ color: MUTED, flex: "0 0 auto", fontSize: "var(--orb-meta)" }}>{row.owner}</span>
                     </button>
                   );
                 })}
@@ -255,7 +258,7 @@ const ScriptedRegionPicker = ({
             ) : null}
 
             <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between" }}>
-              <span style={{ color: MUTED, fontSize: "0.7rem", fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase" }}>
+              <span style={{ color: MUTED, fontSize: "var(--orb-small)", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>
                 {selected.length === 1 ? "1 selected" : `${selected.length} selected`}
               </span>
               {selected.length > 0 && (
@@ -263,7 +266,7 @@ const ScriptedRegionPicker = ({
               )}
             </div>
             <div role="list" aria-label="Selected regions" style={{ alignContent: "flex-start", display: "flex", flex: "1 1 auto", flexWrap: "wrap", gap: "0.3rem", minHeight: "2.5rem", overflowY: "auto" }}>
-              {selected.length === 0 && <div style={{ color: MUTED, fontSize: "0.74rem" }}>{single ? "Click a region on the map." : "Click regions on the map, or search for them."}</div>}
+              {selected.length === 0 && <div style={{ color: MUTED, fontSize: "var(--orb-small)" }}>{single ? "Click a region on the map." : "Click regions on the map, or search for them."}</div>}
               {selected.map((entry) => (
                 <button
                   key={entry.id}
@@ -276,7 +279,7 @@ const ScriptedRegionPicker = ({
                   style={smallButton({ borderColor: ACCENT, minHeight: "1.8rem" })}
                 >
                   <span data-no-translate>{entry.name}</span>
-                  <span aria-hidden="true" style={{ color: MUTED }}>×</span>
+                  <span aria-hidden="true" style={{ color: MUTED }}><Icon name="close" /></span>
                 </button>
               ))}
             </div>
@@ -287,7 +290,7 @@ const ScriptedRegionPicker = ({
                 className="oh-tap-row"
                 disabled={!selected.length}
                 onClick={() => onDone?.(selected)}
-                style={smallButton({ background: selected.length ? ACCENT : CARD, borderColor: selected.length ? ACCENT : LINE, color: selected.length ? "#06131a" : MUTED, cursor: selected.length ? "pointer" : "default", fontWeight: 800 })}
+                style={smallButton({ background: selected.length ? "var(--orb-act)" : CARD, borderColor: selected.length ? ACCENT : LINE, color: selected.length ? "var(--orb-text)" : MUTED, cursor: selected.length ? "pointer" : "default", fontWeight: 700 })}
               >
                 {doneLabel}
               </button>

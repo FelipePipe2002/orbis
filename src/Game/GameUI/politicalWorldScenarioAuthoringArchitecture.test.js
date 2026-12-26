@@ -52,8 +52,8 @@ test("Scenario Political World authoring uses the canonical trait registry and p
 test("Scenario Political World selects use explicit dark option colors", () => {
   const source = read("./PoliticalWorldAuthoringPanel.jsx");
 
-  assert.match(source, /backgroundColor: "#1a1b1f"/);
-  assert.match(source, /color: "#f8fafc"/);
+  assert.match(source, /backgroundColor: "var\(--orb-panel\)"/);
+  assert.match(source, /color: "var\(--orb-text\)"/);
   assert.match(source, /<option style=\{optionStyle\}/);
 });
 

@@ -34,21 +34,21 @@ import { isFallbackListConfigured } from "../AI/providerConfig.js";
 import { askCreatorsAI } from "../AI/scenarioTranslation.js";
 
 const cardStyle = {
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: "18px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   marginBottom: "0.95rem",
   padding: "0.9rem",
 };
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "9px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.76rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   justifyContent: "center",
@@ -56,26 +56,26 @@ const buttonStyle = {
   padding: "0 0.8rem",
 };
 // A little brighter than its neighbours, and still grey: no blue buttons here.
-const primaryButtonStyle = { ...buttonStyle, background: "rgba(255,255,255,0.14)", borderColor: "rgba(255,255,255,0.3)", color: "#ffffff" };
+const primaryButtonStyle = { ...buttonStyle, background: "var(--orb-hover)", borderColor: "var(--orb-line)", color: "var(--orb-text)" };
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "#f8fafc",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.5rem 0.6rem",
   width: "100%",
 };
-const quietStyle = { color: "rgba(255,255,255,0.58)", fontSize: "0.76rem", lineHeight: 1.5 };
-const titleStyle = { color: "#fff", fontSize: "0.86rem", fontWeight: 800, marginBottom: "0.5rem" };
+const quietStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
+const titleStyle = { color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, marginBottom: "0.5rem" };
 const rowStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.07)",
-  borderRadius: "12px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   display: "flex",
   flexWrap: "wrap",
   gap: "0.5rem",
@@ -104,9 +104,9 @@ const loadOwnAssets = async (details) => {
 const LanguageRow = ({ code, name, coverage, editing, onEdit, onRemove, touch }) => (
   <div style={rowStyle}>
     <div style={{ flex: "1 1 10rem", minWidth: 0 }}>
-      <div data-no-translate style={{ fontSize: "0.84rem", fontWeight: 700 }}>{name}</div>
+      <div data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{name}</div>
       {coverage ? (
-        <div style={{ ...quietStyle, color: coverage.missing ? "#fde68a" : "rgba(255,255,255,0.58)" }}>
+        <div style={{ ...quietStyle, color: coverage.missing ? "var(--orb-brass-bright)" : "var(--orb-muted)" }}>
           {coverage.missing ? `${coverage.done} of ${coverage.total} strings` : "Up to date"}
         </div>
       ) : null}
@@ -298,7 +298,7 @@ const ScenarioLanguagesPanel = ({ details, formState, onChange }) => {
   return (
     <div style={cardStyle}>
       <div style={titleStyle}>{"Languages"}</div>
-      {!aiReady ? <div style={{ ...quietStyle, color: "#fde68a", marginBottom: "0.6rem" }}>{"Set up an AI in Settings to generate language packs."}</div> : null}
+      {!aiReady ? <div style={{ ...quietStyle, color: "var(--orb-brass-bright)", marginBottom: "0.6rem" }}>{"Set up an AI in Settings to generate language packs."}</div> : null}
 
       <div style={{ display: "grid", gap: "0.45rem" }}>
         {codes.map((code) => (

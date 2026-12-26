@@ -147,6 +147,16 @@ const NEW_UPDATES = [
           "Go back from difficulty to edit the person or group you created. Your draft stays in place.",
         ] },
       ],
+    }, {
+      theme: "mapmakersDesk",
+      title: "Making a world",
+      lead: "See how your game or scenario will look while you write its name and description.",
+      sections: [
+        { heading: "The editor", icon: "book", items: [
+          "On a wide screen the card preview changes as you type. On a phone, choose a section from the list at the top.",
+          "If something prevents a save, the message stays in view as you scroll.",
+        ] },
+      ],
       button: "Back to the game",
     }],
   },

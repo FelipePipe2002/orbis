@@ -1,0 +1,33 @@
+/*! Orbis — scenario and game editors, AGPL-3.0-or-later (see LICENSE). */
+.workshop nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--orb-brass-lit);
+  color: var(--orb-brass-bright);
+}
+.workshop nav button:hover, .workshop-page button:enabled:hover { outline: 1px solid var(--orb-line-chosen); }
+.workshop-error { background: var(--orb-risk-bg); color: var(--orb-risk); padding: 12px 20px; max-height: 25%; overflow: auto; }
+.workshop-page { scrollbar-gutter: stable; }
+.workshop-spread { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr); gap: 32px; }
+.workshop-preview { align-self: start; position: sticky; top: 0; border-inline-start: 1px solid var(--orb-line); padding-inline-start: 20px; max-height: 100%; }
+.workshop-preview h3, .workshop-preview small { font: 400 var(--orb-meta)/1.5 var(--orb-body); margin: 0 0 10px; text-transform: uppercase; color: var(--orb-muted); letter-spacing: var(--orb-caps); }
+.workshop-preview .library-cover { width: 100%; aspect-ratio: 16 / 9; height: auto; object-fit: cover; border: 1px solid; border-radius: 3px; margin-bottom: 8px; }
+.workshop-preview h4 { margin: 4px 0; color: var(--orb-brass-bright); font: 600 var(--orb-page)/1.25 var(--orb-display); }
+.workshop-preview p { margin: 6px 0; white-space: pre-wrap; font-size: var(--orb-small); }
+.workshop-preview p + p { border-top: 1px solid var(--orb-line-soft); padding-top: 10px; }
+.workshop-page textarea:not([readonly]) {
+  color: var(--orb-ink) !important; background: var(--orb-paper) !important; border: 1px solid var(--orb-paper-edge) !important;
+  font: 400 var(--orb-read)/1.6 var(--orb-body) !important;
+}
+.workshop-page textarea:not([readonly])::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+.workshop-page textarea:focus-visible { outline: 2px solid var(--orb-line-chosen) !important; outline-offset: 2px; }
+.workshop-page input:not([type]), .workshop-page input[type=text], .workshop-page select { font-family: var(--orb-body); }
+.workshop-page input[type=range] { accent-color: var(--orb-brass-lit); }
+.workshop-page label { overflow-wrap: anywhere; }
+.workshop-page .feature-list > div { border-top: 1px solid var(--orb-line); padding: 14px 0; }
+@media (max-width: 1050px) {
+  .workshop-spread { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workshop-preview { position: static; padding: 14px 0; border: 0; border-top: 1px solid var(--orb-line); }
+  .workshop-preview .library-cover { max-width: 340px; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .workshop :is(button, input:not([type=checkbox],[type=radio]), select, summary) { min-height: 44px !important; }
+}

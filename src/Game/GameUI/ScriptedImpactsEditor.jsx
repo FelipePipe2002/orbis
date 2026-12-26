@@ -8,7 +8,7 @@ import {
 import { regionNameList, scriptedEventPickerLabel, scriptedEventPickerValue } from "./scriptedEventAuthoring.js";
 
 const array = (value) => (Array.isArray(value) ? value : []);
-const optionStyle = { backgroundColor: "#1a1b1f", color: "#f8fafc" };
+const optionStyle = { backgroundColor: "var(--orb-panel)", color: "var(--orb-text)" };
 
 const TYPE_LABELS = {
   transfer: "Regions change hands",
@@ -88,7 +88,7 @@ const ScriptedImpactsEditor = ({ idPrefix, rows: rowsInput, polityOptions = [], 
         const { missing, repeated } = problems[index] || { missing: [], repeated: [] };
         const needed = missing.map((field) => fieldLabel(definition.type, field)).join(", ");
         return (
-          <div key={`${idPrefix}-impact-${index}`} data-scripted-impact-row="true" style={{ background: "rgba(0,0,0,0.14)", border: "1px solid rgba(255,255,255,0.055)", borderRadius: "9px", minWidth: 0, padding: "0.48rem" }}>
+          <div key={`${idPrefix}-impact-${index}`} data-scripted-impact-row="true" style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", minWidth: 0, padding: "0.48rem" }}>
             <div style={{ alignItems: "flex-end", display: "flex", flexWrap: "wrap", gap: "0.38rem", minWidth: 0 }}>
               <select aria-label="Impact type" style={{ ...styles.inputStyle, boxSizing: "border-box", colorScheme: "dark", cursor: "pointer", flex: "1.2 1 13rem", minWidth: 0 }} value={definition.type} onChange={(event) => setType(index, event.target.value)}>
                 {SCRIPTED_IMPACT_TYPES.map((entry) => <option key={entry.type} style={optionStyle} value={entry.type}>{TYPE_LABELS[entry.type]}</option>)}
@@ -104,7 +104,7 @@ const ScriptedImpactsEditor = ({ idPrefix, rows: rowsInput, polityOptions = [], 
                         <button type="button" className="oh-tap-row" style={{ ...buttonStyle, flex: "0 0 auto" }} onClick={() => onPickRegions(index)}>
                           {regions.length ? `Pick on map (${regions.length})` : "Pick on map"}
                         </button>
-                        <span data-no-translate title={regionNameList(regions)} style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.7rem", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <span data-no-translate title={regionNameList(regions)} style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {regionNameList(regions)}
                         </span>
                       </div>
@@ -131,17 +131,17 @@ const ScriptedImpactsEditor = ({ idPrefix, rows: rowsInput, polityOptions = [], 
                   </div>
                 );
               })}
-              <button type="button" className="oh-tap-row" style={{ ...buttonStyle, color: "#fecaca", flex: "0 0 auto" }} onClick={() => onChange(rows.filter((_, at) => at !== index))}>
+              <button type="button" className="oh-tap-row" style={{ ...buttonStyle, color: "var(--orb-brass-bright)", flex: "0 0 auto" }} onClick={() => onChange(rows.filter((_, at) => at !== index))}>
                 Remove
               </button>
             </div>
             {missing.length > 0 && (
-              <div style={{ color: "#fbbf24", fontSize: "0.62rem", lineHeight: 1.35, marginTop: "0.25rem" }}>
+              <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.25rem" }}>
                 Still needed: {needed}. This impact is left out until it is complete.
               </div>
             )}
             {repeated.length > 0 && (
-              <div style={{ color: "#fbbf24", fontSize: "0.62rem", lineHeight: 1.35, marginTop: "0.25rem" }}>
+              <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.25rem" }}>
                 Already chosen in another impact: <span data-no-translate>{repeated.join(", ")}</span>
               </div>
             )}

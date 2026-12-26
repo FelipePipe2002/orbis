@@ -52,36 +52,36 @@ const MECHANIC_HINTS = Object.freeze({
 });
 
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "#f8fafc",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.78rem",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.6rem 0.66rem",
   width: "100%",
 };
 const labelStyle = {
-  color: "rgba(255,255,255,0.58)",
+  color: "var(--orb-muted)",
   display: "block",
-  fontSize: "0.63rem",
+  fontSize: "var(--orb-meta)",
   fontWeight: 700,
   letterSpacing: "0.05em",
   marginBottom: "0.3rem",
   textTransform: "uppercase",
 };
-const hintStyle = { color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", lineHeight: 1.5 };
+const hintStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
 const switchStyle = (on) => ({
   alignItems: "center",
-  background: on ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-  border: `1px solid ${on ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)"}`,
-  borderRadius: "999px",
-  color: on ? "#f4f4f5" : "rgba(255,255,255,0.55)",
+  background: on ? "var(--orb-sunken)" : "var(--orb-raised)",
+  border: `1px solid ${on ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
+  borderRadius: "var(--orb-radius-in)",
+  color: on ? "var(--orb-text)" : "var(--orb-muted)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.7rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   minHeight: "1.8rem",
@@ -112,9 +112,9 @@ const WarOutcomes = ({ value, onChange, touch }) => {
       </div>
       {outcomes.map((rule, index) => (
         <div key={`${rule.winner}|${rule.loser}`} style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.4rem", marginBottom: "0.3rem" }}>
-          <span data-no-translate style={{ color: "#f8fafc", fontSize: "0.78rem", fontWeight: 700 }}>{rule.winner}</span>
+          <span data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{rule.winner}</span>
           <span style={hintStyle}>is meant to beat</span>
-          <span data-no-translate style={{ color: "#f8fafc", fontSize: "0.78rem", fontWeight: 700 }}>{rule.loser}</span>
+          <span data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{rule.loser}</span>
           <button className="oh-tap" onClick={() => onChange(withoutWarOutcome(value, index))} style={touchFit(switchStyle(false), touch)} type="button">Remove</button>
         </div>
       ))}
@@ -168,8 +168,8 @@ const ScenarioWarSettings = ({ value, gameDate = "", onChange }) => {
   };
 
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.95rem", fontWeight: 800 }}>How its wars are fought</div>
+    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginBottom: "0.95rem", padding: "0.9rem" }}>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>How its wars are fought</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>
         For every war in a game of this scenario. A country may say otherwise for itself: its Military figures in the map editor&apos;s Countries panel. The Save button below saves these with the scenario.
       </div>
@@ -254,7 +254,7 @@ const ScenarioWarSettings = ({ value, gameDate = "", onChange }) => {
         ownLabel="The scenario's curve"
         fallbackLabel="The game's default"
         onChange={(points) => onChange(withWarSettings(value, { muster: points }))}
-        fieldStyle={{ ...inputStyle, padding: "0.4rem 0.5rem", textAlign: "right" }}
+        fieldStyle={{ ...inputStyle, padding: "0.4rem 0.5rem", textAlign: "end" }}
       />
 
       <WarOutcomes value={value} onChange={onChange} touch={touch} />

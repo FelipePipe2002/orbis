@@ -1,7 +1,8 @@
 /*! Open Historia — portions (map-editor embed, apply-to-scenario, country picker) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Session, Tool } from "./orbis/Frame.jsx";
-import { Button, Icon, Panel, Tag } from "./orbis/parts.jsx";
+import { Button, Cut, Icon, Panel, Tag } from "./orbis/parts.jsx";
 import "./orbis/library.css";
+import "./orbis/workshop.css";
 import "./orbis/newGame.css";
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SCREEN_HEIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -1311,16 +1312,13 @@ const EDITOR_SECTION_BLURBS = Object.freeze({
   bundles: "Download it as one file to share or keep.",
 });
 
-const EDITOR_PANEL = "var(--orb-raised)";
-const EDITOR_NAV = "var(--orb-panel)";
+const EDITOR_PANEL = "var(--orb-panel)";
+const EDITOR_NAV = "var(--orb-sunken)";
 const editorCardStyle = {
-  background: "var(--orb-raised)",
-  border: "1px solid var(--orb-line-soft)",
-  borderRadius: "var(--orb-radius-in)",
-  marginBottom: "0.95rem",
-  padding: "1rem 1.05rem",
+  borderTop: "1px solid var(--orb-line)",
+  padding: "16px 0 22px",
 };
-const editorCardTitleStyle = { color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, letterSpacing: "-0.01em", marginBottom: "0.75rem" };
+const editorCardTitleStyle = { color: "var(--orb-brass-bright)", font: "600 20px/1.25 var(--orb-display)", marginBottom: "14px" };
 
 const EditorSectionIcon = ({ kind, size = 17 }) => {
   const common = { fill: "none", height: size, stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: 1.8, viewBox: "0 0 24 24", width: size };
@@ -1425,7 +1423,7 @@ const EditorDrawer = ({
     <div style={{ display: "flex", flexDirection: isMobile ? "row" : "column", flexWrap: isMobile ? "wrap" : undefined, gap: "0.45rem" }}>
       <button
         className="oh-tap-row"
-        disabled={promptsTooLong}
+        disabled={isBusy || promptsTooLong}
         onClick={onSave}
         style={touchFit({ ...themeButtonStyle, background: "var(--orb-act)", borderColor: "var(--orb-act-edge)", color: "var(--orb-act-ink)", cursor: promptsTooLong ? "not-allowed" : themeButtonStyle.cursor, flex: isMobile ? "1 1 7rem" : undefined, fontWeight: 700, minHeight: "2.4rem", opacity: promptsTooLong ? 0.5 : 1, width: isMobile ? undefined : "100%" }, touch)}
         title={promptsTooLong ? PROMPT_TOO_LONG_TEXT : undefined}
@@ -1476,7 +1474,7 @@ const EditorDrawer = ({
     <div
       style={{
         alignItems: "center",
-        background: "var(--orb-panel)",
+        background: "var(--orb-scrim)",
         display: "flex",
         inset: 0,
         justifyContent: "center",
@@ -1486,22 +1484,24 @@ const EditorDrawer = ({
       }}
     >
       <div
+        className="orb-panel workshop"
         role="dialog"
         aria-label={`${kind === "scenario" ? "Scenario" : "Game"} Editor`}
         style={{
           background: EDITOR_PANEL,
-          border: isMobile ? "none" : "1px solid var(--orb-line-soft)",
+          border: isMobile ? "none" : "1px solid var(--orb-line)",
           borderRadius: isMobile ? 0 : "var(--orb-radius-in)",
           boxShadow: "var(--orb-shadow)",
           color: "var(--orb-text)",
           display: "flex",
           flexDirection: isMobile ? "column" : "row",
-          height: isMobile ? APP_HEIGHT : `min(56rem, calc(${APP_HEIGHT} - 2.5rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`,
+          height: isMobile ? APP_HEIGHT : `min(67rem, calc(${APP_HEIGHT} - 2.5rem - ${SAFE_TOP} - ${SAFE_BOTTOM}))`,
           overflow: "hidden",
-          maxWidth: isMobile ? undefined : "76rem",
+          maxWidth: isMobile ? undefined : "90rem",
           width: "100%",
         }}
       >
+        {!isMobile && <Cut />}
         <nav
           style={{
             background: EDITOR_NAV,
@@ -1521,7 +1521,7 @@ const EditorDrawer = ({
               aria-hidden="true"
               style={{
                 background: coverUrl ? `url("${coverUrl}") center/cover, var(--orb-panel)` : "var(--orb-panel)",
-                border: `2px solid ${accent}`,
+                border: `2px solid ${formState.accentColor || accent}`,
                 borderRadius: "var(--orb-radius-in)",
                 flexShrink: 0,
                 height: isMobile ? "2.6rem" : "3.1rem",
@@ -1550,22 +1550,17 @@ const EditorDrawer = ({
           </div>
 
           {isMobile ? (
-            <div style={{ display: "flex", gap: "0.4rem", overflowX: "auto", scrollbarWidth: "thin" }}>
-              {groups.flatMap((group) => group.sections).map((sectionKey) => (
-                <button
-                  key={sectionKey}
-                  aria-current={editorSection === sectionKey ? "page" : undefined}
-                  className="oh-tap-row"
-                  onClick={() => setEditorSection(sectionKey)}
-                  style={touchFit({ ...editorNavButtonStyle(editorSection === sectionKey), border: `1px solid ${editorSection === sectionKey ? "var(--orb-line)" : "var(--orb-line-soft)"}`, flexShrink: 0, width: "auto" }, touch)}
-                  type="button"
-                >
-                  <EditorSectionIcon kind={sectionKey} size={15} />
-                  {editorSectionLabels[sectionKey] || sectionKey}
-                  {sectionBadges[sectionKey] && <SectionBadge text={sectionBadges[sectionKey]} />}
-                </button>
+            <select aria-label="Editor section" value={editorSection} onChange={event => setEditorSection(event.target.value)} style={inputStyle}>
+              {groups.map(group => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.sections.map(key => (
+                    <option key={key} value={key}>
+                      {editorSectionLabels[key] || key}{sectionBadges[key] ? ` · ${sectionBadges[key]}` : ""}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-            </div>
+            </select>
           ) : (
             <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.9rem", minHeight: 0, overflowY: "auto", scrollbarWidth: "thin" }}>
               {groups.map((group) => (
@@ -1601,7 +1596,7 @@ const EditorDrawer = ({
           {!isMobile && (
             <div style={{ alignItems: "flex-start", borderBottom: "1px solid var(--orb-line-soft)", display: "flex", flexShrink: 0, gap: "1rem", justifyContent: "space-between", padding: "1.15rem 1.4rem 1rem" }}>
               <div style={{ minWidth: 0 }}>
-                <h2 style={{ color: "var(--orb-text)", fontSize: "var(--orb-title)", fontWeight: 700, letterSpacing: "-0.03em", margin: 0 }}>
+                <h2 style={{ color: "var(--orb-brass-bright)", font: "600 var(--orb-page)/1.2 var(--orb-display)", margin: 0 }}>
                   {editorSectionLabels[editorSection] || editorSection}
                 </h2>
                 {EDITOR_SECTION_BLURBS[editorSection] && (
@@ -1622,49 +1617,62 @@ const EditorDrawer = ({
             </div>
           )}
 
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: isMobile ? `1rem calc(0.9rem + ${SAFE_RIGHT}) 1rem calc(0.9rem + ${SAFE_LEFT})` : "1.2rem 1.4rem 1.6rem" }}>
+          {editorError && <div className="workshop-error" role="alert">{editorError}</div>}
+          <div key={editorSection} className="workshop-page" data-section={editorSection} style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: isMobile ? `1rem calc(0.9rem + ${SAFE_RIGHT}) 1rem calc(0.9rem + ${SAFE_LEFT})` : "1.2rem 1.4rem 1.6rem" }}>
       {editorSection === "overview" && kind === "scenario" && communityCard}
       {editorSection === "overview" && (
-        <>
-          <div style={editorCardStyle}>
-            <div style={editorCardTitleStyle}>On its card</div>
-            <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: formColumns }}>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={fieldLabelStyle}>Name</label>
-                <input style={inputStyle} value={formState.name} onChange={(event) => onChange("name", event.target.value)} />
+        <div className="workshop-spread">
+          <div>
+            <div style={editorCardStyle}>
+              <div style={editorCardTitleStyle}>On its card</div>
+              <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: formColumns }}>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label htmlFor="workshop-name" style={fieldLabelStyle}>Name</label>
+                  <input id="workshop-name" style={inputStyle} value={formState.name} onChange={(event) => onChange("name", event.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="workshop-eyebrow" style={fieldLabelStyle}>Eyebrow</label>
+                  <input id="workshop-eyebrow" style={inputStyle} value={formState.eyebrow} onChange={(event) => onChange("eyebrow", event.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="workshop-accentColor" style={fieldLabelStyle}>Accent</label>
+                  <input id="workshop-accentColor" style={{ ...inputStyle, height: "3.1rem", padding: "0.25rem 0.3rem" }} type="color" value={formState.accentColor} onChange={(event) => onChange("accentColor", event.target.value)} />
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label htmlFor="workshop-subtitle" style={fieldLabelStyle}>Subtitle</label>
+                  <input id="workshop-subtitle" style={inputStyle} value={formState.subtitle} onChange={(event) => onChange("subtitle", event.target.value)} />
+                </div>
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <label htmlFor="workshop-description" style={fieldLabelStyle}>Description</label>
+                  <textarea id="workshop-description" style={{ ...textareaStyle, minHeight: "6rem" }} value={formState.description} onChange={(event) => onChange("description", event.target.value)} />
+                </div>
               </div>
-              <div>
-                <label style={fieldLabelStyle}>Eyebrow</label>
-                <input style={inputStyle} value={formState.eyebrow} onChange={(event) => onChange("eyebrow", event.target.value)} />
-              </div>
-              <div>
-                <label style={fieldLabelStyle}>Accent</label>
-                <input style={{ ...inputStyle, height: "3.1rem", padding: "0.25rem 0.3rem" }} type="color" value={formState.accentColor} onChange={(event) => onChange("accentColor", event.target.value)} />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={fieldLabelStyle}>Subtitle</label>
-                <input style={inputStyle} value={formState.subtitle} onChange={(event) => onChange("subtitle", event.target.value)} />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label style={fieldLabelStyle}>Description</label>
-                <textarea style={{ ...textareaStyle, minHeight: "6rem" }} value={formState.description} onChange={(event) => onChange("description", event.target.value)} />
+            </div>
+            <div style={editorCardStyle}>
+              <div style={editorCardTitleStyle}>Its headline</div>
+              <div style={{ display: "grid", gap: "0.8rem" }}>
+                <div>
+                  <label htmlFor="workshop-heroTitle" style={fieldLabelStyle}>Hero Title</label>
+                  <input id="workshop-heroTitle" style={inputStyle} value={formState.heroTitle} onChange={(event) => onChange("heroTitle", event.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="workshop-heroSubtitle" style={fieldLabelStyle}>Hero Subtitle</label>
+                  <textarea id="workshop-heroSubtitle" style={{ ...textareaStyle, minHeight: "5rem" }} value={formState.heroSubtitle} onChange={(event) => onChange("heroSubtitle", event.target.value)} />
+                </div>
               </div>
             </div>
           </div>
-          <div style={editorCardStyle}>
-            <div style={editorCardTitleStyle}>Its headline</div>
-            <div style={{ display: "grid", gap: "0.8rem" }}>
-              <div>
-                <label style={fieldLabelStyle}>Hero Title</label>
-                <input style={inputStyle} value={formState.heroTitle} onChange={(event) => onChange("heroTitle", event.target.value)} />
-              </div>
-              <div>
-                <label style={fieldLabelStyle}>Hero Subtitle</label>
-                <textarea style={{ ...textareaStyle, minHeight: "5rem" }} value={formState.heroSubtitle} onChange={(event) => onChange("heroSubtitle", event.target.value)} />
-              </div>
+          <aside className="workshop-preview" aria-label="Card preview">
+            <h3>Card preview</h3>
+            <Cover url={coverUrl} accent={formState.accentColor || accent} />
+            <div data-no-translate>
+              {formState.eyebrow && <small>{formState.eyebrow}</small>}
+              <h4>{formState.name}</h4>
+              {formState.subtitle && <p>{formState.subtitle}</p>}
+              {formState.description && <p>{formState.description}</p>}
             </div>
-          </div>
-        </>
+          </aside>
+        </div>
       )}
 
       {editorSection === "world" && (
@@ -1673,8 +1681,8 @@ const EditorDrawer = ({
             <div style={editorCardTitleStyle}>Where play begins</div>
             <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: formColumns }}>
               <div>
-                <label style={fieldLabelStyle}>Player Country</label>
-                <input list="oh-player-country-options" style={inputStyle} value={formState.country} onChange={(event) => onChange("country", event.target.value)} />
+                <label htmlFor="workshop-country" style={fieldLabelStyle}>Player Country</label>
+                <input id="workshop-country" list="oh-player-country-options" style={inputStyle} value={formState.country} onChange={(event) => onChange("country", event.target.value)} />
                 <datalist id="oh-player-country-options">
                   {countryOptions.map((option) => (
                     <option key={option.code} value={option.code} label={option.name !== option.code ? option.name : undefined} />
@@ -1687,8 +1695,8 @@ const EditorDrawer = ({
                 )}
               </div>
               <div>
-                <label style={fieldLabelStyle}>Game Date</label>
-                <input
+                <label htmlFor="workshop-gameDate" style={fieldLabelStyle}>Game Date</label>
+                <input id="workshop-gameDate"
                   style={inputStyle}
                   value={formState.gameDate}
                   onChange={(event) => onChange("gameDate", event.target.value)}
@@ -1697,8 +1705,8 @@ const EditorDrawer = ({
                 />
               </div>
               <div>
-                <label style={fieldLabelStyle}>Language</label>
-                <input style={inputStyle} value={formState.language} onChange={(event) => onChange("language", event.target.value)} />
+                <label htmlFor="workshop-language" style={fieldLabelStyle}>Language</label>
+                <input id="workshop-language" style={inputStyle} value={formState.language} onChange={(event) => onChange("language", event.target.value)} />
               </div>
             </div>
           </div>
@@ -1742,12 +1750,12 @@ const EditorDrawer = ({
             <div style={editorCardTitleStyle}>The story so far</div>
             <div style={{ display: "grid", gap: "0.8rem" }}>
               <div>
-                <label style={fieldLabelStyle}>World Before Round One</label>
-                <textarea style={{ ...textareaStyle, minHeight: "8rem" }} value={formState.startingTimelineText} onChange={(event) => onChange("startingTimelineText", event.target.value)} />
+                <label htmlFor="workshop-startingTimelineText" style={fieldLabelStyle}>World Before Round One</label>
+                <textarea id="workshop-startingTimelineText" style={{ ...textareaStyle, minHeight: "8rem" }} value={formState.startingTimelineText} onChange={(event) => onChange("startingTimelineText", event.target.value)} />
               </div>
               <div>
-                <label style={fieldLabelStyle}>Simulation Rules</label>
-                <textarea style={{ ...textareaStyle, minHeight: "8rem" }} value={formState.simulationRules} onChange={(event) => onChange("simulationRules", event.target.value)} />
+                <label htmlFor="workshop-simulationRules" style={fieldLabelStyle}>Simulation Rules</label>
+                <textarea id="workshop-simulationRules" style={{ ...textareaStyle, minHeight: "8rem" }} value={formState.simulationRules} onChange={(event) => onChange("simulationRules", event.target.value)} />
               </div>
             </div>
           </div>
@@ -1755,8 +1763,8 @@ const EditorDrawer = ({
             <div style={editorCardTitleStyle}>Country labels on the map</div>
             <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)" }}>
               <div>
-                <label style={fieldLabelStyle}>Country Label Font</label>
-                <input
+                <label htmlFor="workshop-labelFont" style={fieldLabelStyle}>Country Label Font</label>
+                <input id="workshop-labelFont"
                   list="oh-label-font-options"
                   placeholder="Georgia (default)"
                   style={inputStyle}
@@ -2028,11 +2036,6 @@ const EditorDrawer = ({
         </div>
       )}
 
-      {editorError && (
-        <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", marginTop: "0.4rem", padding: "0.8rem 0.9rem" }}>
-          {editorError}
-        </div>
-      )}
           </div>
 
           {isMobile && (

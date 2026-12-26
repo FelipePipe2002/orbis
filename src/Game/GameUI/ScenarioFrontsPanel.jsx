@@ -9,6 +9,7 @@
 // (AI/frontScenario.js). Saved on its own, like the pre-history
 // (PrehistoryPanel.jsx), with its own Save.
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 
 import { saveScenario } from "../../runtime/library.js";
@@ -19,49 +20,49 @@ import { MAX_SCENARIO_FRONTS, blankScenarioFront, normalizeScenarioFronts } from
 
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "999px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.76rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   justifyContent: "center",
   minHeight: "2rem",
   padding: "0 0.8rem",
 };
-const primaryButtonStyle = { ...buttonStyle, background: "rgba(43,193,243,0.16)", borderColor: "rgba(43,193,243,0.4)", color: "#e0f6fe" };
+const primaryButtonStyle = { ...buttonStyle, background: "var(--orb-act)", borderColor: "var(--orb-act-edge)", color: "var(--orb-act-ink)" };
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "#f8fafc",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.78rem",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.6rem 0.66rem",
   width: "100%",
 };
 const labelStyle = {
-  color: "rgba(255,255,255,0.58)",
+  color: "var(--orb-muted)",
   display: "block",
-  fontSize: "0.63rem",
+  fontSize: "var(--orb-meta)",
   fontWeight: 700,
   letterSpacing: "0.05em",
   marginBottom: "0.3rem",
   textTransform: "uppercase",
 };
-const hintStyle = { color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", lineHeight: 1.5 };
-const sectionStyle = { background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, marginTop: "0.8rem", padding: "0.75rem" };
+const hintStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
+const sectionStyle = { background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginTop: "0.8rem", padding: "0.75rem" };
 const choiceStyle = (active) => ({
   ...buttonStyle,
-  background: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-  borderColor: active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)",
-  color: active ? "#f4f4f5" : "rgba(255,255,255,0.7)",
-  fontSize: "0.7rem",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+  borderColor: active ? "var(--orb-line)" : "var(--orb-line-soft)",
+  color: active ? "var(--orb-text)" : "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   minHeight: "1.8rem",
   padding: "0 0.6rem",
 });
@@ -97,15 +98,15 @@ const SideEditor = ({ front, side, countries, onChange, touch }) => {
       <label style={labelStyle}>{side === 0 ? <>One side</> : <>The other side</>}</label>
       <div data-no-translate style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginBottom: members.length ? "0.4rem" : 0 }}>
         {members.map((name) => (
-          <span key={name} style={{ alignItems: "center", background: "rgba(255,255,255,0.08)", borderRadius: "999px", display: "inline-flex", fontSize: "0.74rem", fontWeight: 700, gap: "0.3rem", padding: "0.2rem 0.3rem 0.2rem 0.65rem" }}>
+          <span key={name} style={{ alignItems: "center", background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", display: "inline-flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", padding: "0.2rem 0.3rem 0.2rem 0.65rem" }}>
             {countries.find((country) => fold(country.key) === fold(name))?.label ?? name}
             <button
               aria-label="Remove"
               className="oh-tap"
               onClick={() => setMembers(members.filter((other) => other !== name))}
-              style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: "0.85rem", lineHeight: 1, padding: "0 0.25rem" }}
+              style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", lineHeight: 1, padding: "0 0.25rem" }}
               type="button"
-            >✕</button>
+            ><Icon name="close" /></button>
           </span>
         ))}
       </div>
@@ -224,19 +225,19 @@ const ScenarioFrontsPanel = ({ details, onDetailsChange }) => {
   };
 
   return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "18px", marginBottom: "0.95rem", padding: "0.9rem" }}>
-      <div style={{ color: "rgba(255,255,255,0.94)", fontSize: "0.95rem", fontWeight: 800 }}>Fronts</div>
+    <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginBottom: "0.95rem", padding: "0.9rem" }}>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>Fronts</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>The fronts this scenario begins with. A new game opens with their troops already standing along the line, and its war room ready, without asking your AI for anything.</div>
       <div style={{ ...hintStyle, marginTop: "0.2rem" }}>You do not draw the line: it runs where the two sides’ land meets on your map. Paint the land each side holds in the map editor, then name the sides here.</div>
 
       <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between", marginTop: "0.8rem" }}>
-        <div style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.66rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>
           {draft.length === 1 ? "1 front" : `${draft.length} fronts`}
         </div>
         <button className="oh-tap" disabled={draft.length >= MAX_SCENARIO_FRONTS} onClick={() => setDraft([...draft, blankScenarioFront()])} style={touchFit({ ...buttonStyle, opacity: draft.length >= MAX_SCENARIO_FRONTS ? 0.5 : 1 }, touch)} type="button">+ Add a front</button>
       </div>
       {draft.length === 0 ? <div style={{ ...hintStyle, marginTop: "0.5rem" }}>No fronts yet. Without any, a battlefield still opens by itself wherever a war’s two sides hold land that touches, at the first time skip.</div> : null}
-      {countries.length < 2 && draft.length > 0 ? <div style={{ ...hintStyle, color: "#fde68a", marginTop: "0.45rem" }}>This scenario’s map has fewer than two countries holding land. Save a map with the countries on it first.</div> : null}
+      {countries.length < 2 && draft.length > 0 ? <div style={{ ...hintStyle, color: "var(--orb-brass-bright)", marginTop: "0.45rem" }}>This scenario’s map has fewer than two countries holding land. Save a map with the countries on it first.</div> : null}
 
       {draft.map((front, index) => (
         <section key={`front-${index}`} style={sectionStyle}>
@@ -267,13 +268,13 @@ const ScenarioFrontsPanel = ({ details, onDetailsChange }) => {
             <SideEditor countries={countries} front={front} onChange={(next) => edit(index, next)} side={0} touch={touch} />
             <SideEditor countries={countries} front={front} onChange={(next) => edit(index, next)} side={1} touch={touch} />
           </div>
-          {front.sides[0].length === 0 || front.sides[1].length === 0 ? <div style={{ ...hintStyle, color: "#fde68a", marginTop: "0.45rem" }}>Choose at least one country on each side.</div> : null}
+          {front.sides[0].length === 0 || front.sides[1].length === 0 ? <div style={{ ...hintStyle, color: "var(--orb-brass-bright)", marginTop: "0.45rem" }}>Choose at least one country on each side.</div> : null}
         </section>
       ))}
 
       <div style={{ ...hintStyle, marginTop: "0.7rem" }}>Leave Formations empty and the game counts them by each side’s size and the length of the line. Generals are named in the order of their commands, from the north or the west; leave it empty and the player’s generals introduce themselves.</div>
-      {error ? <div data-no-translate role="alert" style={{ color: "#fca5a5", fontSize: "0.74rem", marginTop: "0.5rem" }}>{error}</div> : null}
-      {message ? <div role="status" style={{ color: "#86efac", fontSize: "0.74rem", marginTop: "0.5rem" }}>{message}</div> : null}
+      {error ? <div data-no-translate role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", marginTop: "0.5rem" }}>{error}</div> : null}
+      {message ? <div role="status" style={{ color: "var(--orb-good)", fontSize: "var(--orb-small)", marginTop: "0.5rem" }}>{message}</div> : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", marginTop: "0.7rem" }}>
         <button className="oh-tap" disabled={busy || !changed || unfinished > 0} onClick={save} style={touchFit({ ...primaryButtonStyle, opacity: busy || !changed || unfinished > 0 ? 0.55 : 1 }, touch)} type="button">
           {busy ? "Saving…" : "Save fronts"}

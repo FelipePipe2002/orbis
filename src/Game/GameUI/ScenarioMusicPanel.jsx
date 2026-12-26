@@ -39,21 +39,21 @@ import {
 import { useHubMusic } from "../../runtime/useHubMusic.js";
 
 const cardStyle = {
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.08)",
-  borderRadius: "18px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   marginBottom: "0.95rem",
   padding: "0.9rem",
 };
 const buttonStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "9px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.76rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   justifyContent: "center",
@@ -62,31 +62,31 @@ const buttonStyle = {
 };
 const iconButtonStyle = { ...buttonStyle, flex: "0 0 auto", minWidth: "2rem", padding: 0 };
 // A little brighter than its neighbours, and still grey: no blue buttons here.
-const primaryButtonStyle = { ...buttonStyle, background: "rgba(255,255,255,0.14)", borderColor: "rgba(255,255,255,0.3)", color: "#ffffff" };
+const primaryButtonStyle = { ...buttonStyle, background: "var(--orb-hover)", borderColor: "var(--orb-line)", color: "var(--orb-text)" };
 const inputStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "#f8fafc",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "0.6rem 0.66rem",
   width: "100%",
 };
-const quietStyle = { color: "rgba(255,255,255,0.58)", fontSize: "0.76rem", lineHeight: 1.5 };
+const quietStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5 };
 const rowStyle = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.03)",
-  border: "1px solid rgba(255,255,255,0.07)",
-  borderRadius: "12px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   display: "flex",
   gap: "0.5rem",
   padding: "0.45rem 0.55rem",
 };
-const trackNameStyle = { fontSize: "0.84rem", fontWeight: 700, overflowWrap: "anywhere" };
-const trackDetailStyle = { color: "rgba(255,255,255,0.58)", fontSize: "0.72rem", overflowWrap: "anywhere" };
+const trackNameStyle = { fontSize: "var(--orb-base)", fontWeight: 700, overflowWrap: "anywhere" };
+const trackDetailStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", overflowWrap: "anywhere" };
 
 // On a touch screen .oh-tap / .oh-tap-row (styles.css) make a control a
 // finger's size; the inline minimum would hold it smaller.
@@ -231,11 +231,11 @@ const ChosenRow = ({ entry, index, count, track, listed, onMove, onRemove, touch
   const there = Boolean(track) && !track.removed;
   return (
     <div style={rowStyle}>
-      <span data-no-translate style={{ ...trackDetailStyle, flex: "0 0 auto", minWidth: "1.1rem", textAlign: "right" }}>{index + 1}</span>
+      <span data-no-translate style={{ ...trackDetailStyle, flex: "0 0 auto", minWidth: "1.1rem", textAlign: "end" }}>{index + 1}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div data-no-translate style={trackNameStyle}>{there ? track.name : entry.id}</div>
         {there && detailOf(track) ? <div data-no-translate style={trackDetailStyle}>{detailOf(track)}</div> : null}
-        {!there && listed ? <div style={{ color: "#fde68a", fontSize: "0.72rem" }}>{"No longer on the hub"}</div> : null}
+        {!there && listed ? <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{"No longer on the hub"}</div> : null}
       </div>
       <button aria-label="Move up" className="oh-tap" disabled={index === 0} onClick={() => onMove(-1)} style={touchFit({ ...iconButtonStyle, opacity: index === 0 ? 0.4 : 1 }, touch)} type="button"><Chevron up /></button>
       <button aria-label="Move down" className="oh-tap" disabled={index === count - 1} onClick={() => onMove(1)} style={touchFit({ ...iconButtonStyle, opacity: index === count - 1 ? 0.4 : 1 }, touch)} type="button"><Chevron /></button>
@@ -267,7 +267,7 @@ const TrackPicker = ({ situation, list, full, preview, onAdd, onClose, touch }) 
   const narrowed = HUB_MUSIC_TAG_KINDS.some((kind) => tags[kind]);
 
   return (
-    <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", display: "grid", gap: "0.45rem", marginTop: "0.7rem", paddingTop: "0.7rem" }}>
+    <div style={{ borderTop: "1px solid var(--orb-line-soft)", display: "grid", gap: "0.45rem", marginTop: "0.7rem", paddingTop: "0.7rem" }}>
       <div style={{ alignItems: "center", display: "flex", gap: "0.45rem" }}>
         <input
           aria-label="Search by name or composer"
@@ -299,7 +299,7 @@ const TrackPicker = ({ situation, list, full, preview, onAdd, onClose, touch }) 
           {narrowed ? <button className="oh-tap-row" onClick={() => setTags(NO_TAGS)} style={touchFit(buttonStyle, touch)} type="button">{"Clear filters"}</button> : null}
         </div>
       ) : null}
-      {full ? <div style={{ ...quietStyle, color: "#fde68a" }}>{"A situation holds at most 12 tracks."}</div> : null}
+      {full ? <div style={{ ...quietStyle, color: "var(--orb-brass-bright)" }}>{"A situation holds at most 12 tracks."}</div> : null}
       {offered === 0 ? <div style={quietStyle}>{"The hub's music list has no tracks yet."}</div> : null}
       {offered > 0 && tracks.length === 0 ? <div style={quietStyle}>{narrowed ? "No track matches the search and filters." : "No track matches the search."}</div> : null}
       <div style={{ display: "grid", gap: "0.35rem", maxHeight: "18rem", overflowY: "auto" }}>
@@ -312,7 +312,7 @@ const TrackPicker = ({ situation, list, full, preview, onAdd, onClose, touch }) 
                 aria-pressed={playing}
                 className="oh-tap"
                 onClick={() => preview.toggle(track)}
-                style={touchFit(playing ? { ...iconButtonStyle, background: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.4)", color: "#ffffff" } : iconButtonStyle, touch)}
+                style={touchFit(playing ? { ...iconButtonStyle, background: "var(--orb-hover)", borderColor: "var(--orb-line)", color: "var(--orb-text)" } : iconButtonStyle, touch)}
                 title={playing ? "Stop the preview" : "Play a preview"}
                 type="button"
               >
@@ -322,7 +322,7 @@ const TrackPicker = ({ situation, list, full, preview, onAdd, onClose, touch }) 
                 <div data-no-translate style={trackNameStyle}>{track.name}</div>
                 {detailOf(track) ? <div data-no-translate style={trackDetailStyle}>{detailOf(track)}</div> : null}
                 {tagLineOf(track) ? <div data-no-translate style={trackDetailStyle}>{tagLineOf(track)}</div> : null}
-                {preview.failedId === track.id ? <div style={{ color: "#fecaca", fontSize: "0.72rem" }}>{"This track could not be played."}</div> : null}
+                {preview.failedId === track.id ? <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{"This track could not be played."}</div> : null}
               </div>
               <button className="oh-tap-row" disabled={full} onClick={() => onAdd(track)} style={touchFit({ ...primaryButtonStyle, opacity: full ? 0.55 : 1 }, touch)} type="button">{"Add"}</button>
             </div>
@@ -370,12 +370,12 @@ const ScenarioMusicPanel = ({ music, onChange }) => {
   return (
     <>
       <div style={cardStyle}>
-        <div style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.92rem", fontWeight: 800, marginBottom: "0.2rem" }}>{"Music"}</div>
+        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, marginBottom: "0.2rem" }}>{"Music"}</div>
         <div style={quietStyle}>{"Scenario music comes from the community hub's list, which only its contributors can add to, so that every track is one the hub may share."}</div>
         <div style={{ ...quietStyle, marginTop: "0.3rem" }}>{"A situation with no tracks plays the game's own music."}</div>
         <div style={{ ...quietStyle, marginTop: "0.3rem" }}>{"A situation's volume is a share of the volume the player set, for whatever plays there."}</div>
         {list === null ? <div style={{ ...quietStyle, marginTop: "0.3rem" }}>{"Loading the hub's music list…"}</div> : null}
-        {list !== null && !listed ? <div role="status" style={{ ...quietStyle, color: "#fde68a", marginTop: "0.3rem" }}>{HUB_MUSIC_TEXTS.unread}</div> : null}
+        {list !== null && !listed ? <div role="status" style={{ ...quietStyle, color: "var(--orb-brass-bright)", marginTop: "0.3rem" }}>{HUB_MUSIC_TEXTS.unread}</div> : null}
       </div>
 
       {SCENARIO_MUSIC_SITUATIONS.map((situation) => {
@@ -384,11 +384,11 @@ const ScenarioMusicPanel = ({ music, onChange }) => {
         return (
           <div key={situation} style={cardStyle}>
             <div style={{ alignItems: "baseline", display: "flex", gap: "0.6rem", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-              <div style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.88rem", fontWeight: 800 }}>{MUSIC_SITUATION_LABELS[situation]}</div>
+              <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>{MUSIC_SITUATION_LABELS[situation]}</div>
               <div data-no-translate style={trackDetailStyle}>{`${entries.length} / ${MAX_SCENARIO_MUSIC_TRACKS}`}</div>
             </div>
-            <label style={{ alignItems: "center", display: "flex", gap: "0.6rem", justifyContent: "space-between", marginBottom: "0.55rem" }}>
-              <span style={{ color: "rgba(255,255,255,0.78)", fontSize: "0.8rem" }}>{"Volume"}</span>
+            <label style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.6rem", justifyContent: "space-between", marginBottom: "0.55rem" }}>
+              <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{"Volume"}</span>
               <span style={{ alignItems: "center", display: "flex", gap: "0.55rem" }}>
                 <input
                   aria-label="Volume"
@@ -396,11 +396,11 @@ const ScenarioMusicPanel = ({ music, onChange }) => {
                   min="0"
                   onChange={(event) => writeVolume(situation, Number(event.target.value))}
                   step="5"
-                  style={{ accentColor: "#d4d4d8", width: "9rem" }}
+                  style={{ accentColor: "var(--orb-brass-lit)", width: "min(9rem, 33vw)" }}
                   type="range"
                   value={volumes[situation]}
                 />
-                <span data-no-translate style={{ ...trackDetailStyle, minWidth: "2.6rem", textAlign: "right" }}>{`${volumes[situation]}%`}</span>
+                <span data-no-translate style={{ ...trackDetailStyle, minWidth: "2.6rem", textAlign: "end" }}>{`${volumes[situation]}%`}</span>
                 <button
                   className="oh-tap-row"
                   disabled={volumes[situation] === SCENARIO_MUSIC_VOLUMES[situation]}
