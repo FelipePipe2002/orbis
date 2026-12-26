@@ -172,9 +172,14 @@ const normalizePlace = (raw) => {
 };
 // A scene as it is read: who says or does what. No `who` is what happens; `me`, the player's own words.
 const normalizeLines = (raw) => list(raw).map((line) => ({ who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
+// A player can leave the scene before the result is known. The choice lasts until the result replaces it.
+export const sceneClosed = (entry) => entry?.over === true || entry?.hangs?.closed === true;
 const normalizeEntry = (raw) => {
   const title = clean(raw?.title, 140);
   if (!title) return null;
+  const hangs = raw.over !== true && Object.values(WENT).includes(raw.hangs?.went)
+    ? { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400), ...(raw.hangs.closed === true ? { closed: true } : {}) } : null;
+  const closed = sceneClosed({ over: raw.over, hangs });
   return {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
@@ -183,12 +188,12 @@ const normalizeEntry = (raw) => {
     ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 10) / 10 } : {}),
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
     // What the player could do there (AI/personDeeds.js), for as long as they have not.
-    ...(list(raw.could).length && raw.over !== true ? { could: list(raw.could).map((one) => clean(one, 220)).filter(Boolean).slice(0, 3) } : {}),
+    ...(list(raw.could).length && !closed ? { could: list(raw.could).map((one) => clean(one, 220)).filter(Boolean).slice(0, 3) } : {}),
     // A match, an exam, a duel: the page stops where it can still go either way, and how it ends by itself is kept for when the player
     // leaves it alone (AI/personRequest.js `turns`).
-    ...(raw.over !== true && Object.values(WENT).includes(raw.hangs?.went) ? { hangs: { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400) } } : {}),
+    ...(hangs ? { hangs } : {}),
     // Whether the player stepped into it, and how that ended.
-    ...(raw.over === true ? { over: true } : raw.alone === true ? { alone: true } : {}), ...(clean(raw.turned, 680) ? { turned: clean(raw.turned, 680) } : raw.over !== true && clean(raw.now, 300) ? { now: clean(raw.now, 300) } : {}),
+    ...(raw.over === true ? { over: true } : !closed && raw.alone === true ? { alone: true } : {}), ...(clean(raw.turned, 680) ? { turned: clean(raw.turned, 680) } : raw.over !== true && clean(raw.now, 300) ? { now: clean(raw.now, 300) } : {}),
   };
 };
 const normalizeMoney = (raw) => ({
@@ -1010,7 +1015,7 @@ const hiredAs = (person, money, { work, pay, beside }) => (sameWork(person.work,
 // lines go on the page, and once it has ended, so does how it went.
 export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {}) => {
   const entry = person.diary.find((one) => one.id === entryId);
-  if (!entry || entry.over || !beat?.lines?.length) return person;
+  if (!isOpenPage(person, entry) || !beat?.lines?.length) return person;
   let { money } = person;
   const paid = beat.money === "gives" && beat.sum <= money.inHand ? -beat.sum : beat.money === "gets" ? beat.sum : 0;
   if (paid) money = moved(money, paid, entry.title, date);
@@ -1053,14 +1058,15 @@ export const withHangSettled = (person, entryId, { went = "", told = "" } = {}) 
 // The player has had enough of it: it stands as it is, and nobody waits for a word of theirs there any more.
 export const withSceneClosed = (person, entryId) => {
   const entry = person.diary.find((one) => one.id === entryId);
-  if (!entry || entry.over) return person;
-  const { could, alone, ...rest } = entry;
+  if (!entry || sceneClosed(entry)) return person;
   // (How it ends, where that is open, is told when time goes on, and with it the page is over.)
-  return normalizePerson({ ...person, diary: person.diary.map((one) => (one === entry ? { ...rest, ...(entry.hangs ? {} : { over: true }) } : one)), asks: person.asks.filter((ask) => !(ask.date === entry.date && fold(ask.who) === fold(entry.who))) });
+  const closed = entry.hangs ? { ...entry, hangs: { ...entry.hangs, closed: true } } : { ...entry, over: true };
+  return normalizePerson({ ...person, diary: person.diary.map((one) => (one === entry ? closed : one)), asks: person.asks.filter((ask) => !(ask.date === entry.date && fold(ask.who) === fold(entry.who))) });
 };
 // The pages that can still be stepped into: those of the last days that nobody has settled.
 export const STEP_DAYS = 3;
-const isOpenPage = (person, entry) => (["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) || entry?.you === true) && !entry.over && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+export const canContinuePage = (person, entry) => Boolean(entry) && !sceneClosed(entry) && entry.round === Math.max(0, ...person.diary.map((one) => one.round));
+const isOpenPage = (person, entry) => (["plan", "people", "news", "story", "opening", "next"].includes(entry?.kind) || entry?.you === true) && canContinuePage(person, entry);
 export const canStepIn = (person, entry, date) => isOpenPage(person, entry) && (diffGameDays(entry.date, date) ?? 99) <= STEP_DAYS + 7;
 // And one that others follow, whatever its day, where the days can end with it: what is done there changes what comes after ("you see
 // that we are losing, step in, and that changes the events after it too", a player, 2026-12-24), so those pages are not kept.

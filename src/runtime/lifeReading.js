@@ -9,15 +9,19 @@ import { hasLived, openPages } from "./person.js";
 const KEY = "oh-life-read";
 const LIVES_KEPT = 20;
 
+// A chapter can span rounds. Reread the original pages, not a chapter's summary.
+export const pagesForRound = (diary, round) => {
+  const all = diary.filter((entry) => entry.round === round);
+  // (A line that says they have come a level further is no page to turn to: three of them stood at the end of a month.)
+  const told = all.filter((entry) => !["skill", "raise"].includes(entry.kind));
+  return told.length ? told : all;
+};
+
 // The pages of the days that have just passed, the first first; none before the first day has.
 export const newPages = (person) => {
   if (!person || !hasLived(person)) return [];
   const open = openPages(person);
-  const last = open.at(-1)?.round ?? 0;
-  const all = open.filter((entry) => entry.round === last);
-  // (A line that says they have come a level further is no page to turn to: three of them stood at the end of a month.)
-  const told = all.filter((entry) => !["skill", "raise"].includes(entry.kind));
-  return told.length ? told : all;
+  return pagesForRound(open, open.at(-1)?.round ?? 0);
 };
 const lifeOf = (person) => `${person.name}|${person.diary[0]?.date ?? ""}`;
 // (By its title too: a turn taken back and lived again has the same ids and other days.)

@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-events-by-round",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Events by round",
+      items: [
+        "While time passes, Events shows what is being written in the middle of a clear panel.",
+        "Your days, world events, headlines and long stories follow the same round.",
+        "Use the arrows or choose a date range to read an earlier round.",
+        "End a scene without writing another reply. A marker tells you when you reach the end of the round.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-keeping-in-touch",
     kind: "minor",
     date: "2027-01-09",

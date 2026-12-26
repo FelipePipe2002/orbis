@@ -7,6 +7,17 @@ import { readableStorylines } from "./storylineView.js";
 const events = ["a", "b", "c"].map((id, index) => ({ id, title: `Event ${id}`, date: `2016-0${index + 1}-01` }));
 const story = (extra = {}) => ({ id: "s", title: "The Row", participants: ["Chile"], status: "active", pressure: 60, question: "Who yields?", state: "Ships wait.", sourceEventIds: ["a", "b"], ...extra });
 
+test("each period shows only its part of a long story, without giving away a later result", () => {
+  const read = (ids, past) => readableStorylines([story({ status: "resolved" })], events, { roundEvents: ids.map((id) => ({ id })), past });
+  assert.deepEqual(read(["c"], false), []);
+  assert.deepEqual(read([], true), []);
+  const [earlier] = read(["a"], true);
+  assert.deepEqual(earlier.steps.map((e) => e.id), ["a"]);
+  assert.deepEqual([earlier.question, earlier.state, earlier.status], ["", "", ""]);
+  assert.deepEqual(read(["b"], false)[0].steps.map((e) => e.id), ["b"]);
+  assert.deepEqual(readableStorylines([story()], events, { roundEvents: [events[1]], unseen: new Set(["b"]) }), []);
+});
+
 test("a story is told by the events that were read, newest first, with its question", () => {
   const [row] = readableStorylines([story()], events);
   assert.deepEqual(row, { id: "s", title: "The Row", countries: ["Chile"], status: "tense", question: "Who yields?", state: "Ships wait.", unread: 0, steps: [{ id: "b", date: "2016-02-01", title: "Event b" }, { id: "a", date: "2016-01-01", title: "Event a" }] });

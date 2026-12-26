@@ -7,21 +7,20 @@
 //   the country    lifeDossier.jsx, "Myself" beside the country: who they are, what they have and can do
 //   Events         LifeDays, here: "My days" beside the world's, scenes the player can step into
 // What the three share is here too. `openLife` goes from one to another; main.jsx listens.
-import { Button, DateMargin, Day, Figure, Icon, Label, Meta, Paper, Prose, Scale, Scroll, Section, Tag, Write } from "./orbis/parts.jsx";
+import { Button, DateMargin, Day, Figure, Icon, Meta, Paper, Prose, Scale, Scroll, Tag, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { formatGameDateReadable } from "../../runtime/gameDates.js";
+import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, stepsBack, chapterPages, moneyText, normalizePerson, withSceneClosed, openPages, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, sceneClosed, stepsBack, moneyText, normalizePerson, withSceneClosed, splitWords } from "../../runtime/person.js";
 import { FLY_TO } from "../../runtime/flyTo.js";
-import { keepReading, markOf, newPages, readingAt } from "../../runtime/lifeReading.js";
+import { keepReading, markOf, newPages, pagesForRound, readingAt } from "../../runtime/lifeReading.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { canGoBackInLastDays, findGifts, locatePerson, stepIn, takeBack, tellNext } from "../AI/gameplayLazy.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { hasSkills } from "../../runtime/skills.js";
 import { LEVEL_TOLD } from "./skills.jsx";
-import { DoNotForget } from "./lifeComing.jsx";
 import "./life.css";
 import "./journal.css";
 
@@ -162,18 +161,20 @@ const Scene = ({ lines, disabled = false, onTakeBack = null }) => (
 );
 
 // Under a page of the last days: what comes right after it, and the way back to it.
-const After = ({ entry, disabled, isLast, canGoBack, onPage }) => {
+const After = ({ entry, disabled, isLast, canGoBack, onPage, onBusy }) => {
     const [working, setWorking] = useState(false);
     const [saying, setSaying] = useState(false);
     const [wish, setWish] = useState("");
     const [error, setError] = useState("");
-    const attempt = async (work) => { setError(""); setWorking(true); try { await work(); } catch (failure) { setError(failure?.message || "That did not work. Try again."); } finally { setWorking(false); } };
+    const attempt = async (work) => { setError(""); setWorking(true); onBusy(true); try { await work(); } catch (failure) { setError(failure?.message || "That did not work. Try again."); } finally { setWorking(false); onBusy(false); } };
     const next = () => attempt(async () => { const { entryId, person } = await tellNext({ entryId: entry.id, wish: saying ? wish : "" }); setSaying(false); setWish(""); onPage(person, entryId); });
     return (
         <div className="journal-actions" data-life-after={entry.id}>
+        {!sceneClosed(entry) && <>
         {saying && !working && <Write as="input" autoFocus disabled={disabled} aria-label="What do you want to see?" placeholder="Somebody has seen it, and tells the others…" maxLength={300} value={wish} onChange={(event) => setWish(event.target.value)} onKeyDown={(event) => { if (!disabled && event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void next(); } }} />}
         <Button disabled={disabled || working} onClick={next}>{working ? "Writing what happens next…" : "See what happens next"}</Button>
         {!saying && !working && <Button quiet disabled={disabled} onClick={() => setSaying(true)}>Say what you want to see</Button>}
+        </>}
         {!working && entry.kind === "next" && <Twice disabled={disabled} sure="Take this event back?" onDo={() => attempt(async () => { await takeBack({ entryId: entry.id }); })}>Take this event back</Twice>}
         {!working && !isLast && canGoBack && <Twice disabled={disabled} sure="What came after this never happened. Go back?" onDo={() => { onPage(null, entry.id); window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entry.id } })); }}>Go back to this moment</Twice>}
         {error && <div role="alert" className="journal-error">{error}</div>}
@@ -184,7 +185,7 @@ const After = ({ entry, disabled, isLast, canGoBack, onPage }) => {
 // Stepping into a page: what the player says or does there, and what comes of it (AI/personScene.js).
 // (`rewinds`: others follow it. With the first thing done there the days end with this page, and those never were.)
 const goBackFirst = (entryId) => new Promise((done) => { window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entryId, done } })); });
-const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null }) => {
+const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, onBusy }) => {
     const [open, setOpen] = useState(Boolean(again) || (entry.lines ?? []).some((line) => line.me));
     const [draft, setDraft] = useState(again);
     const [said, setSaid] = useState("");
@@ -199,6 +200,7 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null })
     const send = async () => {
         const words = draft.trim();
         if (!words || said || disabled) return;
+        onBusy(true);
         setSaid(words);
         setDraft("");
         setError("");
@@ -208,19 +210,27 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null })
         } catch (failure) {
             setDraft(words);
             setError(failure?.message || "Nothing came of it. Try again.");
-        } finally { setSaid(""); }
+        } finally { setSaid(""); onBusy(false); }
     };
-    // It ends when the player says so, and they go on to what they do next. (Offered in so many words once they are alone there.)
     const end = async () => {
+        if (disabled || said) return;
         setError("");
-        try { await changePerson((now) => withSceneClosed(normalizePerson(now), entry.id)); openLife("actions"); } catch (failure) {
-            console.warn("[life] the scene could not be ended.", failure);
-            setError("That could not be saved. Try again.");
-        }
+        onBusy(true);
+        try { await changePerson((now) => withSceneClosed(normalizePerson(now), entry.id)); }
+        catch { setError("That could not be saved. Try again."); }
+        finally { onBusy(false); }
     };
+    const finish = <Button quiet disabled={disabled} onClick={end}>End scene</Button>;
     // (A match, an exam, a duel: it can still go either way, and what they do now decides it.)
     const hangs = entry.hangs && !said ? <p className="journal-warning">{(entry.lines ?? []).some((line) => line.me) ? "It is not decided yet. What do you do now?" : "It can still go either way, and it is up to you. What do you do?"}</p> : null;
-    if (!open) return <>{hangs}{could}<Button disabled={disabled} onClick={() => { setOpen(true); window.setTimeout(() => box.current?.focus(), 0); }}>Step in</Button></>;
+    if (!open) return <>
+        {hangs}{could}
+        <div className="journal-end">
+            <Button disabled={disabled} onClick={() => { setOpen(true); window.setTimeout(() => box.current?.focus(), 0); }}>Step in</Button>
+            {finish}
+        </div>
+        {error && <div role="alert" className="journal-error">{error}</div>}
+    </>;
     return (
         <div className="journal-step">
         {said && <><Scene lines={[{ who: "…", says: said, me: true }]} /><p role="status" className="journal-progress">What happens now…</p></>}
@@ -232,15 +242,17 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null })
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
         <Button disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</Button>
         </div>
-        {!said && (entry.alone
-            ? <div className="journal-end"><p>Nobody is with you any more. You can still do something here, or go on with your day.</p><Button disabled={disabled} onClick={end}>End this scene and choose what to do next</Button></div>
-            : <div className="journal-end"><Button disabled={disabled} onClick={end}>{entry.hangs ? "Let it go its way, and choose what to do next" : "End this scene and choose what to do next"}</Button></div>)}
+        {!said && <div className="journal-end">
+            {entry.alone && <p>Nobody is with you any more. You can still do something here, or go on with your day.</p>}
+            {finish}
+        </div>}
         {error && <div role="alert" className="journal-error">{error}</div>}
         </div>
     );
 };
 
-const Entry = ({ entry, unit, open, disabled, after = null, rewinds = false, onBack = null }) => {
+const Entry = ({ entry, unit, open, disabled, past, after = null, rewinds = false, onBack = null }) => {
+    const [busy, setBusy] = useState(false);
     // What was taken back, to be said otherwise.
     const [again, setAgain] = useState({ said: "", count: 0 });
     const [error, setError] = useState("");
@@ -263,7 +275,7 @@ const Entry = ({ entry, unit, open, disabled, after = null, rewinds = false, onB
     <hr />
     <Prose>
     {entry.plan && <p className="journal-plan"><span>{entry.again ? "Begun earlier, and it goes on:" : "You set out to:"}</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
-    {entry.lines ? <Scene lines={entry.lines} disabled={disabled} onTakeBack={after ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
+    {entry.lines ? <Scene lines={entry.lines} disabled={disabled || busy} onTakeBack={after ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="journal-outcome">{entry.turned}</p>}
     </Prose>
     {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what) && (
@@ -279,68 +291,42 @@ const Entry = ({ entry, unit, open, disabled, after = null, rewinds = false, onB
     </div>}
     </Day>
     </Paper>
-    {entry.kind === "heard" && <Button disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</Button>}
+    {sceneClosed(entry) && <Meta role="status">{entry.hangs ? "Scene ended. The outcome will appear when time passes." : "Scene ended"}</Meta>}
+    {!past && entry.kind === "heard" && <Button disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</Button>}
     {error && <div role="alert" className="journal-error">{error}</div>}
-    {open && <StepIn key={again.count} entry={entry} disabled={disabled} again={again.said} rewinds={rewinds} onBack={onBack} />}
-    {after}
+    {open && <StepIn key={again.count} entry={entry} disabled={disabled || busy} onBusy={setBusy} again={again.said} rewinds={rewinds} onBack={onBack} />}
+    {after && after(busy, setBusy)}
     </article>
-    );
-};
-
-// Earlier pages stay folded. Never put lines, outcomes or a later title
-// into the navigation while the player is still reading the new days.
-const Earlier = ({ entry, children }) => {
-    const [open, setOpen] = useState(false);
-    return (
-        <Section>
-            <Button quiet className="journal-earlier" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <Meta data-no-translate>{formatGameDateReadable(entry.date, "D MMM YYYY")}</Meta>
-                <span data-no-translate>{entry.title}</span>
-                <Icon name={open ? "close" : "next"} />
-            </Button>
-            {open && children}
-        </Section>
-    );
-};
-
-// Months gone by (AI/personMemory.js): what mattered, a line each, and all the pages on request.
-const Chapter = ({ chapter, pages, unit }) => {
-    const [open, setOpen] = useState(false);
-    return (
-        <section className="journal-chapter" data-life-chapter>
-        <small data-no-translate>{formatGameDateReadable(chapter.from, "MMMM YYYY")}{formatGameDateReadable(chapter.from, "MMMM YYYY") === formatGameDateReadable(chapter.to, "MMMM YYYY") ? "" : ` – ${formatGameDateReadable(chapter.to, "MMMM YYYY")}`}</small>
-        <h3 data-no-translate>{chapter.title}</h3>
-        <ul>{chapter.lines.map((line, index) => <li key={index}><span data-no-translate>{formatGameDateReadable(line.date, "D MMM")}</span><span data-no-translate>{line.text}</span></li>)}</ul>
-        {pages.length > 0 && <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Close the pages" : `Read all ${pages.length} pages`}</Button>}
-        {open && <div className="journal-archive">{[...pages].reverse().map((entry) => <Earlier key={entry.id || `${entry.date}-${entry.title}`} entry={entry}><Entry entry={entry} unit={unit} /></Earlier>)}</div>}
-        </section>
     );
 };
 
 const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
 
-export const LifeDays = ({ active = true }) => {
-    const { person, turnRunning, progress, ahead } = useLife(active);
+export const LifeDays = ({ active = true, round, past = false, from, to }) => {
+    const saved = useRuntimeState("world", selectPerson);
+    const person = useMemo(() => normalizePerson(saved), [saved]);
+    const turnRunning = useTurnRunning(active);
     const date = useRuntimeState("game", selectDate);
-    useGifts(person, turnRunning);
-    const lost = Boolean(person?.ready && !person.place);
+    useGifts(past ? null : person, turnRunning);
+    const lost = Boolean(!past && person?.ready && !person.place);
     useEffect(() => { if (lost) locatePerson().catch((failure) => console.warn("[life] they could not be put on the map.", failure)); }, [lost]);
     const top = useRef(null);
     // (Held here, and not read from storage while drawing: what is read there is kept from the first time.)
     const [turned, setTurned] = useState(null);
-    const round = person?.diary.at(-1)?.round ?? 0;
     const [canGoBack, setCanGoBack] = useState(false);
     useEffect(() => {
         let current = true;
         const look = () => { canGoBackInLastDays().then((can) => { if (current) setCanGoBack(can); }).catch(() => { if (current) setCanGoBack(false); }); };
-        if (active && !turnRunning) look();
+        if (active && !past && !turnRunning) look();
         window.addEventListener("oh:restore-point-saved", look);
         return () => { current = false; window.removeEventListener("oh:restore-point-saved", look); };
-    }, [active, round, turnRunning]);
+    }, [active, past, round, turnRunning]);
     // The map goes where the page is: to another town than the page before, and not before the days are read.
-    const shown = person ? newPages(person) : [];
-    const open = shown.find((page) => markOf(page) === turned) ?? shown[person ? readingAt(browserStorage(), person, shown) : 0];
-    const place = active && open?.at ? `${open.at.lng},${open.at.lat}` : "";
+    const pages = person ? pagesForRound(person.diary, round) : [];
+    const picked = pages.findIndex((page) => markOf(page) === turned);
+    const at = picked >= 0 ? picked : past || !person ? 0 : readingAt(browserStorage(), person, pages);
+    const current = pages[at];
+    const place = active && !past && current?.at ? `${current.at.lng},${current.at.lat}` : "";
     const flown = useRef("");
     useEffect(() => {
         if (!place || flown.current === place) return;
@@ -349,32 +335,21 @@ export const LifeDays = ({ active = true }) => {
         window.dispatchEvent(new CustomEvent(FLY_TO, { detail: { lng, lat } }));
     }, [place]);
     if (!person) return null;
-    // What has just passed is read a page at a time, from where it began; on its last page the rest is there again.
-    const pages = newPages(person);
-    const at = pages.some((page) => markOf(page) === turned) ? pages.findIndex((page) => markOf(page) === turned) : readingAt(browserStorage(), person, pages);
     const reading = at < pages.length - 1;
     const turnTo = (next, among = pages) => {
-        keepReading(browserStorage(), person, among[next]);
+        if (!among[next]) return;
+        if (!past) keepReading(browserStorage(), person, among[next]);
         setTurned(markOf(among[next]));
         window.requestAnimationFrame(() => top.current?.parentElement?.scrollTo({ top: 0 }));
     };
-    const diary = [...openPages(person)].reverse();
-    const past = chapterPages(person);
+    const updates = person.diary.filter((entry) => entry.round === round && ["skill", "raise"].includes(entry.kind) && !pages.includes(entry));
     // (To a page that has just been written, or is about to be the last.)
     const toPage = (now, id) => { const among = now ? newPages(now) : pages; turnTo(Math.max(0, among.findIndex((page) => page.id === id)), among); };
-    const afterOf = (entry) => (!ahead && pages.includes(entry) && !["vote", "raise", "skill", "heard"].includes(entry.kind) ? <After key={entry.id} entry={entry} disabled={turnRunning} isLast={entry === pages.at(-1)} canGoBack={canGoBack} onPage={toPage} /> : null);
-    const told = (entry) => <Entry after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} rewinds={!ahead && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!ahead && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
-    const newest = pages.at(-1) ?? diary[0];
-    const current = reading ? pages[at] : newest;
-    const earlier = reading ? [] : diary.filter(entry => entry !== current);
+    const afterOf = (entry) => (!past && pages.includes(entry) && !["vote", "raise", "skill", "heard"].includes(entry.kind) ? (busy, onBusy) => <After key={entry.id} entry={entry} onBusy={onBusy} disabled={turnRunning || busy} isLast={entry === pages.at(-1)} canGoBack={canGoBack} onPage={toPage} /> : null);
+    const told = (entry) => <Entry past={past} after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} rewinds={!past && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!past && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
     return (
         <div ref={top} className="journal" data-reading={reading || undefined}>
-            {turnRunning && (
-                <div className="journal-pass" role="status">
-                    <span>{progress || "Time is passing…"}{ahead && <Meta as="div">Your days are written. The rest of the world still has its turn.</Meta>}</span>
-                    <Button onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { cancel: true } }))}>Cancel</Button>
-                </div>
-            )}
+            {!current && <p>No diary pages were written for this round.</p>}
             {reading ? (
                 <Scroll key={markOf(current)} className="journal-page">{told(current)}</Scroll>
             ) : current && told(current)}
@@ -389,20 +364,16 @@ export const LifeDays = ({ active = true }) => {
                     </div>
                 </nav>
             )}
-            {!reading && <>
-                {!turnRunning && person.asks.map(ask => (
+            {!reading && updates.map(told)}
+            {!reading && current && round > 0 && <div className="journal-finished"><Icon name="book" /> End of round</div>}
+            {!past && !reading && <>
+                {!turnRunning && person.asks.filter((ask) => from && to && compareGameDates(ask.date, from) >= 0 && compareGameDates(ask.date, to) <= 0).map(ask => (
                     <div key={`${ask.who}-${ask.date}`} className="journal-request">
                         <div data-no-translate><strong>{ask.who}</strong><p>{ask.text}</p></div>
                         <Button onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
                     </div>
                 ))}
-                {!turnRunning && <DoNotForget person={person} date={date} within={7} most={3} asked={false} onAll={() => openLife("actions")} />}
                 {!turnRunning && <Button onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
-                {(earlier.length > 0 || person.chapters.length > 0) && <div className="journal-archive">
-                    <Label>Earlier days</Label>
-                    {earlier.map(entry => <Earlier key={entry.id || `${entry.date}-${entry.title}`} entry={entry}>{told(entry)}</Earlier>)}
-                    {person.chapters.map((chapter, index) => <Chapter key={chapter.through} chapter={chapter} pages={past[index]} unit={person.money.unit} />).reverse()}
-                </div>}
             </>}
         </div>
     );

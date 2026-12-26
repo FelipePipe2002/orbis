@@ -1,8 +1,5 @@
 /*! Open Historia — the long stories, in the Events panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-// The third way to read the Events panel (time.jsx): not one turn, but the
-// matters that run across them. Each is what it is about, the question still
-// open, where it stands, and the events that told it, down a line. What may be
-// shown is storylineView.js's to say.
+// Long stories may run across turns. Show the part told in this period.
 import { Button, Icon, Label, Meta, Row, Section, Tag } from "./orbis/parts.jsx";
 import React, { useMemo, useState } from "react";
 import { readableStorylines } from "./storylineView.js";
@@ -30,7 +27,7 @@ const Storyline = ({ story, history, formatDate }) => {
         <Section as="article" aria-label={story.title}>
             <div className="dispatch-line">
                 <h3 data-no-translate>{story.title}</h3>
-                <Tag tone={STATUS[story.status].tone}>{STATUS[story.status].label}</Tag>
+                {story.status && <Tag tone={STATUS[story.status].tone}>{STATUS[story.status].label}</Tag>}
             </div>
             {story.countries.length > 0 && <Meta data-no-translate>{story.countries.join(" · ")}</Meta>}
             {story.question && !settled && <p data-no-translate><em>{story.question}</em></p>}
@@ -63,12 +60,12 @@ const Storyline = ({ story, history, formatDate }) => {
     );
 };
 
-export const StorylinesList = ({ storylines, events, history, unseen, formatDate }) => {
-    const stories = useMemo(() => readableStorylines(storylines, events, { unseen }), [storylines, events, unseen]);
+export const StorylinesList = ({ storylines, events, history, unseen, formatDate, roundEvents, past }) => {
+    const stories = useMemo(() => readableStorylines(storylines, events, { unseen, roundEvents, past }), [storylines, events, unseen, roundEvents, past]);
     if (!stories.length) {
         return (
             <p>
-                No long stories yet. Some events will start a story that takes months to settle.
+                No long stories to show for this round.
             </p>
         );
     }

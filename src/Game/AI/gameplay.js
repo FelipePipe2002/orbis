@@ -563,7 +563,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -21322,6 +21322,7 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
     const now = normalizePerson(latest?.person);
     if (!now) return null;
     next = withSceneBeat(now, { entryId, said: words, beat }, { date });
+    if (next === now) throw new Error("That moment has passed.");
     // (What it settles of them stands with them as soon as it has been said: the Hat had called out a House, and they were "Not sorted yet"
     // until time passed. Called out otherwise a line later, it is that.)
     const sheet = point && normalizeStoryNow(latest.storyNow).open === point.id ? settles(context.life, point, now) : null;
@@ -21365,7 +21366,7 @@ export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
   const round = Number(bundle.game?.round) || 1;
   let person = normalizePerson(bundle.world?.person);
   const page = person?.diary.find((one) => one.id === entryId);
-  if (!page) throw new Error("That moment has passed.");
+  if (!canContinuePage(person, page)) throw new Error("That moment has passed.");
   const context = personContextOf(bundle);
   const { life } = context;
   let storyNow = life ? normalizeStoryNow(bundle.world?.storyNow) : null;
@@ -21399,7 +21400,11 @@ export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
     ...person, diary: person.diary.flatMap((one) => (one.id === entryId ? [one, written] : [one])), people: person.people.map((one) => (one.name === told.who ? { ...one, feels: one.feels + feels } : one)),
     asks: told.ask && told.who ? [...person.asks.filter((ask) => ask.who !== told.who), { who: told.who, text: told.ask, date }] : person.asks,
   });
-  await mutateWorldState((latest) => (latest?.person ? keepBack({ ...latest, person: normalizePerson(latest.person) }, { ...latest, person: next, ...(storyNow ? { storyNow } : {}), ...(news.length ? { lifeNews: [...normalizeArray(latest.lifeNews), ...news] } : {}) }, { page: id, round }) : null));
+  await mutateWorldState((latest) => {
+    const current = normalizePerson(latest?.person);
+    if (!canContinuePage(current, current?.diary.find((one) => one.id === entryId))) throw new Error("That moment has passed.");
+    return keepBack({ ...latest, person: current }, { ...latest, person: next, ...(storyNow ? { storyNow } : {}), ...(news.length ? { lifeNews: [...normalizeArray(latest.lifeNews), ...news] } : {}) }, { page: id, round });
+  });
   logDebugEvent("turn", `What came next on "${page.title}": ${told.title}`, undefined, { verbose: true });
   return { entryId: id, person: next };
 };
