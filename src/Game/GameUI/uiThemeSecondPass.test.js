@@ -26,10 +26,10 @@ test("the library uses the shared Orbis control palette and preserves authored a
 });
 
 test("Community reuses upstream themed cards while tinting neutral inputs", () => {
-  assert.match(community, /const cardSurface = \{[\s\S]*?background: "var\(--oh-ui-surface, #12141a\)"/);
-  assert.match(community, /const pillButton = \{[\s\S]*?background: "var\(--oh-ui-overlay-card,/);
-  assert.match(community, /const searchInputStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-card,/);
-  assert.match(community, /DISCORD_BLURPLE/);
+  assert.match(community, /const cardSurface = \{[\s\S]*?background: "var\(--orb-raised\)"/);
+  assert.match(community, /const pillButton = \{[\s\S]*?background: "var\(--orb-raised\)"/);
+  assert.match(community, /const searchInputStyle = \{[\s\S]*?background: "var\(--orb-raised\)"/);
+  assert.match(community, /<DiscordMark /);
 });
 
 test("Actions and Settings controls use the active palette", () => {

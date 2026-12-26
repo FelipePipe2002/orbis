@@ -45,7 +45,7 @@ test("the main menu, its pages and the popups take the theme", () => {
   assert.match(menu, /const themeSurfaceStyle = \{\s+background: "var\(--orb-raised\)",/);
   assert.match(css, /aria-current="page"[^}]*var\(--orb-brass-bright\)/);
   assert.doesNotMatch(menu, /"#12141a"/);
-  assert.match(read("./communityHub.jsx"), /background: "var\(--oh-ui-surface, #12141a\)",/);
+  assert.match(read("./communityHub.jsx"), /background: "var\(--orb-raised\)",/);
   for (const toast of ["generationRatingToast", "fallbackSwitchNotice", "agentWaitingNotice", "bordersFallbackNotice"]) {
     assert.match(read(`./${toast}.jsx`), /backgroundColor: "var\(--oh-ui-overlay-strong, rgba\(16,21,24,0\.96\)\)"/, toast);
   }

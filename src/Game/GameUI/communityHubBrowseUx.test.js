@@ -7,7 +7,7 @@ import fs from "node:fs";
 const source = fs.readFileSync(new URL("./communityHub.jsx", import.meta.url), "utf8");
 
 test("community discovery has one featured shelf and one sortable browse grid", () => {
-  assert.match(source, /title="📌 Featured"/);
+  assert.match(source, /title="Featured"/);
   assert.match(source, />Browse Community</);
   assert.match(source, /const \[browseSort, setBrowseSort\] = useState\("installs"\)/);
   assert.match(source, /posts=\{rows\.browse\}/);
@@ -27,4 +27,12 @@ test("featured posts are excluded from the ordinary browse list to avoid repetit
   for (const label of ["Most Installed", "Most Liked", "Newest"]) {
     assert.match(source, new RegExp(`['\"]${label}['\"]`));
   }
+});
+
+test("a keyboard can open a post and return from the full text", () => {
+  assert.match(source, /<button type="button" data-hub-id=\{post.id\} onClick=\{\(\) => onSelect\(post\)\}/);
+  assert.match(source, /<Button autoFocus onClick=\{onBack\}>/);
+  assert.match(source, /post.fullDescription \|\| post.description/);
+  assert.match(source, /<LibraryBadge status=\{library.status\}/);
+  assert.match(source, /previousPost.current/);
 });

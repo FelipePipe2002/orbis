@@ -75,24 +75,24 @@ export const CommunityCardSkeleton = () => (
   <div
     aria-hidden="true"
     className="oh-skeleton"
-    style={{ background: GROUND, border: EDGE, borderRadius: "16px", display: "flex", flexDirection: "column", gap: "0.55rem", minWidth: 0, padding: "0.9rem", width: "100%" }}
+    style={{ background: GROUND, border: EDGE, borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", gap: "0.55rem", minWidth: 0, padding: "0.9rem", width: "100%" }}
   >
-    <Shape height="auto" radius="10px" style={{ aspectRatio: "16 / 9" }} />
+    <Shape height="auto" radius="var(--orb-radius-in)" style={{ aspectRatio: "16 / 9" }} />
     <div style={{ alignItems: "center", display: "flex", gap: "0.55rem" }}>
       <Shape height="1.6rem" radius="50%" style={{ flexShrink: 0 }} width="1.6rem" />
       <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.32rem", minWidth: 0 }}>
-        <Shape height="0.95rem" radius="6px" width="72%" />
-        <Shape height="0.7rem" radius="6px" width="46%" />
+        <Shape height="0.95rem" radius="var(--orb-radius-in)" width="72%" />
+        <Shape height="0.7rem" radius="var(--orb-radius-in)" width="46%" />
       </div>
     </div>
     <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.42rem" }}>
-      <Shape height="0.8rem" radius="6px" width="96%" />
-      <Shape height="0.8rem" radius="6px" width="70%" />
+      <Shape height="0.8rem" radius="var(--orb-radius-in)" width="96%" />
+      <Shape height="0.8rem" radius="var(--orb-radius-in)" width="70%" />
     </div>
     <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
-      <Shape height="0.76rem" radius="6px" style={{ flexShrink: 0 }} width="2rem" />
-      <Shape height="0.76rem" radius="6px" style={{ flexShrink: 0 }} width="2rem" />
-      <Shape height="0.76rem" radius="6px" style={{ flexShrink: 0 }} width="2rem" />
+      <Shape height="0.76rem" radius="var(--orb-radius-in)" style={{ flexShrink: 0 }} width="2rem" />
+      <Shape height="0.76rem" radius="var(--orb-radius-in)" style={{ flexShrink: 0 }} width="2rem" />
+      <Shape height="0.76rem" radius="var(--orb-radius-in)" style={{ flexShrink: 0 }} width="2rem" />
       <div style={{ flex: 1 }} />
       <Shape height="1.8rem" style={{ flexShrink: 0 }} width="4.6rem" />
       <Shape height="1.8rem" style={{ flexShrink: 0 }} width="4.2rem" />
@@ -116,14 +116,14 @@ export const CommunitySkeleton = ({ count = 8, gridTemplate, label, withHeader =
         <>
           <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem 1rem", marginBottom: "0.9rem" }}>
             <div style={{ flex: "1 1 20rem", minWidth: 0 }}>
-              <Shape height="0.78rem" radius="6px" width="92%" />
-              <Shape height="0.78rem" radius="6px" style={{ marginTop: "0.42rem" }} width="58%" />
+              <Shape height="0.78rem" radius="var(--orb-radius-in)" width="92%" />
+              <Shape height="0.78rem" radius="var(--orb-radius-in)" style={{ marginTop: "0.42rem" }} width="58%" />
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "flex-end", marginLeft: "auto" }}>
               {COMMUNITY_CONTROLS.map((width, index) => <Shape key={index} height="2rem" width={width} />)}
             </div>
           </div>
-          <Shape height="0.76rem" radius="6px" style={{ marginBottom: "0.7rem" }} width="16rem" />
+          <Shape height="0.76rem" radius="var(--orb-radius-in)" style={{ marginBottom: "0.7rem" }} width="16rem" />
         </>
       )}
       <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: gridTemplate, paddingBottom: "0.35rem" }}>

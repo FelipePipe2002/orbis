@@ -59,8 +59,8 @@ test("the real cards are the size the outlines say", () => {
   const css = fs.readFileSync(new URL("./orbis/library.css", import.meta.url), "utf8");
   assert.match(css, /\.library-image img \{ aspect-ratio: 16 \/ 9;/);
   assert.match(hub, /aspectRatio: "16 \/ 9",/);
-  assert.match(hub, /const ScenarioCover = \(\{ post, borderRadius = "10px", marginBottom \}\) =>/);
-  assert.match(hub, /borderRadius: "16px",\s+boxShadow: "0 14px 32px rgba\(0,0,0,0\.45\)",\s+boxSizing: "border-box",\s+color: "#fff",\s+display: "flex",\s+flexDirection: "column",\s+flex: `0 0 \$\{CARD_WIDTH\}`,\s+gap: "0\.55rem",\s+maxWidth: CARD_WIDTH,\s+minWidth: 0,\s+padding: "0\.9rem",/);
+  assert.match(hub, /const ScenarioCover = \(\{ post, borderRadius = "var\(--orb-radius-in\)", marginBottom \}\) =>/);
+  assert.match(hub, /borderRadius: "var\(--orb-radius-in\)",\s+boxShadow: "var\(--orb-shadow\)"[\s\S]*?padding: "0\.9rem",/);
   assert.match(hub, /<div style=\{\{ display: "grid", gap: "0\.8rem", gridTemplateColumns: COMMUNITY_GRID_TEMPLATE, paddingBottom: "0\.35rem" \}\}>/);
 });
 
@@ -70,8 +70,8 @@ test("the Community tab's outlines: its browse grid of posts, each with its 16:9
   assert.ok(html.includes(`grid-template-columns:${COMMUNITY_GRID}`));
   assert.equal(count(html, 'class="oh-skeleton"'), 6);
   assert.equal(count(html, "aspect-ratio:16 / 9"), 6);
-  assert.equal(count(html, "border-radius:16px"), 6);
-  assert.equal(count(html, "border-radius:10px;height:auto"), 6);
+  assert.equal(count(html, "border-radius:var(--orb-radius-in);display:flex"), 6);
+  assert.equal(count(html, "border-radius:var(--orb-radius-in);height:auto"), 6);
   // The tab's own code still on its way: the help, the five controls and the
   // licence line above the grid too, and still no words.
   const whole = render(skeleton.CommunitySkeleton, { count: 2, gridTemplate: COMMUNITY_GRID, label: "Loading Community…", withHeader: true });

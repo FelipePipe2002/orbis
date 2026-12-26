@@ -242,7 +242,7 @@ test("each page has a header of its own on a wide screen: its name and its actio
   assert.match(menu, /\{isMobile && \(typeof onOpenSettings === "function" \|\| tabActions\.length > 0\) && \(/);
   // The Community page's controls stay together on the right of its help.
   const hub = fs.readFileSync(new URL("./communityHub.jsx", import.meta.url), "utf8");
-  assert.match(hub, /flex: "1 1 20rem", fontSize: "0\.78rem", lineHeight: 1\.5, minWidth: 0/);
+  assert.match(hub, /flex: "1 1 20rem", fontSize: "var\(--orb-small\)", lineHeight: 1\.5, minWidth: 0/);
   assert.match(hub, /justifyContent: "flex-end", marginLeft: "auto" \}\}>\s+<input/);
 });
 

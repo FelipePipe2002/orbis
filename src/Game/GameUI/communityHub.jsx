@@ -11,6 +11,8 @@
 // exports the chosen scenario locally and opens a prefilled hub post where the
 // author drags the bundle in.
 
+import "./orbis/community.css";
+import { Button, Icon, Paper, Tag } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
@@ -23,7 +25,7 @@ import {
 import { enqueueStrings } from "../../runtime/translator.js";
 import { DISCORD_URL } from "../../runtime/communityLinks.js";
 import { saveBlobToDisk } from "../../runtime/saveFile.js";
-import { DISCORD_BLURPLE, DiscordMark } from "./communityLogos.jsx";
+import { DiscordMark } from "./communityLogos.jsx";
 import {
   dedupeScenarioBundleBackground,
   splitScenarioBundleImage,
@@ -50,6 +52,7 @@ import TiledBasemapOffer from "../Map/TiledBasemapOffer.jsx";
 import DetailedMapsInstallOffer from "../Map/DetailedMapsInstallOffer.jsx";
 import { detailedMapOffers, lookUpDetailedMaps } from "../Map/detailedMapOffers.js";
 import { scenarioMapsOfWorld } from "../../runtime/basemapPick.js";
+import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { dateRangeBound, startsBetween } from "../../runtime/scenarioDateRange.js";
 import { LANGUAGES } from "../../runtime/i18n.js";
 
@@ -98,12 +101,12 @@ const CARD_WIDTH = "min(21rem, calc(100vw - 2rem))";
 // displays instead of stopping at a resolution-specific max width.
 const COMMUNITY_GRID_TEMPLATE = "repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr))";
 const cardSurface = {
-  background: "var(--oh-ui-surface, #12141a)",
-  border: "1px solid rgba(255,255,255,0.09)",
-  borderRadius: "16px",
-  boxShadow: "0 14px 32px rgba(0,0,0,0.45)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  boxShadow: "var(--orb-shadow)",
   boxSizing: "border-box",
-  color: "#fff",
+  color: "var(--orb-text)",
   display: "flex",
   flexDirection: "column",
   flex: `0 0 ${CARD_WIDTH}`,
@@ -116,13 +119,13 @@ const cardSurface = {
 
 const pillButton = {
   alignItems: "center",
-  background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-  border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
-  borderRadius: "9px",
-  color: "rgba(246,246,248,0.92)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 600,
   gap: "0.35rem",
   justifyContent: "center",
@@ -136,22 +139,22 @@ const pillButton = {
 const touchFit = (style, touch) => (touch ? { ...style, minHeight: undefined } : style);
 
 const rowTitleStyle = {
-  color: "rgba(255,255,255,0.9)",
-  fontSize: "0.95rem",
-  fontWeight: 800,
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-base)",
+  fontWeight: 700,
   letterSpacing: "-0.01em",
   margin: "0 0 0.55rem",
 };
 
 const searchInputStyle = {
-  background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-  border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
-  borderRadius: "9px",
-  color: "#fff",
-  fontSize: "0.8rem",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   height: "2rem",
   minWidth: "12rem",
-  outline: "none",
+  outlineOffset: -1,
   padding: "0 0.9rem",
 };
 
@@ -166,7 +169,7 @@ const handleScenarioCoverError = (event) => {
 
 // Covers can arrive in any source dimensions. The viewport owns the geometry;
 // the image only fills/crops inside it and therefore cannot resize a card.
-const ScenarioCover = ({ post, borderRadius = "10px", marginBottom }) => (
+const ScenarioCover = ({ post, borderRadius = "var(--orb-radius-in)", marginBottom }) => (
   <div
     style={{
       aspectRatio: "16 / 9",
@@ -180,6 +183,7 @@ const ScenarioCover = ({ post, borderRadius = "10px", marginBottom }) => (
     }}
   >
     <img
+      loading="lazy"
       src={post.coverImageUrl || DEFAULT_SCENARIO_COVER}
       alt=""
       onError={handleScenarioCoverError}
@@ -214,11 +218,11 @@ const LibraryBadge = ({ status }) => {
       title={badge.title}
       style={{
         alignSelf: "flex-start",
-        background: update ? "rgba(39,166,99,0.16)" : "rgba(255,255,255,0.08)",
-        border: `1px solid ${update ? "rgba(39,166,99,0.45)" : "rgba(255,255,255,0.18)"}`,
-        borderRadius: "999px",
-        color: update ? "#bbf7d0" : "#e4e4e7",
-        fontSize: "0.68rem",
+        background: update ? "var(--orb-good-bg)" : "var(--orb-raised)",
+        border: `1px solid ${update ? "var(--orb-line-chosen)" : "var(--orb-line)"}`,
+        borderRadius: "var(--orb-radius-in)",
+        color: update ? "var(--orb-good)" : "var(--orb-text)",
+        fontSize: "var(--orb-meta)",
         fontWeight: 700,
         padding: "0.12rem 0.5rem",
       }}
@@ -234,145 +238,52 @@ const LibraryBadge = ({ status }) => {
 const importLabel = (busy, status, armed) =>
   busy ? "Importing…" : !status ? "Import" : armed ? "Import a second copy" : "Import again";
 
-const ScenarioCard = ({ post, busy, onImport, onSelect, touch, isMobile, status, armed, fillWidth = false }) => (
-  <div
-    style={{
-      ...cardSurface,
-      cursor: "pointer",
-      ...(fillWidth ? { flex: "1 1 auto", maxWidth: "none", width: "100%" } : {}),
-    }}
-    onClick={() => onSelect(post)}
-  >
-    <ScenarioCover post={post} />
-    <div style={{ alignItems: "center", display: "flex", gap: "0.55rem" }}>
-      {post.avatarUrl && (
-        <img src={post.avatarUrl} alt={post.author} style={{ borderRadius: "50%", height: "1.6rem", width: "1.6rem" }} />
-      )}
-      <div style={{ minWidth: 0 }}>
-        <div
-          title={post.official ? "Official: posted by a hub maintainer (verified by GitHub, not by the title)" : undefined}
-          style={{
-            // The OFFICIAL badge marks a post made by a team member (the hub's owner or a collaborator). A random poster writing
-            // "official" in their title stays white.
-            color: post.official ? "#e4e4e7" : "#fff",
-            fontSize: "0.95rem",
-            fontWeight: 800,
-            letterSpacing: "-0.02em",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {post.pinned ? "📌 " : ""}{post.title}
-        </div>
-        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem" }}>
-          {post.official && (
-            <span style={{ background: "rgba(255,255,255,0.13)", border: "1px solid rgba(255,255,255,0.23)", borderRadius: "999px", color: "#e4e4e7", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.06em", marginRight: "0.35rem", padding: "0.08rem 0.4rem", textTransform: "uppercase" }}>
-              ✓ Official
-            </span>
-          )}
-          by {post.author} · {new Date(post.createdAt).toLocaleDateString()}
-        </div>
-      </div>
-    </div>
-    <div style={{ alignItems: "center", display: "flex", minHeight: "1.35rem" }}>
-      <LibraryBadge status={status} />
-    </div>
-    <div
-      style={{
-        color: "rgba(244,244,246,0.72)",
-        display: "-webkit-box",
-        fontSize: "0.8rem",
-        height: "2.35rem",
-        lineHeight: 1.45,
-        maxHeight: "2.35rem",
-        minHeight: "2.35rem",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        WebkitBoxOrient: "vertical",
-        WebkitLineClamp: 2,
-      }}
-    >
-      {post.description || "No description."}
-    </div>
-    <div
-      style={{
-        alignItems: "center",
-        display: "flex",
-        flexWrap: "wrap",
-        gap: "0.45rem",
-        justifyContent: "space-between",
-        marginTop: "auto",
-        minHeight: "1.85rem",
-        width: "100%",
-      }}
-    >
-      <div style={{ alignItems: "center", display: "inline-flex", flexShrink: 0, gap: "0.45rem", whiteSpace: "nowrap" }}>
-        {post.installs != null && (
-          <span title="Times this scenario has been imported" style={{ alignItems: "center", color: "rgba(255,255,255,0.65)", display: "inline-flex", fontSize: "0.76rem", gap: "0.2rem", lineHeight: 1 }}>⬇ {post.installs}</span>
-        )}
-        <span title="Liked (👍 reactions on the hub post)" style={{ alignItems: "center", color: "rgba(255,255,255,0.65)", display: "inline-flex", fontSize: "0.76rem", gap: "0.2rem", lineHeight: 1 }}>👍 {post.upvotes}</span>
-        <span title="Comments on the hub post" style={{ alignItems: "center", color: "rgba(255,255,255,0.65)", display: "inline-flex", fontSize: "0.76rem", gap: "0.2rem", lineHeight: 1 }}>💬 {post.comments}</span>
-      </div>
-      <div style={{ alignItems: "center", display: "inline-flex", flexShrink: 0, gap: "0.35rem", marginLeft: "auto", whiteSpace: "nowrap" }}>
-        <a
-          href={post.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="oh-tap-row"
-          onClick={(event) => event.stopPropagation()}
-          title="Open the GitHub post to 👍 like or 💬 comment"
-          style={touchFit({
-            ...pillButton,
-            boxSizing: "border-box",
-            flexShrink: 0,
-            fontSize: "0.76rem",
-            height: "1.85rem",
-            lineHeight: "1.85rem",
-            minHeight: "1.85rem",
-            padding: "0 0.65rem",
-            textDecoration: "none",
-            verticalAlign: "middle",
-            whiteSpace: "nowrap",
-          }, touch)}
-        >
-          👍 Like ↗
-        </a>
-        <button
-          type="button"
-          className="oh-tap-row"
-          disabled={!post.bundleUrl || busy}
-          onClick={(event) => { event.stopPropagation(); onImport(post); }}
-          title={!post.bundleUrl ? "This post has no scenario file attached" : !status ? "Import into your Scenarios" : armed ? "Click again to import another copy" : "This scenario is already in your library"}
-          style={touchFit({
-            ...pillButton,
-            boxSizing: "border-box",
-            background: post.bundleUrl ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)",
-            borderColor: post.bundleUrl ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.08)",
-            color: post.bundleUrl ? "#fff" : "rgba(255,255,255,0.35)",
-            cursor: post.bundleUrl && !busy ? "pointer" : "default",
-            flexShrink: 0,
-            fontSize: "0.76rem",
-            height: "1.85rem",
-            lineHeight: "1.85rem",
-            minHeight: "1.85rem",
-            padding: "0 0.65rem",
-            verticalAlign: "middle",
-            whiteSpace: "nowrap",
-          }, touch)}
-        >
-          {importLabel(busy, status, armed)}
-        </button>
-      </div>
-    </div>
+const PostByline = ({ post }) => (
+  <span className="hub-byline">
+    {post.avatarUrl && <img src={post.avatarUrl} alt="" loading="lazy" />}
+    {post.official && <Tag tone="good" title="Official: posted by a hub maintainer (verified by GitHub, not by the title)">Official</Tag>}
+    <span>by <span data-no-translate>{post.author}</span> · {new Date(post.createdAt).toLocaleDateString()}</span>
+  </span>
+);
+
+const PostCounts = ({ post }) => (
+  <div className="hub-counts">
+    {post.installs != null && <span>{post.installs} imports</span>}
+    <span>{post.upvotes} likes</span>
+    <span>{post.comments} comments</span>
   </div>
+);
+
+const ScenarioCard = ({ post, busy, onImport, onSelect, status, armed, fillWidth = false }) => (
+  <article className="hub-scenario"
+    style={{ ...cardSurface, ...(fillWidth ? { flex: "1 1 auto", maxWidth: "none", width: "100%" } : {}) }}>
+    <ScenarioCover post={post} />
+    <h3>
+      <button type="button" data-hub-id={post.id} onClick={() => onSelect(post)}>
+        {post.pinned && <Icon name="pin" />} <span data-no-translate>{post.title}</span>
+      </button>
+    </h3>
+    <PostByline post={post} />
+    <LibraryBadge status={status} />
+    {post.startDate && <span className="hub-date">Start date · {formatGameDateReadable(post.startDate) || post.startDate}</span>}
+    <p>{post.description || "No description."}</p>
+    <PostCounts post={post} />
+    <div className="hub-actions">
+      <a className="orb-button is-quiet" href={post.url} target="_blank" rel="noopener noreferrer"
+        title="Open the GitHub post to like or comment">Like ↗</a>
+      <Button disabled={!post.bundleUrl || busy} onClick={() => onImport(post)}
+        title={!post.bundleUrl ? "This post has no scenario file attached" : !status ? "Import into your Scenarios" : armed ? "Click again to import another copy" : "This scenario is already in your library"}>
+        {importLabel(busy, status, armed)}
+      </Button>
+    </div>
+  </article>
 );
 
 const ScenarioRow = ({ title, posts, busyId, onImport, onSelect, emptyText, layout = "scroll", touch, isMobile, libraryOf, armedId }) => (
   <div style={{ marginBottom: "1.15rem" }}>
     {title ? <div style={rowTitleStyle}>{title}</div> : null}
     {posts.length === 0 ? (
-      <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.8rem", padding: "0.3rem 0 0.6rem" }}>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", padding: "0.3rem 0 0.6rem" }}>
         {emptyText || "Nothing here yet."}
       </div>
     ) : layout === "grid" ? (
@@ -391,19 +302,19 @@ const ScenarioRow = ({ title, posts, busyId, onImport, onSelect, emptyText, layo
   </div>
 );
 
-const detailStat = { color: "rgba(255,255,255,0.75)", fontSize: "0.85rem" };
+
 
 // Shared by the grid view and ScenarioDetail so the two can't drift out of
 // sync in style/wording — each rendered its own copy of this before.
 const StatusBanner = ({ notice, error }) => (
   <>
     {notice && (
-      <div style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.35)", borderRadius: "12px", color: "#bbf7d0", fontSize: "0.82rem", marginBottom: "0.9rem", padding: "0.7rem 0.85rem" }}>
+      <div style={{ background: "var(--orb-good-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-good)", fontSize: "var(--orb-base)", marginBottom: "0.9rem", padding: "0.7rem 0.85rem" }}>
         {notice}
       </div>
     )}
     {error && (
-      <div style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.34)", borderRadius: "12px", color: "#fecaca", fontSize: "0.82rem", marginBottom: "0.9rem", padding: "0.7rem 0.85rem" }}>
+      <div style={{ background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-base)", marginBottom: "0.9rem", padding: "0.7rem 0.85rem" }}>
         {error}
       </div>
     )}
@@ -412,124 +323,47 @@ const StatusBanner = ({ notice, error }) => (
 
 // With a copy already in the library the page plays that copy, and importing
 // another is the two-step side button; otherwise it imports, then plays.
-const ScenarioDetail = ({ post, busy, onImport, onPlay, onBack, notice, error, touch, library, armed }) => (
-  <div style={{ color: "#fff" }}>
-    <button
-      type="button"
-      className="oh-tap-row"
-      onClick={onBack}
-      style={touchFit({ ...pillButton, marginBottom: "0.9rem" }, touch)}
-    >
-      ← Back
-    </button>
-
+const ScenarioDetail = ({ post, busy, onImport, onPlay, onBack, notice, error, library, armed }) => (
+  <div className="hub-reader">
+    <Button autoFocus onClick={onBack}><Icon name="back" />Back</Button>
     <StatusBanner notice={notice} error={error} />
-
-    <ScenarioCover post={post} borderRadius="14px" marginBottom="0.9rem" />
-
-    <div style={{ alignItems: "center", display: "flex", gap: "0.6rem", marginBottom: "0.3rem" }}>
-      {post.avatarUrl && (
-        <img src={post.avatarUrl} alt={post.author} style={{ borderRadius: "50%", height: "1.8rem", width: "1.8rem" }} />
-      )}
-      <h3 style={{ fontSize: "1.3rem", fontWeight: 800, margin: 0 }}>
-        {post.pinned ? "📌 " : ""}{post.title}
-      </h3>
-    </div>
-    <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.8rem", marginBottom: "0.9rem" }}>
-      by {post.author} · {new Date(post.createdAt).toLocaleDateString()}
-    </div>
-    {library.status && (
-      <div style={{ marginBottom: "0.9rem" }}>
+    <div className="hub-spread">
+      <aside>
+        <ScenarioCover post={post} />
+        <PostByline post={post} />
         <LibraryBadge status={library.status} />
-      </div>
-    )}
-
-    <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "1.1rem", marginBottom: "0.55rem" }}>
-      {post.installs != null && <span style={detailStat}>⬇ {post.installs} imported</span>}
-      <a href={post.url} target="_blank" rel="noopener noreferrer" title="Like this scenario on its GitHub post" style={{ ...detailStat, textDecoration: "none" }}>👍 {post.upvotes} liked</a>
-      <a href={post.url} target="_blank" rel="noopener noreferrer" title="Comment on its GitHub post" style={{ ...detailStat, textDecoration: "none" }}>💬 {post.comments} comments</a>
-    </div>
-    {/* The languages it ships its own text in (its language packs), each in
-        its own name. */}
-    {post.languages?.length ? (
-      <div style={{ color: "rgba(255,255,255,0.65)", fontSize: "0.8rem", marginBottom: "0.55rem" }}>
-        <span>{"Languages:"}</span>{" "}
-        <span data-no-translate>{post.languages.map((code) => LANGUAGES.find((entry) => entry.code === code)?.native || code).join(", ")}</span>
-      </div>
-    ) : null}
-    <div style={{ color: "#e4e4e7", fontSize: "0.78rem", marginBottom: "1rem" }}>
-      Likes and comments live on the scenario's GitHub post — tap 👍 or 💬 above (or the button below) to open it and react there.
-    </div>
-
-    {/* The whole description, in the author's own lines (hubPosts.js);
-        the card shows the one-line cut. */}
-    <p style={{ color: "rgba(244,244,246,0.8)", fontSize: "0.9rem", lineHeight: 1.6, marginBottom: "1.3rem", overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
-      {post.fullDescription || post.description || "No description."}
-    </p>
-
-    {/* Wraps on a phone, where the two side by side are wider than the screen. */}
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem" }}>
-      {library.copy && onPlay ? (
-        <button
-          type="button"
-          className="oh-tap-row"
-          disabled={busy}
-          onClick={() => onPlay(library.copy)}
-          title={`Start a new game from “${library.copy.name}” in your Scenarios tab`}
-          style={{
-            alignItems: "center",
-            background: "rgba(255,255,255,0.1)",
-            border: "none",
-            borderRadius: "10px",
-            color: "#fff",
-            cursor: busy ? "default" : "pointer",
-            display: "flex",
-            fontSize: "1rem",
-            fontWeight: 700,
-            justifyContent: "center",
-            padding: "0.8rem 1.6rem",
-          }}
-        >
-          ▶ Play your copy
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="oh-tap-row"
-          disabled={!post.bundleUrl || busy}
-          onClick={() => onImport(post, { play: true })}
-          style={{
-            alignItems: "center",
-            background: post.bundleUrl ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.08)",
-            border: "none",
-            borderRadius: "10px",
-            color: post.bundleUrl ? "#fff" : "rgba(255,255,255,0.35)",
-            cursor: post.bundleUrl && !busy ? "pointer" : "default",
-            display: "flex",
-            fontSize: "1rem",
-            fontWeight: 700,
-            justifyContent: "center",
-            padding: "0.8rem 1.6rem",
-          }}
-        >
-          {busy ? "Importing…" : "▶ Import & Play"}
-        </button>
-      )}
-      {library.copy && onPlay && (
-        <button
-          type="button"
-          className="oh-tap-row"
-          disabled={!post.bundleUrl || busy}
-          onClick={() => onImport(post)}
-          title={armed ? "Click again to import another copy" : "This scenario is already in your library"}
-          style={touchFit({ ...pillButton, cursor: post.bundleUrl && !busy ? "pointer" : "default" }, touch)}
-        >
-          {importLabel(busy, library.status, armed)}
-        </button>
-      )}
-      <a href={post.url} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={touchFit({ ...pillButton, textDecoration: "none" }, touch)}>
-        👍 Like / 💬 Comment ↗
-      </a>
+        {post.startDate && <span className="hub-date">Start date · {formatGameDateReadable(post.startDate) || post.startDate}</span>}
+        {post.languages?.length ? (
+          <div>
+            <span>{"Languages:"}</span>{" "}
+            <span data-no-translate>{post.languages.map((code) => LANGUAGES.find((entry) => entry.code === code)?.native || code).join(", ")}</span>
+          </div>
+        ) : null}
+        <PostCounts post={post} />
+        {library.copy && onPlay ? (
+          <Button primary disabled={busy} onClick={() => onPlay(library.copy)}
+            title={`Start a new game from “${library.copy.name}” in your Scenarios tab`}>
+            Play your copy
+          </Button>
+        ) : (
+          <Button primary disabled={!post.bundleUrl || busy} onClick={() => onImport(post, { play: true })}>
+            {busy ? "Importing…" : "Import & Play"}
+          </Button>
+        )}
+        {library.copy && onPlay && (
+          <Button disabled={!post.bundleUrl || busy} onClick={() => onImport(post)}
+            title={armed ? "Click again to import another copy" : "This scenario is already in your library"}>
+            {importLabel(busy, library.status, armed)}
+          </Button>
+        )}
+        <a href={post.url} target="_blank" rel="noopener noreferrer" className="orb-button">
+          Like or comment on GitHub ↗
+        </a>
+      </aside>
+      <Paper className="hub-description">
+        <h2 data-no-translate>{post.title}</h2>
+        <p>{post.fullDescription || post.description || "No description."}</p>
+      </Paper>
     </div>
   </div>
 );
@@ -623,7 +457,9 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
 
   // A notice/error from one post (e.g. "Imported X") must not leak into a
   // different post's detail view when the selection changes.
+  const previousPost = useRef(null);
   const selectPost = (post) => {
+    previousPost.current = post.id;
     setSelectedPost(post);
     clearBanners();
   };
@@ -631,6 +467,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
   const backToGrid = () => {
     setSelectedPost(null);
     clearBanners();
+    requestAnimationFrame(() => document.querySelector(`[data-hub-id="${Number(previousPost.current)}"]`)?.focus());
   };
 
   const load = (force) => {
@@ -751,7 +588,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
       if (stillRelevant) {
         setNotice(
           `Imported "${details?.scenario?.name ?? post.title}" — it's in your Scenarios tab. ` +
-            `Enjoyed it? Open its hub post (👍 Like ↗) and hit 👍 to like or 💬 to comment.`,
+            `Open its GitHub post to like it or leave a comment.`,
         );
         const missingBasemap = unresolvedBundleBackground(bundle);
         if (missingBasemap) {
@@ -906,7 +743,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
   return (
     // As the main menu's Community tab (fullPage) the surrounding page owns
     // scrolling; as a floating panel it caps its own height and scrolls itself.
-    <div style={{ color: "#fff", ...(fullPage ? {} : { maxHeight: `calc(${APP_HEIGHT} - 11rem)`, overflowY: "auto", paddingRight: "0.2rem" }) }}>
+    <div className="hub" style={{ color: "var(--orb-text)", ...(fullPage ? {} : { maxHeight: `calc(${APP_HEIGHT} - 11rem)`, overflowY: "auto", paddingRight: "0.2rem" }) }}>
       {missingMap?.basemaps && (
         <DetailedMapsInstallOffer key={missingMap.postId} offers={missingMap.basemaps} onDone={finishInstall} />
       )}
@@ -938,11 +775,10 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
               controls together on the right: beside the main menu's rail the
               row is narrower, and the controls must not be pushed apart. */}
           <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem 1rem", marginBottom: "0.9rem" }}>
-            <div style={{ color: "rgba(255,255,255,0.55)", flex: "1 1 20rem", fontSize: "0.78rem", lineHeight: 1.5, minWidth: 0 }}>
-              Community scenarios from the hub — ⬇ = imports, 👍 = likes. Open any post to 👍 like or 💬 comment on GitHub.
-              {" "}<span style={{ color: "#e4e4e7" }}>The OFFICIAL badge marks a post made by a team member of the game.</span>
+            <div style={{ color: "var(--orb-muted)", flex: "1 1 20rem", fontSize: "var(--orb-small)", lineHeight: 1.5, minWidth: 0 }}>
+              The Official badge marks scenarios posted by the game team. Open a title to read the full description.
             </div>
-            <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "flex-end", marginLeft: "auto" }}>
+            <div className="hub-filter" style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "flex-end", marginLeft: "auto" }}>
             <input
               type="text"
               className="oh-tap-row"
@@ -952,25 +788,28 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
               aria-label="Search community scenarios"
               style={searchInputStyle}
             />
-            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.78rem", fontWeight: 600 }}>Start date</span>
+            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600 }}>Start date</span>
             <input
               type="text"
               className="oh-tap-row"
+              aria-invalid={Boolean(dateFrom && !fromBound)}
               value={dateFrom}
               onChange={(event) => setDateFrom(event.target.value)}
               placeholder="From"
               aria-label="From"
-              style={{ ...searchInputStyle, minWidth: 0, width: "6.5rem", borderColor: dateFrom && !fromBound ? "rgba(248,113,113,0.6)" : "rgba(255,255,255,0.12)" }}
+              style={{ ...searchInputStyle, minWidth: 0, width: "6.5rem", borderColor: dateFrom && !fromBound ? "var(--orb-risk-line)" : "var(--orb-line-soft)" }}
             />
             <input
               type="text"
               className="oh-tap-row"
+              aria-invalid={Boolean(dateTo && !toBound)}
               value={dateTo}
               onChange={(event) => setDateTo(event.target.value)}
               placeholder="To"
               aria-label="To"
-              style={{ ...searchInputStyle, minWidth: 0, width: "6.5rem", borderColor: dateTo && !toBound ? "rgba(248,113,113,0.6)" : "rgba(255,255,255,0.12)" }}
+              style={{ ...searchInputStyle, minWidth: 0, width: "6.5rem", borderColor: dateTo && !toBound ? "var(--orb-risk-line)" : "var(--orb-line-soft)" }}
             />
+            {((dateFrom && !fromBound) || (dateTo && !toBound)) && <span className="hub-warning" role="alert">Use a year or a date like 1900-01-01.</span>}
             {(dateFrom || dateTo) && (
               <button type="button" className="oh-tap-row" onClick={() => { setDateFrom(""); setDateTo(""); }} style={touchFit(pillButton, touch)}>
                 Clear
@@ -981,37 +820,35 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
               type="button"
               className="oh-tap-row"
               onClick={() => setPublishPickerOpen((open) => !open)}
-              style={touchFit({ ...pillButton, background: "rgba(255,255,255,0.15)", borderColor: "rgba(255,255,255,0.25)" }, touch)}
+              style={touchFit({ ...pillButton, background: "var(--orb-hover)", borderColor: "var(--orb-line)" }, touch)}
             >
-              ⬆ Publish to Hub
+              Publish to Hub
             </button>
             <a href={HUB_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={touchFit({ ...pillButton, textDecoration: "none" }, touch)}>
               Open Hub ↗
             </a>
-            {/* The one coloured control on this page, on purpose: it is the brand's
-                own blue, and the corner is where a newcomer looks for the door. */}
-            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={touchFit({ ...pillButton, background: DISCORD_BLURPLE, borderColor: "#6d78f5", color: "#fff", fontWeight: 700, gap: "0.45rem", textDecoration: "none" }, touch)}>
+                        <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={touchFit({ ...pillButton, fontWeight: 700, gap: "0.45rem", textDecoration: "none" }, touch)}>
               <DiscordMark size="1.05rem" />
               Join the Discord
             </a>
             </div>
           </div>
 
-          <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginBottom: "0.7rem" }}>
+          <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.7rem" }}>
             Scenarios on the Hub are released under CC BY 4.0.
           </div>
 
           {publishPickerOpen && (
-            <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "14px", marginBottom: "0.9rem", padding: "0.8rem" }}>
-              <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.8rem", marginBottom: "0.55rem" }}>
+            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", marginBottom: "0.9rem", padding: "0.8rem" }}>
+              <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", marginBottom: "0.55rem" }}>
                 Pick a scenario to publish. Its bundle downloads to your computer, and a prefilled hub post opens —
                 drag the downloaded file into the Description box there and submit.
               </div>
               {/* Said before the scenario is chosen: choosing one is what publishes it. */}
-              <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: "10px", color: "rgba(255,255,255,0.88)", fontSize: "0.8rem", lineHeight: 1.5, marginBottom: "0.6rem", padding: "0.55rem 0.7rem" }}>
+              <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.5, marginBottom: "0.6rem", padding: "0.55rem 0.7rem" }}>
                 <div style={{ fontWeight: 700 }}>Everything you publish to the Hub is released under CC BY 4.0.</div>
                 <div>Only publish what you made yourself, or what you may share under this licence.</div>
-                <a href={SCENARIO_LICENSE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "rgba(255,255,255,0.88)" }}>About CC BY 4.0 ↗</a>
+                <a href={SCENARIO_LICENSE_URL} target="_blank" rel="noopener noreferrer" style={{ color: "var(--orb-text)" }}>About CC BY 4.0 ↗</a>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
                 {scenarios.map((scenario) => (
@@ -1040,7 +877,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
           {rows && (
             searchQuery.trim() ? (
               <ScenarioRow
-                title={`🔍 Results (${searchResults.length})`}
+                title={`Results (${searchResults.length})`}
                 posts={searchResults}
                 busyId={busyId}
                 onImport={handleImport}
@@ -1056,7 +893,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
               <>
                 {rows.pinned.length > 0 && (
                   <ScenarioRow
-                    title="📌 Featured"
+                    title="Featured"
                     posts={rows.pinned}
                     busyId={busyId}
                     onImport={handleImport}
@@ -1069,22 +906,16 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
                 )}
                 <div style={{ alignItems: isMobile ? "stretch" : "flex-end", display: "flex", flexDirection: isMobile ? "column" : "row", gap: "0.7rem", justifyContent: "space-between", margin: "1.4rem 0 0.8rem" }}>
                   <div>
-                    <div style={{ color: "rgba(255,255,255,0.96)", fontSize: "1.08rem", fontWeight: 800, letterSpacing: "-0.02em" }}>Browse Community</div>
-                    <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.78rem", marginTop: "0.25rem" }}>One catalog, sorted the way you want.</div>
+                    <h2 className="hub-title">Browse Community</h2>
                   </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                  <div className="orb-tabs" style={{ flexWrap: "wrap" }}>
                     {[['installs', 'Most Installed'], ['likes', 'Most Liked'], ['recent', 'Newest']].map(([value, label]) => (
                       <button
                         key={value}
                         type="button"
-                        className="oh-tap-row"
+                        className="orb-tab"
+                        aria-pressed={browseSort === value}
                         onClick={() => setBrowseSort(value)}
-                        style={touchFit({
-                          ...pillButton,
-                          background: browseSort === value ? "var(--oh-grey-selected)" : "rgba(255,255,255,0.06)",
-                          borderColor: browseSort === value ? "var(--oh-grey-border-strong)" : "rgba(255,255,255,0.1)",
-                          color: browseSort === value ? "var(--oh-grey-text)" : "rgba(255,255,255,0.78)",
-                        }, touch)}
                       >
                         {label}
                       </button>
