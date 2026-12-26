@@ -187,6 +187,8 @@ The opening and ordinary scenes (`days` written in the second person or with dia
 
 A talk allows twenty seconds for the older pages and the question together. A plan allows four. On timeout the turn log gives the limit and number of pages, and the conversation or plan continues with what it already knew.
 
+**Old friends** stay in `person.archive` when they leave the sixteen active contacts. The chat list includes them. Meeting one again, addressing them, or mentioning a full name or an unambiguous first name brings back the saved person, including their talk and older memories. The archive stays out of the active cast sent to the writer. A confirmed loss removes the person from both lists. An older save can preserve the records it still has, but cannot recover those already discarded.
+
 ## The days as one chain
 
 "Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.

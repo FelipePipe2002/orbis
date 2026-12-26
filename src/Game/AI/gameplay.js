@@ -563,7 +563,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20693,6 +20693,7 @@ const withTermOf = async (person, life, { world, country, date }) => {
 const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal, phases }) => {
   let person = normalizePerson(bundle.world.person);
   if (!person.ready) throw new Error("First let the AI fill in who you are.");
+  person = withNamedAgain(person, person.plans.map((plan) => plan.text).join("\n"), { date: bundle.game?.gameDate });
   person = await placedPerson(bundle, person);
   if (!hasSkills(person.skills)) person = await withGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
   person = await withOthersGifts(person, { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) }, { signal });
@@ -21181,7 +21182,9 @@ const papersOf = (bundle, country) => newsFor(normalizeEvents(bundle.events).sli
 const talkOf = async (who) => {
   if (isSimulationBusy()) throw new Error("Time is passing. Talk with them when it stands still.");
   const bundle = await readGameStateBundle({ force: true });
-  const person = normalizePerson(bundle.world?.person);
+  let person = normalizePerson(bundle.world?.person);
+  const returning = person?.archive?.find((one) => one.name === who);
+  if (returning) person = withMet(person, returning, { date: bundle.game?.gameDate });
   if (!person?.people.some((one) => one.name === who)) throw new Error("They are not somebody you know.");
   const context = personContextOf(bundle);
   if (context.life && isLost(context.life, person, { name: who }, normalizeString(bundle.game?.gameDate), bundle.world?.storyNow)) throw new Error("Nobody knows how to reach them now.");

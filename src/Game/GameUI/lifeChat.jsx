@@ -150,7 +150,7 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     const [who, setWho] = useState("");
     const [waitingOnly, setWaitingOnly] = useState(false);
     useLifeOpened("chat", (detail) => { if (detail.who) setWho(detail.who); });
-    const people = person?.people ?? [];
+    const people = [...(person?.people ?? []), ...(person?.archive ?? [])];
     const waiting = new Set((person?.asks ?? []).map((ask) => ask.who));
     const one = people.find((entry) => entry.name === who) ?? null;
     const shown = waitingOnly && waiting.size ? people.filter((entry) => waiting.has(entry.name)) : people;

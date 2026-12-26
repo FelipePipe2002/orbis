@@ -12,7 +12,7 @@ import { compareGameDates } from "./gameDates.js";
 const list = (value) => (Array.isArray(value) ? value : []);
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
 // Lists whose entries are known by one of their fields: only those that changed are kept.
-const KEYED = Object.freeze({ people: "name", diary: "id", lore: "id", pursuits: "id", agreed: "id" });
+const KEYED = Object.freeze({ people: "name", archive: "name", diary: "id", lore: "id", pursuits: "id", agreed: "id" });
 const RECORDS_MOST = 16;
 
 const isKeyed = (key, value) => KEYED[key] && Array.isArray(value) && value.every((one) => one?.[KEYED[key]]) && new Set(value.map((one) => one[KEYED[key]])).size === value.length;

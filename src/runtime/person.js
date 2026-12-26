@@ -189,6 +189,9 @@ export const normalizePerson = (raw) => {
   const name = clean(raw?.name, 60);
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || !name) return null;
   const names = new Set();
+  const unique = (one) => one && !names.has(fold(one.name)) && names.add(fold(one.name));
+  const contacts = list(raw.people).map(normalizeKnown).filter(unique);
+  const archive = [...contacts.slice(PEOPLE_MOST), ...list(raw.archive).map(normalizeKnown).filter(unique)];
   return {
     name, about: clean(raw.about, ABOUT_MOST), town: clean(raw.town, 80), ready: raw.ready === true,
     // How far north they live, for the season (null: not known).
@@ -207,7 +210,8 @@ export const normalizePerson = (raw) => {
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),
     health: mark(raw.health, 80), mood: mark(raw.mood, 60), money: normalizeMoney(raw.money),
-    people: list(raw.people).map(normalizeKnown).filter((one) => one && !names.has(fold(one.name)) && names.add(fold(one.name))).slice(0, PEOPLE_MOST),
+    people: contacts.slice(0, PEOPLE_MOST),
+    ...(archive.length ? { archive } : {}),
     plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
     // (What somebody asks in the scene it begins with is answered there, and is no letter to be answered.)
     asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20), ...(ask?.now === true ? { now: true } : {}) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
@@ -636,15 +640,48 @@ export const timesSign = (person, seed, often = { 2: 0.35, 3: 0.7 }) => {
 //
 // Somebody they have met and will meet again. Where there is no room, whoever means least to them, and has not been
 // seen for the longest, makes it.
-export const withMet = (person, known, { date = "" } = {}) => {
+export const withMet = (person, known, { date = "", keep = [] } = {}) => {
   if (!known?.name || fold(known.name) === fold(person.name) || person.people.some((one) => fold(one.name) === fold(known.name))) return person;
+  const old = list(person.archive).find((one) => fold(one.name) === fold(known.name));
+  const met = old ?? normalizeKnown({ ...known, since: known.since || date, met: known.met || date });
+  if (!met) return person;
   const weight = (one) => Math.abs(one.feels - 50) + one.memory.length * 4 + list(one.lasting).length * 10 + (one.since && date ? Math.max(0, 40 - (diffGameDays(one.since, date) ?? 0)) : 0);
-  const people = person.people.length < PEOPLE_MOST ? person.people : person.people.filter((one) => one !== [...person.people].sort((a, b) => weight(a) - weight(b))[0]);
-  return { ...person, people: [...people, normalizeKnown({ ...known, since: known.since || date, met: known.met || date })] };
+  // A standing appointment is part of a person's daily life. Give its partner
+  // priority over people with no such commitment when making room.
+  const partners = new Set(list(person.week?.hours).filter((hour) => hour.meeting).map((hour) => hour.with));
+  const out = person.people.length < PEOPLE_MOST ? null : person.people.filter((one) => !keep.includes(one.name))
+    .sort((a, b) => Number(partners.has(a.name)) - Number(partners.has(b.name)) || weight(a) - weight(b))[0];
+  if (!out && person.people.length >= PEOPLE_MOST) return person;
+  const archive = list(person.archive).filter((one) => one !== old);
+  if (out) archive.push(out);
+  return { ...person, archive, people: [...person.people.filter((one) => one !== out), met] };
+};
+
+// Search only the archive as it stood before this line. Otherwise a name in
+// the same sentence can evict the very person just called back. An ambiguous
+// first name never chooses between two friends.
+export const withNamedAgain = (person, words, { date = "", keep = [] } = {}) => {
+  if (!person?.archive?.length || !words) return person;
+  const key = (value) => String(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const told = ` ${key(words)} `;
+  const names = [person.name, ...person.people.map((one) => one.name), ...person.archive.map((one) => one.name)].map(key);
+  const held = [...keep];
+  let next = person;
+  for (const one of person.archive) {
+    const name = key(one.name);
+    const first = name.split(" ")[0];
+    const full = name.includes(" ") && told.includes(` ${name} `);
+    if (!full && !(first.length > 2 && told.includes(` ${first} `) && names.filter((other) => other.split(" ")[0] === first).length === 1)) continue;
+    next = withMet(next, one, { date, keep: held });
+    held.push(one.name);
+  }
+  return next;
 };
 export const withLost = (person, names, { date = "" } = {}) => {
-  const gone = person.people.filter((one) => list(names).some((name) => fold(name) === fold(one.name)));
-  return gone.length ? { ...person, people: person.people.filter((one) => !gone.includes(one)), asks: person.asks.filter((ask) => !gone.some((one) => one.name === ask.who)), agreed: person.agreed.filter((entry) => !gone.some((one) => one.name === entry.who)), lost: [...list(person.lost), ...gone.map((one) => ({ name: one.name, is: one.is, date }))], mood: Math.max(0, person.mood - 12 * gone.filter((one) => one.feels >= 60).length) } : person;
+  const gone = [...person.people, ...list(person.archive)].filter((one) => list(names).some((name) => fold(name) === fold(one.name)));
+  return gone.length ? { ...person,
+    ...(person.week ? { week: normalizeWeek({ ...person.week, hours: person.week.hours.filter((hour) => !hour.meeting || !gone.some((one) => one.name === hour.with)) }) } : {}),
+    ...(person.archive ? { archive: person.archive.filter((one) => !gone.includes(one)) } : {}), people: person.people.filter((one) => !gone.includes(one)), asks: person.asks.filter((ask) => !gone.some((one) => one.name === ask.who)), agreed: person.agreed.filter((entry) => !gone.some((one) => one.name === entry.who)), lost: [...list(person.lost), ...gone.map((one) => ({ name: one.name, is: one.is, date }))], mood: Math.max(0, person.mood - 12 * gone.filter((one) => one.feels >= 60).length) } : person;
 };
 
 // ---- What they want ------------------------------------------------------------------------------------
@@ -734,7 +771,7 @@ export const CALLED_UP = "the army calls them up";
 // `inflation` of the country, for pay and costs in its own money.
 export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "" } = {}) => {
   let money = paidThrough(person.money, from, to, { inflation });
-  let { people } = withOwnLives(person, lived?.others);
+  let { people, archive } = withOwnLives(person, lived?.others);
   const after = lived?.after ?? {};
   const entries = money.pay !== person.money.pay ? [{ id: `life-${round}-raise`, date: money.log.at(-1)?.date || to, round, kind: "raise", title: "Pay", money: money.pay - person.money.pay }] : [];
   for (const one of list(lived?.endings)) entries.push({ id: `after-${round}-${one.id}`, date: from, round, kind: "story", title: one.title, text: one.text });
@@ -745,9 +782,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   // (Who has asked the same twice does not ask a third time: "Will you help me with the essay next week?" was the page of every week.)
   // (`now`: asked face to face, and gone with that moment: "Did you understand that?" was still waiting for an answer a week later.)
   const asked = (who, text, date, now = false) => { if (!clean(text) || !who) return; const at = asks.findIndex((ask) => fold(ask.who) === fold(who)); const before = at >= 0 ? asks.splice(at, 1)[0] : null; if (before && sameWork(before.text, text)) return; asks.push({ who, text, date, ...(now ? { now: true } : {}) }); };
-  if (after.met?.name && people.length < PEOPLE_MOST && !people.some((one) => fold(one.name) === fold(after.met.name)) && fold(after.met.name) !== fold(person.name)) {
-    people = [...people, normalizeKnown({ ...after.met, feels: 50, since: to, met: to })];
-  }
+  if (after.met?.name) ({ people, archive } = withMet({ ...person, people, archive }, { ...after.met, feels: 50 }, { date: to }));
   for (const [index, plan] of list(lived?.plans).entries()) {
     // (A sum the plan names is asked about by itself: it is paid, received, or neither.)
     // (Its page is the one the scenario's story has of it.)
@@ -804,7 +839,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   }
   // (What the days have done between them and the others, with the reason: AI/personChain.js.)
   for (const one of list(lived?.bonds)) people = people.map((other) => (fold(other.name) !== fold(one.who) ? other : { ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0], why: { text: one.because, date: to, up: one.up === true } }));
-  for (const one of list(lived?.met)) people = withMet({ ...person, people }, { ...one, feels: one.feels ?? 54 }, { date: to }).people;
+  for (const one of list(lived?.met)) ({ people, archive } = withMet({ ...person, people, archive }, { ...one, feels: one.feels ?? 54 }, { date: to }));
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
@@ -834,9 +869,9 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const heavy = Math.min(26, hardTimes(person).reduce((all, time) => all + (time.level === 3 ? 14 : 6), 0));
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
-  return normalizePerson({
+  const next = normalizePerson({
     ...withApproached(withHoursTold(person, list(lived?.between)), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
-    work, pursuits, place: after.place ?? person.place,
+    archive, work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
     asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
@@ -852,6 +887,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
     ...(lived?.newsRead ? { newsSince: to } : {}), ...(list(lived?.others).length ? { othersSince: to } : {}),
   });
+  return next.archive?.length ? withNamedAgain(next, entries.map((entry) => pageTold(entry, 2400)).join("\n"), { date: to }) : next;
 };
 
 // What they feel goes back, with time, to what it is between them; and that itself moves to where they have been: after a troll, a dragon
@@ -971,6 +1007,7 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
   const went = { well: "done", part: "part", ill: "refused" }[beat.ends];
   // (Whom they have come to know by name there is called by it from then on, and one of the people they know.)
   const met = beat.introduced;
+  person = withNamedAgain(person, [said, ...beat.lines.map((line) => line.who)].join("\n"), { date, keep: [beat.who] });
   if (met) person = withMet(person, { feels: 55, wants: "", ...met }, { date: date || entry.date });
   const named = (who) => (met?.was && fold(who) === fold(met.was) ? met.name : who);
   // (A page before there were scenes had only its text: that opens it.)
@@ -1020,6 +1057,9 @@ export const stepsBack = (person, entry, canGoBack) => canGoBack && isOpenPage(p
 // `reply`: { says, feels, remembers, agreed: { text, day }, money: "gives" | "gets" } — whether
 // the player's person hands over the sum named in the talk, or is given it.
 export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, { date = "" } = {}) => {
+  person = withNamedAgain(person, said, { date, keep: [who] });
+  const returning = list(person.archive).find((one) => fold(one.name) === fold(who));
+  if (returning) person = withMet(person, returning, { date });
   let { money } = person;
   const other = person.people.find((one) => fold(one.name) === fold(who));
   if (!other || !clean(reply?.says)) return person;
@@ -1044,6 +1084,8 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
 // A talk that went astray is begun anew: what was said since the day's first word of the player's, what they
 // felt and wanted by it and what was agreed in it are as if they had not been. (Money that changed hands stays there.)
 export const withTalkBegunAnew = (person, who) => {
+  const returning = list(person.archive).find((one) => fold(one.name) === fold(who));
+  if (returning) person = withMet(person, returning);
   const one = person.people.find((other) => fold(other.name) === fold(who));
   const last = one?.talk.findLast((line) => line.me)?.date;
   if (!last) return person;
