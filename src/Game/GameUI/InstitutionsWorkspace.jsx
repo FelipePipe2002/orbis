@@ -362,7 +362,7 @@ const FoundInstitutionForm = ({ value, onChange, onCancel, onSubmit, busy, polit
     <div style={{ maxWidth: "50rem", margin: "0 auto", display: "flex", flexDirection: "column", gap: ".85rem" }}>      <div>
         <div style={{ fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: ".09em", textTransform: "uppercase", color: "var(--orb-muted)" }}>Found an institution</div>
         <div style={{ marginTop: ".2rem", fontSize: "var(--orb-read)", fontWeight: 700 }}>Create the institution first. Let diplomacy decide who joins it.</div>
-        <div style={{ marginTop: ".3rem", maxWidth: "44rem", fontSize: "var(--orb-small)", lineHeight: 1.55, color: "var(--orb-muted)" }}>Invite other governments to join. They consider the current Political World, your relations and the institution's purpose before deciding. Open Advanced settings to change the charter.</div>
+        <div style={{ marginTop: ".3rem", maxWidth: "44rem", fontSize: "var(--orb-small)", lineHeight: 1.55, color: "var(--orb-muted)" }}>Foreign governments are invited, never auto-enrolled. Their decisions use the current Political World, relations, strategic fit and the institution's actual purpose. The simple form uses sensible charter defaults; advanced settings remain fully editable.</div>
       </div>
 
       <div style={{ ...panel, padding: ".9rem", display: "grid", gridTemplateColumns: isMobile ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))", gap: ".75rem" }}>
@@ -751,7 +751,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
           const channel = channelByInstitution.get(clean(row.institution.id));
           return <InstitutionRow key={row.institution.id} row={row} unread={channel ? unreadIds.has(String(channel.id)) : false}
             onClick={() => { setSelectedId(row.institution.id); setDocumentId(null); setSection("overview"); setError(""); }} />;
-        }) : <p role="status">{rows.length ? "No matching institutions." : showAll ? "No institutions exist in this world yet." : "Your government is not part of any institution and has no pending invitation or application."}</p>}
+        }) : <p role="status">{rows.length ? "No institutions match this search." : showAll ? "No institutions exist in this world yet." : "Your government is not part of any institution and has no pending invitation or application."}</p>}
       </div>}
     </div>;
   }
@@ -768,7 +768,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
           <strong>{institution.name || institution.id}</strong>
           <SmallPill tone={lower(institution.status || "active") === "active" ? "good" : "neutral"}>{institution.status || "active"}</SmallPill>
         </div>
-        <Meta>{humanize(institution.kind || "institution")}{institution.foundedDate ? ` · founded ${formatGameDateReadable(institution.foundedDate) || institution.foundedDate}` : ""}</Meta>
+        <Meta><span>{humanize(institution.kind || "institution")}</span>{institution.foundedDate ? ` · founded ${formatGameDateReadable(institution.foundedDate) || institution.foundedDate}` : ""}</Meta>
       </div>
     </div>
     <div data-institution-facts="persistent"><Facts view={selectedView} compact={compact} /></div>
@@ -795,14 +795,14 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
             {selectedView.activeProposals.length > 1 && <SmallPill>+{selectedView.activeProposals.length - 1} more</SmallPill>}
           </> : selectedPendingLifecycle.length ? <>
             <h3>Membership business awaiting resolution</h3>
-            <p>Review the open cases under Members.</p>
+            <p><span>Pending membership business</span> · {selectedPendingLifecycle.length}</p>
           </> : <p>No active formal business</p>}
           <div className="council-actions">
             {selectedView.activeProposals?.length > 0
-              ? <Button primary={selectedPendingActions > 0} onClick={() => setSection("agenda")}>Review agenda <Icon name="next" /></Button>
+              ? <Button primary={selectedPendingActions > 0} onClick={() => setSection("agenda")}>Review agenda →</Button>
               : selectedView.canTableProposal && <Button onClick={() => setSection("agenda")}>＋ Table a matter</Button>}
             {selectedRow.member && <Button onClick={openCouncil} disabled={Boolean(busy)}>Open Council</Button>}
-            {selectedPendingLifecycle.length > 0 && <Button onClick={() => setSection("members")}>Review membership <Icon name="next" /></Button>}
+            {selectedPendingLifecycle.length > 0 && <Button onClick={() => setSection("members")}>Review membership →</Button>}
           </div>
         </div>
         <div data-institution-brings="true">
@@ -813,7 +813,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
 
         <div data-institution-recent-activity="true">
           <Label>Recent activity</Label>
-          {(selectedView.decisionHistory?.length || selectedHistory.length) > recentActivity.length && <Button quiet onClick={() => setSection("decisions")}>View formal record <Icon name="next" /></Button>}
+          {(selectedView.decisionHistory?.length || selectedHistory.length) > recentActivity.length && <Button quiet onClick={() => setSection("decisions")}>View formal record →</Button>}
           {recentActivity.length ? <div style={{ marginTop: ".65rem", display: "flex", flexDirection: "column" }}>{recentActivity.map((entry, index) => <div key={entry.id} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: ".6rem", alignItems: "start", padding: ".48rem 0", borderTop: index ? "1px solid var(--orb-line-soft)" : 0 }}>
             <span style={{ width: ".5rem", height: ".5rem", marginTop: ".28rem", borderRadius: "var(--orb-radius-in)", background: entry.tone === "good" ? "var(--orb-good-bg)" : entry.tone === "bad" ? "var(--orb-risk-bg)" : "var(--orb-hover)" }} />
             <div style={{ minWidth: 0 }}><div style={{ fontSize: "var(--orb-small)", fontWeight: 600, color: "var(--orb-text)" }}>{entry.title}</div>{entry.detail && <div style={{ marginTop: ".12rem", fontSize: "var(--orb-small)", lineHeight: 1.5, color: "var(--orb-muted)" }}>{entry.detail}</div>}</div>
@@ -824,7 +824,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
       {section === "agenda" && <div className="council-agenda">
         <div>
         {selectedView.activeProposals?.length ? selectedView.activeProposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} view={selectedView} busy={Boolean(busy)} onVote={vote} onSubmit={submit} onAmend={amend} onResolveAmendment={resolveAmendment} onRequestAmendmentDecision={requestAmendmentDecision} />) : <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", textAlign: "center", padding: "2rem .5rem" }}>No active proposals, amendments or ballots.</div>}
-        {selectedView.openBallots?.some((proposal) => proposal.unresolvedNpcVoters > 0) && <p>Some members have yet to vote. They may cast their ballots after the next turn.</p>}
+        {selectedView.openBallots?.some((proposal) => proposal.unresolvedNpcVoters > 0) && <p>When a formal vote opens, one bounded Council round immediately prompts unresolved eligible AI ballots. Any ballots still unresolved remain eligible for the normal post-turn follow-up.</p>}
         </div>
         {selectedView.canTableProposal && <div data-institution-table-proposal="true" style={{ ...panel, padding: ".85rem" }}>
           <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Table a matter</div>

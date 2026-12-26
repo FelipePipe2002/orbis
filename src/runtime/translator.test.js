@@ -53,7 +53,7 @@ test("a queued order and the Game Master's preview are shown with data-no-transl
   const actions = read("../Game/GameUI/actions.jsx");
   // (A queued order is a row of actions.jsx OrderRow: its title and its words stay as they were typed.)
   assert.match(actions, /<OrderRow title=\{showTitle \? normalized\.title : ""\}/);
-  assert.match(actions, /<div data-no-translate[^>]*>\{title\}<\/div>/);
+  assert.match(actions, /<strong data-no-translate[^>]*>\{title\}<\/strong>/);
   assert.match(actions, /<div data-no-translate[^>]*>\{children\}<\/div>/);
   const console = read("../Game/GameUI/cheats.jsx");
   assert.match(console, /<div data-no-translate[^>]*>\{event\.title\}<\/div>/);
