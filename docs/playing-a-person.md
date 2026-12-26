@@ -183,6 +183,8 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **What somebody never forgets** (`lasting`, four at most) is chosen from what falls out of their memory (`older`), each thing weighed by itself. Asked for the numbers of the great ones, the 9B kept a cup of tea and forgot a loan. Good or bad for life moves for good what they come back to feeling (`base`), and now and then a visit touches it (`oldThing`).
 - **The right page at the right time** (`pagesAbout`, `nearestTo`): what is said or planned is held against the older pages by sentence vectors, those lived with whoever is spoken to only. On a life of forty pages Qwen3-Embedding put the right one first for twelve of twelve questions, also in another language; from 0.27 with one person and 0.38 among all, small talk brings nothing back. The model the game carries finds fewer and none that are wrong. Without either, nothing comes back, and nothing else changes.
 
+The opening and ordinary scenes (`days` written in the second person or with dialogue) take part in this same search. Old summaries of a stretch of days stay out. A talk still gets only pages the speaker lived through (`wasThere`), excluding those already in the recent history.
+
 ## The days as one chain
 
 "Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.

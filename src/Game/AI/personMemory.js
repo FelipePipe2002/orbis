@@ -119,7 +119,11 @@ export const PAGES_ASKED = "Given what somebody says or sets out to do, find the
 // questions about the end of a page none found it among sixty; read whole, all five did, first of all, 2026-12-24.)
 const PAGE_READ = 900;
 // The pages that may come back, as they are read: [{ id, text, told }]. `who`: only those lived with them. `skip`: the ids told anyway.
-export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => ["plan", "people", "heard", "story"].includes(entry.kind) && (!who || wasThere(entry, who)) && !skip.has(entry.id)).map((entry) => {
+// "days" covers both the old general summaries and actual scenes in the chain.
+// Only the latter record who was there, by the people named or the lines they spoke.
+const canRecall = (entry) => ["opening", "plan", "people", "heard", "story"].includes(entry.kind)
+  || (entry.kind === "days" && (entry.you || entry.lines?.length));
+export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => canRecall(entry) && (!who || wasThere(entry, who)) && !skip.has(entry.id)).map((entry) => {
   const other = person.people.find((one) => one.name === entry.who);
   return { id: entry.id, text: `${other ? `${other.name}, ${other.is}. ` : ""}${entry.plan ? `${text(saidOf(entry), 160)}. ` : ""}${entry.title}. ${pageTold(entry, PAGE_READ)}`, told: `${pageLine(entry, PAGE_READ)}${entry.turned && !entry.lines?.length ? ` ${entry.turned}` : ""}` };
 });

@@ -79,6 +79,20 @@ test("the page that has to do with what is said comes back, of those lived with 
   assert.match(buildTalkRequest(person, "Nico Paz", "Where is my money?", { date: START, recalled: [found.told] }).systemPrompt, /Comes back to Nico Paz now, from long ago: .*Three Hundred/);
 });
 
+test("the opening and ordinary scenes can return to a witness, without repeating recent pages", async () => {
+  const person = carlos(0, { diary: [
+    page(1, { kind: "opening", you: true, who: "", text: "Nico Paz picks up the phone." }),
+    page(2, { kind: "days", you: true, who: "", text: "Nico Paz lends a hand." }),
+    page(3, { kind: "days", who: "", lines: [{ who: "Elena Rivera", says: "Tea?" }] }),
+    page(4, { kind: "days", who: "", text: "A quiet week." }),
+  ] });
+  const pages = pagesAbout(person, { who: "Nico Paz" });
+  assert.deepEqual(pages.map((one) => one.id), ["life-1-p1", "life-2-p1"]);
+  assert.match((await nearestTo(reader(), "The phone?", pages, { narrow: true }))[0].told, /picks up the phone/);
+  assert.deepEqual(pagesAbout(person, { who: "Elena Rivera" }).map((one) => one.id), ["life-3-p1"]);
+  assert.deepEqual(pagesAbout(person, { skip: new Set(["life-1-p1"]) }).map((one) => one.id), ["life-2-p1", "life-3-p1"]);
+});
+
 test("a life without anything to look back on is as it was", () => {
   const person = carlos(3);
   assert.deepEqual([person.chapters, chapterDue(person), siftDue(person), chapterPages(person)], [[], null, [], []]);
