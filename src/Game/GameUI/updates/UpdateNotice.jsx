@@ -9,7 +9,7 @@
 // the button are dressed as the banner shown is: by its theme's chrome, the
 // default's palette, or plainly for a minor one. How to add one: notes.js.
 
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { SAFE_BOTTOM, SAFE_TOP } from "../../../runtime/mobileUi.js";
 import { Reader } from "./Reader.jsx";
@@ -80,7 +80,7 @@ export const DefaultBanner = ({ banner, update }) => {
         <Reveal delay={150} style={{ alignItems: "center", display: "flex", gap: "1rem" }}>
           <Emblem colour={accent} delay={200} size={68} />
           <div>
-            <div style={{ color: accent, fontSize: "0.74rem", fontWeight: 800, letterSpacing: "0.2em", textTransform: "uppercase" }}>
+            <div style={{ color: accent, fontSize: "var(--orb-meta)", fontWeight: 800, letterSpacing: "0.2em", textTransform: "uppercase" }}>
               Major update{update.date ? <> · {noticeDate(update.date)}</> : null}
             </div>
             <div style={{ color: ink, fontSize: "clamp(1.6rem, 5vw, 2.4rem)", fontWeight: 900, lineHeight: 1.08 }}>{banner.title}</div>
@@ -159,8 +159,11 @@ const NoticePages = ({ updates = [], onClose }) => {
   const still = useStill();
   const last = at >= pages.length - 1;
   const move = (step) => setAt((now) => Math.max(0, Math.min(pages.length - 1, now + step)));
+  // Keep the keyboard's scroll target mounted while swapping the page inside it.
+  const body = useRef(null);
   const markers = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
     markers.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [at]);
   if (pages.length === 0) return null;
@@ -196,8 +199,8 @@ const NoticePages = ({ updates = [], onClose }) => {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem", maxHeight: "100%", maxWidth: minor ? "39rem" : "62rem", width: "100%" }}>
-        <div className="oh-upd-scroll" tabIndex={0} key={page.key} style={{ minHeight: 0, overflowY: "auto" }}>
-          <BannerView page={page} />
+        <div className="oh-upd-scroll" tabIndex={0} ref={body} style={{ minHeight: 0, overflowY: "auto" }}>
+          <BannerView key={page.key} page={page} />
         </div>
         <div style={{ alignItems: "center", display: "flex", flex: "0 0 auto", flexWrap: "wrap", gap: "0.6rem", borderRadius: "var(--orb-radius)", padding: ".3rem .45rem", background: "var(--orb-panel)", border: "1px solid var(--orb-line)", justifyContent: several ? "space-between" : "flex-end" }}>
           {several && (

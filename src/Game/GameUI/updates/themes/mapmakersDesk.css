@@ -25,3 +25,7 @@
   .desk-notice { grid-template-columns: minmax(0, 1fr); padding: var(--orb-4); gap: var(--orb-1); font-size: 14px; }
   .desk-notice h1 { font-size: 29px; }
 }
+@media (min-width: 740px) and (max-height: 800px) {
+  .desk-notice { grid-template-columns: minmax(0, 1fr) 9rem; row-gap: var(--orb-2); padding-block: var(--orb-3); }
+  .desk-columns { row-gap: var(--orb-2); }
+}
