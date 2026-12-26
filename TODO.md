@@ -28,7 +28,7 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | **[E. War](#e-war)** | Landings, an ally's call, wars of others, occupation, peace terms | |
 | **[F. News and Rostra](#f-news-and-rostra)** | More pages in the newspaper, a journalist who remembers, leaks | |
 | **[G. Speed](#g-speed-with-a-local-model)** | Home affairs, the history | |
-| **[H. The app](#h-the-app)** | The new look, translations, installers, places named twice | |
+| **[H. The app](#h-the-app)** | Translations, installers, places named twice | |
 
 ---
 
@@ -36,7 +36,7 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **The aim,** in the player's words (2026-12-25): "focus in continuity, quality, immersion and that is actually funny to play it, like do things and actually felt that can change and do things".
 
-It is for playing a person. It is about how the story works; how things look is [STYLE.md](STYLE.md) and a branch of its own.
+It is for playing a person. It is about how the story works; how things look is [STYLE.md](STYLE.md).
 
 ### What the played lives showed
 
@@ -170,7 +170,7 @@ These are estimates. Measure each when it is built.
 
 **How.** Everything but the temptations is read from the record, without a request. The temptations are asked behind the pages, while the player reads. New screens are built in the look of [STYLE.md](STYLE.md); it says how.
 
-**Needs.** A3, and the new look: it is a screen of its own.
+**Needs.** A3.
 
 **Done when.** The player can begin the next days from this page alone, without having to think up something first.
 
@@ -318,8 +318,7 @@ A government gets less testing than a person for now. What the threads of a life
 
 ## H. The app
 
-- **The new look.** [STYLE.md](STYLE.md) and `docs/style/` say how Orbis looks. No screen has it yet. In work on a branch of its own: whole screens, one after the other, never half of one.
-- **Translations.** 22 languages, each about a thousand of 16,156 strings behind English (`public/lang/`): mostly the screens of a person, results, decisions and the minds of governments.
+- **Translations.** 22 languages, each about 1,300 of 16,445 strings behind English (`public/lang/`): the new look, the screens of a person, results, decisions and the minds of governments.
 - **Orbis as an app to install.** The installers and the Android app have not been built or tried since the name changed.
 - **Places named twice.** A road in Santa Fe, Argentina, was drawn in New Mexico. For units the country that orders decides (`prefer` in `gameplay.js`); check that it holds for roads and works, too.
 - **Looking things up.** If the local server passed `tools` through, a local model could look up facts as hosted ones do. That change belongs in the server.
