@@ -529,6 +529,7 @@ import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, readEditor, withNotes } from "./personBest.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
+import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
 import { PERSON_WEEK_TASK, buildWeekRequest, readWeek } from "./personWeek.js";
 import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, threadBeats } from "./personThreads.js";
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
@@ -549,9 +550,10 @@ import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChan
 import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, buildDeedsRequest, buildNotesRequest, hasNotes, readDeeds, readNotes } from "./personDeeds.js";
 import { PARTS, hasCome, isPart, partAfter } from "../../runtime/lifeClock.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildOpeningRequest, readOpening } from "./personOpening.js";
-import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readJoins } from "./personJoins.js";
+import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
 import { PERSON_NEXT_TASK, PERSON_ODD_TASK, buildNextRequest, buildOddRequest, readNext, readOdd } from "./personNext.js";
 import { alsoBack, cutDays, keepBack, withTakenBack } from "../../runtime/lifeBack.js";
+import { ideasDue, whoComes } from "../../runtime/initiative.js";
 import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
@@ -20441,6 +20443,23 @@ const withTimesLived = async (bundle, person, context, { date, seed, signal } = 
   }
 };
 
+// What those around them might come to them with in the days after `date` (personInitiative.js).
+const OTHERS_SEEN = 10;
+const withIdeasOfOthers = async (person, context, { date, days = 1, life = null, storyNow = null, round = 0, signal } = {}) => {
+  try {
+    const there = { ...person, people: person.people.filter((one) => !life || !isLost(life, person, one, date, storyNow)).map((one) => (life && isFar(life, person, one, date, storyNow) ? { ...one, far: true } : one)) };
+    const known = new Set([person.name, ...person.people.map((one) => one.name)]);
+    const around = !life ? [] : [...peersOf(life, person, date, storyNow), ...Object.values(life.cast ?? {}).filter((one) => !one.apart && !one.animal && termAt(life, person, date) && atSchool(one, date, storyNow) && isAlive(one, date, storyNow)).map((one) => ({ name: one.name, is: one.is, manner: one.manner }))]
+      .filter((one) => !known.has(one.name) && known.add(one.name)).map((one) => ({ one, at: hash(`${round}:${date}:${one.name}`) })).sort((a, b) => a.at - b.at).slice(0, OTHERS_SEEN).map(({ one }) => one);
+    const all = readInitiative(await askLocalModel(PERSON_INITIATIVE_TASK, { ...buildInitiativeRequest(there, { ...context, others: around, lately: normalizeArray(person.approached).slice(-5), date, to: addGameDays(date, Math.max(1, Math.round(days))) || date, facts: context.near }), signal }), there, { others: around, open: person.threads });
+    logDebugEvent("turn", "What those around them might come with.", all.map((one) => `[${one.spirit}] ${one.who}: ${one.does}`), { verbose: true });
+    return normalizePerson({ ...person, ideas: { since: date, all } });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    logDebugEvent("turn", "What those around them might come with could not be asked; who comes is drawn.", error, { problem: true });
+    return person;
+  }
+};
 // The ordinary week of a life (personWeek.js, runtime/week.js), where it has none that holds.
 const withWeekKnown = async (person, context, { date, stage = "", signal } = {}) => {
   if (!weekDue(person, { date, stage })) return person;
@@ -20714,9 +20733,11 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (near.length) {
     phases.enter("living", { label: "Seeing what goes on around you" });
     try {
-      const there = readJoins(await askLocalModel(PERSON_JOINS_TASK, { ...buildJoinsRequest(person, near, { ...personContextOf(bundle), date: from }), signal }), near);
+      const answer = await askLocalModel(PERSON_JOINS_TASK, { ...buildJoinsRequest(person, near, { ...personContextOf(bundle), date: from }), signal });
+      const roll = (id) => hash(`${round}:${person.name}:fetched:${id}`);
+      const [there, fetched] = [readJoins(answer, near, roll), readFetched(answer, near, roll)];
       if (there.length) logDebugEvent("turn", `${person.name} is there when it comes.`, there);
-      points = points.map((point) => (there.includes(point.id) ? { ...point, near: "mine", joined: true } : point));
+      points = points.map((point) => (there.includes(point.id) ? { ...point, near: "mine", joined: true, ...(fetched.includes(point.id) ? { fetched: true } : {}) } : point));
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "Whether they are there could not be asked; they are not.", error, { problem: true });
@@ -20759,6 +20780,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (timesDue(person)) ({ person, changed } = await withTimesLived(bundle, person, context, { date: from, seed: `${round}`, signal }));
   // (What an ordinary week of theirs is made of: thought up once, and again when their life is another.)
   if (!hours) person = await withWeekKnown(person, context, { date: from, stage: life ? `${stageTold(life, person.entered, targetDate)} ${termAt(life, person, targetDate) ? "there" : ""}` : "", signal });
+  // (What the others might come with is thought up behind the pages, for the next days; the first time it is thought up now.)
+  if (!hours && ideasDue(person, from)) person = await withIdeasOfOthers(person, context, { date: from, days, life, storyNow, round, signal });
   // (What was said and played since the last days may have settled something, or promised it.)
   if (!hours) person = await withThreadsHeld(person, context, { date: from, played: true, signal });
   // (Before anything else, what was said and done since: the day after, so that it is held against it once.)
@@ -20799,7 +20822,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const named = life ? castNamed(life, own.map((plan) => plan.text).join(" . "), from, storyNow).filter((one) => one.name !== person.name && !person.people.some((other) => other.name === one.name)).slice(0, 4) : [];
   // What of the story behind them these days have to do with: what they set out to do, and what the scenario's story brings.
   const lore = await loreFor(person.lore, [...setOut.plans.map((plan) => plan.origin ?? plan.text), ...points.filter((point) => point.near !== "far").map((point) => point.title)].join(". ") || normalizeString(person.trouble), { most: 6, signal });
-  const attend = points.filter((point) => point.near !== "far" && (point.sight || point.seen)).slice(0, 5).map(({ id, title, date, where }) => ({ id, title, date, where }));
+  const attend = points.filter((point) => point.near !== "far" && (point.sight || point.seen)).slice(0, 5).map(({ id, title, date, where, who, seen }) => ({ id, title, date, where, who, seen }));
   const judged = setOut.plans.length
     ? readPlans(await askLocalModel(PERSON_PLANS_TASK, { ...buildPlansRequest(setOut, { ...context, ...within(), stop: halt?.until ?? "", justNow, ahead, attend, elsewhere: busyElsewhere, lore, named, facts: [context.facts, around.length ? `In the news at home: ${around.join("; ")}.` : ""].filter(Boolean).join(" "), times: timesTold(person, { signs: 1 }), recalled }), signal }), setOut, { ...context, ...within(), named, attend })
     : { plans: [], after: {} };
@@ -20847,13 +20870,16 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
   // (In the hours before time stands still nobody comes by with something else.)
   const isHours = hours || (Boolean(halt) && targetDate === from);
-  const acting = isHours ? [] : whoActs(person, { days, round, date: from, far, busy: [...[...waited, ...judged.plans].map((entry) => entry.who), ...(person.company ? far : []), ...missing] });
+  // (Where the others have ideas of their own, they come with those: personInitiative.js, runtime/initiative.js.)
+  const taken = [...[...waited, ...judged.plans].map((entry) => entry.who), ...far, ...missing];
+  const coming = isHours || !person.ideas?.all.length ? [] : whoComes(person, { from, days, busy: taken, roll: (of) => hash(`${round}:${person.name}:${of}`) });
+  const acting = isHours || person.ideas?.all.length ? [] : whoActs(person, { days, round, date: from, far, busy: [...[...waited, ...judged.plans].map((entry) => entry.who), ...(person.company ? far : []), ...missing] });
   // Those they know have lives of their own, which go on once a week whatever the player does (personOthers.js).
   let others = [];
   // (What a teacher goes through is not told to a pupil: a headmaster wrote to a boy of eleven of coffee on his robes.)
   // (Nor are they given another life than the one that is written of them.)
   const above = life ? person.people.filter((one) => { if ((person.company && one.far) || missing.includes(one.name)) return true; const other = castOf(life, one.name); return other?.school && !isFar(life, person, one, from, storyNow) && !isPupil(life, one, from); }).map((one) => one.name) : [];
-  const moves = isHours ? [] : whoMoves(person, { from, to: targetDate, round, busy: [...above, ...acting.map((one) => one.who)] });
+  const moves = isHours ? [] : whoMoves(person, { from, to: targetDate, round, busy: [...above, ...acting.map((one) => one.who), ...coming.map((one) => one.who)] });
   if (moves.length) phases.enter("living", { label: "Seeing how the people you know are" });
   for (const move of moves) {
     try {
@@ -20879,7 +20905,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const own = about === ABOUT.own ? toTell(one).at(-1) : null;
     return { about, ...(own ? { own: own.text, ...(diffGameDays(date, own.date) > 0 ? { date: own.date } : {}) } : {}) };
   };
-  const acts = [...waited, ...acting.map(({ who, day }) => { const date = days < 1 ? from : addGameDays(from, day) || from; return { who, date, ...(life ? { small: Boolean(castOf(life, who)), at: termAt(life, person, date) ? termAt(life, person, date).town : person.town ? `at home, ${person.town}` : "" } : {}), ...comesWith(who, date), ...(life && isFar(life, person, person.people.find((one) => one.name === who) ?? {}, date, storyNow) && normalizeString(life.letters) ? { letter: normalizeString(life.letters) } : {}) }; })];
+  const cameAs = { warm: "closer", fun: "closer", spite: "colder" };
+  const acts = [...waited, ...coming.map((one) => ({ ...one, about: one.idea.does, feels: cameAs[one.idea.spirit] ?? "the same", small: Boolean(life && castOf(life, one.who)), at: "" })), ...acting.map(({ who, day }) => { const date = days < 1 ? from : addGameDays(from, day) || from; return { who, date, ...(life ? { small: Boolean(castOf(life, who)), at: termAt(life, person, date) ? termAt(life, person, date).town : person.town ? `at home, ${person.town}` : "" } : {}), ...comesWith(who, date), ...(life && isFar(life, person, person.people.find((one) => one.name === who) ?? {}, date, storyNow) && normalizeString(life.letters) ? { letter: normalizeString(life.letters) } : {}) }; })];
   // Some pages are told and some are scenes (personRequest.js isTold).
   // Now and then something old between them is touched.
   const oldThing = (who) => { const old = forLife(person.people.find((one) => one.name === who)); return old.length && hash(`${round}:${who}:back`) < 0.25 ? old[Math.floor(hash(`${round}:${who}:which`) * old.length)] : null; };
@@ -20926,8 +20953,11 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       acts: period.acts, news: period.news, letters,
       points: seen.map((point) => ({ ...point, holds: point.id === hold?.id, settled: chosen.filter((one) => one.id === point.id).map((one) => `${one.key}: ${one.value}.`).join(" ") })),
     };
+    // (Now and then the days end with somebody before them who has asked something.)
+    const asks = hold || hung || halt || hash(`${round}:ends`) > 0.55 ? -1 : given.acts.findLastIndex((act) => act.idea && act.idea.spirit !== "spite");
+    if (asks >= 0) given.acts = given.acts.map((act, index) => (index === asks ? { ...act, date: targetDate } : act));
     const beats = inSteps([...beatsOf(writer, given), ...open], days);
-    const end = hold ? `s${given.points.findIndex((point) => point.id === hold.id)}` : hung?.at ? `s${given.points.findIndex((point) => point.id === hung.at)}` : hung ? `p${given.plans.findIndex((plan) => plan.id === hung.id)}` : "";
+    const end = asks >= 0 ? `a${asks}` : hold ? `s${given.points.findIndex((point) => point.id === hold.id)}` : hung?.at ? `s${given.points.findIndex((point) => point.id === hung.at)}` : hung ? `p${given.plans.findIndex((plan) => plan.id === hung.id)}` : "";
     const known = new Set([person.name, ...writer.people.map((one) => one.name), ...busyElsewhere, ...missing]);
     const cast = !life ? [] : [...seen.flatMap((point) => point.there), ...peersOf(life, writer, targetDate, storyNow), ...Object.values(life.cast ?? {}).filter((one) => !one.apart && !one.animal && termAt(life, person, targetDate) && atSchool(one, targetDate, storyNow) && isAlive(one, targetDate, storyNow)).map((one) => ({ name: one.name, is: one.is, manner: one.manner, says: one.voice?.way ?? "" }))]
       .filter((one) => !known.has(one.name) && known.add(one.name)).slice(0, 18);
@@ -20949,12 +20979,12 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       }
     }
     const holds = hold ? hold.opens : hung ? `how it stands (a score, a lead, who has the better of it, how much time is left), and what is coming at you in this very second. Nothing is won, lost or decided.` : halt && !halt.hours ? halt.until : "";
-    const cliff = hash(`${round}:cliff`) < 0.5 ? "asks" : "happens";
+    const cliff = asks >= 0 || hash(`${round}:cliff`) < 0.5 ? "asks" : "happens";
     const pages = [];
     for (let at = 0; at < events.length; at += atOnce) {
       const some = events.slice(at, at + atOnce).map((event, index) => ({ ...event, nr: at + index })), last = at + atOnce >= events.length;
       phases.enter("living", { label: "Writing your days" });
-      const ask = async (again = false) => readPages(await askLocalText(PERSON_PAGES_TASK, { ...buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff }), signal }), some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, again });
+      const ask = async (again = false) => readPages(await askLocalText(PERSON_PAGES_TASK, { ...buildPagesRequest(writer, some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff }), signal }), some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, earlier: there.before.map((one) => one.text), again });
       const got = await ask();
       // (Told several times, and the best one kept. One that is no good at first has its other tries as well: it was the pages that failed
       // which were taken as they came, and those told their note over again.)
@@ -20989,7 +21019,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const asker = writer.people.find((one) => left.asks && one.name.toLowerCase().includes(left.asks.toLowerCase()))?.name ?? "";
     return {
       plans: given.plans.map((plan, index) => ({ ...plan, ...page(told.p[index], { title: plan.text, story: plan.comes, lines: [] }) })),
-      acts: given.acts.map((act, index) => ({ ...act, ...page(told.a[index], {}), feels: act.because || act.about === ABOUT.quarrel ? "colder" : [ABOUT.good, ABOUT.invites].includes(act.about) ? "closer" : "the same" })).filter((act) => act.story),
+      acts: given.acts.map((act, index) => ({ ...act, ...page(told.a[index], {}), feels: act.idea ? act.feels : act.because || act.about === ABOUT.quarrel ? "colder" : [ABOUT.good, ABOUT.invites].includes(act.about) ? "closer" : "the same" })).filter((act) => act.story),
       news: given.news.map((piece, index) => ({ date: piece.date, does: piece.time?.does, mood: piece.time ? "worse" : undefined, ...page(told.n[index], {}) })).filter((piece) => piece.story),
       story: given.points.map((point, index) => ({ point: seen[index], ...(point.plan ? { plan: point.plan, ...(point.plan.hangs ? { hangs: true } : {}) } : {}), ...page(told.s[index], { title: point.title, story: point.sight, lines: [] }) })),
       between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...page(one, {}) })),
@@ -21038,6 +21068,11 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (Nothing follows yet from what is still open.)
   if (normalizeArray(lived.plans).some((plan) => plan.hangs)) lived.after = { health: lived.after?.health, mood: lived.after?.mood };
   let after = withDaysLived(stop ? before : person, lived, { ...landing, to });
+  // (Who came to them and was a stranger is one no longer.)
+  for (const act of normalizeArray(lived.acts).filter((one) => one.idea && one.story)) {
+    const own = life ? castOf(life, act.who) : null;
+    after = normalizePerson(withMet(after, own ? asKnown(own, { to: person.name, date: act.date }) : { name: act.who, is: act.idea.is, feels: act.idea.spirit === "spite" ? 30 : 56 }, { date: act.date }));
+  }
   // (So that these days can end with one of their pages after all: goBackTo.)
   const { diary: _pages, lore: _lore, loreText: _typed, chapters: _chapters, ...asBefore } = stop ? before : { ...person, threads: openBefore };
   const pageOf = (letter) => (_, index) => { const id = `life-${round}-${letter}${index + 1}`; return after.diary.some((entry) => entry.id === id) ? id : ""; };
@@ -21086,7 +21121,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
-  const withOpen = isHours ? next : await withThreadsHeld(next, context, { date: to, signal });
+  const withOpen = isHours ? next : await withIdeasOfOthers(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, days, life, storyNow, round, signal });
   const posts = [...(isActiveFeatureEnabled("socialMedia") ? postsOf(person, lived.others, to) : []), ...await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.near }, signal, phases })];
   return { person: withOpen, to, storyNow, events: storyEvents.sort((one, other) => compareGameDates(one.date, other.date)), posts, lifeDays: { ...lifeDays, posts } };
 };

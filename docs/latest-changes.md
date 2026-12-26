@@ -84,6 +84,8 @@ After Eli's 301 seconds the marks were changed to be given once for all three tr
 
 **An ordinary week** (`runtime/week.js`) is thought up once in four weeks. Its hours take the place of free pages, so that the days take no longer for them.
 
+**Who might come to the player** (`AI/personInitiative.js`) is thought up behind the pages too, some 27 seconds. The first days of an older save take that long more.
+
 ## How it writes
 
 | Task | Temperature | |

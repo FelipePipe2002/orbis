@@ -14,7 +14,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | | Task | Size |
 |---|---|---|
 | **A. A life that answers** | *the main work now* | |
-| [A1](#a1-they-come-for-you) | They come for you | large |
 | [A2](#a2-facts-that-hold) | Facts that hold | medium |
 | [A3](#a3-what-you-do-leaves-something) | What you do leaves something | large |
 | [A4](#a4-plans-with-something-at-stake) | Plans with something at stake | medium |
@@ -53,13 +52,12 @@ Three lives played with the local 35B were read page by page: Eli (seven weeks a
 
 ### In what order
 
-1. **A1.** What the player loved most, and it happens by luck today.
-2. **A2.** Everything else rests on the story remembering rightly. (What is open and comes back, and an ordinary week, are built: `runtime/threads.js`, `runtime/week.js`, [playing-a-person.md](docs/playing-a-person.md).)
-3. **A3, A4 and A5.** Here the player feels it most.
-4. **A6 and A7.**
-5. **A8.** It asks most of the scenarios.
+1. **A2.** Everything else rests on the story remembering rightly. (What is open and comes back, an ordinary week, and others who come with ideas of their own are built: `runtime/threads.js`, `runtime/week.js`, `runtime/initiative.js`, [playing-a-person.md](docs/playing-a-person.md).)
+2. **A3, A4 and A5.** Here the player feels it most.
+3. **A6 and A7.**
+4. **A8.** It asks most of the scenarios.
 
-After each of the five, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
+After each of the four, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
 
 ### How long a turn may take
 
@@ -83,41 +81,6 @@ These are estimates. Measure each when it is built.
 - **What others hide, can do or plan is not shown to the player.**
 - **An AI that is paid for by the request** (not `isAnsweredLocally`) must not be asked much more often than now.
 - **An old save has to load.** What is new on `world.person` goes through `normalizePerson`, and may be missing.
-
----
-
-### A1. They come for you
-
-**Why.** In the player's words (2026-12-26): "i loved that harry and ron asked him to find hermione, that is exactly what i want the world acting on his own and in the case of harry potter him being part of the group, like they asked him to join on finding hermione and not him asking them to join in".
-
-The world acts, and it wants the player in it. Others have the idea, come to the player and ask, and somebody who has been through things with them belongs.
-
-**Today.** It happened by luck. The same 31 October was played twice from the same save:
-- Once Harry's eyes went wide, "Hermione is still there", and Ron said "Come on". The days stopped there for the player to act.
-- Once the player's own plan was told on the page of the troll, the troll was a sentence in it, and nobody asked anything.
-
-Why:
-- When a great moment comes to somebody the player is close to, `personJoins.js` asks whether the player is there. It looks at what **the player** has done or set out to do. That **they** might come and fetch the player is one of its answers and rests on the model's mood.
-- Where the answer is yes, the page says that the player is there. No page is about being **asked**.
-- Of their own accord people come by **once in up to two weeks** (`whoActs`, `runtime/person.js`), and what they come with is drawn by dice (`actAbout`), not from something they are up to.
-- Nothing knows of a **group**: that three belong together, and that the player is the fourth.
-
-**What we want.**
-- **They ask first.** Where somebody the player is close to is about to do something that matters, they come and ask: to go along, to keep watch, to decide with them. It is a page that stops at the question. Yes, no and something else of the player's own all lead somewhere.
-- **A circle.** Who does things with whom, and since when the player is one of them: from the outside to somebody they know, to one who is asked along, to one they would not go without. It grows by what was gone through together, and a no, a lie or a secret told can cost it. Known by code, not guessed anew each time.
-- **Once in, one is in.** Plans are made with the player there, they are sent for, waited for, and missed when they are not there.
-- **It works for any life.** Three friends at a school, the regulars of a workshop, a band, a crew, a village. Where a scenario has a story, its great moments are what they ask for; where it has none, their own matters are (A6): a move, a party, a quarrel, a boat.
-- **The player still decides.** Nobody is dragged along, and the player's own plans are not eaten by it: on the second run the plan and the troll were forced onto one page.
-- **About one page in four begins with somebody who wants the player for something.**
-
-**How.**
-- A small record of circles on the person: `who`, `of` (what holds them together), `stands` (outside, known, asked along, one of them), `since`, moved by code from pages lived with two or more of them.
-- `personJoins.js`: a second way in beside "what the player did", by the circle. One of them is always fetched where the moment is theirs; one who is known is asked along about half the time.
-- The page itself: its note says who comes, what they say they are about to do and what they want of the player; it hangs at the question (`could`, `hold`).
-- What they do without the player still happens, and is told about afterwards by those who were there.
-- The plans of that day come before or after it, on a page of their own.
-
-**Done when.** The troll is played five times from the same save, by a friend of the three: at least four times they ask. Played by somebody they hardly know, they do not. In a week of Tomás somebody comes twice with something they want to do together with him.
 
 ---
 
@@ -222,7 +185,7 @@ Why:
 **What we want.**
 - **A want of weeks:** what they are after, why, what stands in the way, and the next step. It moves on without the player, for better or worse, and one hears of it. No two want the same; one whose day is over goes.
 - **Relations in steps that are earned,** each with a scene of its own: somebody you know, a friend, one who trusts you with a secret, one who stands up for you. Also a rival, a quarrel, and making up. For somebody the player's age as well as for a boss or a parent.
-- **They have each other.** Two friends of yours fall out, or get on without you, and you hear it from both sides.
+- **They have each other,** in twos and in groups, and the player can come to belong to one: from somebody they know to one they would not go without. It grows by what was gone through together, and a lie can cost it. Found by the AI and kept, not forced. (They ask the player along already, by how they feel about them: `runtime/initiative.js`.) Two friends of yours fall out, or get on without you, and you hear it from both sides.
 - **What one of them hides or goes through is written down once** and stays so (A2): Julian's bill, or his collectors, not both.
 
 **How.**
@@ -238,7 +201,7 @@ Why:
 
 **Why.** Quality, and humour. Page after page of a corridor, somebody with a paper and an errand gets dull, however well it is told.
 
-**Today.** `GOES_IN` (`personChain.js`) says what goes into the free hours: a favour, an hour with somebody, two who want different things, something that goes well, a new face. The editor asks for one moment to laugh. Sentences already told are struck out, but not things.
+**Today.** `GOES_IN` (`personChain.js`) says what goes into the free hours: a favour, an hour with somebody, two who want different things, something that goes well, a new face. The editor asks for one moment to laugh. Sentences already told are struck out, but not things, nor turns of phrase within a sentence: in one week of Tomás the dog sat on his feet, "his tail still, his ears twitching", on five pages of seven.
 
 **What we want.**
 - **Kinds of days:** an ordinary one, a trip, a party, a prank, a match, an exam, a quarrel, a quiet talk at night. The last ones are remembered, so that two of a kind do not follow each other. A scenario can add its own.

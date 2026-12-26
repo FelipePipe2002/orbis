@@ -1,0 +1,42 @@
+/*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ideasDue, normalizeIdeas, whoComes } from "./initiative.js";
+import { normalizePerson, withDaysLived } from "./person.js";
+
+const idea = (who, spirit = "warm", more = {}) => ({ who, why: "", does: `${who} asks you to a picnic by the river on Sunday`, along: "", spirit, part: "morning", ...more });
+const aldith = (more = {}) => normalizePerson({ name: "Aldith", ready: true, people: [{ name: "Godiva", is: "her neighbour", feels: 70 }, { name: "Edgar", is: "the reeve", feels: 30 }], ideas: { since: "1200-10-12", all: ["Godiva", "Osric", "Hild", "Wat"].map((who) => idea(who)) }, ...more });
+const dice = (seed) => (of) => { let n = seed; for (const letter of of) n = (n * 31 + letter.charCodeAt(0)) % 9973; return n / 9973; };
+
+test("ideas are kept for some days, and through a save", () => {
+  const person = aldith();
+  assert.deepEqual(normalizePerson(JSON.parse(JSON.stringify(person))).ideas, person.ideas);
+  assert.deepEqual([ideasDue(person, "1200-10-15"), ideasDue(person, "1200-11-15"), ideasDue(aldith({ ideas: undefined }), "1200-10-12")], [false, true, true]);
+  assert.equal(normalizeIdeas(undefined), null);
+});
+
+test("chance says how many come, and a week in which nobody does is one, too", () => {
+  const counts = Array.from({ length: 200 }, (_, seed) => whoComes(aldith(), { from: "1200-10-12", days: 5, roll: dice(seed * 37 + 5) }).length);
+  assert.deepEqual([Math.min(...counts), Math.max(...counts)], [0, 2]);
+  assert.deepEqual(whoComes(aldith(), { from: "1200-10-12", days: 0.2, roll: dice(3) }), []);
+  for (let seed = 0; seed < 40; seed += 1) {
+    const all = whoComes(aldith(), { from: "1200-10-12", days: 20, roll: dice(seed), busy: ["Godiva"] });
+    assert.equal(all.length, 3);
+    assert.ok(all.every((one) => one.who !== "Godiva" && one.date > "1200-10-12" && one.date <= "1200-11-01"));
+    assert.equal(new Set(all.map((one) => one.who)).size, 3);
+  }
+});
+
+test("unkindness comes once at most, and not from the same one again", () => {
+  const nasty = aldith({ ideas: { since: "1200-10-12", all: [idea("Edgar", "spite"), idea("Osric", "spite"), idea("Hild")] }, approached: [{ who: "Edgar", what: "He mocks your cow", spirit: "spite", date: "1200-10-10" }] });
+  for (let seed = 0; seed < 40; seed += 1) {
+    const all = whoComes(nasty, { from: "1200-10-12", days: 20, roll: dice(seed) });
+    assert.deepEqual(all.map((one) => one.who).sort(), ["Hild", "Osric"]);
+  }
+});
+
+test("what somebody came with is remembered", () => {
+  const lived = withDaysLived(aldith(), { acts: [{ who: "Godiva", date: "1200-10-13", idea: idea("Godiva"), about: "a picnic", title: "The Basket", story: "Godiva has a basket.", feels: "closer", nth: 0 }] }, { from: "1200-10-12", to: "1200-10-14", round: 3 });
+  assert.deepEqual(lived.approached.map((one) => [one.who, one.spirit, one.date]), [["Godiva", "warm", "1200-10-13"]]);
+  assert.equal(lived.diary.at(-1).title, "The Basket");
+});

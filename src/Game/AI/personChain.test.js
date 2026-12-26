@@ -159,3 +159,11 @@ test("on a page the player is you, too, except where somebody calls them by name
   assert.match(page.text, /^You and Hermione wait/);
   assert.match(page.text, /“Elliot, hold it higher,” she says, and you hold it higher/);
 });
+
+test("a sentence of the days before does not come again", () => {
+  const line = "“You are making a mess,” Vera says, and takes a sip of the hot, bitter mate.";
+  const answer = `# 1. The Bank\nYou hold the phone with your shoulder and count the notes on the table a third time, and one is missing. ${line} Nahuel has it in his shoe, for luck, and gives it back without a word.`;
+  const read = (earlier) => readPages(answer, [{ date: "2026-08-03" }], { earlier })[0].text;
+  assert.match(read([]), /making a mess/);
+  assert.doesNotMatch(read([`The thermos leaks. ${line}`]), /making a mess/);
+});

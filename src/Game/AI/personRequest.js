@@ -22,6 +22,14 @@ import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime
 const ALONE = "they can do it alone";
 // What can still go either way in one moment, by what they do then: "you see that we are losing, step in and write things that the
 // player do, and that changes the events after it too" (a player, 2026-12-24).
+// (A plan with somebody who is not in it, and no word of it, has a page of its own: a visit to a teacher on the morning of a feast was told on
+// the page of the feast.)
+const isElsewhere = (plan, point, known) => {
+  const said = fold(plan.text);
+  const names = (all) => all.flatMap((name) => String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter((word) => word.length > 3);
+  const has = (all) => names(all).some((word) => said.includes(word.slice(0, 7)));
+  return has(known.map((one) => one.name)) && !has([point.title ?? "", point.where ?? "", ...(point.who ?? [])]);
+};
 const AT_NONE = "none of these";
 const attendTold = (point) => `${dayName(point.date)}: ${text(point.title, 80)}${point.where ? ` (${text(point.where, 60)})` : ""}`;
 const NOT_GRAVE = "no";
@@ -207,7 +215,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           ...(!notesOf(plan) && !plan.day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
-          ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Whether this plan is to be there at one of these: to watch it, or to do something there.") } : {}),
+          ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Whether this plan is to be there at one of these: to watch it, or to do something there. A plan with a place or a purpose of its own is none of them, on the same day as well.") } : {}),
           // (First in its own words, with names: see meansThem.)
           ...(notesOf(plan) ? { so: words(10, 220, `What the player has settled, "${text(notesOf(plan), 200)}", as one sentence with names and no "he" or "she": who has done what by the last day. It is written in favour of ${name}: a win is a win of ${name}. All that follows agrees with it.`) } : {}),
           // (Asked what it depends on and how far out of reach it is, the 9B found "a dead end for now" in what the player had settled.)
@@ -283,7 +291,7 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     return {
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });

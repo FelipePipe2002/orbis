@@ -234,6 +234,18 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
 - **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 
+## They come to the player
+
+"I loved that Harry and Ron asked him to find Hermione, that is exactly what I want", and: "not forcing it … let the AI take the initiative, some random day somebody invites you to study, or Malfoy comes and bullies you because of who you are, or somebody wants a duel, or a picnic" (a player, 2026-12-26). `AI/personInitiative.js`, `runtime/initiative.js`; `withIdeasOfOthers` in `gameplay.js`.
+
+- **The others are asked, not the dice.** Who came by was drawn, and so was what it was about ("a favour this person needs"). Now the AI is everybody around the player and says who might come up to them, why just this one, and with what: eight ideas, by people they know, people who are there (a scenario's cast) and strangers with a name of their own.
+- **Not everybody is nice.** Each idea has a spirit: they like them, for fun, they need something, something is going on, to measure themselves, or to hurt. What everybody can see of the player (their family, where they come from) is in view, so that somebody can hold it against them.
+- **Dice say how many come and which** (`whoComes`): in five days nobody, one or two, never the same one twice, and unkindness once at most. The ideas that are left over are gone: next time they have others.
+- **It is thought up behind the last pages,** so that nobody waits for it, and once before the first days.
+- **The page is theirs:** they begin it, ask in their own words and wait. Now and then the days end there, with the question in the air. What is left open becomes a thread (`runtime/threads.js`).
+- **The great moments of friends** (`personJoins.js`). It was asked only whether the player had set out to be there, and a boy whose best friend was in danger was left out five times of five. Now it is asked, too, what those it comes to would think of doing about the player: "of course", "they might well", "hardly", "no". What is behind the moment is told to whoever judges, and to nobody else. Chance has its say between the two ends (`LIKELY`). Of a friend the answer was one of the first two five times of five, of a stranger "no" five times of five. The page is then about being asked along (`fetched`).
+- **Their troubles are left out of the question.** With everything in view that is known of them, everybody came to a repairer in Rosario with their own misery, or with what was open anyway.
+
 ## The people of an ordinary life
 
 "Do you think it is playable, like have relations, talks, role like a normal life" (a player, 2026-12-26). A young man was played who moves into a flat in Rosario with two strangers.

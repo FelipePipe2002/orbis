@@ -22,6 +22,8 @@ test("it is asked by what they have been through and have set out to do", () => 
   assert.match(userMessage, /The troll lies there/);
   assert.ok(!userMessage.includes("It snows"));
   assert.match(userMessage, /I go with them/);
-  const [no, planned, fetched] = tool.schema.properties.moment1.properties.there.enum;
-  assert.deepEqual([no, planned, fetched].map((there) => readJoins({ moment1: { there } }, points).length), [0, 1, 1]);
+  const { there, would } = tool.schema.properties.moment1.properties;
+  const [no, planned] = there.enum;
+  const [surely, , , never] = would.enum;
+  assert.deepEqual([[no, never], [planned, never], [no, surely]].map(([is, how]) => readJoins({ moment1: { there: is, would: how } }, points).length), [0, 1, 1]);
 });

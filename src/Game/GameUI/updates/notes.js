@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // AI/personInitiative.js, runtime/initiative.js; gameplay.js withIdeasOfOthers; personJoins.js readFetched.
+    id: "2027-01-they-come-to-you",
+    kind: "minor",
+    date: "2027-01-06",
+    banners: [{
+      title: "They come to you",
+      items: [
+        "The people around you have ideas of their own now, and come to you with them: a picnic, a dare, a race, a secret.",
+        "Strangers do, too, and may become somebody you know.",
+        "Not everybody is kind. Somebody may pick on you for who you are, and what you do about it is up to you.",
+        "When something great happens to your friends and they want you with them, they come and ask you along.",
+        "Nothing is certain: some weeks two of them turn up, and some weeks nobody does.",
+      ],
+    }],
+  },
+  {
     // runtime/week.js, AI/personWeek.js; personChain.js hoursIn.
     id: "2027-01-an-ordinary-tuesday",
     kind: "minor",

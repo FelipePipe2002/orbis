@@ -164,6 +164,9 @@ test("in a month, a trial they set out for stops there; what is done every week 
   const { is_at: at, turns } = buildPlansRequest(nell, { days: 32, from: "1992-08-13", attend }).tool.schema.properties.plan1.properties;
   const read = (value, times = 1) => readPlans({ plan1: { comes: "She keeps.", went: "done", times, is_at: value, turns: turns.enum[1], day: "12 September" }, after: {} }, nell, { attend, from: "1992-08-13", days: 32 }).plans[0];
   assert.deepEqual([read(at.enum[1]).at, read(at.enum[1]).hangs, read(at.enum[0]).at, read(at.enum[1], 5).hangs], ["trials", true, undefined, undefined]);
+  // (With somebody else, and about something else, it is not told there.)
+  const with_ = (text, who = []) => { const one = { ...nell, people: [{ name: "Filius Flitwick", is: "a teacher" }], plans: [{ id: "a", text }] }; return readPlans({ plan1: { comes: "x", went: "done", times: 1, is_at: at.enum[1], turns: turns.enum[1], day: "12 September" }, after: {} }, one, { attend: [{ ...attend[0], who }], from: "1992-08-13", days: 32 }).plans[0].at; };
+  assert.deepEqual([with_("I bring my broken knight to Flitwick"), with_("I ask Flitwick to come to the trials"), with_("I go with Flitwick", ["Filius Flitwick"])], [undefined, "trials", "trials"]);
 });
 
 test("a told page is up to the words, the words, and what is done on them", () => {

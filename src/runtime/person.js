@@ -29,6 +29,7 @@ import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
+import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
 import { normalizeThreads, threadLines } from "./threads.js";
 import { normalizeWeek, withHoursTold } from "./week.js";
 
@@ -226,6 +227,8 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
+    // What the others have in mind for them, and what they came with (initiative.js).
+    ...(normalizeIdeas(raw.ideas) ? { ideas: normalizeIdeas(raw.ideas) } : {}), ...(list(raw.approached).length ? { approached: normalizeApproached(raw.approached) } : {}),
     // What an ordinary week of theirs is made of (week.js).
     ...(normalizeWeek(raw.week) ? { week: normalizeWeek(raw.week) } : {}),
     // What is still open and comes back one day (threads.js), and up to where they have been gone through. (`loose`: the lines of an older save.)
@@ -795,7 +798,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   }
   // (What the days have done between them and the others, with the reason: AI/personChain.js.)
   for (const one of list(lived?.bonds)) people = people.map((other) => (fold(other.name) !== fold(one.who) ? other : { ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0], why: { text: one.because, date: to, up: one.up === true } }));
-  for (const one of list(lived?.met)) people = withMet({ ...person, people }, { ...one, feels: 54 }, { date: to }).people;
+  for (const one of list(lived?.met)) people = withMet({ ...person, people }, { ...one, feels: one.feels ?? 54 }, { date: to }).people;
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
@@ -826,7 +829,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   return normalizePerson({
-    ...withHoursTold(person, list(lived?.between)), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
+    ...withApproached(withHoursTold(person, list(lived?.between)), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
