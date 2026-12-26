@@ -76,8 +76,16 @@ export const loreKnownTo = (person, one) => list(person?.lore).flatMap((passage)
   const told = toldOf(passage.told, one);
   return told ? [{ ...passage, ...(told.part ? { text: told.part } : {}), ...(told.from ? { from: told.from } : {}), ...(told.quiet ? { quiet: true } : {}) }] : [];
 });
-const surname = (person) => fold(person?.trueName).split(" ").at(-1);
-export const saysTrueName = (person, said) => Boolean(person?.trueName) && fold(String(said ?? "").slice(0, 9000)).length > 0 && String(said).toLowerCase().split(/[^\p{L}\p{N}]+/u).some((word) => word === surname(person) || word === `${surname(person)}s`);
+// A name can be confidential even when both names share a first or last word.
+// A public word alone is never evidence that the private name was spoken.
+const namePattern = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+").replace(/['’]/g, "['’]");
+const named = (pattern) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${pattern})(?![\\p{L}\\p{M}\\p{N}])`, "giu");
+const sharedWord = (person, word) => fold(person.name).split(" ").includes(fold(word));
+export const saysTrueName = (person, said) => {
+  if (!person?.trueName || !said || sharedWord(person, person.trueName)) return false;
+  const last = person.trueName.split(" ").at(-1);
+  return named(namePattern(person.trueName)).test(said) || (!sharedWord(person, last) && named(`${namePattern(last)}s?`).test(said));
+};
 // Whether somebody knows who they really are: the family, whom the story behind them has know a secret, who has been told the name,
 // and who has been told something with the name in it.
 export const knowsTrueName = (person, one) => Boolean(person?.trueName) && (isFamily(one) || Boolean(toldOf(person.nameTo, one)) || loreKnownTo(person, one).some((passage) => passage.known !== "all" && (toldOf(passage.told, one) ? saysTrueName(person, passage.text) : passage.known === "some")));
@@ -128,17 +136,33 @@ export const learntOn = (person, who, date) => (!date ? [] : [
   ...(list(person?.nameTo).some((one) => one.date === date && !one.quiet && isNamed(one.who, who)) ? [""] : []),
 ]);
 
+// What may be repeated in front of strangers. Project a copy, never rewrite
+// the player's words or the original diary. An unrelated person can share a
+// first name with the player. Match whole names before their parts.
+export const asPublic = (person, said, { plurals = true } = {}) => {
+  if (!person?.trueName || !said || sharedWord(person, person.trueName)) return said;
+  const [real, called] = [person.trueName, person.name].map((name) => name.trim().split(/\s+/));
+  const names = new Map([[person.trueName, person.name]]);
+  if (real.length > 1 && !sharedWord(person, real.at(-1))) {
+    names.set(real.at(-1), called.at(-1));
+    if (plurals) names.set(`${real.at(-1)}s`, `${called.at(-1)}s`);
+  }
+  if (real.length > 1 && !sharedWord(person, real[0]) && !list(person.people).some((one) => fold(one.name).split(" ")[0] === fold(real[0]))) names.set(real[0], called[0]);
+  const key = (word) => fold(word).replace(/’/g, "'");
+  const byName = new Map([...names].map(([from, to]) => [key(from), to]));
+  return String(said).replace(named([...names.keys()].map(namePattern).join("|")), (word) => byName.get(key(word)) ?? word);
+};
+
+export const privateIdentity = (person) => person?.trueName
+  ? `In public the only name is ${person.name}. Keep private thoughts and memories private. Even someone who can read them says nothing of them to the room. No announcements, hints, recognition or gossip about a hidden identity. An old page, a rumour or a note to the narrator gives nobody knowledge. Only what the player freely tells somebody can change what that person knows.`
+  : "";
+
 // What somebody says, with the name in it that they know: whoever does not know the real one cannot have said it. (Told that it was a
 // secret, a small model had a teacher call the boy by it all the same.)
 // `heard`: what the player's person has said to them; a name they named themselves can be spoken of.
 export const asCalled = (person, one, said, heard = "") => {
-  if (!person?.trueName || knowsTrueName(person, one) || String(heard).toLowerCase().includes(fold(person.trueName.trim().split(/\s+/).at(-1)))) return said;
-  const [real, called] = [person.trueName, person.name].map((name) => name.trim().split(/\s+/));
-  const swap = (value, from, to) => value.replace(new RegExp(`(?<![\\p{L}])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), to);
-  let told = swap(String(said ?? ""), person.trueName, person.name);
-  if (real.length > 1 && fold(real.at(-1)) !== fold(called.at(-1))) told = swap(told, real.at(-1), called.at(-1));
-  if (fold(real[0]) !== fold(called[0])) told = swap(told, real[0], called[0]);
-  return told;
+  if (!person?.trueName || knowsTrueName(person, one) || saysTrueName(person, heard)) return said;
+  return asPublic(person, said, { plurals: false });
 };
 // That somebody knows none of it, for a page they are in; nothing where they do, or there is nothing to know.
 export const knowsNothing = (person, one) => {

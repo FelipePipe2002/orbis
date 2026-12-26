@@ -2,8 +2,10 @@
 // "Myself", beside "My country" (countryPanel.jsx): the same head, tabs, cards
 // and ledgers as the country's (stats.jsx, homeFront.jsx, countryDossier.css),
 // about a person. What others are good at is not shown: one does not see it.
-import { Icon } from "./orbis/parts.jsx";
-import { useState } from "react";
+import { Button, Icon } from "./orbis/parts.jsx";
+import { useMemo, useState } from "react";
+import { confirmSheetResult, sheetResults } from "../../runtime/sheetResults.js";
+import { mutateWorldState } from "../../runtime/gameState.js";
 import { isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
@@ -96,6 +98,30 @@ const Words = ({ person, disabled }) => {
         </>
     );
 };
+const MissedResults = ({ person, life, date, disabled }) => {
+    const story = useRuntimeState("world", selectStory);
+    const results = useMemo(() => sheetResults(life, person, story, date), [life, person, story, date]);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState(false);
+    const confirm = async (result) => {
+        setSaving(true);
+        setError(false);
+        try { await mutateWorldState((world) => confirmSheetResult(world, result, date)); }
+        catch { setError(true); }
+        finally { setSaving(false); }
+    };
+    return results.map((result) => (
+        <div key={result.key} className="journal-request">
+            <div>
+                <strong>Check a result from your diary</strong>
+                <p data-no-translate>“{result.title}” · {result.key}: {result.value}</p>
+            </div>
+            <Button disabled={disabled || saving} onClick={() => confirm(result)}>Confirm result</Button>
+            {error && <p role="alert">That could not be saved. Try again.</p>}
+        </div>
+    ));
+};
+
 const Life = ({ person, life, date, disabled }) => {
     const stage = life ? stageTold(life, person.entered, date) : "";
     const facts = [...(stage ? [{ key: "School", value: stage }] : []), ...(person.sheet ?? [])];
@@ -115,6 +141,7 @@ const Life = ({ person, life, date, disabled }) => {
             </div>
         ))}
         </dl>
+        <MissedResults person={person} life={life} date={date} disabled={disabled} />
         </Section>
     )}
     <Section title="Your life">

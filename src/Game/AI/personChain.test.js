@@ -7,6 +7,27 @@ import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.j
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
 const roll = () => 0.4;
 
+test("a secret name from an old page does not become a new public story, even on a retry", () => {
+  const player = { ...eli, trueName: "Eli Thorn", about: "I am Eli Thorn, a runaway.", seems: "A carpenter's apprentice." };
+  const before = [{ date: "2001-01-01", title: "The Thorns", text: "A presenter once called you Eli Thorn." }];
+  const event = { of: "opening", date: "2001-01-02", hour: "in the morning", told: "A prize is given to Eli Thorn.", happens: "Someone mentions Thorn." };
+  for (const make of [buildIdeasRequest, buildPagesRequest]) {
+    const request = make(player, [event], { before, soFar: before, settled: ["Thorn won."], loose: ["Tell Thorn at noon."] });
+    assert.doesNotMatch(request.systemPrompt + request.userMessage, /Thorn|runaway/);
+    assert.match(request.systemPrompt, /A carpenter's apprentice/);
+  }
+  const plot = readIdeas("1. She holds up Thorn’s prize.", [event], player);
+  assert.doesNotMatch(plot[0].happens, /Thorn/);
+  const raw = "# 1. Thorn’s prize\nThe presenter waits while the baker wipes the flour from his hands. “Eli Thorn, over here,” she says. You walk over to the stand. “Thorn, you left this on the counter.”";
+  for (const again of [false, true]) {
+    const [page] = readPages(raw, [event], { you: player, again });
+    assert.equal(page.title, "Marsh’s prize");
+    assert.match(page.text, /“Eli Marsh, over here/);
+    assert.doesNotMatch(page.text, /Thorn/);
+  }
+  assert.equal(before[0].text, "A presenter once called you Eli Thorn.");
+});
+
 test("a gathering has a name and a separate venue, also on a retry and on the map", () => {
   const meeting = "The Paper Trail";
   const hour = { meeting, id: "m1", with: "Pia", days: [3], what: "trade books", where: "Reading Hall", part: "evening" };

@@ -380,6 +380,12 @@ export const storyHolds = (due) => {
   const own = due.filter((point) => point.near === "mine" && point.opens);
   return own.find((point, index) => !point.sets && !own.slice(index + 1).some((next) => (diffGameDays(point.date, next.date) ?? 9) <= 1)) ?? null;
 };
+// The stop is the last of the player's moments that day. Keep the ones
+// leading up to it in order, including any that settle a line of the sheet.
+export const storyThroughHold = (due) => {
+  const hold = storyHolds(due);
+  return { hold, points: hold ? due.filter((point) => compareGameDates(point.date, hold.date) <= 0) : due };
+};
 // The facts the story to come rests on (its points' `needs`) that something the player did could touch: whoever of the cast or
 // which of the `things` of that world they name has to have been in what was said and done. Each once, the soonest needed first.
 // (Asked of the next points whatever had been done, the 9B had a letter home to his mother undo four of them, 2026-12-24.)

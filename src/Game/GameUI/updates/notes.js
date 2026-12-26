@@ -64,6 +64,8 @@ const NEW_UPDATES = [
         "Your days, world events, headlines and long stories follow the same round.",
         "Use the arrows or choose a date range to read an earlier round.",
         "End a scene without writing another reply. A marker tells you when you reach the end of the round.",
+        "Continuing your opening scene keeps the first day’s appointments. Check your stats to confirm a result the diary recorded but your sheet missed.",
+        "People in a scene use the name you gave them. A narrator mentioning a private name no longer counts as you telling it.",
       ],
     }],
   },

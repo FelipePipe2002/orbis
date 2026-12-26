@@ -13,7 +13,7 @@
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { meetingKey, meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
-import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
+import { asCalled, asPublic, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -48,6 +48,9 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
 
 // What this one knows of the other: what they lived through together, and what anybody sees.
+// Old pages can contain the narrator's private knowledge. A recollection
+// only includes the name this particular speaker knows.
+const rememberedBy = (person, one, words) => knowsTrueName(person, one) ? words : asPublic(person, words);
 // (`recalled`: the older pages lived with them that what is said now has to do with, personMemory.js.)
 const whatTheyKnow = (person, one, recalled = [], date = "") => [
   `[What ${one.name} knows of ${person.name}]`,
@@ -55,9 +58,9 @@ const whatTheyKnow = (person, one, recalled = [], date = "") => [
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
   ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
-  ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${page}`),
+  ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${rememberedBy(person, one, page)}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
-  ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 1200 : 700)}`),
+  ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${rememberedBy(person, one, pageTold(entry, index === all.length - 1 ? 1200 : 700))}`),
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
   ...meetingsWith(person, one.name).map((hour) => `- Current agreement (supersedes older plans): ${meetingTold(hour)}`),

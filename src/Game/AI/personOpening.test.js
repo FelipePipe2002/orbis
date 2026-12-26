@@ -36,6 +36,18 @@ test("it is stepped into, and until then who they are can be written anew", () =
   assert.deepEqual([hasLived(played), isFirstTurn(played)], [true, true]);
 });
 
+test("continuing the opening does not spend the first day", () => {
+  const date = "2001-09-01";
+  const { entry } = readOpening(answer, person, { date, named });
+  const next = { id: "another", kind: "next", title: "At the station", date, round: entry.round };
+  const diary = [...person.diary, entry, next, { ...next, id: "again", title: "Down to the docks" }];
+  const continued = normalizePerson({ ...person, diary });
+  assert.equal(hasLived(continued), true);
+  assert.equal(isFirstTurn(continued), true);
+  assert.equal(isFirstTurn({ diary: [...diary, { ...next, round: 1 }] }), false);
+  assert.equal(isFirstTurn({ diary: [...diary, { ...next, kind: "days" }] }), false, "an older diary may lack round numbers");
+});
+
 test("a first scene the player has written themselves is gone on from: who comes is settled first, then told", () => {
   const scene = `The river flows again. Pip sits beside me. ${"I practise with the stones. ".repeat(18)}Through the trees I see a figure on two legs. I wait.`;
   assert.ok(isOwnPage(scene) && !isOwnPage("I am on the platform.") && !isOwnPage(undefined));

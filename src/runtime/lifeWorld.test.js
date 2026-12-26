@@ -1,8 +1,9 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
-import { normalizePerson, worldWithPerson } from "./person.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, storyThroughHold, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { isFirstTurn, normalizePerson, worldWithPerson } from "./person.js";
+import { addGameDays } from "./gameDates.js";
 
 const life = {
   world: "An academy on an island.", letters: "by boat",
@@ -86,6 +87,37 @@ test("a point is theirs, near or far, and the days stop at the first that is the
   assert.equal(nearness({ ...life.story[0], own: false }, other, life), "near");
   assert.equal(nearness(life.story[2], other, life), "far");
   assert.deepEqual(storyDue(life, { points: { fire: { standing: "off" } } }, other, { from: "2000-09-03", to: "2002-08-01" }).filter((point) => point.near !== "far").map((point) => point.id), []);
+});
+
+test("a late entrant who continued the opening reaches the choice before supper on the first day", () => {
+  const date = "2000-09-01";
+  const moment = (id, day = date) => ({ id, date: day, for: ["student"], own: true, opens: "What now?" });
+  const choosing = { ...moment("choice", "09-01"), yearly: { from: 1999 }, stages: [1], sets: { key: "Hall" }, late: "Another place for {name}." };
+  const world = { ...life, story: [moment("arrival"), choosing, moment("supper"), moment("race", "2000-09-05")] };
+  const arrival = placeInWorld(world, { role: "student", stage: 2, sheet: { Hall: "Not chosen" }, meant: { Hall: "Ash" } }, date);
+  const person = { name: "Pim", ...arrival, diary: ["start", "opening", "next"].map((kind) => ({ kind, date, round: 0 })) };
+  assert.equal(stageAt(world, person.entered, date), 2);
+  assert.equal(person.sheet[0].value, "Not chosen");
+  const from = isFirstTurn(person) ? addGameDays(date, -1) : date;
+  const due = storyDue(world, null, person, { from, to: "2000-09-06" });
+  const { hold, points } = storyThroughHold(due);
+  assert.equal(hold.id, "supper");
+  assert.deepEqual(points.map((point) => point.id), ["arrival", "choice@2000", "supper"]);
+  const choice = points[1];
+  assert.deepEqual([choice.near, choice.seen], ["mine", "Another place for Pim."]);
+  const { key, meant } = settles(world, choice, person);
+  const after = withSheet(world, person, key, meant);
+  assert.equal(after.sheet[0].value, "Ash");
+  assert.deepEqual(after.tags, ["student", "ash"]);
+  const now = withStory(null, { open: hold.id, points: [{ id: choice.id, standing: "done" }] }, { date });
+  assert.ok(!storyDue(world, now, after, { from, to: date }).some((point) => point.id === choice.id));
+});
+
+test("without a stop the whole list of due points stays", () => {
+  const due = storyDue(life, null, mara(), { from: "2000-08-31", to: "2001-02-01" });
+  assert.deepEqual(due.map((point) => point.id), ["choice", "fire"]);
+  assert.deepEqual(storyThroughHold(due), { hold: null, points: due });
+  assert.deepEqual(storyThroughHold([]), { hold: null, points: [] });
 });
 
 test("what comes every year has an id of its own for each, and is found by it", () => {

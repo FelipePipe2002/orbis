@@ -1,7 +1,7 @@
 /*! Open Historia — tests for the story behind the player's person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LORE_MOST, NAME_TOLD, asCalled, isFamily, isShortLore, knowsNothing, knowsOf, knowsTrueName, learntOn, loreKnownTo, loreTold, normalizeLore, passagesOf, saysTrueName, seemsOf, withKnowingShown, withNothingTold, withSecretsPassed, withSecretsTold } from "./lore.js";
+import { LORE_MOST, NAME_TOLD, asCalled, asPublic, isFamily, isShortLore, knowsNothing, knowsOf, knowsTrueName, learntOn, loreKnownTo, loreTold, normalizeLore, passagesOf, saysTrueName, seemsOf, withKnowingShown, withNothingTold, withSecretsPassed, withSecretsTold } from "./lore.js";
 import { describePerson, normalizePerson, worldWithPerson } from "./person.js";
 
 const squeeze = (value) => value.replace(/\s+/g, " ").trim();
@@ -59,6 +59,19 @@ test("nobody says a name they do not know, whatever they were given to say", () 
   assert.equal(asCalled({ name: "Mara" }, pim, "Vance"), "Vance");
   assert.match(knowsNothing(person, pim), /Pim Jansen knows no secret of Mara Reed/);
   assert.deepEqual([knowsNothing(person, mother), knowsNothing(person, orr), knowsNothing({ name: "Mara" }, pim)], ["", "", ""]);
+});
+
+test("public names do not give away a shared first or last name, and a shared first name can belong to a friend", () => {
+  assert.equal(asPublic(person, "Mara, Mara Vance, Vance’s, the Vances, Vanceford"), "Mara, Mara Reed, Reed’s, the Reeds, Vanceford");
+  assert.equal(saysTrueName(person, "Mara and Vanceford are on the list"), false);
+  const sameFamily = { name: "Ada Chen", trueName: "Jin Chen", people: [{ name: "Jin Martin" }] };
+  assert.equal(asPublic(sameFamily, "Jin Martin sees Jin Chen. Jin waves to Ada Chen."), "Jin Martin sees Ada Chen. Jin waves to Ada Chen.");
+  assert.equal(saysTrueName(sameFamily, "Ada Chen"), false);
+  assert.equal(saysTrueName(sameFamily, "Jin Chen"), true);
+  const apostrophe = { name: "Mae Hill", trueName: "Mae O’Rourke" };
+  assert.equal(asPublic(apostrophe, "MAE O'ROURKE. O’Rourke!"), "Mae Hill. Hill!");
+  assert.equal(saysTrueName(apostrophe, "O'Rourke"), true);
+  assert.equal(asPublic({ name: "Mae Hill" }, "Mae O’Rourke"), "Mae O’Rourke");
 });
 
 test("a life begins with its story as it was typed, however long", () => {

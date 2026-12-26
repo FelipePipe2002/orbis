@@ -102,7 +102,8 @@ export const WENT = Object.freeze({ done: "done", "done in part": "part", "under
 export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "start", "raise", "vote", "skill", "heard", "days", "story", "opening", "next"]);
 // Whether days have passed for them, or they have acted in the scene it begins with: until then who they are can still be written anew.
 export const hasLived = (person) => list(person?.diary).some((entry) => entry.kind !== "start" && !(entry.kind === "opening" && !list(entry.lines).some((line) => line.me)));
-export const isFirstTurn = (person) => list(person?.diary).every((entry) => ["start", "opening"].includes(entry.kind));
+// Next inherits the opening's round. Its scenes can be played before time first moves.
+export const isFirstTurn = (person) => list(person?.diary).every((entry) => ["start", "opening"].includes(entry.kind) || (entry.kind === "next" && entry.round === 0));
 // Where and how it begins, in the player's words (AI/personOpening.js).
 export const OPENING_MOST = 2500;
 

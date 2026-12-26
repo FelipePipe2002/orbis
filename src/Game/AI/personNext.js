@@ -5,7 +5,7 @@
 // new student in their house": one more page, which begins where another one ends (buildNextRequest). And "no intrigue in him entering
 // Hogwarts on second year when everyone gets in on first year": nobody had told those who write that this is odd. What is, there and
 // for somebody like them, is asked once, and again when their work or what is set down of them changes (buildOddRequest).
-import { SECRETS_KEPT, asCalled, loreTold, nameTold } from "../../runtime/lore.js";
+import { asPublic, loreTold, privateIdentity, seemsOf } from "../../runtime/lore.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, inTheirWords } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
@@ -51,6 +51,8 @@ export const readOdd = (answer, person) => {
 export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const known = person.people.filter((one) => !one.far);
+  // A wish for a follow-up is a direction to the narrator, never a public disclosure.
+  const publicLore = lore.filter((one) => one.known === "all");
   return {
     tool: { name: "submit_next", description: "What happens next.", schema: record({
       settled: words(12, 260, `What stands since the end of that page, as a plain fact: what was decided, said or done, and where ${name} is now.`),
@@ -65,25 +67,32 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
       ask: words(0, 200, `The question somebody has put to ${name} and that waits now, only the words they say. Else empty.`),
       ...couldField(name, language),
     }) },
-    systemPrompt: [
+    systemPrompt: asPublic(person, [
       `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ country, date: entry.date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), inTheirWords(person), nameTold(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
-      lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), person.trueName ? seemsOf(person) : inTheirWords(person), privateIdentity(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
+      publicLore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(publicLore).join("\n")}` : "",
       known.length ? `[People ${name} knows; each is there only if they can be]\n${known.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       there.length ? `[Others who can be near, and whom ${name} does not know yet: they stand under their full name]\n${there.map((one) => `- ${one.name}, ${one.is}. ${text(one.manner, 140)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       away.length ? `${away.join(", ")} ${away.length > 1 ? "are" : "is"} somewhere else at this hour: not there, not seen and not heard.` : "",
       `Never what ${name} feels, thinks, answers or decides: that is the player's. Nobody says again what the page has, and nobody knows what is hidden.`, inLanguage(language),
-    ].filter(Boolean).join("\n\n"),
-    userMessage: `[The page, ${dayName(entry.date)}: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}${entry.turned ? `\n(So it ended: ${text(entry.turned, 300)})` : ""}${after.length ? `\n\n[Later, and written already: nothing here goes against it or tells it]\n${after.map((title) => `- ${text(title, 90)}`).join("\n")}` : ""}${wish ? `\n\nWhat the player wants to see now, and it is so: ${text(wish, 300)}` : ""}\n\nWhat happens next?`,
+    ].filter(Boolean).join("\n\n")),
+    userMessage: asPublic(person, `[The page, ${dayName(entry.date)}: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}${entry.turned ? `\n(So it ended: ${text(entry.turned, 300)})` : ""}${after.length ? `\n\n[Later, and written already: nothing here goes against it or tells it]\n${after.map((title) => `- ${text(title, 90)}`).join("\n")}` : ""}${wish ? `\n\nWhat the player wants to see now, and it is so: ${text(wish, 300)}` : ""}\n\nWhat happens next?`),
   };
 };
 
 // The page, or null: { title, lines, who, feels, ask, could }.
 export const readNext = (answer, person, entry) => {
   const own = person.name.toLowerCase();
-  const before = new Set((entry.lines ?? []).map((line) => line.says.toLowerCase()));
-  const lines = linesOf(answer).filter((line) => line.who.toLowerCase() !== own && !before.has(line.says.toLowerCase()))
-    .map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says) } : line));
+  const visible = (value) => asPublic(person, value);
+  const before = new Set((entry.lines ?? []).map((line) => visible(line.says).toLowerCase()));
+  const lines = linesOf(answer).map(({ who, says }) => ({ who: visible(who), says: visible(says) }))
+    .filter((line) => line.who.toLowerCase() !== own && !before.has(line.says.toLowerCase()));
   if (!text(answer?.title) || lines.filter((line) => line.who).length < 2) return null;
-  return { title: text(answer.title, 140), lines, who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same", ask: spoken(answer.ask), could: readCould(answer.could) };
+  const who = visible(answer.who);
+  return {
+    title: visible(text(answer.title, 140)), lines,
+    who: who === answer.who && person.people.some((one) => one.name === who) ? who : "",
+    feels: answer.feels in FEELS ? answer.feels : "the same",
+    ask: visible(spoken(answer.ask)), could: readCould(answer.could).map(visible),
+  };
 };

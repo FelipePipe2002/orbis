@@ -1,12 +1,76 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlay, SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar } from "./personScene.js";
+import { readPlay, SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar, spokenByPlayer } from "./personScene.js";
 import { normalizePerson } from "../../runtime/person.js";
+import { buildNextRequest, readNext } from "./personNext.js";
 
 const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ana Lopez", is: "a recruiter", wants: "proof", feels: 30 }] });
 const page = (lines = []) => ({ id: "p", date: "2026-07-24", kind: "plan", title: "Rejection", text: "She sent him away.", who: "Ana Lopez", ...(lines.length ? { lines } : {}) });
 const mine = { who: "Carlos Rivera", says: "Look.", me: true };
+
+test("a private thought does not introduce a secret name to the room or the next scene", () => {
+  const player = { ...carlos, trueName: "Carlos Valero" };
+  const old = { ...page(), title: "Valero's medal", text: "The audience heard someone say Valero." };
+  const said = "Thank you. *remembers the Valero name* {Keep Valero private.}";
+  assert.equal(spokenByPlayer(said), "Thank you.");
+  const request = buildSceneRequest(player, old, said);
+  assert.match(request.systemPrompt, /Carlos Valero/);
+  assert.doesNotMatch(request.userMessage.split("Thank you.")[0], /Valero/);
+  assert.match(request.userMessage, /Keep Valero private/);
+  assert.doesNotMatch(buildEndRequest(player, old).userMessage, /Valero/);
+  const play = readPlay("The device announces Valero.\nAna Lopez: *holds Valero's prize* Carlos Valero, come forward.\nThe audience shouts Valero.", player, old, { said });
+  assert.doesNotMatch(JSON.stringify(play), /Valero/);
+  const beat = readScene({
+    comes: "The presenter calls Carlos Valero from the stage.", stand: "Valero leads by a point",
+    scene: [{ who: "Ana Lopez", says: "Come on, Valero." }, { who: "-", says: "Valero is on the board." }],
+    changed: "Carlos Valero won.", learnt: "Ana heard that he is Valero.", ask: "Valero, another try?", wants: "Ask Valero.",
+    could: ["I ask about Valero's award."],
+  }, player, said, old);
+  assert.match(beat.lines.map((one) => one.says).join(" "), /Come on, Rivera/);
+  assert.equal(beat.learnt, undefined);
+  assert.doesNotMatch(JSON.stringify(beat), /Valero/);
+  assert.equal(old.title, "Valero's medal");
+});
+
+test("asking to see the next page keeps a public scene private about names, including the heading and narrator", () => {
+  const player = { ...carlos, trueName: "Carlos Valero", nameTo: [{ who: "Ana Lopez" }] };
+  const old = { ...page(), title: "Valero’s medal", text: "The list reads Carlos Valero." };
+  const request = buildNextRequest(player, old, {
+    wish: "Hear what they announce next.", after: ["A letter for Valero"],
+    lore: [{ text: "Born aboard a ship.", known: "none" }, { text: "Won a medal.", known: "all" }],
+  });
+  assert.match(request.systemPrompt, /Won a medal/);
+  assert.doesNotMatch(JSON.stringify(request), /Valero|aboard a ship/);
+  const next = readNext({
+    title: "A medal for Valero", opens: "Valero is on the list.", closes: "The Valeros cheer.",
+    talk: [{ who: "Ana Lopez", says: "Well done, Valero." }, { who: "A friend", says: "Carlos Valero, we knew it!" }],
+    ask: "Valero, will you join us?", could: ["I read the name Valero again."],
+  }, player, old);
+  assert.equal(next.title, "A medal for Rivera");
+  assert.equal(next.lines.length, 4);
+  assert.doesNotMatch(JSON.stringify(next), /Valero/);
+  assert.equal(old.text, "The list reads Carlos Valero.");
+});
+
+test("a confidant can use the name privately, a silent bystander changes that, and the player can speak it", () => {
+  const known = { ...carlos, trueName: "Carlos Valero", nameTo: [{ who: "Ana Lopez" }] };
+  const unknown = { ...known, nameTo: [] };
+  const said = "Hello.";
+  const hear = (player, words, near = []) => {
+    const play = readPlay("Ana Lopez: Good morning, Valero.", player, page(), { said: words, near });
+    return readScene(play, player, words, page(), { near }).lines[0].says;
+  };
+  assert.equal(hear(known, said), "Good morning, Valero.");
+  assert.equal(hear(known, said, ["a bystander"]), "Good morning, Rivera.");
+  assert.equal(hear(unknown, said), "Good morning, Rivera.");
+  assert.equal(hear(unknown, "My name is Carlos Valero."), "Good morning, Valero.");
+  const twoAnas = { ...known, people: [...known.people, { name: "Ana Rose", is: "a neighbour" }] };
+  assert.doesNotMatch(JSON.stringify(readPlay("Ana: Welcome, Valero.", twoAnas, page(), { said })), /Valero/);
+  const room = readPlay("Ana Lopez: Good morning, Valero.\nA newcomer: Good morning.", known, page(), { said });
+  assert.doesNotMatch(JSON.stringify(room), /Valero/);
+  assert.equal(readEnd({ stands: "it ends well for them", told: "Valero takes the medal home." }, known).told, "Rivera takes the medal home.");
+});
 
 test("what is done in a scene is told as done, and the first word settles nothing", () => {
   const first = buildSceneRequest(carlos, page(), "Wait. *opens the laptop*", {});
