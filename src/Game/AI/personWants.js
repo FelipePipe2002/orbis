@@ -60,7 +60,7 @@ export const buildWantsRequest = (person, { plans = [], after = {}, country = ""
       `[What has happened]\n${happened.map((line, at) => `${at + 1}. ${line}`).join("\n")}`,
       `Go by what is written and by nothing else. What was done counts as done for everybody, and who lives or works with ${name} has heard of it.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: others.map((one, index) => `wish${index + 1}. ${one.name}, ${one.is}, who ${feelingWord(one.feels).replace("them", name)}, wants: ${one.wants}`).join("\n"),
+    userMessage: others.map((one, index) => `wish${index + 1}. ${one.name}, ${one.is}${one.animal ? " (an animal)" : ""}, who ${feelingWord(one.feels).replace("them", name)}, wants: ${one.wants}`).join("\n"),
   };
 };
 
@@ -84,7 +84,7 @@ export const buildNextWantsRequest = (person, settled, { country = "", date = ""
   return {
     tool: { name: "submit_new_wishes", description: "What they want now.", schema: record(Object.fromEntries(settled.map(({ who }, index) => [`wish${index + 1}`, words(20, 150, `The end of the sentence "${who} wants ${name} …", beginning with "to": one certain thing, with what, where or whom, that ${name} can do within weeks and that is then done.`)]))) },
     systemPrompt: [`You know the people around ${name} in a life-simulation game. Each wants one thing of ${name}, out of their own life: small and certain, nothing that goes on for ever, and nothing about ${name}'s work or character.`, worldLine({ country, date, facts, rules }), person.town ? `They live in or near ${person.town}.` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
-    userMessage: settled.map(({ who }, index) => { const one = person.people.find((other) => other.name === who); return `wish${index + 1}. ${who}, ${one.is}, who ${feelingWord(one.feels).replace("them", name)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In the life of ${who}, lately: ${one.own.at(-1).text}` : ""} What ${who} wants now: ${KINDS[(first + index * 3) % KINDS.length]}.`; }).join("\n\n"),
+    userMessage: settled.map(({ who }, index) => { const one = person.people.find((other) => other.name === who); return `wish${index + 1}. ${who}, ${one.is}${one.animal ? " (an animal)" : ""}, who ${feelingWord(one.feels).replace("them", name)}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In the life of ${who}, lately: ${one.own.at(-1).text}` : ""} What ${who} wants now: ${KINDS[(first + index * 3) % KINDS.length]}.`; }).join("\n\n"),
   };
 };
 export const withNextWants = (settled, answer) => settled.map((one, index) => ({ ...one, wants: whole(answer?.[`wish${index + 1}`], 150, 190).replace(/[\s,;:…]+$/, "") }));

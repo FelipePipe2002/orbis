@@ -98,3 +98,10 @@ test("nobody is given the player's own words, and who only does something says n
   const { scene } = readPlay("Filch: *points a finger* You are out of bed.\nFilch: I can hear you breathing. I won't tell.\nMrs Norris: *stares at the needle*\nMrs Norris: *yawns* …", { name: "Eli Whit" }, {}, { said: "*I look down.* \"I can hear you breathing. I won't tell.\"" });
   assert.deepEqual(scene.map(({ who, does, says }) => [who, does, says]), [["Filch", "points a finger", "You are out of bed."], ["Mrs Norris", "", "*stares at the needle*"], ["Mrs Norris", "", "*yawns*"]]);
 });
+
+test("an animal does something in a scene, and its words are left out", () => {
+  const raised = normalizePerson({ name: "Arn Holt", ready: true, people: [{ name: "Mother", is: "his adoptive mother, a bear", animal: true, feels: 85 }, { name: "Ada Quill", is: "a teacher", feels: 50 }] });
+  const den = { id: "p", date: "1991-05-15", kind: "opening", title: "The den", text: "Mother stands beside you, and Ada Quill waits.", who: "Ada Quill" };
+  const { lines } = readScene({ there: ["Mother"], scene: [{ who: "Mother", does: "steps forward", says: "Danger is not food." }, { who: "Mother", does: "", says: "He stays." }, { who: "Ada Quill", does: "", says: "Good morning to you both." }], stands: "it goes on" }, raised, "Pip not eat you.", den);
+  assert.deepEqual(lines, [{ who: "Mother", says: "*steps forward*" }, { who: "Ada Quill", says: "Good morning to you both." }]);
+});

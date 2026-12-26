@@ -51,7 +51,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
     }) },
     systemPrompt: [
       `You keep account, for a life game, of what is open in the life of ${person.name}, who is "you" on its pages. It is ${dayName(date)}.`,
-      person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "",
+      person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}`).join("\n")}` : "",
       list(person.agreed).length ? `[Agreed for a day. That is kept elsewhere, and is nothing new here]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, ${dayName(one.day)}` : ""}: ${text(one.text, 160)}`).join("\n")}` : "",
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),

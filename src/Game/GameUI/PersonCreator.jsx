@@ -2,13 +2,14 @@
 // The "Live as a person" tab of the new-game picker: who they are in the
 // player's words, and where they live. The rest of their life is filled in once
 // the game is open (life.jsx, runtime/person.js), so nothing is asked of the AI here.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
 import { LORE_MOST } from "../../runtime/lore.js";
 import { copyToClipboard } from "../../runtime/clipboard.js";
 import { compareGameDates, formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
 import { ABOUT_MOST, OPENING_MOST } from "../../runtime/person.js";
 import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, personFromJson } from "../../runtime/personImport.js";
+import { readCharacterText } from "../AI/gameplayLazy.js";
 import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
 
@@ -27,32 +28,61 @@ const PROBLEM_TOLD = Object.freeze({
   [TOO_LONG]: "Something in it was too long and has been cut.",
   [MANY_SKILLS]: "It has more skills than there is room for: the last ones were left out.",
 });
-// The whole form out of a JSON, and what to give another AI so that it writes one (runtime/personImport.js).
-const FromJson = ({ life, world, first, busy, onRead }) => {
+// (Read by the AI, the other way than by its brackets: AI/personText.js.)
+const TEXT_PROBLEM = Object.freeze({
+  name: PROBLEM_TOLD[NO_NAME], date: PROBLEM_TOLD[ODD_DATE], long: "It is longer than there is room for: the end of the story has been cut.", read: "The AI could not read that. Try again.",
+});
+const STEP_TOLD = Object.freeze({ sort: "Reading who this is…", who: "Putting who you are into the first person…" });
+const TEXT_MOST = 60000;
+const isJson = (text) => /^\s*(?:```\w*\s*)?\{/.test(text);
+// The whole form out of what the player has written: a character as text, however long and in whatever form, or a JSON; and what to give
+// another AI so that it writes one (runtime/personImport.js).
+const FromText = ({ life, world, first, busy, onRead }) => {
   const [open, setOpen] = useState(false);
   const [pasted, setPasted] = useState("");
   const [told, setTold] = useState([]);
   const [copied, setCopied] = useState("");
-  const read = (text) => {
-    const { person, problems } = personFromJson(text, { first });
-    setTold(person ? ["Everything is filled in. Look it over, then begin.", ...problems.map((problem) => PROBLEM_TOLD[problem])] : problems.map((problem) => PROBLEM_TOLD[problem]));
+  const [step, setStep] = useState("");
+  const asking = useRef(null);
+  useEffect(() => () => asking.current?.abort(), []);
+  const done = (person, problems, words) => {
+    setTold(person ? ["Everything is filled in. Look it over, then begin.", ...problems.map((problem) => words[problem])] : problems.map((problem) => words[problem]));
     if (!person) return;
     onRead(person);
     setPasted("");
     setOpen(false);
   };
+  const read = async (text) => {
+    if (isJson(text)) { const { person, problems } = personFromJson(text, { first }); done(person, problems, PROBLEM_TOLD); return; }
+    asking.current?.abort();
+    const own = asking.current = new AbortController();
+    setTold([]);
+    setStep("sort");
+    try {
+      const { person, problems } = await readCharacterText(text.slice(0, TEXT_MOST), { life, first, signal: own.signal, onStep: setStep });
+      if (!own.signal.aborted) done(person, problems, TEXT_PROBLEM);
+    } catch (failure) {
+      if (own.signal.aborted) return;
+      console.warn("[life] the character could not be read.", failure);
+      setTold([failure?.message || TEXT_PROBLEM.read]);
+    } finally { if (asking.current === own) { asking.current = null; setStep(""); } }
+  };
+  const stop = () => { asking.current?.abort(); asking.current = null; setStep(""); };
   const copy = async () => setCopied(await copyToClipboard(personExample({ life, world })) ? "Copied. Paste it to any AI and write your idea at the end." : "That could not be copied.");
   return (
-    <div data-person-json="" style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.35rem 0.8rem 0.45rem" }}>
+    <div data-person-text="" style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.35rem 0.8rem 0.45rem" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.4rem" }}>
-        <button type="button" className="oh-tap-row" aria-expanded={open} disabled={busy} style={LINK} onClick={() => { setOpen(!open); setTold([]); }}>Import from JSON</button>
-        <button type="button" className="oh-tap-row" disabled={busy} style={LINK} onClick={copy}>Copy an example for another AI</button>
+        <button type="button" className="oh-tap-row" aria-expanded={open} disabled={busy || Boolean(step)} style={LINK} onClick={() => { setOpen(!open); setTold([]); }}>Paste a character you have written</button>
+        <button type="button" className="oh-tap-row" disabled={busy || Boolean(step)} style={LINK} onClick={copy}>Copy an example for another AI</button>
       </div>
       {open && (
         <div style={{ display: "grid", gap: "0.5rem", margin: "0.3rem 0 0.4rem" }}>
-          <textarea aria-label="The JSON" autoFocus={!isTouchPrimary()} value={pasted} rows={5} placeholder="Paste it here" style={{ ...FIELD, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", lineHeight: 1.45, resize: "vertical" }} onChange={(event) => setPasted(event.target.value)}
-            onPaste={(event) => { const text = event.clipboardData?.getData("text") ?? ""; if (!pasted.trim() && personFromJson(text).person) { event.preventDefault(); read(text); } }} />
-          <button type="button" className="oh-tap-row" disabled={!pasted.trim()} style={{ ...BUTTON, background: "var(--orb-raised)", justifySelf: "start", minHeight: "2.2rem", opacity: pasted.trim() ? 1 : 0.5 }} onClick={() => read(pasted)}>Fill in the form</button>
+          <span style={{ ...HINT, marginTop: 0 }}>Any text will do, short or long: a sheet with headings, a story, notes, or JSON. The AI puts each part where it belongs, and your story stays in your words.</span>
+          <textarea aria-label="Your character" autoFocus={!isTouchPrimary()} value={pasted} rows={9} maxLength={TEXT_MOST} disabled={Boolean(step)} placeholder="Paste it here" style={{ ...FIELD, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", lineHeight: 1.45, resize: "vertical" }} onChange={(event) => setPasted(event.target.value)} />
+          <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem 1rem" }}>
+            <button type="button" className="oh-tap-row" disabled={!pasted.trim() || Boolean(step)} style={{ ...BUTTON, background: "var(--orb-raised)", minHeight: "2.2rem", opacity: pasted.trim() && !step ? 1 : 0.5 }} onClick={() => void read(pasted)}>Fill in the form</button>
+            {step && <><span role="status" style={{ ...HINT, marginTop: 0 }}>{STEP_TOLD[step]}</span><button type="button" className="oh-tap-row" style={LINK} onClick={stop}>Cancel</button></>}
+          </div>
         </div>
       )}
       <div role="status">{[...told, copied].filter(Boolean).map((line) => <p key={line} style={{ ...HINT, margin: "0.2rem 0 0" }}>{line}</p>)}</div>
@@ -60,20 +90,27 @@ const FromJson = ({ life, world, first, busy, onRead }) => {
   );
 };
 
+// `draft`: a Map of whoever shows the form. What has been typed stays there, for a form that is drawn anew: turned to phone width, one
+// with a story of thirty thousand letters in it came back empty.
+const useDraft = (draft, key, first) => {
+  const [value, setValue] = useState(() => draft?.get(key) ?? first);
+  useEffect(() => { draft?.set(key, value); }, [draft, key, value]);
+  return [value, setValue];
+};
 // `life`: a scenario's own world to live in (runtime/lifeWorld.js), which has its own country, money and days to begin on.
-const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, world = "", onCreate, onCancel, busy }) => {
-  const [start, setStart] = useState(life?.starts?.[0]?.date ?? "");
-  const [name, setName] = useState("");
-  const [about, setAbout] = useState("");
-  const [loreText, setLoreText] = useState("");
-  const [trueName, setTrueName] = useState("");
-  const [rules, setRules] = useState("");
-  const [opening, setOpening] = useState("");
-  const [country, setCountry] = useState("");
-  const [town, setTown] = useState("");
-  const [pay, setPay] = useState("");
-  const [unit, setUnit] = useState("");
-  const [skills, setSkills] = useState([]);
+const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, world = "", draft = null, onCreate, onCancel, busy }) => {
+  const [start, setStart] = useDraft(draft, "start", life?.starts?.[0]?.date ?? "");
+  const [name, setName] = useDraft(draft, "name", "");
+  const [about, setAbout] = useDraft(draft, "about", "");
+  const [loreText, setLoreText] = useDraft(draft, "loreText", "");
+  const [trueName, setTrueName] = useDraft(draft, "trueName", "");
+  const [rules, setRules] = useDraft(draft, "rules", "");
+  const [opening, setOpening] = useDraft(draft, "opening", "");
+  const [country, setCountry] = useDraft(draft, "country", "");
+  const [town, setTown] = useDraft(draft, "town", "");
+  const [pay, setPay] = useDraft(draft, "pay", "");
+  const [unit, setUnit] = useDraft(draft, "unit", "");
+  const [skills, setSkills] = useDraft(draft, "skills", []);
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
   const chosen = life ? life.country : country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
   const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
@@ -98,7 +135,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
       {!life && <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>}
-      <FromJson life={life} world={world} first={first} busy={busy} onRead={fill} />
+      <FromText life={life} world={world} first={first} busy={busy} onRead={fill} />
       <div style={PAIR}>
         <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={life ? "" : "Carlos Gomez"} style={FIELD} /></label>
         {life ? life.starts?.length > 1 && <div style={{ display: "grid", gap: "0.4rem" }}><label><span style={LABEL}>When it begins</span>
@@ -123,7 +160,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
         <textarea value={opening} rows={3} maxLength={OPENING_MOST} onChange={(event) => setOpening(event.target.value)} placeholder={life?.stages?.place ? "I sit alone in the last compartment of the train to school. It is raining, and somebody opens the door…" : "I stand at the counter of the bank. It is Monday morning, and the clerk has just read my letter…"} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Where you are, who is there, what is about to happen. It becomes your first scene, and you step into it.</span>
       </label>
-      <details open={Boolean(life)}>
+      <details open={Boolean(life || loreText) || undefined}>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>The story behind you: family, past, secrets (optional)</summary>
         <div style={{ display: "grid", gap: "0.7rem" }}>
           <label>
@@ -146,11 +183,11 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
           <span style={{ ...HINT, display: "block" }}>Left empty, it is worked out in dollars from your country&apos;s wealth.</span>
         </div>}
       </div>
-      <details>
+      <details open={skills.length > 0 || undefined}>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>What you are good at (optional)</summary>
         <SkillEditor skills={skills} disabled={busy} onChange={setSkills} />
       </details>
-      <details>
+      <details open={Boolean(rules) || undefined}>
         <summary style={{ ...LABEL, cursor: "pointer", marginBottom: "0.5rem", minHeight: "1.6rem" }}>Your rules for this game (optional)</summary>
         <textarea aria-label="Your rules for this game" value={rules} rows={4} maxLength={4000} placeholder={RULES_EXAMPLE} onChange={(event) => setRules(event.target.value)} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>{RULES_TOLD}</span>

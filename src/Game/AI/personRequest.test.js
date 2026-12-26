@@ -216,3 +216,11 @@ test("what anybody can simply do is not put off, unless the player names a day",
   assert.deepEqual(fields("I go down to the hut").went.enum, ["done", "done in part"]);
   assert.equal(fields("I go down to the hut", { simple: false }).went.enum.includes("under way"), true);
 });
+
+test("a family of bears is one of bears, and whoever has no name yet is not known yet", () => {
+  const somebody = normalizePerson({ name: "Arn Holt", ready: true, about: "I was raised by bears." });
+  const { kind } = buildBornRequest(somebody, {}).tool.schema.properties.people.items.properties;
+  const one = (first_name, is, of) => ({ first_name, family_name: "Holt", is, wants: "to keep him safe and fed", feels: "loves or trusts them", kind: of, species: "a snow bear" });
+  const { people } = readBorn({ age: 11, work: "nothing yet", town: "a forest", lives: "in a den", trouble: "Somebody comes.", people: [one("Mother", "his adoptive mother", kind.enum[1]), one("Ida", "his aunt", kind.enum[0]), { ...one("Unknown", "the stranger", kind.enum[0]), family_name: "" }] }, somebody);
+  assert.deepEqual(people.map((other) => [other.name, other.is, other.animal === true]), [["Mother", "his adoptive mother, a snow bear", true], ["Ida Holt", "his aunt", false]]);
+});

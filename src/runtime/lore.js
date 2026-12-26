@@ -19,7 +19,7 @@ const fold = (value) => clean(value, 200).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 
 // So much can be written of somebody, all in all: some 6,000 tokens.
-export const LORE_MOST = 24000;
+export const LORE_MOST = 32000;
 const PASSAGE = 520;
 const PASSAGES_MOST = 80;
 export const KNOWN = Object.freeze(["all", "some", "none"]);

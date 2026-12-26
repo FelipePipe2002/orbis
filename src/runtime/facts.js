@@ -7,7 +7,9 @@
 // what and where it is, what is broken, sold or lost, what somebody is going through, who knows what.
 import { compareGameDates } from "./gameDates.js";
 
-export const FACTS_MOST = 14;
+// Kept, and shown at once to whoever writes. (With fourteen in all, a key given in September was forgotten by November.)
+export const FACTS_MOST = 60;
+const SHOWN_MOST = 14;
 const list = (value) => (Array.isArray(value) ? value : []);
 const clean = (value, most) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, most).trim();
 
@@ -26,5 +28,11 @@ export const withFacts = (person, found, { round, date }) => {
   const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => compareGameDates(a.since, b.since));
   return { ...person, facts: normalizeFacts(all) };
 };
-// In a line each, for whoever writes. `about`: only those that name one of these people, for somebody who can know no others.
-export const factLines = (person, { about = null } = {}) => list(person?.facts).map((one) => `${one.of}: ${one.is}`).filter((line) => !about || about.some((name) => line.toLowerCase().includes(String(name).toLowerCase().split(" ")[0])));
+// In a line each, for whoever writes. `about`: only those that name one of these people, for somebody who can know no others. `to`: what it is
+// about just now (plans, what comes up): what has a word in common with that comes first, and then what was settled last.
+export const factLines = (person, { about = null, to = "", most = SHOWN_MOST } = {}) => {
+  const now = new Set(partsOf(to));
+  const all = list(person?.facts).filter((one) => !about || about.some((name) => `${one.of}: ${one.is}`.toLowerCase().includes(String(name).toLowerCase().split(" ")[0])));
+  const shown = new Set([...all].map((one, index) => ({ one, near: partsOf(`${one.of} ${one.is}`).filter((word) => word.length > 3 && now.has(word)).length + partsOf(one.of).filter((word) => now.has(word)).length * 2, index })).sort((a, b) => b.near - a.near || b.index - a.index).slice(0, most).map(({ one }) => one));
+  return all.filter((one) => shown.has(one)).map((one) => `${one.of}: ${one.is}`);
+};

@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGiftsRequest, buildNeedsRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
+import { buildGiftsRequest, buildNeedsRequest, lackingSkills, readGifts, readNeeds, buildOthersRequest, readOthers } from "./personSkills.js";
 import { buildPlansRequest } from "./personRequest.js";
 import { GENERAL, hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { describePerson, normalizePerson, planFor, teacherOf, withDaysLived, worldWithPerson } from "../../runtime/person.js";
@@ -81,4 +81,14 @@ test("practice shows on the page, a new level is a page of its own, and a life l
   assert.deepEqual([going.pursuits.length, going.skills.at(-1).practice], [0, "daily"], "training goes on, and is not waited for");
   const refused = withDaysLived(leo(), { plans: [{ ...lived.plans[0], went: "turned down" }], after: {} }, { from: "2026-07-18", to: "2026-07-25", round: 4 });
   assert.equal(refused.skills.at(-1).value, 12);
+});
+
+test("whoever is known to be an animal is asked for as one: no voice, and nothing to call anybody", () => {
+  const person = leo({ people: [{ name: "Mother", is: "his adoptive mother, a bear", feels: 85, animal: true }] });
+  const { tool, userMessage } = buildOthersRequest(person, person.people);
+  assert.deepEqual(Object.keys(tool.schema.properties.person1.properties), ["manner", "skill", "level", "strong", "weak"]);
+  assert.match(userMessage, /Mother, his adoptive mother, a bear\. An animal\./);
+  const found = readOthers({ person1: { manner: "Puts herself between him and whoever comes.", skill: "tracking", level: "professional", strong: "Strength", weak: "nothing stands out" } }, person, person.people);
+  assert.equal(found.Mother.animal, true);
+  assert.equal(found.Mother.voice, undefined);
 });

@@ -14,7 +14,7 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | | Task | Size |
 |---|---|---|
 | **A. A life that answers** | *the main work now* | |
-| [A3](#a3-what-you-do-leaves-something) | What you do leaves something | large |
+| [A3](#a3-what-you-do-leaves-something) | What you do leaves something | small |
 | [A4](#a4-plans-with-something-at-stake) | Plans with something at stake | medium |
 | [A5](#a5-the-week-in-one-look) | The week in one look | small |
 | [A6](#a6-people-with-lives-of-their-own) | People with lives of their own | large |
@@ -84,26 +84,14 @@ These are estimates. Measure each when it is built.
 
 ### A3. What you do leaves something
 
-**Why.** "Actually feel that I can change and do things." Now a plan leaves a page, a feeling a few points up, and a little practice. Two weeks later nothing shows that it was done.
+**Mostly there already,** and made small on purpose (the owner, 2026-12-28: "that can be handled by the AI, do we require changes in code for that?"). The AI knows what it is given, and it is given: what the player has and in what state (`person.facts`, the ones that have to do with the plan first), what is open (`person.threads`), what people remember and never forget, and old pages by what they mean. The referee sees all of it, so that a key opens its door.
 
-**Today.**
-- The referee (`buildPlansRequest`, `personRequest.js`) judges a plan: `went`, `comes`, `talked`.
-- `withDaysLived` (`runtime/person.js`) writes money, feelings, practice and memories.
-- The scenario's own story can be changed by a deed (`personStory.js`, `personJoins.js`): that part works.
+**What is left,** if playing shows that it is missed:
+- **To see it:** what the player has and may do, under *Myself*. Today only the AI sees the list.
+- **What cannot be held in a hand:** a permission, a name one has made, a door that has closed. `personFacts.js` asks for things and for what somebody is going through.
+- **A deed that comes back by itself** weeks later. Today it comes back where somebody remembers it when they come (`oldThing`, `gameplay.js`).
 
-**What we want.**
-
-1. **A mark for every plan.** One or two, of a short list of kinds: something you have, a place you can go, something you can do, what people think of you, somebody's trust, a door that has closed, a new thread. One line under the page: *You have the key to the workshop now.*
-2. **"Yours": a list that counts.** What you have, may enter and are known for. (What you have is known already: `person.facts`. Nobody has shown it to the player yet, nor asked the referee to go by it.) The referee and the writers are given it: with the key you get into the workshop, without it you do not. The player sees it under *Myself*.
-3. **It comes back later.** For a bold, kind or foolish deed one consequence is thought up at once, kept hidden and told one to four weeks later. It names what it goes back to: *He remembers who held the lamp.*
-4. **The world is told differently.** Where a deed touches the scenario's own story, the next points are asked again with it. Check that this also happens for small deeds that add up.
-
-**How.**
-- The marks are read from the finished page, in the questions that read what the pages did (`personThreads.js`), and not asked of the referee, who already has much to do.
-- Later consequences: a list on the person (`due`, `goes back to`, `what`), at most four waiting. When one is due it goes to `beatsOf` as certain. Before it is told it is asked whether it still fits.
-- A lent or sold thing leaves the list. Everything goes back with `lifeBack.js`.
-
-**Done when.** After a month the game can show ten things that are different because of the player, and three pages that go back to something they did weeks before.
+**Done when.** After a month of play the player has used something they won weeks before, and it worked.
 
 ---
 

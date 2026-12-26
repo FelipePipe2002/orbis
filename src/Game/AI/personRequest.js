@@ -125,6 +125,8 @@ export const worldLine = ({ country = "", date = "", facts = "", rules = "" }) =
 const AT_SCHOOL = "at the school";
 const BEEN = "they have been there before";
 const COMES_NEW = "they come there for the first time";
+const HUMAN = "a human being, or one who speaks as they do";
+const CREATURE = "an animal or another creature, which does not speak in words";
 export const buildBornRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", people = person.loreText ? 7 : 5, life = null, cast = [], staff = [] } = {}) => ({
   tool: {
     name: "submit_person", description: "Who this person is.",
@@ -144,6 +146,9 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       people: { type: "array", minItems: people, maxItems: people + 3, description: "The people in their life. First every single one the player names or speaks of, at home, at work and in the family, also whom they are about to meet; then a friend or somebody difficult, up to the number.", items: record({
         // (Asked for in one, the names were "Father" and "Bar Manager".)
         first_name: words(2, 24, "A first name as people there have, or an animal's. Never what they are: no \"Father\", no \"Boss\"."), family_name: words(0, 24, "Their family name; the player's own for close family. Empty for an animal."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
+        // (Not asked, four bears of a boy raised by bears were people: the mother sat by the hearth and mended clothes.)
+        kind: pick([HUMAN, CREATURE], "What they are by birth, as the player writes it. Whoever is called mother or brother may still be a creature."),
+        species: words(0, 30, "For a creature only, what kind of creature, by the player's word for it: \"a wolf\". Empty for a human being."),
         wants: words(10, 150, "What they want of this person now. Everyone wants something else."),
         feels: pick(["loves or trusts them", "likes them", "is neutral to them", "is cold to them", "cannot stand them"]),
         ...(life ? {} : { lives: pick(["under the same roof", "in the same town", "in another place, far away"], "Where they live, seen from this person.") }),
@@ -167,11 +172,15 @@ const opening = (value) => value.replace(/^\p{Ll}/u, (letter) => letter.toUpperC
 const FEELING = Object.freeze({ "loves or trusts them": 85, "likes them": 66, "is neutral to them": 50, "is cold to them": 28, "cannot stand them": 10 });
 // (A girl named Harker had a father named Harker and a brother named Baker.)
 const BORN_WITH = /^(?:\S+ )?(?:older |younger |elder |little |big |twin |eldest |youngest )?(?:father|brother|sister|son|daughter)\b(?!.*(?:-in-law|half-|step|foster|\bof\b))/i;
+const withSpecies = (one) => { const [is, species] = [text(one.is, 80), one.kind === CREATURE ? text(one.species, 30).replace(/[.\s]+$/, "") : ""]; const word = fold(species).split(" ").at(-1); return !word || fold(is).includes(word) ? is : `${is}, ${species}`; };
+const NAMELESS = /^(?:(?:an?|the) )?(?:unknown|unnamed|nameless|stranger|nobody|somebody|none)(?!\p{L})/iu;
 export const readBorn = (answer, person, { life = null } = {}) => {
   const own = person.name.includes(" ") ? person.name.split(" ").at(-1) : "";
-  const named = list(answer?.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
+  const named = list(answer?.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), one?.kind === CREATURE ? "" : own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
-    .map((one) => ({ name: text(one.name, 60), is: text(one.is, 80), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL ? { at: "school" } : {}) }))
+    .map((one) => ({ name: text(one.name, 60), is: withSpecies(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL ? { at: "school" } : {}), ...(one.kind === CREATURE ? { animal: true } : {}) }))
+    // (Whoever has no name yet is met when they come: "Unknown, the stranger" stayed so after he had said who he was.)
+    .filter((one, index, all) => !NAMELESS.test(one.name) || all.length < 2)
     // (One husband twice, once with his family name: he stays with it.)
     .filter((one, index, all) => !all.some((other, at) => at !== index && fold(other.is) === fold(one.is) && fold(other.name).split(" ")[0] === fold(one.name).split(" ")[0] && (other.name.length > one.name.length || (other.name.length === one.name.length && at < index))));
   if (!text(answer?.work) || !people.length) return null;

@@ -24,7 +24,7 @@ const SPIRIT = Object.freeze({
 // `others`: those who are there and whom they do not know, or hardly. `lately`: what somebody came with before, [{ who, what, date }].
 export const buildInitiativeRequest = (person, { others = [], lately = [], country = "", date = "", to = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
-  const near = person.people.filter((one) => !one.animal && !one.far);
+  const near = person.people.filter((one) => !one.far);
   return {
     tool: { name: "submit_ideas", description: `Who might come up to ${name}, and with what.`, schema: record(Object.fromEntries(Array.from({ length: ASKED }, (_, index) => [`idea${index + 1}`, record({
       who: pick([...near.map((one) => one.name), ...others.map((one) => one.name), NEW], "Whose idea it is."),
@@ -39,7 +39,7 @@ export const buildInitiativeRequest = (person, { others = [], lately = [], count
       `You are all the others in the life of ${name}: everybody around them has a head of their own, plans, friends, likes and dislikes, and does not wait to be spoken to. You say who of them might come up to ${name} in these days of their own accord, and with what. It is what these very people would do, in this place and time and at their age, and to this very person. Some go about together, and ask ${name} in or leave them out. Not everybody is nice: there is who teases, provokes or despises, where ${name} or the world gives them a reason, and who does not say why.`,
       worldLine({ country, date, facts, rules }), whoTold({ ...person, trouble: "" }),
       // (In few words: with all that is known of them in view, everybody came with their own misery.)
-      `[Whom they know]\n${near.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.manner || one.portrait ? ` ${text(one.manner || one.portrait, 170)}` : ""}`).join("\n") || "Hardly anybody yet."}`,
+      `[Whom they know]\n${near.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.manner || one.portrait ? ` ${text(one.manner || one.portrait, 170)}` : ""}${one.lasting?.length ? ` Has never forgotten: ${text(one.lasting.at(-1).text, 130)}` : ""}${one.animal ? " An animal: it shows what it wants, and says nothing." : ""}`).join("\n") || "Hardly anybody yet."}`,
       others.length ? `[Who else is there]\n${others.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 130)}` : ""}`).join("\n")}` : "",
       list(person.week?.hours).length ? `[Where one meets ${name} in an ordinary week]\n${person.week.hours.map((hour) => `- ${hour.what} (${hour.where})`).join("\n")}` : "",
       list(lately).length ? `[What somebody came with lately. Nobody comes with the like again now]\n${lately.map((one) => `- ${one.who}: ${text(one.what, 170)}`).join("\n")}` : "",

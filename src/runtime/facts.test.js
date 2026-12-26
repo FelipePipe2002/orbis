@@ -23,7 +23,14 @@ test("what has changed is put in the place of what was, and what is over goes", 
 });
 
 test("the oldest go where there are too many", () => {
-  const person = mara(Array.from({ length: FACTS_MOST }, (_, index) => ({ id: `x${index}`, of: `thing number${index}`, is: "in the shed", since: `2001-01-${String(index + 1).padStart(2, "0")}` })));
-  const next = withFacts(person, { old: {}, fresh: [{ of: "the red door", is: "painted" }] }, { round: 2, date: "2001-02-08" });
+  const person = mara(Array.from({ length: FACTS_MOST }, (_, index) => ({ id: `x${index}`, of: `thing number${index}`, is: "in the shed", since: `2001-${String(1 + Math.floor(index / 28)).padStart(2, "0")}-${String((index % 28) + 1).padStart(2, "0")}` })));
+  const next = withFacts(person, { old: {}, fresh: [{ of: "the red door", is: "painted" }] }, { round: 2, date: "2001-06-08" });
   assert.deepEqual([next.facts.length, next.facts[0].id, next.facts.at(-1).of], [FACTS_MOST, "x1", "the red door"]);
+});
+
+test("what was won long ago is there when it is needed", () => {
+  const person = mara([{ id: "k", of: "the key of the boathouse", is: "in your drawer", since: "2001-01-01" }, ...Array.from({ length: 30 }, (_, index) => ({ id: `x${index}`, of: `thing number${index}`, is: "in the shed", since: `2001-02-${String((index % 28) + 1).padStart(2, "0")}` }))]);
+  assert.equal(factLines(person).length, 14);
+  assert.ok(!factLines(person).some((line) => /boathouse/.test(line)));
+  assert.ok(factLines(person, { to: "I open the boathouse and take the boat" }).some((line) => /key of the boathouse: in your drawer/.test(line)));
 });

@@ -167,3 +167,10 @@ test("a sentence of the days before does not come again", () => {
   assert.match(read([]), /making a mess/);
   assert.doesNotMatch(read([`The thermos leaks. ${line}`]), /making a mess/);
 });
+
+test("where the player has written the beginning, the first page may speak of it", () => {
+  const opening = "Dozens of stones float around me above the stream. Pip tries to catch whichever of them comes close enough to him.";
+  const answer = "# 1. The Two-Legged One\nDozens of stones float around you above the stream. Mother is on her feet now, and the man at the edge of the trees lifts both his hands to show that there is nothing in them. “I mean no harm,” he says slowly, as one speaks to a fox.";
+  const [page] = readPages(answer, [{ of: "opening", date: "1991-05-15", told: opening }]);
+  assert.match(page.text, /I mean no harm/);
+});

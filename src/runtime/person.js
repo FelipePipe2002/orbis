@@ -94,7 +94,7 @@ export const DIARY_KINDS = Object.freeze(["plan", "people", "news", "money", "st
 export const hasLived = (person) => list(person?.diary).some((entry) => entry.kind !== "start" && !(entry.kind === "opening" && !list(entry.lines).some((line) => line.me)));
 export const isFirstTurn = (person) => list(person?.diary).every((entry) => ["start", "opening"].includes(entry.kind));
 // Where and how it begins, in the player's words (AI/personOpening.js).
-export const OPENING_MOST = 1500;
+export const OPENING_MOST = 2500;
 
 // ---- The record ----------------------------------------------------------------------------
 
@@ -163,7 +163,7 @@ const normalizeEntry = (raw) => {
   const title = clean(raw?.title, 140);
   if (!title) return null;
   return {
-    id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, 1400),
+    id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
@@ -453,7 +453,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
-  list(person.facts).length ? `\n[So it is]\n${factLines(person).map((one) => `- ${one}`).join("\n")}` : "",
+  list(person.facts).length ? `\n[So it is]\n${factLines(person, { to: person.plans.map((plan) => plan.text).join(" ") }).map((one) => `- ${one}`).join("\n")}` : "",
   list(person.threads).length ? `\n[Still open]\n${threadLines(person).map((one) => `- ${one}`).join("\n")}` : "",
   person.clock ? `\nIt is ${person.clock} now.` : "",
   person.stopped ? `\n[Where time stands still, on ${person.stopped.date}] ${person.stopped.until} From there it goes on.` : "",

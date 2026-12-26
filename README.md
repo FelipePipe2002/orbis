@@ -140,7 +140,7 @@ Set it under **Settings → AI**. What the AI is asked goes to the provider you 
 | Computer | Windows 11, NVIDIA RTX 3060, 32 GB RAM |
 | A talk or a scene | 15 to 30 seconds for each answer |
 | Two to five days of a person's life | 3 to 5 minutes |
-| A new person | about 2 minutes |
+| A new person | 2 to 4 minutes, by the length of their story |
 | A month of a government | 3 to 4 minutes |
 
 The model runs in a server with an OpenAI-style API. We use *Local AI Studio*, a private desktop app of ours that is not published; it is only one of the choices. For another server, such as LM Studio, llama.cpp or Ollama:

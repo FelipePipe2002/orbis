@@ -42,7 +42,7 @@ export const whoTold = (person) => [
   describeSkills(person.skills).length ? `What they can do, as others would see it (never told as a level or a number):\n${describeSkills(person.skills).slice(0, 14).join("\n")}` : "",
 ].filter(Boolean).join("\n");
 export const castTold = (person, others) => {
-  const known = person.people.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it does not say a word." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
+  const known = person.people.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it says no word, and wears and carries nothing as people do." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
   const rest = others.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}.${one.manner ? ` ${text(one.manner, 130)}` : ""}${one.says ? ` Speaks ${text(one.says, 90)}.` : ""}`);
   return [known.length ? `[Whom you know]\n${known.join("\n")}` : "", rest.length ? `[Who else is there; you have not met them, or hardly]\n${rest.join("\n")}` : ""].filter(Boolean).join("\n\n");
 };
@@ -70,7 +70,7 @@ export const toYou = (told, { name }) => {
 // On a page, too, but not where somebody says it: “Eli,” says Tom.
 const pageToYou = (told, you) => (you ? String(told).split(/(["“][^"“”]*["”])/).map((piece, index) => (index % 2 ? piece : toYou(piece, you))).join("") : told);
 // Somebody has an idea, and comes with it (personInitiative.js). It is theirs: they begin it, and the player has not looked for it.
-const comesBy = (person, { who, idea }) => `${who}, ${isOf(person, who) || idea.is || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}has something in mind, and comes to you with it; you have not looked for it. ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.why ? `(Why, for you alone, and nobody says it: ${idea.why}) ` : ""}${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : "They say it in their own words and mean you, and wait for what you say."}`;
+const comesBy = (person, { who, idea, back }) => `${who}, ${isOf(person, who) || idea.is || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}has something in mind, and comes to you with it; you have not looked for it. ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.why ? `(Why, for you alone, and nobody says it: ${idea.why}) ` : ""}${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : person.people.some((one) => one.name === who && one.animal) ? "It does not say a word: what it wants one sees by what it does, and it waits for you." : "They say it in their own words and mean you, and wait for what you say."}${back ? ` Something old between you is touched in it: ${back.text}` : ""}`;
 // What these days have to tell, each as a note: [{ id, kind, date, told, hour?, index }]. (`id` finds the way back: chainTold.)
 export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [] } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
@@ -226,7 +226,7 @@ export const placesIn = (told, names = []) => {
 // (Said in the note, all of it stood on the page: "This is what the player has set out to do, and wants to read of more than …")
 const isOwn = (event) => /^p\d+$/.test(event.of ?? "");
 const ownAsked = (events, at) => { const own = events.flatMap((event, index) => (isOwn(event) ? [at + index + 1] : [])); return own.length ? ` ${own.length > 1 ? `The pages ${own.join(" and ")} are` : `Page ${own[0]} is`} about what the player has set out to do, and that is read before anything else: the longest page, one moment after the other as it happens; whoever is with them talks, has an opinion, and does something nobody asked for. Where a question was asked, in a talk or a letter, its answer stands there word for word, with something in it that was not known.` : ""; };
-const mutes = (person) => { const all = list(person.people).filter((one) => one.animal).map((one) => one.name); return all.length ? ` ${all.join(" and ")} ${all.length > 1 ? "are animals and say" : "is an animal and says"} no word and has no opinion: one sees and hears what such an animal does.` : ""; };
+const mutes = (person) => { const all = list(person.people).filter((one) => one.animal).map((one) => one.name); return all.length ? ` ${all.join(" and ")} ${all.length > 1 ? "are animals and say" : "is an animal and says"} no word, ${all.length > 1 ? "have" : "has"} no opinion, and ${all.length > 1 ? "wear and carry" : "wears and carries"} nothing as people do: no bag, no clothes, no “she says”. One sees and hears what such an animal does.` : ""; };
 // A sentence that is only the note over again: nearly all its words are the note's, and nobody speaks in it.
 const stems = (told) => bare(told).split(" ").filter((word) => word.length > 3).map((word) => word.slice(0, 5));
 const echoes = (sentence, given) => { const own = stems(sentence); return own.length > 4 && !/[“"]/.test(sentence) && own.filter((word) => given.has(word)).length >= own.length * 0.85; };
@@ -280,20 +280,21 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   // (Nor of the note, where it speaks of the game: "Pancho comes to you of his own accord. It is about what this person wants of you.")
   // (Nor a word of the example: asked for the first page of a life, it gave the goat and the forty cheeses.)
   // (Nor of the days before, `earlier`: "But at least you fixed it," said Vera over the mate, and the next week over the bank.)
-  const said = new Set([...SHOWN.map((one) => one.text), ...events.filter((event) => /^[panot]/.test(event.of ?? "")).map((event) => event.told), ...soFar.map((one) => one.text), ...earlier].flatMap((told) => sentencesOf(told).map(bare)));
+  const said = new Set([...SHOWN.map((one) => one.text), ...events.filter((event) => /^[panot]\d/.test(event.of ?? "")).map((event) => event.told), ...soFar.map((one) => one.text), ...earlier].flatMap((told) => sentencesOf(told).map(bare)));
   const items = itemsOf(answer, /^[ \t*]*(?:#+[ \t*]*(?:page[ \t]*)?(?=\d{1,2}[ \t.:)])|(?=\d{1,2}[.)][ \t]))(\d{1,2})[.:)]?[ \t]*/gim);
   const read = [];
   return events.flatMap((event, index) => {
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
     // (And on one page nothing twice, however short: a flatmate looked for his key and said forty times “I lost it,” he says.)
     const here = new Set();
-    const given = new Set(/^s/.test(event.of ?? "") ? [] : stems(`${event.told ?? ""} ${event.happens ?? ""}`));
+    const own = event.of === "opening";
+    const given = new Set(own || /^s/.test(event.of ?? "") ? [] : stems(`${event.told ?? ""} ${event.happens ?? ""}`));
     // (With its first sentence gone, or two of them, a page begins in the middle: “This is the best I can do,” he says, and nobody knew who.)
     let gone = 0;
     const told = whole(sentencesOf(rightDays(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you), event.date)).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
     if (tellsAgain(told, [...soFar.map((one) => one.text), ...read])) return [];
     read.push(told);
-    return told.length > 120 && !isStuck(told) && (again || (!isChoppy(told) && gone < 2)) ? [{ ...event, title: text(title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, ""), 120).replace(/^["“]+|["”.\s]+$/g, ""), text: told }] : [];
+    return told.length > 120 && !isStuck(told) && (again || (!isChoppy(told) && (own || gone < 2))) ? [{ ...event, title: text(title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, ""), 120).replace(/^["“]+|["”.\s]+$/g, ""), text: told }] : [];
   });
 };
 

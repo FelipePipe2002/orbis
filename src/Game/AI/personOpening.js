@@ -4,6 +4,7 @@
 // "Maybe a starting scenario? so it starts the game and the AI knows where we are" (a player, 2026-12-25). What they wrote of where
 // and how it begins becomes the first page of their diary, open for them to step into (personScene.js). It stops where they would act.
 
+import { castTold, whoTold } from "./personChain.js";
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
 import { splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -43,6 +44,58 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
     userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
   };
 };
+
+// So long, the player has written their first page themselves: it stands as it is, and what is told is what comes after its last sentence.
+export const OPENING_LONG = 420;
+export const isOwnPage = (opening) => (opening?.length ?? 0) > OPENING_LONG;
+// (Told as any other page, with an incident thought up for it first, the stranger before a bear's den was forgotten over a grey stone that
+// a bear cub collected. What the player's scene waits for is what has to come.)
+const sceneOf = (person) => splitWords(person.opening).map((part) => part.text).join(" ");
+const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "" }) => {
+  const mute = person.people.filter((one) => one.animal).map((one) => one.name);
+  return [
+    worldLine({ country, date, facts, rules }), whoTold(person), castTold(person, others),
+    could.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${could.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
+    lore.length ? `[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
+    ahead.length ? `[For you alone: what comes about by itself on this day or the next. Nobody speaks of it yet]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
+    `Whoever has not met ${person.name} knows only what they can have heard. ${mute.length ? `${mute.join(", ")}: no word is ever said by ${mute.length > 1 ? "any of them" : "them"}; one sees and hears what they do.` : ""}`.trim(),
+  ];
+};
+// Who or what the scene is waiting for, settled by itself before it is told. (Left to settle it while it told, the 35B sent a letter or a
+// raven that spoke, though the player had seen a human come through the trees.)
+export const buildComesRequest = (person, given = {}) => ({
+  tool: { name: "submit_comes", description: "What the scene is waiting for.", schema: record({
+    seen: words(4, 160, "What is coming or about to happen at the end of the scene, exactly as the player has seen or heard it so far."),
+    who: words(3, 120, "Who or what that is: for a person their name and what they are; for anything else what it is. It is just what the player has seen, and nothing instead of it."),
+    looks: words(6, 140, "One or two particular things about them that one would remember. Nothing about eyes, gaze or voice."),
+    here: words(10, 220, "Why they are here, today, and how they found the place."),
+    first: words(10, 220, "What they do first, with everybody there as the scene has them."),
+    asks: words(4, 160, `What they come to ask of ${person.name} or tell them, in their very words, as they would say it to somebody like that.`),
+  }) },
+  systemPrompt: [`A player has written the first scene of a life game. You settle what comes next. It is you who decide who and why, as it fits this world, this life and the player's scene.`, ...goesOnKnown(person, given), inLanguage(given.language)].filter(Boolean).join("\n\n"),
+  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${sceneOf(person)}\n\nWhat is the scene waiting for, and who or what is it?`,
+});
+const ended = (line) => text(line, 230).replace(/[.\s]*$/, "");
+export const readComes = (answer) => (text(answer?.who).length > 2 && text(answer?.first).length > 9
+  ? `${ended(answer.who)}. ${text(answer.looks) ? `To be remembered by: ${ended(answer.looks)}. ` : ""}Why, and not all of it is said: ${ended(answer.here)}. First: ${ended(answer.first)}. What it comes to in the end: “${ended(answer.asks)}”` : "");
+
+const goesOnAsked = (name, comes) => `What the scene is waiting for, for you to tell: ${comes}\n\nGo on from the last sentence of the scene, in the same place and the same minute. Everybody whom the scene has there does something. Nothing of the scene is told again, and ${name} does and says nothing beyond what the player wrote. It stops when something has been said or done that calls for an answer. Write the headline first, in one line that begins with "# 1. ", and then ONE paragraph of 110 to 160 words, with two to four lines of speech between “ and ”. Its sentences are of different length, and most of them have more than one thing in them.`;
+// (Told in rules alone it had a silence "heavier than the snow", and eyes that pierced. Shown one of another life, it tells. Its people are
+// those of the pages' own example, so that readPages finds them where they do not belong.)
+const SHOWN = Object.freeze({
+  scene: "It has been snowing for three days. I am alone in the hut below the pass, with the old dog and wood for one more night. I am counting the logs when the dog gets up and looks at the door. Nobody comes over the pass in January. Then somebody knocks, twice. I take the axe from the wall and wait.",
+  comes: "Ilse, an old woman from the weather station. To be remembered by: a rope around her waist that goes out into the snow. Why, and not all of it is said: her colleague has broken his leg at the fence, and she had seen the smoke of the hut. First: she pushes a bottle of milk through the gap of the door. What it comes to in the end: “Are you going to use that axe on me or on the fence?”",
+  title: "Two Knocks and a Sledge",
+  text: "The door opens as far as the snow lets it, and a glove comes through the gap and puts a bottle of milk on your floor. “I am coming in after that,” says a woman, “so whatever you are holding, hold it lower.” She has to push twice. She is sixty at least, with a rope around her waist, and the rope goes out into the snow behind her. The dog walks once around her, sniffs at the bottle and sits down on her foot. “Ilse,” she says. “From the weather station. You had smoke until Tuesday, and then you had less smoke.” She looks at your logs and counts them, too, you can see her lips move. Then the rope goes tight and nearly pulls her off her feet. “That is Bruno on the other end, and his leg is broken,” she says. “I can't get him over your fence alone. Are you going to use that axe on me or on the fence?”",
+});
+export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
+  systemPrompt: [
+    "A player has written the first scene of a life game, and you tell what comes next. The player is \"you\", and all of it is told in the present tense, in plain and quick words, the way somebody with a good eye for people tells it. What the player wrote is so, and the player's scene decides the tone: where it is tense, it stays tense. Every sentence is something that is done, seen or said: no light, air, smell or silence, nothing that is \"heavy\", nobody's voice or gaze described, and never what it means. (What was asked and answered first is of another life: its manner is yours here, its people and things are not.)",
+    ...goesOnKnown(person, given), inLanguage(given.language),
+  ].filter(Boolean).join("\n\n"),
+  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${sceneOf(person)}\n\n${goesOnAsked(person.name, comes)}`,
+  shown: [{ me: true, text: `[The first scene, in the player's words, where "I" is the player]\n${SHOWN.scene}\n\n${goesOnAsked("the player", SHOWN.comes)}` }, { text: `# 1. ${SHOWN.title}\n${SHOWN.text}` }],
+});
 
 // { where, entry }, or null. (Nothing the player's person is made to say; and what somebody asks there is answered there: put beside the
 // people to talk with, it was "a weird chat at the start, but we did not even start the year", a player, 2026-12-24.)

@@ -247,7 +247,7 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 
 A silver key was with the teacher who had asked for it, lost by the boy who had given it back, and in the crop of his owl, within a week; a sister of eight stood in a tower far from home. `runtime/facts.js`, `AI/personFacts.js`, `AI/personSlips.js`; `withFactsHeld` in `gameplay.js`.
 
-- **What is so is written down** (`person.facts`, fourteen lines at most): a thing, with who has it, where and in what state; or somebody, with what is so of them, an illness, a debt, a lost home. It stands before whoever thinks up the days, edits, writes and judges them, and in a talk where it names the one who is talking.
+- **What is so is written down** (`person.facts`, sixty lines, of which whoever writes is shown fourteen: those that have to do with the plans and what comes up, and then the latest): a thing, with who has it, where and in what state; or somebody, with what is so of them, an illness, a debt, a lost home. It stands before whoever thinks up the days, edits, writes and judges them, and in a talk where it names the one who is talking.
 - **It is asked as a table.** Asked for "what is settled", in sentences, the 35B gave promises and appointments, which are threads. Asked *which thing*, and *who has it now*, it gives things; and what is written of the same thing again takes the place of what was (`sameOf`).
 - **After the days,** once their pages can be read, some 12 seconds. Of what is known only what the pages speak of is asked again (`factsTouched`).
 - **Code sees the rest:** a date with the wrong weekday is put right, and "by Tuesday", said on a Tuesday, is the next one (`rightDays`); a try of a page in which somebody speaks who is somewhere else is not taken, unless there is a letter or a call in it (`thereWrongly`); and in the plot whoever is far away is marked as such (`withAwayMarked`). Both know English only. Of 266 pages there were four such slips.
@@ -316,6 +316,20 @@ Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.
 - **A name nobody can say.** `trueName` is said by the family and by those who know a secret. In what anybody else says it is replaced (`asCalled`): told that it was a secret, the 35B had a teacher call the boy by it all the same.
 - **Secrets that are told.** "If in roleplay I tell someone about the secret, does the list of people who know expand?" Whoever answers a line, leads a scene or judges a plan says what somebody has *learnt* of the person by it (`learntField`, which does not say that there are secrets). Only where that names something is it asked which of the secrets it gave away, wholly or in part, who heard it, and whether they keep it (`buildToldRequest`). It stands in `told` beside the passage, and in `nameTo` for the real name: another secret does not give the name away. Whoever does not keep it has passed it on some days later; the player's person does not know (`quiet`) until that one lets it be seen.
 - Whoever comes to a school in a later year is settled there as the first-years are, and knows nobody there but those who know their secret.
+
+## A character brought along
+
+"I want to send a text to the character creator with a whole history of my character, and it fills the fields" (a player, 2026-12-26), with thirty thousand letters about a boy raised by bears. `runtime/personText.js`, `AI/personText.js`, `FromText` in `GameUI/PersonCreator.jsx`.
+
+- **Code reads what stands there by itself:** headings and entries (`piecesOf`), days in any order (`dayIn`), numbers of skills (`skillsIn`). A text without headings goes by its paragraphs.
+- **The AI only says where each piece belongs** (`buildSortRequest`): who they are, what is behind them, the first scene, a rule, an entry. It writes nothing anew. Some 12 seconds for fifty pieces.
+- **Who they are** is put into the first person and into fewer words only where it is longer than its field, some 11 seconds more. The day of birth is given to it as certain: left out, it made one up.
+- **Nothing is lost.** What was shortened goes into the story as a whole, and so does what was taken for a rule and is no short one. Two hundred and eighty-eight of three hundred and five lines stood in the form word for word, and the others in its fields.
+- **Short lines stand together** (`asStory`): each for itself, a sheet of six hundred lines had room for the first eighty of them (`passagesOf`).
+- **A first scene of their own stays as they wrote it** (`isOwnPage`, over 420 letters) and is the first page. What comes after its last sentence is settled in a small form (`buildComesRequest`: who or what the scene waits for, why, what they do first, what they ask) and then told (`buildGoesOnRequest`). Told in one go, a letter or a raven that spoke came in the place of the human the scene had seen; with an incident thought up for it, the stranger was forgotten over a grey stone.
+- **Whoever raised or follows them may be no human:** `kind` and `species` in `buildBornRequest`. An animal has a manner of its own kind, no voice and no portrait; in a scene its words are left out and what it does stays (`inDeeds`). Whoever has no name yet is known from when they say it.
+- **What is typed outlives the form** (`useDraft`): the phone and the wide layout each draw one of their own.
+- A JSON is still read as one (`personImport.js`).
 
 ## The player's own rules
 

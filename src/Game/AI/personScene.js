@@ -185,15 +185,18 @@ const introducedIn = (answer, person, lines) => {
   if (!/^\p{Lu}[\p{L}'’-]+(?: \p{L}[\p{L}.'’-]*){0,3}$/u.test(name) || fold(name) === fold(person.name) || person.people.some((one) => fold(one.name) === fold(name) || (!name.includes(" ") && fold(one.name).split(" ")[0] === fold(name)))) return null;
   return lines.some((line) => fold(line.says).includes(fold(name).split(" ")[0]) || fold(line.who) === fold(name)) ? { name, is: was && !person.people.some((one) => fold(one.name) === fold(was)) && fold(was) !== fold(name) ? was.replace(/^The /, "the ").replace(/^A /, "a ") : "somebody they have met", ...(was ? { was } : {}) } : null;
 };
+// (Told that a bear does not speak, she growled, and then said “Danger is not food. He stays.” What it does stands, and the words do not.)
+const inDeeds = (line) => { const deeds = splitWords(line.says).filter(({ kind }) => kind === "does").map((part) => `*${part.text}*`).join(" "); return deeds ? [{ ...line, says: deeds }] : []; };
 export const readScene = (answer, person, said, entry = null, { voice = false, absent = [] } = {}) => {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [entry?.who, ...(entry?.lines ?? []).map((line) => line.who), ...(Array.isArray(answer?.there) ? answer.there.filter((who) => fold(entry?.text).includes(fold(who).split(" ")[0])) : [])].map((who) => String(who ?? "").toLowerCase());
   // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
   const gone = absent.map(fold);
+  const speechless = new Set(person.people.filter((one) => one.animal).map((one) => fold(one.name)));
   // (What it does names it now and then where the field did not: "The Sorting Hat speaks to the entire hall", under the headmaster's name.)
   const does = /^(The(?: \p{Lu}[\p{L}'’]*)+)(?= \p{Ll})/u.exec(text(answer?.reply?.does, 150))?.[1] ?? "";
   if (does && !fold(answer.spoken_to).includes(fold(does.split(" ").at(-1)))) answer = { ...answer, spoken_to: does };
-  const lines = linesOf(answer?.reply ? { ...answer, scene: [{ who: text(answer.spoken_to, 40).replace(/^the\b/, "The"), ...answer.reply }, ...(answer.scene ?? [])] } : answer).filter(({ who }) => !gone.includes(fold(who))).filter(({ who, says }) => who || !/^I\b/.test(says)).filter(({ who }) => { const name = who.toLowerCase(); return name !== person.name.toLowerCase() && (!entry || here.includes(name) || String(said).toLowerCase().includes(name.split(" ")[0]) || !person.people.some((one) => one.name.toLowerCase() === name)); });
+  const lines = linesOf(answer?.reply ? { ...answer, scene: [{ who: text(answer.spoken_to, 40).replace(/^the\b/, "The"), ...answer.reply }, ...(answer.scene ?? [])] } : answer).filter(({ who }) => !gone.includes(fold(who))).filter(({ who, says }) => who || !/^I\b/.test(says)).flatMap((line) => (speechless.has(fold(line.who)) ? inDeeds(line) : [line])).filter(({ who }) => { const name = who.toLowerCase(); return name !== person.name.toLowerCase() && (!entry || here.includes(name) || String(said).toLowerCase().includes(name.split(" ")[0]) || !person.people.some((one) => one.name.toLowerCase() === name)); });
   // (Nor what the page already has, word for word, nor the player's words given back.)
   const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
   const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));

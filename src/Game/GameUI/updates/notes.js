@@ -54,6 +54,23 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/personText.js, AI/personText.js, GameUI/PersonCreator.jsx FromText; runtime/facts.js; personChain.js comesBy.
+    id: "2027-01-bring-your-own-character",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Bring your own character",
+      items: [
+        "Paste a character you have written into the form of a new life, and it is filled in: name, day, story, first scene, skills and rules.",
+        "Any text will do: a sheet with headings, a story, a few notes. Your story stays in your words.",
+        "There is more room now for your story. If you write a whole first scene, the game goes on from its last sentence.",
+        "Animals in your life act like animals: they show what they want, and leave the talking to people.",
+        "What you won long ago is not forgotten: it comes up again when you need it.",
+        "People bring up old things between you again when they come to you.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-windows-compass",
     kind: "minor",
     date: "2027-01-09",
