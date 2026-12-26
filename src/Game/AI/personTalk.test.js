@@ -24,6 +24,23 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.equal("money" in tool.schema.properties, false);
 });
 
+test("a meeting has one identity across punctuation, articles, moves, reload and cancellation", () => {
+  const who = "Ana Ruiz";
+  const first = withMeeting(carlos(), who, { meeting: "The River Walk", weekday: "Monday", where: "Park" });
+  const step = (person, form) => {
+    const reply = readTalk(answer({ settled: "they agree to meet every week or change their weekly meeting", ...form }), person, who, "Shall we?", { date });
+    return withTalk(person, { who, said: "Shall we?", reply }, { date });
+  };
+  const moved = step(first, { meeting: "RIVER-WALK!", which: "none", weekday: "Sunday" });
+  assert.deepEqual(meetingsWith(moved, who).map((hour) => [hour.id, hour.meeting, hour.days, hour.where]), [["m1", "The River Walk", [0], "Park"]]);
+  const both = withMeeting(moved, "Lucho Benitez", { meeting: "River Walk", weekday: "Friday" });
+  const legacy = normalizePerson({ ...both, week: { hours: [...first.week.hours, ...both.week.hours] } });
+  assert.equal(legacy.week.hours.length, 2);
+  assert.deepEqual(meetingsWith(legacy, who)[0].days, [0]);
+  const ended = step(legacy, { which: "‘river WALK’", settled: "they agree to end a weekly meeting" });
+  assert.deepEqual(ended.week.hours.map((hour) => hour.with), ["Lucho Benitez"]);
+});
+
 test("changing only the order of two saved meetings is still an unchanged yes", () => {
   const who = "Ana Ruiz";
   const first = withMeeting(carlos(), who, { meeting: "Walk", weekday: "Sunday" });

@@ -11,7 +11,7 @@
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
 import { factLines } from "../../runtime/facts.js";
-import { meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
+import { meetingKey, meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
@@ -281,7 +281,8 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const conditional = answer.answer === "says yes on a condition";
   // A reminder is not a change. Resolve names against this speaker's own
   // agreements, so two people can have identically named meetings.
-  const which = meetingsWith(person, who).find((hour) => hour.meeting === answer.which)?.meeting;
+  const target = answer.which && answer.which !== "none" ? answer.which : answer.meeting;
+  const which = meetingsWith(person, who).find((hour) => meetingKey(hour.meeting) === meetingKey(target))?.meeting;
   const weekly = answer.settled === SETTLED.weekly && (yes || (conditional && WEEKDAYS.includes(answer.weekday)));
   const ending = answer.settled === SETTLED.end && which && (yes || conditional);
   const named = talkedSum(person, one, said);

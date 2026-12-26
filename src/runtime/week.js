@@ -15,6 +15,12 @@ const HOLDS_DAYS = 28;
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => String(value ?? "").toLowerCase();
+// Compare labels, not display spelling. Preserve the original label on a
+// move, and never use this key to merge the people who attend.
+export const meetingKey = (value) => {
+  const label = fold(value).normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  return label.replace(/^(?:a|an|the|el|la|las|los|le|les|un|une|una|il|lo|gli|o|os|as|um|uma|der|die|das) /, "").replaceAll(" ", "");
+};
 const clean = (value, most) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, most).trim();
 // 0 is Sunday. (Reckoned from a Sunday, and not by the clock of the device: there are lives in 1200.)
 export const weekdayAt = (date) => { const days = parseGameDate(date) ? diffGameDays("2026-07-12", date) : null; return days === null || days === undefined ? -1 : ((days % 7) + 7) % 7; };
@@ -29,7 +35,14 @@ export const normalizeWeek = (raw) => {
   })).filter((one) => one.what && one.days.length);
   // The limit belongs to the generated timetable. A full week still has
   // room for what the player promised, even after it is generated again.
-  const hours = [...all.filter((one) => one.meeting && one.with), ...all.filter((one) => !one.meeting).slice(0, WEEK_MOST)];
+  // Older games may have saved the same arrangement twice. A later
+  // agreement supersedes the first, which may still be on the old day.
+  const meetings = new Map();
+  for (const hour of all) {
+    const key = meetingKey(hour.meeting);
+    if (key && hour.with) meetings.set(JSON.stringify([hour.with, key]), hour);
+  }
+  const hours = [...meetings.values(), ...all.filter((one) => !one.meeting).slice(0, WEEK_MOST)];
   return hours.length ? { key: clean(raw.key, 400), since: clean(raw.since, 20), hours } : null;
 };
 // What a week rests on. `stage`: where they stand by the scenario's own world (a school year, holidays).
@@ -44,11 +57,13 @@ export const meetingTold = (hour) => `${hour.meeting} every ${WEEKDAYS[hour.days
 export const withMeeting = (person, who, change) => {
   if (!change) return person;
   const hours = list(person.week?.hours);
-  const before = meetingsWith(person, who).find((one) => fold(one.meeting) === fold(change.which || change.meeting));
+  const key = meetingKey(change.which || change.meeting);
+  if (!key) return person;
+  const before = meetingsWith(person, who).find((one) => meetingKey(one.meeting) === key);
   if (change.which && !before) return person;
   if (change.end && !before) return person;
   const days = WEEKDAYS.includes(change.weekday) ? [WEEKDAYS.indexOf(change.weekday)] : before?.days;
-  const meeting = change.meeting || before?.meeting;
+  const meeting = before && (!change.meeting || meetingKey(change.meeting) === key) ? before.meeting : change.meeting;
   if (!change.end && (!days || !meeting)) return person;
   const rest = hours.filter((one) => one !== before);
   if (!change.end) {
@@ -91,7 +106,7 @@ export const meetingsIn = (person, from, span, most, nearby) => {
 export const withWeek = (person, hours, { date, stage = "" }) => {
   const meetings = list(person.week?.hours).filter((one) => one.meeting);
   const was = new Map(list(person.week?.hours).filter((one) => !one.meeting).map((one) => [fold(one.what), one]));
-  const ordinary = list(hours).filter((one) => !meetings.some((fixed) => fold(one.what).includes(fold(fixed.meeting))));
+  const ordinary = list(hours).filter((one) => !meetings.some((fixed) => meetingKey(one.what).includes(meetingKey(fixed.meeting))));
   const week = normalizeWeek({ key: weekKey(person, stage), since: date, hours: [...meetings, ...ordinary.map((one) => { const before = was.get(fold(one.what)); return before ? { ...one, last: before.last, note: before.note } : one; })] });
   return week ? { ...person, week } : person;
 };
