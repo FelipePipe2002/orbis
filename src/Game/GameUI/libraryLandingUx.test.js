@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+const css = fs.readFileSync(new URL("./orbis/library.css", import.meta.url), "utf8");
 const source = fs.readFileSync(new URL("./libraryBar.jsx", import.meta.url), "utf8");
 
 test("desktop library chrome stays grouped and uses named icon actions", () => {
@@ -21,19 +22,17 @@ test("desktop library chrome stays grouped and uses named icon actions", () => {
 });
 
 test("library landing uses one meaningful browse collection instead of duplicate sort shelves", () => {
-  // A shelf's heading can carry an action (Recently deleted's Empty), and
-  // keeps its divider.
-  assert.match(source, /const MenuRow = \(\{ action, children, description, emptyText, icon, title \}\) =>/);
-  assert.match(source, /<div style=\{\{ background: "rgba\(255,255,255,0\.08\)", flex: 1, height: 1 \}\} \/>/);
-  assert.match(source, /const LibraryCollection = \(\{ children, controls, description, emptyText, title \}\) =>/);
+  assert.match(source, /const MenuRow = \(\{ action, children, description, title \}\) =>/);
+  assert.match(source, /const LibraryCollection = \(\{ children, controls, emptyText, title, list \}\) =>/);
   assert.match(source, /const LIBRARY_GRID_TEMPLATE = "repeat\(auto-fill, minmax\(min\(100%, 16\.5rem\), 1fr\)\)"/);
   assert.match(source, /gridTemplateColumns: LIBRARY_GRID_TEMPLATE/);
   assert.doesNotMatch(source, /LIBRARY_GRID_MAX_WIDTH/);
-  assert.ok((source.match(/<section style=\{\{ marginBottom: isMobile \? "1\.75rem"/g) || []).length >= 2);
-  assert.match(source, /lastPlayedGames\.slice\(0, isMobile \? 5 : 6\)/);
-  assert.match(source, /title="Continue Playing"/);
+  assert.match(source, /const resumeGame = lastPlayedGames\[0\]/);
+  assert.match(source, /onClick=\{\(\) => onActivate\(game.id\)\}>\s+<ButtonIcon kind="play" \/> Continue Playing/);
+  assert.equal(source.match(/<GameCard key=/g)?.length, 1);
+  assert.equal(source.match(/<ScenarioCard\s/g)?.length, 1);
   assert.match(source, /title="All Games"/);
-  assert.match(source, /title="Recently Used"/);
+  assert.match(source, /value="recent">Recently used/);
   assert.match(source, /title="Scenario Library"/);
   assert.doesNotMatch(source, /title="Most Played"/);
   assert.doesNotMatch(source, /title="Last Updated"/);
@@ -52,13 +51,11 @@ test("games and scenarios expose search, filters and in-place sorting", () => {
 });
 
 
-test("scenario cards deliberately strengthen contrast behind authored text", () => {
-  assert.match(source, /const SCENARIO_CARD_TEXT_SHADOW = "0 1px 2px rgba\(0,0,0,0\.96\), 0 6px 18px rgba\(0,0,0,0\.82\), 0 16px 34px rgba\(0,0,0,0\.64\)"/);
-  // One even tint over the cover, on the scenario card and on the game card.
-  assert.match(source, /const COVER_TINT = "inset 0 0 0 100vmax rgba\(4,6,12,0\.\d+\)"/);
-  assert.equal(source.split("boxShadow: COVER_TINT,").length - 1, 2);
-  assert.match(source, /color: "rgba\(248,248,250,0\.96\)"/);
-  assert.match(source, /textShadow: SCENARIO_CARD_TEXT_SHADOW/);
+test("readable captions stay separate from the authored cover", () => {
+  assert.match(source, /<Cover url=\{cardImageUrl\} accent=\{scenario.accentColor\} \/>\s+<\/button>\s+<div className="library-copy">/);
+  assert.match(source, /borderColor: accent \|\| undefined/);
+  assert.doesNotMatch(source, /COVER_TINT|SCENARIO_CARD_TEXT_SHADOW/);
+  assert.match(css, /\.library-scenario\[data-selected\]/);
 });
 
 test("game and scenario actions use the same compact icon vocabulary", () => {
@@ -79,11 +76,10 @@ test("a scenario's Update shows that it is working, and takes no second press", 
   assert.match(source, /\? <><ButtonIcon kind="working" \/> Updating…<\/>/);
   assert.match(source, /aria-busy=\{updating \|\| undefined\}/);
   assert.match(source, /disabled=\{updating\}/);
-  // The same scenario can sit on both shelves (Recently Used and the Scenario
-  // Library): every card of it is told.
-  assert.equal(source.match(/onUpdate=\{handleScenarioUpdate\}/g)?.length, 2);
-  assert.equal(source.match(/updating=\{updatingScenarioIds\.has\(scenario\.id\)\}/g)?.length, 2);
-  assert.equal(source.match(/updateNote=\{scenarioUpdateNotes\.get\(scenario\.id\) \?\? ""\}/g)?.length, 2);
+  // A single library entry owns the update progress and outcome.
+  assert.equal(source.match(/onUpdate=\{handleScenarioUpdate\}/g)?.length, 1);
+  assert.equal(source.match(/updating=\{updatingScenarioIds\.has\(scenario\.id\)\}/g)?.length, 1);
+  assert.equal(source.match(/updateNote=\{scenarioUpdateNotes\.get\(scenario\.id\) \?\? ""\}/g)?.length, 1);
   // Which ones are updating is kept outside the component (a game started
   // meanwhile remounts it), a second press starts nothing, and a failed
   // update gives the button back.
@@ -110,9 +106,8 @@ test("a copy downloaded the old way asks for its Update in the open, and an edit
   // why it should be updated where it can be read, not only in a tooltip, in
   // the Recently Used row and in the library's grid.
   assert.match(source, /^const UPDATE_UNCHECKED_NOTE = "This copy was downloaded before the community hub started checking its files\. [^"]+";$/m);
-  assert.match(source, /\{updateReason === "unchecked" && !updating && \(/);
-  assert.match(source, /<span style=\{\{ flex: "1 1 10rem" \}\}>\{UPDATE_UNCHECKED_NOTE\}<\/span>/);
-  assert.equal(source.match(/updateReason=\{scenarioUpdateReason\(scenario\)\}/g)?.length, 2);
+  assert.match(source, /\{updateReason === "unchecked" && !updating && <p role="note">\{UPDATE_UNCHECKED_NOTE\}<\/p>/);
+  assert.equal(source.match(/updateReason=\{scenarioUpdateReason\(scenario\)\}/g)?.length, 1);
   assert.match(source, /const scenarioUpdateReason = \(scenario\) =>\s+hubUpdateReason\(scenario, scenario\.hubOrigin \? hubPostById\?\.\[scenario\.hubOrigin\.postId\] : null\);/);
   // The posts are looked up for every scenario from the hub, edited or not.
   assert.match(source, /activeTab !== "scenarios" \|\| !scenarios\.some\(\(entry\) => entry\.hubOrigin\)\) return undefined;/);
@@ -122,7 +117,7 @@ test("a copy downloaded the old way asks for its Update in the open, and an edit
   // the reason: it replaces the player's changes.
   assert.match(source, /const updateIsPrimary = updateAvailable && !scenario\.hubOrigin\?\.editedAt;/);
   assert.match(source, /onClick=\{\(\) => \(updateIsPrimary \? onUpdate\(scenario\) : onPlay\(scenario\)\)\}/);
-  assert.match(source, /\{!updateIsPrimary && \(\s+<button\s+className="oh-tap-row"\s+onClick=\{\(\) => onUpdate\(scenario\)\}/);
+  assert.match(source, /updateAvailable && !updateIsPrimary && !updating && \(\s+<Button onClick=\{\(\) => onUpdate\(scenario\)\}/);
 
   // That press only opens the question. It is asked in the library's own
   // prompt, not window.confirm, and nothing but its first button updates.
@@ -218,21 +213,18 @@ test("the UI refresh intentionally leaves the decorative page background for lat
 // "Restyle this ui so the tabs that are currently on top appear as semi square
 // buttons on a menu on the left side of the screen. restyle all 4 main menu
 // pages to fit better like this." (the owner, 2026-10-14)
-test("on a wide screen the main menu's pages are rounded squares on a rail down the left", () => {
+test("on a wide screen the main menu's pages are named buttons on a rail down the left", () => {
   assert.match(source, /const MENU_TABS = Object\.freeze\(\[\s+Object\.freeze\(\{ id: "games", label: "Games" \}\),\s+Object\.freeze\(\{ id: "scenarios", label: "Scenarios" \}\),\s+Object\.freeze\(\{ id: "community", label: "Community" \}\),\s+\]\);/);
-  const rail = source.slice(source.indexOf("const railButtonStyle = "), source.indexOf("// On a touch screen .oh-tap"));
-  // Semi-square: rounded corners, square proportions, the icon over the name.
-  assert.match(rail, /borderRadius: "16px",/);
-  assert.match(rail, /flexDirection: "column",/);
-  assert.match(rail, /height: "5\.1rem",/);
-  assert.match(rail, /width: "5\.4rem",/);
-  assert.doesNotMatch(rail.slice(0, rail.indexOf("const MenuRail = ")), /999px/, "no pill among the rail's buttons");
+  const rail = source.slice(source.indexOf("const MenuRail = "), source.indexOf("// On a touch screen .oh-tap"));
+  assert.match(rail, /<nav className="library-rail"/);
+  assert.match(css, /\.library-rail \{\s+display: flex; flex-direction: column;/);
+  assert.match(css, /\.library-rail button, \.library-mobile button [^}]*min-height: 48px/);
   // One per page, each with its own icon, the open one marked as the current page.
   assert.match(rail, /\{MENU_TABS\.map\(\(tab\) => \(\s+<button\s+key=\{tab\.id\}\s+aria-current=\{activeTab === tab\.id \? "page" : undefined\}/);
   assert.match(rail, /<ButtonIcon kind=\{tab\.id\} size=\{MENU_RAIL_ICON\} \/>/);
   for (const kind of ["games", "scenarios", "community"]) assert.match(source, new RegExp(`case "${kind}":`));
   // The mark and the name at its head, Settings at its foot.
-  assert.ok(rail.indexOf("Open Historia") < rail.indexOf("MENU_TABS.map"));
+  assert.ok(rail.includes("Orbis") && rail.indexOf("Orbis") < rail.indexOf("MENU_TABS.map"));
   assert.ok(rail.indexOf("<div style={{ flex: 1, minHeight: \"0.6rem\" }} />") < rail.indexOf("<span>Settings</span>"));
   // Grey, as every control on these screens.
   assert.doesNotMatch(rail, /#2bc1f3|rgba\(43, ?193, ?243/i);
@@ -240,13 +232,13 @@ test("on a wide screen the main menu's pages are rounded squares on a rail down 
 
 test("each page has a header of its own on a wide screen: its name and its actions; a phone keeps the row of pages", () => {
   const menu = source.slice(source.indexOf("{/* The Main Menu: a full page over everything in-game."), source.indexOf("<EditorDrawer"));
-  assert.match(menu, /flexDirection: isMobile \? "column" : "row",/);
+  assert.match(menu, /flexDirection: isMobile \? "column" : "row"/);
   assert.match(menu, /<MenuRail activeTab=\{activeTab\} onOpenHistory=\{\(\) => setHistoryOpen\(true\)\} onOpenSettings=\{onOpenSettings\} onTab=\{setActiveTab\} \/>/);
-  assert.match(menu, /<h1 style=\{\{[^}]*\}\}>\s+\{MENU_TABS\.find\(\(tab\) => tab\.id === activeTab\)\?\.label \?\? ""\}\s+<\/h1>/);
+  assert.match(menu, /<h1>\s+\{MENU_TABS\.find\(\(tab\) => tab\.id === activeTab\)\?\.label \?\? ""\}\s+<\/h1>/);
   assert.match(menu, /\{tabActions\.map\(\(\{ icon, label, run \}\) => \(/);
   // A phone: the pages across the top, the actions heading the page by name.
   // A phone's header stands on a solid backdrop, so its row of pages reads over the library scrolling under it.
-  assert.match(menu, /\{isMobile \? \(\s+<div style=\{\{ background: "var\(--oh-ui-overlay-strong, rgba\(15,15,17,0\.92\)\)", backdropFilter: "blur\(14px\)", borderBottom: "1px solid rgba\(255,255,255,0\.08\)", flexShrink: 0 \}\}>/);
+  assert.match(menu, /\{isMobile \? \(\s+<div className="library-mobile">/);
   assert.match(menu, /\{isMobile && \(typeof onOpenSettings === "function" \|\| tabActions\.length > 0\) && \(/);
   // The Community page's controls stay together on the right of its help.
   const hub = fs.readFileSync(new URL("./communityHub.jsx", import.meta.url), "utf8");

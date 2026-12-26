@@ -124,6 +124,19 @@ const NEW_UPDATES = [
           "Under People, see what someone has asked of you. Their unspoken wishes stay private.",
         ] },
       ],
+    }, {
+      theme: "mapmakersDesk",
+      title: "Your library",
+      lead: "Continue your latest game at the top of the page. Compare your saves by country, date and round in the list below.",
+      sections: [
+        { heading: "Games", icon: "book", items: [
+          "Choose New Game to browse scenarios. Use the menu beside a save to rename, copy, export or archive it.",
+        ] },
+        { heading: "Scenarios", icon: "map", items: [
+          "The Scenarios page shows each scenario once. Sort by Recently used to find one you played before.",
+          "Create Scenario is now at the top of the page, even while you search.",
+        ] },
+      ],
       button: "Back to the game",
     }],
   },

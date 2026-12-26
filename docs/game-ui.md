@@ -169,47 +169,47 @@ The app boots into the menu **with no game loaded behind it**, and closing the m
 
 ### 4.2 Menu chrome
 
-Full-page overlay at z 10046. On a wide screen the pages are a **rail down the left** (`MenuRail` in `libraryBar.jsx`, 6.9rem wide): the logo and the name at its head, a rounded square (16px corners, icon over name) for each of `MENU_TABS` (Games, Scenarios, Community; the open one marked `aria-current="page"`), and **Settings** at its foot. Right of it, each page has a header of its own: the page's name as an `<h1>` and that page's actions. On a phone the pages stay a row of buttons across the top and the actions head the page by name. The content column grows to **3000px** before capping, so 2560px and 3440px displays use substantially more of the viewport instead of rendering a 1080p-era island in the middle. Card widths remain independently capped, so additional width yields more cards per row rather than oversized cards; very wide displays still retain deliberate outer gutters instead of pinning chrome to the physical screen edges.
+The full-page overlay sits at z 10046. On desktop, `MenuRail` has the logo at the top, Games, Scenarios and Community down the side, and Settings at the bottom. On a phone, navigation runs across the top. The logo opens Update history in either layout. Layout rules live in `orbis/library.css`.
 
 | Tab | Content | Component |
 |---|---|---|
-| Games | `MenuRow`s: 🕐 Last Played, 🔥 Most Played, 🗄️ Archived, 🗑️ Recently deleted | `GameCard`, `DeletedCard` |
-| Scenarios | 🔥 Most Played, 🕐 Last Updated, ✦ Your Scenarios (with `CreateScenarioTile`), 🗑️ Recently deleted | `ScenarioCard`, `DeletedCard` |
+| Games | Continue Playing, searchable save list and Recently deleted | `ResumeGame`, `GameCard`, `DeletedCard` |
+| Scenarios | Scenario Library and Recently deleted | `ScenarioCard`, `DeletedCard` |
 | Community | Lazy `CommunityPanel fullPage` | `communityHub.jsx` |
 
-Header utility actions use the shared inline `ButtonIcon` glyphs: **Refresh** and the tab-specific **Import Game** / **Import Scenario** action (Settings is on the rail). The labels remain visible on desktop and use the same icon vocabulary on phones.
+New Game takes the player from Games to Scenarios. Create Scenario opens the editor. These actions sit alongside Refresh and Import Game or Import Scenario, and remain available during search.
 
 Scrollbars everywhere are thin and dark (`styles.css`: `scrollbar-color: rgba(255, 255, 255, 0.16) transparent`, brighter on hover, a `::-webkit-scrollbar` fallback where `scrollbar-color` is unsupported) so they never show as a white bar.
 
-Each `MenuRow` carries a short description plus a subtle divider. Desktop rows use a responsive grid so a populated library scales across the available width; phones retain horizontally scrollable shelves. Sparse libraries are not stretched into oversized feature cards.
+Save rows use the same columns for country, date, round and pending actions and events. At narrow widths the facts wrap beneath the name. Scenario covers sit above the text. The colour chosen by the author marks the bottom of each illustration.
 
 The Games tab's empty state ("No games yet") offers **Start from a scenario** / **Browse community scenarios** shortcuts.
 
-**Skeletons** (`menuSkeleton.jsx`): while a page, or what it lists, is on its way, the page shows the outlines of its cards where the cards will be, with a glimmer passing over them, and never the word "Loading" (the owner, 2026-10-14: "it should show outlines of where all the games/scenarios go with a glimmer animation (like youtube loading does)"). Each outline has its card's corners, least height, padding and parts: `GameCardSkeleton` and `ScenarioCardSkeleton` (24px, 14rem / 15rem, 1.2rem), handed to the Games and Scenarios tabs' `LibraryCollection` as its children until the library has come (`!loaded`: one child either way, so an empty view still says so; the Scenarios tab keeps its **+** first); `CommunitySkeleton` (the browse grid's posts: 16:9 cover, author, description, counts and pills) for the Community tab's `Suspense` fallback, with its help, controls and licence line, and for `communityHub.jsx` while the hub's list is fetched. The glimmer is `.oh-skeleton` in `styles.css`: one flat translucent band per card carried across it with `translateX` and clipped to its corners, no gradient (`noGradients.test.js`); under reduced motion it is not seen and the outlines stand still. Outlines are `aria-hidden`; a screen reader is told by a `role="status"` line it alone reads (`.oh-visually-hidden`), in the words the pages used to show. Tests: `GameUI/menuSkeleton.test.js` renders them (esbuild + `react-dom/server`).
+`menuSkeleton.jsx` reserves space for rows or covers while loading. Only screen readers announce the loading message. Reduce motion disables the glimmer.
 
 **Recently deleted** (`RecentlyDeletedRow`) lists what delete moved to the trash (`GET /api/trash`, read each time the menu opens and after a delete): the games on the Games tab and the scenarios on the Scenarios tab, each card with **Restore**, and the row with **Empty** (a `window.confirm`, for that tab's kind only). Its description and the delete confirmation say how long an item can be restored: 30 days on the desktop, and on the web and Android a week while it is among the last five deleted (the reply's `keepDays` / `keepCount`). It is hidden while empty, and where the store refuses the trash (the desktop serves it only to its own machine); the delete confirmation then only asks.
 
-### 4.3 Menu shelves (derived, memoized)
+### 4.3 Browse order
 
-| Shelf | Sort | Source |
+| List | Order | Source |
 |---|---|---|
-| `lastPlayedGames` | `lastPlayedAt` desc | `games` |
-| `mostPlayedGames` | `playCount` desc, then `round` | `games` |
-| `mostPlayedScenarios` | `playCount` desc, then `gameCount` | `scenarios` |
+| `lastPlayedGames` | Current game first, then most recently played. The first entry appears at cover size in the default view. | Visible saves |
+| `browsedGames` | Recently played, most turns, most played or name | Active, all or archived games matching the search |
+| `browsedScenarios` | Recently used, recently updated, most played or name | Matching scenarios in the selected view |
 | `lastUpdatedScenarios` | `updatedAt` desc | `scenarios` |
 | `yourScenarios` | filter `!hubOrigin` or `hubOrigin.editedAt` (a hub import the player has edited), and not the untouched built-in | `scenarios` |
 
 ### 4.4 Cards
 
-**`GameCard`** (`libraryBar.jsx`) — cover image + accent gradient; shows country/date/round, pending-action & event counts. Buttons:
+**`GameCard`** shows a save and offers Play and a menu for Edit, Clone, Archive, Export and Delete where permitted. Export reminds players that conversations, advisors and events travel with the file.
 
 | Button | Handler | Effect |
 |---|---|---|
-| Play / Current | `onActivate`→`handleGameActivate` | `activateGame(id)`; closes menu (module flag first) |
+| Play or Continue Playing | `onActivate` → `handleGameActivate` | Enters the selected game and closes the menu |
 | Edit | `onEdit`→`openGameEditor` | `loadGameDetails` → editor drawer |
 | Clone Game | `onClone`→`handleGameClone` | `createGame({seedGameId, setActive})` → editor |
 
-**`ScenarioCard`** (`libraryBar.jsx`) — asset badges (Cities/Colors/Countries/Regions PMTiles), game count. Cover art receives a stronger dark scrim and the title/body copy uses a dedicated multi-layer text shadow so authored scenario text stays legible over bright or detailed images without an opaque text panel. Buttons:
+**`ScenarioCard`** shows the cover, description, game count, open suggestions and any update result. An edited scenario always keeps New Game first.
 
 | Button | Handler | Effect |
 |---|---|---|

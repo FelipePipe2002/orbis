@@ -14,15 +14,13 @@ const mapMode = read("./MapModeSelector.jsx");
 const settings = read("./settings.jsx");
 const css = read("../../styles.css");
 
-test("Rostra preserves upstream theme coverage and tints only its remaining neutral controls", () => {
-  assert.match(library, /background: "var\(--oh-ui-header, #0b0b0d\)"/);
-  assert.match(library, /background: active \? "var\(--oh-ui-active, rgba\(255,255,255,0\.11\)\)"/);
-  assert.match(library, /const themeButtonStyle = \{[\s\S]*?background: "var\(--oh-ui-overlay-card,/);
-  assert.match(library, /const themeSurfaceStyle = \{[\s\S]*?border: "1px solid var\(--oh-ui-line,/);
-  assert.match(library, /const editorNavButtonStyle = \(active\) => \(\{[\s\S]*?background: active \? "var\(--oh-ui-active,/);
-  assert.match(library, /const CreateScenarioTile = [\s\S]*?background: "var\(--oh-ui-overlay-card,/);
+test("the library uses the shared Orbis control palette and preserves authored accents", () => {
+  assert.match(library, /const themeButtonStyle = \{[\s\S]*?background: "var\(--orb-raised\)"/);
+  assert.match(library, /const themeSurfaceStyle = \{[\s\S]*?border: "1px solid var\(--orb-line-soft\)"/);
+  assert.match(library, /const editorNavButtonStyle = \(active\) => \(\{[\s\S]*?background: active \? "var\(--orb-raised\)"/);
+  assert.match(library, /label: "Create Scenario", run: handleCreateScenario/);
   assert.equal((library.match(/data-oh-theme-nav=""/g) || []).length, 3);
-  assert.match(library, /const accent = record\.accentColor \|\| "#a1a1aa"/);
+  assert.match(library, /const accent = record\.accentColor \|\| DEFAULT_ACCENT_COLOR/);
   assert.match(css, /@media \(hover: hover\) \{[\s\S]*?\[data-oh-theme-nav\]:hover:not\(:disabled\)/);
   assert.match(css, /color-mix\(in srgb, var\(--oh-ui-accent\) 38%, transparent\)/);
 });

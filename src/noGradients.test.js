@@ -6,15 +6,12 @@ import { fileURLToPath } from "node:url";
 
 // The interface is flat: no surface fades from one colour into another. A
 // panel is one grey, a button one colour, and a picture that text stands on
-// gets one even tint or a solid strip. The one fade kept is the Accent, the
-// colour an author picks for a scenario (and a game takes from it), which
-// glows in the corner of its card.
+// gets one even tint or a solid strip.
 //
 // Anything else that still spells a gradient is listed here with why it is
 // not one to the eye: two flat colours meeting at a hard edge, a hairline
 // pattern, or an effect on the map itself.
 const ALLOWED = [
-  { file: "src/Game/GameUI/libraryBar.jsx", has: "accentColor}", why: "the Accent of a scenario or a game" },
   { file: "src/Game/Map/World.jsx", has: "radial-gradient(circle, #fff 0 7%", why: "the flash of a strike on the map, not a surface" },
   { file: "src/styles.css", has: "1px, transparent 1px)", why: "grid lines one pixel wide" },
 ];
@@ -35,7 +32,7 @@ const sources = [
   path.join(root, "index.html"),
 ].map((full) => ({ file: path.relative(root, full).split(path.sep).join("/"), lines: readFileSync(full, "utf8").split(/\r?\n/) }));
 
-test("no surface of the interface is a gradient, the Accent aside", () => {
+test("no surface of the interface is a gradient", () => {
   const offenders = [];
   for (const { file, lines } of sources) {
     lines.forEach((line, index) => {

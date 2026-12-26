@@ -37,12 +37,13 @@ test("Country and Advisor use a shared chrome palette without editing charts or 
   assert.match(advisor, /\.oh-advisor-message-body\[data-role="error"\]/);
   assert.doesNotMatch(palette, /writeWorldState|writeJson|saveGame|countryColor|partyColor/);
 });
-test("the main menu, its pages and the popups take the theme, the original colours as fallbacks", () => {
+test("the main menu, its pages and the popups take the theme", () => {
   const menu = read("./libraryBar.jsx");
-  assert.match(menu, /background:\r?\n\s*"var\(--oh-ui-bg, #0f0f11\)",/);
-  assert.match(menu, /background: "var\(--oh-ui-header, #0b0b0d\)",\r?\n\s*borderRight:/, "the rail");
-  assert.match(menu, /const themeSurfaceStyle = \{\r?\n\s*background: "var\(--oh-ui-surface, #12141a\)",/, "cards and dialogs");
-  assert.match(menu, /background: active \? "var\(--oh-ui-active, rgba\(255,255,255,0\.11\)\)"/);
+  const css = read("./orbis/library.css");
+  assert.match(css, /background: var\(--orb-ground\)/);
+  assert.match(css, /\.library-rail, \.library-heading, \.library-mobile [^}]*var\(--orb-panel\)/);
+  assert.match(menu, /const themeSurfaceStyle = \{\s+background: "var\(--orb-raised\)",/);
+  assert.match(css, /aria-current="page"[^}]*var\(--orb-brass-bright\)/);
   assert.doesNotMatch(menu, /"#12141a"/);
   assert.match(read("./communityHub.jsx"), /background: "var\(--oh-ui-surface, #12141a\)",/);
   for (const toast of ["generationRatingToast", "fallbackSwitchNotice", "agentWaitingNotice", "bordersFallbackNotice"]) {

@@ -201,18 +201,21 @@ const NoticePages = ({ updates = [], onClose }) => {
         </div>
         <div style={{ alignItems: "center", display: "flex", flex: "0 0 auto", flexWrap: "wrap", gap: "0.6rem", justifyContent: several ? "space-between" : "flex-end" }}>
           {several && (
-            <div style={{ alignItems: "center", display: "flex", gap: "0.55rem" }}>
+            <div style={{ alignItems: "center", display: "flex", gap: "0.25rem", maxWidth: "100%" }}>
               <button aria-label="Previous" className="oh-tap" disabled={at === 0} onClick={() => move(-1)} style={{ ...arrow(at === 0), ...chrome.arrow }} type="button">‹</button>
-              <div aria-label={`Update notice ${at + 1} of ${pages.length}`} style={{ display: "flex", gap: "0.35rem" }}>
+              <div aria-label={`Update notice ${at + 1} of ${pages.length}`} style={{ display: "flex", minWidth: 0, overflowX: "auto" }}>
                 {pages.map((entry, index) => (
                   <button
                     aria-label={entry.banner.title}
                     className="oh-tap"
                     key={entry.key}
                     onClick={() => setAt(index)}
-                    style={{ background: index === at ? chrome.dot.on : chrome.dot.off, border: "none", borderRadius: chrome.dot.radius ?? "999px", cursor: "pointer", height: "0.5rem", padding: 0, transition: "width 200ms cubic-bezier(0.2, 0.7, 0.2, 1)", width: index === at ? "1.4rem" : "0.5rem" }}
+                    aria-current={index === at ? "step" : undefined}
+                    style={{ display: "grid", placeItems: "center", flex: "none", background: "transparent", border: 0, cursor: "pointer", minWidth: 28, minHeight: 32, padding: 0 }}
                     type="button"
-                  />
+                  >
+                    <span aria-hidden="true" style={{ background: index === at ? chrome.dot.on : chrome.dot.off, borderRadius: chrome.dot.radius ?? "999px", height: "0.5rem", width: index === at ? "1.4rem" : "0.5rem" }} />
+                  </button>
                 ))}
               </div>
               <button aria-label="Next" className="oh-tap" disabled={last} onClick={() => move(1)} style={{ ...arrow(last), ...chrome.arrow }} type="button">›</button>
