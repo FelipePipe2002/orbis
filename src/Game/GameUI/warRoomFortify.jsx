@@ -26,12 +26,12 @@ import { SAFE_BOTTOM, SAFE_LEFT } from "../../runtime/mobileUi.js";
 import { normalizeFortifications } from "../../runtime/warGeography.js";
 import { lineColour, stillBuilding } from "../Map/warRoomMarks.js";
 import { useWarRoom } from "../Map/warRoomStore.js";
-import { AMBER, BONE, BONE_SOFT, BRASS, STEEL, keyStyle, linkStyle, plateStyle, stencilStyle, trayStyle } from "./warRoomTheme.js";
+import { AMBER, BONE, BONE_SOFT, BRASS, STEEL, keyStyle, linkStyle, plateStyle, stencilStyle, trayStyle } from "./orbis/command.js";
 
 // The levels a line may be built to: a line nobody passes (10) is the
 // scenario's to draw, not a country's to build (runtime/fortifyCost.js FORTIFY_LEVEL_MOST).
 const LEVELS = Object.freeze([3, 4, 5, 6, 7, 8, 9]);
-const softText = { color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4 };
+const softText = { color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4 };
 const fold = (value) => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
 // What a line of a level is called.
@@ -68,14 +68,14 @@ export const BuildTime = ({ days }) => {
 export const besideRailStyle = (rail, isMobile) => ({
   ...plateStyle(),
   border: `2px solid ${STEEL.seam}`,
-  borderRadius: "4px",
+  borderRadius: "var(--orb-radius-in)",
   bottom: isMobile ? `calc(7.5rem + ${SAFE_BOTTOM})` : `calc(1.6rem + ${SAFE_BOTTOM})`,
-  boxShadow: `inset 0 1px 0 ${STEEL.lip}, 0 3px 12px rgba(0,0,0,0.5)`,
+  boxShadow: `inset 0 1px 0 ${STEEL.lip}var(--orb-shadow)`,
   boxSizing: "border-box",
   color: BONE,
   display: "flex",
   flexDirection: "column",
-  fontFamily: "sans-serif",
+  fontFamily: "var(--orb-body)",
   gap: "0.4rem",
   left: rail > 0 ? `calc(${rail}px + 1.5rem)` : `calc(${SAFE_LEFT} + 1.5rem)`,
   maxHeight: isMobile ? "calc(100vh - 13rem)" : "calc(100vh - 11rem)",
@@ -104,7 +104,7 @@ export const FortifyPlate = ({ isMobile, draft, level, world, country, gameDate,
   return (
     <div role="dialog" aria-label="Fortified line" data-oh-war-room-fortify="" style={besideRailStyle(rail, isMobile)}>
       <div style={{ alignItems: "baseline", display: "flex", gap: "0.6rem" }}>
-        <div style={{ ...stencilStyle, fontSize: "0.72rem" }}>Fortified line</div>
+        <div style={{ ...stencilStyle, fontSize: "var(--orb-small)" }}>Fortified line</div>
         <div style={softText}>{cost.km} km long</div>
       </div>
       <div role="radiogroup" aria-label="How strong it is to be" style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
@@ -122,11 +122,11 @@ export const FortifyPlate = ({ isMobile, draft, level, world, country, gameDate,
           >{value}</button>
         ))}
       </div>
-      <div style={{ fontSize: "0.82rem", fontWeight: 700 }}>
+      <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>
         <span style={{ color: lineColour(cost.level) }}>Level {cost.level}</span> · <LevelWord level={cost.level} />
       </div>
       <div style={softText}><Holds level={cost.level} /></div>
-      <div data-oh-war-room-build-time="" style={{ color: AMBER, fontFamily: "sans-serif", fontSize: "0.86rem", fontWeight: 700 }}>
+      <div data-oh-war-room-build-time="" style={{ color: AMBER, fontFamily: "var(--orb-body)", fontSize: "var(--orb-base)", fontWeight: 700 }}>
         <BuildTime days={cost.days} />
       </div>
       {ready && <div style={softText}>It would stand from about {ready}.</div>}
@@ -146,7 +146,7 @@ export const FortifyPlate = ({ isMobile, draft, level, world, country, gameDate,
         maxLength={80}
         placeholder="Name the line (if you wish)"
         aria-label="Name the line"
-        style={{ backgroundColor: "rgba(0,0,0,0.5)", border: `1px solid ${STEEL.sunkLine}`, borderRadius: "3px", boxSizing: "border-box", color: BONE, fontFamily: "inherit", fontSize: "0.8rem", outline: "none", padding: "0.35rem 0.5rem", width: "100%" }}
+        style={{ backgroundColor: "var(--orb-sunken)", border: `1px solid ${STEEL.sunkLine}`, borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: BONE, fontFamily: "inherit", fontSize: "var(--orb-small)", outline: "none", padding: "0.35rem 0.5rem", width: "100%" }}
       />
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
         <button type="button" className="oh-tap" disabled={locked} onClick={() => onConfirm(name)} style={keyStyle(true, locked)}>Confirm</button>
@@ -161,7 +161,7 @@ export const FortifyPlate = ({ isMobile, draft, level, world, country, gameDate,
 const Heading = ({ children }) => (
   <div style={{ alignItems: "center", display: "flex", gap: "0.55rem", marginTop: "0.8rem" }}>
     <div style={stencilStyle}>{children}</div>
-    <div aria-hidden="true" style={{ background: "rgba(201,165,76,0.3)", flex: 1, height: "1px" }} />
+    <div aria-hidden="true" style={{ background: "var(--orb-watch-bg)", flex: 1, height: "1px" }} />
   </div>
 );
 
@@ -179,7 +179,7 @@ export const LinesList = ({ world, country, gameDate, locked, onStop }) => {
         const km = Math.round(lineKm(line.points));
         return (
           <div key={line.id} data-oh-war-room-line={line.id} style={{ ...trayStyle(false), borderLeft: `3px solid ${lineColour(line.level)}`, marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
-            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
               {line.name ? <span data-no-translate>{line.name}</span> : <LevelWord level={line.level} />}
             </div>
             <div style={softText}>

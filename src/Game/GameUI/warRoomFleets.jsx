@@ -22,11 +22,11 @@ import React, { useEffect, useState } from "react";
 import { kmOnMap } from "../../runtime/unitMotion.js";
 import { useWarRoom } from "../Map/warRoomStore.js";
 import { besideRailStyle } from "./warRoomFortify.jsx";
-import { BONE, BONE_SOFT, STEEL, keyStyle, linkStyle, stencilStyle, trayStyle } from "./warRoomTheme.js";
+import { BONE, BONE_SOFT, STEEL, keyStyle, linkStyle, stencilStyle, trayStyle } from "./orbis/command.js";
 
-const softText = { color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4 };
-const smallKey = (on, disabled) => ({ ...keyStyle(on, disabled), fontSize: "0.7rem", padding: "0.34rem 0.45rem" });
-const selectStyle = { backgroundColor: "rgba(0,0,0,0.5)", border: `1px solid ${STEEL.sunkLine}`, borderRadius: "3px", color: BONE, flex: 1, fontFamily: "inherit", fontSize: "0.78rem", minWidth: 0, padding: "0.3rem 0.4rem" };
+const softText = { color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4 };
+const smallKey = (on, disabled) => ({ ...keyStyle(on, disabled), fontSize: "var(--orb-small)", padding: "0.34rem 0.45rem" });
+const selectStyle = { backgroundColor: "var(--orb-sunken)", border: `1px solid ${STEEL.sunkLine}`, borderRadius: "var(--orb-radius-in)", color: BONE, flex: 1, fontFamily: "inherit", fontSize: "var(--orb-small)", minWidth: 0, padding: "0.3rem 0.4rem" };
 
 // The postures the war room gives, each with its key.
 const POSTURE_KEYS = Object.freeze(["patrol", "blockade", "assaulting", "holding", "withdrawing", "transit"]);
@@ -66,7 +66,7 @@ const OrderLine = ({ fleet }) => {
 const Heading = ({ children, style = null }) => (
   <div style={{ alignItems: "center", display: "flex", gap: "0.55rem", ...style }}>
     <div style={stencilStyle}>{children}</div>
-    <div aria-hidden="true" style={{ background: "rgba(201,165,76,0.3)", flex: 1, height: "1px" }} />
+    <div aria-hidden="true" style={{ background: "var(--orb-watch-bg)", flex: 1, height: "1px" }} />
   </div>
 );
 
@@ -92,7 +92,7 @@ export const FleetsPlate = ({ isMobile, fleets, picked, enemies, convoys, locked
   return (
     <div role="dialog" aria-label="Fleets" data-oh-war-room-fleets="" style={besideRailStyle(rail, isMobile)}>
       <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
-        <div style={{ ...stencilStyle, flex: 1, fontSize: "0.72rem" }}>Fleets</div>
+        <div style={{ ...stencilStyle, flex: 1, fontSize: "var(--orb-small)" }}>Fleets</div>
         <button type="button" onClick={onClose} style={linkStyle}>Close</button>
       </div>
       {fleets.length === 0 && <div style={softText}>You have no fleets.</div>}
@@ -106,9 +106,9 @@ export const FleetsPlate = ({ isMobile, fleets, picked, enemies, convoys, locked
             className="oh-tap"
             data-oh-war-room-fleet-key={entry.id}
             onClick={() => onPick(entry.id)}
-            style={{ ...trayStyle(entry.id === picked), alignItems: "baseline", color: BONE, cursor: "pointer", display: "flex", gap: "0.45rem", padding: "0.3rem 0.45rem", textAlign: "left" }}
+            style={{ ...trayStyle(entry.id === picked), alignItems: "baseline", color: BONE, cursor: "pointer", display: "flex", gap: "0.45rem", padding: "0.3rem 0.45rem", textAlign: "start" }}
           >
-            <span data-no-translate style={{ flex: 1, fontSize: "0.78rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
+            <span data-no-translate style={{ flex: 1, fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
             <span style={{ ...softText, flex: "0 0 auto" }}>{entry.strength}% · <PostureWord posture={entry.posture} /></span>
           </button>
         ))}
@@ -179,7 +179,7 @@ export const FleetsList = ({ fleets, picked, onPick }) => {
       {fleets.map((fleet) => (
         <div key={fleet.id} data-oh-war-room-fleet={fleet.id} style={{ ...trayStyle(fleet.id === picked), display: "flex", gap: "0.55rem", marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div data-no-translate style={{ fontSize: "0.8rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fleet.name}</div>
+            <div data-no-translate style={{ fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fleet.name}</div>
             <div style={softText}>{fleet.strength}% strength · <PostureWord posture={fleet.posture} /></div>
             <div style={softText}><OrderLine fleet={fleet} /></div>
           </div>

@@ -18,20 +18,20 @@ import React, { useEffect, useRef, useState } from "react";
 import { setWarRoom } from "../Map/warRoomStore.js";
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP } from "../../runtime/mobileUi.js";
 import { ADVISOR_SLIDE } from "./advisorSlide.js";
-import { BONE, BONE_FAINT, BONE_SOFT, BRASS, RED, RED_BRIGHT, STEEL, STENCIL, linkStyle, plateStyle, rivetStyle, stencilStyle } from "./warRoomTheme.js";
+import { BONE, BONE_FAINT, BONE_SOFT, BRASS, RED, RED_BRIGHT, STEEL, STENCIL, linkStyle, plateStyle, stencilStyle } from "./orbis/command.js";
 
 // The most formations one dispatch of a transporter carries (runtime/fronts/transports.js TRANSPORT_LOAD_MOST).
 const LOAD_MOST = 40;
 // The rail is as wide as one key and its lip.
-export const RAIL_WIDTH = "3.75rem";
-const KEY_SIZE = "3.05rem";
+export const RAIL_WIDTH = "6.5rem";
+const KEY_SIZE = "5.75rem";
 
 const Icon = ({ children, dashed = false }) => (
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "3.2 3.4" : undefined} aria-hidden="true">{children}</svg>
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "3.2 3.4" : undefined} aria-hidden="true">{children}</svg>
 );
 // A box drawn round troops.
 const SelectIcon = () => (
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3.5" y="3.5" width="13" height="13" rx="1" strokeDasharray="3 3.2" />
     <path d="M13 13l7.5 3-3.2 1.3L16 20.5z" fill="currentColor" strokeWidth="1.4" />
   </svg>
@@ -82,8 +82,8 @@ const keyLook = (on, disabled) => ({
   borderLeft: `1px solid ${on ? RED_BRIGHT : STEEL.raisedSide}`,
   borderRight: `1px solid ${STEEL.seam}`,
   borderBottom: `1px solid ${STEEL.seam}`,
-  borderRadius: "3px",
-  boxShadow: "0 1px 2px rgba(0,0,0,0.5)",
+  borderRadius: "var(--orb-radius-in)",
+  boxShadow: "var(--orb-shadow)",
   boxSizing: "border-box",
   color: disabled ? BONE_FAINT : BONE,
   cursor: disabled ? "default" : "pointer",
@@ -91,16 +91,15 @@ const keyLook = (on, disabled) => ({
   flex: "0 0 auto",
   flexDirection: "column",
   fontFamily: STENCIL,
-  fontSize: "0.56rem",
+  fontSize: "var(--orb-meta)",
   fontWeight: 700,
   gap: "0.16rem",
-  height: KEY_SIZE,
+  minHeight: 50,
   justifyContent: "center",
-  letterSpacing: "0.05em",
+  letterSpacing: "normal",
   lineHeight: 1,
   opacity: disabled ? 0.5 : 1,
-  padding: "0.2rem 0.05rem",
-  textTransform: "uppercase",
+  padding: "6px 3px",
   width: KEY_SIZE,
 });
 
@@ -108,7 +107,7 @@ const keyLook = (on, disabled) => ({
 const RailKey = ({ label, title, on, disabled = false, onClick, children }) => (
   <button type="button" className="oh-tap" aria-pressed={on === undefined ? undefined : on} disabled={disabled} onClick={onClick} title={title} aria-label={title} data-oh-war-room-key="" style={keyLook(on === true, disabled)}>
     {children}
-    <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "clip", whiteSpace: "nowrap" }}>{label}</span>
+    <span style={{ maxWidth: "100%", lineHeight: 1.2, overflowWrap: "anywhere" }}>{label}</span>
   </button>
 );
 
@@ -208,8 +207,8 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
           borderTop: `2px solid ${STEEL.seam}`,
           borderRight: `2px solid ${STEEL.seam}`,
           borderBottom: `2px solid ${STEEL.seam}`,
-          borderRadius: "0 5px 5px 0",
-          boxShadow: out ? `inset -1px 0 0 ${STEEL.lip}, 5px 0 18px rgba(0,0,0,0.5)` : "none",
+          borderRadius: "var(--orb-radius-in)",
+          boxShadow: out ? `inset -1px 0 0 ${STEEL.lip}var(--orb-shadow)` : "none",
           color: BONE,
           display: "flex",
           flexDirection: "column",
@@ -217,21 +216,21 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
           gap: "0.28rem",
           overflowY: "auto",
           overflowX: "hidden",
-          scrollbarWidth: "none",
+          scrollbarWidth: "thin",
           transform: out ? "translateX(0)" : "translateX(-100%)",
           transition: `transform ${ADVISOR_SLIDE}, box-shadow ${ADVISOR_SLIDE}`,
           visibility: shown ? "visible" : "hidden",
           zIndex: isMobile ? 10030 : 9997,
         }}
       >
-        <div style={{ ...stencilStyle, flex: "0 0 auto", fontSize: "0.58rem", letterSpacing: "0.14em" }}>Troops</div>
+        <div style={{ ...stencilStyle, flex: "0 0 auto", fontSize: "var(--orb-meta)", letterSpacing: "0.14em" }}>Troops</div>
         {/* How many are picked out: the number the keys below would order. */}
         <div
           role="status"
           title="Troops picked out"
           style={{
-            alignItems: "center", background: none ? "rgba(0,0,0,0.45)" : BRASS, border: `1px solid ${BRASS}`, borderRadius: "2px", boxSizing: "border-box", color: none ? BRASS : "#1c1608",
-            display: "flex", flex: "0 0 auto", fontFamily: STENCIL, fontSize: "0.86rem", fontWeight: 700, height: "1.45rem", justifyContent: "center", width: KEY_SIZE,
+            alignItems: "center", background: none ? "var(--orb-sunken)" : BRASS, border: `1px solid ${BRASS}`, borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: none ? BRASS : "var(--orb-text)",
+            display: "flex", flex: "0 0 auto", fontFamily: STENCIL, fontSize: "var(--orb-base)", fontWeight: 700, height: "1.45rem", justifyContent: "center", width: KEY_SIZE,
           }}
         >{selected.length}</div>
         <RailKey label="Select" title="Select troops: drag a box round them on the map" on={tool === "select"} disabled={locked} onClick={() => onTool("select")}><SelectIcon /></RailKey>
@@ -263,8 +262,6 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
         {navies && <RailKey label="Fleets" title="Fleets: command your fleets at sea" on={fleetsOut || tool === "fleet"} disabled={fleets === 0} onClick={onFleets}><FleetIcon /></RailKey>}
         {/* How well supplied the ground is, shaded on the map. */}
         <RailKey label="Supply" title="Supply: shade how well supplied the ground is" on={supply} onClick={onSupply}><SupplyIcon /></RailKey>
-        <span aria-hidden="true" style={rivetStyle({ left: `calc(0.16rem + ${SAFE_LEFT})`, top: "0.16rem" }, "0.34rem")} />
-        <span aria-hidden="true" style={rivetStyle({ right: "0.16rem", top: "0.16rem" }, "0.34rem")} />
       </div>
 
       {/* The tab that tucks the rail against the edge and brings it out again. */}
@@ -283,7 +280,7 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
           borderRight: `2px solid ${STEEL.seam}`,
           borderBottom: `2px solid ${STEEL.seam}`,
           borderLeft: "none",
-          borderRadius: "0 4px 4px 0",
+          borderRadius: "var(--orb-radius-in)",
           color: BRASS,
           cursor: "pointer",
           display: shown ? "flex" : "none",
@@ -312,8 +309,8 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
           style={{
             ...plate,
             border: `2px solid ${STEEL.seam}`,
-            borderRadius: "4px",
-            boxShadow: `inset 0 1px 0 ${STEEL.lip}, 0 3px 12px rgba(0,0,0,0.5)`,
+            borderRadius: "var(--orb-radius-in)",
+            boxShadow: `inset 0 1px 0 ${STEEL.lip}var(--orb-shadow)`,
             boxSizing: "border-box",
             color: BONE,
             display: "flex",
@@ -327,9 +324,9 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
             zIndex: isMobile ? 10031 : 9998,
           }}
         >
-          <div style={{ ...stencilStyle, fontSize: "0.66rem" }}>Carry the {selected.length} picked out</div>
-          {carriers.length === 0 && <div style={{ color: BONE_SOFT, fontSize: "0.74rem" }}>Nothing carries troops yet.</div>}
-          {selected.length > LOAD_MOST && <div style={{ color: BONE_SOFT, fontSize: "0.7rem", lineHeight: 1.35 }}>One dispatch carries {LOAD_MOST} formations at most: the rest stay where they are.</div>}
+          <div style={{ ...stencilStyle, fontSize: "var(--orb-meta)" }}>Carry the {selected.length} picked out</div>
+          {carriers.length === 0 && <div style={{ color: BONE_SOFT, fontSize: "var(--orb-small)" }}>Nothing carries troops yet.</div>}
+          {selected.length > LOAD_MOST && <div style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.35 }}>One dispatch carries {LOAD_MOST} formations at most: the rest stay where they are.</div>}
           {carriers.map((carrier) => {
             const Picture = CARRIER_ICONS[carrier.medium] ?? ShipIcon;
             // (A country with no navy, or no air force, has that carrier shown and cannot choose it: runtime/fronts/transports.js transportBar.)
@@ -349,19 +346,19 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
                   setChoosing(false);
                   onCarrier(carrier.medium);
                 }}
-                style={{ ...keyLook(false, barred), alignItems: "center", flexDirection: "row", fontSize: "0.76rem", gap: "0.55rem", height: "auto", justifyContent: "flex-start", padding: "0.4rem 0.55rem", textAlign: "left", width: "100%" }}
+                style={{ ...keyLook(false, barred), alignItems: "center", flexDirection: "row", fontSize: "var(--orb-small)", gap: "0.55rem", height: "auto", justifyContent: "flex-start", padding: "0.4rem 0.55rem", textAlign: "start", width: "100%" }}
               >
                 <Picture />
                 <span style={{ display: "flex", flexDirection: "column", gap: "0.14rem", minWidth: 0 }}>
                   <span><CarrierWord medium={carrier.medium} /></span>
-                  <span style={{ color: BONE_SOFT, fontFamily: "sans-serif", fontSize: "0.68rem", fontWeight: 400, letterSpacing: 0, textTransform: "none" }}>
+                  <span style={{ color: BONE_SOFT, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", fontWeight: 400, letterSpacing: 0, textTransform: "none" }}>
                     {carrier.bar === "no-navy" && <>You have no navy.</>}
                     {carrier.bar === "no-air-force" && <>You have no air force.</>}
                     {!barred && carrier.medium === "air" && <><span data-no-translate>{carrier.kind}</span> · {carrier.most} formations at most · {carrier.speed} km a day</>}
                     {!barred && carrier.medium !== "air" && <><span data-no-translate>{carrier.kind}</span> · {carrier.capacity} formations each · {carrier.speed} km a day</>}
                   </span>
                   {!barred && fewer && (
-                    <span style={{ color: BONE_SOFT, fontFamily: "sans-serif", fontSize: "0.68rem", fontWeight: 400, letterSpacing: 0, textTransform: "none" }}>{carrier.most} of the {selected.length} go: the rest stay where they are.</span>
+                    <span style={{ color: BONE_SOFT, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", fontWeight: 400, letterSpacing: 0, textTransform: "none" }}>{carrier.most} of the {selected.length} go: the rest stay where they are.</span>
                   )}
                 </span>
               </button>
@@ -379,12 +376,12 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
           style={{
             ...plate,
             border: `2px solid ${STEEL.seam}`,
-            borderRadius: "4px",
-            boxShadow: `inset 0 1px 0 ${STEEL.lip}, 0 3px 12px rgba(0,0,0,0.5)`,
+            borderRadius: "var(--orb-radius-in)",
+            boxShadow: `inset 0 1px 0 ${STEEL.lip}var(--orb-shadow)`,
             boxSizing: "border-box",
             color: BONE_SOFT,
-            fontFamily: "sans-serif",
-            fontSize: "0.74rem",
+            fontFamily: "var(--orb-body)",
+            fontSize: "var(--orb-small)",
             left: out ? `calc(${RAIL_WIDTH} + ${SAFE_LEFT} + 1.5rem)` : `calc(${SAFE_LEFT} + 1.5rem)`,
             lineHeight: 1.4,
             maxWidth: "min(21rem, calc(100vw - 7.5rem))",
@@ -412,7 +409,7 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
                     aria-checked={(deployForm === "swarm") === (form === "swarm")}
                     data-oh-war-room-deploy-form={form}
                     onClick={() => onDeployForm(form)}
-                    style={{ ...keyLook((deployForm === "swarm") === (form === "swarm"), false), flexDirection: "row", fontSize: "0.72rem", height: "auto", padding: "0.28rem 0.7rem", width: "auto" }}
+                    style={{ ...keyLook((deployForm === "swarm") === (form === "swarm"), false), flexDirection: "row", fontSize: "var(--orb-small)", height: "auto", padding: "0.28rem 0.7rem", width: "auto" }}
                   >{form === "swarm" ? <>Swarm</> : <>Front</>}</button>
                 ))}
               </div>
@@ -446,7 +443,7 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
             <>{selected.length} picked out. <button type="button" onClick={onClear} style={linkStyle}>Clear</button></>
           )}
           {drawing && !turnRunning && <> <button type="button" onClick={() => onTool("pan")} style={linkStyle}>Cancel</button></>}
-          {notice && <div role="alert" data-no-translate style={{ color: "#ffb4a8", marginTop: turnRunning || drawing || !none ? "0.25rem" : 0 }}>{notice}</div>}
+          {notice && <div role="alert" data-no-translate style={{ color: "var(--orb-brass-bright)", marginTop: turnRunning || drawing || !none ? "0.25rem" : 0 }}>{notice}</div>}
         </div>
       )}
     </>

@@ -120,6 +120,9 @@ const NEW_UPDATES = [
           "Set a high, normal or low priority for your own projects. See which milestones are due soon.",
           "Project updates wait until you reach the events behind them.",
         ] },
+        { heading: "War room", icon: "map", items: [
+          "Read the orders you sent beside your generals’ replies. Use the arrow keys on the left edge to widen the room.",
+        ] },
         { heading: "Your records", icon: "book", items: [
           "Drag the left edge of the country panel or use the arrow keys on it to make more room.",
           "Compare up to four figures in Advanced statistics. Match each line to its name by pattern and colour.",

@@ -10,7 +10,7 @@
 import React from "react";
 import { formatGameDateReadable, parseGameDate } from "../../runtime/gameDates.js";
 import { WEATHER, WEATHER_STATES } from "../../runtime/fronts/weather.js";
-import { AMBER, BONE, BONE_FAINT, BONE_SOFT, STEEL, STENCIL, trayStyle } from "./warRoomTheme.js";
+import { AMBER, BONE, BONE_FAINT, BONE_SOFT, STEEL, STENCIL, trayStyle } from "./orbis/command.js";
 
 const Glyph = ({ children }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -90,16 +90,16 @@ export const WeatherAhead = ({ forecast, gameDate }) => {
             key={day.d}
             role="listitem"
             title={formatGameDateReadable(day.d) || day.d}
-            style={{ alignItems: "center", background: "rgba(0,0,0,0.3)", border: `1px solid ${STEEL.seam}`, borderRadius: "2px", color: day.w === "clear" ? BONE_SOFT : AMBER, display: "flex", flexDirection: "column", gap: "0.08rem", minWidth: "1.45rem", padding: "0.16rem 0.1rem" }}
+            style={{ alignItems: "center", background: "var(--orb-sunken)", border: `1px solid ${STEEL.seam}`, borderRadius: "var(--orb-radius-in)", color: day.w === "clear" ? BONE_SOFT : AMBER, display: "flex", flexDirection: "column", gap: "0.08rem", minWidth: "1.45rem", padding: "0.16rem 0.1rem" }}
           >
             {GLYPHS[day.w]}
-            <span style={{ color: BONE_FAINT, fontFamily: STENCIL, fontSize: "0.6rem" }}>{dayOf(day.d)}</span>
+            <span style={{ color: BONE_FAINT, fontFamily: STENCIL, fontSize: "var(--orb-meta)" }}>{dayOf(day.d)}</span>
           </div>
         ))}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "0.18rem", marginTop: "0.35rem" }}>
         {spells.map((spell) => (
-          <div key={spell.from} style={{ color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.35 }}>
+          <div key={spell.from} style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.35 }}>
             <span style={{ color: spell.state === "clear" ? BONE : AMBER, fontWeight: 700 }}><WeatherWord state={spell.state} /></span>
             {" · "}
             {spell.days === 1

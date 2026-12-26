@@ -154,7 +154,7 @@ test("the war room writes through its own seam and asks one request a message", 
   const writes = read("../../runtime/warRoomWrites.js");
   assert.match(writes, /if \(turnRunning\(\)\) throw new Error\(TURN_RUNNING_REFUSAL\);/);
   // What the model wrote is shown as it came; the interface's own words are translated.
-  assert.match(panel, /<div\s+data-no-translate\s+style=\{\{\s+background: own \? RED_DARK : OLIVE/);
+  assert.match(panel, /<Said mine=\{own\}[\s\S]*?<span data-no-translate>\{line.text\}<\/span>/);
 });
 
 test("a scenario's fronts are authored in the Workshop and built when its game is first entered", () => {

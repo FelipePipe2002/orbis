@@ -32,6 +32,8 @@
 // the troops when time next passes (runtime/fronts/engine.js). Every change
 // goes through runtime/warRoomWrites.js.
 
+import { Said } from "./orbis/parts.jsx";
+import "./orbis/command.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateWarRoomReply, warRoomChart, warRoomRouteAttacks, warRoomTransportWays } from "../AI/gameplayLazy.js";
 import { normalizeAirStrikeOrders, normalizeAirStrikes, strikeRadiusOf } from "../../runtime/fronts/airStrike.js";
@@ -82,20 +84,14 @@ import {
   BONE_FAINT,
   BONE_SOFT,
   BRASS,
-  OLIVE,
-  OLIVE_LINE,
-  RED,
-  RED_BRIGHT,
-  RED_DARK,
   STEEL,
   STENCIL,
   keyStyle,
   linkStyle,
   plateStyle,
-  rivetStyle,
   stencilStyle,
   trayStyle,
-} from "./warRoomTheme.js";
+} from "./orbis/command.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 
 const WAR_ROOM_WIDTH = "min(26rem, calc(100vw - 1rem))";
@@ -196,7 +192,7 @@ const StaffPlanWord = ({ plan }) => {
 const Heading = ({ children, action = null, style = null }) => (
   <div style={{ alignItems: "center", display: "flex", gap: "0.55rem", ...style }}>
     <div style={stencilStyle}>{children}</div>
-    <div aria-hidden="true" style={{ background: "rgba(201,165,76,0.3)", flex: 1, height: "1px" }} />
+    <div aria-hidden="true" style={{ background: "var(--orb-watch-bg)", flex: 1, height: "1px" }} />
     {action}
   </div>
 );
@@ -204,12 +200,12 @@ const Heading = ({ children, action = null, style = null }) => (
 // A general's number, as it is stamped on his tag.
 const Tag = ({ number, lit }) => (
   <span aria-hidden="true" style={{
-    alignItems: "center", background: lit ? BRASS : "rgba(0,0,0,0.45)", border: `1px solid ${BRASS}`, borderRadius: "2px", color: lit ? "#1c1608" : BRASS,
-    display: "inline-flex", flex: "0 0 auto", fontFamily: STENCIL, fontSize: "0.86rem", fontWeight: 700, height: "1.5rem", justifyContent: "center", width: "1.5rem",
+    alignItems: "center", background: lit ? BRASS : "var(--orb-sunken)", border: `1px solid ${BRASS}`, borderRadius: "var(--orb-radius-in)", color: lit ? "var(--orb-text)" : BRASS,
+    display: "inline-flex", flex: "0 0 auto", fontFamily: STENCIL, fontSize: "var(--orb-base)", fontWeight: 700, height: "1.5rem", justifyContent: "center", width: "1.5rem",
   }}>{number}</span>
 );
 
-const softText = { color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4 };
+const softText = { color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4 };
 
 const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
   const isMobile = useIsMobile();
@@ -791,7 +787,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
       >
         <span aria-hidden="true" style={{ background: past ? PLAN_COLOURS.idle : PLAN_COLOURS[tone], flex: "0 0 auto", height: "0.22rem", marginTop: "0.45rem", width: "0.95rem" }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+          <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
             {plan.kind === "diversion" && <>Diversion</>}
             {plan.kind === "route" && <>Route</>}
             {plan.kind === "project" && <span data-no-translate>{plan.name}</span>}
@@ -809,7 +805,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
             {plan.kind === "order" && !plan.chosen && plan.sector && plan.sector !== "all" && <> · <span data-no-translate>{plan.sector}</span></>}
           </div>
           {attacked.length > 0 && (
-            <div style={{ color: AMBER, fontSize: "0.72rem", lineHeight: 1.4, marginTop: "0.12rem" }}>
+            <div style={{ color: AMBER, fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.12rem" }}>
               This route goes into <span data-no-translate>{attacked.join(", ")}</span>, which is not in this war. Sending troops along it is an attack: when they reach its border it is at war with you, and its land is fought over.
             </div>
           )}
@@ -948,19 +944,17 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
         <>
           <div data-oh-no-motion="" data-oh-war-room-frame="" style={{
             ...plate, position: "fixed", top: 0, left: 0, right: panelWidth, height: `calc(${FRAME_BAR} + ${SAFE_TOP})`, paddingTop: SAFE_TOP, boxSizing: "border-box",
-            borderBottom: `2px solid ${STEEL.seam}`, boxShadow: "0 2px 8px rgba(0,0,0,0.5)", zIndex: 9996,
+            borderBottom: `2px solid ${STEEL.seam}`, boxShadow: "var(--orb-shadow)", zIndex: 9996,
             alignItems: "center", display: "flex", gap: "0.8rem", paddingLeft: "1.5rem", paddingRight: "1.5rem",
           }}>
-            <span aria-hidden="true" style={rivetStyle({ left: "0.45rem", bottom: "0.75rem" })} />
-            <span aria-hidden="true" style={rivetStyle({ right: "0.45rem", bottom: "0.75rem" })} />
-            <div data-no-translate style={{ ...stencilStyle, color: BONE, fontSize: "1rem", letterSpacing: "0.2em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{record.name}</div>
-            <div style={{ ...stencilStyle, color: BONE_SOFT, fontSize: "0.74rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div data-no-translate style={{ ...stencilStyle, color: BONE, fontSize: "var(--orb-read)", letterSpacing: "var(--orb-caps)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{record.name}</div>
+            <div style={{ ...stencilStyle, color: BONE_SOFT, fontSize: "var(--orb-small)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {record.home ? <><span data-no-translate>{mine.join(", ")}</span> · forces at home</> : <><span data-no-translate>{mine.join(", ")}</span> against <span data-no-translate>{other.join(", ")}</span></>}
               {record.status === "frozen" && <> · ceasefire</>}
               {record.status === "standing" && !record.home && <> · built up in peace</>}
             </div>
             <div style={{ flex: 1 }} />
-            <div style={{ ...stencilStyle, flex: "0 0 auto", fontSize: "0.8rem" }}>{formatGameDateReadable(game.gameDate) || game.gameDate}</div>
+            <div style={{ ...stencilStyle, flex: "0 0 auto", fontSize: "var(--orb-small)" }}>{formatGameDateReadable(game.gameDate) || game.gameDate}</div>
           </div>
           <div data-oh-no-motion="" style={{ ...plate, position: "fixed", top: `calc(${FRAME_BAR} + ${SAFE_TOP})`, bottom: 0, left: 0, width: FRAME_STRIP, borderRight: `2px solid ${STEEL.seam}`, zIndex: 9996, pointerEvents: "none" }} />
           <div data-oh-no-motion="" style={{ ...plate, position: "fixed", bottom: 0, left: 0, right: panelWidth, height: FRAME_STRIP, borderTop: `2px solid ${STEEL.seam}`, zIndex: 9996, pointerEvents: "none" }} />
@@ -969,7 +963,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
 
       <div
         ref={rootRef}
-        data-oh-war-room=""
+        data-oh-war-room="" inert={!open}
         style={{
           ...plate,
           position: "fixed",
@@ -981,35 +975,38 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
             ? { left: 0, paddingTop: foldedNow ? 0 : SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box" }
             : { width: panelWidth, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: `3px solid ${STEEL.seam}` }),
           zIndex: isMobile ? 10040 : 9997,
-          boxShadow: open ? `inset 1px 0 0 ${STEEL.lip}, -6px 0 26px rgba(0,0,0,0.55)` : "none",
+          boxShadow: open ? `inset 1px 0 0 ${STEEL.lip}var(--orb-shadow)` : "none",
           transition: `transform ${ADVISOR_SLIDE}, box-shadow ${ADVISOR_SLIDE}`,
           display: "flex",
           flexDirection: "column",
           color: BONE,
-          fontFamily: "sans-serif",
+          fontFamily: "var(--orb-body)",
           overflow: "hidden",
         }}
       >
         {typeof onResize === "function" && !isMobile && (
           <div
             onPointerDown={startResize}
+            role="separator" aria-label="Resize war room" tabIndex={0} aria-orientation="vertical"
+            onKeyDown={event => {
+              if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+              event.preventDefault();
+              onResize(event.currentTarget.parentElement.clientWidth + (event.key === "ArrowLeft" ? 24 : -24));
+              onResizeEnd?.();
+            }}
             title="Drag to resize"
             style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "10px", cursor: "ew-resize", zIndex: 30, touchAction: "none", display: "flex", alignItems: "center", justifyContent: "center" }}
           >
-            <div style={{ width: "3px", height: "42px", borderRadius: "1px", backgroundColor: resizing ? AMBER : "rgba(236,231,218,0.24)" }} />
+            <div style={{ width: "3px", height: "42px", borderRadius: "var(--orb-radius-in)", backgroundColor: resizing ? AMBER : "var(--orb-hover)" }} />
           </div>
         )}
 
-        {/* The head: what this is, and the way out. A band of red across the top of it. */}
-        <div style={{ alignItems: "center", background: "rgba(0,0,0,0.4)", borderBottom: `2px solid ${STEEL.seam}`, borderTop: `4px solid ${RED}`, boxShadow: `0 1px 0 ${STEEL.lip}`, display: "flex", gap: "0.55rem", padding: "0.62rem 1.25rem 0.62rem 1.3rem", position: "relative" }}>
-          <span aria-hidden="true" style={rivetStyle({ left: "0.4rem", top: "0.4rem" }, "0.5rem")} />
-          <span aria-hidden="true" style={rivetStyle({ left: "0.4rem", bottom: "0.4rem" }, "0.5rem")} />
-          <span aria-hidden="true" style={rivetStyle({ right: "0.4rem", top: "0.4rem" }, "0.5rem")} />
-          <span aria-hidden="true" style={rivetStyle({ right: "0.4rem", bottom: "0.4rem" }, "0.5rem")} />
+        {/* The head: what this is, and the way out.  */}
+        <div style={{ alignItems: "center", background: "var(--orb-sunken)", borderBottom: `2px solid ${STEEL.seam}`, borderTop: "2px solid var(--orb-brass-deep)", boxShadow: `0 1px 0 ${STEEL.lip}`, display: "flex", gap: "0.55rem", padding: "0.62rem 1.25rem 0.62rem 1.3rem", position: "relative" }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ ...stencilStyle, color: BONE, fontSize: "1.25rem", letterSpacing: "0.24em", lineHeight: 1 }}>War Room</div>
+            <div style={{ ...stencilStyle, color: BONE, fontSize: "var(--orb-title)", letterSpacing: "var(--orb-caps)", lineHeight: 1 }}>War Room</div>
             {record && isMobile && (
-              <div style={{ ...softText, fontSize: "0.66rem", marginTop: "0.2rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              <div style={{ ...softText, fontSize: "var(--orb-meta)", marginTop: "0.2rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {record.home ? <><span data-no-translate>{mine.join(", ")}</span> · forces at home</> : <><span data-no-translate>{mine.join(", ")}</span> against <span data-no-translate>{other.join(", ")}</span></>}
                 {record.status === "frozen" && <> · ceasefire</>}
                 {record.status === "standing" && !record.home && <> · built up in peace</>}
@@ -1032,7 +1029,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
 
         {/* A tab a battlefield, when there is more than one. */}
         {fronts.length > 1 && (
-          <div role="tablist" aria-label="Battlefields" style={{ background: "rgba(0,0,0,0.26)", borderBottom: `1px solid ${STEEL.seam}`, display: "flex", gap: "0.3rem", overflowX: "auto", padding: "0.45rem 0.7rem" }}>
+          <div role="tablist" aria-label="Battlefields" style={{ background: "var(--orb-sunken)", borderBottom: `1px solid ${STEEL.seam}`, display: "flex", gap: "0.3rem", overflowX: "auto", padding: "0.45rem 0.7rem" }}>
             {fronts.map((entry) => {
               const on = front && entry.name === front.name;
               return (
@@ -1052,7 +1049,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
         )}
 
         {!record && (
-          <div style={{ ...softText, fontSize: "0.85rem", padding: "1.5rem 1rem", textAlign: "center" }}>Your troops are on no battlefield.</div>
+          <div style={{ ...softText, fontSize: "var(--orb-base)", padding: "1.5rem 1rem", textAlign: "center" }}>Your troops are on no battlefield.</div>
         )}
 
         {record && (
@@ -1065,7 +1062,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                 {isMobile && !foldedNow ? <> The troop tools are beside the map: press Map to use them.</> : <> The troop tools are on the left of the map.</>}
               </div>
             </div>
-            <div style={{ borderBottom: foldedNow ? "none" : `2px solid ${STEEL.seam}`, display: foldedNow ? "none" : "block", flex: "0 1 auto", maxHeight: "44%", overflowY: "auto", padding: "0.7rem 0.8rem 0.8rem" }}>
+            <div style={{ borderBottom: foldedNow ? "none" : `2px solid ${STEEL.seam}`, display: foldedNow ? "none" : "block", flex: "0 1 auto", maxHeight: talk.length || sending || failure ? "48%" : "68%", overflowY: "auto", padding: "0.7rem 0.8rem 0.8rem" }}>
 
               {/* The key: who commands which troops. */}
               {!foldedNow && (
@@ -1092,8 +1089,8 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                         <Tag number={general.command + 1} lit={lit} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ alignItems: "baseline", display: "flex", gap: "0.4rem" }}>
-                            <span data-no-translate style={{ fontSize: "0.84rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{general.name || commandTitle(general.command)}</span>
-                            {general.name && <span data-no-translate style={{ ...stencilStyle, color: BONE_FAINT, flex: "0 0 auto", fontSize: "0.68rem" }}>{commandTitle(general.command)}</span>}
+                            <span data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{general.name || commandTitle(general.command)}</span>
+                            {general.name && <span data-no-translate style={{ ...stencilStyle, color: BONE_FAINT, flex: "0 0 auto", fontSize: "var(--orb-meta)" }}>{commandTitle(general.command)}</span>}
                           </div>
                           <div style={{ ...softText, marginTop: "0.1rem" }}>
                             {general.n} formations at {general.pct}% · <DoingWord doing={general.doing} />
@@ -1101,7 +1098,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                             {general.cut > 0 && <> · {general.cut} cut off</>}
                           </div>
                           {told.map((order) => (
-                            <div key={order.index} style={{ color: AMBER, fontSize: "0.72rem", marginTop: "0.12rem" }}>
+                            <div key={order.index} style={{ color: AMBER, fontSize: "var(--orb-small)", marginTop: "0.12rem" }}>
                               Ordered: {order.way ? <>a route drawn for {order.mine}</> : <><OrderWord order={order.order} />{order.objective && <> toward <span data-no-translate>{placeName(order.objective)}</span></>}{order.mine < general.n && <> ({order.mine})</>}</>}
                             </div>
                           ))}
@@ -1143,16 +1140,16 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                       style={{ ...trayStyle(pointed === "deploy"), display: "flex", gap: "0.55rem", marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}
                     >
                       {deployLine.form === "swarm"
-                        ? <span aria-hidden="true" style={{ border: `2px solid ${PLAN_COLOURS.deploy}`, borderRadius: "50%", boxSizing: "border-box", flex: "0 0 auto", height: "0.8rem", marginTop: "0.2rem", width: "0.8rem" }} />
+                        ? <span aria-hidden="true" style={{ border: `2px solid ${PLAN_COLOURS.deploy}`, borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", flex: "0 0 auto", height: "0.8rem", marginTop: "0.2rem", width: "0.8rem" }} />
                         : <span aria-hidden="true" style={{ background: PLAN_COLOURS.deploy, flex: "0 0 auto", height: "0.22rem", marginTop: "0.45rem", width: "0.95rem" }} />}
                       <div style={{ flex: 1, minWidth: 0 }}>
                         {deployLine.form === "swarm"
                           ? <>
-                            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>Swarm deployment</div>
+                            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Swarm deployment</div>
                             <div style={softText}>Your new troops here gather at this place as a swarm, under one general of their own: levies, drafts and reinforcements.</div>
                           </>
                           : <>
-                            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>Deployment line</div>
+                            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Deployment line</div>
                             <div style={softText}>Your new troops here come in along it: levies, drafts and reinforcements.</div>
                           </>}
                         {/* The formations it calls up when time next passes, or what came of the last it called up. */}
@@ -1212,7 +1209,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                       <div style={{ ...softText, marginTop: "0.3rem" }}>Each ally commands its own troops here. Agree a plan with its leader, and its troops carry it out when time passes.</div>
                       {allies.map((ally) => (
                         <div key={ally.name} data-oh-war-room-ally="" style={{ ...trayStyle(false), marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
-                          <div data-no-translate style={{ fontSize: "0.8rem", fontWeight: 700 }}>{ally.name}</div>
+                          <div data-no-translate style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{ally.name}</div>
                           <div style={softText}>
                             {ally.n} formations
                             {ally.orders.length === 0
@@ -1233,7 +1230,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                         const found = transportWays?.[entry.id] ?? null;
                         return (
                           <div key={entry.id} data-oh-war-room-transport={entry.status} style={{ ...trayStyle(false), marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
-                            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+                            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
                               <span data-no-translate>{entry.kind}</span>{entry.to.name ? <> bound for <span data-no-translate>{placeName(entry.to.name)}</span></> : <> bound for a place on the map</>}
                             </div>
                             <div style={softText}>
@@ -1250,7 +1247,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                               <div style={softText}>{found.days === 1 ? <>About a day</> : <>About {found.days} days</>} {found.arrived === false ? <>to where its line ends</> : <>on the way found for it</>} ({found.km} km).</div>
                             )}
                             {entry.status === "ordered" && found?.error && (
-                              <div style={{ color: AMBER, fontSize: "0.72rem", lineHeight: 1.4 }}>It cannot set out as things stand: <WayRefusal code={found.error} />.</div>
+                              <div style={{ color: AMBER, fontSize: "var(--orb-small)", lineHeight: 1.4 }}>It cannot set out as things stand: <WayRefusal code={found.error} />.</div>
                             )}
                             {entry.status === "ordered" && (
                               <button type="button" disabled={locked} onClick={() => act({ op: "untransport", battlefield: name, id: entry.id })} style={linkStyle}>Call it off</button>
@@ -1262,7 +1259,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                         const hunted = entry.hunters.some((hunter) => sameName(hunter, game.country));
                         return (
                           <div key={entry.id} data-oh-war-room-transport="theirs" style={{ ...trayStyle(false), marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
-                            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+                            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
                               <span data-no-translate>{entry.owner}</span>: <span data-no-translate>{entry.kind}</span>{entry.to.name && <> bound for <span data-no-translate>{placeName(entry.to.name)}</span></>}
                             </div>
                             <div style={softText}>
@@ -1296,7 +1293,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                   )}
                   {theirPlan?.by === "agent" && (
                     <div data-oh-war-room-their-plan="agent" style={{ ...trayStyle(false), marginTop: "0.4rem", padding: "0.4rem 0.5rem" }}>
-                      <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>Their staff's plan: <StaffPlanWord plan={theirPlan.plan} /></div>
+                      <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Their staff's plan: <StaffPlanWord plan={theirPlan.plan} /></div>
                       <div style={softText}>
                         {theirPlan.at && <>Aimed at <span data-no-translate>{placeName(theirPlan.at)}</span>{theirPlan.n > 0 && <>, with about {theirPlan.n} formations sent forward</>}. </>}
                         Decided on {formatGameDateReadable(theirPlan.since) || theirPlan.since}.
@@ -1323,7 +1320,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                     >
                       <span aria-hidden="true" style={{ background: PLAN_COLOURS.known, flex: "0 0 auto", height: "0.22rem", marginTop: "0.45rem", width: "0.95rem" }} />
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>
+                        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
                           {plan.name ? <span data-no-translate>{plan.name}</span> : <OrderWord order={plan.order} />}
                           {plan.objective && <> toward <span data-no-translate>{placeName(plan.objective)}</span></>}
                         </div>
@@ -1335,7 +1332,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                     </div>
                   ))}
                   {intel.sources.length > 0 && (
-                    <div style={{ color: BONE_FAINT, fontSize: "0.68rem", marginTop: "0.3rem" }}>
+                    <div style={{ color: BONE_FAINT, fontSize: "var(--orb-meta)", marginTop: "0.3rem" }}>
                       From your agent in <span data-no-translate>{[...new Set(intel.sources.map((source) => source.inside))].join(", ")}</span>.
                     </div>
                   )}
@@ -1345,11 +1342,11 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
 
             {/* The talk with the generals: a tray let into the plate. */}
             {!foldedNow && (
-              <div style={{ background: "rgba(0,0,0,0.3)", display: "flex", flex: "1 1 0", flexDirection: "column", minHeight: "9rem" }}>
+              <div style={{ background: "var(--orb-sunken)", display: "flex", flex: "1 1 0", flexDirection: "column", minHeight: "9rem" }}>
                 <div ref={talkRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0.6rem 0.8rem" }}>
                   {talk.length === 0 && !sending && !failure && (
-                    <div style={{ ...softText, fontSize: "0.78rem", lineHeight: 1.45, padding: "0.4rem 0.2rem" }}>
-                      Speak to your generals. Tell them what you want done and they will say what they think of it; an order they accept is carried out when time next passes.
+                    <div style={{ ...softText, fontSize: "var(--orb-small)", lineHeight: 1.45, padding: "0.4rem 0.2rem" }}>
+                      Ask your generals for advice or give an order. They carry out accepted orders when time next passes.
                     </div>
                   )}
                   {talk.map((line, index) => (
@@ -1358,17 +1355,17 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                   {sending && sending.battlefield === name && (
                     <>
                       <TalkLine line={{ who: "", text: sending.text }} name="" />
-                      <div role="status" style={{ ...softText, fontSize: "0.74rem", padding: "0.2rem 0.2rem 0.4rem" }}>The generals are conferring…</div>
+                      <div role="status" style={{ ...softText, fontSize: "var(--orb-small)", padding: "0.2rem 0.2rem 0.4rem" }}>The generals are conferring…</div>
                     </>
                   )}
                   {!sending && took.length > 0 && took.map((order) => (
-                    <div key={order.command} style={{ color: AMBER, fontSize: "0.72rem", padding: "0.1rem 0.2rem" }}>
+                    <div key={order.command} style={{ color: AMBER, fontSize: "var(--orb-small)", padding: "0.1rem 0.2rem" }}>
                       <span data-no-translate>{nameOf(order.command) || commandTitle(order.command)}</span>: <OrderWord order={order.order} />{order.objective && <> toward <span data-no-translate>{placeName(order.objective)}</span></>}. Carried out when time next passes.
                     </div>
                   ))}
                   {failure && failure.battlefield === name && !sending && (
                     <div role="alert" style={{ ...trayStyle(false), margin: "0.3rem 0", padding: "0.6rem 0.7rem" }}>
-                      <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>The generals could not be reached.</div>
+                      <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>The generals could not be reached.</div>
                       {failure.reason && <div data-no-translate style={{ ...softText, marginTop: "0.25rem", overflowWrap: "anywhere" }}>{failure.reason}</div>}
                       <button type="button" className="oh-tap" onClick={() => say(failure.text)} style={{ ...keyStyle(false, false), marginTop: "0.45rem" }}>Try again</button>
                     </div>
@@ -1392,7 +1389,7 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
                     disabled={generals.length === 0}
                     placeholder="Speak to your generals…"
                     aria-label="Speak to your generals"
-                    style={{ backgroundColor: "rgba(0,0,0,0.5)", borderTop: `1px solid ${STEEL.sunkLine}`, borderLeft: `1px solid ${STEEL.sunkLine}`, borderRight: `1px solid ${STEEL.lip}`, borderBottom: `1px solid ${STEEL.lip}`, borderRadius: "3px", color: BONE, flex: 1, fontFamily: "inherit", fontSize: "0.85rem", outline: "none", padding: "0.5rem 0.65rem", resize: "none" }}
+                    style={{ backgroundColor: "var(--orb-sunken)", borderTop: `1px solid ${STEEL.sunkLine}`, borderLeft: `1px solid ${STEEL.sunkLine}`, borderRight: `1px solid ${STEEL.lip}`, borderBottom: `1px solid ${STEEL.lip}`, borderRadius: "var(--orb-radius-in)", color: BONE, flex: 1, fontFamily: "inherit", fontSize: "var(--orb-base)", outline: "none", padding: "0.5rem 0.65rem", resize: "none" }}
                   />
                   <button
                     type="submit"
@@ -1419,33 +1416,11 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
 // the game's language.
 const TalkLine = ({ line, name }) => {
   const own = line.who === "";
+  const speaker = own ? "You" : name ? `${name} · ${commandTitle(line.who)}` : commandTitle(line.who);
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: own ? "flex-end" : "flex-start", margin: "0.35rem 0" }}>
-      {!own && (
-        <div style={{ ...stencilStyle, fontSize: "0.7rem", margin: "0 0 0.15rem 0.1rem" }}>
-          <span data-no-translate>{name || commandTitle(line.who)}</span>
-          {name && <span data-no-translate style={{ color: BONE_FAINT }}> · {commandTitle(line.who)}</span>}
-        </div>
-      )}
-      <div
-        data-no-translate
-        style={{
-          background: own ? RED_DARK : OLIVE,
-          borderTop: `1px solid ${own ? RED_BRIGHT : OLIVE_LINE}`,
-          borderLeft: `1px solid ${own ? RED : OLIVE_LINE}`,
-          borderRight: `1px solid ${STEEL.seam}`,
-          borderBottom: `1px solid ${STEEL.seam}`,
-          borderRadius: "3px",
-          color: BONE,
-          fontSize: "0.84rem",
-          lineHeight: 1.45,
-          maxWidth: "92%",
-          overflowWrap: "anywhere",
-          padding: "0.5rem 0.7rem",
-          whiteSpace: "pre-wrap",
-        }}
-      >{line.text}</div>
-    </div>
+    <Said mine={own} name={own ? speaker : <span data-no-translate>{speaker}</span>}>
+      <span data-no-translate>{line.text}</span>
+    </Said>
   );
 };
 

@@ -20,12 +20,12 @@ import { setWarRoom } from "../Map/warRoomStore.js";
 import { rehearsalShading } from "../Map/warRoomCells.js";
 import { foldBattlefieldName, normalizeBattlefield } from "../../runtime/fronts/record.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
-import { AMBER, BONE, BONE_SOFT, keyStyle, linkStyle, trayStyle } from "./warRoomTheme.js";
+import { AMBER, BONE, BONE_SOFT, keyStyle, linkStyle, trayStyle } from "./orbis/command.js";
 
 // How far ahead it looks: a week.
 export const REHEARSAL_DAYS = 7;
 
-const softText = { color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4 };
+const softText = { color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4 };
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const placeOf = (text) => String(text ?? "").replace(/^[a-z]+:\s*/i, "");
 
@@ -138,12 +138,12 @@ export const RehearsalTray = ({ record, side, gameDate, locked }) => {
           </div>
           {state.status === "running" && <div style={{ ...softText, marginTop: "0.3rem" }}>The other side's staff is thinking its moves through. The map stays yours meanwhile.</div>}
           {state.status === "nothing" && <div style={{ ...softText, marginTop: "0.3rem" }}>Nothing would be fought here in the week ahead.</div>}
-          {state.status === "failed" && <div role="alert" style={{ color: "#ffb4a8", fontSize: "0.72rem", marginTop: "0.3rem" }}><span data-no-translate>{state.message}</span></div>}
+          {state.status === "failed" && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}><span data-no-translate>{state.message}</span></div>}
         </>
       )}
       {state.status === "done" && summary && (
         <>
-          <div style={{ color: BONE, fontSize: "0.8rem", fontWeight: 700 }}>
+          <div style={{ color: BONE, fontSize: "var(--orb-small)", fontWeight: 700 }}>
             By {formatGameDateReadable(state.toDate) || state.toDate}, with your orders as they stand
           </div>
           <div style={{ ...softText, marginTop: "0.2rem" }}>
@@ -159,7 +159,7 @@ export const RehearsalTray = ({ record, side, gameDate, locked }) => {
           <StrengthLine pair={summary.theirs} ours={false} style={softText} />
           {summary.closed && <div style={{ ...softText, color: AMBER }}>The fighting here would be over.</div>}
           <div style={{ ...softText, marginTop: "0.25rem" }}>The story of the next turn can still change this: other countries act, and so do you.</div>
-          {stale && <div style={{ color: AMBER, fontSize: "0.72rem", marginTop: "0.2rem" }}>Your orders have changed since: rehearse again to see what they would do.</div>}
+          {stale && <div style={{ color: AMBER, fontSize: "var(--orb-small)", marginTop: "0.2rem" }}>Your orders have changed since: rehearse again to see what they would do.</div>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginTop: "0.3rem" }}>
             <button type="button" disabled={locked} onClick={rehearse} style={linkStyle}>Rehearse again</button>
             <button type="button" onClick={clear} style={linkStyle}>Clear</button>

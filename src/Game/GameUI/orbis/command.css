@@ -1,0 +1,23 @@
+[data-oh-war-room], [data-oh-war-room-rail], [data-oh-after-action] {
+  font: 400 var(--orb-base)/1.5 var(--orb-body);
+  overflow-wrap: anywhere;
+}
+:is([data-oh-war-room],[data-oh-war-room-rail],[data-oh-after-action]) button:hover:enabled {
+  outline: 1px solid var(--orb-line-chosen);
+}
+:is([data-oh-war-room],[data-oh-war-room-rail],[data-oh-after-action]) :focus-visible {
+  outline: 2px solid var(--orb-brass-bright) !important;
+  outline-offset: 1px;
+}
+[data-oh-war-room] textarea {
+  background: var(--orb-paper) !important;
+  color: var(--orb-ink) !important;
+  font: 400 var(--orb-read)/1.55 var(--orb-body) !important;
+  border-color: var(--orb-paper-edge) !important;
+}
+[data-oh-war-room] textarea::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+[data-oh-war-room] [role=tab] { min-height: 36px; }
+[data-oh-war-room] .orb-said { margin-block: 10px; white-space: pre-wrap; }
+@media (pointer: coarse), (max-width: 767px) {
+  :is([data-oh-war-room],[data-oh-war-room-rail],[data-oh-after-action]) :is(button,select,input:not([type=checkbox])) { min-height: 44px !important; }
+}

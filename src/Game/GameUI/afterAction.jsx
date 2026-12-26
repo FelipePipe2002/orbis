@@ -9,6 +9,7 @@
 // war (runtime/fronts/chronicle.js; afterActionData.js picks the turning
 // points), on the war room's steel plate.
 
+import "./orbis/command.css";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLibraryState, useActiveGameCountry } from "../../runtime/library.js";
 import { battlefieldSideOf, foldBattlefieldName } from "../../runtime/fronts/record.js";
@@ -17,7 +18,7 @@ import { SAFE_BOTTOM, SAFE_TOP } from "../../runtime/mobileUi.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { daysFought, isRecentReport, reportKey, reportsFor, talliesOf, turningPointsOf } from "./afterActionData.js";
 import { placeName } from "./warRoomData.js";
-import { AMBER, BONE, BONE_FAINT, BONE_SOFT, RED, STEEL, keyStyle, linkStyle, plateStyle, rivetStyle, stencilStyle, trayStyle } from "./warRoomTheme.js";
+import { AMBER, BONE, BONE_FAINT, BONE_SOFT, RED, STEEL, keyStyle, linkStyle, plateStyle, stencilStyle, trayStyle } from "./orbis/command.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 
 // Asks for a report to be opened, by its battlefield's name (WarReportsList).
@@ -40,7 +41,7 @@ const markSeen = (key) => {
 
 // The tones of the two sides, as the map draws their aircraft and transporters: the player's, the other.
 const TONE_OWN = AMBER;
-const TONE_ENEMY = "#e0454d";
+const TONE_ENEMY = "var(--orb-risk)";
 
 const Who = ({ name }) => <span data-no-translate style={{ color: BONE, fontWeight: 700 }}>{name}</span>;
 const Place = ({ at }) => <span data-no-translate>{placeName(at) || at}</span>;
@@ -81,9 +82,9 @@ const StrengthChart = ({ strength, tones }) => {
   const line = (side) => points.map((point, at) => `${at === 0 ? "M" : "L"}${xOf(at).toFixed(1)} ${yOf(point[side + 1]).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label="Each side's formations as the war went" style={{ display: "block", marginTop: "0.3rem" }}>
-      <rect x="0" y="0" width={width} height={height} fill="rgba(0,0,0,0.32)" stroke={STEEL.seam} />
+      <rect x="0" y="0" width={width} height={height} fill="var(--orb-sunken)" stroke={STEEL.seam} />
       <path d={`M6 ${height - 8}H${width - 6}`} stroke={BONE_FAINT} strokeWidth="0.6" />
-      {[0, 1].map((side) => <path key={side} d={line(side)} fill="none" stroke={tones[side]} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+      {[0, 1].map((side) => <path key={side} d={line(side)} fill="none" stroke={tones[side]} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />)}
     </svg>
   );
 };
@@ -107,25 +108,23 @@ export const AfterActionReport = ({ record, mine, onClose }) => {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div role="presentation" onClick={onClose} style={{ alignItems: "center", background: "rgba(3,5,8,0.62)", display: "flex", inset: 0, justifyContent: "center", padding: `calc(0.5rem + ${SAFE_TOP}) 0.5rem calc(0.5rem + ${SAFE_BOTTOM})`, position: "fixed", zIndex: 10060 }}>
+    <div role="presentation" onClick={onClose} style={{ alignItems: "center", background: "var(--orb-panel)", display: "flex", inset: 0, justifyContent: "center", padding: `calc(0.5rem + ${SAFE_TOP}) 0.5rem calc(0.5rem + ${SAFE_BOTTOM})`, position: "fixed", zIndex: 10060 }}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="After-action report"
         data-oh-after-action=""
         onClick={(event) => event.stopPropagation()}
-        style={{ ...plateStyle(), border: `2px solid ${STEEL.seam}`, borderRadius: "5px", borderTop: `4px solid ${RED}`, boxShadow: `inset 0 1px 0 ${STEEL.lip}, 0 12px 40px rgba(0,0,0,0.6)`, boxSizing: "border-box", color: BONE, display: "flex", flexDirection: "column", fontFamily: "sans-serif", maxHeight: "100%", maxWidth: "34rem", overflow: "hidden", position: "relative", width: "100%" }}
+        style={{ ...plateStyle(), border: `2px solid ${STEEL.seam}`, borderRadius: "var(--orb-radius-in)", borderTop: `4px solid ${RED}`, boxShadow: `inset 0 1px 0 ${STEEL.lip}var(--orb-shadow)`, boxSizing: "border-box", color: BONE, display: "flex", flexDirection: "column", fontFamily: "var(--orb-body)", maxHeight: "100%", maxWidth: "34rem", overflow: "hidden", position: "relative", width: "100%" }}
       >
-        <span aria-hidden="true" style={rivetStyle({ left: "0.4rem", top: "0.4rem" }, "0.5rem")} />
-        <span aria-hidden="true" style={rivetStyle({ right: "0.4rem", top: "0.4rem" }, "0.5rem")} />
         <div style={{ alignItems: "flex-start", borderBottom: `2px solid ${STEEL.seam}`, display: "flex", gap: "0.6rem", padding: "0.75rem 1.1rem 0.6rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...stencilStyle, color: BONE_SOFT, fontSize: "0.68rem", letterSpacing: "0.2em" }}>After-action report</div>
-            <div data-no-translate style={{ ...stencilStyle, color: BONE, fontSize: "1.15rem", letterSpacing: "0.12em", marginTop: "0.15rem", overflowWrap: "anywhere" }}>{record.name}</div>
-            <div style={{ color: BONE_SOFT, fontSize: "0.74rem", marginTop: "0.2rem" }}>
+            <div style={{ ...stencilStyle, color: BONE_SOFT, fontSize: "var(--orb-meta)", letterSpacing: "0.2em" }}>After-action report</div>
+            <div data-no-translate style={{ ...stencilStyle, color: BONE, fontSize: "var(--orb-title)", letterSpacing: "0.12em", marginTop: "0.15rem", overflowWrap: "anywhere" }}>{record.name}</div>
+            <div style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", marginTop: "0.2rem" }}>
               <span data-no-translate>{record.sides[0].join(", ")}</span> against <span data-no-translate>{record.sides[1].join(", ")}</span>
             </div>
-            <div style={{ color: BONE_FAINT, fontSize: "0.7rem", marginTop: "0.12rem" }}>
+            <div style={{ color: BONE_FAINT, fontSize: "var(--orb-small)", marginTop: "0.12rem" }}>
               {formatGameDateReadable(record.openedDate) || record.openedDate} to {formatGameDateReadable(record.closedDate) || record.closedDate}
               {days !== null && <> · {days} days</>}
             </div>
@@ -137,29 +136,29 @@ export const AfterActionReport = ({ record, mine, onClose }) => {
         <div style={{ overflowY: "auto", padding: "0.7rem 1.1rem 1rem" }}>
           {first && last && (
             <div style={{ ...trayStyle(false), padding: "0.45rem 0.55rem" }}>
-              <div style={{ ...stencilStyle, fontSize: "0.66rem" }}>Strength</div>
+              <div style={{ ...stencilStyle, fontSize: "var(--orb-meta)" }}>Strength</div>
               <StrengthChart strength={strength} tones={tones} />
               {[0, 1].map((at) => (
-                <div key={at} style={{ color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4, marginTop: at === 0 ? "0.3rem" : 0 }}>
+                <div key={at} style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: at === 0 ? "0.3rem" : 0 }}>
                   <span aria-hidden="true" style={{ background: tones[at], display: "inline-block", height: "0.2rem", marginRight: "0.35rem", verticalAlign: "middle", width: "0.9rem" }} />
                   <Who name={names[at]} />: {first[at + 1]} formations at the first count, {last[at + 1]} at the end, at {last[at + 3]}% strength
                 </div>
               ))}
             </div>
           )}
-          <div style={{ ...stencilStyle, fontSize: "0.7rem", marginTop: "0.8rem" }}>Turning points</div>
-          {points.length === 0 && <div style={{ color: BONE_SOFT, fontSize: "0.74rem", marginTop: "0.3rem" }}>Nothing that turned the war was kept of it.</div>}
+          <div style={{ ...stencilStyle, fontSize: "var(--orb-small)", marginTop: "0.8rem" }}>Turning points</div>
+          {points.length === 0 && <div style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", marginTop: "0.3rem" }}>Nothing that turned the war was kept of it.</div>}
           <ol style={{ listStyle: "none", margin: "0.3rem 0 0", padding: 0 }}>
             {points.map((moment) => (
-              <li key={`${moment.order}`} style={{ borderLeft: `2px solid ${tones[moment.s] ?? BONE_FAINT}`, color: BONE_SOFT, fontSize: "0.76rem", lineHeight: 1.4, marginTop: "0.35rem", paddingLeft: "0.55rem" }}>
-                <div style={{ color: BONE_FAINT, fontSize: "0.66rem" }}>{formatGameDateReadable(moment.d) || moment.d}</div>
+              <li key={`${moment.order}`} style={{ borderLeft: `2px solid ${tones[moment.s] ?? BONE_FAINT}`, color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.35rem", paddingLeft: "0.55rem" }}>
+                <div style={{ color: BONE_FAINT, fontSize: "var(--orb-meta)" }}>{formatGameDateReadable(moment.d) || moment.d}</div>
                 <Moment moment={moment} names={names} />
               </li>
             ))}
           </ol>
-          <div style={{ ...stencilStyle, fontSize: "0.7rem", marginTop: "0.8rem" }}>What each side came to</div>
+          <div style={{ ...stencilStyle, fontSize: "var(--orb-small)", marginTop: "0.8rem" }}>What each side came to</div>
           {[0, 1].map((at) => (
-            <div key={at} style={{ color: BONE_SOFT, fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.3rem" }}>
+            <div key={at} style={{ color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.3rem" }}>
               <Who name={names[at]} />:{" "}
               {tallies[at].towns.length > 0
                 ? <>took {tallies[at].towns.length} {tallies[at].towns.length === 1 ? <>town</> : <>towns</>} (<span data-no-translate>{tallies[at].towns.slice(0, 4).map((town) => placeName(town.at) || town.at).join(", ")}</span>{tallies[at].towns.length > 4 && <> and more</>})</>
@@ -221,18 +220,18 @@ export const WarReportsList = ({ world, country, style = null }) => {
   if (reports.length === 0) return null;
   return (
     <div data-oh-war-reports="" style={style}>
-      <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.72rem", fontWeight: 800, padding: "0.55rem 0.65rem" }}>War reports</div>
+      <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, padding: "0.55rem 0.65rem" }}>War reports</div>
       {reports.map((record) => (
-        <div key={record.name} style={{ alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.07)", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.45rem 0.65rem" }}>
+        <div key={record.name} style={{ alignItems: "center", borderTop: "1px solid var(--orb-line-soft)", display: "flex", gap: "0.5rem", justifyContent: "space-between", padding: "0.45rem 0.65rem" }}>
           <div style={{ minWidth: 0 }}>
-            <div data-no-translate style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.72rem", fontWeight: 750 }}>{record.name}</div>
-            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", marginTop: "0.14rem" }}>Ended {formatGameDateReadable(record.closedDate) || record.closedDate}</div>
+            <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{record.name}</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.14rem" }}>Ended {formatGameDateReadable(record.closedDate) || record.closedDate}</div>
           </div>
           <button
             type="button"
             className="oh-tap-row"
             onClick={() => window.dispatchEvent(new CustomEvent(OPEN_REPORT_EVENT, { detail: { name: record.name } }))}
-            style={{ ...linkStyle, color: "#2bc1f3", fontSize: "0.66rem" }}
+            style={{ ...linkStyle, color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)" }}
           >Read the report</button>
         </div>
       ))}

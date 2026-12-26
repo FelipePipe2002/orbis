@@ -20,10 +20,10 @@ import { AIR_STRIKE_RADIUS_LEAST, AIR_STRIKE_RADIUS_MOST, AIR_STRIKE_RADIUS_STEP
 import { useWarRoom } from "../Map/warRoomStore.js";
 import { placeName } from "./warRoomData.js";
 import { besideRailStyle } from "./warRoomFortify.jsx";
-import { AMBER, BONE, BONE_SOFT, RED, keyStyle, linkStyle, stencilStyle, trayStyle } from "./warRoomTheme.js";
+import { AMBER, BONE, BONE_SOFT, RED, keyStyle, linkStyle, stencilStyle, trayStyle } from "./orbis/command.js";
 
-const softText = { color: BONE_SOFT, fontSize: "0.72rem", lineHeight: 1.4 };
-const smallKey = (on, disabled) => ({ ...keyStyle(on, disabled), fontSize: "0.7rem", padding: "0.34rem 0.45rem" });
+const softText = { color: BONE_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4 };
+const smallKey = (on, disabled) => ({ ...keyStyle(on, disabled), fontSize: "var(--orb-small)", padding: "0.34rem 0.45rem" });
 
 export const STRIKE_KINDS = Object.freeze(["troops", "structure", "city"]);
 const KindKey = ({ kind }) => {
@@ -76,7 +76,7 @@ const TargetName = ({ order }) => <span data-no-translate>{placeName(order.targe
 const Heading = ({ children, style = null }) => (
   <div style={{ alignItems: "center", display: "flex", gap: "0.55rem", ...style }}>
     <div style={stencilStyle}>{children}</div>
-    <div aria-hidden="true" style={{ background: "rgba(201,165,76,0.3)", flex: 1, height: "1px" }} />
+    <div aria-hidden="true" style={{ background: "var(--orb-watch-bg)", flex: 1, height: "1px" }} />
   </div>
 );
 
@@ -172,7 +172,7 @@ export const AircraftPlate = ({ isMobile, wings, picked, kind, radius = 1, blast
   return (
     <div role="dialog" aria-label="Deploy Aircraft" data-oh-war-room-aircraft="" style={besideRailStyle(rail, isMobile)}>
       <div style={{ alignItems: "center", display: "flex", gap: "0.5rem" }}>
-        <div style={{ ...stencilStyle, flex: 1, fontSize: "0.72rem" }}>Deploy Aircraft</div>
+        <div style={{ ...stencilStyle, flex: 1, fontSize: "var(--orb-small)" }}>Deploy Aircraft</div>
         <button type="button" onClick={onClose} style={linkStyle}>Close</button>
       </div>
       {wings.length === 0 && <div style={softText}>You have no air units.</div>}
@@ -186,9 +186,9 @@ export const AircraftPlate = ({ isMobile, wings, picked, kind, radius = 1, blast
             className="oh-tap"
             data-oh-war-room-wing={entry.id}
             onClick={() => onPick(entry.id)}
-            style={{ ...trayStyle(entry.id === picked), alignItems: "baseline", color: BONE, cursor: "pointer", display: "flex", gap: "0.45rem", padding: "0.3rem 0.45rem", textAlign: "left" }}
+            style={{ ...trayStyle(entry.id === picked), alignItems: "baseline", color: BONE, cursor: "pointer", display: "flex", gap: "0.45rem", padding: "0.3rem 0.45rem", textAlign: "start" }}
           >
-            <span data-no-translate style={{ flex: 1, fontSize: "0.78rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
+            <span data-no-translate style={{ flex: 1, fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
             <span style={{ ...softText, flex: "0 0 auto" }}>{entry.order ? "→ " : ""}{entry.strength}%</span>
           </button>
         ))}
@@ -250,7 +250,7 @@ export const AircraftList = ({ orders, flown, names, onPick }) => {
       {orders.map((order) => (
         <div key={order.id} data-oh-war-room-strike={order.id} style={{ ...trayStyle(false), display: "flex", gap: "0.55rem", marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: "0.8rem", fontWeight: 700 }}><span data-no-translate>{names(order.unit)}</span> → <TargetName order={order} /></div>
+            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}><span data-no-translate>{names(order.unit)}</span> → <TargetName order={order} /></div>
             <div style={softText}>Flies when time next passes.</div>
           </div>
           <button type="button" className="oh-tap" onClick={() => onPick(order.unit)} style={{ ...linkStyle, alignSelf: "center", flex: "0 0 auto" }}>Pick</button>
@@ -258,7 +258,7 @@ export const AircraftList = ({ orders, flown, names, onPick }) => {
       ))}
       {flown.map((strike) => (
         <div key={strike.id} data-oh-war-room-struck={strike.id} style={{ ...trayStyle(false), marginTop: "0.3rem", padding: "0.4rem 0.5rem" }}>
-          <div style={{ fontSize: "0.8rem", fontWeight: 700 }}><span data-no-translate>{strike.unit || names(strike.unitId)}</span> → <TargetName order={strike} /></div>
+          <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}><span data-no-translate>{strike.unit || names(strike.unitId)}</span> → <TargetName order={strike} /></div>
           <div style={softText}><OutcomeLine strike={strike} /> <DoneLine strike={strike} /> <LossLine strike={strike} /></div>
         </div>
       ))}
