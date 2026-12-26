@@ -1120,6 +1120,10 @@ const boot = async () => {
     }
   }
 
+  if (localLauncher) {
+    const { watchCheckout } = await import("../tools/local-desktop/watch.mjs");
+    globalThis.__ohLocalDesktop = watchCheckout({ app, launcher: localLauncher, log: logMain });
+  }
   await startServer();
   mainWindow = createMainWindow();
   const port = process.env.PORT || 3000;

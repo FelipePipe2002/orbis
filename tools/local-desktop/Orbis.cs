@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -17,6 +18,8 @@ static class Orbis {
 
     [STAThread]
     static void Main() {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         try {
             Directory.CreateDirectory(Local);
             using (var gate = new Mutex(false, @"Local\OrbisCheckoutLauncher")) {
@@ -54,6 +57,7 @@ static class Orbis {
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true
         };
         start.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
+        start.EnvironmentVariables["ORBIS_NODE"] = node;
         start.EnvironmentVariables["ORBIS_PROJECT_LIBRARY"] = "1";
         start.EnvironmentVariables["ORBIS_LOCAL_LAUNCHER"] = Application.ExecutablePath;
         start.EnvironmentVariables["OH_CHANNEL"] = "stable";
@@ -67,39 +71,80 @@ static class Orbis {
         string log = Path.Combine(Local, "launch.log");
         var check = new ProcessStartInfo(node, @"tools\local-desktop\prepare.mjs") {
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
         check.EnvironmentVariables["NODE_OPTIONS"] = "--max-old-space-size=6144";
-        using (var writer = new StreamWriter(log))
-        using (var task = new Process { StartInfo = check })
-        using (var window = new Form()) {
+        using (var writer = new StreamWriter(log, false, new UTF8Encoding(false)))
+        using (var task = new Process { StartInfo = check }) {
+            var elapsed = Stopwatch.StartNew();
+            string status = "Checking game files…";
             writer.AutoFlush = true;
             DataReceivedEventHandler append = (sender, e) => {
-                if (e.Data != null) lock (writer) writer.WriteLine(e.Data);
+                if (e.Data == null) return;
+                lock (writer) {
+                    writer.WriteLine(e.Data);
+                    if (e.Data == "Installing dependencies.") status = "Installing required files…";
+                    else if (e.Data == "Checking Electron.") status = "Checking the desktop app…";
+                    else if (e.Data == "Building Orbis from local files.") status = "Building the game…";
+                    else if (e.Data.Contains("rendering chunks")) status = "Preparing the game window…";
+                    else if (e.Data.Contains("built in ") || e.Data == "Orbis is current.") status = "Opening Orbis…";
+                }
             };
             task.OutputDataReceived += append;
             task.ErrorDataReceived += append;
             task.Start();
             task.BeginOutputReadLine();
             task.BeginErrorReadLine();
-            if (!task.WaitForExit(1800)) {
-                window.Text = "Orbis";
-                window.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                window.FormBorderStyle = FormBorderStyle.FixedDialog;
-                window.ControlBox = false;
-                window.StartPosition = FormStartPosition.CenterScreen;
-                window.ClientSize = new Size(420, 88);
-                window.BackColor = Color.FromArgb(16, 22, 21);
-                window.Controls.Add(new Label { Text = "Preparing the latest local version of Orbis…",
-                    ForeColor = Color.FromArgb(225, 188, 114), Font = new Font("Georgia", 12),
-                    TextAlign = ContentAlignment.MiddleCenter, Dock = DockStyle.Fill });
-                window.Controls.Add(new ProgressBar { Style = ProgressBarStyle.Marquee, Dock = DockStyle.Bottom, Height = 7 });
-                window.Show();
-                while (!task.WaitForExit(50)) Application.DoEvents();
-            }
+            if (!task.WaitForExit(900)) ShowProgress(task, elapsed, () => { lock (writer) return status; });
             task.WaitForExit(); // Flush both asynchronous log streams before disposing the writer.
             if (task.ExitCode != 0)
                 throw new Exception("Orbis could not prepare the latest version. See " + log);
+        }
+    }
+
+    static void ShowProgress(Process task, Stopwatch elapsed, Func<string> status) {
+        using (var window = new Form())
+        using (var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
+        using (var timer = new System.Windows.Forms.Timer { Interval = 80 })
+        using (var font = new Font("Georgia", 11))
+        using (var image = icon.ToBitmap()) {
+            window.Text = "Orbis";
+            window.Icon = icon;
+            window.FormBorderStyle = FormBorderStyle.FixedDialog;
+            window.ControlBox = false;
+            window.StartPosition = FormStartPosition.CenterScreen;
+            window.ClientSize = new Size(420, 88);
+            window.BackColor = Color.FromArgb(16, 22, 21);
+            window.Font = font;
+            var stage = new Label { Bounds = new Rectangle(66, 14, 264, 36),
+                TextAlign = ContentAlignment.MiddleLeft, ForeColor = Color.FromArgb(216, 196, 157) };
+            var clock = new Label { Bounds = new Rectangle(330, 14, 70, 36),
+                TextAlign = ContentAlignment.MiddleRight, ForeColor = Color.FromArgb(224, 189, 120) };
+            var track = new Panel { Bounds = new Rectangle(20, 62, 380, 6), BackColor = Color.FromArgb(124, 91, 40) };
+            var marker = new Panel { Size = new Size(52, 6), BackColor = clock.ForeColor };
+            track.Controls.Add(marker);
+            window.Controls.Add(new PictureBox { Bounds = new Rectangle(20, 16, 32, 32), Image = image });
+            window.Controls.AddRange(new Control[] { stage, clock, track });
+
+            // A travelling mark shows activity. Only the clock measures progress.
+            Action refresh = () => {
+                var now = elapsed.Elapsed;
+                stage.Text = status();
+                clock.Text = ((int)now.TotalMinutes).ToString("00") + ":" + now.Seconds.ToString("00");
+                if (SystemInformation.IsMenuAnimationEnabled) {
+                    int span = track.Width - marker.Width;
+                    int position = (int)(now.TotalMilliseconds % 3200) * span / 1600;
+                    marker.Left = span - Math.Abs(span - position);
+                }
+            };
+            refresh();
+            timer.Tick += (sender, e) => {
+                if (task.HasExited) window.Close();
+                else refresh();
+            };
+            timer.Start();
+            Application.Run(window);
         }
     }
 }

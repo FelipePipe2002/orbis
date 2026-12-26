@@ -732,7 +732,7 @@ const Main = ({
     <>
       {showWebGLWarning && <WebGLWarningPopup />}
       <div data-oh-hud="" style={hudStyle}>
-        <LibraryTopBar onOpenSettings={() => {
+        <LibraryTopBar settingsOpen={isSettingsOpen} onOpenSettings={() => {
           setSettingsScope("app");
           setSettingsInitialSection("general");
           setIsSettingsOpen(true);

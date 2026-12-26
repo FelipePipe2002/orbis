@@ -1,5 +1,6 @@
 /*! Open Historia — portions (map-editor embed, apply-to-scenario, country picker) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Session, Tool } from "./orbis/Frame.jsx";
+import LocalDesktopUpdate from "./LocalDesktopUpdate.jsx";
 import { Button, Cut, Icon, Panel, Tag } from "./orbis/parts.jsx";
 import "./orbis/library.css";
 import "./orbis/workshop.css";
@@ -2079,7 +2080,7 @@ function DifficultyChoice({ busy, onChoose, onBack }) {
   );
 }
 
-const LibraryTopBar = ({ onOpenSettings }) => {
+const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   const {
     activeGame,
     activeGameId,
@@ -4738,6 +4739,11 @@ const LibraryTopBar = ({ onOpenSettings }) => {
             </div>
           )}
 
+          {import.meta.env.VITE_ORBIS_LOCAL === "1" && navigator.userAgent.includes("Electron/") &&
+            menuOpen && loaded && !loading && !isBusy && !communityBusy && !settingsOpen && !historyOpen &&
+            !editorKind && !isMapEditorOpen && !countryPicker && !suggestTarget && !reviewTarget && !replaceEditsTarget &&
+            !missingScenarioGame && !bypassWarning && !mapEditorReview &&
+            activeTab !== "community" && <LocalDesktopUpdate gameEntered={gameEntered} />}
           <div key={activeTab} className="library-pages">
             <div style={{ margin: "0 auto", maxWidth: APP_SHELL_MAX_WIDTH, padding: isMobile ? `1.1rem calc(0.8rem + ${SAFE_RIGHT}) calc(2.5rem + ${SAFE_BOTTOM}) calc(0.8rem + ${SAFE_LEFT})` : `1.5rem calc(1.6rem + ${SAFE_RIGHT}) calc(3rem + ${SAFE_BOTTOM}) 1.6rem`, width: "100%" }}>
             {/* Phones: the tab's actions head the page, by name in a clean balanced grid */}

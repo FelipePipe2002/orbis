@@ -70,6 +70,19 @@ const NEW_UPDATES = [
     }],
   },
   {
+    id: "2027-01-local-updates",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Background updates on Windows",
+      items: [
+        "The local Windows launcher now prepares changes while you play.",
+        "Leave the main menu idle before opening a game and Orbis restarts with the update automatically.",
+        "If you’ve opened a game, save it first and choose Restart now on the main menu when you’re ready.",
+      ],
+    }],
+  },
+  {
     // runtime/personText.js, AI/personText.js, GameUI/PersonCreator.jsx FromText; runtime/facts.js; personChain.js comesBy.
     id: "2027-01-bring-your-own-character",
     kind: "minor",

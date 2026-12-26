@@ -142,7 +142,7 @@ import { appKindOf } from "./appKind.js";
 import { createDiscordPresence, DISCORD_APPLICATION_ID, normalizePresence } from "./discordPresence.js";
 const app = express();
 const PORT = process.env.PORT || 3000;
-const distDir = path.join(__dirname, "../dist");
+const distDir = globalThis.__ohLocalDesktop?.dist || path.join(__dirname, "../dist");
 
 // WHERE THIS LISTENS is the real access control. Every /api route is
 // unauthenticated by design — it is a personal game server, and the app has no
@@ -624,7 +624,12 @@ const APP_UPDATE_MANIFESTS = {
 // straight through globalThis — no IPC, and no preload on the game window. It is
 // absent everywhere else, which is what makes these routes inert in the zip build
 // and on the website.
-const desktopUpdater = () => globalThis.__ohAutoUpdate || null;
+const desktopUpdater = (req) => {
+  // A browser playing over the LAN must never restart the desktop window.
+  if (globalThis.__ohLocalDesktop && req && isLoopbackAddress(req.socket?.remoteAddress) &&
+      req.get("Sec-Fetch-Site") === "same-origin" && req.get("X-Orbis-Local") === "1") return globalThis.__ohLocalDesktop;
+  return globalThis.__ohAutoUpdate || null;
+};
 
 // Discord's "Playing Open Historia" (server/discordPresence.js). This server runs
 // on the player's computer, beside their Discord app; the page says what is on
@@ -665,6 +670,7 @@ const appUpdateReply = (res, feed = {}) => res.json({
 
 app.get("/api/app-update", async (req, res) => {
   const track = String(req.query.track || "stable");
+  if (track === "desktop" && globalThis.__ohLocalDesktop) return appUpdateReply(res);
   const manifestUrl = APP_UPDATE_MANIFESTS[track];
   if (!manifestUrl) {
     res.json({}); // unknown track -> no update info, never an error
@@ -700,12 +706,12 @@ app.get("/api/app-update", async (req, res) => {
 });
 
 app.get("/api/app-update/status", (req, res) => {
-  const updater = desktopUpdater();
+  const updater = desktopUpdater(req);
   res.json(updater ? { supported: true, ...updater.status() } : { supported: false });
 });
 
 app.post("/api/app-update/download", (req, res) => {
-  const updater = desktopUpdater();
+  const updater = desktopUpdater(req);
   if (!updater) {
     res.status(404).json({ error: "This build cannot update itself." });
     return;
@@ -717,7 +723,7 @@ app.post("/api/app-update/download", (req, res) => {
 });
 
 app.post("/api/app-update/restart", (req, res) => {
-  const updater = desktopUpdater();
+  const updater = desktopUpdater(req);
   if (!updater) {
     res.status(404).json({ error: "This build cannot update itself." });
     return;
