@@ -3,9 +3,9 @@
 // opens (runtime/newspaper.js): paper and ink whatever the game's own theme is,
 // set in columns, one column on a phone. Its last editions can be leafed
 // through, and a new one printed whenever something has happened since.
-import { Icon } from "./orbis/parts.jsx";
+import { Button, Icon } from "./orbis/parts.jsx";
 import { Tool } from "./orbis/Frame.jsx";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
@@ -111,11 +111,15 @@ const Newspaper = ({ world, game, onClose, onSeen }) => {
     const index = Math.min(at ?? editions.length - 1, editions.length - 1);
     const edition = editions[index] ?? null;
     const fresh = useMemo(() => newsSince(events ?? [], paper, { player: game.country, hidden: unseen }).length, [events, paper, game.country, unseen]);
-    useEffect(() => {
-        const onKey = (event) => { if (event.key === "Escape") onClose(); };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [onClose]);
+    const reader = useRef(null);
+    useLayoutEffect(() => {
+        const dialog = reader.current;
+        dialog.showModal();
+        return () => dialog.close();
+    }, []);
+    useLayoutEffect(() => {
+        reader.current.scrollTop = 0;
+    }, [edition?.id]);
     const latest = editions.at(-1)?.id ?? "";
     useEffect(() => { if (latest) onSeen(latest); }, [latest, onSeen]);
     const print = async () => {
@@ -132,18 +136,18 @@ const Newspaper = ({ world, game, onClose, onSeen }) => {
     };
     const note = printing ? "The presses are running…" : turnRunning ? "Time is moving. The paper is printed when it stands still." : fresh === 0 ? "Nothing has happened since the last edition." : "";
     return createPortal(
-        <div className="oh-paper-room" role="dialog" aria-modal="true" aria-label="News" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+        <dialog ref={reader} className="oh-paper-room" onCancel={event => { event.preventDefault(); onClose(); }} aria-label="News" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
         <div className="oh-paper-tools">
-        <button type="button" onClick={() => setAt(index - 1)} disabled={index <= 0} aria-label="Older edition"><Icon name="back" /></button>
-        <button type="button" onClick={() => setAt(index + 1)} disabled={index >= editions.length - 1} aria-label="Newer edition"><Icon name="next" /></button>
-        <button type="button" className="oh-paper-print" onClick={print} disabled={printing || turnRunning || fresh === 0}>{printing ? "Printing…" : "Print today's edition"}</button>
+        <Button onClick={() => setAt(index - 1)} disabled={index <= 0} aria-label="Older edition"><Icon name="back" /></Button>
+        <Button onClick={() => setAt(index + 1)} disabled={index >= editions.length - 1} aria-label="Newer edition"><Icon name="next" /></Button>
+        <Button primary className="oh-paper-print" onClick={print} disabled={printing || turnRunning || fresh === 0}>{printing ? "Printing…" : "Print today's edition"}</Button>
         <span role="status">{error || note}</span>
-        <button type="button" onClick={onClose} aria-label="Close the newspaper"><Icon name="close" /></button>
+        <Button onClick={onClose} aria-label="Close the newspaper"><Icon name="close" /></Button>
         </div>
         {edition
             ? <Page paper={paper} edition={edition} country={game.country} world={world ?? {}} flags={flags ?? {}} />
             : <div className="oh-paper oh-paper-empty"><h2>No edition yet</h2><p>The paper comes out about once a season, and when something extraordinary happens. You can also print one whenever there is news.</p></div>}
-        </div>,
+        </dialog>,
         document.body,
     );
 };

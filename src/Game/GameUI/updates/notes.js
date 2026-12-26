@@ -81,8 +81,10 @@ const NEW_UPDATES = [
         { heading: "Finding a place", icon: "eye", items: [
           "Open a country on the map to read related events in full. Events stay out of search until you reach them.",
           "Opening a map while its labels load could sometimes stop the game. You can now keep playing.",
-          "Search results show the place and its region on separate lines.",
-          "Use the arrow keys to choose a result and press Enter to go there.",
+          "Use the arrow keys to choose a search result and press Enter to go there.",
+        ] },
+        { heading: "News", icon: "book", items: [
+          "The newspaper controls stay in view as you read. Switch editions to start at the top of the new page.",
         ] },
       ],
     }, {

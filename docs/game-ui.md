@@ -11,6 +11,8 @@ Use the components under `src/Game/GameUI/orbis/` and the colours and type in `s
 
 Build ordinary views from the information the player has received. Filter unavailable records before counting, sorting, searching or preparing a preview. For time skips, apply the revealed prefix first and use `src/runtime/unseenEvents.js` for linked records. Keep future scenes, unrevealed reports, unspoken wishes and private simulation notes out of player-facing summaries. The separate Cheats and debug tools intentionally allow inspection of protected information. Their launchers warn about spoilers.
 
+News opens as a keyboard-accessible reader. The toolbar stays with the reader when scrolling. Changing editions returns to the masthead, and the list skips editions that cover unseen events.
+
 The update history groups notices by month. Opening one from the archive preserves its position and returns keyboard focus to the View button on close. Current notices use a two-column reading layout on desktop. Earlier editions keep their own artwork.
 
 ### Country flag presentation and Stats indices (Beta, 2026-11-04)
