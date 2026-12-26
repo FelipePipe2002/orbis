@@ -10,7 +10,7 @@
 // came of a plan, who comes and why, what the scenario's story brings), and what goes into those between: somebody of an earlier page, a
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
-import { hourFor } from "../../runtime/week.js";
+import { hourFor, meetingsIn, meetingTold } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { nameTold } from "../../runtime/lore.js";
 import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
@@ -126,8 +126,15 @@ const hoursIn = (person, laid, { had, roll }) => {
   return found;
 };
 // `beats`: what is certain, the first first: [{ id, date, told, hour? }]. `roll`: (of) => 0..1. { of, date, hour, told, goes } each.
-export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0 } = {}) => {
+export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby } = {}) => {
   const span = Math.max(1, Math.round(days));
+  // A weekly agreement has an actual day. Choosing an hour only after the
+  // free dates have been drawn could miss that weekday for a whole month.
+  const meetings = partial ? [] : meetingsIn(person, from, span, Math.max(1, Math.round(count / 3)), nearby);
+  if (meetings.length) beats = [...beats, ...meetings.map(({ date, hour }, index) => ({
+    id: `w${index}`, date, hour: HOUR_OF[hour.part], week: hour.id,
+    told: `Today you attend the agreed meeting. Use its name and place: ${meetingTold(hour)}. Show what happens there this time.`,
+  }))].sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
   const extra = Math.max(0, count - beats.length);
   // (On the days that have least in them.)
   const load = new Map();
@@ -142,7 +149,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   }
   // What a day has, one after the other: what is certain keeps its order, and the others stand between.
   const laid = [...load.keys()].sort(compareGameDates).flatMap((date) => {
-    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
+    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.week ? { week: beat.week } : {}), ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
     const all = [];
     while (sure.length || loose.length) { if (sure.length) all.push(sure.shift()); if (loose.length) all.push(loose.shift()); }
     let least = 0;
@@ -154,7 +161,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const kinds = Object.keys(GOES_IN).map((kind) => [kind, roll(`goes:${kind}`)]).sort((a, b) => a[1] - b[1]).map(([kind]) => kind);
   let next = 0;
   const first = laid.findIndex((one) => !one.of);
-  const hours = hoursIn(person, laid, { had, roll });
+  const hours = hoursIn(person, laid, { had: had + meetings.length, roll });
   return laid.map((one, index) => {
     if (one.of) return one;
     let goes = "";

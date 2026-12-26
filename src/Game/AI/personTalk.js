@@ -11,6 +11,8 @@
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
 import { factLines } from "../../runtime/facts.js";
+import { meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
+import { PARTS } from "../../runtime/lifeClock.js";
 import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -27,7 +29,10 @@ const NO_DAY = "no day was named";
 const ANSWERS = Object.freeze(["was not asked for anything", "says yes", "says yes on a condition", "will think about it", "says no"]);
 // What a talk has settled, asked by itself: "Saturday is fine" was a yes with a
 // condition to the 9B, and the meeting was lost (2026-12-23).
-const SETTLED = Object.freeze({ nothing: "nothing is settled yet", day: "they will meet or do something on a day both named", deed: "one of them will do or bring something" });
+const SETTLED = Object.freeze({
+  nothing: "nothing is settled yet", day: "they will meet or do something on a day both named", deed: "one of them will do or bring something",
+  weekly: "they agree to meet every week or change their weekly meeting", end: "they agree to end a weekly meeting",
+});
 // How warm somebody is, by what they feel: without it a wife haggled over a gift.
 const WARMTH = [[15, "You would rather not talk to them at all."], [35, "You are short with them, and give nothing away."], [55, "You are fair and a little careful, as with anybody."], [75, "You like them and are glad to help where it costs you little."], [101, "You love them: you listen first, you give without counting, and you are honest even when it hurts."]];
 
@@ -55,6 +60,7 @@ const whatTheyKnow = (person, one, recalled = []) => [
   ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 1200 : 700)}`),
   ...factLines(person, { about: [one.name] }).map((line) => `- So it is: ${line}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
+  ...meetingsWith(person, one.name).map((hour) => `- Current agreement (supersedes older plans): ${meetingTold(hour)}`),
 ].filter(Boolean).join("\n");
 
 // Day by day: without its date, "let us go to the firm right now" of a week ago was the last thing said, and a
@@ -89,6 +95,7 @@ const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these ve
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const days = daysAhead(date);
+  const meetings = meetingsWith(person, who);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
   const untold = one.animal ? [] : toTell(one);
@@ -113,11 +120,18 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         // (Written anew after every line, a landlord's wish became that he stop asking.)
         still: pick(Object.values(WANTS), `What ${one.name} wants of ${person.name} in life, apart from how this talk goes.`),
         wants: words(0, 160, `Only if it is something else now: what ${one.name} wants of ${person.name} from now on, in one line. Else empty.`),
-        settled: pick(Object.values(SETTLED), "What both have said yes to just now, in the last words. Nothing, where it was settled before or the talk is of something else."),
+        settled: pick(Object.values(SETTLED), "What both agree to NOW. A day is once only. Every week takes precedence over a single day or deed. Recalling a past agreement changes nothing."),
+        ...(meetings.length ? { which: pick(["none", ...meetings.map((one) => one.meeting)], "Which existing weekly agreement changes or ends? None for a new one.") } : {}),
+        meeting: words(0, 80, "For a weekly meeting, its exact name or a short activity if unnamed. Otherwise empty."),
+        activity: words(0, 120, "What they do at that weekly meeting and any exact hour agreed. Leave out its name, weekday and place. Empty if unchanged or unspecified."),
+        weekday: pick(["none", ...WEEKDAYS], "The NEW weekday of a weekly meeting. Otherwise none."),
+        part: pick(["none", ...PARTS], "Time of the weekly meeting if stated."),
+        where: words(0, 90, "Where the weekly meeting takes place. Empty if unspecified."),
+        others: words(0, 100, `Who else attends besides ${person.name} and ${who}. Empty unless named.`),
         agreed: words(0, 180, `That, in one sentence, with names and not "we": who does what, or where they meet. Empty when nothing is settled.`),
         work: pick(Object.values(TAKEN), `Whether ${one.name} has offered work to ${person.name}, and what ${person.name} has said to it.`),
         new_work: words(0, 130, `Only if ${one.name} has now given ${person.name} work, or found it for them, for certain: the work, in one line. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country."),
-        day: pick([NO_DAY, ...days.keys()], "The day it is for."),
+        day: pick([NO_DAY, ...days.keys()], "Which date, for a one-time agreement only."),
         ...(named ? { money: pick(["nothing changes hands now", `${person.name} hands it to ${one.name} now`, `${one.name} hands it to ${person.name} now`], "The sum of money they speak of.") } : {}),
       }),
     },
@@ -208,6 +222,11 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
   const settled = (answer.settled === SETTLED.day && answer.answer !== "says no") || (answer.settled === SETTLED.deed && answer.answer === "says yes");
   const refused = answer.answer === "says no";
+  // A reminder is not a change. Resolve names against this speaker's own
+  // agreements, so two people can have identically named meetings.
+  const which = meetingsWith(person, who).find((hour) => hour.meeting === answer.which)?.meeting;
+  const weekly = answer.answer === "says yes" && answer.settled === SETTLED.weekly;
+  const ending = answer.answer === "says yes" && answer.settled === SETTLED.end && which;
   const named = talkedSum(person, one, said);
   return {
     // (Work somebody only speaks of is not given yet.)
@@ -216,6 +235,8 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
+    ...(weekly ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
+    ...(ending ? { meeting: { which, end: true } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${one.name} hands`) ? { money: "gets" } : {}),
   };

@@ -32,7 +32,7 @@ import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
 import { factLines, normalizeFacts } from "./facts.js";
 import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
 import { normalizeThreads, threadLines } from "./threads.js";
-import { normalizeWeek, withHoursTold } from "./week.js";
+import { meetingsWith, normalizeWeek, withHoursTold, withMeeting } from "./week.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value, 400).toLowerCase();
@@ -137,7 +137,9 @@ const normalizeKnown = (raw) => {
     // What they came with last, so that it is something else the next time (AI/personRequest.js actAbout).
     ...(clean(raw.came, 120) ? { came: clean(raw.came, 120) } : {}),
     // What they felt and wanted before the last talk, to begin it anew.
-    ...(clean(raw.before?.date, 20) ? { before: { date: clean(raw.before.date, 20), wants: clean(raw.before.wants, 200), feels: mark(raw.before.feels, 50) } } : {}),
+    ...(clean(raw.before?.date, 20) ? { before: { date: clean(raw.before.date, 20), wants: clean(raw.before.wants, 200), feels: mark(raw.before.feels, 50),
+      ...(Array.isArray(raw.before.meetings) ? { meetings: normalizeWeek({ hours: raw.before.meetings })?.hours.filter((hour) => hour.meeting && hour.with === name) ?? [] } : {}),
+    } } : {}),
     // How far today's words have moved them already: talk alone wins nobody over in an afternoon.
     ...(clean(raw.swayed?.date, 20) && sum(raw.swayed?.by) ? { swayed: { date: clean(raw.swayed.date, 20), by: sum(raw.swayed.by) } } : {}),
   };
@@ -1030,9 +1032,11 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
   const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
   return normalizePerson({
-    ...person, money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
+    ...withMeeting(person, other.name, reply.meeting), money, agreed, ...hired, asks: person.asks.filter((ask) => fold(ask.who) !== fold(who)),
     people: person.people.map((one) => (one !== other ? one : {
-      ...withTold(one, reply.told), ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since, before: one.before?.date === date ? one.before : one.swayed?.date === date ? undefined : { date, wants: one.wants, feels: one.feels }, feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
+      ...withTold(one, reply.told), ...(clean(reply.wants) ? { wants: clean(reply.wants, 200) } : {}), since: date || one.since,
+      before: one.before?.date === date ? one.before : one.swayed?.date === date ? undefined : { date, wants: one.wants, feels: one.feels, meetings: meetingsWith(person, one.name) },
+      feels: one.feels + by - swayed, swayed: { date, by }, memory, talk: [...one.talk, { me: true, text: said, date }, { me: false, text: reply.says, date }],
     })),
   });
 };
@@ -1048,6 +1052,7 @@ export const withTalkBegunAnew = (person, who) => {
   const first = one.talk.findIndex((line) => line.me && line.date === last);
   return normalizePerson({
     ...withNothingTold(person, one.name, last), agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
+    ...(known?.meetings ? { week: { ...person.week, hours: [...list(person.week?.hours).filter((hour) => !hour.meeting || hour.with !== one.name), ...known.meetings] } } : {}),
     people: person.people.map((other) => (other !== one ? other : {
       // (Of a talk begun before that was kept, what they wanted then is not known: nothing in particular.)
       ...rest, wants: known ? known.wants : "", feels: known ? known.feels : one.feels - (swayed?.date === last ? swayed.by : 0),

@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
+import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
+import { layDays, chainTold } from "./personChain.js";
 
 const date = "2026-07-19";
 const carlos = (more = {}) => normalizePerson({
@@ -20,6 +22,43 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.match(userMessage, /Carlos Gomez: Are you free on Saturday\?/);
   assert.ok(tool.schema.properties.day.enum.includes("Saturday 25 July") && tool.schema.properties.day.enum[1].startsWith("today"));
   assert.equal("money" in tool.schema.properties, false);
+});
+
+test("a weekly meeting survives a new timetable and can move, end or be taken back", () => {
+  const who = "Lucho Benitez";
+  const set = (person, change, on = date) => {
+    const reply = readTalk(answer({ settled: "they agree to meet every week or change their weekly meeting", ...change }), person, who, "Agreed?", { date: on });
+    return withTalk(person, { who, said: "Agreed?", reply }, { date: on });
+  };
+  const first = { weekday: "Thursday", part: "morning", meeting: "River Circle", where: "Pier 6", others: "Ana" };
+  const hours = Array.from({ length: 16 }, (_, i) => ({ what: `Job ${i}`, days: [0, 1, 3], part: "morning" }));
+  const agreed = set(withWeek(carlos(), hours, { date }), first);
+  assert.equal(agreed.agreed.length, 0);
+  assert.equal(agreed.week.hours.length, 17);
+  const pages = layDays(agreed, [], { from: date, days: 21, count: 9 }).filter((one) => one.of);
+  assert.deepEqual(pages.map((one) => one.date), ["2026-07-23", "2026-07-30", "2026-08-06"]);
+  const dates = (nearby) => layDays(agreed, [], { from: date, days: 21, count: 9, nearby }).filter((one) => one.of).map((one) => one.date);
+  assert.deepEqual(dates((one, day) => one.name === who && day < "2026-07-30"), ["2026-07-23"]);
+  assert.deepEqual(dates((one, day) => one.name === who && day >= "2026-07-30"), ["2026-07-30", "2026-08-06"]);
+  assert.ok(pages.every((one) => /River Circle every Thursday morning with Lucho Benitez and Ana at Pier 6/.test(one.told)));
+  const lived = withDaysLived(agreed, { between: chainTold(pages.map((one) => ({ ...one, title: "A visit", text: "You both arrive." }))).between }, { from: date, to: "2026-08-09" });
+  const next = normalizePerson(withWeek(lived, hours, { date: "2026-08-20", stage: "new" }));
+  assert.equal(meetingsWith(next, who)[0].last, "2026-08-06");
+  const moved = set(next, { which: first.meeting, weekday: "Monday" }, "2026-08-20");
+  assert.deepEqual(meetingsWith(moved, who).map((one) => [one.where, one.days]), [["Pier 6", [1]]]);
+  assert.match(buildTalkRequest(moved, who, "When?", { date }).systemPrompt, /River Circle every Monday/);
+  assert.doesNotMatch(buildTalkRequest(moved, "Ana Ruiz", "When?", { date }).systemPrompt, /River Circle/);
+  assert.deepEqual(meetingsWith(withTalkBegunAnew(moved, who), who), meetingsWith(next, who));
+  const end = { which: first.meeting, settled: "they agree to end a weekly meeting" };
+  assert.equal(meetingsWith(set(moved, end), who).length, 0);
+  const ended = set(moved, end, "2026-08-21");
+  const other = withMeeting(ended, "Ana Ruiz", { meeting: "Rowing", weekday: "Monday" });
+  const restored = withTalkBegunAnew(other, who);
+  assert.notEqual(meetingsWith(restored, who)[0].id, meetingsWith(restored, "Ana Ruiz")[0].id);
+  assert.equal(meetingsWith(set(moved, { ...end, answer: "says no" }), who).length, 1);
+  assert.equal(set(carlos(), { ...first, answer: "will think about it" }).week, undefined);
+  assert.equal(set(carlos(), { ...first, weekday: "none" }).week, undefined);
+  assert.equal(layDays({ ...moved, people: [] }, [], { from: date, days: 50 }).some((one) => one.of), false);
 });
 
 test("what both agreed on is kept with its day, and comes to pass on it", () => {

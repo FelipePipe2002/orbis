@@ -5,11 +5,11 @@
 // 2026-12-25). What an ordinary week is, is asked once for each life from who they are and where, and never written down here for one kind
 // of life (runtime/week.js keeps it and says what comes when).
 import { feelingWord } from "../../runtime/person.js";
+import { meetingTold, WEEKDAYS as DAYS } from "../../runtime/week.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_WEEK_TASK = "personWeek";
 const list = (value) => (Array.isArray(value) ? value : []);
-const DAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
 const EVERY = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 // The hours that are asked of, and what those who live there do then. (Left to say the days itself, the 35B put a pupil's lessons on seven
 // Wednesdays, and then everything on every working day, and nothing on a Sunday.)
@@ -35,7 +35,8 @@ export const buildWeekRequest = (person, { country = "", date = "", facts = "", 
       `[Who it is]\n${[`${person.name}${person.age ? `, ${person.age}` : ""}. ${text(person.about, 700)}`, person.work ? `Work: ${text(person.work, 160)}.` : "", person.lives ? `Lives: ${text(person.lives, 200)}.` : "", person.town ? `In ${person.town}.` : "", ...list(person.sheet).map((line) => `${line.key}: ${line.value}.`)].filter(Boolean).join(" ")}`,
       near.length ? `[Whom they know there]\n${near.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.animal ? " An animal." : ""}`).join("\n")}` : "",
       list(before).length ? `[What the last weeks were about]\n${before.map((page) => `- ${page.title}`).join("\n")}` : "",
-      list(was?.hours).length ? `[An ordinary week until now. What still fits stays]\n${was.hours.map((hour) => `- ${hour.what} (${hour.where})`).join("\n")}` : "",
+      ...list(was?.hours).filter((hour) => hour.meeting).map((hour) => `Already scheduled separately. Do not repeat or move: ${meetingTold(hour)}`),
+      list(was?.hours).length ? `[An ordinary week until now. What still fits stays]\n${was.hours.filter((hour) => !hour.meeting).map((hour) => `- ${hour.what} (${hour.where})`).join("\n")}` : "",
       // (Of somebody in Rosario it was told half in Spanish.)
       inLanguage(language) || "Write every text in English, whatever is spoken there.",
     ].filter(Boolean).join("\n\n"),

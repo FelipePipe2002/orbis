@@ -238,6 +238,10 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
 - **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 
+**A standing meeting** is an hour of this same week. A talk distinguishes a single date (`agreed`) from a named weekly meeting with the speaker (`week.hours`). The latter keeps its weekday, part of the day, place and companions when the rest of the week is generated again. A later agreement with that person can move or end it. Starting that day's talk over restores their previous arrangements.
+
+`meetingsIn` places these hours on matching dates before the remaining pages are spread over a skip. Long spans show a sample, up to about a third of the pages. Hours with an absent friend wait. A partial day does not schedule a full meeting.
+
 ## Do not forget
 
 "I forgot about Oliver's meet at dawn, because I played it a few days later: how can I know about it without having to simulate, notice it, go back and write an action about it?" (a player, 2026-12-27). The threads had known it all along, with its day, and had told nobody. `runtime/comingUp.js`, `GameUI/lifeComing.jsx`.
