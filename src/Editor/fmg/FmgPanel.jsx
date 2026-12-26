@@ -6,6 +6,7 @@
 // imports the result (regions + countries + cities + a vector basemap) into the
 // editor. Pure presentation — the generation itself lives in fmgDriver.js.
 
+import Icon from "../Icon.jsx";
 import React, { useState } from "react";
 import { panelSurface, inputStyle } from "../editorStyles.js";
 import { MAX_CULTURES, SYNC_TEMPLATES } from "./fmgDriver.js";
@@ -21,8 +22,8 @@ const SIZES = [
   { id: "large", label: "Large (detailed)", points: 20000 },
 ];
 
-const field = { display: "flex", flexDirection: "column", gap: 3, fontSize: 12 };
-const label = { color: "rgba(255,255,255,0.6)", fontSize: 11, letterSpacing: "0.02em" };
+const field = { display: "flex", flexDirection: "column", gap: 3, fontSize: "var(--orb-small)" };
+const label = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", letterSpacing: "0.02em" };
 
 const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
   const [seed, setSeed] = useState("");
@@ -62,19 +63,19 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
           zIndex: 36,
           writingMode: "vertical-rl",
           padding: "14px 7px",
-          border: "1px solid rgba(147,197,253,0.4)",
-          borderRight: open ? "1px solid rgba(147,197,253,0.4)" : "none",
-          borderRadius: open ? "10px 0 0 10px" : "10px 0 0 10px",
+          border: "1px solid var(--orb-line-chosen)",
+          borderRight: open ? "1px solid var(--orb-line-chosen)" : "none",
+          borderRadius: open ? "var(--orb-radius-in)" : "var(--orb-radius-in)",
           cursor: "pointer",
-          color: "white",
+          color: "var(--orb-text)",
           fontWeight: 700,
-          fontSize: 12,
+          fontSize: "var(--orb-small)",
           letterSpacing: "0.06em",
           transition: "right 160ms ease",
-          background: "rgba(59,130,246,0.85)",
+          background: "var(--orb-raised)",
         }}
       >
-        🗺 GENERATE {open ? "▸" : "◂"}
+        <Icon name="map" size={16} /> GENERATE {open ? "▸" : "◂"}
       </button>
 
       {open && (
@@ -88,7 +89,7 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
             width: 340,
             zIndex: 35,
             borderRadius: 0,
-            borderLeft: "1px solid rgba(147,197,253,0.35)",
+            borderLeft: "1px solid var(--orb-line-chosen)",
             display: "flex",
             flexDirection: "column",
             padding: "16px 16px 12px",
@@ -96,7 +97,7 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
             overflowY: "auto",
           }}
         >
-          <div style={{ fontSize: 15, fontWeight: 800 }}>Generate a world</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>Generate a world</div>
           <div style={{ ...label, marginTop: -6 }}>
             Azgaar's Fantasy Map Generator builds the land, countries and cities; they
             import straight into your map as vector regions + a biome basemap.
@@ -139,7 +140,7 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
 
           <label style={{ ...field, flexDirection: "row", alignItems: "center", gap: 8, cursor: "pointer" }}>
             <input type="checkbox" checked={useProvinces} onChange={(e) => setUseProvinces(e.target.checked)} />
-            <span style={{ fontSize: 12 }}>Regions from provinces (finer than whole countries)</span>
+            <span style={{ fontSize: "var(--orb-small)" }}>Regions from provinces (finer than whole countries)</span>
           </label>
 
           <button
@@ -151,11 +152,11 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
               marginTop: 2,
               padding: "10px 14px",
               cursor: busy ? "default" : "pointer",
-              color: "white",
-              fontWeight: 800,
-              fontSize: 14,
-              border: "1px solid rgba(147,197,253,0.5)",
-              background: busy ? "rgba(59,130,246,0.35)" : "rgba(59,130,246,0.85)",
+              color: "var(--orb-text)",
+              fontWeight: 700,
+              fontSize: "var(--orb-base)",
+              border: "1px solid var(--orb-line-chosen)",
+              background: busy ? "var(--orb-hover)" : "var(--orb-raised)",
               opacity: busy ? 0.85 : 1,
             }}
           >
@@ -169,18 +170,18 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
               minHeight: 120,
               marginTop: 4,
               padding: "8px 10px",
-              borderRadius: 8,
-              background: "rgba(0,0,0,0.35)",
-              border: "1px solid rgba(255,255,255,0.08)",
-              fontFamily: "ui-monospace, Menlo, Consolas, monospace",
-              fontSize: 11,
+              borderRadius: "var(--orb-radius-in)",
+              background: "var(--orb-sunken)",
+              border: "1px solid var(--orb-line-soft)",
+              fontFamily: "var(--orb-body)",
+              fontSize: "var(--orb-small)",
               lineHeight: 1.55,
-              color: "rgba(180,230,190,0.92)",
+              color: "var(--orb-good)",
               overflowY: "auto",
               whiteSpace: "pre-wrap",
             }}
           >
-            {log.length ? log.map((line, i) => <div key={i}>{line}</div>) : <span style={{ color: "rgba(255,255,255,0.3)" }}>Console output appears here…</span>}
+            {log.length ? log.map((line, i) => <div key={i}>{line}</div>) : <span style={{ color: "var(--orb-muted)" }}>Console output appears here…</span>}
           </div>
         </div>
       )}

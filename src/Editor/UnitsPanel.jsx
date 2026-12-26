@@ -32,10 +32,10 @@ const UnitsPanel = ({ units = [], polityName = (key) => key, activeTool, setActi
       onClose={onClose}
       width={340}
       footer={
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-          <span style={{ color: "rgba(255,255,255,0.5)" }}>{units.length} unit{units.length === 1 ? "" : "s"} at the start of the scenario</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "var(--orb-small)" }}>
+          <span style={{ color: "var(--orb-muted)" }}>{units.length} unit{units.length === 1 ? "" : "s"} at the start of the scenario</span>
           {units.length > 0 && (
-            <button onClick={onRemoveAll} style={{ ...pillButton(false), color: "#f87171" }}>Delete All</button>
+            <button onClick={onRemoveAll} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>Delete All</button>
           )}
         </div>
       }
@@ -54,22 +54,22 @@ const UnitsPanel = ({ units = [], polityName = (key) => key, activeTool, setActi
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
         {filtered.length === 0 && (
-          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.5)", padding: "6px 2px" }}>
+          <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", padding: "6px 2px" }}>
             {units.length ? "No unit matches that search." : "No units yet."}
           </div>
         )}
         {filtered.map((u) => (
-          <div key={u.id} style={{ border: "1px solid rgba(255,255,255,0.09)", borderRadius: 8, display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
-            <button onClick={() => onEdit?.(u.id)} title="Edit" style={{ background: "transparent", border: "none", color: "white", cursor: "pointer", flex: 1, textAlign: "left", padding: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>{u.name || "Unit"}</div>
-              <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.5)" }}>
+          <div key={u.id} style={{ border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
+            <button onClick={() => onEdit?.(u.id)} title="Edit" style={{ background: "transparent", border: "none", color: "var(--orb-text)", cursor: "pointer", flex: 1, textAlign: "start", padding: 0 }}>
+              <div style={{ fontSize: "var(--orb-base)", fontWeight: 600 }}>{u.name || "Unit"}</div>
+              <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                 {TYPE_LABELS[u.type] || u.type} · {polityName(u.ownerCode) || "no owner"} · {u.strength ?? 100}%{u.composition ? ` · ${u.composition}` : ""}
               </div>
             </button>
-            <button onClick={() => onLocate?.(u)} title="Locate" style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>
+            <button onClick={() => onLocate?.(u)} title="Locate" style={{ background: "transparent", border: "none", color: "var(--orb-text)", cursor: "pointer" }}>
               <Icon name="fit" size={14} />
             </button>
-            <button onClick={() => onRemove?.(u.id)} title="Delete" style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer" }}>
+            <button onClick={() => onRemove?.(u.id)} title="Delete" style={{ background: "transparent", border: "none", color: "var(--orb-risk)", cursor: "pointer" }}>
               <Icon name="trash" size={14} />
             </button>
           </div>

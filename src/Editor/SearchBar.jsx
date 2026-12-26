@@ -23,24 +23,24 @@ const rowStyle = {
   alignItems: "center",
   gap: 7,
   padding: "5px 7px",
-  borderRadius: 7,
+  borderRadius: "var(--orb-radius-in)",
   cursor: "pointer",
   background: "transparent",
   border: "none",
-  color: "white",
+  color: "var(--orb-text)",
   width: "100%",
-  textAlign: "left",
+  textAlign: "start",
 };
 
 const badge = (text, color) => (
   <span
     style={{
-      fontSize: 9,
+      fontSize: "var(--orb-meta)",
       fontWeight: 700,
       letterSpacing: 0.4,
       color,
-      border: `1px solid ${color}44`,
-      borderRadius: 4,
+      border: `1px solid var(--orb-line)`,
+      borderRadius: "var(--orb-radius-in)",
       padding: "1px 4px",
       whiteSpace: "nowrap",
     }}
@@ -97,7 +97,7 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
 
   return (
     <div ref={boxRef} style={fill ? { position: "relative", flex: 1, minWidth: 0 } : { position: "relative", flex: "1 1 170px", maxWidth: 300, minWidth: 140 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, height: 34, boxSizing: "border-box", padding: "0 9px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, height: 34, boxSizing: "border-box", padding: "0 9px", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)" }}>
         <Icon name="search" size={14} style={{ opacity: 0.6, flexShrink: 0 }} />
         <input
           value={query}
@@ -110,7 +110,7 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
             if (e.key === "Escape") setOpen(false);
           }}
           placeholder="Search places…"
-          style={{ ...inputStyle, border: "none", background: "transparent", padding: "2px 0", fontSize: 12 }}
+          style={{ ...inputStyle, border: "none", background: "transparent", padding: "2px 0", fontSize: "var(--orb-small)" }}
         />
         {query && (
           <button
@@ -118,10 +118,10 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
               setQuery("");
               setOpen(false);
             }}
-            style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: 13, flexShrink: 0 }}
+            style={{ background: "transparent", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", flexShrink: 0 }}
             title="Clear"
           >
-            ✕
+            <Icon name="close" size={16} />
           </button>
         )}
       </div>
@@ -144,7 +144,7 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
           }}
         >
           {!hasResults && (
-            <div style={{ padding: "6px 8px", fontSize: 12, color: "rgba(255,255,255,0.5)" }}>No places found.</div>
+            <div style={{ padding: "6px 8px", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>No places found.</div>
           )}
 
           {results.custom.map((f) => (
@@ -152,14 +152,14 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
               key={`c-${f.id}`}
               style={rowStyle}
               onClick={() => api?.locateFeature(f.coord)}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--orb-raised)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
-              {badge("THIS MAP", "#d4d4d8")}
-              <span style={{ fontSize: 12.5, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {badge("THIS MAP", "var(--orb-text)")}
+              <span style={{ fontSize: "var(--orb-small)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {f.name}
               </span>
-              <span style={{ fontSize: 10.5, color: "rgba(255,255,255,0.45)" }}>{formatPop(f.population)}</span>
+              <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{formatPop(f.population)}</span>
             </button>
           ))}
 
@@ -171,14 +171,14 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
                 setSelection?.([r.id]);
                 api?.zoomToRegion(r.id);
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--orb-raised)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
-              {badge("REGION", "#86efac")}
-              <span style={{ fontSize: 12.5, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {badge("REGION", "var(--orb-good)")}
+              <span style={{ fontSize: "var(--orb-small)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {r.name || r.id}
               </span>
-              <span style={{ fontSize: 10.5, color: "rgba(255,255,255,0.45)" }}>{polityDisplayName(polities, r.owner)}</span>
+              <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{polityDisplayName(polities, r.owner)}</span>
             </button>
           ))}
 
@@ -187,14 +187,14 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
               <button
                 style={{ ...rowStyle, flex: 1 }}
                 onClick={() => api?.locateFeature(c.coord)}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.08)")}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--orb-raised)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               >
-                {badge("WORLD", "#fcd34d")}
-                <span style={{ fontSize: 12.5, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {badge("WORLD", "var(--orb-watch)")}
+                <span style={{ fontSize: "var(--orb-small)", fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {c.name}
                 </span>
-                <span style={{ fontSize: 10.5, color: "rgba(255,255,255,0.45)" }}>
+                <span style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   {c.capital ? "★ " : ""}
                   {formatPop(c.population)}
                 </span>
@@ -204,11 +204,11 @@ const SearchBar = ({ api, features, polities, setSelection, onAddCity, placement
                 onClick={() => onAddCity?.(c)}
                 style={{
                   background: "transparent",
-                  border: "1px solid rgba(255,255,255,0.2)",
-                  borderRadius: 6,
-                  color: "#e4e4e7",
+                  border: "1px solid var(--orb-line)",
+                  borderRadius: "var(--orb-radius-in)",
+                  color: "var(--orb-text)",
                   cursor: "pointer",
-                  fontSize: 11,
+                  fontSize: "var(--orb-small)",
                   fontWeight: 700,
                   padding: "3px 7px",
                   marginLeft: 4,

@@ -1,0 +1,33 @@
+/*! Orbis — map editor, AGPL-3.0-or-later (see LICENSE). */
+.cartography-editor { color-scheme: dark; font: 400 var(--orb-base)/1.45 var(--orb-body); }
+.cartography-editor :is(button, input, textarea, select) { font-family: inherit; }
+.cartography-editor :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--orb-brass-bright) !important; outline-offset: 1px; }
+.cartography-editor button:hover:enabled { outline: 1px solid var(--orb-line-chosen); }
+.cartography-editor input::placeholder, .cartography-editor textarea::placeholder { color: var(--orb-muted); opacity: 1; }
+.cartography-editor input[type=range] { accent-color: var(--orb-brass-lit); }
+.cartography-editor :is(.ol-zoom, .ol-rotate) { padding: 0; border: 1px solid var(--orb-line); background: var(--orb-panel); }
+.cartography-editor .ol-control button { color: var(--orb-brass-bright); background: var(--orb-raised); width: 34px; height: 34px; }
+.cartography-panel, .cartography-dock { overflow-wrap: anywhere; }
+.cartography-panel > header { color: var(--orb-brass-bright); font: 600 var(--orb-title)/1.25 var(--orb-display); }
+.cartography-panel > header > span:last-of-type { font: inherit !important; letter-spacing: normal !important; }
+.cartography-panel > div { scrollbar-gutter: stable; }
+.cartography-dock svg, .cartography-panel > header svg { color: var(--orb-brass-lit); }
+.cartography-dock [aria-pressed=true] svg { color: var(--orb-act-ink); }
+.cartography-tabs { display: flex; border-block: 1px solid var(--orb-line); }
+.cartography-tabs button {
+  flex: 1; padding: 8px; font: 400 var(--orb-small)/1.4 var(--orb-body); color: var(--orb-muted);
+  background: var(--orb-panel); border: 0; cursor: pointer;
+}
+.cartography-tabs button[aria-pressed=true] { background: var(--orb-raised); color: var(--orb-brass-bright); box-shadow: inset 0 -2px var(--orb-brass-lit); }
+.cartography-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; scrollbar-gutter: stable; }
+.cartography-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.cartography-tools button { text-align: start; }
+.cartography-tools button span { font: 400 var(--orb-meta)/1.35 var(--orb-body); }
+.cartography-tools button[aria-pressed=true] span { font-weight: bold; }
+@media (max-width: 767px), (pointer: coarse) {
+  .cartography-editor :is(button, input:not([type=radio],[type=checkbox]), select, summary) { min-height: 44px !important; }
+  .cartography-editor button:has(> svg:only-child), .cartography-editor .ol-control button { min-width: 44px; }
+}
+
+.cartography-editor :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+.cartography-editor input[type=checkbox] { accent-color: var(--orb-brass-lit); }

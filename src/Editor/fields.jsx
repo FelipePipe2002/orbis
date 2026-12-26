@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Nicholas Krol - AGPL-3.0-or-later (see LICENSE).
  */
 
+import Icon from "./Icon.jsx";
 import { useEffect, useId, useRef, useState } from "react";
 
 // Small form-field building blocks + color helpers for the editor panels.
@@ -22,9 +23,9 @@ export const hexToRgb = (hex) => {
 };
 
 export const Row = ({ label, children, title }) => (
-  <label title={title} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
-    <span style={{ flex: "0 0 46%", color: "rgba(255,255,255,0.72)" }}>{label}</span>
-    <span style={{ flex: 1, display: "flex", justifyContent: "flex-end" }}>{children}</span>
+  <label title={title} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--orb-small)" }}>
+    <span style={{ flex: "0 0 46%", color: "var(--orb-text)" }}>{label}</span>
+    <span style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "flex-end" }}>{children}</span>
   </label>
 );
 
@@ -36,7 +37,7 @@ export const NumberField = ({ value, onChange, step = 1, min, max, width = 76 })
     min={min}
     max={max}
     onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-    style={{ ...inputStyle, width, padding: "4px 6px", textAlign: "right" }}
+    style={{ ...inputStyle, width, padding: "4px 6px", textAlign: "end" }}
   />
 );
 
@@ -62,8 +63,8 @@ export const ColorField = ({ value, onChange }) => (
       width: 40,
       height: 26,
       padding: 0,
-      border: "1px solid rgba(255,255,255,0.2)",
-      borderRadius: 6,
+      border: "1px solid var(--orb-line)",
+      borderRadius: "var(--orb-radius-in)",
       background: "transparent",
       cursor: "pointer",
     }}
@@ -76,26 +77,27 @@ export const Toggle = ({ value, onChange }) => (
     role="switch"
     aria-checked={!!value}
     style={{
-      width: 38,
-      height: 22,
-      borderRadius: 11,
-      border: "1px solid rgba(255,255,255,0.2)",
-      background: value ? ACCENT : "rgba(255,255,255,0.12)",
+      width: 48,
+      height: 28,
+      borderRadius: "var(--orb-radius-in)",
+      border: "1px solid var(--orb-line)",
+      background: value ? ACCENT : "var(--orb-hover)",
       position: "relative",
       cursor: "pointer",
-      transition: "background 0.15s",
+      transition: "background 140ms",
     }}
   >
     <span
       style={{
         position: "absolute",
-        top: 2,
-        left: value ? 18 : 2,
+        top: "50%",
+        transform: "translateY(-50%)",
+        left: value ? 26 : 4,
         width: 16,
         height: 16,
-        borderRadius: "50%",
-        background: "white",
-        transition: "left 0.15s",
+        borderRadius: "var(--orb-radius-in)",
+        background: value ? "var(--orb-panel)" : "var(--orb-muted)",
+        transition: "left 140ms",
       }}
     />
   </button>
@@ -108,7 +110,7 @@ export const SelectField = ({ value, onChange, options, width }) => (
     style={{ ...inputStyle, width: width || "auto", padding: "5px 7px", cursor: "pointer" }}
   >
     {options.map((o) => (
-      <option key={o.value} value={o.value} style={{ color: "#000" }}>
+      <option key={o.value} value={o.value} style={{ color: "var(--orb-text)" }}>
         {o.label}
       </option>
     ))}
@@ -177,8 +179,8 @@ export const TagField = ({ value, onChange, suggestions = [], placeholder = "add
               key={tag}
               style={{
                 display: "inline-flex", alignItems: "center", gap: 4,
-                background: "rgba(255,255,255,0.11)", border: "1px solid rgba(255,255,255,0.25)",
-                borderRadius: 999, padding: "1px 4px 1px 7px", fontSize: 11, lineHeight: "16px",
+                background: "var(--orb-hover)", border: "1px solid var(--orb-line)",
+                borderRadius: "var(--orb-radius-in)", padding: "1px 4px 1px 7px", fontSize: "var(--orb-small)", lineHeight: "16px",
               }}
             >
               {tag}
@@ -187,10 +189,10 @@ export const TagField = ({ value, onChange, suggestions = [], placeholder = "add
                 title={`Remove ${tag}`}
                 style={{
                   background: "none", border: "none", color: "inherit", cursor: "pointer",
-                  padding: "0 2px", fontSize: 13, lineHeight: "14px", opacity: 0.7,
+                  padding: "0 2px", fontSize: "var(--orb-base)", lineHeight: "14px", opacity: 0.7,
                 }}
               >
-                ×
+                <Icon name="close" size={16} />
               </button>
             </span>
           ))}

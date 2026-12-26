@@ -92,12 +92,12 @@ const ReferencePanel = ({ refImage, setRefImage, onRecenter, onClose }) => {
             <button
               type="button"
               onClick={() => setRefImage(null)}
-              style={{ ...inputStyle, width: "auto", flex: 1, cursor: "pointer", padding: "6px 8px", color: "#fca5a5" }}
+              style={{ ...inputStyle, width: "auto", flex: 1, cursor: "pointer", padding: "6px 8px", color: "var(--orb-brass-bright)" }}
             >
               Remove
             </button>
           </div>
-          <div style={{ fontSize: 11, lineHeight: 1.5, color: "rgba(255,255,255,0.55)" }}>
+          <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.5, color: "var(--orb-muted)" }}>
             {refImage.locked
               ? "Locked: dragging moves the map. Unlock to move or resize the image."
               : "Drag inside the image to move it; drag a corner to resize (free stretch, so you can match the map projection; hold Shift to keep its shape)."}{" "}

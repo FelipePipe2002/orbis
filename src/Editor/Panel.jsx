@@ -8,8 +8,8 @@
 import Icon from "./Icon.jsx";
 import { panelSurface } from "./editorStyles.js";
 
-const Panel = ({ title, icon, onClose, side = "left", width = 340, footer, children }) => (
-  <div
+const Panel = ({ title, icon, onClose, side = "left", width = 380, footer, children }) => (
+  <div className="cartography-panel" role="region" aria-label={typeof title === "string" ? title : undefined}
     style={{
       ...panelSurface,
       position: "fixed",
@@ -30,25 +30,25 @@ const Panel = ({ title, icon, onClose, side = "left", width = 340, footer, child
         alignItems: "center",
         gap: 10,
         padding: "12px 12px 12px 14px",
-        borderBottom: "1px solid rgba(255,255,255,0.07)",
+        borderBottom: "1px solid var(--orb-line-soft)",
       }}
     >
       {icon && (
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, flexShrink: 0, borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 28, height: 28, flexShrink: 0, borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)" }}>
           <Icon name={icon} size={15} />
         </span>
       )}
-      <span style={{ fontWeight: 800, fontSize: 14.5, letterSpacing: "-0.01em", flex: 1, minWidth: 0 }}>{title}</span>
+      <span style={{ fontWeight: 700, fontSize: "var(--orb-base)", letterSpacing: "-0.01em", flex: 1, minWidth: 0 }}>{title}</span>
       {onClose && (
         <button
           onClick={onClose}
-          title="Close"
+          title="Close" aria-label="Close"
           style={{
             alignItems: "center",
-            background: "rgba(255,255,255,0.05)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            borderRadius: 9,
-            color: "rgba(255,255,255,0.8)",
+            background: "var(--orb-raised)",
+            border: "1px solid var(--orb-line-soft)",
+            borderRadius: "var(--orb-radius-in)",
+            color: "var(--orb-text)",
             cursor: "pointer",
             display: "flex",
             flexShrink: 0,
@@ -65,7 +65,7 @@ const Panel = ({ title, icon, onClose, side = "left", width = 340, footer, child
       {children}
     </div>
     {footer && (
-      <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", padding: "12px 14px" }}>{footer}</div>
+      <div style={{ borderTop: "1px solid var(--orb-line-soft)", padding: "12px 14px" }}>{footer}</div>
     )}
   </div>
 );

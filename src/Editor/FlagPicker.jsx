@@ -11,6 +11,7 @@
 // editor chrome's blue ACCENT. Keeping the constants local (rather than importing
 // the editor's) is what makes the two pickers look like siblings.
 
+import Icon from "./Icon.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { builtInFlagChoices, filterBuiltInFlags, suggestedBuiltInFlag } from "./builtInFlags.js";
 import {
@@ -38,7 +39,7 @@ const overlay = {
   // close buttons sat over it however high its z-index went. The Workshop is flat
   // grey now and the hazard is gone, but the root is where this belongs anyway.
   zIndex: 130,
-  background: "rgba(8,8,9,0.82)",
+  background: "var(--orb-panel)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -49,11 +50,11 @@ const panel = {
   maxHeight: "88vh",
   display: "flex",
   flexDirection: "column",
-  background: "#1b1b1e",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "18px",
-  color: "#fff",
-  boxShadow: "0 24px 80px rgba(0,0,0,0.55)",
+  background: "var(--orb-panel)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  boxShadow: "var(--orb-shadow)",
   overflow: "hidden",
 };
 const headerBar = {
@@ -61,45 +62,45 @@ const headerBar = {
   alignItems: "center",
   gap: "0.6rem",
   padding: "0.85rem 1.1rem",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: "1px solid var(--orb-line-soft)",
 };
 const bodyBox = { padding: "1.1rem", overflowY: "auto" };
-const rowTitle = { fontSize: "0.78rem", opacity: 0.6, margin: "0.2rem 0 0.5rem", letterSpacing: "0.04em" };
-const dim = { fontSize: "0.82rem", opacity: 0.6, padding: "0.6rem 0" };
+const rowTitle = { fontSize: "var(--orb-small)", opacity: 0.6, margin: "0.2rem 0 0.5rem", letterSpacing: "0.04em" };
+const dim = { fontSize: "var(--orb-base)", opacity: 0.6, padding: "0.6rem 0" };
 const cardSurface = {
   position: "relative",
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "10px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   overflow: "hidden",
   cursor: "pointer",
 };
 const tabBtn = (active) => ({
-  background: active ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "999px",
-  color: "#fff",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   padding: "0.35rem 0.8rem",
 });
 const uploadBtn = {
-  background: "rgba(255,255,255,0.14)",
-  border: "1px solid rgba(255,255,255,0.14)",
-  borderRadius: "8px",
-  color: "#fff",
+  background: "var(--orb-hover)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   padding: "0.4rem 0.7rem",
   whiteSpace: "nowrap",
 };
 const closeBtn = {
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "8px",
-  color: "#fff",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.9rem",
+  fontSize: "var(--orb-base)",
   lineHeight: 1,
   padding: "0.4rem 0.6rem",
 };
@@ -112,13 +113,13 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
   <div
     style={{
       ...cardSurface,
-      outline: active ? "2px solid rgba(255,255,255,0.28)" : "none",
+      outline: active ? "2px solid var(--orb-line)" : "none",
       outlineOffset: "-2px",
     }}
     onClick={onClick}
     title={title}
   >
-    <div style={{ aspectRatio: "3 / 2", background: "rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ aspectRatio: "3 / 2", background: "var(--orb-sunken)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       {imageUrl ? (
         <img
           src={bundledFlagUrl(imageUrl)}
@@ -128,15 +129,15 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
           onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
         />
       ) : (
-        <span style={{ fontSize: "1.4rem", opacity: 0.5 }}>🏳️</span>
+        <span style={{ fontSize: "var(--orb-page)", opacity: 0.5 }}><Icon name="flag" size={16} /></span>
       )}
     </div>
     <div style={{ padding: "0.4rem 0.5rem" }}>
-      <div style={{ fontSize: "0.78rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
-      {subtitle && <div style={{ fontSize: "0.7rem", opacity: 0.55 }}>{subtitle}</div>}
+      <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
+      {subtitle && <div style={{ fontSize: "var(--orb-small)", opacity: 0.55 }}>{subtitle}</div>}
     </div>
     {active && (
-      <div style={{ position: "absolute", top: 6, right: 6, background: "rgba(255,255,255,0.28)", borderRadius: 6, fontSize: "0.65rem", padding: "0.1rem 0.35rem" }}>
+      <div style={{ position: "absolute", top: 6, right: 6, background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", padding: "0.1rem 0.35rem" }}>
         ✓ In use
       </div>
     )}
@@ -146,12 +147,12 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
         title="Remove from My flags"
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
         style={{
-          position: "absolute", right: 6, bottom: 6, background: "rgba(0,0,0,0.6)",
-          border: "none", borderRadius: 6, color: "#fff", cursor: "pointer", fontSize: "0.7rem",
+          position: "absolute", right: 6, bottom: 6, background: "var(--orb-sunken)",
+          border: "none", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)",
           lineHeight: 1, padding: "0.2rem 0.35rem",
         }}
       >
-        ✕
+        <Icon name="close" size={16} />
       </button>
     )}
     {fromCommunity && <CommunitySourceBadge url={communityUrl} />}
@@ -161,8 +162,8 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
         title="Share this flag with the community"
         onClick={(e) => { e.stopPropagation(); onPublish(); }}
         style={{
-          position: "absolute", left: 6, bottom: 6, background: "rgba(255,255,255,0.1)",
-          border: "none", borderRadius: 6, color: "#fff", cursor: "pointer", fontSize: "0.7rem",
+          position: "absolute", left: 6, bottom: 6, background: "var(--orb-hover)",
+          border: "none", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)",
           lineHeight: 1, padding: "0.2rem 0.35rem",
         }}
       >
@@ -372,7 +373,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
             Upload and the close button all on one line. On mobile the search grows
             to fill its row and Upload drops its label to an icon. */}
         <div style={{ ...headerBar, flexWrap: "wrap", gap: isMobile ? "0.4rem" : "0.6rem" }}>
-          <div style={{ fontSize: isMobile ? "0.95rem" : "1.05rem", fontWeight: 800, marginRight: "0.4rem" }}>
+          <div style={{ fontSize: isMobile ? "var(--orb-base)" : "var(--orb-read)", fontWeight: 700, marginRight: "0.4rem" }}>
             Flags{ownerCode ? ` — ${ownerCode}` : ""}
           </div>
           <button type="button" style={tabBtn(tab === "mine")} onClick={() => setTab("mine")}>In the game</button>
@@ -382,8 +383,8 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
             style={{
-              background: "rgba(0,0,0,0.3)", border: "1px solid rgba(255,255,255,0.14)",
-              borderRadius: 8, color: "#fff", fontSize: "0.8rem", padding: "0.35rem 0.6rem",
+              background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)",
+              borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-small)", padding: "0.35rem 0.6rem",
               width: isMobile ? "auto" : "9rem", flex: isMobile ? "1 1 6rem" : "0 0 auto", minWidth: "5rem",
             }}
           />
@@ -404,11 +405,11 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
               {isMobile ? "↺" : "Remove"}
             </button>
           )}
-          <button type="button" className="oh-tap" aria-label="Close flag picker" style={{ ...closeBtn, marginLeft: isMobile ? "auto" : undefined }} onClick={onClose}>✕</button>
+          <button type="button" className="oh-tap" aria-label="Close flag picker" style={{ ...closeBtn, marginLeft: isMobile ? "auto" : undefined }} onClick={onClose}><Icon name="close" size={16} /></button>
         </div>
 
         <div style={bodyBox}>
-          {error && <div style={{ ...dim, color: "#fecaca" }}>{error}</div>}
+          {error && <div style={{ ...dim, color: "var(--orb-brass-bright)" }}>{error}</div>}
 
           {tab === "mine" ? (
             <>
@@ -495,7 +496,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.6rem" }}>
                 <button
                   type="button"
-                  style={{ ...uploadBtn, background: "rgba(255,255,255,0.1)" }}
+                  style={{ ...uploadBtn, background: "var(--orb-hover)" }}
                   onClick={() => openFlagPublishForm({ name: ownerCode ? `${ownerCode} flag` : "", author, polity: ownerCode || "" })}
                   title="Opens the hub's flag form — drag your image in and submit"
                 >
@@ -512,8 +513,8 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                 <button type="button" style={tabBtn(false)} onClick={() => loadCommunity(true)}>↻ Refresh</button>
               </div>
 
-              {communityError && <div style={{ ...dim, color: "#fecaca" }}>{communityError}</div>}
-              {communityNotice && <div style={{ ...dim, color: "#86efac" }}>{communityNotice}</div>}
+              {communityError && <div style={{ ...dim, color: "var(--orb-brass-bright)" }}>{communityError}</div>}
+              {communityNotice && <div style={{ ...dim, color: "var(--orb-good)" }}>{communityNotice}</div>}
               {communityLoading ? (
                 <div style={dim}>Loading community flags…</div>
               ) : filteredCommunity.length === 0 ? (
@@ -526,26 +527,26 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                 <div style={grid}>
                   {filteredCommunity.map((post) => (
                     <div key={post.id} style={{ ...cardSurface, cursor: "default" }}>
-                      <div style={{ aspectRatio: "3 / 2", background: "rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                      <div style={{ aspectRatio: "3 / 2", background: "var(--orb-sunken)", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                         {/* The image's checked copy in the hub's releases, never
                             the post's own attachment (communityFlags.js). */}
                         {post.pictureUrl ? (
                           <img src={post.pictureUrl} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                         ) : (
-                          <span style={{ fontSize: "2rem", opacity: 0.6 }}>🚩</span>
+                          <span style={{ fontSize: "var(--orb-page)", opacity: 0.6 }}><Icon name="flag" size={16} /></span>
                         )}
                         {post.fromScenario && (
-                          <span style={{ position: "absolute", left: 6, top: 6, background: "rgba(255,255,255,0.28)", borderRadius: 6, color: "#fff", fontSize: "0.62rem", fontWeight: 700, padding: "0.15rem 0.35rem" }}>
+                          <span style={{ position: "absolute", left: 6, top: 6, background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.15rem 0.35rem" }}>
                             {post.flagCount} flag{post.flagCount === 1 ? "" : "s"} · scenario
                           </span>
                         )}
                       </div>
                       <div style={{ padding: "0.4rem 0.5rem" }}>
-                        <div style={{ fontSize: "0.78rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {post.official && <span title="Posted by the project">✓ </span>}
                           {post.title}
                         </div>
-                        <div style={{ fontSize: "0.7rem", opacity: 0.55 }}>by {post.author}</div>
+                        <div style={{ fontSize: "var(--orb-small)", opacity: 0.55 }}>by {post.author}</div>
                         <button
                           type="button"
                           disabled={busyId === post.id}

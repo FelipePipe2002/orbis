@@ -9,6 +9,7 @@
 // basemaps and Your detailed maps (server-side library, thumbnailed), and a
 // Community tab.
 
+import Icon from "./Icon.jsx";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EDITOR_BASEMAPS, esriPreviewUrl } from "./basemaps.js";
@@ -34,7 +35,7 @@ const overlay = {
   position: "fixed",
   inset: 0,
   zIndex: 2147483100,
-  background: "rgba(8,8,9,0.82)",
+  background: "var(--orb-scrim)",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
@@ -46,11 +47,11 @@ const panel = {
   maxHeight: "88vh",
   display: "flex",
   flexDirection: "column",
-  background: "rgba(21,21,24,0.98)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "18px",
-  color: "#fff",
-  boxShadow: "0 24px 80px rgba(0,0,0,0.55)",
+  background: "var(--orb-panel)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  boxShadow: "var(--orb-shadow)",
   overflow: "hidden",
 };
 
@@ -59,15 +60,15 @@ const headerBar = {
   alignItems: "center",
   gap: "0.6rem",
   padding: "0.85rem 1.1rem",
-  borderBottom: "1px solid rgba(255,255,255,0.08)",
+  borderBottom: "1px solid var(--orb-line-soft)",
 };
 
 const bodyBox = { padding: "1.1rem", overflowY: "auto" };
 
 const cardSurface = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.09)",
-  borderRadius: "14px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   overflow: "hidden",
   display: "flex",
   flexDirection: "column",
@@ -75,42 +76,42 @@ const cardSurface = {
   cursor: "pointer",
 };
 
-const rowTitle = { color: "rgba(255,255,255,0.9)", fontSize: "0.95rem", fontWeight: 800, margin: "0 0 0.6rem" };
+const rowTitle = { color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, margin: "0 0 0.6rem" };
 const rowScroll = { display: "flex", gap: "0.8rem", overflowX: "auto", paddingBottom: "0.4rem", scrollbarWidth: "thin" };
-const dim = { color: "rgba(255,255,255,0.4)", fontSize: "0.82rem", padding: "0.3rem 0 0.7rem" };
+const dim = { color: "var(--orb-muted)", fontSize: "var(--orb-base)", padding: "0.3rem 0 0.7rem" };
 
 const tabBtn = (active) => ({
-  background: active ? "rgba(0,0,0,0.49)" : "rgba(255,255,255,0.06)",
-  border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "999px",
-  color: "#fff",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+  border: active ? "1px solid var(--orb-line)" : "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   padding: "0.32rem 0.9rem",
 });
 
 const uploadBtn = {
   alignItems: "center",
-  background: "rgba(255,255,255,0.14)",
-  border: "1px solid rgba(255,255,255,0.23)",
-  borderRadius: "999px",
-  color: "#fff",
+  background: "var(--orb-hover)",
+  border: "1px solid var(--orb-line)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   display: "inline-flex",
-  fontSize: "0.8rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   gap: "0.35rem",
   padding: "0.34rem 0.9rem",
 };
 
 const closeBtn = {
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: "999px",
-  color: "#fff",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "0.85rem",
+  fontSize: "var(--orb-base)",
   fontWeight: 700,
   height: "2rem",
   width: "2rem",
@@ -119,7 +120,7 @@ const closeBtn = {
 // A little pill on a card saying it came from the community, linking to its
 // post when the record kept one. Shared with FlagPicker's cards.
 export const CommunitySourceBadge = ({ url }) => {
-  const style = { position: "absolute", left: 6, bottom: 6, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "999px", color: "#fff", fontSize: "0.6rem", fontWeight: 700, padding: "0.12rem 0.45rem", textDecoration: "none" };
+  const style = { position: "absolute", left: 6, bottom: 6, background: "var(--orb-sunken)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.12rem 0.45rem", textDecoration: "none" };
   return url ? (
     <a href={url} target="_blank" rel="noopener noreferrer" title="Installed from the community hub. Open its post" onClick={(e) => e.stopPropagation()} style={style}>
       Community ↗
@@ -132,11 +133,11 @@ export const CommunitySourceBadge = ({ url }) => {
 // `activeLabel`: what the mark on an active card says.
 const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ In use", badge, onClick, onDelete, onPublish, communityUrl = null, fromCommunity = false }) => (
   <div
-    style={{ ...cardSurface, outline: active ? "2px solid rgba(255,255,255,0.22)" : "none", outlineOffset: "-2px" }}
+    style={{ ...cardSurface, outline: active ? "2px solid var(--orb-line)" : "none", outlineOffset: "-2px" }}
     onClick={onClick}
     title={title}
   >
-    <div style={{ position: "relative", aspectRatio: "3 / 2", background: "#111113" }}>
+    <div style={{ position: "relative", aspectRatio: "3 / 2", background: "var(--orb-panel)" }}>
       {imageUrl ? (
         <img
           src={imageUrl}
@@ -146,17 +147,17 @@ const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ 
           style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", filter: imageFilter || "none" }}
         />
       ) : (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", opacity: 0.5 }}>
-          🗺️
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--orb-page)", opacity: 0.5 }}>
+          <Icon name="map" size={16} />
         </div>
       )}
       {badge && (
-        <span style={{ position: "absolute", left: 6, top: 6, background: "rgba(0,0,0,0.55)", borderRadius: "6px", fontSize: "0.6rem", fontWeight: 700, letterSpacing: "0.04em", padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>
+        <span style={{ position: "absolute", left: 6, top: 6, background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>
           {badge}
         </span>
       )}
       {active && (
-        <span style={{ position: "absolute", right: 6, top: 6, background: "rgba(255,255,255,0.28)", borderRadius: "999px", fontSize: "0.62rem", fontWeight: 700, padding: "0.1rem 0.4rem" }}>
+        <span style={{ position: "absolute", right: 6, top: 6, background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.1rem 0.4rem" }}>
           {activeLabel}
         </span>
       )}
@@ -166,7 +167,7 @@ const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ 
           type="button"
           title="Share this basemap to the community"
           onClick={(e) => { e.stopPropagation(); onPublish(); }}
-          style={{ position: "absolute", left: 6, bottom: 6, background: "rgba(255,255,255,0.28)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "999px", color: "#fff", cursor: "pointer", fontSize: "0.7rem", height: "1.5rem", width: "1.5rem", lineHeight: 1 }}
+          style={{ position: "absolute", left: 6, bottom: 6, background: "var(--orb-hover)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", height: "1.5rem", width: "1.5rem", lineHeight: 1 }}
         >
           ⤴
         </button>
@@ -176,13 +177,13 @@ const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ 
           type="button"
           title="Remove from your basemaps"
           onClick={(e) => { e.stopPropagation(); onDelete(); }}
-          style={{ position: "absolute", right: 6, bottom: 6, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "999px", color: "#fff", cursor: "pointer", fontSize: "0.7rem", height: "1.5rem", width: "1.5rem", lineHeight: 1 }}
+          style={{ position: "absolute", right: 6, bottom: 6, background: "var(--orb-sunken)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", height: "1.5rem", width: "1.5rem", lineHeight: 1 }}
         >
-          ✕
+          <Icon name="close" size={16} />
         </button>
       )}
     </div>
-    <div style={{ padding: "0.5rem 0.6rem", fontSize: "0.8rem", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+    <div style={{ padding: "0.5rem 0.6rem", fontSize: "var(--orb-small)", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
       {title}
     </div>
   </div>
@@ -196,7 +197,7 @@ const DetailedMaps = ({ list, loading, download, onDownload, onCancel }) => {
   return (
     <div>
       {list.error && (
-        <div style={{ ...dim, color: "#fecaca" }}>
+        <div style={{ ...dim, color: "var(--orb-brass-bright)" }}>
           {available.length ? `Showing the last list this game saw (${list.error}).` : list.error}
         </div>
       )}
@@ -218,7 +219,7 @@ const DetailedMaps = ({ list, loading, download, onDownload, onCancel }) => {
                 : have ? `⬆ Update to v${latest.version} (${size})` : `⬇ Download (${size})`;
             return (
               <div key={entry.id} style={{ ...cardSurface, flex: "unset", cursor: "default" }}>
-                <div style={{ position: "relative", aspectRatio: "3 / 2", background: "#111113" }}>
+                <div style={{ position: "relative", aspectRatio: "3 / 2", background: "var(--orb-panel)" }}>
                   {latest.preview ? (
                     <img
                       src={latest.preview}
@@ -228,18 +229,18 @@ const DetailedMaps = ({ list, loading, download, onDownload, onCancel }) => {
                       style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                     />
                   ) : (
-                    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", opacity: 0.5 }}>🗺️</div>
+                    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--orb-page)", opacity: 0.5 }}><Icon name="map" size={16} /></div>
                   )}
-                  <span style={{ position: "absolute", left: 6, top: 6, background: "rgba(0,0,0,0.55)", borderRadius: "6px", fontSize: "0.6rem", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>
+                  <span style={{ position: "absolute", left: 6, top: 6, background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>
                     detailed · v{latest.version} · {size}
                   </span>
                 </div>
                 <div style={{ padding: "0.5rem 0.6rem", display: "flex", flexDirection: "column", gap: "0.35rem" }}>
-                  <div style={{ fontSize: "0.8rem", fontWeight: 700 }}>{entry.name}</div>
-                  {entry.author && <div style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.5)" }}>by {entry.author}</div>}
-                  {entry.license && <div style={{ fontSize: "0.66rem", color: "rgba(255,255,255,0.45)" }}>{entry.license}</div>}
+                  <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{entry.name}</div>
+                  {entry.author && <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>by {entry.author}</div>}
+                  {entry.license && <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{entry.license}</div>}
                   {have > 0 && !upToDate && latest.notes && (
-                    <div style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.65)" }}>New in v{latest.version}: {latest.notes}</div>
+                    <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>New in v{latest.version}: {latest.notes}</div>
                   )}
                   <button
                     type="button"
@@ -265,12 +266,12 @@ const DetailedMaps = ({ list, loading, download, onDownload, onCancel }) => {
 // one; here a map is made the starting one, taken out (✕), or, a detailed map,
 // shown over another of the scenario's drawn maps.
 const MAP_KIND_LABELS = { builtinLabel: "built-in", vectorLabel: "drawn map", imageLabel: "picture", plainLabel: "plain sea", detailedLabel: "detailed map" };
-const mapRow = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", padding: "0.35rem 0.5rem", borderRadius: "10px", background: "rgba(255,255,255,0.04)" };
-const smallBtn = { ...tabBtn(false), fontSize: "0.72rem", padding: "0.2rem 0.6rem" };
+const mapRow = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", padding: "0.35rem 0.5rem", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)" };
+const smallBtn = { ...tabBtn(false), fontSize: "var(--orb-small)", padding: "0.2rem 0.6rem" };
 const ScenarioMapsList = ({ maps, onMakeStarting, onRemove, onShownOver, onSaveToLibrary, inLibrary }) => {
   const drawn = maps.filter((map) => map.kind === "vector");
   const nameOf = (key) => maps.find((map) => map.key === key)?.name || "";
-  const box = { marginBottom: "1.3rem", padding: "0.7rem 0.8rem", border: "1px solid rgba(255,255,255,0.09)", borderRadius: "12px", background: "rgba(255,255,255,0.03)" };
+  const box = { marginBottom: "1.3rem", padding: "0.7rem 0.8rem", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)" };
   return (
     <div style={box}>
       <div style={{ ...rowTitle, marginBottom: "0.3rem" }}>This scenario&apos;s maps</div>
@@ -278,19 +279,19 @@ const ScenarioMapsList = ({ maps, onMakeStarting, onRemove, onShownOver, onSaveT
         {maps.map((map) => (
           <div key={map.key} style={mapRow}>
             <span style={{ width: "1rem", textAlign: "center" }} title={map.starting ? "The starting map" : undefined}>{map.starting ? "★" : ""}</span>
-            <span data-no-translate style={{ fontSize: "0.82rem", fontWeight: 700 }}>{map.name}</span>
-            <span style={{ fontSize: "0.7rem", opacity: 0.55, fontWeight: 600 }}>{MAP_KIND_LABELS[`${map.kind}Label`]}</span>
+            <span data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{map.name}</span>
+            <span style={{ fontSize: "var(--orb-small)", opacity: 0.55, fontWeight: 600 }}>{MAP_KIND_LABELS[`${map.kind}Label`]}</span>
             {map.kind === "detailed" && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "0.72rem", opacity: 0.8 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "var(--orb-small)", opacity: 0.8 }}>
                 Shown over
                 {drawn.length > 1 ? (
                   <select
                     data-no-translate
                     value={map.over}
                     onChange={(e) => onShownOver(map.key, e.target.value)}
-                    style={{ background: "rgba(0,0,0,0.4)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "6px", fontSize: "0.72rem" }}
+                    style={{ background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-small)" }}
                   >
-                    {drawn.map((option) => <option key={option.key} value={option.key} style={{ color: "black" }}>{option.name}</option>)}
+                    {drawn.map((option) => <option key={option.key} value={option.key} style={{ color: "var(--orb-text)" }}>{option.name}</option>)}
                   </select>
                 ) : (
                   <span data-no-translate style={{ fontWeight: 700 }}>{nameOf(map.over)}</span>
@@ -313,9 +314,9 @@ const ScenarioMapsList = ({ maps, onMakeStarting, onRemove, onShownOver, onSaveT
                 type="button"
                 title="Take this map out of the scenario's maps"
                 onClick={() => onRemove(map.key)}
-                style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", fontSize: "0.8rem", padding: "0 0.2rem" }}
+                style={{ background: "none", border: "none", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", padding: "0 0.2rem" }}
               >
-                ✕
+                <Icon name="close" size={16} />
               </button>
             )}
           </div>
@@ -606,12 +607,12 @@ const BasemapPicker = ({
   // its header), and both Settings and the Map Editor are drawn above the
   // rest of the page, so the window has to be above them too.
   return createPortal(
-    <div style={overlay} onClick={onClose}>
-      <div style={panel} onClick={(e) => e.stopPropagation()}>
+    <div className="cartography-editor" style={overlay} onClick={onClose}>
+      <div role="dialog" aria-label="Maps" style={panel} onClick={(e) => e.stopPropagation()}>
         {/* Wraps rather than clipping Add and ✕ off a phone's edge, the way
             FlagPicker's header does; there Add drops its label to an icon. */}
         <div style={{ ...headerBar, flexWrap: "wrap", gap: isMobile ? "0.4rem" : "0.6rem" }}>
-          <div style={{ fontSize: isMobile ? "0.95rem" : "1.05rem", fontWeight: 800, marginRight: "0.4rem" }}>Maps</div>
+          <div style={{ fontSize: isMobile ? "var(--orb-base)" : "var(--orb-read)", fontWeight: 700, marginRight: "0.4rem" }}>Maps</div>
           <button type="button" style={tabBtn(tab === "mine")} onClick={() => setTab("mine")}>My Maps</button>
           <button type="button" style={tabBtn(tab === "community")} onClick={() => setTab("community")}>Community</button>
           {!isMobile && <div style={{ flex: 1 }} />}
@@ -632,12 +633,12 @@ const BasemapPicker = ({
               }}
             />
           </label>
-          <button type="button" className="oh-tap" aria-label="Close basemap picker" style={{ ...closeBtn, marginLeft: isMobile ? "auto" : undefined }} onClick={onClose} title="Close">✕</button>
+          <button type="button" className="oh-tap" aria-label="Close basemap picker" style={{ ...closeBtn, marginLeft: isMobile ? "auto" : undefined }} onClick={onClose} title="Close"><Icon name="close" size={16} /></button>
         </div>
 
         <div style={bodyBox}>
           {notice && (
-            <div role="status" style={{ ...dim, color: notice.tone === "error" ? "#fecaca" : "#fde68a", paddingTop: 0 }}>{notice.text}</div>
+            <div role="status" style={{ ...dim, color: notice.tone === "error" ? "var(--orb-brass-bright)" : "var(--orb-brass-bright)", paddingTop: 0 }}>{notice.text}</div>
           )}
           {tab === "mine" ? (
             <>
@@ -758,7 +759,7 @@ const BasemapPicker = ({
               )}
               {communityFilter !== "detailed" && (<>
               {communityFilter === "all" && <div style={rowTitle}>Basemaps</div>}
-              {communityError && <div style={{ ...dim, color: "#fecaca" }}>{communityError}</div>}
+              {communityError && <div style={{ ...dim, color: "var(--orb-brass-bright)" }}>{communityError}</div>}
               {communityLoading ? (
                 <div style={dim}>Loading community basemaps…</div>
               ) : community.length === 0 && !communityError ? (
@@ -770,7 +771,7 @@ const BasemapPicker = ({
                     const canInstall = basemapPostInstallable(post) && !installed;
                     return (
                     <div key={post.id} style={{ ...cardSurface, flex: "unset", cursor: "default" }}>
-                      <div style={{ position: "relative", aspectRatio: "3 / 2", background: "#111113" }}>
+                      <div style={{ position: "relative", aspectRatio: "3 / 2", background: "var(--orb-panel)" }}>
                         {/* The image's checked copy in the hub's releases, never
                             the post's own attachment (communityBasemaps.js). */}
                         {post.pictureUrl ? (
@@ -782,18 +783,18 @@ const BasemapPicker = ({
                             style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                           />
                         ) : (
-                          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", opacity: 0.5 }}>🗺️</div>
+                          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "var(--orb-page)", opacity: 0.5 }}><Icon name="map" size={16} /></div>
                         )}
                         {post.kind === "vector" && (
-                          <span style={{ position: "absolute", left: 6, top: 6, background: "rgba(0,0,0,0.55)", borderRadius: "6px", fontSize: "0.6rem", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>vector</span>
+                          <span style={{ position: "absolute", left: 6, top: 6, background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>vector</span>
                         )}
                         {post.fromScenario && (
-                          <span title="Shared as part of a scenario — installing pulls the map out of that scenario's file" style={{ position: "absolute", right: 6, top: 6, background: "rgba(0,0,0,0.55)", borderRadius: "6px", fontSize: "0.6rem", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>from scenario</span>
+                          <span title="Shared as part of a scenario — installing pulls the map out of that scenario's file" style={{ position: "absolute", right: 6, top: 6, background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.1rem 0.35rem", textTransform: "uppercase" }}>from scenario</span>
                         )}
                       </div>
                       <div style={{ padding: "0.5rem 0.6rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                        <div style={{ fontSize: "0.8rem", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{post.title}</div>
-                        <div style={{ fontSize: "0.68rem", color: "rgba(255,255,255,0.5)" }}>by {post.author}</div>
+                        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{post.title}</div>
+                        <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>by {post.author}</div>
                         <button
                           type="button"
                           disabled={!canInstall || busyId === post.id}
@@ -801,7 +802,7 @@ const BasemapPicker = ({
                           title={installed ? "Already in Your basemaps" : canInstall ? "Install into Your basemaps" : "This post has no basemap file attached"}
                           style={{
                             ...tabBtn(false),
-                            background: canInstall ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)",
+                            background: canInstall ? "var(--orb-hover)" : "var(--orb-raised)",
                             cursor: canInstall && busyId !== post.id ? "pointer" : "default",
                             opacity: canInstall || installed ? 1 : 0.5,
                           }}

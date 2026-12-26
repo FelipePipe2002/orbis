@@ -59,7 +59,7 @@ const MarkerPopup = ({ feature, x, y, isNew, polities = [], onChange, onDelete, 
         display: "flex",
         flexDirection: "column",
         gap: 8,
-        fontSize: 12,
+        fontSize: "var(--orb-small)",
       }}
     >
       <input
@@ -68,11 +68,11 @@ const MarkerPopup = ({ feature, x, y, isNew, polities = [], onChange, onDelete, 
         onChange={(e) => onChange({ name: e.target.value })}
         onKeyDown={(e) => { if (e.key === "Enter") onClose(); }}
         placeholder="Feature name"
-        style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, fontWeight: 600 }}
+        style={{ ...inputStyle, padding: "6px 8px", fontSize: "var(--orb-base)", fontWeight: 600 }}
       />
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Type</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Type</span>
         <select
           value={customKind ? "__other" : kind}
           onChange={(e) => {
@@ -100,8 +100,8 @@ const MarkerPopup = ({ feature, x, y, isNew, polities = [], onChange, onDelete, 
         )}
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Held by</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Held by</span>
         <select
           value={owner}
           onChange={(e) => onChange({ owner: e.target.value || null })}
@@ -114,8 +114,8 @@ const MarkerPopup = ({ feature, x, y, isNew, polities = [], onChange, onDelete, 
         </select>
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>State</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>State</span>
         <select
           value={feature.status || "active"}
           onChange={(e) => onChange({ status: e.target.value })}
@@ -127,19 +127,19 @@ const MarkerPopup = ({ feature, x, y, isNew, polities = [], onChange, onDelete, 
         </select>
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Note (the AI reads it)</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Note (the AI reads it)</span>
         <textarea
           value={feature.note || ""}
           onChange={(e) => onChange({ note: e.target.value })}
           rows={3}
           placeholder="The fleet's northern anchorage; nuclear submarines."
-          style={{ ...inputStyle, padding: "5px 7px", resize: "vertical", fontFamily: "inherit", fontSize: 12 }}
+          style={{ ...inputStyle, padding: "5px 7px", resize: "vertical", fontFamily: "inherit", fontSize: "var(--orb-small)" }}
         />
       </label>
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <button onClick={onDelete} style={{ ...pillButton(false), color: "#f87171" }}>
+        <button onClick={onDelete} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>
           Delete
         </button>
         <button onClick={onClose} style={{ ...pillButton(true) }}>

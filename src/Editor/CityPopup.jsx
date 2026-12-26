@@ -94,7 +94,7 @@ const CityPopup = ({ feature, x, y, isNew, onChange, onDelete, onClose }) => {
         display: "flex",
         flexDirection: "column",
         gap: 8,
-        fontSize: 12,
+        fontSize: "var(--orb-small)",
       }}
     >
       <input
@@ -102,7 +102,7 @@ const CityPopup = ({ feature, x, y, isNew, onChange, onDelete, onClose }) => {
         value={feature.name || ""}
         onChange={(e) => onChange({ name: e.target.value })}
         placeholder="City name"
-        style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, fontWeight: 600 }}
+        style={{ ...inputStyle, padding: "6px 8px", fontSize: "var(--orb-base)", fontWeight: 600 }}
       />
 
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -132,8 +132,8 @@ const CityPopup = ({ feature, x, y, isNew, onChange, onDelete, onClose }) => {
         </label>
       </div>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Population</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Population</span>
         <input
           type="number"
           min="0"
@@ -152,8 +152,8 @@ const CityPopup = ({ feature, x, y, isNew, onChange, onDelete, onClose }) => {
         />
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Population by year</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Population by year</span>
         <textarea
           value={seriesDraft ?? seriesToText(feature.populationByYear)}
           // Written to the city on every keystroke, like every other field: the
@@ -169,13 +169,13 @@ const CityPopup = ({ feature, x, y, isNew, onChange, onDelete, onClose }) => {
           onBlur={() => setSeriesDraft(null)}
           rows={3}
           placeholder={"1950: 1200000\n2000: 3400000"}
-          style={{ ...inputStyle, padding: "5px 7px", resize: "vertical", fontFamily: "inherit", fontSize: 12 }}
+          style={{ ...inputStyle, padding: "5px 7px", resize: "vertical", fontFamily: "inherit", fontSize: "var(--orb-small)" }}
           aria-label="Population by year"
         />
       </label>
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <button onClick={onDelete} style={{ ...pillButton(false), color: "#f87171" }}>
+        <button onClick={onDelete} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>
           Delete
         </button>
         <button onClick={onClose} style={{ ...pillButton(true) }}>

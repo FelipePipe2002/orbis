@@ -22,17 +22,17 @@ export const QBAM = Object.freeze({
   bounds: Object.freeze({ west: -181.114, south: -67.1689, east: 180.586, north: 67.0707 }),
 });
 
-const note = { fontSize: 11.5, lineHeight: 1.45, color: "rgba(255,255,255,0.6)", margin: 0 };
-const warn = { ...note, color: "#ffd59a" };
+const note = { fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-muted)", margin: 0 };
+const warn = { ...note, color: "var(--orb-brass-bright)" };
 const button = (primary) => ({
   flex: 1,
   padding: "8px 10px",
-  borderRadius: 8,
-  border: "1px solid rgba(255,255,255,0.16)",
-  background: primary ? "#2bc1f3" : "rgba(255,255,255,0.08)",
-  color: primary ? "#06222d" : "rgba(255,255,255,0.86)",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-soft)",
+  background: primary ? "var(--orb-raised)" : "var(--orb-raised)",
+  color: primary ? "var(--orb-brass-lit)" : "var(--orb-text)",
   fontWeight: 700,
-  fontSize: 12.5,
+  fontSize: "var(--orb-small)",
   cursor: "pointer",
 });
 
@@ -85,7 +85,7 @@ const PictureSetupPanel = ({ name, aspect, busy = false, error = "", onApply, on
           <Row label="South edge"><NumberField value={box.south} onChange={edge("south")} step={0.5} min={-90} max={90} /></Row>
           <Row label="West edge"><NumberField value={box.west} onChange={edge("west")} step={0.5} min={-180} max={180} /></Row>
           <Row label="East edge"><NumberField value={box.east} onChange={edge("east")} step={0.5} min={-180} max={180} /></Row>
-          {!valid && <p style={{ ...note, color: "#ffb4a8" }}>North must be above south, and east right of west.</p>}
+          {!valid && <p style={{ ...note, color: "var(--orb-brass-bright)" }}>North must be above south, and east right of west.</p>}
         </>
       )}
       <Row label="Delete the provinces and nations">
@@ -98,7 +98,7 @@ const PictureSetupPanel = ({ name, aspect, busy = false, error = "", onApply, on
             ? "The map starts empty on the picture: provinces, cities and units are removed."
             : "The provinces, cities and units are moved into the picture's projection. If they still do not match it, delete them or choose another basemap."}
       </p>
-      {error ? <p style={{ ...note, color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ ...note, color: "var(--orb-brass-bright)" }}>{error}</p> : null}
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" style={button(false)} disabled={busy} onClick={onChooseAnother}>Choose another</button>
         <button type="button" style={button(true)} disabled={busy || !valid} onClick={apply}>

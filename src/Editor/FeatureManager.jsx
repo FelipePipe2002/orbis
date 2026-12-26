@@ -172,10 +172,10 @@ const FeatureManager = ({ features, setFeatures, api, selection = [], setSelecti
       onClose={onClose}
       width={340}
       footer={
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-          <span style={{ color: "rgba(255,255,255,0.5)" }}>{features.length} features total</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "var(--orb-small)" }}>
+          <span style={{ color: "var(--orb-muted)" }}>{features.length} features total</span>
           {features.length > 0 && (
-            <button onClick={deleteAll} style={{ ...pillButton(false), color: "#f87171" }}>
+            <button onClick={deleteAll} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>
               Delete All
             </button>
           )}
@@ -227,10 +227,10 @@ const FeatureManager = ({ features, setFeatures, api, selection = [], setSelecti
         />
       </div>
       {importNote && (
-        <div style={{ fontSize: 11, lineHeight: 1.4, color: importNote.startsWith("Import failed") ? "#f87171" : "rgba(255,255,255,0.7)" }}>{importNote}</div>
+        <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.4, color: importNote.startsWith("Import failed") ? "var(--orb-risk)" : "var(--orb-text)" }}>{importNote}</div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "8px 9px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: selectedCount ? "rgba(250,204,21,0.06)" : "rgba(255,255,255,0.03)" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "8px 9px", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line-soft)", background: selectedCount ? "var(--orb-watch-bg)" : "var(--orb-raised)" }}>
         <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
@@ -248,7 +248,7 @@ const FeatureManager = ({ features, setFeatures, api, selection = [], setSelecti
           </button>
         </div>
         {selectedCount > 0 && (
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
+          <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
             {`${selectedCount} selected — tag them or delete them together.`}
           </div>
         )}
@@ -263,29 +263,29 @@ const FeatureManager = ({ features, setFeatures, api, selection = [], setSelecti
             />
             <button type="button" onClick={addTagToSelected} disabled={!bulkTag.trim()} style={pillButton(true)}>Add tag</button>
             <button type="button" onClick={removeTagFromSelected} disabled={!bulkTag.trim()} style={pillButton(false)}>Remove tag</button>
-            <button type="button" onClick={deleteSelected} style={{ ...pillButton(false), color: "#f87171" }}>Delete {selectedCount}</button>
+            <button type="button" onClick={deleteSelected} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>Delete {selectedCount}</button>
           </div>
         )}
       </div>
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{filtered.length}{filtered.length >= 300 ? "+" : ""} shown</div>
+      <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>{filtered.length}{filtered.length >= 300 ? "+" : ""} shown</div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
         {filtered.map((f, index) => {
           const open = expanded === f.id;
           return (
-            <div key={f.id} style={{ border: selectedSet.has(String(f.id)) ? "1px solid rgba(250,204,21,0.6)" : "1px solid rgba(255,255,255,0.09)", borderRadius: 8 }}>
+            <div key={f.id} style={{ border: selectedSet.has(String(f.id)) ? "1px solid var(--orb-line-chosen)" : "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 8px" }}>
                 <input type="checkbox" checked={selectedSet.has(String(f.id))} onChange={() => {}} onClick={(e) => toggleSelected(f.id, index, e.shiftKey)} aria-label={`Select ${f.name}`} style={{ cursor: "pointer", margin: 0 }} />
-                <button onClick={() => setExpanded(open ? null : f.id)} style={{ background: "transparent", border: "none", color: "white", cursor: "pointer", flex: 1, textAlign: "left" }}>
-                  <div style={{ fontSize: 13, fontWeight: 600 }}>{f.name}</div>
-                  <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.5)" }}>
+                <button onClick={() => setExpanded(open ? null : f.id)} style={{ background: "transparent", border: "none", color: "var(--orb-text)", cursor: "pointer", flex: 1, textAlign: "start" }}>
+                  <div style={{ fontSize: "var(--orb-base)", fontWeight: 600 }}>{f.name}</div>
+                  <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                     {f.type} · {f.country || f.owner || "—"} · {(f.tags || []).join(", ")}
                   </div>
                 </button>
-                <button onClick={() => api?.locateFeature(f.coord)} title="Locate" style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer" }}>
+                <button onClick={() => api?.locateFeature(f.coord)} title="Locate" style={{ background: "transparent", border: "none", color: "var(--orb-text)", cursor: "pointer" }}>
                   <Icon name="fit" size={14} />
                 </button>
-                <button onClick={() => remove(f.id)} title="Delete" style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer" }}>
+                <button onClick={() => remove(f.id)} title="Delete" style={{ background: "transparent", border: "none", color: "var(--orb-risk)", cursor: "pointer" }}>
                   <Icon name="trash" size={14} />
                 </button>
               </div>

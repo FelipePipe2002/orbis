@@ -9,36 +9,36 @@ import { EDITOR_CARD, EDITOR_NAV, inputStyle, navButton, panelSurface, sectionLa
 import { editorBasemapById } from "./basemaps.js";
 import { useBackToClose } from "../runtime/backToClose.js";
 
-export const SIDEBAR_WIDTH = 268;
+export const SIDEBAR_WIDTH = 316;
 
 const TOOL_GROUPS = [
   {
     label: "Select",
     tools: [
       { id: "select", icon: "select", label: "Select" },
-      { id: "lasso", icon: "lasso", label: "Lasso select (drag to circle regions)" },
+      { id: "lasso", icon: "lasso", label: "Lasso select (drag to circle regions)", short: "Lasso" },
       { id: "pan", icon: "pan", label: "Pan" },
     ],
   },
   {
     label: "Edit",
     tools: [
-      { id: "draw", icon: "split", label: "Draw region (click a border to trace along it)" },
-      { id: "modify", icon: "modify", label: "Edit vertices (select regions first; snap + undo enabled)" },
-      { id: "border", icon: "merge", label: "Shared border precision (select exactly 2 neighbouring regions)" },
+      { id: "draw", icon: "split", label: "Draw region (click a border to trace along it)", short: "Draw region" },
+      { id: "modify", icon: "modify", label: "Edit vertices (select regions first; snap + undo enabled)", short: "Edit vertices" },
+      { id: "border", icon: "merge", label: "Shared border precision (select exactly 2 neighbouring regions)", short: "Shared border" },
       { id: "move", icon: "move", label: "Move" },
-      { id: "delete", icon: "trash", label: "Delete (click a region)" },
-      { id: "dissolve", icon: "eraser", label: "Delete border (merge two regions)" },
-      { id: "paint", icon: "paint", label: "Paint polity (click or drag across regions; one stroke = one undo)" },
+      { id: "delete", icon: "trash", label: "Delete (click a region)", short: "Delete region" },
+      { id: "dissolve", icon: "eraser", label: "Delete border (merge two regions)", short: "Merge regions" },
+      { id: "paint", icon: "paint", label: "Paint polity (click or drag across regions; one stroke = one undo)", short: "Paint country" },
     ],
   },
   {
     label: "On the map",
     tools: [
-      { id: "feature", icon: "feature", label: "City tool (click map to add a city, click a city to edit it)" },
-      { id: "marker", icon: "pin", label: "Map feature tool (click the map to place a base, port, landmark or other feature; click one to edit it)" },
-      { id: "unit", icon: "unit", label: "Unit tool (click the map to place a starting unit, click a unit to edit it)" },
-      { id: "feature-box", icon: "boxSelect", label: "Box-select features (drag a rectangle over cities and features to select them all)" },
+      { id: "feature", icon: "feature", label: "City tool (click map to add a city, click a city to edit it)", short: "City" },
+      { id: "marker", icon: "pin", label: "Map feature tool (click the map to place a base, port, landmark or other feature; click one to edit it)", short: "Feature" },
+      { id: "unit", icon: "unit", label: "Unit tool (click the map to place a starting unit, click a unit to edit it)", short: "Unit" },
+      { id: "feature-box", icon: "boxSelect", label: "Box-select features (drag a rectangle over cities and features to select them all)", short: "Box select" },
     ],
   },
   {
@@ -46,9 +46,9 @@ const TOOL_GROUPS = [
     // into a layer of its own and never carves the regions it is drawn over.
     label: "War map",
     tools: [
-      { id: "terrain", icon: "mountain", label: "Terrain (draw an area troops cross more slowly; click an outline to pick one)" },
-      { id: "fortification", icon: "wall", label: "Fortified line (draw a wall troops have to break through; click a line to pick one)" },
-      { id: "climate", icon: "climate", label: "Climate zone (draw an area with its own seasons and weather; click an outline to pick one)" },
+      { id: "terrain", icon: "mountain", label: "Terrain (draw an area troops cross more slowly; click an outline to pick one)", short: "Terrain" },
+      { id: "fortification", icon: "wall", label: "Fortified line (draw a wall troops have to break through; click a line to pick one)", short: "Fortified line" },
+      { id: "climate", icon: "climate", label: "Climate zone (draw an area with its own seasons and weather; click an outline to pick one)", short: "Climate zone" },
     ],
   },
 ];
@@ -56,29 +56,29 @@ const TOOL_GROUPS = [
 const TOOLS = TOOL_GROUPS.flatMap((group) => group.tools);
 
 const SAVE = {
-  saved: { color: "#22c55e", label: "All saved" },
-  dirty: { color: "#f59e0b", label: "Unsaved changes" },
-  saving: { color: "#f59e0b", label: "Saving…" },
-  error: { color: "#ef4444", label: "Save failed" },
+  saved: { color: "var(--orb-good)", label: "All saved" },
+  dirty: { color: "var(--orb-brass-bright)", label: "Unsaved changes" },
+  saving: { color: "var(--orb-brass-bright)", label: "Saving…" },
+  error: { color: "var(--orb-risk)", label: "Save failed" },
 };
 
 const smallIconButton = (disabled = false) => ({
   ...toolButton(false, disabled),
-  height: 28,
+  minHeight: 28,
   minWidth: 28,
   padding: 0,
-  borderRadius: 8,
+  borderRadius: "var(--orb-radius-in)",
 });
 
 const NavItem = ({ icon, label, value, count, active, onClick }) => (
-  <button type="button" onClick={onClick} style={navButton(active)} title={value ? `${label}: ${value}` : undefined}>
+  <button type="button" onClick={onClick} aria-pressed={active} style={navButton(active)} title={value ? `${label}: ${value}` : undefined}>
     <Icon name={icon} size={16} style={{ flexShrink: 0, opacity: active ? 1 : 0.8 }} />
     <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
     {value && (
-      <span style={{ maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "rgba(255,255,255,0.45)", fontSize: 11.5, fontWeight: 600 }}>{value}</span>
+      <span style={{ maxWidth: 92, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600 }}>{value}</span>
     )}
     {count !== undefined && count !== null && (
-      <span style={{ flexShrink: 0, minWidth: 22, padding: "1px 7px", borderRadius: 999, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: 700, textAlign: "center" }}>
+      <span style={{ flexShrink: 0, minWidth: 22, padding: "1px 7px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, textAlign: "center" }}>
         {count}
       </span>
     )}
@@ -122,6 +122,7 @@ const EditorSidebar = ({
   side = "right",
   onSideChange,
 }) => {
+  const [showPanels, setShowPanels] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   useBackToClose(isMobile && mobileOpen, () => onMobileOpenChange?.(false));
   const onRight = side !== "left";
@@ -173,7 +174,7 @@ const EditorSidebar = ({
   ];
 
   const sidebar = (
-    <aside
+    <aside className="cartography-dock"
       style={{
         position: "fixed",
         top: 0,
@@ -183,25 +184,25 @@ const EditorSidebar = ({
         display: "flex",
         flexDirection: "column",
         background: EDITOR_NAV,
-        [onRight ? "borderLeft" : "borderRight"]: "1px solid rgba(255,255,255,0.08)",
-        boxShadow: isMobile ? "0 24px 70px rgba(0,0,0,0.55)" : "none",
-        color: "white",
-        fontFamily: "sans-serif",
+        [onRight ? "borderLeft" : "borderRight"]: "1px solid var(--orb-line)",
+        boxShadow: isMobile ? "var(--orb-shadow)" : "none",
+        color: "var(--orb-text)",
+        fontFamily: "var(--orb-body)",
         zIndex: isMobile ? 50 : 34,
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 12px 12px", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 12px 12px", borderBottom: "1px solid var(--orb-line-soft)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, flexShrink: 0, borderRadius: 12, background: "#1c1f27", border: "1px solid rgba(255,255,255,0.09)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, flexShrink: 0, borderRadius: "var(--orb-radius-in)", background: "var(--orb-panel)", border: "1px solid var(--orb-line-soft)" }}>
             <Icon name="map" size={20} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ ...sectionLabel, fontSize: 9.5, marginBottom: 3 }}>Map name</div>
+            <div style={{ ...sectionLabel, fontSize: "var(--orb-meta)", marginBottom: 3 }}>Map name</div>
             <input
               value={name || ""}
               onChange={(e) => onNameChange(e.target.value)}
               placeholder="Untitled Map"
-              style={{ ...inputStyle, padding: "4px 7px", borderRadius: 8, fontSize: 14, fontWeight: 800, letterSpacing: "-0.01em" }}
+              style={{ ...inputStyle, padding: "4px 7px", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-base)", fontWeight: 700, letterSpacing: "-0.01em" }}
             />
           </div>
           <div style={{ position: "relative", flexShrink: 0 }}>
@@ -211,13 +212,13 @@ const EditorSidebar = ({
               title="Settings"
               aria-label="Settings"
               aria-expanded={settingsOpen}
-              style={{ ...toolButton(settingsOpen, false), height: 32, minWidth: 32, padding: 0, borderRadius: 9 }}
+              style={{ ...toolButton(settingsOpen, false), height: 32, minWidth: 32, padding: 0, borderRadius: "var(--orb-radius-in)" }}
             >
               <Icon name="settings" size={16} />
             </button>
             {settingsOpen && (
               <div style={{ ...panelSurface, position: "absolute", top: "calc(100% + 6px)", [onRight ? "right" : "left"]: 0, zIndex: 60, width: 200, padding: 10, display: "flex", flexDirection: "column", gap: 7 }}>
-                <span style={{ ...sectionLabel, fontSize: 10 }}>Side</span>
+                <span style={{ ...sectionLabel, fontSize: "var(--orb-meta)" }}>Side</span>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                   {[["left", "Left"], ["right", "Right"]].map(([value, label]) => (
                     <button
@@ -228,7 +229,7 @@ const EditorSidebar = ({
                         onSideChange?.(value);
                         setSettingsOpen(false);
                       }}
-                      style={{ ...toolButton((value === "right") === onRight, false), height: 32, fontSize: 12.5 }}
+                      style={{ ...toolButton((value === "right") === onRight, false), height: 32, fontSize: "var(--orb-small)" }}
                     >
                       {label}
                     </button>
@@ -244,10 +245,15 @@ const EditorSidebar = ({
         </div>
       </div>
 
-      <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", scrollbarWidth: "thin", padding: "12px 12px 14px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <div className="cartography-tabs">
+        <button type="button" onClick={() => setShowPanels(false)} aria-pressed={!showPanels}>Tools</button>
+        <button type="button" onClick={() => setShowPanels(true)} aria-pressed={showPanels}>Panels</button>
+      </div>
+      <div className="cartography-list" key={String(showPanels)}>
+        {!showPanels ? (
         <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <span style={sectionLabel}>Tools</span>
+            <span style={sectionLabel}>Map tools</span>
             <span style={{ display: "flex", gap: 4 }}>
               <button type="button" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={onUndo} style={smallIconButton(!canUndo)}>
                 <Icon name="undo" size={15} />
@@ -260,10 +266,19 @@ const EditorSidebar = ({
               </button>
             </span>
           </div>
+          {tool && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 11px", borderRadius: "var(--orb-radius-in)", background: EDITOR_CARD, border: "1px solid var(--orb-line-soft)", fontSize: "var(--orb-small)", lineHeight: 1.4 }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                <Icon name={tool.icon} size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                <span style={{ fontWeight: 700, color: "var(--orb-text)" }}>{tool.label}</span>
+              </div>
+              {toolOptions}
+            </div>
+          )}
           {TOOL_GROUPS.map((group) => (
             <div key={group.label} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 11.5, fontWeight: 600 }}>{group.label}</span>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 4 }}>
+              <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600 }}>{group.label}</span>
+              <div className="cartography-tools">
                 {group.tools.map((t) => (
                   <button
                     key={t.id}
@@ -272,30 +287,21 @@ const EditorSidebar = ({
                     aria-label={t.label}
                     aria-pressed={activeTool === t.id}
                     onClick={() => pickTool(t.id)}
-                    style={{ ...toolButton(activeTool === t.id, false), minWidth: 0, width: "100%", padding: 0 }}
+                    style={{ ...toolButton(activeTool === t.id, false), minWidth: 0, justifyContent: "flex-start", padding: "6px 8px" }}
                   >
-                    <Icon name={t.icon} size={17} />
+                    <Icon name={t.icon} size={16} style={{ flexShrink: 0 }} />
+                    <span>{t.short || t.label}</span>
                   </button>
                 ))}
               </div>
             </div>
           ))}
-          {tool && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 11px", borderRadius: 12, background: EDITOR_CARD, border: "1px solid rgba(255,255,255,0.08)", fontSize: 12, lineHeight: 1.4 }}>
-              <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                <Icon name={tool.icon} size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-                <span style={{ fontWeight: 700, color: "rgba(255,255,255,0.92)" }}>{tool.label}</span>
-              </div>
-              {toolOptions}
-            </div>
-          )}
         </section>
-
+        ) : (
         <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <span style={sectionLabel}>Panels</span>
           {panelGroups.map((group) => (
             <div key={group.label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 11.5, fontWeight: 600, marginBottom: 3 }}>{group.label}</span>
+              <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, marginBottom: 3 }}>{group.label}</span>
               {group.items.map((item) => (
                 <NavItem
                   key={item.id}
@@ -317,10 +323,11 @@ const EditorSidebar = ({
             </div>
           ))}
         </section>
+        )}
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 9, padding: "12px", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 9, padding: "12px", borderTop: "1px solid var(--orb-line-soft)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "var(--orb-small)" }}>
           {saveStatus === "error" && onRetrySave ? (
             // A failed save says why and is its own Retry: the only other way was
             // the Documents menu's Save now, which nothing pointed to.
@@ -328,23 +335,23 @@ const EditorSidebar = ({
               type="button"
               onClick={onRetrySave}
               title={saveError ? `Save failed: ${saveError}. Click to try again.` : "Save failed. Click to try again."}
-              style={{ display: "inline-flex", alignItems: "center", gap: 7, maxWidth: "100%", minWidth: 0, padding: 0, background: "transparent", border: "none", color: "inherit", fontSize: 12, cursor: "pointer" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: 7, maxWidth: "100%", minWidth: 0, padding: 0, background: "transparent", border: "none", color: "inherit", fontSize: "var(--orb-small)", cursor: "pointer" }}
             >
-              <span style={{ flex: "0 0 auto", width: 9, height: 9, borderRadius: "50%", background: save.color }} />
+              <span style={{ flex: "0 0 auto", width: 9, height: 9, borderRadius: "var(--orb-radius-in)", background: save.color }} />
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textDecoration: "underline" }}>
                 {saveError ? `Save failed: ${saveError} — Retry` : "Save failed — Retry"}
               </span>
             </button>
           ) : (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "rgba(255,255,255,0.8)" }}>
-              <span style={{ width: 9, height: 9, borderRadius: "50%", background: save.color }} />
-              {save.label}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 7, color: "var(--orb-text)" }}>
+              <span style={{ width: 9, height: 9, borderRadius: "var(--orb-radius-in)", background: save.color }} />
+              {saveStatus === "saved" && scenarioDirty ? "Draft saved" : save.label}
             </span>
           )}
           {scenarioDirty && (
             <span
               title="The editor document may be autosaved, but these changes have not yet been written into the scenario."
-              style={{ marginLeft: "auto", padding: "3px 8px", borderRadius: 999, border: "1px solid rgba(245,158,11,0.35)", background: "rgba(245,158,11,0.12)", color: "#fbbf24", fontSize: 11, fontWeight: 700 }}
+              style={{ marginLeft: "auto", padding: "3px 8px", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line-chosen)", background: "var(--orb-watch-bg)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 700 }}
             >
               Scenario unsaved
             </span>
@@ -375,11 +382,11 @@ const EditorSidebar = ({
         height: 64,
         padding: 0,
         background: EDITOR_NAV,
-        border: "1px solid rgba(255,255,255,0.1)",
+        border: "1px solid var(--orb-line-soft)",
         [onRight ? "borderRight" : "borderLeft"]: "none",
-        borderRadius: onRight ? "10px 0 0 10px" : "0 10px 10px 0",
-        boxShadow: onRight ? "-6px 0 18px rgba(0,0,0,0.3)" : "6px 0 18px rgba(0,0,0,0.3)",
-        color: "rgba(255,255,255,0.75)",
+        borderRadius: onRight ? "var(--orb-radius-in)" : "var(--orb-radius-in)",
+        boxShadow: onRight ? "var(--orb-shadow)" : "var(--orb-shadow)",
+        color: "var(--orb-text)",
         cursor: "pointer",
       }}
     >
@@ -408,16 +415,16 @@ const EditorSidebar = ({
           <Icon name="menu" size={18} />
           {tool && <Icon name={tool.icon} size={17} style={{ opacity: 0.8 }} />}
         </button>
-        <button type="button" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={onUndo} style={{ ...smallIconButton(!canUndo), ...panelSurface, height: 40, minWidth: 40, borderRadius: 12, color: canUndo ? "#fff" : "rgba(255,255,255,0.28)" }}>
+        <button type="button" title="Undo" aria-label="Undo" disabled={!canUndo} onClick={onUndo} style={{ ...smallIconButton(!canUndo), ...panelSurface, height: 40, minWidth: 40, borderRadius: "var(--orb-radius-in)", color: canUndo ? "var(--orb-text)" : "var(--orb-muted)" }}>
           <Icon name="undo" size={17} />
         </button>
-        <button type="button" title="Redo" aria-label="Redo" disabled={!canRedo} onClick={onRedo} style={{ ...smallIconButton(!canRedo), ...panelSurface, height: 40, minWidth: 40, borderRadius: 12, color: canRedo ? "#fff" : "rgba(255,255,255,0.28)" }}>
+        <button type="button" title="Redo" aria-label="Redo" disabled={!canRedo} onClick={onRedo} style={{ ...smallIconButton(!canRedo), ...panelSurface, height: 40, minWidth: 40, borderRadius: "var(--orb-radius-in)", color: canRedo ? "var(--orb-text)" : "var(--orb-muted)" }}>
           <Icon name="redo" size={17} />
         </button>
       </div>
       {mobileOpen && (
         <>
-          <div onClick={() => onMobileOpenChange?.(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 49 }} />
+          <div onClick={() => onMobileOpenChange?.(false)} style={{ position: "fixed", inset: 0, background: "var(--orb-sunken)", zIndex: 49 }} />
           {sidebar}
         </>
       )}

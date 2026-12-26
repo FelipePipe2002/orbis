@@ -69,6 +69,8 @@ import { addBuiltinMap, addOwnMap, makeStartingMap, removeMap, scenarioMaps, set
 import { DETAILED_MAP_NEEDS_BASIC_MAP_MESSAGE, buildGameSeed, gameCityToFeature } from "./exportPreset.js";
 import { normalizeGroups } from "../runtime/groups.js";
 import { isWaterType, normalizeRegionTypes } from "../runtime/regionTypes.js";
+import "./editor.css";
+import Icon from "./Icon.jsx";
 import { inputStyle, pillButton } from "./editorStyles.js";
 import FmgPanel from "./fmg/FmgPanel.jsx";
 import SuggestionReviewPanel, { useSuggestionMarkup, useSuggestionReview } from "./SuggestionReviewPanel.jsx";
@@ -1414,13 +1416,14 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
 
   const scenarioButton = (primary, dim = Boolean(scenarioAction) || !hydrated) => ({
     alignItems: "center",
-    background: primary ? "#2bc1f3" : "rgba(255,255,255,0.06)",
-    border: `1px solid ${primary ? "#2bc1f3" : "rgba(255,255,255,0.12)"}`,
-    borderRadius: 10,
-    color: "#fff",
+    background: primary ? "var(--orb-act)" : "var(--orb-raised)",
+    border: `1px solid ${primary ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`,
+    borderRadius: "var(--orb-radius-in)",
+    color: primary ? "var(--orb-act-ink)" : "var(--orb-text)",
+    gap: 6,
     cursor: dim ? "default" : "pointer",
     display: "flex",
-    fontSize: 12.5,
+    fontSize: "var(--orb-small)",
     fontWeight: 700,
     justifyContent: "center",
     minHeight: 36,
@@ -1433,8 +1436,8 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
     </button>
   ) : null;
   const exitQuestion = exitAsk && onClose ? (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 11px", borderRadius: 12, background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.3)" }}>
-      <div style={{ fontSize: 12, lineHeight: 1.4, color: "#fde68a" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 11px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)" }}>
+      <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.4, color: "var(--orb-brass-bright)" }}>
         {scenarioMode && scenarioDirty
           ? "This scenario has Workshop changes that have not been saved into the scenario yet. Close without applying them?"
           : "Leave the map editor?"}
@@ -1461,7 +1464,7 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
             setExitAsk(false);
             void requestClose({ confirmed: true });
           }}
-          style={{ ...scenarioButton(false, false), background: "rgba(185,28,28,0.72)", borderColor: "rgba(248,113,113,0.4)" }}
+          style={{ ...scenarioButton(false, false), background: "var(--orb-risk-bg)", borderColor: "var(--orb-risk-line)" }}
         >
           Exit
         </button>
@@ -1476,7 +1479,7 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
         title={!hydrated ? "The scenario’s map is still loading" : `Save this map into ${scenarioName || "the scenario"} and keep editing`}
         style={{ ...scenarioButton(false), gridColumn: exitButton ? undefined : "1 / -1" }}
       >
-        {!hydrated ? "Loading map…" : scenarioAction === "save" ? "Saving…" : "💾 Save"}
+        {!hydrated ? "Loading map…" : scenarioAction === "save" ? "Saving…" : <><Icon name="save" size={16} /> Save</>}
       </button>
       {exitButton}
       <button
@@ -1485,7 +1488,7 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
         title={!hydrated ? "The scenario’s map is still loading" : `Save this map into ${scenarioName || "the scenario"} and start playing it`}
         style={{ ...scenarioButton(true), gridColumn: "1 / -1" }}
       >
-        {scenarioAction === "play" ? "Applying…" : "▶ Apply & Play"}
+        {scenarioAction === "play" ? "Applying…" : "Apply & Play"}
       </button>
     </div>
   ) : exitButton);
@@ -1494,12 +1497,12 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
     <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
       <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
         {d.colors[paintOwner] && (
-          <span style={{ width: 16, height: 16, flexShrink: 0, borderRadius: 4, border: "1px solid rgba(255,255,255,0.3)", background: `rgb(${d.colors[paintOwner].join(",")})` }} />
+          <span style={{ width: 16, height: 16, flexShrink: 0, borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line)", background: `rgb(${d.colors[paintOwner].join(",")})` }} />
         )}
         <select
           value={paintOwner}
           onChange={(e) => setPaintOwner(e.target.value)}
-          style={{ ...inputStyle, padding: "5px 7px", fontSize: 12 }}
+          style={{ ...inputStyle, padding: "5px 7px", fontSize: "var(--orb-small)" }}
           title="Stable polity key to assign while painting"
         >
           <option value="">Unowned / erase ownership</option>
@@ -1510,11 +1513,11 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
           ))}
         </select>
       </span>
-      <span style={{ color: "rgba(255,255,255,0.55)" }}>paint over</span>
+      <span style={{ color: "var(--orb-muted)" }}>paint over</span>
       <select
         value={paintOnlyOwner}
         onChange={(e) => setPaintOnlyOwner(e.target.value)}
-        style={{ ...inputStyle, padding: "5px 7px", fontSize: 12 }}
+        style={{ ...inputStyle, padding: "5px 7px", fontSize: "var(--orb-small)" }}
         title="Restrict a paint stroke to regions that currently have this owner"
       >
         <option value="*">Any region</option>
@@ -1530,7 +1533,7 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
       </button>
     </div>
   ) : d.activeTool === "modify" ? (
-    <div style={{ color: d.selection.length ? "rgba(255,255,255,0.7)" : "#fbbf24" }}>
+    <div style={{ color: d.selection.length ? "var(--orb-text)" : "var(--orb-brass-bright)" }}>
       <b>Manual vertex override:</b>{" "}
       {d.selection.length === 0
         ? "select the regions to edit first"
@@ -1539,27 +1542,27 @@ const MapEditor = ({ onClose, scenarioName, onApplyToScenario, initialMap, revie
           : `${d.selection.length} selected regions · drag a vertex · drag an edge to insert · Alt-click a vertex to remove · snap magnet enabled · Ctrl/Cmd+Z undo`}
     </div>
   ) : d.activeTool === "border" ? (
-    <div style={{ color: d.selection.length === 2 ? "rgba(255,255,255,0.74)" : "#fbbf24" }}>
+    <div style={{ color: d.selection.length === 2 ? "var(--orb-text)" : "var(--orb-brass-bright)" }}>
       <b>Shared border precision:</b>{" "}
       {d.selection.length === 2
         ? "drag a border vertex or edge on either selected region; the released point is welded into BOTH regions · cyan halo = shared-border magnet · Alt-click removes the corresponding shared vertex · a 100 m topology check runs after each edit · Ctrl/Cmd+Z undo"
         : `select exactly 2 neighbouring regions first (${d.selection.length} selected)`}
     </div>
   ) : isWarTool(d.activeTool) ? (
-    <div style={{ color: "rgba(255,255,255,0.7)" }}>{WAR_TOOL_HINTS[d.activeTool]}</div>
+    <div style={{ color: "var(--orb-text)" }}>{WAR_TOOL_HINTS[d.activeTool]}</div>
   ) : d.activeTool === "select" ? (
-    <div style={{ color: "rgba(255,255,255,0.7)" }}>Click a region to select it, Shift-click to add more, and double-click to select its whole country.</div>
+    <div style={{ color: "var(--orb-text)" }}>Click a region to select it, Shift-click to add more, and double-click to select its whole country.</div>
   ) : null;
 
   return (
-    <div
+    <div className="cartography-editor"
       style={{
         position: "fixed",
         inset: 0,
-        background: "#111113",
+        background: "var(--orb-panel)",
         overflow: "hidden",
-        fontFamily: "sans-serif",
-        color: "white",
+        fontFamily: "var(--orb-body)",
+        color: "var(--orb-text)",
         "--editor-dock-left": `${dockLeft}px`,
         "--editor-dock-right": `${dockRight}px`,
         "--editor-top": "12px",

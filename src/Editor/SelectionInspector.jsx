@@ -41,15 +41,15 @@ const commonOr = (arr, blank = "") => {
 const foldPolityName = (value) => String(value ?? "").trim().toLowerCase();
 
 const InspectorSection = ({ title, children }) => (
-  <section style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{title}</div>
+  <section style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 10, borderTop: "1px solid var(--orb-line-soft)" }}>
+    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{title}</div>
     {children}
   </section>
 );
 
 const Field = ({ label, title, children }) => (
   <div title={title} style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-    <span style={{ color: "rgba(255,255,255,0.72)", fontSize: 12 }}>{label}</span>
+    <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{label}</span>
     {children}
   </div>
 );
@@ -154,9 +154,9 @@ const FitToBackground = ({ api, selection, regionEpoch }) => {
           onBlur={keep}
           style={{ flex: 1, minWidth: 0 }}
         />
-        <span style={{ minWidth: 48, textAlign: "right", color: "rgba(255,255,255,0.72)", fontSize: 12 }}>{shown}</span>
+        <span style={{ minWidth: 48, textAlign: "end", color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{shown}</span>
       </span>
-      {status && <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 11, lineHeight: 1.4 }}>{status}</span>}
+      {status && <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.4 }}>{status}</span>}
     </Field>
   );
 };
@@ -276,7 +276,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
       width={320}
     >
       {single && (
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.45)", fontFamily: "ui-monospace, monospace", overflowWrap: "anywhere" }}>
+        <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", fontFamily: "var(--orb-body)", overflowWrap: "anywhere" }}>
           {summaries[0]?.id}
         </div>
       )}
@@ -308,8 +308,8 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
           />
         </Field>
         {allWater && onSetFreezing && (
-          <div title="Ices over in a season of its climate zone whose effects say Water freezes (the War map panel's Climate tab)." style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 12.5 }}>
-            <span style={{ color: "rgba(255,255,255,0.72)" }}>Can freeze</span>
+          <div title="Ices over in a season of its climate zone whose effects say Water freezes (the War map panel's Climate tab)." style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: "var(--orb-small)" }}>
+            <span style={{ color: "var(--orb-text)" }}>Can freeze</span>
             <Toggle value={allFreeze} onChange={(on) => onSetFreezing(summaries.map((s) => String(s.id)), on)} />
           </div>
         )}
@@ -319,7 +319,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
         <Field label="Polity" title="The polity that owns these regions. Type an existing polity's name, or a name that does not exist yet and press Enter to create it — a country that has never existed is one keystroke away. Rename and manage polities in the Polities panel; changing a display name there keeps all territory attached.">
           <span style={{ display: "flex", alignItems: "center", gap: 6, width: "100%" }}>
             {ownerRgb && (
-              <span style={{ width: 18, height: 18, flexShrink: 0, borderRadius: 4, border: "1px solid rgba(255,255,255,0.3)", background: rgbToHex(ownerRgb) }} />
+              <span style={{ width: 18, height: 18, flexShrink: 0, borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line)", background: rgbToHex(ownerRgb) }} />
             )}
             <input
               value={ownerShown}
@@ -339,7 +339,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
                 flex: 1,
                 minWidth: 0,
                 padding: "5px 7px",
-                border: `1px solid ${draftIsNew ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.16)"}`,
+                border: `1px solid ${draftIsNew ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
               }}
             />
             <datalist id="oh-polity-options">
@@ -360,7 +360,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
             <button
               type="button"
               onClick={commitOwner}
-              style={{ ...pillButton(true), alignSelf: "flex-start", maxWidth: "100%", overflowWrap: "anywhere", textAlign: "left" }}
+              style={{ ...pillButton(true), alignSelf: "flex-start", maxWidth: "100%", overflowWrap: "anywhere", textAlign: "start" }}
               title="No polity has this name yet. Create it and give it these regions (Enter does the same)."
             >
               Create “{draftText}”
@@ -395,7 +395,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
                     <img
                       src={bundledFlagUrl(ownerFlag)}
                       alt=""
-                      style={{ width: 26, height: 18, flexShrink: 0, objectFit: "contain", borderRadius: 3, border: "1px solid rgba(255,255,255,0.3)" }}
+                      style={{ width: 26, height: 18, flexShrink: 0, objectFit: "contain", borderRadius: "var(--orb-radius-in)", border: "1px solid var(--orb-line)" }}
                     />
                   )}
                   <button onClick={() => onOpenFlagPicker(form.owner)} style={{ ...pillButton(false), minWidth: 0 }}>
@@ -468,7 +468,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
         >
           <span style={{ display: "flex", alignItems: "center", gap: 6, width: "100%" }}>
             {form.group && groupRegistry[form.group] && (
-              <span style={{ width: 14, height: 14, borderRadius: 3, flexShrink: 0, background: groupRegistry[form.group].color, boxShadow: "0 0 0 1px rgba(0,0,0,0.5)" }} />
+              <span style={{ width: 14, height: 14, borderRadius: "var(--orb-radius-in)", flexShrink: 0, background: groupRegistry[form.group].color, boxShadow: "var(--orb-shadow)" }} />
             )}
             <span style={{ flex: 1, minWidth: 0, display: "flex" }}>
               <SelectField
@@ -533,7 +533,7 @@ const SelectionInspector = ({ api, selection, types, colors, colorOverrides, set
           </button>
           <button
             onClick={() => api?.deleteRegions(selection)}
-            style={{ ...actionButton, gridColumn: "1 / -1", background: "rgba(127,29,29,0.34)", border: "1px solid rgba(248,113,113,0.28)", color: "#fecaca" }}
+            style={{ ...actionButton, gridColumn: "1 / -1", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", color: "var(--orb-brass-bright)" }}
           >
             <Icon name="trash" size={13} /> Delete
           </button>

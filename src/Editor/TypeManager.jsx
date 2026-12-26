@@ -71,7 +71,7 @@ const TypeManager = ({ types, setTypes, usage = {}, onClose }) => {
     <Panel title="Region Types" icon="types" onClose={onClose} width={360}>
       <div style={{ display: "flex", gap: 6 }}>
         <TextField value={draftName} onChange={setDraftName} placeholder="New type name (e.g. Mountain)" />
-        <button onClick={addType} style={{ ...pillButton(true), display: "flex", alignItems: "center", gap: 4 }}>
+        <button onClick={addType} style={{ ...pillButton(true), flexShrink: 0, display: "flex", alignItems: "center", gap: 4 }}>
           <Icon name="plus" size={14} /> Add
         </button>
       </div>
@@ -81,19 +81,19 @@ const TypeManager = ({ types, setTypes, usage = {}, onClose }) => {
         return (
           <div
             key={t.id}
-            style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, overflow: "hidden" }}
+            style={{ flexShrink: 0, border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", overflow: "hidden" }}
           >
-            <div
+            <button type="button" aria-expanded={open}
               onClick={() => toggleExpand(t.id)}
-              style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", cursor: "pointer", background: "rgba(255,255,255,0.04)" }}
+              style={{ width: "100%", border: 0, textAlign: "start", color: "var(--orb-text)", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", cursor: "pointer", background: "var(--orb-raised)" }}
             >
               <span
-                style={{ width: 12, height: 12, borderRadius: 3, background: t.overrideColor ? `rgb(${t.overrideColor.join(",")})` : "rgba(255,255,255,0.25)" }}
+                style={{ width: 12, height: 12, borderRadius: "var(--orb-radius-in)", background: t.overrideColor ? `rgb(${t.overrideColor.join(",")})` : "var(--orb-hover)" }}
               />
-              <span style={{ fontWeight: 700, fontSize: 13, flex: 1 }}>{t.name}</span>
-              <span style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>{usage[t.id] || 0} regions</span>
+              <span style={{ fontWeight: 700, fontSize: "var(--orb-base)", flex: 1 }}>{t.name}</span>
+              <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>{usage[t.id] || 0} regions</span>
               <Icon name={open ? "close" : "plus"} size={13} />
-            </div>
+            </button>
             {open && (
               <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 7 }}>
                 <Row label="Name">
@@ -147,7 +147,7 @@ const TypeManager = ({ types, setTypes, usage = {}, onClose }) => {
                 <button
                   onClick={() => remove(t.id)}
                   disabled={types.length <= 1}
-                  style={{ ...pillButton(false), color: "#f87171", marginTop: 4, display: "flex", alignItems: "center", gap: 5, justifyContent: "center", opacity: types.length <= 1 ? 0.4 : 1 }}
+                  style={{ ...pillButton(false), color: "var(--orb-risk)", marginTop: 4, display: "flex", alignItems: "center", gap: 5, justifyContent: "center", opacity: types.length <= 1 ? 0.4 : 1 }}
                 >
                   <Icon name="trash" size={13} /> Delete type
                 </button>

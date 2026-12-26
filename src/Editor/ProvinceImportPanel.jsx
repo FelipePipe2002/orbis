@@ -3,6 +3,7 @@
  * Ported from kernely's Continuum branch.
  */
 
+import Icon from "./Icon.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { panelSurface, inputStyle } from "./editorStyles.js";
 import { flagImageUrlFromGid } from "../runtime/countryFlags.js";
@@ -17,9 +18,9 @@ const buttonStyle = (active = false) => ({
   ...panelSurface,
   padding: "7px 10px",
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
-  background: active ? "rgba(0,0,0,0.5)" : "rgba(255,255,255,0.06)",
+  background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
 });
 
 // runtime/saveFile.js: a download in a browser, Downloads/Open Historia in the app.
@@ -1088,10 +1089,10 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
         padding: 0,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-        <div style={{ fontWeight: 800, fontSize: 14 }}>🗺 Province Map Importer</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 13px", borderBottom: "1px solid var(--orb-line-soft)" }}>
+        <div style={{ fontWeight: 700, fontSize: "var(--orb-base)" }}><Icon name="map" size={16} /> Province Map Importer</div>
         <div style={{ flex: 1 }} />
-        <button onClick={onClose} style={{ ...buttonStyle(false), padding: "3px 8px" }}>✕</button>
+        <button aria-label="Close" onClick={onClose} style={{ ...buttonStyle(false), padding: "3px 8px" }}><Icon name="close" size={16} /></button>
       </div>
 
       <div style={{ padding: 13, display: "grid", gap: 12 }}>
@@ -1103,7 +1104,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
 
         {mode === "raster" ? (
           <>
-            <label style={{ display: "grid", gap: 5, fontSize: 11.5 }}>
+            <label style={{ display: "grid", gap: 5, fontSize: "var(--orb-small)" }}>
               <b>Province image</b>
               <input
                 type="file"
@@ -1111,10 +1112,10 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                 onChange={(e) => chooseRaster(e.target.files?.[0] || null)}
                 style={{ ...inputStyle, padding: 7 }}
               />
-              <span style={{ color: "rgba(255,255,255,0.5)" }}>24/32-bit BMP is decoded directly. PNG/JPEG/WebP use the browser image decoder.</span>
+              <span style={{ color: "var(--orb-muted)" }}>24/32-bit BMP is decoded directly. PNG/JPEG/WebP use the browser image decoder.</span>
             </label>
 
-            <label style={{ display: "grid", gap: 5, fontSize: 11.5 }}>
+            <label style={{ display: "grid", gap: 5, fontSize: "var(--orb-small)" }}>
               <b>Optional HOI4 definition.csv</b>
               <input
                 type="file"
@@ -1122,11 +1123,11 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                 onChange={(e) => { setDefinitionFile(e.target.files?.[0] || null); setResult(null); }}
                 style={{ ...inputStyle, padding: 7 }}
               />
-              <span style={{ color: "rgba(255,255,255,0.5)" }}>When supplied, province IDs/type/terrain metadata are preserved and “land only” can exclude sea/lake provinces.</span>
+              <span style={{ color: "var(--orb-muted)" }}>When supplied, province IDs/type/terrain metadata are preserved and “land only” can exclude sea/lake provinces.</span>
             </label>
 
             <div style={{ display: "grid", gap: 6 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 800 }}>Geographic fit</div>
+              <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Geographic fit</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
                 {[
                   ["west", "West longitude"],
@@ -1134,7 +1135,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                   ["north", "North latitude"],
                   ["south", "South latitude"],
                 ].map(([key, label]) => (
-                  <label key={key} style={{ fontSize: 10.5, color: "rgba(255,255,255,0.58)" }}>
+                  <label key={key} style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                     {label}
                     <input
                       type="number"
@@ -1148,17 +1149,17 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
               </div>
               <div style={{ display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap" }}>
                 <button onClick={() => { setBounds(WORLD); setResult(null); }} style={buttonStyle(false)}>Reset whole-world fit</button>
-                <label style={{ fontSize: 10.5, color: "rgba(255,255,255,0.58)" }}>
+                <label style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   overlay opacity&nbsp;
                   <input type="range" min="0.1" max="0.9" step="0.05" value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} />
                 </label>
               </div>
-              <div style={{ fontSize: 10.8, color: "#fbbf24", lineHeight: 1.4 }}>
+              <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-brass-bright)", lineHeight: 1.4 }}>
                 The image is read as an equirectangular map, its rows spaced evenly in latitude between the north and south bounds, and the overlay is drawn the same way. An image in Web Mercator or another projection will not line up.
               </div>
             </div>
 
-            <div style={{ display: "grid", gap: 7, fontSize: 11.5 }}>
+            <div style={{ display: "grid", gap: 7, fontSize: "var(--orb-small)" }}>
               <label><input type="checkbox" checked={landOnly} disabled={!hasDefinition} onChange={(e) => { setLandOnly(e.target.checked); setResult(null); }} /> Import land provinces only {hasDefinition ? "" : "(needs definition.csv)"}</label>
               <label><input type="checkbox" checked={ignoreBlack} onChange={(e) => { setIgnoreBlack(e.target.checked); setResult(null); }} /> Ignore pure black pixels</label>
               <label>
@@ -1170,7 +1171,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
           </>
         ) : (
           <div style={{ display: "grid", gap: 10 }}>
-            <label style={{ display: "grid", gap: 5, fontSize: 11.5 }}>
+            <label style={{ display: "grid", gap: 5, fontSize: "var(--orb-small)" }}>
               <b>Region geometry GeoJSON</b>
               <input
                 type="file"
@@ -1186,7 +1187,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
               />
             </label>
 
-            <label style={{ display: "grid", gap: 5, fontSize: 11.5 }}>
+            <label style={{ display: "grid", gap: 5, fontSize: "var(--orb-small)" }}>
               <b>Optional separate region metadata JSON</b>
               <input
                 type="file"
@@ -1205,10 +1206,10 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
             </label>
 
             {metadataFile && (
-              <div style={{ display: "grid", gap: 7, padding: "9px 10px", borderRadius: 9, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <div style={{ fontSize: 11.5, fontWeight: 800 }}>Metadata join</div>
+              <div style={{ display: "grid", gap: 7, padding: "9px 10px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", border: "1px solid var(--orb-line-soft)" }}>
+                <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>Metadata join</div>
 
-                <label style={{ fontSize: 10.7, color: "rgba(255,255,255,0.65)" }}>
+                <label style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   Geometry key
                   <select value={geoJoinKey} onChange={(e) => { setGeoJoinKey(e.target.value); setResult(null); }} style={{ ...inputStyle, marginTop: 3 }}>
                     <option value="auto">Auto-detect</option>
@@ -1216,7 +1217,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                   </select>
                 </label>
 
-                <label style={{ fontSize: 10.7, color: "rgba(255,255,255,0.65)" }}>
+                <label style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   Metadata key
                   <select value={metadataJoinKey} onChange={(e) => { setMetadataJoinKey(e.target.value); setResult(null); }} style={{ ...inputStyle, marginTop: 3 }}>
                     <option value="auto">Auto-detect</option>
@@ -1228,7 +1229,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                   </select>
                 </label>
 
-                <label style={{ fontSize: 10.7, color: "rgba(255,255,255,0.65)" }}>
+                <label style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   Region name field
                   <select value={metadataNameField} onChange={(e) => { setMetadataNameField(e.target.value); setResult(null); }} style={{ ...inputStyle, marginTop: 3 }}>
                     <option value="auto">Auto-detect name / region_name / NAME…</option>
@@ -1236,20 +1237,20 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
                   </select>
                 </label>
 
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: "var(--orb-small)" }}>
                   <input type="checkbox" checked={mergeAllMetadata} onChange={(e) => { setMergeAllMetadata(e.target.checked); setResult(null); }} />{" "}
                   Merge all metadata fields into each region
                 </label>
               </div>
             )}
 
-            <label style={{ fontSize: 11.5, lineHeight: 1.4 }}>
+            <label style={{ fontSize: "var(--orb-small)", lineHeight: 1.4 }}>
               <input type="checkbox" checked={simplifyOutlines} onChange={(e) => setSimplifyOutlines(e.target.checked)} />{" "}
               <b>Simplify outlines to about 100 m</b>
             </label>
 
-            <div style={{ display: "grid", gap: 6, padding: "9px 10px", borderRadius: 9, background: "rgba(234,179,8,0.06)", border: "1px solid rgba(234,179,8,0.18)" }}>
-              <label style={{ fontSize: 11.2, lineHeight: 1.4 }}>
+            <div style={{ display: "grid", gap: 6, padding: "9px 10px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)" }}>
+              <label style={{ fontSize: "var(--orb-small)", lineHeight: 1.4 }}>
                 <input
                   type="checkbox"
                   checked={materializeStandardFlags}
@@ -1260,13 +1261,13 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
             </div>
 
             {stats?.cityMarkers > 0 && (
-              <div style={{ display: "grid", gap: 6, padding: "9px 10px", borderRadius: 9, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)" }}>
-                <div style={{ fontSize: 11.5, fontWeight: 800 }}>City markers detected: {Number(stats.cityMarkers).toLocaleString()}</div>
-                <label style={{ fontSize: 11 }}>
+              <div style={{ display: "grid", gap: 6, padding: "9px 10px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)" }}>
+                <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>City markers detected: {Number(stats.cityMarkers).toLocaleString()}</div>
+                <label style={{ fontSize: "var(--orb-small)" }}>
                   <input type="checkbox" checked={importCities} onChange={(e) => setImportCities(e.target.checked)} />{" "}
                   Import explicit city Point markers
                 </label>
-                <label style={{ fontSize: 11, opacity: importCities ? 1 : 0.5 }}>
+                <label style={{ fontSize: "var(--orb-small)", opacity: importCities ? 1 : 0.5 }}>
                   <input type="checkbox" disabled={!importCities} checked={replaceExistingCities} onChange={(e) => setReplaceExistingCities(e.target.checked)} />{" "}
                   Replace existing city markers instead of merge/update
                 </label>
@@ -1275,7 +1276,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
           </div>
         )}
 
-        <label style={{ fontSize: 11.5, lineHeight: 1.4 }}>
+        <label style={{ fontSize: "var(--orb-small)", lineHeight: 1.4 }}>
           <input type="checkbox" checked={inheritOwners} onChange={(e) => setInheritOwners(e.target.checked)} />{" "}
           <b>Inherit current polity ownership by imported province centroid</b>
         </label>
@@ -1292,15 +1293,15 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
 
         {(busy || progress.message) && (
           <div style={{ display: "grid", gap: 5 }}>
-            <div style={{ height: 7, borderRadius: 999, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
-              <div style={{ width: `${Math.max(0, Math.min(100, (progress.fraction || 0) * 100))}%`, height: "100%", background: "rgba(255,255,255,0.14)" }} />
+            <div style={{ height: 7, borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", overflow: "hidden" }}>
+              <div style={{ width: `${Math.max(0, Math.min(100, (progress.fraction || 0) * 100))}%`, height: "100%", background: "var(--orb-hover)" }} />
             </div>
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.62)" }}>{progress.message}</div>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>{progress.message}</div>
           </div>
         )}
 
         {stats && (
-          <div style={{ padding: "9px 10px", borderRadius: 9, background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.22)", fontSize: 11.5, lineHeight: 1.5 }}>
+          <div style={{ padding: "9px 10px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-good-bg)", border: "1px solid var(--orb-line-chosen)", fontSize: "var(--orb-small)", lineHeight: 1.5 }}>
             <b>Ready to import:</b> {Number(stats.regions || result.features.length).toLocaleString()} regions
             {stats.width ? <> · raster {stats.width.toLocaleString()}×{stats.height.toLocaleString()}</> : null}
             {stats.definitionRows ? <> · {stats.definitionRows.toLocaleString()} definition rows</> : null}
@@ -1321,7 +1322,7 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
         )}
 
         {stats?.metadataRows && (stats.metadataUnmatchedGeometry || stats.metadataUnused) ? (
-          <div style={{ padding: "8px 9px", borderRadius: 8, background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", fontSize: 11, lineHeight: 1.45, color: "rgba(254,215,170,0.92)" }}>
+          <div style={{ padding: "8px 9px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-brass-bright)" }}>
             Metadata join warning:
             {stats.metadataUnmatchedGeometry ? <> {Number(stats.metadataUnmatchedGeometry).toLocaleString()} geometry regions had no metadata match.</> : null}
             {stats.metadataUnused ? <> {Number(stats.metadataUnused).toLocaleString()} metadata records were unused.</> : null}
@@ -1330,13 +1331,13 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
         ) : null}
 
         {stats?.ownerColorsWithoutOwner ? (
-          <div style={{ padding: "8px 9px", borderRadius: 8, background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", fontSize: 11, lineHeight: 1.45, color: "rgba(254,215,170,0.92)" }}>
+          <div style={{ padding: "8px 9px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-brass-bright)" }}>
             Owner colour warning: {Number(stats.ownerColorsWithoutOwner).toLocaleString()} region{Number(stats.ownerColorsWithoutOwner) === 1 ? "" : "s"} supplied <code>ownerColor</code> without an <code>owner</code>, so no polity colour can be assigned from {Number(stats.ownerColorsWithoutOwner) === 1 ? "it" : "them"}.
           </div>
         ) : null}
 
         {stats && (stats.cityMarkersSkippedUnnamed || stats.cityMarkersSkippedInvalidCoordinates) ? (
-          <div style={{ padding: "8px 9px", borderRadius: 8, background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)", fontSize: 11, lineHeight: 1.45, color: "rgba(254,215,170,0.92)" }}>
+          <div style={{ padding: "8px 9px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-brass-bright)" }}>
             {/* A span each, so each sentence is translated whole (runtime/translator.js). */}
             <span>City marker warning:</span>
             {stats.cityMarkersSkippedUnnamed ? <span> {Number(stats.cityMarkersSkippedUnnamed).toLocaleString()} explicit city Point{Number(stats.cityMarkersSkippedUnnamed) === 1 ? " was" : "s were"} skipped because no name was present.</span> : null}
@@ -1345,12 +1346,12 @@ const ProvinceImportPanel = ({ api, polities = {}, flags = {}, importPolityRoste
         ) : null}
 
         {status && (
-          <div style={{ padding: "8px 9px", borderRadius: 8, background: status.includes("imported") ? "rgba(34,197,94,0.08)" : "rgba(239,68,68,0.08)", border: "1px solid rgba(255,255,255,0.12)", fontSize: 11.5, lineHeight: 1.45 }}>
+          <div style={{ padding: "8px 9px", borderRadius: "var(--orb-radius-in)", background: status.includes("imported") ? "var(--orb-good-bg)" : "var(--orb-risk-bg)", border: "1px solid var(--orb-line-soft)", fontSize: "var(--orb-small)", lineHeight: 1.45 }}>
             {status}
           </div>
         )}
 
-        <div style={{ paddingTop: 8, borderTop: "1px solid rgba(255,255,255,0.1)", fontSize: 10.8, lineHeight: 1.45, color: "rgba(255,255,255,0.5)" }}>
+        <div style={{ paddingTop: 8, borderTop: "1px solid var(--orb-line-soft)", fontSize: "var(--orb-meta)", lineHeight: 1.45, color: "var(--orb-muted)" }}>
           <b>Safety:</b> Apply automatically downloads the current regions plus authored city markers as one mixed GeoJSON backup before replacement, and that backup can be re-imported from the GeoJSON tab. Whole-map import deliberately clears the in-memory region Undo stack instead of keeping two enormous worlds resident at once.
         </div>
       </div>

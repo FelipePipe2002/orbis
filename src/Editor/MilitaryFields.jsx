@@ -26,9 +26,9 @@ import { normalizeMilitaryStats } from "../runtime/militaryStats.js";
 import { DEFAULT_MUSTER } from "../runtime/mustering.js";
 import { formatPopulationFigure } from "../runtime/populationFigure.js";
 
-const fieldStyle = { ...inputStyle, flex: "0 0 64px", padding: "4px 6px", textAlign: "right", width: 64 };
-const hintStyle = { color: "rgba(255,255,255,0.45)", fontSize: 10.5, lineHeight: 1.45 };
-const groupLabelStyle = { color: "rgba(255,255,255,0.48)", fontSize: 10.5, marginTop: 2 };
+const fieldStyle = { ...inputStyle, flex: "0 0 64px", padding: "4px 6px", textAlign: "end", width: 64 };
+const hintStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45 };
+const groupLabelStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: 2 };
 const percent = (share) => String(Math.round(Number(share) * 1000) / 10);
 
 // One figure: its name, and a field that keeps what is typed in it. The stored
@@ -40,7 +40,7 @@ const FigureField = ({ label, title, text, placeholder, onText }) => {
   }, [text]);
   return (
     <label title={title} style={{ alignItems: "center", display: "flex", gap: 6, minWidth: 0 }}>
-      <span style={{ color: "rgba(255,255,255,0.72)", flex: 1, fontSize: 11.5, minWidth: 0 }}>{label}</span>
+      <span style={{ color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-small)", minWidth: 0 }}>{label}</span>
       <input
         ref={ref}
         defaultValue={text}
@@ -103,10 +103,10 @@ const MilitaryFields = ({ recordKey = "", value, defaults = null, onChange, onRa
   );
 
   return (
-    <details style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "6px 9px" }}>
-      <summary style={{ cursor: "pointer", fontSize: 11.5, fontWeight: 700 }}>
+    <details style={{ border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "6px 9px" }}>
+      <summary style={{ cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700 }}>
         <span>Military</span>
-        {kept && <span style={{ color: "rgba(255,255,255,0.5)", fontWeight: 500 }}> · its own figures</span>}
+        {kept && <span style={{ color: "var(--orb-muted)", fontWeight: 500 }}> · its own figures</span>}
       </summary>
       <div key={recordKey} style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 7 }}>
 
@@ -153,7 +153,7 @@ const MilitaryFields = ({ recordKey = "", value, defaults = null, onChange, onRa
             const next = withMilitaryMuster(kept, points);
             if (JSON.stringify(next) !== JSON.stringify(kept)) onChange?.(next);
           }}
-          fieldStyle={{ ...inputStyle, padding: "4px 6px", textAlign: "right" }}
+          fieldStyle={{ ...inputStyle, padding: "4px 6px", textAlign: "end" }}
         />
 
         {typeof onRate === "function" && (

@@ -35,7 +35,7 @@ const RegionsPanel = ({ api, polities, selection, setSelection, onClose }) => {
           autoFocus
         />
       </div>
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
+      <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
         {results.length}{results.length >= 300 ? "+" : ""} shown
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -52,20 +52,20 @@ const RegionsPanel = ({ api, polities, selection, setSelection, onClose }) => {
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
-                textAlign: "left",
+                textAlign: "start",
                 padding: "6px 8px",
-                borderRadius: 8,
-                border: active ? "1px solid rgba(255,255,255,0.28)" : "1px solid transparent",
-                background: active ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.03)",
-                color: "white",
+                borderRadius: "var(--orb-radius-in)",
+                border: active ? "1px solid var(--orb-line)" : "1px solid transparent",
+                background: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+                color: "var(--orb-text)",
                 cursor: "pointer",
               }}
             >
               <span style={{ flex: 1, overflow: "hidden" }}>
-                <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>
+                <div style={{ fontSize: "var(--orb-base)", fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>
                   {r.name || r.id}
                 </div>
-                <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.5)" }}>
+                <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                   {r.id} · {polityDisplayName(polities, r.owner) || "unowned"}
                 </div>
               </span>

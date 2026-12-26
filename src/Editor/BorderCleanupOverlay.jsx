@@ -48,19 +48,19 @@ const CleanupCard = ({ state, onStop }) => {
         alignItems: "center",
         justifyContent: "center",
         padding: 16,
-        background: "rgba(8,8,9,0.82)",
+        background: "var(--orb-panel)",
       }}
     >
       <style>{"@keyframes oh-border-cleanup-spin { to { transform: rotate(360deg); } }"}</style>
       <div
         style={{
           width: "min(440px, 100%)",
-          borderRadius: 14,
-          background: "#1b1b1e",
-          border: "1px solid rgba(255,255,255,0.12)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
+          borderRadius: "var(--orb-radius-in)",
+          background: "var(--orb-panel)",
+          border: "1px solid var(--orb-line-soft)",
+          boxShadow: "var(--orb-shadow)",
           padding: "22px 24px",
-          color: "white",
+          color: "var(--orb-text)",
           display: "flex",
           flexDirection: "column",
           gap: 12,
@@ -73,37 +73,37 @@ const CleanupCard = ({ state, onStop }) => {
               width: 34,
               height: 34,
               flexShrink: 0,
-              borderRadius: "50%",
-              border: "3px solid rgba(255,255,255,0.11)",
-              borderTopColor: "rgba(255,255,255,0.28)",
+              borderRadius: "var(--orb-radius-in)",
+              border: "3px solid var(--orb-line-soft)",
+              borderTopColor: "var(--orb-line)",
               animation: "oh-border-cleanup-spin 0.9s linear infinite",
             }}
           />
           <div>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>Cleaning up the borders</div>
-            <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.7)" }}>{headline}…</div>
+            <div style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>Cleaning up the borders</div>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)" }}>{headline}…</div>
           </div>
         </div>
-        <div style={{ height: 6, borderRadius: 3, background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
+        <div style={{ height: 6, borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", overflow: "hidden" }}>
           <div
             style={{
               width: `${Math.round(fraction * 100)}%`,
               height: "100%",
-              background: "rgba(231,231,234,0.72)",
+              background: "var(--orb-hover)",
               transition: "width 220ms ease",
             }}
           />
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.62)", fontVariantNumeric: "tabular-nums" }}>
+        <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", fontVariantNumeric: "tabular-nums" }}>
           {detail ? `${detail} · ` : ""}{seconds} s
         </div>
         {/* What the guards left alone, once the result is in: a line each. */}
         {leftAlone.map((line) => (
-          <div key={line} style={{ fontSize: 12, color: "rgba(255,255,255,0.62)", fontVariantNumeric: "tabular-nums" }}>
+          <div key={line} style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", fontVariantNumeric: "tabular-nums" }}>
             {line}
           </div>
         ))}
-        <div style={{ fontSize: 12, lineHeight: 1.5, color: "rgba(255,255,255,0.55)" }}>
+        <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.5, color: "var(--orb-muted)" }}>
           The Workshop is not frozen. Before the map is saved it checks every region for cracks and slivers between {BORDER_CLEANUP.minWidth} m and {maxWidthKm} km wide and repairs them as one undo step, then looks again around each repair until nothing is left. A whole world takes about ten seconds; a very detailed map stops after {Math.round(BORDER_CLEANUP.maxMillis / 1000)} s, keeps what it repaired, and says so.
         </div>
         {canStop ? (
@@ -117,18 +117,18 @@ const CleanupCard = ({ state, onStop }) => {
               disabled={stopping}
               style={{
                 padding: "7px 14px",
-                borderRadius: 9,
-                border: "1px solid rgba(255,255,255,0.22)",
-                background: stopping ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.12)",
-                color: "white",
-                fontSize: 12.5,
+                borderRadius: "var(--orb-radius-in)",
+                border: "1px solid var(--orb-line)",
+                background: stopping ? "var(--orb-raised)" : "var(--orb-hover)",
+                color: "var(--orb-text)",
+                fontSize: "var(--orb-small)",
                 fontWeight: 700,
                 cursor: stopping ? "default" : "pointer",
               }}
             >
               {stopping ? "Stopping after this step…" : "Save now"}
             </button>
-            <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.5)" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
               Keeps what has been repaired so far; the rest waits for the next save.
             </div>
           </div>
@@ -168,15 +168,15 @@ const CHOICE_BUTTON = {
   gap: 3,
   width: "100%",
   padding: "11px 14px",
-  borderRadius: 10,
-  border: "1px solid rgba(255,255,255,0.18)",
-  background: "rgba(255,255,255,0.07)",
-  color: "white",
-  textAlign: "left",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line)",
+  background: "var(--orb-raised)",
+  color: "var(--orb-text)",
+  textAlign: "start",
   cursor: "pointer",
 };
-const CHOICE_TITLE = { fontSize: 14.5, fontWeight: 800 };
-const CHOICE_TEXT = { fontSize: 12, lineHeight: 1.45, color: "rgba(255,255,255,0.68)" };
+const CHOICE_TITLE = { fontSize: "var(--orb-base)", fontWeight: 700 };
+const CHOICE_TEXT = { fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-muted)" };
 
 // What a save asks before it cleans the borders (MapEditor.jsx chooseClean):
 // a quick clean or a deep one. Both read every region; they differ in how
@@ -223,25 +223,25 @@ export const BorderCleanupChoice = ({ choice, onChoose }) => {
         alignItems: "center",
         justifyContent: "center",
         padding: 16,
-        background: "rgba(8,8,9,0.82)",
+        background: "var(--orb-panel)",
       }}
     >
       <div
         style={{
           width: "min(440px, 100%)",
-          borderRadius: 14,
-          background: "#1b1b1e",
-          border: "1px solid rgba(255,255,255,0.12)",
-          boxShadow: "0 24px 60px rgba(0,0,0,0.5)",
+          borderRadius: "var(--orb-radius-in)",
+          background: "var(--orb-panel)",
+          border: "1px solid var(--orb-line-soft)",
+          boxShadow: "var(--orb-shadow)",
           padding: "22px 24px",
-          color: "white",
+          color: "var(--orb-text)",
           display: "flex",
           flexDirection: "column",
           gap: 12,
         }}
       >
-        <div id="oh-border-clean-title" style={{ fontSize: 17, fontWeight: 800 }}>Clean up the borders</div>
-        <div style={{ fontSize: 12.5, lineHeight: 1.5, color: "rgba(255,255,255,0.7)" }}>
+        <div id="oh-border-clean-title" style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>Clean up the borders</div>
+        <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.5, color: "var(--orb-text)" }}>
           Every region is checked for cracks and slivers first, and the ones narrow enough are repaired. Choose how wide one may be and still be repaired.
         </div>
         <button type="button" ref={choice.last === "quick" ? lastRef : null} onClick={() => onChoose("quick")} style={CHOICE_BUTTON}>
@@ -258,11 +258,11 @@ export const BorderCleanupChoice = ({ choice, onChoose }) => {
             onClick={() => onChoose(null)}
             style={{
               padding: "7px 14px",
-              borderRadius: 9,
-              border: "1px solid rgba(255,255,255,0.22)",
+              borderRadius: "var(--orb-radius-in)",
+              border: "1px solid var(--orb-line)",
               background: "transparent",
-              color: "rgba(255,255,255,0.8)",
-              fontSize: 12.5,
+              color: "var(--orb-text)",
+              fontSize: "var(--orb-small)",
               fontWeight: 700,
               cursor: "pointer",
             }}
@@ -292,12 +292,12 @@ export const BorderCleanupNote = ({ lines, top = 56 }) => {
         zIndex: 41,
         maxWidth: 380,
         padding: "8px 12px",
-        borderRadius: 10,
-        background: "rgba(17,24,39,0.92)",
-        border: "1px solid rgba(52,211,153,0.4)",
-        boxShadow: "0 10px 30px rgba(0,0,0,0.4)",
-        color: "white",
-        fontSize: 12.5,
+        borderRadius: "var(--orb-radius-in)",
+        background: "var(--orb-panel)",
+        border: "1px solid var(--orb-line-chosen)",
+        boxShadow: "var(--orb-shadow)",
+        color: "var(--orb-text)",
+        fontSize: "var(--orb-small)",
         lineHeight: 1.45,
         display: "flex",
         flexDirection: "column",

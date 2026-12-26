@@ -27,11 +27,11 @@ import { useRef, useState } from "react";
 import { DEFAULT_MUSTER, MUSTER_TABLE_DAYS_MOST, musterCurvePoints, musterTable } from "../runtime/mustering.js";
 import { MUSTER_DAYS_MOST, normalizeMusterPoints } from "../runtime/warSettings.js";
 
-const ACCENT = "#2bc1f3";
-const MUTED = "rgba(255,255,255,0.45)";
-const GRID = "rgba(255,255,255,0.08)";
-const AXIS = "rgba(255,255,255,0.3)";
-const TICK_TEXT = "rgba(255,255,255,0.55)";
+const ACCENT = "var(--orb-brass-lit)";
+const MUTED = "var(--orb-muted)";
+const GRID = "var(--orb-line-soft)";
+const AXIS = "var(--orb-line)";
+const TICK_TEXT = "var(--orb-muted)";
 
 // The drawing, in the SVG's own units; it is scaled to the width it is given.
 const VIEW_W = 300;
@@ -46,15 +46,15 @@ const PLOT_H = VIEW_H - TOP - BOTTOM;
 const ALL_IN_BY = MUSTER_TABLE_DAYS_MOST + 1;
 
 const defaultFieldStyle = {
-  background: "rgba(0,0,0,0.28)",
-  border: "1px solid rgba(255,255,255,0.16)",
-  borderRadius: 7,
+  background: "var(--orb-sunken)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "white",
-  fontSize: 12,
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   outline: "none",
   padding: "4px 6px",
-  textAlign: "right",
+  textAlign: "end",
   width: "100%",
 };
 
@@ -264,7 +264,7 @@ const MusterChart = ({
   const handleColour = own || drag ? ACCENT : MUTED;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 10.5 }}>Army mustered, by days since the call-up</div>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>Army mustered, by days since the call-up</div>
       <svg
         ref={svgRef}
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
@@ -273,7 +273,7 @@ const MusterChart = ({
         onPointerMove={move}
         onPointerUp={release}
         onPointerCancel={release}
-        style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, display: "block", height: "auto", maxWidth: 420, touchAction: "none", userSelect: "none", width: "100%" }}
+        style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "block", height: "auto", maxWidth: 420, touchAction: "none", userSelect: "none", width: "100%" }}
       >
         {[0, 0.25, 0.5, 0.75, 1].map((share) => (
           <line key={`share-${share}`} x1={LEFT} x2={LEFT + PLOT_W} y1={y(share)} y2={y(share)} stroke={share === 0 ? AXIS : GRID} strokeWidth="1" />
@@ -289,7 +289,7 @@ const MusterChart = ({
         ))}
         <path d={curvePath(base, scale)} fill="none" stroke={MUTED} strokeWidth="1.5" strokeDasharray="4 3" />
         {shown && <path d={curvePath(shown, scale)} fill="none" stroke={ACCENT} strokeWidth="2" />}
-        <circle cx={x(0)} cy={y(0)} r="3" fill="rgba(255,255,255,0.8)" />
+        <circle cx={x(0)} cy={y(0)} r="3" fill="var(--orb-hover)" />
         {handles.map(([share, days], index) => (
           <g
             key={`handle-${index}`}
@@ -298,32 +298,32 @@ const MusterChart = ({
           >
             <title>{index === 0 ? "First point: drag it" : "Second point: drag it"}</title>
             <circle cx={x(days)} cy={y(share)} r="12" fill="transparent" />
-            <circle cx={x(days)} cy={y(share)} r={drag?.index === index ? 6.5 : 5.5} fill={handleColour} stroke="#0b0b0d" strokeWidth="1.5" />
+            <circle cx={x(days)} cy={y(share)} r={drag?.index === index ? 6.5 : 5.5} fill={handleColour} stroke="var(--orb-line-chosen)" strokeWidth="1.5" />
           </g>
         ))}
       </svg>
-      <div style={{ alignItems: "center", color: "rgba(255,255,255,0.6)", display: "flex", flexWrap: "wrap", fontSize: 10.5, gap: "4px 12px" }}>
+      <div style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", flexWrap: "wrap", fontSize: "var(--orb-meta)", gap: "4px 12px" }}>
         {shown && <span style={{ alignItems: "center", display: "inline-flex", gap: 5 }}><LegendLine />{ownLabel}</span>}
         <span style={{ alignItems: "center", display: "inline-flex", gap: 5 }}><LegendLine dashed />{fallbackLabel}</span>
       </div>
-      <div style={{ alignItems: "center", display: "grid", fontSize: 11, gap: "4px 6px", gridTemplateColumns: "auto minmax(0, 1fr) minmax(0, 1fr)" }}>
+      <div style={{ alignItems: "center", display: "grid", fontSize: "var(--orb-small)", gap: "4px 6px", gridTemplateColumns: "auto minmax(0, 1fr) minmax(0, 1fr)" }}>
         <span />
-        <span style={{ color: "rgba(255,255,255,0.5)", textAlign: "right" }}>Mustered (%)</span>
-        <span style={{ color: "rgba(255,255,255,0.5)", textAlign: "right" }}>Days after the call-up</span>
-        <span style={{ color: "rgba(255,255,255,0.72)" }}>First point</span>
+        <span style={{ color: "var(--orb-muted)", textAlign: "end" }}>Mustered (%)</span>
+        <span style={{ color: "var(--orb-muted)", textAlign: "end" }}>Days after the call-up</span>
+        <span style={{ color: "var(--orb-text)" }}>First point</span>
         {field(0, "First point: the share of the army mustered, in percent")}
         {field(1, "First point: days since the call-up")}
-        <span style={{ color: "rgba(255,255,255,0.72)" }}>Second point</span>
+        <span style={{ color: "var(--orb-text)" }}>Second point</span>
         {field(2, "Second point: the share of the army mustered, in percent")}
         {field(3, "Second point: days since the call-up")}
       </div>
       {problem && (
-        <div style={{ color: "#fca5a5", fontSize: 10.5, lineHeight: 1.4 }}>
+        <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", lineHeight: 1.4 }}>
           The second point needs more of the army than the first, and more days (at most {MUSTER_DAYS_MOST}).
         </div>
       )}
       <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between" }}>
-        <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 10.5 }}>{`All of the army is in by day ${allIn}.`}</span>
+        <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>{`All of the army is in by day ${allIn}.`}</span>
         {own && onChange && (
           <button
             type="button"
@@ -333,7 +333,7 @@ const MusterChart = ({
               onChange(null);
             }}
             title="Take this curve away, and the default stands again"
-            style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 7, color: "white", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: "3px 8px" }}
+            style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "3px 8px" }}
           >
             Use the default
           </button>

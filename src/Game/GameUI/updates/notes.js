@@ -156,6 +156,10 @@ const NEW_UPDATES = [
           "On a wide screen the card preview changes as you type. On a phone, choose a section from the list at the top.",
           "If something prevents a save, the message stays in view as you scroll.",
         ] },
+        { heading: "Map editor", icon: "map", items: [
+          "Find each drawing tool by name. Switch to Panels to edit countries, layers and the rest of your map.",
+          "The save line tells you when a draft is safe but the scenario still needs saving.",
+        ] },
       ],
       button: "Back to the game",
     }],

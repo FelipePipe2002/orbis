@@ -33,7 +33,7 @@ import { militaryScaleOf } from "./militaryForm.js";
 const Swatch = ({ color, size = 14 }) => (
   <span
     aria-hidden="true"
-    style={{ width: size, height: size, borderRadius: 3, flexShrink: 0, background: color, boxShadow: "0 0 0 1px rgba(0,0,0,0.5)" }}
+    style={{ width: size, height: size, borderRadius: "var(--orb-radius-in)", flexShrink: 0, background: color, boxShadow: "var(--orb-shadow)" }}
   />
 );
 
@@ -138,18 +138,18 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {names.length === 0 && (
-              <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)" }}>No groups yet.</div>
+              <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>No groups yet.</div>
             )}
             {names.map((name) => (
               <button
                 key={name}
                 type="button"
                 onClick={() => open(name)}
-                style={{ ...pillButton(false), display: "flex", alignItems: "center", gap: 8, textAlign: "left", width: "100%" }}
+                style={{ ...pillButton(false), display: "flex", alignItems: "center", gap: 8, textAlign: "start", width: "100%" }}
               >
                 <Swatch color={recordOf(name).color} />
                 <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{name}</span>
-                <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 11, fontWeight: 500 }}>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 500 }}>
                   {(usage[name] ?? 0) === 1 ? "1 region" : `${usage[name] ?? 0} regions`}
                 </span>
               </button>
@@ -170,7 +170,7 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
             </button>
           </div>
           {selection.length > 0 && (
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
               A new group takes the {selection.length === 1 ? "selected region" : `${selection.length} selected regions`}.
             </div>
           )}
@@ -199,7 +199,7 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
             onChange={(e) => patchRecord(current, { description: e.target.value })}
             onBlur={(e) => patchRecord(current, { description: normalizeGroupDescription(e.target.value) })}
             rows={5}
-            style={{ ...inputStyle, padding: "6px 7px", resize: "vertical", fontFamily: "inherit", fontSize: 12.5 }}
+            style={{ ...inputStyle, padding: "6px 7px", resize: "vertical", fontFamily: "inherit", fontSize: "var(--orb-small)" }}
           />
           <div style={labelDim}>Population when the scenario begins</div>
           <input
@@ -242,11 +242,11 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
                 style={{
                   width: 22,
                   height: 22,
-                  borderRadius: 5,
+                  borderRadius: "var(--orb-radius-in)",
                   padding: 0,
                   cursor: "pointer",
                   background: color,
-                  border: normalizeGroupColor(record.color) === color ? "2px solid #fff" : "1px solid rgba(0,0,0,0.5)",
+                  border: normalizeGroupColor(record.color) === color ? "2px solid var(--orb-line-chosen)" : "1px solid var(--orb-line)",
                 }}
               />
             ))}
@@ -260,7 +260,7 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
           </div>
 
           <div style={labelDim}>Area</div>
-          <div style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }}>
+          <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)" }}>
             {(usage[current] ?? 0) === 1 ? "1 region" : `${usage[current] ?? 0} regions`}
             {selection.length > 0 && ` · ${selection.length} selected`}
           </div>
@@ -291,13 +291,13 @@ const GroupsPanel = ({ api, groups = {}, setGroups, selection = [], regionEpoch 
           <button
             type="button"
             onClick={() => (deleteArmed ? erase() : setDeleteArmed(true))}
-            style={{ ...pillButton(false), color: "#f87171", marginTop: 6 }}
+            style={{ ...pillButton(false), color: "var(--orb-risk)", marginTop: 6 }}
           >
             {deleteArmed ? `Erase ${current} and its area? Click again` : "Erase group"}
           </button>
         </>
       )}
-      {note && <div style={{ fontSize: 11.5, color: "rgba(191,219,254,0.9)" }}>{note}</div>}
+      {note && <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-brass-lit)" }}>{note}</div>}
     </Panel>
   );
 };

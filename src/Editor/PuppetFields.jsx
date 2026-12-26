@@ -20,8 +20,8 @@ import {
   setOverlord,
 } from "./scenarioPuppets.js";
 
-const label = { fontSize: 10.5, color: "rgba(255,255,255,0.48)", marginBottom: 4 };
-const hint = { fontSize: 10.5, color: "rgba(255,255,255,0.45)", lineHeight: 1.4 };
+const label = { fontSize: "var(--orb-meta)", color: "var(--orb-muted)", marginBottom: 4 };
+const hint = { fontSize: "var(--orb-meta)", color: "var(--orb-muted)", lineHeight: 1.4 };
 
 const PuppetFields = ({ polity, regionCount = 0, choices = [], puppets = [], setPuppets }) => {
   const [error, setError] = useState("");
@@ -75,10 +75,10 @@ const PuppetFields = ({ polity, regionCount = 0, choices = [], puppets = [], set
               onChange={(e) => patch({ loyalty: Number(e.target.value) })}
               style={{ flex: 1 }}
             />
-            <span style={{ width: 26, textAlign: "right" }}>{Number.isFinite(Number(own.loyalty)) ? Number(own.loyalty) : 50}</span>
+            <span style={{ width: 26, textAlign: "end" }}>{Number.isFinite(Number(own.loyalty)) ? Number(own.loyalty) : 50}</span>
           </label>
           {Number(own.loyalty) < PUPPET_COUP_LOYALTY && (
-            <div style={{ ...hint, gridColumn: "1 / -1", color: "#fbbf24" }}>
+            <div style={{ ...hint, gridColumn: "1 / -1", color: "var(--orb-brass-bright)" }}>
               This low, the puppet starts the game plotting against its overlord.
             </div>
           )}
@@ -95,7 +95,7 @@ const PuppetFields = ({ polity, regionCount = 0, choices = [], puppets = [], set
           Its puppets: {held.map((row) => `${nameOf(row.puppet)} (${kindLabel(row.kind)})`).join(", ")}
         </div>
       )}
-      {error && <div style={{ ...hint, color: "#fca5a5" }}>{error}</div>}
+      {error && <div style={{ ...hint, color: "var(--orb-brass-bright)" }}>{error}</div>}
     </div>
   );
 };

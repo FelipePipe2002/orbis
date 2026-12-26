@@ -67,7 +67,7 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
         display: "flex",
         flexDirection: "column",
         gap: 8,
-        fontSize: 12,
+        fontSize: "var(--orb-small)",
       }}
     >
       <input
@@ -75,7 +75,7 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
         value={unit.name || ""}
         onChange={(e) => onChange({ name: e.target.value })}
         placeholder="Unit name, e.g. 3rd Army"
-        style={{ ...inputStyle, padding: "6px 8px", fontSize: 13, fontWeight: 600 }}
+        style={{ ...inputStyle, padding: "6px 8px", fontSize: "var(--orb-base)", fontWeight: 600 }}
       />
 
       <div style={{ display: "flex", gap: 6 }}>
@@ -84,8 +84,8 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
             <option key={type} value={type}>{TYPE_LABELS[type] || type}</option>
           ))}
         </select>
-        <label style={{ display: "flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", color: "rgba(255,255,255,0.7)" }}>
-          <span style={{ fontSize: 10.5, fontWeight: 700 }}>Strength</span>
+        <label style={{ display: "flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", color: "var(--orb-text)" }}>
+          <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Strength</span>
           <input
             type="number"
             min="1"
@@ -104,8 +104,8 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
         </label>
       </div>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Owner</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Owner</span>
         <select value={ownerKnown ? unit.ownerCode : ""} onChange={(e) => onChange({ ownerCode: e.target.value })} style={{ ...inputStyle, padding: "5px 6px" }} aria-label="Unit owner">
           {!ownerKnown && <option value="">{unit.ownerCode ? `${unit.ownerCode} (not on this map)` : "Choose a country…"}</option>}
           {polities.map((p) => (
@@ -114,8 +114,8 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
         </select>
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>Composition</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>Composition</span>
         <input
           value={unit.composition || ""}
           onChange={(e) => onChange({ composition: e.target.value })}
@@ -124,8 +124,8 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
         />
       </label>
 
-      <label style={{ display: "grid", gap: 4, color: "rgba(255,255,255,0.7)" }}>
-        <span style={{ fontSize: 10.5, fontWeight: 700 }}>What it is doing</span>
+      <label style={{ display: "grid", gap: 4, color: "var(--orb-text)" }}>
+        <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700 }}>What it is doing</span>
         <input
           value={unit.note || ""}
           onChange={(e) => onChange({ note: e.target.value })}
@@ -135,7 +135,7 @@ const UnitPopup = ({ unit, x, y, isNew, polities = [], onChange, onDelete, onClo
       </label>
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-        <button onClick={onDelete} style={{ ...pillButton(false), color: "#f87171" }}>Delete</button>
+        <button onClick={onDelete} style={{ ...pillButton(false), color: "var(--orb-risk)" }}>Delete</button>
         <button onClick={onClose} style={{ ...pillButton(true) }}>Done</button>
       </div>
     </div>

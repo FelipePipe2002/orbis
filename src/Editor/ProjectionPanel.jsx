@@ -23,25 +23,25 @@ import { FREEFORM, PROJECTIONS, normalizeProjection, sameProjection } from "../.
 import { formatAspect, parseAspect, projectionChoice } from "./projectionConvert.js";
 import { KM_PER_MILE, scaleLabelOf } from "./scaleLineLayer.js";
 
-const note = { fontSize: 11.5, lineHeight: 1.45, color: "rgba(255,255,255,0.6)", margin: 0 };
+const note = { fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-muted)", margin: 0 };
 const button = (enabled) => ({
   width: "100%",
   padding: "8px 10px",
-  borderRadius: 8,
-  border: "1px solid rgba(255,255,255,0.16)",
-  background: enabled ? "#2bc1f3" : "rgba(255,255,255,0.08)",
-  color: enabled ? "#06222d" : "rgba(255,255,255,0.45)",
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-soft)",
+  background: enabled ? "var(--orb-raised)" : "var(--orb-raised)",
+  color: enabled ? "var(--orb-brass-lit)" : "var(--orb-muted)",
   fontWeight: 700,
-  fontSize: 12.5,
+  fontSize: "var(--orb-small)",
   cursor: enabled ? "pointer" : "default",
 });
 const smallButton = {
   padding: "5px 8px",
-  borderRadius: 7,
-  border: "1px solid rgba(255,255,255,0.16)",
-  background: "rgba(255,255,255,0.06)",
-  color: "rgba(255,255,255,0.86)",
-  fontSize: 11.5,
+  borderRadius: "var(--orb-radius-in)",
+  border: "1px solid var(--orb-line-soft)",
+  background: "var(--orb-raised)",
+  color: "var(--orb-text)",
+  fontSize: "var(--orb-small)",
   cursor: "pointer",
 };
 
@@ -65,7 +65,7 @@ const ScaleLine = ({ line, scaleDraft, draftKm, drawingScale, onDrawScale, onCan
   };
   return (
     <>
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: "rgba(255,255,255,0.86)", marginTop: 4 }}>Scale line</div>
+      <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-text)", marginTop: 4 }}>Scale line</div>
       {scaleDraft ? (
         <>
           <Row label="Its distance">
@@ -164,7 +164,7 @@ const ProjectionPanel = ({
               Use the picture&apos;s own shape
             </button>
           ) : null}
-          {!aspect && <p style={{ ...note, color: "#ffb4a8" }}>Give the shape as width : height, such as 16:9 or 2:1.</p>}
+          {!aspect && <p style={{ ...note, color: "var(--orb-brass-bright)" }}>Give the shape as width : height, such as 16:9 or 2:1.</p>}
         </>
       )}
       {offersKeep && (
@@ -177,8 +177,8 @@ const ProjectionPanel = ({
       <p style={note}>
         Converting moves every region, city and unit together with the basemap. Undo does not reach back past it: convert again to return.
       </p>
-      {error ? <p style={{ ...note, color: "#ffb4a8" }}>{error}</p> : null}
-      {blocked && changed ? <p style={{ ...note, color: "#ffb4a8" }}>{blocked}</p> : null}
+      {error ? <p style={{ ...note, color: "var(--orb-brass-bright)" }}>{error}</p> : null}
+      {blocked && changed ? <p style={{ ...note, color: "var(--orb-brass-bright)" }}>{blocked}</p> : null}
       <button
         type="button"
         disabled={!canConvert}

@@ -19,11 +19,11 @@ const menuItem = {
   padding: "7px 10px",
   background: "transparent",
   border: "none",
-  color: "white",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: 12.5,
-  textAlign: "left",
-  borderRadius: 8,
+  fontSize: "var(--orb-small)",
+  textAlign: "start",
+  borderRadius: "var(--orb-radius-in)",
 };
 
 const DocumentsMenu = ({ currentId, author, onAuthorChange, onNew, onSave, onExport, onExportGame, onOpen }) => {
@@ -81,24 +81,24 @@ const DocumentsMenu = ({ currentId, author, onAuthorChange, onNew, onSave, onExp
       {open && (
         <div style={{ ...panelSurface, position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 60, width: 244, boxSizing: "border-box", padding: 6, display: "flex", flexDirection: "column", gap: 2 }}>
           <div style={{ padding: "4px 8px 6px" }}>
-            <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 4 }}>
+            <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: 4 }}>
               Made by
             </div>
             <input
               value={author || ""}
               onChange={(e) => onAuthorChange(e.target.value)}
               placeholder="your name / username"
-              style={{ ...inputStyle, padding: "6px 8px", fontSize: 12.5 }}
+              style={{ ...inputStyle, padding: "6px 8px", fontSize: "var(--orb-small)" }}
             />
           </div>
-          <div style={{ height: 1, background: "rgba(255,255,255,0.1)", margin: "2px 0 4px" }} />
+          <div style={{ height: 1, background: "var(--orb-hover)", margin: "2px 0 4px" }} />
           <button style={menuItem} onClick={() => { onNew("modern-day"); close(); }}>
             <Icon name="layers" size={15} /> New — world map
           </button>
           <button style={menuItem} onClick={() => { onNew("blank"); close(); }}>
             <Icon name="draw" size={15} /> New — blank map
           </button>
-          <div style={{ height: 1, background: "rgba(255,255,255,0.1)", margin: "4px 0" }} />
+          <div style={{ height: 1, background: "var(--orb-hover)", margin: "4px 0" }} />
           <button style={menuItem} onClick={() => { onSave(); close(); }}>
             <Icon name="save" size={15} /> Save now
           </button>
@@ -108,28 +108,28 @@ const DocumentsMenu = ({ currentId, author, onAuthorChange, onNew, onSave, onExp
           <button style={menuItem} onClick={() => { onExportGame(); close(); }}>
             <Icon name="feature" size={15} /> Export for game
           </button>
-          <div style={{ height: 1, background: "rgba(255,255,255,0.1)", margin: "4px 0" }} />
-          <div style={{ padding: "2px 10px", fontSize: 10.5, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.03em" }}>
+          <div style={{ height: 1, background: "var(--orb-hover)", margin: "4px 0" }} />
+          <div style={{ padding: "2px 10px", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", textTransform: "uppercase", letterSpacing: "0.03em" }}>
             Saved maps
           </div>
           {removeError && (
-            <div style={{ margin: "2px 8px 4px", padding: "6px 8px", borderRadius: 8, background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.3)", color: "#fecaca", fontSize: 11.5 }}>
+            <div style={{ margin: "2px 8px 4px", padding: "6px 8px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>
               {removeError}
             </div>
           )}
           <div style={{ maxHeight: 240, overflowY: "auto" }}>
             {docs.length === 0 && (
-              <div style={{ padding: "6px 10px", fontSize: 12, color: "rgba(255,255,255,0.4)" }}>No saved maps yet</div>
+              <div style={{ padding: "6px 10px", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>No saved maps yet</div>
             )}
             {docs.map((doc) => (
               <div key={doc.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "2px 4px" }}>
                 <button
-                  style={{ ...menuItem, padding: "6px 8px", flex: 1, background: doc.id === currentId ? "rgba(255,255,255,0.08)" : "transparent" }}
+                  style={{ ...menuItem, padding: "6px 8px", flex: 1, background: doc.id === currentId ? "var(--orb-raised)" : "transparent" }}
                   onClick={() => { onOpen(doc.id); close(); }}
                 >
                   <span style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600 }}>{doc.name}</div>
-                    <div style={{ fontSize: 10, color: "rgba(255,255,255,0.45)" }}>{doc.regionCount} regions · {doc.featureCount} features</div>
+                    <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>{doc.regionCount} regions · {doc.featureCount} features</div>
                   </span>
                 </button>
                 <button
@@ -139,14 +139,14 @@ const DocumentsMenu = ({ currentId, author, onAuthorChange, onNew, onSave, onExp
                   onClick={() => { void remove(doc); }}
                   style={{
                     alignItems: "center",
-                    background: armed === doc.id ? "rgba(185,28,28,0.72)" : "transparent",
-                    border: armed === doc.id ? "1px solid rgba(248,113,113,0.4)" : "1px solid transparent",
-                    borderRadius: 8,
-                    color: armed === doc.id ? "#fff" : "#f87171",
+                    background: armed === doc.id ? "var(--orb-risk-bg)" : "transparent",
+                    border: armed === doc.id ? "1px solid var(--orb-risk-line)" : "1px solid transparent",
+                    borderRadius: "var(--orb-radius-in)",
+                    color: armed === doc.id ? "var(--orb-text)" : "var(--orb-risk)",
                     cursor: doc.id === currentId ? "default" : "pointer",
                     display: "flex",
                     flexShrink: 0,
-                    fontSize: 11.5,
+                    fontSize: "var(--orb-small)",
                     fontWeight: 700,
                     gap: 4,
                     opacity: doc.id === currentId ? 0.3 : 1,
