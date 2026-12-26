@@ -82,3 +82,10 @@ test("Composer retains send/key/disabled mechanics but uses a conventional acces
   assert.match(styles, /@media \(max-width: 450px\)/);
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
 });
+
+test("Advisor deletion takes a second press in the same open conversation", () => {
+  assert.match(advisor, /if \(!confirmingClear\) \{ setConfirmingClear\(true\); return; \}/);
+  assert.match(advisor, /setConfirmingClear\(false\); \}, \[activeThreadId, isAdvisorOpen\]/);
+  assert.match(advisor, /inert=\{!isAdvisorOpen\}/);
+  assert.match(advisor, /aria-label="Resize advisor panel"/);
+});

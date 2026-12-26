@@ -31,9 +31,9 @@ test("Country and Advisor use a shared chrome palette without editing charts or 
   assert.match(country, /--dossier-accent: var\(--orb-brass-lit\)/);
   assert.match(country, /\.oh-country-ranking-context\s*\{[\s\S]*?background: var\(--orb-raised\)/);
   assert.match(country, /\.oh-country-landscape-switch\s*\{[\s\S]*?background: var\(--orb-raised\)/);
-  assert.match(advisor, /--oh-advisor-bg: var\(--oh-ui-bg,/);
-  assert.match(advisor, /--oh-advisor-accent: var\(--oh-ui-accent,/);
-  assert.match(advisor, /\.oh-advisor-composer-field\s*\{[\s\S]*?background: var\(--oh-ui-surface,/);
+  assert.match(advisor, /--oh-advisor-bg: var\(--orb-panel\)/);
+  assert.match(advisor, /--oh-advisor-accent: var\(--orb-brass-lit\)/);
+  assert.match(advisor, /\.oh-advisor-composer-field\s*\{[\s\S]*?background: var\(--orb-paper\)/);
   assert.match(advisor, /\.oh-advisor-message-body\[data-role="error"\]/);
   assert.doesNotMatch(palette, /writeWorldState|writeJson|saveGame|countryColor|partyColor/);
 });

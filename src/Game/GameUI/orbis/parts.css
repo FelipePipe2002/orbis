@@ -122,3 +122,10 @@
   :root { --orb-quick: 0ms; }
 }
 :root[data-orb-still] :is(.orb-panel, .orb-panel *, .orb-act, .orb-button) { transition: none !important; animation: none !important; }
+
+.dossier-resize {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 10px;
+  display: grid; place-items: center; z-index: 30; cursor: ew-resize; touch-action: none;
+}
+.dossier-resize::before { content: ""; width: 3px; height: 46px; background: var(--orb-brass-deep); }
+.dossier-resize:is(:focus-visible,:hover,[data-dragging=true])::before { background: var(--orb-brass-bright); }

@@ -92,6 +92,10 @@ const NEW_UPDATES = [
           "On a wide screen, pick a name on the left to read and reply on the right.",
           "When playing as a person, start a reply and switch to another name. Your draft stays with the person you wrote it for.",
         ] },
+        { heading: "Advisor", icon: "people", items: [
+          "Drag the edge of your conversation to give replies more room, or use the arrow keys on that edge.",
+          "Clearing a conversation now asks for a second click.",
+        ] },
         { heading: "Diplomacy", icon: "flag", items: [
           "Search for a country to start a conversation. Check your networks, warnings and latest reports in Intelligence.",
           "Reports tied to a world event arrive when you reach that event.",

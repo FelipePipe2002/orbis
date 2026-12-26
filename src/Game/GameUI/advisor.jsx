@@ -1,4 +1,5 @@
 /*! Open Historia — portions (drawer close/slide + mobile layout) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Button, Icon, Panel } from "./orbis/parts.jsx";
 import React, { useState, useRef, useEffect } from "react";
 import { Chart, registerables } from "chart.js";
 import { sendMessage, startChat, loadHistory } from "../AI/main.jsx";
@@ -67,7 +68,7 @@ const ThinkingDots = () => {
 // explicit Proceed click is the only path to the canonical Actions writer.
 // Saves the diagnostics log with this failure attached at the top, or copies
 // the failure alone while logging is off (runtime/saveDebugLog.js).
-const ReportButton = ({ buildIncident, tone = "rgba(255,255,255,0.2)", color = "rgba(255,255,255,0.6)" }) => {
+const ReportButton = ({ buildIncident, tone = "var(--orb-line)", color = "var(--orb-muted)" }) => {
     const { busy, label, loggingOn, onClick } = useFailureReportButton({ buildIncident, copyIdleLabel: "Copy for a bug report" });
     return (
         <button
@@ -77,7 +78,7 @@ const ReportButton = ({ buildIncident, tone = "rgba(255,255,255,0.2)", color = "
         title={loggingOn
             ? "Saves the diagnostics log as a file, with this error's details at the top. Attach the file to your bug report."
             : "Copies this error's details. Diagnostics logging is off — turn it on in Settings → Diagnostics to save the full log instead."}
-        style={{ background: "none", border: `1px solid ${tone}`, borderRadius: "6px", color, cursor: busy ? "default" : "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}
+        style={{ background: "none", border: `1px solid ${tone}`, borderRadius: "var(--orb-radius-in)", color, cursor: busy ? "default" : "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}
         >
         {label}
         </button>
@@ -123,27 +124,27 @@ const AdvisorErrorDetails = ({ message, diagnostics, onRetry, retrying }) => {
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
         {onRetry && (
             <button type="button" onClick={onRetry} disabled={retrying}
-            style={{ alignItems: "center", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.4)", borderRadius: "6px", color: "rgba(254,202,202,0.95)", cursor: retrying ? "default" : "pointer", display: "flex", fontSize: "0.7rem", fontWeight: 700, gap: "0.3rem", opacity: retrying ? 0.6 : 1, padding: "0.2rem 0.55rem" }}>
+            style={{ alignItems: "center", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: retrying ? "default" : "pointer", display: "flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", opacity: retrying ? 0.6 : 1, padding: "0.2rem 0.55rem" }}>
             <RetryIcon /> {retrying ? "Retrying…" : "Retry"}
             </button>
         )}
         <ReportButton
         buildIncident={() => ({ kind: "advisor-error", title: "Advisor reply failed", fields })}
-        tone="rgba(239,68,68,0.45)"
-        color="rgba(254,202,202,0.95)"
+        tone="var(--orb-risk)"
+        color="var(--orb-brass-bright)"
         />
         {hasDetail && (
-            <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "6px", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             {open ? "Hide details" : "Show details"}
             </button>
         )}
         </div>
         {open && (
             <>
-            <p style={{ margin: "0.4rem 0 0", fontSize: "0.64rem", lineHeight: 1.4, color: "rgba(255,255,255,0.35)" }}>
+            <p style={{ margin: "0.4rem 0 0", fontSize: "var(--orb-meta)", lineHeight: 1.4, color: "var(--orb-muted)" }}>
             No API key or endpoint is included. The model&apos;s own output is, so this may quote your campaign.
             </p>
-            <pre data-no-translate style={{ margin: "0.35rem 0 0", padding: "0.5rem", background: "rgba(0,0,0,0.35)", borderRadius: "6px", color: "rgba(255,255,255,0.6)", fontSize: "0.64rem", lineHeight: 1.45, maxHeight: "12rem", overflow: "auto", userSelect: "text", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+            <pre data-no-translate style={{ margin: "0.35rem 0 0", padding: "0.5rem", background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, maxHeight: "12rem", overflow: "auto", userSelect: "text", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
             {formatReportFields(fields).join("\n")}
             </pre>
             </>
@@ -170,21 +171,21 @@ const AdvisorProjectsCard = ({ items, onOpenProjects }) => {
     };
 
     return (
-        <div style={{ marginTop: "0.75rem", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.3)", borderRadius: "10px", padding: "0.65rem 0.8rem" }}>
+        <div style={{ marginTop: "0.75rem", background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem 0.8rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-        <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "rgba(191,219,254,0.95)" }}>🎯 Projects {summary}</span>
+        <span style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-brass-lit)" }}>Projects {summary}</span>
         {onOpenProjects && (
-            <button type="button" onClick={onOpenProjects} style={{ background: "none", border: "1px solid rgba(59,130,246,0.5)", borderRadius: "6px", color: "rgba(191,219,254,0.9)", cursor: "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" onClick={onOpenProjects} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Open Projects
             </button>
         )}
         </div>
         <ul style={{ margin: "0.4rem 0 0", paddingLeft: "1.1rem" }}>
         {items.map((item, index) => (
-            <li key={index} data-no-translate style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>
+            <li key={index} data-no-translate style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)", lineHeight: 1.5 }}>
             {verb[item.change] || "Changed: "}{item.title}
             {item.change === "deferred" && (
-                <span style={{ color: "rgba(252,211,77,0.9)" }}> — this one changes the world, so the next time skip enacts it</span>
+                <span style={{ color: "var(--orb-brass-bright)" }}> — this one changes the world, so the next time skip enacts it</span>
             )}
             </li>
         ))}
@@ -215,22 +216,22 @@ const AdvisorProjectsProblem = ({ kind, detail, excerpt, onRetry }) => {
                 : "The advisor tried to change the board but its instructions could not be read, so nothing was applied. Asking again usually fixes it.";
 
     return (
-        <div style={{ marginTop: "0.75rem", background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.35)", borderRadius: "10px", padding: "0.65rem 0.8rem" }}>
-        <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "rgba(253,230,138,0.95)" }}>⚠ Board not fully updated</div>
-        <p style={{ margin: "0.3rem 0 0", fontSize: "0.75rem", lineHeight: 1.5, color: "rgba(255,255,255,0.75)" }}>{message}</p>
+        <div style={{ marginTop: "0.75rem", background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem 0.8rem" }}>
+        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-brass-bright)" }}>Board not fully updated</div>
+        <p style={{ margin: "0.3rem 0 0", fontSize: "var(--orb-small)", lineHeight: 1.5, color: "var(--orb-text)" }}>{message}</p>
         {detail && (
-            <p data-no-translate style={{ margin: "0.3rem 0 0", fontSize: "0.68rem", lineHeight: 1.45, color: "rgba(255,255,255,0.4)" }}>
+            <p data-no-translate style={{ margin: "0.3rem 0 0", fontSize: "var(--orb-meta)", lineHeight: 1.45, color: "var(--orb-muted)" }}>
             {detail}
             </p>
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.5rem" }}>
         {onRetry && (
-            <button type="button" onClick={onRetry} style={{ background: "none", border: "1px solid rgba(245,158,11,0.5)", borderRadius: "6px", color: "rgba(253,230,138,0.95)", cursor: "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" onClick={onRetry} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Retry missing entries
             </button>
         )}
         {excerpt && (
-            <button type="button" onClick={() => setShowExcerpt((value) => !value)} style={{ background: "none", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "6px", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" onClick={() => setShowExcerpt((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             {showExcerpt ? "Hide" : "Show"} what broke
             </button>
         )}
@@ -241,13 +242,13 @@ const AdvisorProjectsProblem = ({ kind, detail, excerpt, onRetry }) => {
                 title: "Advisor's projects block could not be applied",
                 fields: [["Problem", kind], ["Detail", detail], ["What broke", excerpt]],
             })}
-            tone="rgba(245,158,11,0.5)"
-            color="rgba(253,230,138,0.95)"
+            tone="var(--orb-brass-bright)"
+            color="var(--orb-brass-bright)"
             />
         )}
         </div>
         {excerpt && showExcerpt && (
-            <pre data-no-translate style={{ margin: "0.5rem 0 0", padding: "0.5rem", background: "rgba(0,0,0,0.35)", borderRadius: "6px", color: "rgba(255,255,255,0.6)", fontSize: "0.64rem", lineHeight: 1.45, maxHeight: "9rem", overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+            <pre data-no-translate style={{ margin: "0.5rem 0 0", padding: "0.5rem", background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, maxHeight: "9rem", overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
             {excerpt}
             </pre>
         )}
@@ -268,18 +269,18 @@ const AdvisorActionsCard = ({ items, onOpenActions }) => {
         .join(", ");
 
     return (
-        <div style={{ marginTop: "0.75rem", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "10px", padding: "0.65rem 0.8rem" }}>
+        <div style={{ marginTop: "0.75rem", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.65rem 0.8rem" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-        <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#f4f4f5" }}>📋 Actions {summary}</span>
+        <span style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-text)" }}>Actions {summary}</span>
         {onOpenActions && (
-            <button type="button" onClick={onOpenActions} style={{ background: "none", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "6px", color: "#e4e4e7", cursor: "pointer", fontSize: "0.7rem", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" onClick={onOpenActions} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Open Actions
             </button>
         )}
         </div>
         <ul style={{ margin: "0.4rem 0 0", paddingLeft: "1.1rem" }}>
         {items.map((item, index) => (
-            <li key={index} style={{ fontSize: "0.75rem", color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>
+            <li key={index} style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)", lineHeight: 1.5 }}>
             {item.change === "removed" ? "Removed: " : item.change === "updated" ? "Updated: " : "Added: "}{item.title}
             </li>
         ))}
@@ -357,38 +358,38 @@ const AdvisorActionProposalCard = ({ proposal, receipt, queueAction, targetActio
     };
 
     return (
-        <div style={{ marginTop: "0.6rem", background: "rgba(255,255,255,0.035)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: "9px", padding: "0.6rem 0.7rem" }}>
+        <div style={{ marginTop: "0.6rem", background: "var(--orb-raised)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", padding: "0.6rem 0.7rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-            <strong style={{ fontSize: "0.76rem" }}>📋 {label}</strong>
-            <span aria-live="polite" style={{ fontSize: "0.67rem", color: ["queued", "updated", "removed", "resolved"].includes(state) ? "#86efac" : "#e4e4e7" }}>
+            <strong style={{ fontSize: "var(--orb-small)" }}>{label}</strong>
+            <span aria-live="polite" style={{ fontSize: "var(--orb-meta)", color: ["queued", "updated", "removed", "resolved"].includes(state) ? "var(--orb-good)" : "var(--orb-text)" }}>
                 {statusLabel}
             </span>
         </div>
-        <div style={{ fontSize: "0.78rem", fontWeight: 700, marginTop: "0.4rem" }} data-no-translate>{name}</div>
+        <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.4rem" }} data-no-translate>{name}</div>
         {proposal.text && proposal.text !== name && (
-            <div data-no-translate style={{ fontSize: "0.73rem", opacity: 0.77, marginTop: "0.3rem" }}>{proposal.text}</div>
+            <div data-no-translate style={{ fontSize: "var(--orb-small)", opacity: 0.77, marginTop: "0.3rem" }}>{proposal.text}</div>
         )}
         {proposal.targetId && (
-            <div style={{ fontSize: "0.65rem", opacity: 0.55, marginTop: "0.3rem" }}>Existing Action: <span data-no-translate>{proposal.targetId}</span></div>
+            <div style={{ fontSize: "var(--orb-meta)", opacity: 0.55, marginTop: "0.3rem" }}>Existing Action: <span data-no-translate>{proposal.targetId}</span></div>
         )}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.4rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
             {canDiscuss && (
-                <button type="button" disabled={busy || disabled} onClick={discuss} style={{ border: "1px solid rgba(255,255,255,0.25)", borderRadius: "7px", background: "transparent", color: "#e4e4e7", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>Discuss</button>
+                <button type="button" disabled={busy || disabled} onClick={discuss} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>Discuss</button>
             )}
             {queued && (
-                <button type="button" disabled={busy || disabled} onClick={() => doAction(onCancel, "The Action could not be removed from the queue.")} style={{ border: "1px solid rgba(251,191,36,0.4)", borderRadius: "7px", background: "rgba(251,191,36,0.08)", color: "#fde68a", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Cancelling…" : "Cancel"}</button>
+                <button type="button" disabled={busy || disabled} onClick={() => doAction(onCancel, "The Action could not be removed from the queue.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", color: "var(--orb-brass-bright)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Cancelling…" : "Cancel"}</button>
             )}
             {canProceed && (
-                <button type="button" disabled={busy || disabled} onClick={() => doAction(onProceed, "The Action was not queued.")} style={{ border: "1px solid rgba(147,197,253,0.6)", borderRadius: "7px", background: "rgba(59,130,246,0.22)", color: "#dbeafe", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Queueing…" : proposal.operation === "remove" ? "Proceed / Remove" : "Proceed / Queue"}</button>
+                <button type="button" disabled={busy || disabled} onClick={() => doAction(onProceed, "The Action was not queued.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", color: "var(--orb-brass-lit)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Queueing…" : proposal.operation === "remove" ? "Proceed / Remove" : "Proceed / Queue"}</button>
             )}
             {["resolved", "updated", "removed", "conflict", "no-longer-queued", "target-unavailable", "target-resolved"].includes(state) && onOpenActions && (
-                <button type="button" onClick={onOpenActions} style={{ border: "1px solid rgba(255,255,255,0.22)", borderRadius: "7px", background: "transparent", color: "#e4e4e7", padding: "0.3rem 0.55rem", cursor: "pointer" }}>Open Actions</button>
+                <button type="button" onClick={onOpenActions} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: "pointer" }}>Open Actions</button>
             )}
         </div>
-        {queued && <div style={{ fontSize: "0.68rem", marginTop: "0.35rem", color: "rgba(255,255,255,0.65)" }}>Queued on the Actions board. It will resolve when game time advances.</div>}
-        {state === "conflict" && <div style={{ fontSize: "0.68rem", marginTop: "0.35rem", color: "#fde68a" }}>This Action ID now refers to different contents. Review the Actions board before proceeding.</div>}
-        {staleTarget && <div style={{ fontSize: "0.68rem", marginTop: "0.35rem", color: "#fde68a" }}>The referenced Action is no longer queued. Discuss a new Action if further work is needed.</div>}
-        {error && <div role="alert" style={{ fontSize: "0.72rem", color: "#fca5a5", marginTop: "0.4rem" }}>{error}</div>}
+        {queued && <div style={{ fontSize: "var(--orb-meta)", marginTop: "0.35rem", color: "var(--orb-muted)" }}>Queued on the Actions board. It will resolve when game time advances.</div>}
+        {state === "conflict" && <div style={{ fontSize: "var(--orb-meta)", marginTop: "0.35rem", color: "var(--orb-brass-bright)" }}>This Action ID now refers to different contents. Review the Actions board before proceeding.</div>}
+        {staleTarget && <div style={{ fontSize: "var(--orb-meta)", marginTop: "0.35rem", color: "var(--orb-brass-bright)" }}>The referenced Action is no longer queued. Discuss a new Action if further work is needed.</div>}
+        {error && <div role="alert" style={{ fontSize: "var(--orb-small)", color: "var(--orb-brass-bright)", marginTop: "0.4rem" }}>{error}</div>}
         </div>
     );
 };
@@ -424,18 +425,18 @@ const AdvisorDraftSend = ({ draft, onDraft }) => {
         <div>
         <button type="button" onClick={handleClick} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
-            background: handedOff ? "rgba(52,211,153,0.12)" : "rgba(59,130,246,0.16)",
-            border: `1px solid ${handedOff ? "rgba(52,211,153,0.4)" : "rgba(59,130,246,0.45)"}`,
-            borderRadius: "8px",
-            color: handedOff ? "rgba(167,243,208,0.95)" : "rgba(191,219,254,0.95)",
+            background: handedOff ? "var(--orb-good-bg)" : "var(--orb-hover)",
+            border: `1px solid ${handedOff ? "var(--orb-line-chosen)" : "var(--orb-line-chosen)"}`,
+            borderRadius: "var(--orb-radius-in)",
+            color: handedOff ? "var(--orb-good)" : "var(--orb-brass-lit)",
             cursor: "pointer",
-            fontFamily: "sans-serif", fontSize: "0.76rem", fontWeight: 600, padding: "0.35rem 0.65rem",
-            textAlign: "left",
+            fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.35rem 0.65rem",
+            textAlign: "start",
         }}>
-        {handedOff ? "✓ In Diplomacy — press send there" : `✉️ Draft to ${draft.targetType === "institution-council" ? `Council · ${draft.institutionId}` : draft.targetType === "institution-lifecycle" ? `hearing · ${draft.country || draft.institutionId}` : draft.country}`}
+        {handedOff ? "✓ In Diplomacy — press send there" : `Draft to ${draft.targetType === "institution-council" ? `Council · ${draft.institutionId}` : draft.targetType === "institution-lifecycle" ? `hearing · ${draft.country || draft.institutionId}` : draft.country}`}
         </button>
         {sentOn && (
-            <div style={{ color: "rgba(253,230,138,0.9)", fontFamily: "sans-serif", fontSize: "0.7rem", marginTop: "0.25rem" }}>
+            <div style={{ color: "var(--orb-brass-bright)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", marginTop: "0.25rem" }}>
             Already sent to {draft.country}{sentOn === "earlier" ? "" : ` on ${formatGameDateReadable(sentOn) || sentOn}`}.
             </div>
         )}
@@ -467,20 +468,20 @@ const AdvisorDeployPlace = ({ deployment, placed, onPlace }) => {
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
         <button type="button" onClick={handleClick} disabled={busy} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
-            background: status === "placed" ? "rgba(52,211,153,0.12)" : "rgba(255,255,255,0.06)",
-            border: `1px solid ${status === "placed" ? "rgba(52,211,153,0.4)" : "rgba(255,255,255,0.23)"}`,
-            borderRadius: "8px",
-            color: status === "placed" ? "rgba(167,243,208,0.95)" : "#f4f4f5",
+            background: status === "placed" ? "var(--orb-good-bg)" : "var(--orb-raised)",
+            border: `1px solid ${status === "placed" ? "var(--orb-line-chosen)" : "var(--orb-line)"}`,
+            borderRadius: "var(--orb-radius-in)",
+            color: status === "placed" ? "var(--orb-good)" : "var(--orb-text)",
             cursor: busy ? "default" : "pointer",
-            fontFamily: "sans-serif", fontSize: "0.76rem", fontWeight: 600, padding: "0.35rem 0.65rem",
+            fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.35rem 0.65rem",
         }}>
         {status === "placed"
             ? `✓ ${deployment.name} placed`
             : status === "placing"
                 ? `Placing ${deployment.name}…`
-                : `📍 Place ${deployment.name} here`}
+                : `Place ${deployment.name} here`}
         </button>
-        {error && <span role="alert" style={{ color: "#fca5a5", fontSize: "0.7rem", lineHeight: 1.35 }}>{error}</span>}
+        {error && <span role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>{error}</span>}
         </div>
     );
 };
@@ -521,26 +522,26 @@ const AdvisorInstitutionDraftAction = ({ draft, completed, onExecute }) => {
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
         <button type="button" onClick={handleClick} disabled={busy} title={detail} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
-            background: status === "completed" ? "rgba(52,211,153,0.12)" : "rgba(245,158,11,0.13)",
-            border: `1px solid ${status === "completed" ? "rgba(52,211,153,0.4)" : "rgba(245,158,11,0.42)"}`,
-            borderRadius: "8px",
-            color: status === "completed" ? "rgba(167,243,208,0.95)" : "rgba(253,230,138,0.95)",
+            background: status === "completed" ? "var(--orb-good-bg)" : "var(--orb-watch-bg)",
+            border: `1px solid ${status === "completed" ? "var(--orb-line-chosen)" : "var(--orb-line-chosen)"}`,
+            borderRadius: "var(--orb-radius-in)",
+            color: status === "completed" ? "var(--orb-good)" : "var(--orb-brass-bright)",
             cursor: busy ? "default" : "pointer",
-            fontFamily: "sans-serif", fontSize: "0.76rem", fontWeight: 600, padding: "0.35rem 0.65rem",
-            textAlign: "left",
+            fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.35rem 0.65rem",
+            textAlign: "start",
         }}>
         {status === "completed"
             ? `✓ ${institutionDraftButtonLabel(draft)}`
             : status === "working"
                 ? "Applying institution action…"
-                : `🏛️ ${institutionDraftButtonLabel(draft)}`}
+                : `${institutionDraftButtonLabel(draft)}`}
         </button>
-        {error && <span style={{ color: "#fca5a5", fontSize: "0.7rem", lineHeight: 1.35 }}>{error}</span>}
+        {error && <span style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>{error}</span>}
         </div>
     );
 };
 
-const CHART_COLORS = ["#60a5fa","#34d399","#f472b6","#fbbf24","#94a3b8","#f87171","#38bdf8"];
+const CHART_COLORS = ["var(--orb-brass-lit)","var(--orb-good)","var(--orb-risk)","var(--orb-brass-bright)","var(--orb-brass-lit)","var(--orb-risk)","var(--orb-brass-lit)"];
 
 const AdvisorChart = ({ config }) => {
     const canvasRef = useRef(null);
@@ -560,8 +561,8 @@ const AdvisorChart = ({ config }) => {
                     borderColor:      isPieOrDoughnut ? undefined : color,
                     backgroundColor:  isPieOrDoughnut ? pieColors : config.type === "line" ? `${color}26` : color,
                     borderWidth: 2,
-                    pointRadius:      config.type === "line" ? 3 : undefined,
-                    pointHoverRadius: config.type === "line" ? 5 : undefined,
+                    pointRadius:      config.type === "line" ? "var(--orb-radius-in)" : undefined,
+                    pointHoverRadius: config.type === "line" ? "var(--orb-radius-in)" : undefined,
                     tension:          config.type === "line" ? 0.4 : undefined,
                     ...ds,
                 };
@@ -597,10 +598,10 @@ const AdvisorChart = ({ config }) => {
                     ...coloredConfig.options?.plugins,
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: "rgba(17,17,19,0.95)",
-                                     borderColor: "rgba(255,255,255,0.12)", borderWidth: 1,
-                                     titleColor: "rgba(255,255,255,0.85)", bodyColor: "rgba(255,255,255,0.6)",
-                                     padding: 10, cornerRadius: 8,
+                        backgroundColor: "var(--orb-panel)",
+                                     borderColor: "var(--orb-line-soft)", borderWidth: 1,
+                                     titleColor: "var(--orb-text)", bodyColor: "var(--orb-muted)",
+                                     padding: 10, cornerRadius: "var(--orb-radius-in)",
                                      ...coloredConfig.options?.plugins?.tooltip,
                                      callbacks: {
                                          label: (ctx) => ` ${ctx.parsed.y ?? ctx.parsed}${isPercent ? "%" : ""}`,
@@ -609,8 +610,8 @@ const AdvisorChart = ({ config }) => {
                     },
                 },
                 scales: isCartesian ? {
-                    x: { ticks: { color: "rgba(255,255,255,0.45)", font: { size: 10, family: "sans-serif" } }, grid: { color: "rgba(255,255,255,0.06)" }, border: { color: "rgba(255,255,255,0.08)" }, ...coloredConfig.options?.scales?.x },
-                                     y: { ticks: { color: "rgba(255,255,255,0.45)", font: { size: 10, family: "sans-serif" }, callback: val => `${val}${isPercent ? "%" : ""}` }, grid: { color: "rgba(255,255,255,0.06)" }, border: { color: "rgba(255,255,255,0.08)" }, ...coloredConfig.options?.scales?.y },
+                    x: { ticks: { color: "var(--orb-muted)", font: { size: 10, family: "sans-serif" } }, grid: { color: "var(--orb-muted)" }, border: { color: "var(--orb-muted)" }, ...coloredConfig.options?.scales?.x },
+                                     y: { ticks: { color: "var(--orb-muted)", font: { size: 10, family: "sans-serif" }, callback: val => `${val}${isPercent ? "%" : ""}` }, grid: { color: "var(--orb-muted)" }, border: { color: "var(--orb-muted)" }, ...coloredConfig.options?.scales?.y },
                 } : undefined,
             },
         });
@@ -622,8 +623,8 @@ const AdvisorChart = ({ config }) => {
         {legendItems.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem 0.85rem", marginBottom: "0.5rem" }}>
             {legendItems.map((item, i) => (
-                <span key={i} style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "0.72rem", color: "rgba(255,255,255,0.5)" }}>
-                <span style={{ width: "8px", height: "8px", borderRadius: "2px", backgroundColor: item.color || "#60a5fa", flexShrink: 0 }} />
+                <span key={i} style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
+                <span style={{ width: "8px", height: "8px", borderRadius: "var(--orb-radius-in)", backgroundColor: item.color || "var(--orb-raised)", flexShrink: 0 }} />
                 {item.label}
                 </span>
             ))}
@@ -817,13 +818,14 @@ const AdvisorMessageRow = React.memo(({ msg, msgIndex, speakerName = "Advisor", 
         {/* The world moved on before this question; the advisor was told how
             (the whole note is in the tooltip). */}
         {msg.role === "user" && msg.catchUpLabel && (
-            <span title={msg.catchUp} style={{ alignSelf: "center", color: "rgba(255,255,255,0.38)", fontSize: "0.66rem", marginBottom: "0.45rem" }}>
-            ⏳ {msg.catchUpLabel}
+            <span title={msg.catchUp} style={{ alignSelf: "center", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginBottom: "0.45rem" }}>
+            {msg.catchUpLabel}
             </span>
         )}
+        {msg.role === "user" && <span className="oh-advisor-speaker">You</span>}
         {msg.role !== "user" && (
             <span className="oh-advisor-speaker">
-            {msg.role === "error" ? "⚠️ Error" : `🧭 ${speakerName}`}
+            {msg.role === "error" ? "Error" : speakerName}
             </span>
         )}
         {/* Player-typed text stays verbatim under UI translation. */}
@@ -839,18 +841,18 @@ const AdvisorMessageRow = React.memo(({ msg, msgIndex, speakerName = "Advisor", 
         {chartConfig && <AdvisorChart config={chartConfig} />}
         {/* Not while streaming: a chart still arriving is not a broken one. */}
         {chartProblem && !msg.streaming && (
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", marginTop: "0.6rem" }}>
-            📉 The chart could not be drawn: {chartProblem}.
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
+            The chart could not be drawn: {chartProblem}.
             </div>
         )}
         {msg.suggestionsNotApplied && !msg.streaming && (
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", marginTop: "0.6rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.6rem" }}>
             This official's suggested Actions or Projects were not applied. Authorize them through your chief advisor or the relevant panel.
             </div>
         )}
         {msg.actionsSummary &&<AdvisorActionsCard items={msg.actionsSummary} onOpenActions={onOpenActions} />}
         {Array.isArray(msg.actionsProblems) && msg.actionsProblems.length > 0 && (
-            <div role="alert" style={{ marginTop: "0.5rem", fontSize: "0.72rem", color: "#fca5a5" }}>Some Action proposals could not be reviewed: {msg.actionsProblems.join(" ")}</div>
+            <div role="alert" style={{ marginTop: "0.5rem", fontSize: "var(--orb-small)", color: "var(--orb-brass-bright)" }}>Some Action proposals could not be reviewed: {msg.actionsProblems.join(" ")}</div>
         )}
         {canReviewActions && Array.isArray(msg.actionProposals) && msg.actionProposals.map((proposal) => (
             <AdvisorActionProposalCard
@@ -926,22 +928,22 @@ const AdvisorDocumentNotice = ({ notice }) => {
     if (!report) return null;
     return (
         <div style={{ alignItems: "flex-start", display: "flex", flexDirection: "column" }}>
-            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.7rem", marginBottom: "0.25rem" }}>🧭 Advisor</span>
+            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginBottom: "0.25rem" }}>Advisor</span>
             <div className="oh-advisor-notice">
                 <div>
-                    📄 A new paper on your desk: <span data-no-translate style={{ fontWeight: 800 }}>{report.title}</span>, {noticeHow(notice)}.
+                    A new paper on your desk: <span data-no-translate style={{ fontWeight: 700 }}>{report.title}</span>, {noticeHow(notice)}.
                 </div>
-                <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "none", color: "#fde68a", cursor: "pointer", fontFamily: "inherit", fontSize: "0.74rem", fontWeight: 700, marginTop: "0.3rem", padding: 0 }}>
+                <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "none", color: "var(--orb-brass-bright)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.3rem", padding: 0 }}>
                     {open ? "Put it away" : "Read it"}
                 </button>
                 {open && (
-                    <div data-no-translate style={{ borderTop: "1px solid rgba(255,255,255,0.08)", marginTop: "0.4rem", paddingTop: "0.45rem", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                    <div data-no-translate style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.4rem", paddingTop: "0.45rem", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                         {report.dateline ? `${report.dateline}\n\n` : ""}{report.body}
                     </div>
                 )}
             </div>
             {notice.time && (
-                <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "0.65rem", marginTop: "0.25rem" }}>{formatAdvisorDate(notice.time)}</span>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.25rem" }}>{formatAdvisorDate(notice.time)}</span>
             )}
         </div>
     );
@@ -980,7 +982,7 @@ const ADVISOR_RENDER_WINDOW_STEP = 20;
 const AdvisorMessageList = React.memo(({ messages, visibleLimit, onShowEarlier, isLoading, speakerName = "Advisor", emptyMessage = "No messages yet. Ask your advisor something!", canExecute = true, canDraft = true, canReviewActions = true, allowedUnitTypes, chatDiffers, chatDir, actionStates, onOpenActions, onOpenProjects, onRetryProjects, onRetry, retrying, onDraftMessage, onDiscussAction, onProceedAction, onCancelAction, onExecuteInstitutionDraft, onPlaceDeployment, messagesEndRef, containerRef, onScroll }) => (
     <div className="oh-advisor-messages" ref={containerRef} onScroll={onScroll}>
     {messages.length === 0 && (
-        <p style={{ fontSize: "0.85rem", color: "rgba(255,255,255,0.5)", marginTop: 0 }}>
+        <p style={{ fontSize: "var(--orb-base)", color: "var(--orb-muted)", marginTop: 0 }}>
         {emptyMessage}
         </p>
     )}
@@ -1008,7 +1010,7 @@ const AdvisorMessageList = React.memo(({ messages, visibleLimit, onShowEarlier, 
 
     {isLoading && !(messages[messages.length - 1]?.role === "advisor" && messages[messages.length - 1]?.streaming) && (
         <div style={{ display: "flex", alignItems: "flex-start", flexDirection: "column", gap: "0.25rem" }}>
-        <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.4)" }}>🧭 {speakerName}</span>
+        <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>{speakerName}</span>
         <div className="oh-advisor-thinking">
         <ThinkingDots />
         </div>
@@ -1099,11 +1101,9 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     }, []);
     const inputRef = useRef(null);
     const [isResizing, setIsResizing] = useState(false);
-    const [handleHover, setHandleHover] = useState(false);
     const isMobile = useIsMobile();
-    // On a touch screen the 🗑 sits a thumb's width from the ✕, and one stray
-    // tap would wipe the whole conversation, so there the first tap only asks
-    // (the way deleting a chat does, chat.jsx). A mouse keeps the one click.
+    // A second press confirms deletion only while this thread remains open.
+    useEffect(() => { setConfirmingClear(false); }, [activeThreadId, isAdvisorOpen]);
     const isTouch = useTouchPrimary();
     const [confirmingClear, setConfirmingClear] = useState(false);
     useEffect(() => {
@@ -1887,7 +1887,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     return (
         <>
         <MarkdownStyleInjector />
-        <div className="oh-advisor-drawer" style={{
+        <Panel as="aside" inert={!isAdvisorOpen} engraved={!isMobile} aria-label="Advisor" className="oh-advisor-drawer" style={{
             // Pinned to the top and the bottom rather than given a height. 100vh
             // is the height a phone shows with its address bar HIDDEN, so while
             // the bar showed, a 100vh drawer anchored at the bottom ran off the
@@ -1909,8 +1909,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
             // inset is 0 on a desktop).
             ...(isMobile
                 ? { left: 0, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box" }
-                : { width: `calc(${width || ADVISOR_PANEL_WIDTH} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid rgba(255,255,255,0.1)" }),
-            backdropFilter: "blur(8px)",
+                : { width: `calc(${width || ADVISOR_PANEL_WIDTH} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid var(--orb-line-soft)" }),
             // Phones: above every HUD button/panel (toolbar 9999, forces 10000,
             // library panels 10031) so nothing covers the full-screen sheet;
             // below the editor (10050) and server-down (10060) overlays.
@@ -1919,44 +1918,34 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
             // diplomacy chat, timeline panels, settings) and over only the map
             // and the session pill (9996).
             zIndex: isMobile ? 10040 : 9997,
-            boxShadow: isAdvisorOpen ? "-4px 0 24px rgba(0,0,0,0.4)" : "none",
+            boxShadow: isAdvisorOpen ? "var(--orb-shadow)" : "none",
             transition: `transform ${ADVISOR_SLIDE}, box-shadow ${ADVISOR_SLIDE}`,
             display: "flex", flexDirection: "column",
-            color: "white", fontFamily: "sans-serif", overflow: "hidden",
+            color: "var(--orb-text)", fontFamily: "var(--orb-body)", overflow: "hidden",
         }}>
         {/* Drag the left edge to resize the drawer (main.jsx clamps + persists).
             Not on a phone, where it is the whole screen. */}
         {typeof onResize === "function" && !isMobile && (
-            <div
-                onPointerDown={handleResizeStart}
-                onPointerEnter={() => setHandleHover(true)}
-                onPointerLeave={() => setHandleHover(false)}
-                title="Drag to resize"
-                style={{
-                    position: "absolute", left: 0, top: 0, bottom: 0, width: "10px",
-                    cursor: "ew-resize", zIndex: 30, touchAction: "none",
-                    display: "flex", alignItems: "center", justifyContent: "center",
-                }}
-            >
-                <div style={{
-                    width: "3px", height: "42px", borderRadius: "2px",
-                    backgroundColor: isResizing
-                        ? "rgba(96,165,250,0.95)"
-                        : handleHover ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.22)",
-                    transition: "background-color 0.15s",
-                }} />
-            </div>
+            <div className="dossier-resize" onPointerDown={handleResizeStart}
+          data-dragging={isResizing} title="Drag to resize" role="separator" tabIndex={0}
+          aria-label="Resize advisor panel" aria-orientation="vertical"
+          onKeyDown={event => {
+            if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+            event.preventDefault();
+            const change = event.key === "ArrowLeft" ? 24 : -24;
+            onResize(event.currentTarget.parentElement.clientWidth + change);
+            onResizeEnd?.();
+          }}
+        />
         )}
         {/* Advisor is its own system. Country/Stats lives in the separate flag drawer. */}
         <div className="oh-advisor-header">
-        <span className="oh-advisor-header-mark" aria-hidden="true">◇</span>
-        <span className="oh-advisor-header-title">Advisor</span>
-        <div style={{ flex: 1 }} />
-        <button
-        className="oh-tap"
+        <Icon name="person" />
+        <h2>Advisor</h2>
+        <Button quiet={!confirmingClear} risk={confirmingClear}
         onClick={async () => {
             if (!hasBootstrapped || loadFailed || saveFailed || contactMutationRef.current || turnInFlightRef.current || sideEffectPendingRef.current || threadSwitchingRef.current) return;
-            if (isTouch && !confirmingClear) { setConfirmingClear(true); return; }
+            if (!confirmingClear) { setConfirmingClear(true); return; }
             setConfirmingClear(false);
             const threadId = activeThreadIdRef.current;
             threadSwitchingRef.current = true;
@@ -1971,20 +1960,11 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         disabled={!hasBootstrapped || loadFailed || isLoading || sideEffectsBusy}
         title={confirmingClear ? "Tap again to clear the chat" : "Clear chat"}
         aria-label={confirmingClear ? "Confirm clearing the chat" : "Clear chat"}
-        style={confirmingClear
-            ? { background: "rgba(239,68,68,0.18)", border: "1px solid rgba(239,68,68,0.55)", borderRadius: "8px", color: "#fca5a5", cursor: "pointer", fontFamily: "sans-serif", fontSize: "0.8rem", fontWeight: 600, lineHeight: 1, padding: "0 0.6rem", display: "flex", alignItems: "center" }
-            : { background: "none", border: "none", color: "rgba(255,255,255,0.4)", cursor: "pointer", fontSize: "1.35rem", lineHeight: 1, padding: 0, display: "flex", alignItems: "center" }}
-        >{confirmingClear ? "Clear?" : "🗑"}</button>
-        {/* The way out. On a phone the advisor is the whole screen and this ✕
-            (or Back) is all that closes it, so it is finger-sized there. */}
+        >{confirmingClear ? "Clear?" : <Icon name="trash" />}</Button>
         {onClose && (
-            <button
-            className="oh-tap"
-            onClick={onClose}
-            title="Close advisor"
-            aria-label="Close advisor"
-            style={{ background: "none", border: "none", color: "rgba(255,255,255,0.55)", cursor: "pointer", fontSize: "1.35rem", lineHeight: 1, padding: "0 0 0 0.5rem", display: "flex", alignItems: "center" }}
-            >✕</button>
+            <Button quiet onClick={onClose} title="Close advisor" aria-label="Close advisor">
+                <Icon name="close" />
+            </Button>
         )}
         </div>
 
@@ -2048,6 +2028,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         <div className="oh-advisor-composer-field">
         <textarea
         className="oh-advisor-composer-input"
+        aria-label="Write a message"
         ref={inputRef}
         placeholder={recipientUnavailableReason || undefined}
         rows={1} value={input}
@@ -2084,7 +2065,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         </button>
         </div>
         </div>
-        </div>
+        </Panel>
         </>
     );
 };

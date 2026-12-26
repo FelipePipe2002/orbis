@@ -37,9 +37,9 @@ test("The dock, search results, calendar and map modes share solid Orbis plates"
   assert.doesNotMatch(frame + search + parts + read("./orbis/frame.css"), /backdrop-filter|backdropFilter|oh-ui-glass/);
   assert.match(read("../../styles.css"), /--orb-panel: var\(--oh-ui-bg\)/);
   const advisor = read("./advisorDossier.css");
-  assert.match(advisor, /\.oh-advisor-recipient-trigger \{[\s\S]*?border: 1px solid var\(--oh-ui-line, rgba\(141, 194, 222, \.27\)\);/);
-  assert.match(advisor, /\.oh-advisor-contact-select\[aria-current="true"\] \{[\s\S]*?background: var\(--oh-ui-active, rgba\(69, 137, 176, \.17\)\);/);
-  assert.match(advisor, /\.oh-advisor-composer-field \{[\s\S]*?border: 1px solid var\(--oh-ui-line, rgba\(133, 183, 210, \.3\)\);/);
+  assert.match(advisor, /\.oh-advisor-recipient-trigger \{[\s\S]*?border: 1px solid var\(--orb-line-soft\);/);
+  assert.match(advisor, /\.oh-advisor-contact-select\[aria-current="true"\] \{[\s\S]*?background: var\(--orb-raised\);/);
+  assert.match(advisor, /\.oh-advisor-composer-field \{[\s\S]*?border: 1px solid var\(--orb-paper-edge\);/);
 });
 
 test("Diplomacy list, tabs, unread filter, thread controls and workspace use themed chrome", () => {

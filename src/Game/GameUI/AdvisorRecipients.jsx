@@ -1,16 +1,17 @@
+import { Icon } from "./orbis/parts.jsx";
 import React, { useState } from "react";
 import { ADVISOR_PERSONALITY_MAX_CHARS, ADVISOR_RECIPIENT_TYPES, ADVISOR_RECIPIENT_TYPE_LABELS, CHIEF_ADVISOR_THREAD, advisorRecipientType } from "../../runtime/advisorThreads.js";
 
 const field = {
-  background: "#112131", border: "1px solid rgba(133, 191, 219, .28)",
-  borderRadius: 5, boxSizing: "border-box", color: "#f0f6fa",
-  fontFamily: "inherit", fontSize: "0.76rem", padding: "0.45rem", width: "100%",
+  background: "var(--orb-paper)", border: "1px solid var(--orb-line-chosen)",
+  borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-ink)",
+  fontFamily: "inherit", fontSize: "var(--orb-read)", padding: "0.45rem", width: "100%",
 };
-const subtle = { color: "#97acbd", fontSize: "0.68rem" };
+const subtle = { color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)" };
 const button = {
-  background: "#203648", border: "1px solid rgba(133, 191, 219, .2)",
-  borderRadius: 5, color: "#d8e5ee", cursor: "pointer",
-  fontFamily: "inherit", fontSize: "0.72rem", padding: "0.4rem 0.55rem",
+  background: "var(--orb-raised)", border: "1px solid var(--orb-line-chosen)",
+  borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer",
+  fontFamily: "inherit", fontSize: "var(--orb-small)", padding: "0.4rem 0.55rem",
 };
 const blank = () => ({ name: "", title: "", personality: "", recipientType: ADVISOR_RECIPIENT_TYPES.MINISTER, binding: null, officeKey: "" });
 
@@ -104,7 +105,7 @@ export default function AdvisorRecipients({
         <button type="button" className="oh-advisor-recipient-trigger" aria-expanded={expanded} onClick={() => setExpanded((old) => !old)}>
           <span className="oh-advisor-recipient-trigger-name">{selected ? selected.name : chiefName}</span>
           {selected?.archived && <span style={subtle}>(retired)</span>}
-          <span className="oh-advisor-recipient-chevron" aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+          <span className="oh-advisor-recipient-chevron" aria-hidden="true"><Icon name={expanded ? "up" : "down"} /></span>
         </button>
         <button type="button" className="oh-advisor-add-contact" disabled={busy || saving} onClick={() => openEditor()} title="Add an official or advisor" aria-label="Add advisor recipient">+ Contact</button>
       </div>
@@ -138,12 +139,12 @@ export default function AdvisorRecipients({
                   </button>
                 </div>
                 {confirmArchive === contact.id && !contact.archived && (
-                  <div role="alertdialog" aria-label={`Retire ${contact.name}?`} style={{ border: "1px solid rgba(248,113,113,0.5)", borderRadius: 8, padding: 10, background: "rgba(127,29,29,0.14)", display: "flex", flexDirection: "column", gap: 7 }}>
-                    <strong style={{ fontSize: "0.76rem" }}>Retire {contact.name}?</strong>
+                  <div role="alertdialog" aria-label={`Retire ${contact.name}?`} style={{ border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", padding: 10, background: "var(--orb-risk-bg)", display: "flex", flexDirection: "column", gap: 7 }}>
+                    <strong style={{ fontSize: "var(--orb-small)" }}>Retire {contact.name}?</strong>
                     <div style={subtle}>The conversation and personality will be preserved. You can restore this contact later.</div>
-                    <div style={{ display: "flex", gap: 7 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                       <button type="button" disabled={busy || saving} onClick={() => { setConfirmArchive(""); setError(""); }} style={button}>Cancel</button>
-                      <button type="button" disabled={busy || saving} onClick={() => retire(contact, true)} style={{ ...button, borderColor: "rgba(248,113,113,0.6)", color: "#fca5a5" }}>Retire contact</button>
+                      <button type="button" disabled={busy || saving} onClick={() => retire(contact, true)} style={{ ...button, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)" }}>Retire contact</button>
                     </div>
                   </div>
                 )}
@@ -156,8 +157,8 @@ export default function AdvisorRecipients({
             </button>
           )}
           {editor && (
-            <div className="oh-advisor-contact-editor">
-              <strong style={{ fontSize: "0.75rem" }}>{editor === "new" ? "Add recipient" : editor === "chief" ? "Edit chief advisor" : "Edit recipient"}</strong>
+            <div className="oh-advisor-contact-editor" key={editor}>
+              <strong style={{ fontSize: "var(--orb-small)" }}>{editor === "new" ? "Add recipient" : editor === "chief" ? "Edit chief advisor" : "Edit recipient"}</strong>
               {editor !== "chief" && (
                 <label style={subtle}>Recipient type
                   <select style={field} value={draft.recipientType} disabled={busy || saving || Boolean(draft.binding)} onChange={(event) => setDraft((old) => ({
@@ -180,14 +181,14 @@ export default function AdvisorRecipients({
                 </label>
               )}
               <label style={subtle}>Name
-                <input style={field} maxLength={100} readOnly={Boolean(draft.binding)} title={draft.binding ? "Linked officeholder identity is fixed" : undefined} value={draft.name} onChange={(event) => setDraft((old) => ({ ...old, name: event.target.value }))} />
+                <input autoFocus style={field} maxLength={100} readOnly={Boolean(draft.binding)} title={draft.binding ? "Linked officeholder identity is fixed" : undefined} value={draft.name} onChange={(event) => setDraft((old) => ({ ...old, name: event.target.value }))} />
               </label>
               <label style={subtle}>{editor === "chief" ? "Position / title" : draft.recipientType === ADVISOR_RECIPIENT_TYPES.MINISTER ? "Government position" : "Position / role"}
                 <input style={field} maxLength={120} value={draft.title} onChange={(event) => setDraft((old) => ({ ...old, title: event.target.value }))} />
               </label>
               <label style={subtle}>Personality and principles
                 <textarea style={{ ...field, minHeight: 64, resize: "vertical" }} maxLength={ADVISOR_PERSONALITY_MAX_CHARS} value={draft.personality} onChange={(event) => setDraft((old) => ({ ...old, personality: event.target.value }))} placeholder="e.g. meticulous, cautious with public spending, willing to disagree" />
-                <div data-no-translate style={{ color: draft.personality.length >= ADVISOR_PERSONALITY_MAX_CHARS ? "#f87171" : "rgba(255,255,255,0.5)", fontSize: "0.7rem", marginTop: "0.25rem", textAlign: "right" }}>
+                <div data-no-translate style={{ color: draft.personality.length >= ADVISOR_PERSONALITY_MAX_CHARS ? "var(--orb-risk)" : "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.25rem", textAlign: "end" }}>
                   {draft.personality.length}/{ADVISOR_PERSONALITY_MAX_CHARS}
                 </div>
               </label>
@@ -195,8 +196,8 @@ export default function AdvisorRecipients({
               {editor !== "chief" && draft.recipientType !== ADVISOR_RECIPIENT_TYPES.MINISTER && (
                 <div style={subtle}>You can speak with this character without a Political World office. Only public scenario information is available to them.</div>
               )}
-              {error && <div role="alert" style={{ color: "#fca5a5", fontSize: "0.72rem" }}>{error}</div>}
-              <div style={{ display: "flex", gap: 7 }}>
+              {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
                 <button type="button" disabled={busy || saving || !draft.name.trim() || !draft.title.trim()} onClick={submit} style={button}>{saving ? "Saving…" : editor === "chief" ? "Save chief advisor" : "Save recipient"}</button>
                 <button type="button" disabled={saving} onClick={() => { setEditor(null); setError(""); }} style={button}>Cancel</button>
                 {editor === "chief" && chiefProfile && (
@@ -205,7 +206,7 @@ export default function AdvisorRecipients({
               </div>
             </div>
           )}
-          {!editor && error && <div role="alert" style={{ color: "#fca5a5", fontSize: "0.72rem" }}>{error}</div>}
+          {!editor && error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
         </div>
       )}
     </section>
