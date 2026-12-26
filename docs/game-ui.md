@@ -720,3 +720,5 @@ The new Settings → General → Interface appearance control is documented in [
 `EditorDrawer` keeps the section list and save controls beside the page on desktop. The overview previews only public card fields in the local draft. World rules, prompts, scripted events and political traits stay inside their authoring sections. Phones use a grouped section selector. Errors sit above the scroll area.
 
 The map editor keeps its resizable map beside a 316px dock. Tools names the drawing actions and shows instructions for the active one. Panels opens the document lists and importers. Draft saves and applying changes to the scenario have separate indicators.
+
+Map cards keep an eight-pixel gap at the viewport edges. The phone sheet covers floating tools while open. Related events and the events named on city, structure and unit cards follow the turn reveal. Country advisor reports wait until the reveal ends.

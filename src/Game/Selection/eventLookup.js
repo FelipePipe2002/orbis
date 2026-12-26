@@ -10,6 +10,7 @@
 // the next selection tries again. Only what the cards show is kept (id, title,
 // date), not the events themselves.
 
+import { useUnseenEventIds } from "../GameUI/useUnseenEvents.js";
 import { useEffect, useState } from "react";
 import { readEventsState } from "../../runtime/gameState.js";
 
@@ -35,8 +36,9 @@ export const resolveEventsById = async (ids, { readEvents = readEventsState } = 
 };
 
 // The events for these ids, as they resolve: [] until then, and the ones found.
-export const useEventsById = (ids) => {
-  const key = (Array.isArray(ids) ? ids : []).map(clean).filter(Boolean).join("\n");
+export const useEventsById = (ids, limit) => {
+  const unseen = useUnseenEventIds();
+  const key = (Array.isArray(ids) ? ids : []).map(clean).filter(id => id && !unseen.has(id)).slice(0, limit).join("\n");
   const [events, setEvents] = useState([]);
   useEffect(() => {
     const wanted = key ? key.split("\n") : [];
@@ -53,7 +55,8 @@ export const useEventsById = (ids) => {
       cancelled = true;
     };
   }, [key]);
-  return events;
+  const allowed = new Set(key.split("\n"));
+  return events.filter(event => allowed.has(event.id));
 };
 
 // Another save's events are another log.

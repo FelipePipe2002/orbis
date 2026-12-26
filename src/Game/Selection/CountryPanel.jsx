@@ -1,4 +1,7 @@
 /*! Open Historia — country info panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import "./selection.css";
+import { Button, Cut, Icon, Paper, Prose, Tabs, Tab } from "../GameUI/orbis/parts.jsx";
+import { useUnseenEventIds } from "../GameUI/useUnseenEvents.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
@@ -14,7 +17,7 @@ import {
     createEventMatcher,
     knownPolityNames,
     resolvePanelPolity,
-    sortEventsNewestFirst,
+    relatedCountryEvents,
 } from "../../runtime/countryInfoPanel.js";
 import { readEventsState, readGameData, readWorldStateView } from "../../runtime/gameState.js";
 import { getStoredLanguage } from "../../runtime/i18n.js";
@@ -57,16 +60,6 @@ const FILTER_MODES = [
     { id: "minor", label: "Minor" },
 ];
 
-const surface = {
-    backgroundColor: "rgba(24, 24, 27, 0.97)",
-    backdropFilter: "blur(8px)",
-    border: "1px solid rgba(255,255,255,0.1)",
-    borderRadius: "16px",
-    boxShadow: "-4px 0 24px rgba(0,0,0,0.45)",
-    color: "white",
-    fontFamily: "sans-serif",
-};
-
 // On a phone the panel is the whole screen, inset like the card it is. Docked
 // under the date bar it left the date bar (and, when short, the toolbar)
 // showing, and the timeline or chat they opened (9998) came up underneath it.
@@ -85,28 +78,13 @@ const PHONE_PLACEMENT = {
 };
 
 const pillStyle = {
-    border: "1px solid rgba(255,255,255,0.35)",
-    borderRadius: "999px",
-    color: "rgba(255,255,255,0.92)",
+    border: "1px solid var(--orb-line)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-text)",
     display: "inline-block",
-    fontSize: "0.74rem",
+    fontSize: "var(--orb-small)",
     fontWeight: 600,
     padding: "0.22rem 0.6rem",
-};
-
-const footerButtonStyle = {
-    alignItems: "center",
-    background: "rgba(255,255,255,0.05)",
-    border: "1px solid rgba(255,255,255,0.16)",
-    borderRadius: "999px",
-    color: "white",
-    cursor: "pointer",
-    display: "flex",
-    flex: 1,
-    fontSize: "0.88rem",
-    fontWeight: 700,
-    justifyContent: "center",
-    padding: "0.7rem 0.9rem",
 };
 
 // Related Events shows this many more at a time; the region lists start with
@@ -156,6 +134,8 @@ const RegionPills = ({ names, limit, expanded, onExpand }) => (
 );
 
 const CountryInfoPanel = () => {
+    const unseen = useUnseenEventIds();
+    const [section, setSection] = useState(0);
     const isMobile = useIsMobile();
     const [country, setCountry] = useState(null); // { code, name, flagUrl, flagEmoji }
     // What the panel read for `country` when it opened; null while it reads,
@@ -191,6 +171,7 @@ const CountryInfoPanel = () => {
         // A fresh object, so reopening the same country reads it again.
         setCountry(next ? { ...next } : null);
         setLoaded(null);
+        setSection(0);
         setSearch("");
         setFilterIndex(0);
         setEventLimit(EVENT_STEP);
@@ -304,8 +285,8 @@ const CountryInfoPanel = () => {
             aliases,
             knownNames: knownPolityNames(worldState),
         });
-        return sortEventsNewestFirst(loaded.allEvents.filter(involves));
-    }, [identity, aliases, loaded, worldState]);
+        return relatedCountryEvents(loaded.allEvents, involves, unseen);
+    }, [identity, aliases, loaded, worldState, unseen]);
 
     // The campaign, polity, round and prompt languages a briefing answers for.
     // The prompt names the save's language ("Respond in ...") and callAI adds
@@ -401,7 +382,7 @@ const CountryInfoPanel = () => {
     const hasReport = typeof report === "string" && report !== "loading";
 
     const runAdvisorReport = async () => {
-        if (report === "loading" || !ready) return;
+        if (report === "loading" || !ready || unseen.size) return;
         const game = await readGameData().catch(() => loaded.game);
         const key = briefingKeyFor(game);
         // Joins a report already being written for this country rather than
@@ -433,9 +414,8 @@ const CountryInfoPanel = () => {
     };
 
     return createPortal(
-        <div
+        <div className="orb-panel country-selection" role="region" aria-label={displayName || country.name}
         style={{
-            ...surface,
             display: "flex",
             flexDirection: "column",
             maxHeight: `calc(${APP_HEIGHT} - 5.75rem)`,
@@ -443,104 +423,83 @@ const CountryInfoPanel = () => {
             position: "fixed",
             right: "0.5rem",
             top: "4.75rem",
-            width: "min(28rem, calc(100vw - 1rem))",
+            width: "min(33rem, calc(100vw - 1rem))",
             zIndex: 10042,
             ...(isMobile ? PHONE_PLACEMENT : null),
         }}
         >
-        {/* Header */}
+        {!isMobile && <Cut />}
         <div style={{ alignItems: "center", display: "flex", gap: "0.6rem", padding: "1rem 1.1rem 0.8rem" }}>
         {currentFlag.imageUrl && !flagFailed ? (
             <button type="button" onClick={() => setFlagPickerOpen(true)} title="Change flag" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" }}>
-                <img src={bundledFlagUrl(currentFlag.imageUrl)} alt="" onError={() => setFlagFailed(true)} style={{ borderRadius: 4, height: "1.35rem", width: "2.1rem", objectFit: "contain", boxShadow: "0 0 0 1px rgba(255,255,255,0.15)" }} />
+                <img src={bundledFlagUrl(currentFlag.imageUrl)} alt="" onError={() => setFlagFailed(true)} style={{ borderRadius: "var(--orb-radius-in)", height: "1.35rem", width: "2.1rem", objectFit: "contain", boxShadow: "var(--orb-shadow)" }} />
             </button>
         ) : (
-            <button type="button" onClick={() => setFlagPickerOpen(true)} title="Set flag" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 4, height: "1.35rem", width: "2.1rem", cursor: "pointer" }} />
+            <button type="button" onClick={() => setFlagPickerOpen(true)} title="Set flag" style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", height: "1.35rem", width: "2.1rem", cursor: "pointer" }} />
         )}
-        <span style={{ flex: 1, fontSize: "1.15rem", fontWeight: 800, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ flex: 1, fontSize: "var(--orb-title)", fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {displayName || country.name}
         </span>
-        <button type="button" className="oh-tap" onClick={() => setFlagPickerOpen(true)} title="Change flag" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 7, color: "rgba(255,255,255,0.72)", cursor: "pointer", fontSize: "0.68rem", fontWeight: 700, padding: "0.3rem 0.45rem" }}>Flag</button>
+        <button type="button" className="oh-tap" onClick={() => setFlagPickerOpen(true)} title="Change flag" style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.3rem 0.45rem" }}>Flag</button>
         <button
         type="button"
         className="oh-tap"
         aria-label="Close country panel"
         onClick={() => setCountry(null)}
-        style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: "1.15rem", lineHeight: 1, padding: "0.2rem" }}
+        style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-title)", lineHeight: 1, padding: "0.2rem" }}
         >
-        {"✕"}
+        <Icon name="close" />
         </button>
         </div>
 
-        {/* Body */}
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.4rem", minHeight: 0, overflowY: "auto", padding: "0 1.1rem 1rem", scrollbarWidth: "thin" }}>
-        <div style={{ alignItems: "baseline", display: "flex", justifyContent: "space-between" }}>
-        <div style={{ fontSize: "1rem", fontWeight: 800 }}>Related Events</div>
-        <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.75rem" }}>
-        {filteredEvents.length > eventLimit ? `${eventLimit} of ${filteredEvents.length} shown` : `${filteredEvents.length} shown`}
-        </div>
-        </div>
-        <div style={{ display: "flex", gap: "0.45rem" }}>
-        <input
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Search events..."
-        style={{ background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, color: "white", flex: 1, fontSize: "0.82rem", outline: "none", padding: "0.55rem 0.7rem" }}
-        />
-        <button
-        type="button"
-        className="oh-tap-row"
-        onClick={() => setFilterIndex((filterIndex + 1) % FILTER_MODES.length)}
-        title="Filter by importance"
-        style={{ ...footerButtonStyle, borderRadius: 8, flex: "none", fontSize: "0.78rem", padding: "0.45rem 0.7rem" }}
-        >
-        {"ⱶ"} {FILTER_MODES[filterIndex].id === "all" ? "Filters" : FILTER_MODES[filterIndex].label}
-        </button>
-        </div>
-
-        {!ready ? (
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", padding: "0.3rem 0 0.4rem" }}>
-            Loading...
-            </div>
-        ) : filteredEvents.length === 0 ? (
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", padding: "0.3rem 0 0.4rem" }}>
-            No events found for this country.
-            </div>
-        ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.2rem 0 0.4rem" }}>
-            {filteredEvents.slice(0, eventLimit).map((event) => (
-                <div key={event.id} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: "0.55rem 0.7rem" }}>
-                <div style={{ alignItems: "baseline", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-                <span style={{ fontSize: "0.82rem", fontWeight: 700 }}>{event.title}</span>
-                <span style={{ color: "rgba(255,255,255,0.4)", flexShrink: 0, fontSize: "0.68rem" }}>{(formatGameDateReadable(event.date) || event.date)}</span>
-                </div>
-                {event.description && (
-                    <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", lineHeight: 1.5, marginTop: "0.2rem" }}>
-                    {String(event.description).length > 220 ? `${String(event.description).slice(0, 220)}…` : event.description}
-                    </div>
-                )}
-                </div>
+        <Tabs className="selection-sections" role="group" aria-label="Country information">
+            {["Related Events", "Details", "Advisor Report"].map((label, index) => (
+                <Tab key={label} role="button" aria-pressed={section === index} onClick={() => setSection(index)}>
+                    {label}
+                </Tab>
             ))}
-            {filteredEvents.length > eventLimit && (
-                <button
-                type="button"
-                className="oh-tap-row"
-                onClick={() => setEventLimit((limit) => limit + EVENT_STEP)}
-                style={{ ...footerButtonStyle, borderRadius: 8, fontSize: "0.78rem", padding: "0.45rem 0.7rem" }}
-                >
-                Show more events
-                </button>
-            )}
+        </Tabs>
+        <div className="selection-page" key={section}>
+        {section === 0 && <>
+            <div className="selection-filter">
+                <input type="search" aria-label="Search events" value={search}
+                    onChange={(event) => { setSearch(event.target.value); setEventLimit(EVENT_STEP); }}
+                    placeholder="Search events..." />
+                <select aria-label="Filter by importance" value={filterIndex}
+                    onChange={(event) => { setFilterIndex(Number(event.target.value)); setEventLimit(EVENT_STEP); }}>
+                    {FILTER_MODES.map((mode, i) => <option key={mode.id} value={i}>{mode.label}</option>)}
+                </select>
             </div>
-        )}
-
+            {!ready ? <p>Loading...</p> : filteredEvents.length === 0 ? (
+                <p>No events found for this country.</p>
+            ) : (
+                <>
+                    <small role="status">
+                        {filteredEvents.length > eventLimit ? `${eventLimit} of ${filteredEvents.length} shown` : `${filteredEvents.length} shown`}
+                    </small>
+                    {filteredEvents.slice(0, eventLimit).map((event) => (
+                        <details className="selection-story" key={event.id}>
+                            <summary>
+                                <span>{event.title}</span>
+                                <small>{formatGameDateReadable(event.date) || event.date}</small>
+                            </summary>
+                            {event.description && <Paper><Prose><Markdown bare>{event.description}</Markdown></Prose></Paper>}
+                        </details>
+                    ))}
+                    {filteredEvents.length > eventLimit && (
+                        <Button onClick={() => setEventLimit(limit => limit + EVENT_STEP)}>Show more events</Button>
+                    )}
+                </>
+            )}
+        </>}
+        {section === 1 && <>
         {subordination && (
             <div
                 style={{
-                    background: "rgba(255,255,255,0.05)",
-                    border: "1px solid rgba(255,255,255,0.13)",
-                    borderLeft: "2px solid rgba(255,255,255,0.3)",
-                    borderRadius: 12,
+                    background: "var(--orb-raised)",
+                    border: "1px solid var(--orb-line-soft)",
+                    borderLeft: "2px solid var(--orb-line)",
+                    borderRadius: "var(--orb-radius-in)",
                     display: "flex",
                     flexDirection: "column",
                     gap: "0.45rem",
@@ -548,19 +507,19 @@ const CountryInfoPanel = () => {
                     padding: "0.65rem 0.8rem",
                 }}
             >
-                <span style={{ fontSize: "0.9rem", fontWeight: 800, letterSpacing: "0.01em" }}>{subordination.headline}</span>
-                <div style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.78rem", lineHeight: 1.45 }}>{subordination.meaning}</div>
+                <span style={{ fontSize: "var(--orb-base)", fontWeight: 700, letterSpacing: "0.01em" }}>{subordination.headline}</span>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45 }}>{subordination.meaning}</div>
                 {subordination.facts.length > 0 && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
                         {subordination.facts.map((fact) => (
                             <span
                                 key={fact}
                                 style={{
-                                    background: "rgba(0,0,0,0.22)",
-                                    border: "1px solid rgba(255,255,255,0.1)",
-                                    borderRadius: 999,
-                                    color: "rgba(255,255,255,0.7)",
-                                    fontSize: "0.68rem",
+                                    background: "var(--orb-sunken)",
+                                    border: "1px solid var(--orb-line-soft)",
+                                    borderRadius: "var(--orb-radius-in)",
+                                    color: "var(--orb-text)",
+                                    fontSize: "var(--orb-meta)",
                                     padding: "0.12rem 0.45rem",
                                     whiteSpace: "nowrap",
                                 }}
@@ -569,7 +528,7 @@ const CountryInfoPanel = () => {
                     </div>
                 )}
                 {subordination.provenance && (
-                    <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.7rem", fontStyle: "italic" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic" }}>
                         {subordination.provenance}
                     </div>
                 )}
@@ -581,7 +540,7 @@ const CountryInfoPanel = () => {
             {tags.map((tag) => (
                 <span
                     key={tag}
-                    style={{ ...pillStyle, background: "rgba(255,255,255,0.11)", borderColor: "rgba(255,255,255,0.25)" }}
+                    style={{ ...pillStyle, background: "var(--orb-hover)", borderColor: "var(--orb-line)" }}
                     title="What this country is — the map-maker set this, and the AI reads it as context"
                 >
                     {tag}
@@ -590,14 +549,13 @@ const CountryInfoPanel = () => {
             </div>
         )}
 
-        <div style={{ fontSize: "1rem", fontWeight: 800, marginTop: "0.5rem" }}>Details</div>
         {/* One column on a phone: side by side, the first list got about 130 px
             and a long name wrapped over three lines. */}
         <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1.4fr)" }}>
         <div>
-        <div style={{ fontSize: "0.85rem", fontWeight: 700, marginBottom: "0.35rem" }}>Alternative Names</div>
+        <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginBottom: "0.35rem" }}>Alternative Names</div>
         {aliases.length === 0 ? (
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.78rem" }}>None</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>None</div>
         ) : (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
             {aliases.map((alias) => (
@@ -607,9 +565,9 @@ const CountryInfoPanel = () => {
         )}
         </div>
         <div>
-        <div style={{ fontSize: "0.85rem", fontWeight: 700, marginBottom: "0.35rem" }}>Sovereign Regions ({regions.length})</div>
+        <div style={{ fontSize: "var(--orb-base)", fontWeight: 700, marginBottom: "0.35rem" }}>Sovereign Regions ({regions.length})</div>
         {regions.length === 0 ? (
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.78rem" }}>None</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>None</div>
         ) : (
             <RegionPills
             names={regions}
@@ -624,9 +582,9 @@ const CountryInfoPanel = () => {
         {(controlledForeignRegions.length > 0 || occupiedSovereignRegions.length > 0) && (
             <div style={{ display: "grid", gap: "0.8rem", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)", marginTop: "0.45rem" }}>
             <div>
-            <div style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "0.35rem" }}>Controlled, Not Sovereign ({controlledForeignRegions.length})</div>
+            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.35rem" }}>Controlled, Not Sovereign ({controlledForeignRegions.length})</div>
             {controlledForeignRegions.length === 0 ? (
-                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.76rem" }}>None</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>None</div>
             ) : (
                 <RegionPills
                 names={controlledForeignRegions}
@@ -637,9 +595,9 @@ const CountryInfoPanel = () => {
             )}
             </div>
             <div>
-            <div style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "0.35rem" }}>Under Foreign Control ({occupiedSovereignRegions.length})</div>
+            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.35rem" }}>Under Foreign Control ({occupiedSovereignRegions.length})</div>
             {occupiedSovereignRegions.length === 0 ? (
-                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.76rem" }}>None</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>None</div>
             ) : (
                 <RegionPills
                 names={occupiedSovereignRegions}
@@ -652,40 +610,29 @@ const CountryInfoPanel = () => {
             </div>
         )}
 
-        {report !== null && (
-            <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, marginTop: "0.6rem", padding: "0.7rem 0.8rem" }}>
-            <div style={{ fontSize: "0.85rem", fontWeight: 700, marginBottom: "0.3rem" }}>Advisor Report</div>
-            {report === "loading" ? (
-                <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.78rem" }}>Preparing the report…</div>
-            ) : report?.error ? (
-                <div style={{ color: "#f87171", fontSize: "0.78rem" }}>{report.error}</div>
-            ) : (
-                // The shared renderer (markdown.jsx): a table or a <br> in the
-                // model's report reads as one, not as pipes and a literal tag.
-                <>
-                <MarkdownStyleInjector />
-                <Markdown bare className="timeline-markdown" style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.79rem", lineHeight: 1.55 }}>
-                {String(report)}
-                </Markdown>
-                </>
-            )}
-            </div>
+        </>}
+        {section === 2 && (
+            unseen.size > 0 ? <p>Finish reading this turn’s events to request a report.</p> :
+            <>
+                {report === "loading" ? <p role="status">Preparing the report…</p> : report?.error ? (
+                    <p role="alert">{report.error}</p>
+                ) : hasReport ? (
+                    <Paper>
+                        <MarkdownStyleInjector />
+                        <Prose><Markdown bare>{String(report)}</Markdown></Prose>
+                    </Paper>
+                ) : <p>Ask your advisor for a briefing on this country.</p>}
+                <Button primary disabled={report === "loading" || !ready} onClick={runAdvisorReport}>
+                    {hasReport ? "Regenerate Report" : "Advisor Report"}
+                </Button>
+            </>
         )}
         </div>
+        <footer className="selection-actions">
+            <Button onClick={openStats}>Stats</Button>
+            <Button onClick={openDiplomacy}>Open Diplomacy</Button>
+        </footer>
 
-        {/* Footer */}
-        {/* The buttons wrap onto two lines on a narrow phone rather than squeezing their words. */}
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", flexWrap: "wrap", gap: "0.6rem", padding: "0.8rem 1.1rem" }}>
-        <button type="button" className="oh-tap-row" onClick={runAdvisorReport} style={{ ...footerButtonStyle, flex: "1 1 auto", whiteSpace: "nowrap" }}>
-        {hasReport ? "Regenerate Report" : "Advisor Report"}
-        </button>
-        <button type="button" className="oh-tap-row" onClick={openStats} style={{ ...footerButtonStyle, flex: "1 1 auto", whiteSpace: "nowrap" }}>
-        Stats
-        </button>
-        <button type="button" className="oh-tap-row" onClick={openDiplomacy} style={{ ...footerButtonStyle, background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.28)", flex: "1 1 auto", whiteSpace: "nowrap" }}>
-        Open Diplomacy
-        </button>
-        </div>
         {worldState && (
             <GameFlagPicker
                 isOpen={flagPickerOpen}

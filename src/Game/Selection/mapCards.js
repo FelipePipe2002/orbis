@@ -3,7 +3,7 @@
 // each point at a spot on the map. All but the hook is pure, so it runs in node
 // tests.
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const toRad = (deg) => (deg * Math.PI) / 180;
 
@@ -157,3 +157,24 @@ export const useCardScreenPos = (map, anchor, active = true) => {
 
   return screenPos;
 };
+
+// Measure the card after the text wraps and when asynchronous details arrive.
+// Position is independent of animation so Reduce motion cannot move the card.
+export const useAnchoredCard = (visible, position, key) => {
+  const ref = useRef(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!visible || !node) return;
+    const measure = () => setHeight(node.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible, key]);
+  const top = visible ? clampAnchoredCardTop(position.y - 14, height, window.innerHeight) : 0;
+  return { ref, top };
+};
+
+export const anchoredCardLeft = (x, width, viewport) =>
+  Math.max(8, Math.min(x - width / 2, viewport - width - 8));

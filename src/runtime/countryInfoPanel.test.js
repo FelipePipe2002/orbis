@@ -9,6 +9,7 @@ import {
   createBriefingCache,
   createEventMatcher,
   knownPolityNames,
+  relatedCountryEvents,
   resolvePanelPolity,
   sortEventsNewestFirst,
 } from "./countryInfoPanel.js";
@@ -227,4 +228,14 @@ test("the briefing cache keeps the newest entries within its bound", () => {
   assert.equal(cache.get("c"), "C");
   cache.clear();
   assert.equal(cache.size, 0);
+});
+
+test("country results never match or count events ahead of the reveal", () => {
+  const seen = { id: "a", title: "Treaty with Peru" };
+  const later = { id: "b", title: "Peru votes" };
+  const checked = [];
+  const involves = event => { checked.push(event.id); return true; };
+  assert.deepEqual(relatedCountryEvents([seen, later], involves, new Set(["b"])), [seen]);
+  assert.deepEqual(checked, ["a"]);
+  assert.equal(relatedCountryEvents([seen, later], involves, new Set()).length, 2);
 });

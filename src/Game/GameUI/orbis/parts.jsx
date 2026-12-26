@@ -102,6 +102,8 @@ export function Said({ mine, name, children }) {
 }
 
 const paths = {
+  copy: <path d="M8 8h12v13H8zM15 5V3H3v13h2" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-9v1" /></>,
   settings: <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 4h4v4H8Zm6 6h4v4h-4ZM6 16h4v4H6Z" />,
   console: <path d="M3 4h18v16H3ZM6 8l4 4-4 4m6 0h6" />,
   privacy: <path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5Zm-4 9 3 3 5-6" />,

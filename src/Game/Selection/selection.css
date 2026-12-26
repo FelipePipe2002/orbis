@@ -1,0 +1,38 @@
+/* Map selections use the width of the information they carry. */
+.country-selection .selection-sections { margin-inline: 12px; flex: none; }
+.selection-sections button { flex: 1 1 0; padding: 6px 4px; min-height: 38px; }
+.selection-page {
+  padding: 14px 18px 18px; flex: 1 1 auto; min-height: 0; overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; font: 400 var(--orb-base)/1.5 var(--orb-body);
+}
+.selection-page > * { flex-shrink: 0; }
+.selection-page small { display: block; color: var(--orb-muted); font-size: var(--orb-meta); }
+.selection-page > p { margin: 0; font-size: var(--orb-small); color: var(--orb-muted); }
+.selection-page p[role=alert] { color: var(--orb-risk); }
+.selection-actions { display: flex; flex-wrap: wrap; padding: 12px 18px 18px; gap: 10px; border-top: 1px solid var(--orb-line); flex: none; }
+.selection-actions button { flex: 1 1 auto; }
+.selection-filter { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(90px, 33%); }
+.selection-filter :is(input, select) { border-radius: 3px; background: var(--orb-field); color: var(--orb-text); border: 1px solid var(--orb-line); font: inherit; padding: 8px; min-width: 0; }
+.selection-filter input::placeholder { color: var(--orb-muted); }
+.selection-story { border-top: 1px solid var(--orb-line); }
+.selection-story summary { padding: 10px 0 0; cursor: pointer; }
+.selection-story summary::marker, .selection-story[open] summary, .selection-story summary:hover { color: var(--orb-brass-bright); }
+.selection-story summary small { padding-inline-start: 18px; }
+.selection-story .orb-paper { margin-top: 10px; }
+.map-selection { font: 400 var(--orb-base)/1.42 var(--orb-body); overflow-wrap: anywhere; }
+.map-selection button { font-family: inherit; color: var(--orb-text); }
+.map-selection .orb-icon { color: var(--orb-brass-lit); flex: none; }
+.map-selection > div:first-child { border: 1px solid var(--orb-line-chosen) !important; }
+.map-selection :focus-visible { outline: 2px solid var(--orb-brass-bright) !important; outline-offset: 1px; }
+.map-selection textarea { color: var(--orb-ink) !important; background: var(--orb-paper) !important; font: 400 var(--orb-read)/1.5 var(--orb-body) !important; }
+.map-selection textarea::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+@media (pointer: coarse), (max-width: 767px) {
+  :is(.map-selection, .country-selection) :is(button, select, input) { min-height: 44px !important; }
+  :is(.map-selection, .country-selection) button:has(> svg:only-child) { min-width: 44px; }
+}
+
+.selection-heading { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--orb-line); }
+.selection-heading strong { font: 600 20px/1.2 var(--orb-display); flex: 1; color: var(--orb-brass-bright); }
+.selection-heading button { display: grid; place-items: center; background: none; padding: 0; min-height: 32px; min-width: 32px; border: none; cursor: pointer; }
+.selection-heading button:hover { background: var(--orb-hover); }
+.selection-flag img { width: 46px; height: 32px; object-fit: contain; }

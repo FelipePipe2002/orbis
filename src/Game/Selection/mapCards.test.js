@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { cardScreenPoint, clampAnchoredCardTop, isBehindGlobe, isSameFeatureSelection, isSameRegionSelection, regionControlStatus } from "./mapCards.js";
+import { anchoredCardLeft, cardScreenPoint, clampAnchoredCardTop, isBehindGlobe, isSameFeatureSelection, isSameRegionSelection, regionControlStatus } from "./mapCards.js";
 
 // A stand-in for MapLibre: a flat map projects longitude straight across the
 // screen, `pixelsPerDegree` to the degree, centred on `center`.
@@ -107,4 +107,10 @@ test("owned land keeps its occupied and contested statuses", () => {
   assert.equal(regionControlStatus({ controllerCode: "A", sovereignCode: "B" }).status, "Occupied");
   assert.equal(regionControlStatus({ controllerCode: "A", sovereignCode: "A", claimants: ["B"] }).status, "Contested");
   assert.equal(regionControlStatus({ controllerCode: "A", sovereignCode: "B", claimants: ["C"] }).status, "Occupied / contested");
+});
+
+test("a wide map card stays in the viewport on either edge", () => {
+  assert.equal(anchoredCardLeft(20, 320, 1200), 8);
+  assert.equal(anchoredCardLeft(640, 320, 1200), 480);
+  assert.equal(anchoredCardLeft(1199, 320, 1200), 872);
 });

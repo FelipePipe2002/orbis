@@ -79,6 +79,8 @@ const NEW_UPDATES = [
           "Choose how long to wait. Check the date and request cost, then press Let time pass.",
         ] },
         { heading: "Finding a place", icon: "eye", items: [
+          "Open a country on the map to read related events in full. Events stay out of search until you reach them.",
+          "Opening a map while its labels load could sometimes stop the game. You can now keep playing.",
           "Search results show the place and its region on separate lines.",
           "Use the arrow keys to choose a result and press Enter to go there.",
         ] },

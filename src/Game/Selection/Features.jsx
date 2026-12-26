@@ -1,4 +1,7 @@
 /*! Open Historia — map feature (city/structure) selection UI © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import "./selection.css";
+import { Icon } from "../GameUI/orbis/parts.jsx";
+import { anchoredCardLeft, useAnchoredCard } from "./mapCards.js";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-map-gl/maplibre";
@@ -48,29 +51,6 @@ export const dismissFeaturePopup = () => {
   if (_currentSelection) _dismiss?.();
 };
 
-// DOM-side emoji per kind (the on-map glyphs are font-limited; the popup isn't).
-const KIND_EMOJI = [
-  [/city|town|settlement|metropolis|capital/, "🏙"],
-  [/military base|army base|fort|fortress|barracks|garrison|outpost|citadel|castle/, "🏰"],
-  [/bunker|shelter/, "🛡"],
-  [/missile|silo|launch/, "🚀"],
-  [/embassy|consulate/, "🏛"],
-  [/port|harbor|harbour|naval/, "⚓"],
-  [/airbase|airfield|airport|air base/, "✈"],
-  [/nuclear|reactor|plant|power/, "⚡"],
-  [/factory|industrial|refinery|mine/, "🏭"],
-  [/radar|listening|intelligence|spy/, "📡"],
-  [/monument|memorial|shrine|temple|cathedral|mosque/, "🗿"],
-];
-
-const emojiForKind = (kind) => {
-  const normalized = String(kind || "").toLowerCase();
-  for (const [pattern, emoji] of KIND_EMOJI) {
-    if (pattern.test(normalized)) return emoji;
-  }
-  return "📍";
-};
-
 const titleCase = (value) =>
   String(value || "")
     .split(/\s+/)
@@ -80,13 +60,13 @@ const titleCase = (value) =>
 const TIER_LABEL = { 1: "Town", 2: "City", 3: "Major city", 4: "Capital" };
 
 const MARKER_STATUS_META = {
-  planned: { label: "Planned", color: "#e4e4e7" },
-  under_construction: { label: "Under construction", color: "#fcd34d" },
-  active: { label: "Active", color: "#86efac" },
-  damaged: { label: "Damaged", color: "#fca5a5" },
-  inactive: { label: "Inactive", color: "#d1d1d5" },
-  abandoned: { label: "Abandoned", color: "#fdba74" },
-  destroyed: { label: "Destroyed", color: "#f87171" },
+  planned: { label: "Planned", color: "var(--orb-text)" },
+  under_construction: { label: "Under construction", color: "var(--orb-brass-bright)" },
+  active: { label: "Active", color: "var(--orb-good)" },
+  damaged: { label: "Damaged", color: "var(--orb-brass-bright)" },
+  inactive: { label: "Inactive", color: "var(--orb-text)" },
+  abandoned: { label: "Abandoned", color: "var(--orb-brass-bright)" },
+  destroyed: { label: "Destroyed", color: "var(--orb-risk)" },
 };
 
 const markerStatusMeta = (status) =>
@@ -99,12 +79,12 @@ if (typeof document !== "undefined" && !document.getElementById(ANIM_ID)) {
   style.id = ANIM_ID;
   style.textContent = `
   @keyframes featurePopupFadeIn {
-    from { opacity: 0; transform: translateY(calc(-100% + 10px)); }
-    to   { opacity: 1; transform: translateY(-100%); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
   @keyframes featurePopupFadeOut {
-    from { opacity: 1; transform: translateY(-100%); }
-    to   { opacity: 0; transform: translateY(calc(-100% + 10px)); }
+    from { opacity: 1; }
+    to   { opacity: 0; }
   }
   @keyframes featureSheetFadeIn {
     from { opacity: 0; transform: translateY(10px); }
@@ -140,20 +120,20 @@ const SIDEWAYS_SHEET_MAX_HEIGHT = `calc(${APP_HEIGHT} - 4.5rem - ${SAFE_TOP} - 7
 
 const settleButton = {
   flex: 1,
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.18)",
-  borderRadius: "6px",
-  color: "white",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "11px",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   padding: "5px 8px",
 };
 
 const DetailRow = ({ label, value }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "11px", color: "rgba(255,255,255,0.6)", marginTop: "3px" }}>
+  <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginTop: "3px" }}>
     <span style={{ flexShrink: 0 }}>{label}</span>
-    <span style={{ color: "rgba(255,255,255,0.9)", textAlign: "right", wordBreak: "break-word" }}>{value}</span>
+    <span style={{ color: "var(--orb-text)", textAlign: "end", wordBreak: "break-word" }}>{value}</span>
   </div>
 );
 
@@ -228,7 +208,7 @@ const FeaturePopup = () => {
   // The last two events that built or changed a structure, newest first, read
   // through the cache the unit card shares (eventLookup.js).
   const sourceEvents = useEventsById(
-    Array.isArray(liveMarker?.sourceEventIds) ? liveMarker.sourceEventIds.slice(-2).reverse() : [],
+    Array.isArray(liveMarker?.sourceEventIds) ? liveMarker.sourceEventIds.slice().reverse() : [], 2,
   );
 
   // On a phone the card and a bottom panel would share one spot at the
@@ -241,6 +221,7 @@ const FeaturePopup = () => {
   // Back on a phone closes the card (runtime/backToClose.js).
   useBackToClose(Boolean(selection) && !dismissing, () => setDismissing(true));
 
+  const card = useAnchoredCard(Boolean(selection && screenPos && !asSheet), screenPos, animKey);
   if (!selection || (!asSheet && !screenPos)) return null;
 
   const feature = liveMarker
@@ -260,7 +241,7 @@ const FeaturePopup = () => {
   const population = Number(feature.population);
   const statusMeta = markerStatusMeta(feature.status);
 
-  const POPUP_WIDTH = 220;
+  const POPUP_WIDTH = 324;
 
   // From a city or structure to the region under it, as a click on that
   // region would open it (Nations.jsx hands over the region's selection).
@@ -273,53 +254,53 @@ const FeaturePopup = () => {
 
   return createPortal(
     <div
-      key={animKey}
+      key={animKey} ref={card.ref} className="map-selection"
       onAnimationEnd={handleAnimationEnd}
       style={{
         position: "fixed",
         ...(asSheet ? (isMobile ? SHEET_PLACEMENT : SIDEWAYS_SHEET_PLACEMENT) : {
-          left: screenPos.x - POPUP_WIDTH / 2,
-          top: screenPos.y - 14,
+          left: anchoredCardLeft(screenPos.x, POPUP_WIDTH, window.innerWidth),
+          top: card.top,
           width: `${POPUP_WIDTH}px`,
         }),
-        zIndex: 21,
+        zIndex: asSheet ? 9998 : 21,
         pointerEvents: dismissing ? "none" : "auto",
         animation: dismissing
           ? `${asSheet ? "featureSheetFadeOut" : "featurePopupFadeOut"} 0.18s cubic-bezier(0.4, 0, 1, 1) both`
-          : `${asSheet ? "featureSheetFadeIn" : "featurePopupFadeIn"} 0.22s cubic-bezier(0.22, 1, 0.36, 1) both`,
-        fontFamily: "sans-serif",
+          : `${asSheet ? "featureSheetFadeIn" : "featurePopupFadeIn"} 0.2s cubic-bezier(0.22, 1, 0.36, 1) both`,
+        fontFamily: "var(--orb-body)",
       }}
     >
       <div
         style={{
-          backgroundColor: "rgba(24, 24, 27, 0.96)",
-          backdropFilter: "blur(4px)",
-          WebkitBackdropFilter: "blur(4px)",
-          borderRadius: "12px",
-          overflow: asSheet ? "auto" : "hidden",
-          maxHeight: asSheet ? (isMobile ? SHEET_MAX_HEIGHT : SIDEWAYS_SHEET_MAX_HEIGHT) : undefined,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          color: "white",
+          backgroundColor: "var(--orb-panel)",
+
+
+          borderRadius: "var(--orb-radius-in)",
+          overflowY: "auto",
+          maxHeight: asSheet ? (isMobile ? SHEET_MAX_HEIGHT : SIDEWAYS_SHEET_MAX_HEIGHT) : "calc(100dvh - 2rem)",
+          boxShadow: "var(--orb-shadow)",
+          border: "1px solid var(--orb-line-soft)",
+          color: "var(--orb-text)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "10px 12px 8px" }}>
-          <span style={{ fontSize: "1.5rem", lineHeight: 1 }}>
-            {isCity ? (feature.capital === "primary" ? "⭐" : "🏙") : emojiForKind(feature.kind)}
+          <span style={{ fontSize: "var(--orb-page)", lineHeight: 1 }}>
+            <Icon name={isCity ? "city" : "pin"} />
           </span>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: "13px", wordBreak: "break-word" }}>{feature.name}</div>
+            <div style={{ fontWeight: 700, fontSize: "var(--orb-base)", wordBreak: "break-word" }}>{feature.name}</div>
             <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "5px", marginTop: "1px" }}>
-              <span style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)" }}>
+              <span style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
                 Map Feature · {kind}
               </span>
               {!isCity ? (
                 <span style={{
                   border: `1px solid ${statusMeta.color}55`,
-                  borderRadius: "999px",
+                  borderRadius: "var(--orb-radius-in)",
                   color: statusMeta.color,
-                  fontSize: "9px",
-                  fontWeight: 800,
+                  fontSize: "var(--orb-meta)",
+                  fontWeight: 700,
                   letterSpacing: "0.04em",
                   padding: "1px 5px",
                   textTransform: "uppercase",
@@ -334,19 +315,19 @@ const FeaturePopup = () => {
             aria-label="Close feature card"
             onClick={() => _dismiss?.()}
             style={{
-              background: "rgba(24,24,27,0.7)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "6px",
+              background: "var(--orb-panel)",
+              border: "1px solid var(--orb-line-soft)",
+              borderRadius: "var(--orb-radius-in)",
               width: "20px",
               height: "20px",
               cursor: "pointer",
-              color: "rgba(255,255,255,0.5)",
-              fontSize: "11px",
+              color: "var(--orb-muted)",
+              fontSize: "var(--orb-small)",
               padding: 0,
               flexShrink: 0,
             }}
           >
-            {"✕"}
+            <Icon name="close" />
           </button>
         </div>
 
@@ -384,7 +365,7 @@ const FeaturePopup = () => {
                   className="oh-tap-row"
                   onClick={openHostRegion}
                   title="Open the region's card"
-                  style={{ background: "none", border: "none", padding: 0, color: "#2bc1f3", cursor: "pointer", font: "inherit", textAlign: "right", textDecoration: "underline", wordBreak: "break-word" }}
+                  style={{ background: "none", border: "none", padding: 0, color: "var(--orb-brass-lit)", cursor: "pointer", font: "inherit", textAlign: "end", textDecoration: "underline", wordBreak: "break-word" }}
                 >
                   {feature.hostRegionName}
                 </button>
@@ -394,13 +375,13 @@ const FeaturePopup = () => {
             <DetailRow label="Location" value={`${feature.lat.toFixed(2)}, ${feature.lng.toFixed(2)}`} />
           )}
           {feature.note ? (
-            <div style={{ marginTop: "8px", fontSize: "11px", lineHeight: 1.45, color: "rgba(255,255,255,0.75)" }}>
+            <div style={{ marginTop: "8px", fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-text)" }}>
               {feature.note}
             </div>
           ) : null}
           {!isCity && approximate ? (
             // Each case one whole sentence, so a language can reorder it (docs/i18n.md).
-            <div style={{ marginTop: "8px", fontSize: "11px", lineHeight: 1.45, color: "rgba(255,210,120,0.9)" }}>
+            <div style={{ marginTop: "8px", fontSize: "var(--orb-small)", lineHeight: 1.45, color: "var(--orb-brass-bright)" }}>
               {approximate.unnamed
                 ? (approximate.near
                   ? `No place was given for this, so it was placed near ${approximate.near} in ${approximate.country}.`

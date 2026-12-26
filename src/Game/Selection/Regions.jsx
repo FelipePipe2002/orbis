@@ -1,4 +1,7 @@
 /*! Open Historia — portions (era polity names/flags + intel briefing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import "./selection.css";
+import { Icon } from "../GameUI/orbis/parts.jsx";
+import { anchoredCardLeft } from "./mapCards.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-map-gl/maplibre";
@@ -216,12 +219,12 @@ const IconBtn = ({ children, title, onClick, expanded }) => {
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
-            background: hovered ? "rgba(255,255,255,0.1)" : "none",
-            border: "1px solid rgba(255,255,255,0.15)",
-            borderRadius: "6px",
-            color: hovered ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.4)",
+            background: hovered ? "var(--orb-hover)" : "none",
+            border: "1px solid var(--orb-line-soft)",
+            borderRadius: "var(--orb-radius-in)",
+            color: hovered ? "var(--orb-text)" : "var(--orb-muted)",
             cursor: "pointer",
-            fontSize: "11px",
+            fontSize: "var(--orb-small)",
             width: "22px",
             height: "22px",
             padding: 0,
@@ -250,14 +253,14 @@ const RostraGlyph = () => (
 
 const rostraButtonStyle = {
     alignItems: "center",
-    background: "rgba(255, 255, 255, 0.07)",
-    border: "1px solid rgba(43, 193, 243, 0.35)",
-    borderRadius: "8px",
-    color: "#2bc1f3",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line-chosen)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-brass-lit)",
     cursor: "pointer",
     display: "flex",
     fontFamily: "inherit",
-    fontSize: "12px",
+    fontSize: "var(--orb-small)",
     fontWeight: 600,
     gap: "6px",
     justifyContent: "center",
@@ -277,7 +280,7 @@ const CopyNameBtn = ({ text, title }) => {
         setTimeout(() => setResult(""), 1500);
     };
     return (
-        <IconBtn title={result === "copied" ? "Copied" : result === "failed" ? "Copy failed" : title} onClick={copy}>
+        <IconBtn title=<Icon name={result === "copied" ? "check" : result === "failed" ? "close" : "copy"} /> onClick={copy}>
         {result === "copied" ? "\u2713" : result === "failed" ? "\u2715" : "\u29C9"}
         </IconBtn>
     );
@@ -344,6 +347,7 @@ const RegionPopup = () => {
     const asSheet = isMobile || shortTouch;
     const isTouch = useTouchPrimary();
     const [selection, setSelection] = useState(null);
+    const [largeFlag, setLargeFlag] = useState(false);
     const [animKey, setAnimKey] = useState(0);
     const popupBodyRef = useRef(null);
     const [popupBodyHeight, setPopupBodyHeight] = useState(0);
@@ -469,6 +473,7 @@ const RegionPopup = () => {
     _setSelection = (value) => {
         _currentSelection = value;
         setDismissing(false);
+        setLargeFlag(false);
         setShowRegionInfo(false);
         setFlagState(value ? createFlagState("loading") : createFlagState());
         setFlagImageFailed(false);
@@ -690,7 +695,7 @@ const RegionPopup = () => {
     // Wider on a touch screen that still anchors the card at the tap (a tablet,
     // a phone on its side): the finger-sized buttons took 140 of the header's
     // 216 px and broke the country's name mid-word.
-    const POPUP_WIDTH = isTouch ? 300 : 238;
+    const POPUP_WIDTH = isTouch ? 330 : 320;
     const showFlagImage = Boolean(flagState.imageUrl && !flagImageFailed);
     // Only while the section is open: the cities and neighbours, from what the
     // map holds in memory (regionInfo.js), for no read and no request.
@@ -713,112 +718,68 @@ const RegionPopup = () => {
     // Once clamped, the triangle may no longer point at the selected region.
     // Hide a misleading pointer rather than drawing it at an unrelated spot.
     const pointerAligned = !asSheet && screenPos && popupBodyHeight > 0
+        && screenPos.x >= 8 && screenPos.x <= window.innerWidth - 8
         && Math.abs(popupTop + popupBodyHeight + pointerHeight - screenPos.y) <= 12;
 
     return createPortal(
         <div
-        key={animKey}
+        key={animKey} className="map-selection"
         onAnimationEnd={handleAnimationEnd}
         style={{
             position: "fixed",
             ...(asSheet ? (isMobile ? SHEET_PLACEMENT : SIDEWAYS_SHEET_PLACEMENT) : {
-                left: screenPos.x - POPUP_WIDTH / 2,
+                left: anchoredCardLeft(screenPos.x, POPUP_WIDTH, window.innerWidth),
                 top: popupTop,
                 width: `${POPUP_WIDTH}px`,
             }),
-            zIndex: 20,
+            zIndex: asSheet ? 9998 : 20,
             pointerEvents: dismissing ? "none" : "auto",
             animation: dismissing
             ? `${asSheet ? "regionSheetFadeOut" : "regionPopupFadeOut"} 0.18s cubic-bezier(0.4, 0, 1, 1) both`
-            : `${asSheet ? "regionSheetFadeIn" : "regionPopupFadeIn"} 0.22s cubic-bezier(0.22, 1, 0.36, 1) both`,
+            : `${asSheet ? "regionSheetFadeIn" : "regionPopupFadeIn"} 0.2s cubic-bezier(0.22, 1, 0.36, 1) both`,
         }}
         >
         <div
         ref={popupBodyRef}
         style={{
-            backgroundColor: "rgba(24, 24, 27, 0.95)",
-            backdropFilter: "blur(4px)",
-            WebkitBackdropFilter: "blur(4px)",
-            borderRadius: "12px",
+            backgroundColor: "var(--orb-panel)",
+
+
+            borderRadius: "var(--orb-radius-in)",
             overflowX: "hidden",
             overflowY: "auto",
             // Reserve space for the pointer and both viewport edges. A very
             // tall puppet list must scroll *inside* the card, not push the
             // fixed card (including its flag and close button) off-screen.
             maxHeight: asSheet ? (isMobile ? SHEET_MAX_HEIGHT : SIDEWAYS_SHEET_MAX_HEIGHT) : "calc(100dvh - 2rem)",
-            fontFamily: "sans-serif",
-            boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3)",
-            border: "1px solid rgba(255,255,255,0.12)",
-            color: "white",
+            fontFamily: "var(--orb-body)",
+            boxShadow: "var(--orb-shadow)",
+            border: "1px solid var(--orb-line-soft)",
+            color: "var(--orb-text)",
         }}
         >
-        <div style={{ position: "relative", width: "100%", background: "rgba(41,41,45,0.6)" }}>
-        {showFlagImage ? (
-            <img
-            src={bundledFlagUrl(flagState.imageUrl)}
-            alt={displayCountry}
-            style={{ width: "100%", height: "auto", maxHeight: "min(320px, 40dvh)", objectFit: "contain", display: "block", opacity: 0.9 }}
-            onError={() => setFlagImageFailed(true)}
-            />
-        ) : (
-            <div
-            style={{
-                width: "100%",
-                height: "96px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "rgba(255,255,255,0.2)",
-                fontSize: "11px",
-                letterSpacing: "0.05em",
-            }}
-            >
-            {flagState.status === "loading" && selection?.GID_0
-            ? "Loading..."
-            : "No flag available"}
-            </div>
-        )}
-        <button
-        className="oh-tap"
-        aria-label="Close region card"
-        onClick={() => _dismiss?.()}
-        style={{
-            position: "absolute",
-            top: "7px",
-            right: "7px",
-            background: "rgba(24,24,27,0.7)",
-            backdropFilter: "blur(4px)",
-            border: "1px solid rgba(255,255,255,0.12)",
-            borderRadius: "6px",
-            width: "22px",
-            height: "22px",
-            cursor: "pointer",
-            color: "rgba(255,255,255,0.5)",
-            fontSize: "11px",
-            padding: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            transition: "color 0.2s, background 0.2s",
-        }}
-        onMouseEnter={(e) => {
-            e.currentTarget.style.color = "rgba(255,255,255,0.9)";
-            e.currentTarget.style.background = "rgba(24,24,27,0.9)";
-        }}
-        onMouseLeave={(e) => {
-            e.currentTarget.style.color = "rgba(255,255,255,0.5)";
-            e.currentTarget.style.background = "rgba(24,24,27,0.7)";
-        }}
-        >
-        {"\u2715"}
-        </button>
+        <div className="selection-heading">
+            {showFlagImage ? (
+                <button className="selection-flag" aria-expanded={largeFlag}
+                    title={displayCountry} onClick={() => setLargeFlag(value => !value)}>
+                    <img src={bundledFlagUrl(flagState.imageUrl)} alt={displayCountry}
+                        onError={() => setFlagImageFailed(true)} />
+                </button>
+            ) : <Icon name="flag" />}
+            <strong>{displayRegionName || displayCountry}</strong>
+            <CopyNameBtn title="Copy region name" text={displayRegionName} />
+            <IconBtn title="Region info" expanded={showRegionInfo} onClick={() => setShowRegionInfo((open) => !open)}><Icon name="info" /></IconBtn>
+            <button className="oh-tap" aria-label="Close region card" onClick={() => _dismiss?.()}>
+                <Icon name="close" />
+            </button>
         </div>
-
+        {showFlagImage && largeFlag && (
+            <img src={bundledFlagUrl(flagState.imageUrl)} alt="" style={{ display: "block", width: "100%", maxHeight: "30dvh", objectFit: "contain" }} />
+        )}
         <div style={{ padding: "8px 10px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", minHeight: "26px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0 }}>
-        <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#3b82f6", flexShrink: 0, boxShadow: "0 0 6px rgba(59,130,246,0.6)" }} />
-        <span style={{ color: "rgba(255,255,255,0.95)", fontWeight: 600, fontSize: "13px", lineHeight: 1.3, wordBreak: "break-word" }}>
+        <span style={{ color: "var(--orb-text)", fontWeight: 600, fontSize: "var(--orb-base)", lineHeight: 1.3, wordBreak: "break-word" }}>
         {displayCountry}
         </span>
         </div>
@@ -829,42 +790,42 @@ const RegionPopup = () => {
                 event.stopPropagation();
                 window.dispatchEvent(new CustomEvent("oh:life-open", { detail: { panel: "actions", draft: `Travel to ${[displayRegionName, displayCountry].filter((name, index, all) => name && all.indexOf(name) === index).join(", ")}` } }));
                 _dismiss?.();
-            }}>{"\u2708"}</IconBtn>
-            : !isUnclaimed && <IconBtn title="Open diplomatic chat" onClick={handleOpenChat}>{"\uD83D\uDCAC"}</IconBtn>}
+            }}><Icon name="go" /></IconBtn>
+            : !isUnclaimed && <IconBtn title="Open diplomatic chat" onClick={handleOpenChat}><Icon name="chat" /></IconBtn>}
         <CopyNameBtn title="Copy name" text={displayCountry} />
-        {!isUnclaimed && <IconBtn title="Country intel (AI)" onClick={handleToggleStats}>{"\u24D8"}</IconBtn>}
+        {!isUnclaimed && <IconBtn title="Country intel (AI)" onClick={handleToggleStats}><Icon name="info" /></IconBtn>}
         </div>
         </div>
 
         {subordination && (
-            <div style={{ marginTop: "7px", padding: "7px 9px", borderRadius: "9px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.13)", borderLeft: "2px solid rgba(255,255,255,0.3)" }}>
-            <span style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "rgba(255,255,255,0.96)" }}>{subordination.headline}</span>
-            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.82)", lineHeight: 1.4, marginTop: "3px" }}>{subordination.meaning}</div>
+            <div style={{ marginTop: "7px", padding: "7px 9px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderLeft: "2px solid var(--orb-line)" }}>
+            <span style={{ display: "block", fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-text)" }}>{subordination.headline}</span>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)", lineHeight: 1.4, marginTop: "3px" }}>{subordination.meaning}</div>
             {subordination.facts.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "3px", marginTop: "5px" }}>
                 {subordination.facts.map((fact) => (
-                    <span key={fact} style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "999px", color: "rgba(255,255,255,0.7)", fontSize: "10px", padding: "1px 6px", whiteSpace: "nowrap" }}>{fact}</span>
+                    <span key={fact} style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", padding: "1px 6px", whiteSpace: "nowrap" }}>{fact}</span>
                 ))}
                 </div>
             )}
             {subordination.provenance && (
-                <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.45)", fontStyle: "italic", marginTop: "3px" }}>{subordination.provenance}</div>
+                <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", fontStyle: "italic", marginTop: "3px" }}>{subordination.provenance}</div>
             )}
             </div>
         )}
         {heldPuppets.length > 0 && (
-            <div style={{ marginTop: "8px", fontSize: "11px", lineHeight: 1.4, color: "rgba(255,255,255,0.8)" }}>
+            <div style={{ marginTop: "8px", fontSize: "var(--orb-small)", lineHeight: 1.4, color: "var(--orb-text)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", marginBottom: "5px" }}>
-            <span style={{ color: "rgba(255,255,255,0.7)", fontWeight: 700 }}>Subordinate states</span>
-            <span data-no-translate style={{ color: "rgba(255,255,255,0.92)", fontWeight: 800 }}>{heldPuppets.length}</span>
+            <span style={{ color: "var(--orb-text)", fontWeight: 700 }}>Subordinate states</span>
+            <span data-no-translate style={{ color: "var(--orb-text)", fontWeight: 700 }}>{heldPuppets.length}</span>
             </div>
             {puppetPreview.map((row) => (
                 <div key={row.id || `${row.overlord}-${row.puppet}-${row.kind}`} style={{ lineHeight: 1.35, marginTop: "3px", overflowWrap: "anywhere" }}>
-                {row.puppet} <span style={{ color: "rgba(255,255,255,0.5)" }}>({puppetKindLabel(row.kind)})</span>
+                {row.puppet} <span style={{ color: "var(--orb-muted)" }}>({puppetKindLabel(row.kind)})</span>
                 </div>
             ))}
             {remainingPuppets > 0 && (
-                <div style={{ color: "rgba(255,255,255,0.55)", marginTop: "3px" }}>+<span data-no-translate>{remainingPuppets}</span> more</div>
+                <div style={{ color: "var(--orb-muted)", marginTop: "3px" }}>+<span data-no-translate>{remainingPuppets}</span> more</div>
             )}
             <div style={{ alignItems: "center", display: "flex", gap: "4px", marginTop: "7px" }}>
             <button
@@ -872,35 +833,23 @@ const RegionPopup = () => {
                 className="oh-tap"
                 title="Country"
                 onClick={(e) => { e.stopPropagation(); handleOpenCountryDossier(controllerKey); }}
-                style={{ background: "none", border: 0, color: "#8acde6", cursor: "pointer", fontSize: "11px", fontWeight: 700, padding: "2px 0", textDecoration: "underline", textUnderlineOffset: "2px" }}
+                style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, padding: "2px 0", textDecoration: "underline", textUnderlineOffset: "2px" }}
             >Country</button>
-            <span style={{ color: "rgba(255,255,255,0.55)" }}>→</span>
-            <span style={{ color: "rgba(255,255,255,0.68)" }}>Diplomacy</span>
+            <span style={{ color: "var(--orb-muted)" }}>→</span>
+            <span style={{ color: "var(--orb-muted)" }}>Diplomacy</span>
             </div>
             </div>
         )}
 
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", margin: "7px 0" }} />
-
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", minHeight: "22px" }}>
-        <span style={{ color: "rgba(255,255,255,0.65)", fontSize: "12px", minWidth: 0, wordBreak: "break-word" }}>
-        {displayRegionName}
-        </span>
-        <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-        <CopyNameBtn title="Copy region name" text={displayRegionName} />
-        <IconBtn title="Region info" expanded={showRegionInfo} onClick={() => setShowRegionInfo((open) => !open)}>{"\u24D8"}</IconBtn>
-        </div>
-        </div>
-
         {showRegionInfo && (
             <>
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", margin: "7px 0 5px" }} />
+            <div style={{ borderTop: "1px solid var(--orb-line-soft)", margin: "7px 0 5px" }} />
             {regionInfo && (regionInfo.cities.length > 0 || regionInfo.neighbours.length > 0) ? (
-                <div style={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: "3px 7px", fontSize: "11px", lineHeight: 1.35 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: "3px 7px", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>
                 {regionInfo.cities.length > 0 && (
                     <>
-                    <span style={{ color: "rgba(255,255,255,0.42)" }}>Cities</span>
-                    <span style={{ color: "rgba(255,255,255,0.84)", wordBreak: "break-word" }}>
+                    <span style={{ color: "var(--orb-muted)" }}>Cities</span>
+                    <span style={{ color: "var(--orb-text)", wordBreak: "break-word" }}>
                     {regionInfo.cities
                         .map((city) => (city.population > 0 ? `${city.name} (${city.population.toLocaleString()})` : city.name))
                         .join(", ")}
@@ -909,11 +858,11 @@ const RegionPopup = () => {
                 )}
                 {regionInfo.neighbours.length > 0 && (
                     <>
-                    <span style={{ color: "rgba(255,255,255,0.42)" }}>Neighbours</span>
-                    <span style={{ color: "rgba(255,255,255,0.84)", wordBreak: "break-word" }}>
+                    <span style={{ color: "var(--orb-muted)" }}>Neighbours</span>
+                    <span style={{ color: "var(--orb-text)", wordBreak: "break-word" }}>
                     {regionInfo.neighbours.map((group) => (
                         <span key={group.owner || "unowned"} style={{ display: "block" }}>
-                        <span style={{ color: "rgba(255,255,255,0.55)" }}>{displayPolity(group.owner)}</span>
+                        <span style={{ color: "var(--orb-muted)" }}>{displayPolity(group.owner)}</span>
                         {" \u00B7 "}
                         {group.regions.join(", ")}
                         </span>
@@ -923,7 +872,7 @@ const RegionPopup = () => {
                 )}
                 </div>
             ) : (
-                <div style={{ fontSize: "11px", lineHeight: 1.4, color: "rgba(255,255,255,0.5)" }}>
+                <div style={{ fontSize: "var(--orb-small)", lineHeight: 1.4, color: "var(--orb-muted)" }}>
                 No cities or neighbouring regions are known for this region.
                 </div>
             )}
@@ -932,22 +881,22 @@ const RegionPopup = () => {
 
         {controlStatus && (
             <>
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", margin: "7px 0 5px" }} />
-            <div style={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: "3px 7px", fontSize: "11px", lineHeight: 1.35 }}>
+            <div style={{ borderTop: "1px solid var(--orb-line-soft)", margin: "7px 0 5px" }} />
+            <div style={{ display: "grid", gridTemplateColumns: "76px minmax(0, 1fr)", gap: "3px 7px", fontSize: "var(--orb-small)", lineHeight: 1.35 }}>
             {!isUnclaimed && (
                 <>
-                <span style={{ color: "rgba(255,255,255,0.42)" }}>Sovereign</span>
-                <span style={{ color: "rgba(255,255,255,0.84)", wordBreak: "break-word" }}>{displayPolity(sovereignCode)}</span>
-                <span style={{ color: "rgba(255,255,255,0.42)" }}>Controlled by</span>
-                <span style={{ color: "rgba(255,255,255,0.84)", wordBreak: "break-word" }}>{displayPolity(controllerCode)}</span>
+                <span style={{ color: "var(--orb-muted)" }}>Sovereign</span>
+                <span style={{ color: "var(--orb-text)", wordBreak: "break-word" }}>{displayPolity(sovereignCode)}</span>
+                <span style={{ color: "var(--orb-muted)" }}>Controlled by</span>
+                <span style={{ color: "var(--orb-text)", wordBreak: "break-word" }}>{displayPolity(controllerCode)}</span>
                 </>
             )}
-            <span style={{ color: "rgba(255,255,255,0.42)" }}>Status</span>
-            <span style={{ color: isOccupied ? "#fbbf24" : "rgba(255,255,255,0.84)", fontWeight: 700 }}>{controlStatus}</span>
+            <span style={{ color: "var(--orb-muted)" }}>Status</span>
+            <span style={{ color: isOccupied ? "var(--orb-brass-bright)" : "var(--orb-text)", fontWeight: 700 }}>{controlStatus}</span>
             {claimants.length > 0 && (
                 <>
-                <span style={{ color: "rgba(255,255,255,0.42)" }}>Claimants</span>
-                <span style={{ color: "rgba(255,255,255,0.84)", wordBreak: "break-word" }}>
+                <span style={{ color: "var(--orb-muted)" }}>Claimants</span>
+                <span style={{ color: "var(--orb-text)", wordBreak: "break-word" }}>
                 {claimants.map(displayPolity).join(", ")}
                 </span>
                 </>
@@ -958,14 +907,14 @@ const RegionPopup = () => {
 
         {controllingGroup && (
             <>
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", margin: "7px 0 5px" }} />
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", lineHeight: 1.35, minWidth: 0 }}>
-            <span aria-hidden="true" style={{ width: "10px", height: "10px", borderRadius: "2px", flexShrink: 0, background: controllingGroup.color, boxShadow: "0 0 0 1px rgba(0,0,0,0.55)" }} />
-            <span style={{ color: "rgba(255,255,255,0.42)", flexShrink: 0 }}>Group control</span>
+            <div style={{ borderTop: "1px solid var(--orb-line-soft)", margin: "7px 0 5px" }} />
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "var(--orb-small)", lineHeight: 1.35, minWidth: 0 }}>
+            <span aria-hidden="true" style={{ width: "10px", height: "10px", borderRadius: "var(--orb-radius-in)", flexShrink: 0, background: controllingGroup.color, boxShadow: "var(--orb-shadow)" }} />
+            <span style={{ color: "var(--orb-muted)", flexShrink: 0 }}>Group control</span>
             <span style={{ color: controllingGroup.color, fontWeight: 700, minWidth: 0, wordBreak: "break-word" }}>{controllingGroup.name}</span>
             </div>
             {controllingGroup.description && (
-                <div style={{ marginTop: "3px", fontSize: "11px", lineHeight: 1.4, color: "rgba(255,255,255,0.72)", maxHeight: "88px", overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                <div style={{ marginTop: "3px", fontSize: "var(--orb-small)", lineHeight: 1.4, color: "var(--orb-text)", maxHeight: "88px", overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                 {controllingGroup.description}
                 </div>
             )}
@@ -985,12 +934,12 @@ const RegionPopup = () => {
             }}
             style={rostraButtonStyle}
             onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(43, 193, 243, 0.15)";
-                e.currentTarget.style.borderColor = "#2bc1f3";
+                e.currentTarget.style.background = "var(--orb-hover)";
+                e.currentTarget.style.borderColor = "var(--orb-line-chosen)";
             }}
             onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(255, 255, 255, 0.07)";
-                e.currentTarget.style.borderColor = "rgba(43, 193, 243, 0.35)";
+                e.currentTarget.style.background = "var(--orb-raised)";
+                e.currentTarget.style.borderColor = "var(--orb-line-chosen)";
             }}
             >
             <RostraGlyph />
@@ -1009,8 +958,8 @@ const RegionPopup = () => {
                 height: 0,
                 borderLeft: "8px solid transparent",
                 borderRight: "8px solid transparent",
-                borderTop: "9px solid rgba(24,24,27,0.95)",
-                margin: "0 auto",
+                borderTop: "9px solid var(--orb-line-chosen)",
+                marginLeft: screenPos.x - anchoredCardLeft(screenPos.x, POPUP_WIDTH, window.innerWidth) - 8,
             }}
             />
         )}

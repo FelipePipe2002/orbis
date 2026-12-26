@@ -7,6 +7,9 @@
 // are disband one of their own units and ask, in words, for orders — which
 // queues an action the AI weighs on the next jump rather than moving anything now.
 
+import "./selection.css";
+import { Icon } from "../GameUI/orbis/parts.jsx";
+import { anchoredCardLeft, useAnchoredCard } from "./mapCards.js";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMap } from "react-map-gl/maplibre";
@@ -70,27 +73,18 @@ const TYPE_LABEL = {
   artillery: "Artillery",
   garrison: "Garrison",
 };
-const TYPE_GLYPH = {
-  infantry: "🛡",
-  armor: "⚙",
-  air: "✈",
-  naval: "⚓",
-  artillery: "💥",
-  garrison: "🏰",
-};
-
 const ANIM_ID = "unit-popup-anims";
 if (typeof document !== "undefined" && !document.getElementById(ANIM_ID)) {
   const style = document.createElement("style");
   style.id = ANIM_ID;
   style.textContent = `
   @keyframes unitPopupFadeIn {
-    from { opacity: 0; transform: translateY(calc(-100% + 10px)); }
-    to   { opacity: 1; transform: translateY(-100%); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
   }
   @keyframes unitPopupFadeOut {
-    from { opacity: 1; transform: translateY(-100%); }
-    to   { opacity: 0; transform: translateY(calc(-100% + 10px)); }
+    from { opacity: 1; }
+    to   { opacity: 0; }
   }
   @keyframes unitSheetFadeIn {
     from { opacity: 0; transform: translateY(10px); }
@@ -130,9 +124,9 @@ const ActionButton = ({ label, onClick, tone = "neutral", disabled = false }) =>
   // the next tap elsewhere and hid the button's tone (the red "Disband?").
   const canHover = useCanHover();
   const tones = {
-    neutral: "rgba(255,255,255,0.12)",
-    danger: "rgba(220,70,70,0.25)",
-    primary: "rgba(59,130,246,0.3)",
+    neutral: "var(--orb-raised)",
+    danger: "var(--orb-risk-bg)",
+    primary: "var(--orb-act)",
   };
   return (
     <button
@@ -143,12 +137,12 @@ const ActionButton = ({ label, onClick, tone = "neutral", disabled = false }) =>
       onMouseLeave={() => setHovered(false)}
       style={{
         flex: 1,
-        background: hovered && canHover && !disabled ? "rgba(255,255,255,0.18)" : tones[tone],
-        border: "1px solid rgba(255,255,255,0.15)",
-        borderRadius: "6px",
-        color: disabled ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.9)",
+        background: hovered && canHover && !disabled ? "var(--orb-hover)" : tones[tone],
+        border: "1px solid var(--orb-line-soft)",
+        borderRadius: "var(--orb-radius-in)",
+        color: disabled ? "var(--orb-muted)" : "var(--orb-text)",
         cursor: disabled ? "default" : "pointer",
-        fontSize: "11px",
+        fontSize: "var(--orb-small)",
         fontWeight: 600,
         padding: "5px 0",
         transition: "background 0.15s",
@@ -167,13 +161,13 @@ const InfoRow = ({ label, children }) => (
       display: "flex",
       justifyContent: "space-between",
       gap: "10px",
-      fontSize: "11px",
-      color: "rgba(255,255,255,0.6)",
+      fontSize: "var(--orb-small)",
+      color: "var(--orb-muted)",
       marginTop: "4px",
     }}
   >
     <span style={{ flexShrink: 0 }}>{label}</span>
-    <span style={{ color: "rgba(255,255,255,0.9)", textAlign: "right" }}>{children}</span>
+    <span style={{ color: "var(--orb-text)", textAlign: "end" }}>{children}</span>
   </div>
 );
 
@@ -303,9 +297,10 @@ const UnitPopup = () => {
   // Back on a phone closes the card (runtime/backToClose.js).
   useBackToClose(Boolean(selection && unit) && !dismissing, () => setDismissing(true));
 
+  const card = useAnchoredCard(Boolean(selection && screenPos && !asSheet && unit), screenPos, animKey);
   if (!selection || !unit || (!asSheet && !screenPos)) return null;
 
-  const POPUP_WIDTH = 240;
+  const POPUP_WIDTH = 324;
   const isOwn = unit.ownerCode === getPlayerCode();
   // Strength is a percentage of established strength, so the bar is the value.
   const strengthPct = Math.max(2, Math.min(100, unit.strength));
@@ -353,41 +348,41 @@ const UnitPopup = () => {
 
   return createPortal(
     <div
-      key={animKey}
+      key={animKey} ref={card.ref} className="map-selection"
       onAnimationEnd={handleAnimationEnd}
       style={{
         position: "fixed",
         ...(asSheet ? (isMobile ? SHEET_PLACEMENT : SIDEWAYS_SHEET_PLACEMENT) : {
-          left: screenPos.x - POPUP_WIDTH / 2,
-          top: screenPos.y - 14,
+          left: anchoredCardLeft(screenPos.x, POPUP_WIDTH, window.innerWidth),
+          top: card.top,
           width: `${POPUP_WIDTH}px`,
         }),
-        zIndex: 21,
+        zIndex: asSheet ? 9998 : 21,
         pointerEvents: dismissing ? "none" : "auto",
         animation: dismissing
           ? `${asSheet ? "unitSheetFadeOut" : "unitPopupFadeOut"} 0.18s cubic-bezier(0.4, 0, 1, 1) both`
-          : `${asSheet ? "unitSheetFadeIn" : "unitPopupFadeIn"} 0.22s cubic-bezier(0.22, 1, 0.36, 1) both`,
-        fontFamily: "sans-serif",
+          : `${asSheet ? "unitSheetFadeIn" : "unitPopupFadeIn"} 0.2s cubic-bezier(0.22, 1, 0.36, 1) both`,
+        fontFamily: "var(--orb-body)",
       }}
     >
       <div
         style={{
-          backgroundColor: "rgba(24, 24, 27, 0.96)",
-          backdropFilter: "blur(4px)",
-          WebkitBackdropFilter: "blur(4px)",
-          borderRadius: "12px",
-          overflow: asSheet ? "auto" : "hidden",
-          maxHeight: asSheet ? (isMobile ? SHEET_MAX_HEIGHT : SIDEWAYS_SHEET_MAX_HEIGHT) : undefined,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.5), 0 2px 8px rgba(0,0,0,0.3)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          color: "white",
+          backgroundColor: "var(--orb-panel)",
+
+
+          borderRadius: "var(--orb-radius-in)",
+          overflowY: "auto",
+          maxHeight: asSheet ? (isMobile ? SHEET_MAX_HEIGHT : SIDEWAYS_SHEET_MAX_HEIGHT) : "calc(100dvh - 2rem)",
+          boxShadow: "var(--orb-shadow)",
+          border: "1px solid var(--orb-line-soft)",
+          color: "var(--orb-text)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "9px", padding: "10px 12px 8px" }}>
-          <span style={{ fontSize: "1.5rem", lineHeight: 1 }}>{TYPE_GLYPH[unit.type] ?? "🛡"}</span>
+          <span style={{ fontSize: "var(--orb-page)", lineHeight: 1 }}><Icon name="swords" /></span>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: "13px", wordBreak: "break-word" }}>{unit.name}</div>
-            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)" }}>
+            <div style={{ fontWeight: 700, fontSize: "var(--orb-base)", wordBreak: "break-word" }}>{unit.name}</div>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
               {TYPE_LABEL[unit.type] ?? unit.type} · {ownerName}
             </div>
           </div>
@@ -396,19 +391,19 @@ const UnitPopup = () => {
             aria-label="Close unit card"
             onClick={() => _dismiss?.()}
             style={{
-              background: "rgba(24,24,27,0.7)",
-              border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "6px",
+              background: "var(--orb-panel)",
+              border: "1px solid var(--orb-line-soft)",
+              borderRadius: "var(--orb-radius-in)",
               width: "20px",
               height: "20px",
               cursor: "pointer",
-              color: "rgba(255,255,255,0.5)",
-              fontSize: "11px",
+              color: "var(--orb-muted)",
+              fontSize: "var(--orb-small)",
               padding: 0,
               flexShrink: 0,
             }}
           >
-            {"✕"}
+            <Icon name="close" />
           </button>
         </div>
 
@@ -422,11 +417,11 @@ const UnitPopup = () => {
               title="No confirmed line of support — assessed to have been operating in the area before it was detected."
               style={{
                 display: "inline-block",
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.25)",
-                borderRadius: "5px",
-                color: "#f4f4f5",
-                fontSize: "9px",
+                background: "var(--orb-raised)",
+                border: "1px solid var(--orb-line)",
+                borderRadius: "var(--orb-radius-in)",
+                color: "var(--orb-text)",
+                fontSize: "var(--orb-meta)",
                 fontWeight: 700,
                 letterSpacing: "0.02em",
                 padding: "2px 6px",
@@ -439,21 +434,21 @@ const UnitPopup = () => {
           {/* What it is doing, then what it is made of. A counter that says only
               "Naval · 78%" tells the player nothing they can act on. */}
           {unit.note && (
-            <div style={{ fontSize: "11.5px", color: "rgba(255,255,255,0.85)", marginBottom: "3px" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-text)", marginBottom: "3px" }}>
               {unit.note}
             </div>
           )}
           {unit.composition && (
-            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.55)", marginBottom: "7px" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "7px" }}>
               {unit.composition}
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "rgba(255,255,255,0.7)", marginBottom: "3px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--orb-small)", color: "var(--orb-text)", marginBottom: "3px" }}>
             <span>Strength</span>
-            <span style={{ fontWeight: 600, color: "white" }}>{unit.strength}%</span>
+            <span style={{ fontWeight: 600, color: "var(--orb-text)" }}>{unit.strength}%</span>
           </div>
-          <div style={{ height: "6px", borderRadius: "3px", background: "rgba(255,255,255,0.12)", overflow: "hidden" }}>
+          <div style={{ height: "6px", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", overflow: "hidden" }}>
             <div
               style={{
                 width: `${strengthPct}%`,
@@ -493,12 +488,12 @@ const UnitPopup = () => {
                   width: "100%",
                   boxSizing: "border-box",
                   marginTop: "10px",
-                  background: "rgba(0,0,0,0.3)",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "6px",
-                  color: "white",
+                  background: "var(--orb-sunken)",
+                  border: "1px solid var(--orb-line-soft)",
+                  borderRadius: "var(--orb-radius-in)",
+                  color: "var(--orb-text)",
                   fontFamily: "inherit",
-                  fontSize: "11px",
+                  fontSize: "var(--orb-small)",
                   padding: "5px 6px",
                   resize: "vertical",
                 }}
@@ -518,17 +513,17 @@ const UnitPopup = () => {
                 />
               </div>
               {turnRunning && (
-                <div style={{ marginTop: "5px", fontSize: "10px", color: "rgba(255,255,255,0.45)", textAlign: "center" }}>
+                <div style={{ marginTop: "5px", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", textAlign: "center" }}>
                   {TURN_RUNNING_NOTE}
                 </div>
               )}
               {orderError && (
-                <div role="alert" style={{ marginTop: "5px", fontSize: "10px", lineHeight: 1.4, color: "#fca5a5", textAlign: "center" }}>
+                <div role="alert" style={{ marginTop: "5px", fontSize: "var(--orb-meta)", lineHeight: 1.4, color: "var(--orb-brass-bright)", textAlign: "center" }}>
                   {orderError}
                 </div>
               )}
               {requestState === "queued" && (
-                <div style={{ marginTop: "5px", fontSize: "10px", color: "rgba(255,255,255,0.45)", textAlign: "center" }}>
+                <div style={{ marginTop: "5px", fontSize: "var(--orb-meta)", color: "var(--orb-muted)", textAlign: "center" }}>
                   Added to your actions for this round.
                 </div>
               )}

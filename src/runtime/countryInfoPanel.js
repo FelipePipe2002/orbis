@@ -159,6 +159,10 @@ export const createEventMatcher = ({ key = "", name = "", aliases = [], knownNam
 };
 
 // Newest first: by game date, later-logged first within a day, undated last.
+// Apply the reveal before matching, counting, searching or paginating.
+export const relatedCountryEvents = (events, involves, unseen) =>
+  sortEventsNewestFirst(events.filter(event => !unseen.has(String(event?.id ?? "")) && involves(event)));
+
 export const sortEventsNewestFirst = (events) =>
   (Array.isArray(events) ? events : [])
     .map((event, index) => ({ event, index, day: gameDateDayNumber(event?.date) }))

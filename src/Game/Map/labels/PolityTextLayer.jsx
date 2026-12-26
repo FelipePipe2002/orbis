@@ -56,6 +56,14 @@ export default function PolityTextLayer({
     // The per-label logs are for debugging the renderer, not every mount.
     const diagnostics = mode !== "ptr1" || isPolityTextPtr1DebugEnabled();
 
+    // Style replacement temporarily detaches MapLibre's projection. A
+    // diagnostic read must never prevent the label runtime from mounting.
+    let projection = "unknown";
+    try {
+      projection = mapInstance?.getProjection?.()?.type ?? projection;
+    } catch {
+      // The runtime waits for the replacement style below.
+    }
     const requestedProbe = {
       requested: true,
       mounted: false,
@@ -65,7 +73,7 @@ export default function PolityTextLayer({
       recordCount: mode === "ptr1" ? records.length : 1,
       owners: mode === "ptr1" ? records.map((record) => record.owner) : ["Russian Federation"],
       isGlobe: Boolean(isGlobe),
-      projection: mapInstance?.getProjection?.()?.type ?? "unknown",
+      projection,
     };
     const reportStatus = (patch = {}) => {
       Object.assign(requestedProbe, patch);
