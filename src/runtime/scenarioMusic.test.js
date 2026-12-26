@@ -250,8 +250,8 @@ test("the editor's Music tab has a volume for each situation, and a suggestion s
   assert.ok(panel.includes("value={volumes[situation]}"));
   // Back to the game's own figure, which is then not kept in the record.
   assert.ok(panel.includes("onClick={() => writeVolume(situation, SCENARIO_MUSIC_VOLUMES[situation])}"));
-  // Grey, like every control on these screens.
-  assert.ok(panel.includes("style={{ accentColor: \"#d4d4d8\", width: \"9rem\" }}"));
+  // A theme-aware accent and enough space for the reset button on a phone.
+  assert.ok(panel.includes("style={{ accentColor: \"var(--orb-brass-lit)\", width: \"min(9rem, 33vw)\" }}"));
   assert.ok(panel.includes("{\"A situation's volume is a share of the volume the player set, for whatever plays there.\"}"));
   // At war with no tracks is no longer "the music does not change".
   assert.ok(!panel.includes("the music does not change when the player is at war"));
@@ -443,5 +443,5 @@ test("names, composers, licences and credits are never translated", () => {
   // A suggestion's music is shown by its track ids, which are not prose either.
   const review = read("src/Game/GameUI/ScenarioSuggestions.jsx");
   assert.ok(review.includes("if (change.kind === \"music\") return { tab: \"Music\", title: \"Scenario music\", detail: \"\" };"));
-  assert.ok(review.includes("<span data-no-translate style={{ color: \"#bbf7d0\" }}>{idsOf(after, situation) || \"—\"}</span>"));
+  assert.ok(review.includes("<span data-no-translate style={{ color: \"var(--orb-good)\" }}>{idsOf(after, situation) || \"—\"}</span>"));
 });
