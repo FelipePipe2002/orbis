@@ -7,6 +7,15 @@ import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.j
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
 const roll = () => 0.4;
 
+test("a new acquaintance can share the current residence or just visit", () => {
+  const residence = { town: "The Island", lives: "the Oak hall" };
+  const schema = buildLeftRequest(eli, [], { residence }).tool.schema.properties.met.items.properties;
+  assert.match(schema.nearby.description, /The Island/);
+  const { met } = readLeft({ met: [{ name: "Jo", is: "a colleague", nearby: "yes" }, { name: "Ken", is: "a visitor", nearby: "no" }] }, eli);
+  const next = normalizePerson(withDaysLived(eli, { met }, { from: "2000-10-01", to: "2000-10-03" }));
+  assert.deepEqual(next.people.slice(-2).map((one) => one.at), ["school", "elsewhere"]);
+});
+
 test("a day is not one page, and a month not thirty", () => {
   assert.deepEqual([0.5, 1, 2, 7, 30, 90].map((days) => eventsFor(days)), [2, 5, 7, 8, 9, 11]);
   assert.ok(eventsFor(1, 6) >= 8, "what is certain has something between");

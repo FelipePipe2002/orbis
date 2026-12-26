@@ -301,7 +301,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
 const CLOSER = "closer";
 const COLDER = "colder";
 // What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
-export const buildLeftRequest = (person, pages, { language = "" } = {}) => ({
+export const buildLeftRequest = (person, pages, { language = "", residence = null } = {}) => ({
   tool: { name: "submit_left", description: "What the last page leaves.", schema: record({
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
@@ -311,7 +311,10 @@ export const buildLeftRequest = (person, pages, { language = "" } = {}) => ({
     ...(person.people.length ? { bonds: { type: "array", minItems: 0, maxItems: 4, description: `Those to whom ${person.name} has come closer, or who have cooled, by what they went through on these pages, as the other one sees it: what they do not know moves nobody. Small kindnesses count. Only where something has really passed between them.`, items: record({
       who: pick(person.people.map((one) => one.name)), now: pick([CLOSER, COLDER]), because: words(12, 130, "By what, in a few words, as one would remember it: \"You carried her bags up five floors.\" To the player, who is \"you\"."),
     }) } } : {}),
-    met: { type: "array", minItems: 0, maxItems: 2, description: `Whom ${person.name} has got to know on these pages, by a name, and will go on seeing. Nobody known already, and nobody who only sold a ticket.`, items: record({ name: words(2, 50, "The name, as it stands on the page."), is: words(4, 70, `What they are to ${person.name}: "a neighbour from the third floor".`) }) },
+    met: { type: "array", minItems: 0, maxItems: 2, description: `Whom ${person.name} has got to know on these pages, by a name, and will go on seeing. Nobody known already, and nobody who only sold a ticket.`, items: record({
+      name: words(2, 50, "The name, as it stands on the page."), is: words(4, 70, `What they are to ${person.name}: "a neighbour from the third floor".`),
+      ...(residence ? { nearby: pick(["yes", "no"], `Do they share everyday life with ${person.name} at ${residence.town}, ${residence.lives}? A visitor or correspondent does not.`) } : {}),
+    }) },
   }) },
   systemPrompt: [`You read the last pages of a life game. The player is ${person.name}, "you" on the pages.`, inLanguage(language)].filter(Boolean).join("\n\n"),
   // (All of them in one row, what could be done was about a page in the middle.)
@@ -321,7 +324,10 @@ export const buildLeftRequest = (person, pages, { language = "" } = {}) => ({
 const onPage = (ask, last) => { const first = bare(ask).split(" ").slice(0, 4).join(" "); return !last || bare(last).includes(first) ? ask : ""; };
 export const readLeft = (answer, person = null, { last = "" } = {}) => ({
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150) })),
-  met: list(answer?.met).map((one) => ({ name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80) })).filter((one) => /^\p{Lu}/u.test(one.name) && one.is && one.name !== person?.name && !person?.people.some((other) => other.name === one.name || other.name.split(" ")[0] === one.name.split(" ")[0])).slice(0, 2),
+  met: list(answer?.met).map((one) => ({
+    name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80),
+    ...(["yes", "no"].includes(one.nearby) ? { at: one.nearby === "yes" ? "school" : "elsewhere" } : {}),
+  })).filter((one) => /^\p{Lu}/u.test(one.name) && one.is && one.name !== person?.name && !person?.people.some((other) => other.name === one.name || other.name.split(" ")[0] === one.name.split(" ")[0])).slice(0, 2),
   asks: text(answer?.asks, 60), ask: onPage(spoken(answer?.ask), last), could: list(answer?.could).length ? readCould(answer.could) : [] });
 
 // The pages, back where they belong: { plans, acts, news, story: { index: page }, between: [page] }, each with `nth`, its place in the chain.

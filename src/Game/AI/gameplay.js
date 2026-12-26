@@ -20165,7 +20165,7 @@ const withOpening = async ({ back: _, ...person }, { bundle, context, date, coul
       const told = async () => readPages(await askLocalText(PERSON_PAGES_TASK, { ...(goesOn ? buildGoesOnRequest(person, { ...given, comes }) : buildPagesRequest(person, events, { ...there, last: true, cliff: "meets" })), signal }), events, { mute, you: person })[0];
       const page = await told() ?? await told() ?? (goesOn ? await told() : null);
       if (!page) return null;
-      const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(person, [page], there), signal }), person, { last: page.text });
+      const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(person, [page], { ...there, residence: termAt(life, person, date) }), signal }), person, { last: page.text });
       // (Whoever has said their name is known from now on: a wizard who had was "the stranger", and then "he", on every page after.)
       const newcomers = left.met.filter((one) => page.text.includes(one.name.split(" ")[0])).map((one) => { const cast = life ? castOf(life, one.name) : null; return cast ? asKnown(cast, { to: person.name, date }) : { ...one, feels: 50 }; });
       const who = [...person.people, ...named, ...newcomers].find((one) => left.asks && one.name.toLowerCase().includes(left.asks.toLowerCase().split(" ")[0]))?.name;
@@ -21050,7 +21050,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       pages.push(...some.flatMap(({ nr }) => [...got, ...more].find((page) => page.nr === nr) ?? []));
     }
     if (pages.length < events.length / 2) throw new Error("Too few pages came.");
-    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, there), signal }), writer, { last: pages.at(-1).text });
+    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, { ...there, residence: termAt(life, person, targetDate) }), signal }), writer, { last: pages.at(-1).text });
     // Where each page is, for the map: a town it names, or else where they live in these days.
     try {
       const gazetteer = buildPlacementGazetteer(await lazyLookupContext({ world: bundle.world })(), bundle.world);

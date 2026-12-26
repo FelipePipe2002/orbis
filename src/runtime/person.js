@@ -131,7 +131,7 @@ const normalizeKnown = (raw) => {
     ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
     ...(list(raw.own).length ? { own: list(raw.own).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(entry?.known === true ? { known: true } : entry?.secret === true ? { secret: true } : {}) })).filter((entry) => entry.text).slice(-OWN_MOST) } : {}),
     // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
-    ...(raw.at === "school" ? { at: "school" } : {}),
+    ...(["school", "elsewhere"].includes(raw.at) ? { at: raw.at } : {}),
     // Who lives somewhere else: they call or write (a mother in another town had handed over a plate of sweets).
     ...(raw.away === true ? { away: true } : {}),
     // What they came with last, so that it is something else the next time (AI/personRequest.js actAbout).

@@ -297,12 +297,25 @@ export const isGone = (one, date, storyNow = null) => list(one?.gone).some((entr
 // Whether somebody the player's person knows is out of reach (not for those they are hiding with).
 export const isLost = (life, person, one, date, storyNow = null) => !list(person?.company?.with).some((name) => fold(name) === fold(one?.name)) && isGone(castOf(life, one?.name), date, storyNow);
 export const atSchool = (one, date, storyNow = null) => !isGone(one, date, storyNow) && !isFallenFact(one?.while, storyNow) && list(one?.school).some((entry) => within(entry, date));
+// Early saves have no placement for a new acquaintance. Look for a shared
+// routine in term, or a first meeting in the opening scene. A date alone
+// could just as well be the day a letter came from home.
+const sharesTerm = (life, person, one) => {
+  if (one.away || one.at === "elsewhere") return false;
+  if (one.at === "school") return true;
+  const week = person.week;
+  if (isGameDate(week?.since) && termAt(life, person, week.since)
+    && list(week.hours).some((hour) => fold(hour.with) === fold(one.name))) return true;
+  return isGameDate(one.met) && Boolean(termAt(life, person, one.met))
+    && list(person.diary).some((page) => page.kind === "opening" && page.date === one.met
+      && (page.who === one.name || list(page.lines).some((line) => !line.me && line.who === one.name)));
+};
 // Whether somebody a pupil knows is somewhere else: at school, whoever is not there; at home, whoever is not of the family.
 export const isFar = (life, person, one, date, storyNow = null) => {
   if (person?.company) return !one.animal && !list(person.company.with).some((name) => fold(name) === fold(one.name));
   if (!life?.stages?.place || !isGameDate(person?.entered) || one.animal) return false;
   const other = castOf(life, one.name);
-  return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow) : one.at === "school") : !isFamily(one);
+  return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow) : sharesTerm(life, person, one)) : !isFamily(one);
 };
 // Whether somebody they know is a pupil there on that day: one of the cast by their years, somebody else by what they are to them.
 const GROWN = 19;

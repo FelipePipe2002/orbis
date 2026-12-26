@@ -301,6 +301,8 @@ A silver key was with the teacher who had asked for it, lost by the boy who had 
 - **The everyday** (`scenes`): a lesson, a corridor, an evening, one or two in a stretch of days, by the dice, none twice in a row.
 - **The first such world**, a fan's wizarding world that is not part of this repository (it is somebody else's), was made of these files: `life.mjs` (school, money, days), `told.mjs` (its rules, how it is told, what lies behind each day a life can begin on, its history), `cast.mjs`, `story-*.mjs` with `needs.mjs`, `scenes.mjs`. Its `build.mjs` writes it as a scenario of its own. It is a fan's work on somebody else's world: for one's own library, not for the game's.
 
+When someone new appears during a term, the reader of the scene records whether they share daily life there. For older saves, sharing a routine in term or meeting directly in the opening scene can supply the missing location. A letter alone cannot. The scenario still decides where its own cast can be.
+
 ## How much a model is told
 
 Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.6-35B-A3B, RTX 3060).

@@ -142,6 +142,22 @@ test("on the run only those who came along are there, until it is over", () => {
   assert.deepEqual([back.work, back.lives, back.company], ["Home again", "a loft", undefined]);
 });
 
+test("uncatalogued neighbours share the term even in saves without a placement", () => {
+  const met = "2000-10-01";
+  const friend = { name: "Jo", is: "une amie", met, since: "2001-02-01" };
+  const one = { ...mara(), diary: [{ kind: "opening", who: friend.name, date: met }] };
+  const near = (person, other = friend) => !isFar(life, person, other, "2001-02-01");
+  assert.ok(near(one));
+  assert.ok(!near(one, { ...friend, away: true }));
+  assert.ok(!near(one, { ...friend, at: "elsewhere" }));
+  assert.ok(!near({ ...one, diary: [{ ...one.diary[0], kind: "heard" }] }));
+  assert.ok(isFar(life, one, friend, "2001-07-01"));
+  const shared = (since, name) => ({ ...mara(), week: { since, hours: [{ with: name }] } });
+  assert.ok(near(shared(met, friend.name)));
+  assert.ok(!near(shared("2001-07-01", friend.name)));
+  assert.ok(!near(shared(met, "Edmund Orr"), one.people[0]), "the cast's dates still hold");
+});
+
 test("in term they live at the school, and who is not there can only write", () => {
   const one = withSheet(life, mara(), "Hall", "Oak");
   assert.deepEqual(termAt(life, one, "2000-10-01"), { town: "The Island", lives: "the Oak hall" });
