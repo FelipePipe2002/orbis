@@ -140,10 +140,10 @@ const NEW_UPDATES = [
           "Open a scenario by its title. Read the author’s description alongside the start date, languages and status of your own copy.",
         ] },
         { heading: "Settings", icon: "gear", items: [
-          "On a wide screen, use the headings on the left to jump to a setting. Leave the API key field and its key is hidden again.",
+          "On a wide screen, use the headings on the left to jump to a setting. Leave the API key field and its key is hidden again. Changing providers during setup clears the key so you can enter the right one.",
         ] },
         { heading: "Starting a game", icon: "flag", items: [
-          "Scroll through every playable country. Compare difficulty levels and see how your choice affects the game before you start.",
+          "Pick a language and preview themes on your first visit. Scroll through every playable country. Compare difficulty levels and see how your choice affects the game before you start.",
           "Go back from difficulty to edit the person or group you created. Your draft stays in place.",
         ] },
       ],

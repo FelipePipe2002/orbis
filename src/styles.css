@@ -754,14 +754,10 @@ button:active:not(:disabled) {
   pointer-events: none !important;
 }
 
-/* The screen a game opens under (GameUI/gameLoadingScreen.jsx): the logo
-   turns until the map is drawn, then the whole screen fades off. */
+/* The screen a game opens under (GameUI/gameLoadingScreen.jsx): the screen
+   fades off when the map is drawn. */
 @keyframes oh-logo-spin {
   to { transform: rotate(360deg); }
-}
-.oh-loading-logo {
-  animation: oh-logo-spin 4s linear infinite;
-  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.5));
 }
 [data-oh-presence="leaving"] > .oh-loading-screen {
   animation: oh-fade-out 450ms ease both !important;
@@ -769,7 +765,7 @@ button:active:not(:disabled) {
 }
 
 /* A button that is working (the library's scenario Update, libraryBar.jsx
-   ButtonIcon "working"): its ring turns, the same turn as the logo's, until
+   ButtonIcon "working"): its ring turns,  until
    the work is done. Under reduced motion the rule above stops it and the ring
    stays as drawn; the button's label says what it is doing either way. */
 .oh-working-ring {

@@ -16,6 +16,7 @@
 // The website's demo picks no theme (runtime/websiteBuild.js): its setup is the
 // language page alone, and gives onto the menu.
 
+import { Button, Panel, Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { rememberFirstSetup } from "../../runtime/firstSetupDue.js";
 import { isWebsiteBuild } from "../../runtime/websiteBuild.js";
@@ -84,25 +85,30 @@ const LanguagePage = ({ onChosen }) => {
 
   return (
     <div className="oh-setup-page">
-      <Greeting still={still} />
-      <h1 className="oh-setup-title">Choose your language</h1>
-      <div className="oh-setup-languages" role="group" aria-label="Language">
-        {options.map((option) => (
-          <button
-            key={option.code}
-            type="button"
-            className="oh-setup-language"
-            aria-pressed={current === option.code || (option.code === DEFAULT_LANGUAGE && !current)}
-            aria-busy={busy === option.code || undefined}
-            disabled={Boolean(busy) && busy !== option.code}
-            onClick={() => choose(option.code)}
-            lang={option.code}
-            data-no-translate
-          >
-            <span className="oh-setup-language-native" dir={isRtlLanguage(option.code) ? "rtl" : "ltr"}>{option.native}</span>
-            {option.native !== option.name && <span className="oh-setup-language-name">{option.name}</span>}
-          </button>
-        ))}
+      <div className="oh-setup-aside">
+        <img src="/logo.png" alt="Orbis" />
+        <Greeting still={still} />
+      </div>
+      <div className="oh-setup-main">
+        <h1 className="oh-setup-title">Choose your language</h1>
+        <div className="oh-setup-languages" role="group" aria-label="Language">
+          {options.map((option) => (
+            <button
+              key={option.code}
+              type="button"
+              className="oh-setup-language"
+              aria-pressed={current === option.code || (option.code === DEFAULT_LANGUAGE && !current)}
+              aria-busy={busy === option.code || undefined}
+              disabled={Boolean(busy) && busy !== option.code}
+              onClick={() => choose(option.code)}
+              lang={option.code}
+              data-no-translate
+            >
+              <span className="oh-setup-language-native" dir={isRtlLanguage(option.code) ? "rtl" : "ltr"}>{option.native}</span>
+              {option.native !== option.name && <span className="oh-setup-language-name">{option.name}</span>}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -124,24 +130,30 @@ const ThemePage = ({ onBack, onDone }) => {
   const choices = UI_THEME_PRESETS;
   return (
     <div className="oh-setup-page">
-      <h1 className="oh-setup-title oh-setup-title-large">Choose your theme</h1>
-      <div className="oh-setup-themes" role="group" aria-label="Interface theme">
-        {choices.map((choice) => (
-          <button
-            key={choice.id}
-            type="button"
-            className="oh-setup-theme"
-            aria-pressed={theme.preset === choice.id}
-            onClick={() => selectUiTheme(choice.id)}
-          >
-            <ThemeSample colors={choice.colors} />
-            <span className="oh-setup-theme-name">{choice.name}</span>
-          </button>
-        ))}
+      <div className="oh-setup-aside">
+        <img src="/logo.png" alt="Orbis" />
+        <h1 className="oh-setup-title">Choose your theme</h1>
+        <p>You can change this later in Settings.</p>
       </div>
-      <div className="oh-setup-actions">
-        <button type="button" className="oh-setup-back" onClick={onBack}>Back</button>
-        <button type="button" className="oh-setup-continue" onClick={onDone}>Continue</button>
+      <div className="oh-setup-main">
+        <div className="oh-setup-themes" role="group" aria-label="Interface theme">
+          {choices.map((choice) => (
+            <button
+              key={choice.id}
+              type="button"
+              className="oh-setup-theme"
+              aria-pressed={theme.preset === choice.id}
+              onClick={() => selectUiTheme(choice.id)}
+            >
+              <ThemeSample colors={choice.colors} />
+              <span className="oh-setup-theme-name">{theme.preset === choice.id && <Icon name="check" />}{choice.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="oh-setup-actions">
+          <Button quiet onClick={onBack}>Back</Button>
+          <Button primary onClick={onDone}>Continue</Button>
+        </div>
       </div>
     </div>
   );
@@ -162,12 +174,12 @@ export default function FirstSetup({ onDone, withTheme = !isWebsiteBuild(import.
   };
   return (
     <div className="oh-setup" data-leaving={leaving || undefined} data-still={still || undefined} role="region" aria-label="First-time setup">
-      <div className="oh-setup-body" key={step}>
+      <Panel engraved className="oh-setup-body" key={step}>
         {step === 0
           ? <LanguagePage onChosen={withTheme ? () => setStep(1) : finish} />
           : <ThemePage onBack={() => setStep(0)} onDone={finish} />}
-      </div>
-      {withTheme && <Steps step={step} />}
+        {withTheme && <Steps step={step} />}
+      </Panel>
     </div>
   );
 }

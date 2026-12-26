@@ -111,7 +111,7 @@ test("no card is marked recommended or highlighted: the three are drawn alike", 
   assert.equal(count(render(), "Recommended"), 0);
   for (const plain of cards(render())) {
     assert.doesNotMatch(plain.whole, /--oh-ui-accent/);
-    assert.match(plain.whole, /border:1px solid var\(--oh-ui-line, rgba\(255,255,255,0\.12\)\)/);
+    assert.match(plain.whole, /border:1px solid var\(--orb-line\)/);
   }
   // Grey, no gradient, no purple anywhere in the prompt.
   const source = fs.readFileSync(new URL("./apiSetupPrompt.jsx", import.meta.url), "utf8");
@@ -214,7 +214,7 @@ test("a call after the Command Code setup goes to Command Code, with the key and
 test("the Custom card: any provider, a local server to start with, and full settings", () => {
   const html = render({ initialChoice: "custom" });
   assert.match(html, /<select id="[^"]+-provider" data-no-translate="true"/);
-  assert.match(html, /<option value="openai-compatible" style="color:black" selected=""/);
+  assert.match(html, /<option value="openai-compatible" style="color:var\(--orb-text\)" selected=""/);
   assert.match(html, /value="http:\/\/localhost:11434\/v1"/, "a local model's address to start from");
   for (const provider of ["gemini", "openai", "anthropic", "anthropic-compatible"]) assert.match(html, new RegExp(`<option value="${provider}"`));
   assert.match(html, /API key \(optional\)/);

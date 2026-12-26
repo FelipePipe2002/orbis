@@ -1,6 +1,6 @@
 /*! Open Historia — React error boundary (recoverable render-crash fallback) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import React from "react";
-import { buildRenderCrashIncident, flushDebugLog, logDebugEvent, withConsoleCaptureMuted } from "./debugLog.js";
+import { buildRenderCrashIncident, flushDebugLog, redactSecrets, logDebugEvent, withConsoleCaptureMuted } from "./debugLog.js";
 import { useFailureReportButton } from "./saveDebugLog.js";
 
 // The crash screen's report button, as every other failure has one
@@ -10,7 +10,7 @@ import { useFailureReportButton } from "./saveDebugLog.js";
 const CrashReportButton = ({ error, componentStack }) => {
   const report = useFailureReportButton({
     buildIncident: () => buildRenderCrashIncident(error, componentStack),
-    copyIdleLabel: "📋 Copy crash details",
+    copyIdleLabel: "Copy crash details",
   });
   return (
     <button
@@ -85,7 +85,12 @@ class ErrorBoundary extends React.Component {
             The world view hit an unexpected error and had to stop. Your saved games
             are safe — reloading usually recovers.
           </div>
-          {error?.message ? <pre style={styles.detail}>{String(error.message)}</pre> : null}
+          {error?.message && (
+            <details>
+              <summary style={{ cursor: "pointer", lineHeight: "44px" }}>Error details</summary>
+              <pre style={styles.detail} data-no-translate>{redactSecrets(String(error.message))}</pre>
+            </details>
+          )}
           <div style={styles.actions}>
             <button type="button" style={styles.button} onClick={this.handleReload}>
               Reload
@@ -110,12 +115,18 @@ const styles = {
     alignItems: "center",
     justifyContent: "center",
     padding: "6vw",
-    background: "#050403",
-    color: "#f2e8cc",
-    fontFamily: "Georgia, 'EB Garamond', serif",
+    background: "var(--orb-ground, #090d0d)",
+    overflowY: "auto",
+    color: "var(--orb-text, #d8c49d)",
+    fontFamily: "var(--orb-body)",
   },
   card: {
-    maxWidth: "30rem",
+    maxWidth: "34rem",
+    margin: "auto",
+    padding: "24px",
+    background: "var(--orb-panel, #101615)",
+    border: "1px solid var(--orb-line)",
+    borderRadius: "var(--orb-radius)",
     width: "100%",
     textAlign: "center",
     display: "flex",
@@ -123,26 +134,26 @@ const styles = {
     gap: "1rem",
   },
   title: {
-    fontSize: "clamp(1.3rem, 3vw, 1.8rem)",
-    fontWeight: 700,
+    font: "600 var(--orb-page)/1.3 var(--orb-display)",
+
     letterSpacing: "0.04em",
-    color: "#f0cc40",
+    color: "var(--orb-text, #d8c49d)",
   },
   body: {
-    fontSize: "0.95rem",
+    fontSize: "var(--orb-base)",
     lineHeight: 1.5,
-    color: "rgba(215,190,140,0.85)",
+    color: "var(--orb-text, #d8c49d)",
   },
   detail: {
     maxHeight: "8rem",
     overflow: "auto",
-    textAlign: "left",
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-    fontSize: "0.75rem",
-    color: "rgba(230,185,120,0.7)",
-    background: "rgba(255,255,255,0.04)",
-    border: "1px solid rgba(210,165,55,0.25)",
-    borderRadius: "6px",
+    textAlign: "start",
+    fontFamily: "var(--orb-body)",
+    fontSize: "var(--orb-small)",
+    color: "var(--orb-text, #d8c49d)",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line-chosen)",
+    borderRadius: "var(--orb-radius-in)",
     padding: "0.6rem 0.75rem",
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
@@ -157,23 +168,25 @@ const styles = {
   },
   button: {
     padding: "0.6rem 1.6rem",
-    fontSize: "0.9rem",
+    fontSize: "var(--orb-base)",
     fontWeight: 600,
     letterSpacing: "0.08em",
-    color: "#050403",
-    background: "#e8c040",
-    border: "none",
-    borderRadius: "6px",
+    color: "var(--orb-text)",
+    background: "var(--orb-act)",
+    border: "1px solid var(--orb-act-edge)",
+    borderRadius: "var(--orb-radius-in)",
+    minHeight: 44,
     cursor: "pointer",
   },
   secondaryButton: {
     padding: "0.6rem 1.1rem",
-    fontSize: "0.85rem",
+    fontSize: "var(--orb-base)",
     fontWeight: 600,
-    color: "#f2e8cc",
-    background: "rgba(255,255,255,0.06)",
-    border: "1px solid rgba(210,165,55,0.4)",
-    borderRadius: "6px",
+    color: "var(--orb-text, #d8c49d)",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line-chosen)",
+    borderRadius: "var(--orb-radius-in)",
+    minHeight: 44,
     cursor: "pointer",
   },
 };

@@ -1,5 +1,6 @@
+import { Dialog } from "./orbis/Dialog.jsx";
 import React, { useId, useMemo, useState } from "react";
-import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
+import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import { usePresenceLeaving } from "./presence.jsx";
@@ -95,59 +96,56 @@ const BrandMark = ({ file, size = LOGO_SIZE }) => (
 // Custom's mark: three dots on a grey tile the size of the others.
 const MoreMark = ({ size = LOGO_SIZE }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
-    <rect x="0.5" y="0.5" width="39" height="39" rx="11" fill="var(--oh-ui-raised, #2a2a2e)" stroke="var(--oh-ui-line, rgba(255,255,255,0.14))" />
-    <circle cx="11" cy="20" r="3" fill="var(--oh-ui-text, #f4f4f5)" />
-    <circle cx="20" cy="20" r="3" fill="var(--oh-ui-text, #f4f4f5)" />
-    <circle cx="29" cy="20" r="3" fill="var(--oh-ui-text, #f4f4f5)" />
+    <rect x="0.5" y="0.5" width="39" height="39" rx="3" fill="var(--orb-raised)" stroke="var(--orb-line)" />
+    <circle cx="11" cy="20" r="3" fill="var(--orb-text)" />
+    <circle cx="20" cy="20" r="3" fill="var(--orb-text)" />
+    <circle cx="29" cy="20" r="3" fill="var(--orb-text)" />
   </svg>
 );
 
 const EyeIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
     <circle cx="12" cy="12" r="3" />
   </svg>
 );
 
 const EyeOffIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
     <line x1="1" y1="1" x2="23" y2="23" />
   </svg>
 );
 
-// Wider for the three cards side by side than for one choice's form.
-const DIALOG_WIDTH_STYLE = { chooser: "min(40rem, 100%)", steps: "min(34rem, 100%)" };
-
 const buttonStyle = {
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "10px",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   cursor: "pointer",
   fontFamily: "inherit",
-  fontSize: "0.82rem",
-  fontWeight: 750,
+  fontSize: "var(--orb-base)",
+  fontWeight: 700,
   padding: "0.6rem 1rem",
 };
 
 const primaryButtonStyle = {
   ...buttonStyle,
-  background: "rgba(59,130,246,0.22)",
-  border: "1px solid rgba(96,165,250,0.4)",
-  color: "#dbeafe",
+  background: "var(--orb-act)",
+  border: "1px solid var(--orb-line-chosen)",
+  color: "var(--orb-act-ink)",
 };
 
 const quietButtonStyle = {
   ...buttonStyle,
-  background: "rgba(255,255,255,0.05)",
-  color: "rgba(255,255,255,0.78)",
+  background: "var(--orb-raised)",
+  color: "var(--orb-text)",
 };
 
 const linkButtonStyle = {
   ...buttonStyle,
   alignItems: "center",
-  background: "rgba(34,197,94,0.14)",
-  border: "1px solid rgba(74,222,128,0.35)",
-  color: "#bbf7d0",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-chosen)",
+  color: "var(--orb-brass-bright)",
   display: "inline-flex",
   gap: "0.4rem",
   textDecoration: "none",
@@ -157,18 +155,18 @@ const linkButtonStyle = {
 const greyLinkStyle = {
   ...buttonStyle,
   alignItems: "center",
-  background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.06))",
-  border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.14))",
-  color: "var(--oh-ui-text, #f4f4f5)",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line)",
+  color: "var(--orb-text)",
   display: "inline-flex",
   gap: "0.4rem",
   textDecoration: "none",
 };
 
 const labelStyle = {
-  color: "rgba(255,255,255,0.72)",
+  color: "var(--orb-text)",
   display: "block",
-  fontSize: "0.72rem",
+  fontSize: "var(--orb-small)",
   fontWeight: 700,
   letterSpacing: "0.03em",
   marginBottom: "0.3rem",
@@ -176,23 +174,23 @@ const labelStyle = {
 };
 
 const inputStyle = {
-  background: "rgba(0,0,0,0.35)",
-  border: "1px solid rgba(255,255,255,0.14)",
-  borderRadius: "8px",
+  background: "var(--orb-field)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   boxSizing: "border-box",
-  color: "white",
+  color: "var(--orb-text)",
   fontFamily: "inherit",
-  fontSize: "0.86rem",
+  fontSize: "var(--orb-base)",
   padding: "0.55rem 0.65rem",
   width: "100%",
 };
 
-const helperStyle = { color: "rgba(255,255,255,0.45)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.3rem" };
+const helperStyle = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.3rem" };
 
 const panelStyle = {
-  background: "rgba(255,255,255,0.04)",
-  border: "1px solid rgba(255,255,255,0.09)",
-  borderRadius: "12px",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   marginTop: "0.9rem",
   padding: "0.8rem 0.9rem",
 };
@@ -209,11 +207,11 @@ const ChoiceCard = ({ choice, mark, name, brand = false, label, stacked, onChoos
     onClick={() => onChoose(choice)}
     style={{
       alignItems: "center",
-      background: "var(--oh-ui-overlay-card, rgba(255,255,255,0.05))",
-      border: "1px solid var(--oh-ui-line, rgba(255,255,255,0.12))",
-      borderRadius: "14px",
+      background: "var(--orb-raised)",
+      border: "1px solid var(--orb-line)",
+      borderRadius: "var(--orb-radius-in)",
       boxSizing: "border-box",
-      color: "var(--oh-ui-text, #f4f4f5)",
+      color: "var(--orb-text)",
       cursor: "pointer",
       display: "flex",
       flexDirection: stacked ? "row" : "column",
@@ -223,14 +221,14 @@ const ChoiceCard = ({ choice, mark, name, brand = false, label, stacked, onChoos
       minHeight: stacked ? "4.4rem" : "9.5rem",
       padding: stacked ? "0.75rem 0.9rem" : "1.5rem 0.7rem 1.1rem",
       position: "relative",
-      textAlign: stacked ? "left" : "center",
+      textAlign: stacked ? "start" : "center",
       width: "100%",
     }}
   >
     {mark}
     <span style={{ display: "flex", flexDirection: "column", gap: "0.2rem", minWidth: 0 }}>
-      <span data-no-translate={brand || undefined} style={{ fontSize: "0.95rem", fontWeight: 850 }}>{name}</span>
-      <span style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", fontWeight: 600, lineHeight: 1.4 }}>{label}</span>
+      <span data-no-translate={brand || undefined} style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{name}</span>
+      <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, lineHeight: 1.4 }}>{label}</span>
     </span>
   </button>
 );
@@ -241,7 +239,9 @@ const KeyField = ({ id, label, value, onChange, onEnter, placeholder, helper }) 
   return (
     <div>
       <label htmlFor={id} style={labelStyle}>{label}</label>
-      <div style={{ alignItems: "center", display: "flex", position: "relative" }}>
+      <div data-no-translate onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setShowApiKey(false);
+      }} style={{ alignItems: "center", display: "flex", position: "relative" }}>
         <input
           id={id}
           type={showApiKey ? "text" : "password"}
@@ -256,6 +256,7 @@ const KeyField = ({ id, label, value, onChange, onEnter, placeholder, helper }) 
         <button
           type="button"
           className="oh-tap"
+          aria-pressed={showApiKey}
           onClick={() => setShowApiKey((show) => !show)}
           title={showApiKey ? "Hide API key" : "Show API key"}
           aria-label={showApiKey ? "Hide API key" : "Show API key"}
@@ -263,8 +264,8 @@ const KeyField = ({ id, label, value, onChange, onEnter, placeholder, helper }) 
             alignItems: "center",
             background: "transparent",
             border: "none",
-            borderRadius: "6px",
-            color: showApiKey ? "#38bdf8" : "inherit",
+            borderRadius: "var(--orb-radius-in)",
+            color: showApiKey ? "var(--orb-brass-lit)" : "inherit",
             cursor: "pointer",
             display: "inline-flex",
             height: "2rem",
@@ -281,7 +282,7 @@ const KeyField = ({ id, label, value, onChange, onEnter, placeholder, helper }) 
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.opacity = "1";
-            e.currentTarget.style.background = "rgba(128, 128, 128, 0.18)";
+            e.currentTarget.style.background = "var(--orb-hover)";
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.opacity = showApiKey ? "1" : "0.65";
@@ -326,7 +327,7 @@ export const saveSetupChoice = (choice, { provider, template = null, apiKey = ""
 const NoRequestLimitRow = () => (
   <div data-setup-no-request-limit="on" style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
     <span style={{ ...labelStyle, display: "inline", marginBottom: 0 }}>My key has no request limit</span>
-    <span style={{ fontSize: "0.84rem", fontWeight: 750 }}>On</span>
+    <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>On</span>
   </div>
 );
 
@@ -337,7 +338,7 @@ const NoRequestLimitRow = () => (
 const TutorialVideo = () => {
   const [playing, setPlaying] = useState(false);
   return (
-    <div style={{ aspectRatio: "16 / 9", background: "rgba(0,0,0,0.5)", borderRadius: "10px", overflow: "hidden", width: "100%" }}>
+    <div style={{ aspectRatio: "16 / 9", background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", overflow: "hidden", width: "100%" }}>
       {playing ? (
         <iframe
           title="How to get a Gemini API key (tutorial)"
@@ -351,7 +352,7 @@ const TutorialVideo = () => {
         <button
           type="button"
           onClick={() => setPlaying(true)}
-          style={{ alignItems: "center", background: "transparent", border: 0, color: "rgba(255,255,255,0.86)", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "0.82rem", fontWeight: 750, gap: "0.5rem", height: "100%", justifyContent: "center", padding: "0.6rem", width: "100%" }}
+          style={{ alignItems: "center", background: "transparent", border: 0, color: "var(--orb-text)", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "var(--orb-base)", fontWeight: 700, gap: "0.5rem", height: "100%", justifyContent: "center", padding: "0.6rem", width: "100%" }}
         >
           <span aria-hidden="true">▶</span>
           <span>{"Play the video (loads YouTube)"}</span>
@@ -396,12 +397,11 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   const isMobile = useIsMobile();
   const isTouch = useTouchPrimary();
   const leaving = usePresenceLeaving();
-  // On a phone "Not now" is a long scroll away, under the video and the form,
-  // so the card gets a ✕ at the top as well, and Back answers it the same way.
-  const phone = isMobile || isTouch;
   useBackToClose(!leaving, onDismiss);
 
   const chooseProvider = (next) => {
+    setApiKey("");
+    setModel("");
     setError("");
     if (next === LOCAL_AI_STUDIO_TEMPLATE.id) {
       setTemplate(LOCAL_AI_STUDIO_TEMPLATE);
@@ -416,9 +416,6 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
 
   const open = (next) => {
     setChoice(next);
-    setApiKey("");
-    setModel("");
-    setError("");
     chooseProvider(providerFor(next));
   };
 
@@ -436,7 +433,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
 
   const chooser = (
     <>
-      <div style={{ color: "rgba(255,255,255,0.64)", fontSize: "0.8rem", lineHeight: 1.55, marginTop: "0.5rem" }}>
+      <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.55, marginTop: "0.5rem" }}>
         Orbis writes every turn, advisor reply and diplomatic message with an AI model, and {providerLabel} has {missing} missing.
         Until it is set, time skips fall back to canned events and the advisor cannot answer.
       </div>
@@ -459,7 +456,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   const stepHeading = (mark, name, brand = true) => (
     <div style={{ alignItems: "center", display: "flex", gap: "0.6rem", marginTop: "0.8rem" }}>
       {mark}
-      <span data-no-translate={brand || undefined} style={{ fontSize: "0.95rem", fontWeight: 850 }}>{name}</span>
+      <span data-no-translate={brand || undefined} style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{name}</span>
     </div>
   );
 
@@ -488,7 +485,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   );
 
   const keyField = (label, placeholder, helper) => (
-    <KeyField id={`${modelListId}-key`} label={label} value={apiKey} onChange={setApiKey} onEnter={save} placeholder={placeholder} helper={helper} />
+    <KeyField key={template?.id || provider} id={`${modelListId}-key`} label={label} value={apiKey} onChange={setApiKey} onEnter={save} placeholder={placeholder} helper={helper} />
   );
 
   const geminiSteps = (
@@ -497,8 +494,8 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
       <div style={panelStyle}>
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "space-between" }}>
           <div>
-            <div style={{ fontSize: "0.86rem", fontWeight: 800 }}>New to API keys?</div>
-            <div style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.72rem", lineHeight: 1.45, marginTop: "0.15rem" }}>
+            <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>New to API keys?</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.15rem" }}>
               A Gemini key is free. The video walks through getting one; the button opens the page where it is made.
             </div>
           </div>
@@ -511,23 +508,23 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
             {online ? (
               <TutorialVideo />
             ) : (
-              <div style={{ background: "rgba(0,0,0,0.3)", borderRadius: "10px", color: "rgba(255,255,255,0.6)", fontSize: "0.74rem", lineHeight: 1.45, padding: "0.8rem 0.9rem" }}>
+              <div style={{ background: "var(--orb-sunken)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, padding: "0.8rem 0.9rem" }}>
                 The video needs an internet connection. It plays here as soon as you are back online, and so does getting a key.
               </div>
             )}
             <div style={{ alignItems: "center", display: "flex", gap: "0.8rem", justifyContent: "space-between", marginTop: "0.4rem" }}>
               {/* A finger-high row on a touch screen, with the words kept in
                   its middle as a button's are. */}
-              <a href={TUTORIAL_VIDEO_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={{ color: "rgba(147,197,253,0.9)", fontSize: "0.7rem", ...(isTouch ? { alignItems: "center", display: "inline-flex" } : null) }}>
+              <a href={TUTORIAL_VIDEO_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", ...(isTouch ? { alignItems: "center", display: "inline-flex" } : null) }}>
                 Watch on YouTube ↗
               </a>
-              <button type="button" className="oh-tap-row" onClick={() => setShowTutorial(false)} style={{ background: "transparent", border: "none", color: "rgba(255,255,255,0.45)", cursor: "pointer", fontSize: "0.7rem", padding: 0 }}>
+              <button type="button" className="oh-tap-row" onClick={() => setShowTutorial(false)} style={{ background: "transparent", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", padding: 0 }}>
                 Hide the video
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" className="oh-tap-row" onClick={() => setShowTutorial(true)} style={{ ...quietButtonStyle, fontSize: "0.72rem", marginTop: "0.6rem", padding: "0.35rem 0.7rem" }}>
+          <button type="button" className="oh-tap-row" onClick={() => setShowTutorial(true)} style={{ ...quietButtonStyle, fontSize: "var(--orb-small)", marginTop: "0.6rem", padding: "0.35rem 0.7rem" }}>
             Show the video tutorial
           </button>
         )}
@@ -544,13 +541,13 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
       {stepHeading(<BrandMark file="commandcode.svg" size={28} />, COMMANDCODE_TEMPLATE.name)}
       <div style={{ ...panelStyle, display: "grid", gap: "0.7rem" }}>
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "space-between" }}>
-          <div style={{ fontSize: "0.84rem", fontWeight: 800 }}>1. Get the GOAT plan, $10 a month</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>1. Get the GOAT plan, $10 a month</div>
           <a href={COMMANDCODE_PRICING_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={greyLinkStyle} data-setup-link="pricing">
             Open the plans ↗
           </a>
         </div>
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "space-between" }}>
-          <div style={{ fontSize: "0.84rem", fontWeight: 800 }}>2. Generate an API key</div>
+          <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>2. Generate an API key</div>
           <a href={COMMANDCODE_KEYS_URL} target="_blank" rel="noopener noreferrer" className="oh-tap-row" style={greyLinkStyle} data-setup-link="keys">
             Open the API keys page ↗
           </a>
@@ -560,7 +557,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
         {keyField(`${commandCode.label} API key`, `Paste your ${commandCode.label} API key`, `Stored only in this browser. It is sent to ${commandCode.label} and nowhere else.`)}
         <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
           <span style={{ ...labelStyle, display: "inline", marginBottom: 0 }}>Model</span>
-          <span data-no-translate style={{ fontSize: "0.84rem", fontWeight: 750 }}>GLM 5.3 Flash</span>
+          <span data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>GLM 5.3 Flash</span>
         </div>
         <NoRequestLimitRow />
       </div>
@@ -583,12 +580,12 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
             {groupedProviders().map(([group, options]) => (
               <optgroup key={group} label={group}>
                 {options.map((option) => (
-                  <option key={option.value} value={option.value} style={{ color: "black" }}>
+                  <option key={option.value} value={option.value} style={{ color: "var(--orb-text)" }}>
                     {option.label} — {option.description}
                   </option>
                 ))}
                 {options.some((option) => option.value === LOCAL_AI_STUDIO_TEMPLATE.provider) && (
-                  <option value={LOCAL_AI_STUDIO_TEMPLATE.id} style={{ color: "black" }}>
+                  <option value={LOCAL_AI_STUDIO_TEMPLATE.id} style={{ color: "var(--orb-text)" }}>
                     {LOCAL_AI_STUDIO_TEMPLATE.name} — a model running in the Local AI Studio app
                   </option>
                 )}
@@ -637,64 +634,16 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   );
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Set up your AI provider"
-      data-setup-choice-open={choice || "none"}
-      style={{
-        alignItems: "center",
-        background: "rgba(0,0,0,0.42)",
-        backdropFilter: "blur(6px)",
-        WebkitBackdropFilter: "blur(6px)",
-        display: "flex",
-        inset: 0,
-        justifyContent: "center",
-        // Clear of a notch and a home indicator (the insets are 0 elsewhere).
-        padding: `calc(1rem + ${SAFE_TOP}) calc(1rem + ${SAFE_RIGHT}) calc(1rem + ${SAFE_BOTTOM}) calc(1rem + ${SAFE_LEFT})`,
-        position: "fixed",
-        zIndex: 10040,
-      }}
-    >
-      <div
-        style={{
-          background: "var(--oh-ui-overlay-strong, rgba(32,32,35,0.965))",
-          border: "1px solid var(--oh-hud-border)",
-          borderRadius: "16px",
-          boxShadow: "var(--oh-hud-shadow)",
-          color: "white",
-          fontFamily: "sans-serif",
-          maxHeight: `calc(${APP_HEIGHT} - 2rem - ${SAFE_TOP} - ${SAFE_BOTTOM})`,
-          overflowY: "auto",
-          padding: "1.35rem 1.4rem 1.2rem",
-          width: choice ? DIALOG_WIDTH_STYLE.steps : DIALOG_WIDTH_STYLE.chooser,
-        }}
-      >
-        {phone ? (
-          <div style={{ alignItems: "flex-start", display: "flex", gap: "0.75rem", justifyContent: "space-between" }}>
-            <div style={{ fontSize: "1.05rem", fontWeight: 900 }}>Set up your AI provider</div>
-            <button
-              type="button"
-              className="oh-tap"
-              onClick={onDismiss}
-              aria-label="Not now"
-              title="Not now"
-              style={{ background: "none", border: "none", color: "rgba(255,255,255,0.55)", cursor: "pointer", display: "flex", flexShrink: 0, fontSize: "1.1rem", lineHeight: 1, margin: "-0.6rem -0.7rem 0 0", padding: "0.15rem 0.3rem" }}
-            >
-              ✕
-            </button>
-          </div>
-        ) : (
-          <div style={{ fontSize: "1.05rem", fontWeight: 900 }}>Set up your AI provider</div>
-        )}
-
+    <Dialog title="Set up your AI provider" icon="settings" closeLabel="Not now" onClose={onDismiss}
+      className={choice ? "provider-setup" : "provider-choices"}>
+      <div key={choice} className="orb-body" data-setup-choice-open={choice || "none"}>
         {choice === null && chooser}
         {choice === "gemini" && geminiSteps}
         {choice === "commandcode" && commandCodeSteps}
         {choice === "custom" && customSteps}
 
         {error && (
-          <div style={{ color: "#fca5a5", fontSize: "0.76rem", marginTop: "0.7rem" }}>{error}</div>
+          <div role="alert" style={{ color: "var(--orb-risk)", fontSize: "var(--orb-small)", marginTop: "0.7rem" }}>{error}</div>
         )}
 
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.5rem", justifyContent: "flex-end", marginTop: "1.1rem" }}>
@@ -725,7 +674,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
 

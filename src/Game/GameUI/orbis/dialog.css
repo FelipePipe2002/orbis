@@ -15,3 +15,12 @@
     .orb-dialog > .orb-cut { display: none; }
     .orb-dialog > .orb-head { padding-inline: var(--orb-2); }
 }
+
+.orb-dialog.provider-setup { width: min(42rem, var(--dialog-width)); }
+.orb-dialog.provider-choices { width: min(53rem, var(--dialog-width)); }
+:is(.provider-setup, .provider-choices) .orb-body { overflow-y: auto; }
+:is(.provider-setup, .provider-choices) [data-setup-choice]:hover { outline: 1px solid var(--orb-line-chosen); }
+@media (pointer: coarse), (max-width: 767px) {
+    :is(.provider-setup, .provider-choices) :is(input, select, button, a) { min-height: 44px; }
+    :is(.provider-setup, .provider-choices) button[aria-pressed] { min-width: 44px; }
+}

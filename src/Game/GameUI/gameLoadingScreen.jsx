@@ -1,3 +1,5 @@
+import { Scale } from "./orbis/parts.jsx";
+import "../../runtime/loading.css";
 import React, { useEffect, useRef, useState } from "react";
 import { useWorldState } from "../Map/useWorldState.js";
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT } from "../../runtime/mobileUi.js";
@@ -112,9 +114,9 @@ export const useGameLoading = () => {
 // (libraryBar.jsx DEFAULT_SCENARIO_COVER): the screen keeps the same shape
 // whether or not the scenario brought a picture.
 const DEFAULT_COVER = "/scenario-placeholder.webp";
-const textShadow = "0 2px 14px rgba(0,0,0,0.7)";
 
-// The scenario's cover, full bleed, with the logo turning in the bottom corner
+
+// The scenario's cover, full bleed, with the logo in the bottom corner
 // and the name and status beside it on a flat dark strip: the picture is the
 // screen, and the strip stays legible whatever the picture is.
 export const GameLoadingScreen = ({ gameName = "", scenarioName = "", countryName = "", coverUrl = "", phase = "world" }) => (
@@ -123,9 +125,9 @@ export const GameLoadingScreen = ({ gameName = "", scenarioName = "", countryNam
     role="status"
     aria-live="polite"
     style={{
-      background: "#0c0c0e",
-      color: "white",
-      fontFamily: "sans-serif",
+      background: "var(--orb-panel)",
+      color: "var(--orb-text)",
+      fontFamily: "var(--orb-body)",
       inset: 0,
       overflow: "hidden",
       position: "fixed",
@@ -138,40 +140,26 @@ export const GameLoadingScreen = ({ gameName = "", scenarioName = "", countryNam
       aria-hidden="true"
       style={{
         background: `url("${String(coverUrl || DEFAULT_COVER).replaceAll('"', "%22")}") center/cover no-repeat, `
-          + `url("${DEFAULT_COVER}") center/cover no-repeat #0c0c0e`,
+          + `url("${DEFAULT_COVER}") center/cover no-repeat var(--orb-panel)`,
         inset: 0,
         position: "absolute",
       }}
     />
-    <div
-      style={{
-        alignItems: "flex-end",
-        background: "rgba(8,8,10,0.8)",
-        bottom: 0,
-        display: "flex",
-        gap: "1.5rem",
-        justifyContent: "space-between",
-        left: 0,
-        // Clear of a phone's home indicator, and of the notch when it is
-        // turned sideways (all 0 on a desktop).
-        padding: `1.25rem calc(2rem + ${SAFE_RIGHT}) calc(1.5rem + ${SAFE_BOTTOM}) calc(2rem + ${SAFE_LEFT})`,
-        position: "absolute",
-        right: 0,
-      }}
-    >
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: "1.35rem", fontWeight: 900, letterSpacing: "0.02em", textShadow }}>
+    <div className="ss-hud"
+      style={{ padding: `20px calc(5vw + ${SAFE_RIGHT}) calc(20px + ${SAFE_BOTTOM}) calc(5vw + ${SAFE_LEFT})` }}>
+      <div className="ss-title">
+        <img src="/logo.png" alt="" width="54" height="54" />
+        <div>
           {gameName || scenarioName || "Orbis"}
+          {(scenarioName || countryName) && (
+            <small>{[gameName && scenarioName, countryName].filter(Boolean).join(" · ")}</small>
+          )}
         </div>
-        {(scenarioName || countryName) && (
-          <div style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.85rem", marginTop: "0.3rem", textShadow }}>
-            {[scenarioName, countryName].filter(Boolean).join(" · ")}
-          </div>
-        )}
-        <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.7rem", letterSpacing: "0.1em", marginTop: "0.9rem", textShadow, textTransform: "uppercase" }}>
-          {PHASES[phase] ?? PHASES.world}        </div>
       </div>
-      <img className="oh-loading-logo" src="/logo.png" alt="" style={{ flexShrink: 0, height: "4rem", width: "4rem" }} />
+      <div className="ss-meter">
+        <div className="ss-head">{PHASES[phase] ?? PHASES.world}</div>
+        <Scale count={3} current={Math.max(0, Object.keys(PHASES).indexOf(phase))} />
+      </div>
     </div>
   </div>
 );

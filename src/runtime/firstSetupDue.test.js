@@ -51,6 +51,6 @@ test("the language page greets in many languages, then the theme page follows th
   assert.match(setup, /const choices = UI_THEME_PRESETS/);
   assert.match(setup, /choices\.map/);
   const css = read("src/Game/GameUI/firstSetup.css");
-  assert.match(css, /\.oh-setup \{[\s\S]*?background: var\(--oh-ui-bg, #0f0f11\);/, "drawn in the theme it is choosing");
+  assert.match(css, /\.oh-setup \{[\s\S]*?background: var\(--orb-ground\);/, "drawn in the theme it is choosing");
   assert.match(css, /z-index: 2147482500;/, "above the notices, under the download prompt");
 });
