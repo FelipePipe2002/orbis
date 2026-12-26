@@ -21038,7 +21038,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const drafts = [];
       const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, earlier: there.before.map((one) => one.text), again });
       const ask = async (again = false) => {
-        const asked = careful ? forOnePage(request, { meeting, hour: some[0].hour, number: at + 1, attempt: drafts.length }) : request;
+        const asked = careful ? forOnePage(request, { meeting, where: slot?.where, hour: some[0].hour, number: at + 1, attempt: drafts.length }) : request;
         const answer = await askLocalText(PERSON_PAGES_TASK, { ...asked, signal });
         drafts.push(answer);
         return read(answer, again);
@@ -21062,7 +21062,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const town = async (name) => { const at = gazetteer.find(name, { exact: true, country: context.country, kind: "city" })?.point; return at ? { name, lng: at[0], lat: at[1] } : null; };
       for (const page of pages) {
         const home = (life && termAt(life, person, page.date)?.town) || "";
-        for (const name of [...placesIn(page.text, names), home].filter(Boolean)) { page.at = await town(name); if (page.at) break; }
+        for (const name of [...placesIn(page.text, names, normalizeArray(writer.week?.hours).map((hour) => hour.meeting).filter(Boolean)), home].filter(Boolean)) { page.at = await town(name); if (page.at) break; }
         page.at ??= person.place ?? undefined;
       }
     } catch (error) { logDebugEvent("turn", "Where the pages are could not be found; the map stays.", error, { verbose: true }); }

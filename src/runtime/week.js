@@ -40,7 +40,9 @@ export const normalizeWeek = (raw) => {
   const meetings = new Map();
   for (const hour of all) {
     const key = meetingKey(hour.meeting);
-    if (key && hour.with) meetings.set(JSON.stringify([hour.with, key]), hour);
+    if (!key || !hour.with) continue;
+    if (key === meetingKey(hour.where)) hour.where = "";
+    meetings.set(JSON.stringify([hour.with, key]), hour);
   }
   const hours = [...meetings.values(), ...all.filter((one) => !one.meeting).slice(0, WEEK_MOST)];
   return hours.length ? { key: clean(raw.key, 400), since: clean(raw.since, 20), hours } : null;
@@ -73,7 +75,8 @@ export const withMeeting = (person, who, change) => {
     while (reserved.some((one) => one.id === `m${n}`)) n += 1;
     rest.push({
       ...before, id: before?.id || `m${n}`, meeting, with: who, days,
-      what: change.what || before?.what || meeting, where: change.where || before?.where,
+      what: change.what || before?.what || meeting,
+      where: change.where && meetingKey(change.where) !== meetingKey(meeting) ? change.where : before?.where,
       others: change.others || before?.others, part: isPart(change.part) ? change.part : before?.part || "evening",
     });
   }

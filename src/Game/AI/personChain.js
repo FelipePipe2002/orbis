@@ -10,7 +10,7 @@
 // came of a plan, who comes and why, what the scenario's story brings), and what goes into those between: somebody of an earlier page, a
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
-import { hourFor, meetingsIn, meetingTold } from "../../runtime/week.js";
+import { hourFor, meetingKey, meetingsIn, meetingTold } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { nameTold } from "../../runtime/lore.js";
 import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
@@ -133,7 +133,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const meetings = partial ? [] : meetingsIn(person, from, span, Math.max(1, Math.round(count / 3)), nearby);
   if (meetings.length) beats = [...beats, ...meetings.map(({ date, hour }, index) => ({
     id: `w${index}`, date, hour: HOUR_OF[hour.part], week: hour.id,
-    told: `Today you attend the agreed meeting. Use its name and place: ${meetingTold(hour)}. Show what happens there this time.`,
+    told: `Today you attend the agreed meeting. “${hour.meeting}” names the gathering, never a place.${hour.where ? ` The venue is ${hour.where}.` : ""} The arrangement is ${meetingTold(hour)}. Show what happens there this time.`,
   }))].sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
   const extra = Math.max(0, count - beats.length);
   // (On the days that have least in them.)
@@ -220,9 +220,9 @@ export const readIdeas = (answer, events, person = null) => { const items = item
 
 // The places a page names, as they stand on it: whole names with a capital, inside a sentence, and nobody's own. (For the map, which goes
 // where the page is: gameplay.js.)
-export const placesIn = (told, names = []) => {
+export const placesIn = (told, names = [], meetings = []) => {
   const people = new Set(names.flatMap((name) => name.toLowerCase().split(/\s+/)));
-  return [...new Set([...told.matchAll(/(?<=[\p{Ll},] )\p{Lu}[\p{L}’'-]{2,}(?: \p{Lu}[\p{L}’'-]+)?/gu)].map(([name]) => name.replace(/[’']s$/, "")).filter((name) => !name.toLowerCase().split(/\s+/).some((word) => people.has(word))))].slice(0, 6);
+  return [...new Set([...told.matchAll(/(?<=[\p{Ll},] )\p{Lu}[\p{L}’'-]{2,}(?: \p{Lu}[\p{L}’'-]+)?/gu)].map(([name]) => name.replace(/[’']s$/, "")).filter((name) => !meetings.some((label) => meetingKey(label) === meetingKey(name)) && !name.toLowerCase().split(/\s+/).some((word) => people.has(word))))].slice(0, 6);
 };
 
 // ---- How they are told ---------------------------------------------------------------------------------
@@ -280,6 +280,24 @@ const SET_OUT = /^\s*You(?: have)? set out to do this,? in your own words\s*:\s*
 // (Now and then it leaves out the "#" before the number: a month was told twice for that, and then in the old way.)
 // (One spilled bottle of ink was two pages, one after the other, half of it in the same words.)
 const tellsAgain = (told, others) => { const own = new Set(stems(told)); return others.some((other) => { const theirs = new Set(stems(other)); return own.size > 14 && [...own].filter((word) => theirs.has(word)).length > Math.min(own.size, theirs.size) * 0.6; }); };
+// Only unambiguous descriptions of physical entry. Someone can still
+// attend, start, leave or talk about an event by name.
+export const entersMeetingName = (told, meeting) => {
+  const key = meetingKey(meeting);
+  if (!key) return false;
+  for (const match of told.matchAll(/\b(?:walk(?:s|ed|ing)?|step(?:s|ped|ping)?|go(?:es|ing)?|went|head(?:s|ed|ing)?|come(?:s)?|came|rush(?:es|ed|ing)?)\s+(?:inside|into)\s+|\benter(?:s|ed|ing)?\s+/gi)) {
+    const rest = told.slice(match.index + match[0].length);
+    const words = rest.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+    let name = "";
+    for (const word of words) {
+      name += " " + word;
+      if (meetingKey(name) === key) return true;
+      if (name.length > meeting.length + 12) break;
+    }
+  }
+  return false;
+};
+
 export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], again = false, you = null, earlier = [] } = {}) => {
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
   const talks = mute.map((name) => name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((name) => new RegExp(`(?:[”"],?\\s*(?:says|asks|whispers|replies|mutters|adds|answers|said) ${name}\\b)|(?:\\b${name} (?:says|asks|whispers|replies|mutters|adds|answers|said)\\b)`, "u"));
@@ -296,6 +314,8 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   const read = [];
   return events.flatMap((event, index) => {
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
+    const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;
+    if (meeting && entersMeetingName(rest.join(" "), meeting)) return [];
     // (And on one page nothing twice, however short: a flatmate looked for his key and said forty times “I lost it,” he says.)
     const here = new Set();
     const own = event.of === "opening";

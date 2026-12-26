@@ -1,11 +1,27 @@
 /*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStuck, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { isStuck, entersMeetingName, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
 const roll = () => 0.4;
+
+test("a gathering has a name and a separate venue, also on a retry and on the map", () => {
+  const meeting = "The Paper Trail";
+  const hour = { meeting, id: "m1", with: "Pia", days: [3], what: "trade books", where: "Reading Hall", part: "evening" };
+  const you = normalizePerson({ ...eli, week: { hours: [hour] } });
+  const event = { week: "m1", date: "2026-07-15" };
+  const words = "Pia slides you a parcel with a note tucked under the string. “I thought you wanted my copy. I have been looking for yours all week,” she says.";
+  const page = (line) => "# 1. A swap\n" + line + " " + words;
+  assert.equal(entersMeetingName("We step inside Paper Trail.", meeting), true);
+  for (const again of [false, true]) {
+    assert.deepEqual(readPages(page("You walk into The Paper Trail."), [event], { you, again }), []);
+    assert.equal(readPages(page("You walk into Reading Hall for The Paper Trail."), [event], { you, again }).length, 1);
+  }
+  assert.deepEqual(placesIn("We attend Paper Trail in Raven Hill.", [], [meeting]), ["Raven Hill"]);
+  assert.equal(normalizePerson({ ...eli, week: { hours: [{ ...hour, where: "Paper Trail" }] } }).week.hours[0].where, "");
+});
 
 test("a new acquaintance can share the current residence or just visit", () => {
   const residence = { town: "The Island", lives: "the Oak hall" };

@@ -126,7 +126,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         activity: words(0, 120, "What they do at that weekly meeting and any exact hour agreed. Leave out its name, weekday and place. Empty if unchanged or unspecified."),
         weekday: pick(["none", ...WEEKDAYS], "The NEW weekday of a weekly meeting. Otherwise none."),
         part: pick(["none", ...PARTS], "Time of the weekly meeting if stated."),
-        where: words(0, 90, "Where the weekly meeting takes place. Empty if unspecified."),
+        where: words(0, 90, "The physical venue of the weekly meeting. Never put the name of the event here. Empty if unspecified or unchanged."),
         others: words(0, 100, `Who else attends besides ${person.name} and ${who}. Empty unless named.`),
         agreed: words(0, 180, `That, in one sentence, with names and not "we": who does what, or where they meet. Empty when nothing is settled.`),
         work: pick(Object.values(TAKEN), `Whether ${one.name} has offered work to ${person.name}, and what ${person.name} has said to it.`),
