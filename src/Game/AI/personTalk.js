@@ -227,6 +227,25 @@ const plain = (value, name) => text(value, 700).replace(new RegExp(`^${name.repl
 // form. Check only the two lines they actually exchanged. An alternative
 // time or a choice of days still needs the other person's answer.
 const TOGETHER = "keeps that day and time, even if something else is required";
+// Whether the player has just given up a weekly meeting: their own words say so, and nobody has to agree to it. Asked before the other has
+// answered, and of nothing else. (Read off the whole talk, it went by the answer: "I don't remember agreeing to cancel", said a flatmate, and
+// the game night stood in the calendar for good.)
+const GIVES_UP = "gives it up for good and will not come any more";
+const MEANS = Object.freeze([GIVES_UP, "cannot come one time only", "wants another day, hour or place for it", "asks or wonders about it, and nothing is decided", "speaks of something else"]);
+export const buildStopsRequest = (person, who, said, { language = "" } = {}) => {
+  const meetings = meetingsWith(person, who);
+  return meetings.length ? {
+    tool: { name: "submit_stops", description: "What the speaker means.", schema: record({
+      about: pick(["none of them", ...meetings.map((one) => one.meeting)], "Which of the weekly meetings the words are about, also where it is not named."),
+      means: pick(MEANS, `What ${person.name} says of it in these words, taken as they stand.`),
+    }) },
+    systemPrompt: [`${person.name} says something to ${who}. They have this every week:\n${meetings.map((one) => `- ${meetingTold(one)}`).join("\n")}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+    userMessage: `${person.name}: ${said}`,
+  } : null;
+};
+export const readStops = (answer, person, who) => (answer?.means === GIVES_UP ? meetingsWith(person, who).find((one) => one.meeting === answer.about)?.meeting ?? "" : "");
+export const stopsTold = (person, meeting) => (meeting ? `[It has just happened]\nWith these last words ${person.name} has given up “${meeting}”, for good, and it is over. That is for ${person.name} to say. You may be hurt, relieved, or make a joke of it; you do not say that it goes on.` : "");
+
 export const checkQualifiedWeek = async (answer, request, { person, who, said, replied, language }, ask) => {
   if (answer?.answer !== "says yes on a condition") return answer;
   // A single date with a name and a weekly weekday but no actual
@@ -313,8 +332,9 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   // agreements, so two people can have identically named meetings.
   const target = answer.which && answer.which !== "none" ? answer.which : answer.meeting;
   const which = meetingsWith(person, who).find((hour) => meetingKey(hour.meeting) === meetingKey(target))?.meeting;
-  const weekly = answer.settled === SETTLED.weekly && (yes || (conditional && WEEKDAYS.includes(answer.weekday)));
-  const ending = answer.settled === SETTLED.end && which && (yes || conditional);
+  const stopped = answer.stops ? meetingsWith(person, who).find((hour) => hour.meeting === answer.stops)?.meeting : "";
+  const weekly = !stopped && answer.settled === SETTLED.weekly && (yes || (conditional && WEEKDAYS.includes(answer.weekday)));
+  const ending = stopped || (answer.settled === SETTLED.end && which && (yes || conditional));
   const named = talkedSum(person, one, said);
   return {
     // (Work somebody only speaks of is not given yet.)
@@ -325,7 +345,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(weekly ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
-    ...(ending ? { meeting: { which, end: true } } : {}),
+    ...(ending ? { meeting: { which: stopped || which, end: true } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${one.name} hands`) ? { money: "gets" } : {}),
   };

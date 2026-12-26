@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer } from "./personTalk.js";
+import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
 import { layDays, chainTold } from "./personChain.js";
@@ -64,6 +64,10 @@ test("both sides of a declined favour are marked and undo restores only removed 
   assert.deepEqual(no.people[0].talk.map((line) => line.declined), [true, true]);
   const moved = talk(no, "Monday?", { which: "River Walk", weekday: "Monday", settled: "they agree to meet every week or change their weekly meeting" });
   assert.deepEqual(moved.facts.map((f) => f.id), ["b"]);
+  // (Whoever gives it up has given it up, whatever the other says to it.)
+  const left = talk(moved, "I won't come any more.", { answer: "says no", settled: "nothing is settled yet", stops: "River Walk" });
+  assert.equal((left.week?.hours ?? []).some((hour) => hour.meeting), false);
+  assert.ok(talk(moved, "Shall we stop?", { answer: "says no", settled: "nothing is settled yet", stops: "" }).week.hours.some((hour) => hour.meeting));
   const closed = talk(moved, "End it?", { which: "River Walk", settled: "they agree to end a weekly meeting" });
   assert.deepEqual(closed.facts.map((f) => f.id), ["b"]);
   const restored = withTalkBegunAnew(normalizePerson(closed), who);
@@ -174,7 +178,7 @@ test("a weekly meeting survives a new timetable and can move, end or be taken ba
   const dates = (nearby) => layDays(agreed, [], { from: date, days: 21, count: 9, nearby }).filter((one) => one.of).map((one) => one.date);
   assert.deepEqual(dates((one, day) => one.name === who && day < "2026-07-30"), ["2026-07-23"]);
   assert.deepEqual(dates((one, day) => one.name === who && day >= "2026-07-30"), ["2026-07-30", "2026-08-06"]);
-  assert.ok(pages.every((one) => /River Circle every Thursday morning with Lucho Benitez and Ana at Pier 6/.test(one.told)));
+  assert.ok(pages.every((one) => /you and Lucho Benitez call “River Circle”, with Ana: .+, at Pier 6\. You are both there/.test(one.told)));
   const lived = withDaysLived(agreed, { between: chainTold(pages.map((one) => ({ ...one, title: "A visit", text: "You both arrive." }))).between }, { from: date, to: "2026-08-09" });
   const next = normalizePerson(withWeek(lived, hours, { date: "2026-08-20", stage: "new" }));
   assert.equal(meetingsWith(next, who)[0].last, "2026-08-06");
@@ -287,4 +291,20 @@ test("what is said between the asterisks and told outside of them is what is sai
   const person = { name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] };
   assert.equal(readSaid("*Filch is a nuisance,* I say, my voice tight. *He has no sense of humour at all.* I tap my notebook. *And yes, I finished the map.*", person, "Pim"), "Filch is a nuisance. He has no sense of humour at all. And yes, I finished the map.");
   assert.equal(readSaid("*taps the notebook with her quill* I finished the map. The stairs are difficult.", person, "Pim"), "*taps the notebook with her quill* I finished the map. The stairs are difficult.");
+});
+
+test("whether a weekly meeting is given up is asked of the player's words alone", () => {
+  const who = "Ana Ruiz";
+  const person = withMeeting(carlos(), who, { meeting: "River Walk", weekday: "Sunday", where: "the park" });
+  assert.equal(buildStopsRequest(carlos(), who, "I stop."), null);
+  const { tool, userMessage, systemPrompt } = buildStopsRequest(person, who, "I won't come any more.");
+  assert.equal(userMessage, "Carlos Gomez: I won't come any more.");
+  assert.match(systemPrompt, /River Walk every Sunday/);
+  const [gives, once] = tool.schema.properties.means.enum;
+  assert.equal(readStops({ about: "River Walk", means: gives }, person, who), "River Walk");
+  assert.equal(readStops({ about: "River Walk", means: once }, person, who), "");
+  assert.equal(readStops({ about: "none of them", means: gives }, person, who), "");
+  assert.equal(readStops(null, person, who), "");
+  assert.match(stopsTold(person, "River Walk"), /given up “River Walk”/);
+  assert.equal(stopsTold(person, ""), "");
 });

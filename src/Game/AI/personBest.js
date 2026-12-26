@@ -120,7 +120,7 @@ export const forOnePage = (request, { meeting, where, hour, number, attempt = 0 
   ...request, userMessage: [request.userMessage,
     "Give this event its own short, unused headline. Aim for 130 words. Open inside the action with fresh words, without restating the note or announcing the day. Keep names exact.",
     "Let us hear the conversation. Give one person a line only they would say and let the other react. Make clear who wants what, where everyone is and who holds each thing at the end. Keep the consequences consistent.",
-    meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is the name of the gathering, never a building.${where ? ` They meet at ${where}.` : ""} Use the exact name “${meeting}” in the first two sentences of the paragraph, in speech or in the action. Keep weekdays out of the headline.` : "",
+    meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is what they call their get-together${where ? `, and they meet here: ${where}` : ""}. The exact words “${meeting}” must stand once on this page, inside a line somebody speaks. Never begin the page with them. Keep weekdays out of the headline.` : "",
     number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
     attempt ? "Try a different opening and headline. Start with a concrete detail or a line of dialogue. Keep the events, but use your own phrasing throughout." : "",
   ].filter(Boolean).join("\n"),

@@ -10,7 +10,7 @@
 // came of a plan, who comes and why, what the scenario's story brings), and what goes into those between: somebody of an earlier page, a
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
-import { hourFor, meetingKey, meetingsIn, meetingTold } from "../../runtime/week.js";
+import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { nameTold } from "../../runtime/lore.js";
 import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
@@ -133,7 +133,8 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const meetings = partial ? [] : meetingsIn(person, from, span, Math.max(1, Math.round(count / 3)), nearby);
   if (meetings.length) beats = [...beats, ...meetings.map(({ date, hour }, index) => ({
     id: `w${index}`, date, hour: HOUR_OF[hour.part], week: hour.id,
-    told: `Today you attend the agreed meeting. “${hour.meeting}” names the gathering, never a place.${hour.where ? ` The venue is ${hour.where}.` : ""} The arrangement is ${meetingTold(hour)}. Show what happens there this time.`,
+    // (Told that the name "is never a place", a page began so: “The Broken Deck is never a place, it is the kitchen table.”)
+    told: `Today it is time again for what you and ${hour.with} call “${hour.meeting}”${hour.others ? `, with ${hour.others}` : ""}: ${hour.what}${hour.where ? `, ${/^(?:at|in|on|by|under|behind|outside|near) /i.test(hour.where) ? "" : "at "}${hour.where}` : ""}. You are both there, and something happens this time.`,
   }))].sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
   const extra = Math.max(0, count - beats.length);
   // (On the days that have least in them.)

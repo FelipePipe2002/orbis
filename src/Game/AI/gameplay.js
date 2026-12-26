@@ -562,7 +562,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
@@ -21207,7 +21207,11 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const recalled = await recallPages(person, words, { who, skip: new Set(lived), most: 3, signal });
   const about = { ...context, recalled, shared: await loreFor(loreKnownTo(person, person.people.find((one) => one.name === who)).filter((passage) => passage.known !== "all" || person.lore.length < 12), words, { most: 4, signal }), roll: hash(`${who}:${context.date}:times`) };
   // (First what they say, as anybody talks; then what it settles.)
+  // (But for a weekly meeting they give up: that is theirs to say, and whoever answers knows it.)
+  const quits = buildStopsRequest(person, who, words, context);
+  const stops = quits ? readStops(await askLocalModel(PERSON_TALK_TASK, { ...quits, signal }).catch((error) => { if (signal?.aborted) throw error; return null; }), person, who) : "";
   const asked = buildSaidRequest(person, who, words, about);
+  if (stops) asked.systemPrompt += `\n\n${stopsTold(person, stops)}`;
   const first = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal });
   const again = isNovel(first) ? await askLocalTalk(PERSON_TALK_TASK, { ...asked, systemPrompt: `${asked.systemPrompt}\n\n${PLAY}`, signal }) : "";
   const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who)];
@@ -21240,7 +21244,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
       return null;
     }
   });
-  const reply = readTalk({ ...interpretation, says: replied }, person, who, words, context);
+  const reply = readTalk({ ...interpretation, stops, says: replied }, person, who, words, context);
   if (!reply) throw new Error("They did not answer. Try again.");
   // (What one of the scenario's own people wants in life is not changed by a talk.)
   if (context.life && castOf(context.life, who)) reply.wants = "";
