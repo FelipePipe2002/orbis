@@ -32,6 +32,7 @@ export const TASK_TEMPERATURES = Object.freeze({
   personPages: 0.8,
   personEditor: 0.5,
   personThreads: 0.2,
+  personFacts: 0.2,
   personWeek: 0.7,
   personInitiative: 0.9,
   personBest: 0,

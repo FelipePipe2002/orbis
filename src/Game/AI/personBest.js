@@ -8,6 +8,7 @@
 // settled; so he reads the plot, before a page is written.
 // For a model on the player's own computer (gameplay.js isAnsweredLocally): elsewhere every try is a request that is paid for.
 import { feelingWord } from "../../runtime/person.js";
+import { factsTold } from "./personChain.js";
 import { inLanguage, text, worldLine } from "./personRequest.js";
 
 export const PERSON_BEST_TASK = "personBest";
@@ -83,7 +84,7 @@ export const bestOf = async (kind, all, { about = "", note = "", ask }) => {
 // ---- The editor of the plot ---------------------------------------------------------------------------------
 
 // `events`: as they were thought up (personChain.js readIdeas).
-export const buildEditorRequest = (person, events, { loose = [], before = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
+export const buildEditorRequest = (person, events, { settled = [], loose = [], before = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
   systemPrompt: [
     "You are the story editor of a life game that is told in pages, and have the plot of its next days on your desk. You are strict and practical, and know what makes somebody turn a page: people who want something of each other.",
     // (He asked for a blood oath behind a door, and for a letter from a small sister that foretold something dreadful.)
@@ -91,6 +92,7 @@ export const buildEditorRequest = (person, events, { loose = [], before = [], co
     worldLine({ country, date: from, facts, rules }),
     person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 200)}` : ""}`).join("\n")}` : "",
     list(before).length ? `[What was before]\n${before.map((page) => `- ${page.date}, ${page.title}: ${text(page.text, 480)}`).join("\n")}` : "",
+    factsTold(settled),
     list(loose).length ? `[Still open]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "",
     inLanguage(language),
   ].filter(Boolean).join("\n\n"),

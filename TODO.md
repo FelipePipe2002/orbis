@@ -14,7 +14,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | | Task | Size |
 |---|---|---|
 | **A. A life that answers** | *the main work now* | |
-| [A2](#a2-facts-that-hold) | Facts that hold | medium |
 | [A3](#a3-what-you-do-leaves-something) | What you do leaves something | large |
 | [A4](#a4-plans-with-something-at-stake) | Plans with something at stake | medium |
 | [A5](#a5-the-week-in-one-look) | The week in one look | small |
@@ -48,24 +47,23 @@ Three lives played with the local 35B were read page by page: Eli (seven weeks a
 | Everybody becomes the same | Nell's eight school skills began between 1 and 14, and after 22 months all lie between 36 and 41 |
 | The same things come back | Of Eli's 89 pages, the wooden knight stands on 20, ink on 14, quills on 9 |
 | People want errands | Hermione and Flitwick want the very same thing, for a Monday that is long over |
-| Facts slip | A key is to be back "by Tuesday noon", said on a Tuesday |
 
 ### In what order
 
-1. **A2.** Everything else rests on the story remembering rightly. (What is open and comes back, an ordinary week, and others who come with ideas of their own are built: `runtime/threads.js`, `runtime/week.js`, `runtime/initiative.js`, [playing-a-person.md](docs/playing-a-person.md).)
-2. **A3, A4 and A5.** Here the player feels it most.
-3. **A6 and A7.**
-4. **A8.** It asks most of the scenarios.
+(What is open and comes back, an ordinary week, others who come with ideas of their own, and facts that hold are built: `runtime/threads.js`, `week.js`, `initiative.js`, `facts.js`; [playing-a-person.md](docs/playing-a-person.md).)
 
-After each of the four, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
+1. **A3, A4 and A5.** Here the player feels it most.
+2. **A6 and A7.**
+3. **A8.** It asks most of the scenarios.
+
+After each of the three, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
 
 ### How long a turn may take
 
-The player is content with up to **five minutes**. Five days of Eli took 301 seconds, and four of Tomás 282, of which some 130 ran behind the pages ([what changed lately](docs/latest-changes.md)). So what is new has to be paid for:
+The player is content with up to **five minutes**. Five days of Eli took 301 seconds and four full ones, later, some 270 until the pages could be read, and four of Tomás 282, of which some 130 ran behind the pages ([what changed lately](docs/latest-changes.md)). So what is new has to be paid for:
 
 | | Seconds |
 |---|---|
-| A2, facts checked | + 5, most of it by code |
 | A3, marks and later consequences | + 10 |
 | A4, risk and outcome | + 5 |
 | Free pages told twice instead of three times (`TRIES` in `personBest.js`); the player's own plans stay at three | − 40 |
@@ -84,25 +82,6 @@ These are estimates. Measure each when it is built.
 
 ---
 
-### A2. Facts that hold
-
-**Why.** One wrong fact breaks the spell. Seen: "by Tuesday noon" on a Tuesday; "Friday, 19 October" on a Saturday; Julian wants money for a medical bill while his page speaks of debt collectors; Gryffindors sitting in the Ravenclaw common room; Sophie, eight years old and at home in York, standing behind her brother in his tower, though those who write were told that she is far away and only writes.
-
-**Today.** The pages know the days before as text, and `near` (`personContextOf`) says where the player's person lives. What is settled is not written down anywhere by itself. The marks for a page (`personBest.js`, "holds") ask whether it goes against its note or what was before.
-
-**What we want.**
-- **One short list of what is settled:** who has what, where things are, who knows what, what somebody is going through. Kept up after the days as the threads are (`withThreadsHeld`), behind the pages.
-- **Days and dates are checked by code.** The weekday of a date is worked out; a day named on a page for something to come has to lie after it. What can be put right is put right, else the try is not taken.
-- **Who can be where** comes from the scenario, as a sentence on a place ("only for pupils of the House"), and is given to the plot and the editor.
-- **Of the three tries of a page, one that breaks the list is not taken.** Nor one in which somebody is there who is known to be somewhere else (`far`, `away`).
-- **A match nobody played** (a page that hangs, passed over) is told in the referee's words, in the third person: "you, lacking experience, makes a reckless move". It should be a page like the others.
-
-**How.** The list is given to the plot, the editor, the pages and the marks. Keep it under some 15 lines: the long notes were copied out. An object that changes hands on a page changes it on the list.
-
-**Done when.** A month of Eli read by hand has no more than two broken facts, and no wrong weekday.
-
----
-
 ### A3. What you do leaves something
 
 **Why.** "Actually feel that I can change and do things." Now a plan leaves a page, a feeling a few points up, and a little practice. Two weeks later nothing shows that it was done.
@@ -115,7 +94,7 @@ These are estimates. Measure each when it is built.
 **What we want.**
 
 1. **A mark for every plan.** One or two, of a short list of kinds: something you have, a place you can go, something you can do, what people think of you, somebody's trust, a door that has closed, a new thread. One line under the page: *You have the key to the workshop now.*
-2. **"Yours": a list that counts.** What you have, may enter and are known for. The referee and the writers are given it: with the key you get into the workshop, without it you do not. The player sees it under *Myself*.
+2. **"Yours": a list that counts.** What you have, may enter and are known for. (What you have is known already: `person.facts`. Nobody has shown it to the player yet, nor asked the referee to go by it.) The referee and the writers are given it: with the key you get into the workshop, without it you do not. The player sees it under *Myself*.
 3. **It comes back later.** For a bold, kind or foolish deed one consequence is thought up at once, kept hidden and told one to four weeks later. It names what it goes back to: *He remembers who held the lamp.*
 4. **The world is told differently.** Where a deed touches the scenario's own story, the next points are asked again with it. Check that this also happens for small deeds that add up.
 
@@ -186,7 +165,7 @@ These are estimates. Measure each when it is built.
 - **A want of weeks:** what they are after, why, what stands in the way, and the next step. It moves on without the player, for better or worse, and one hears of it. No two want the same; one whose day is over goes.
 - **Relations in steps that are earned,** each with a scene of its own: somebody you know, a friend, one who trusts you with a secret, one who stands up for you. Also a rival, a quarrel, and making up. For somebody the player's age as well as for a boss or a parent.
 - **They have each other,** in twos and in groups, and the player can come to belong to one: from somebody they know to one they would not go without. It grows by what was gone through together, and a lie can cost it. Found by the AI and kept, not forced. (They ask the player along already, by how they feel about them: `runtime/initiative.js`.) Two friends of yours fall out, or get on without you, and you hear it from both sides.
-- **What one of them hides or goes through is written down once** and stays so (A2): Julian's bill, or his collectors, not both.
+- **What one of them hides or goes through is written down once** and stays so (`person.facts`, which knows what the pages told): Julian's bill, or his collectors, not both.
 
 **How.**
 - Wants of weeks for the five or six closest only; the others keep a sentence.

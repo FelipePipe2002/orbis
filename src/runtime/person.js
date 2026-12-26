@@ -29,6 +29,7 @@ import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
+import { factLines, normalizeFacts } from "./facts.js";
 import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
 import { normalizeThreads, threadLines } from "./threads.js";
 import { normalizeWeek, withHoursTold } from "./week.js";
@@ -227,6 +228,8 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
+    // What is so: who has what, what somebody is going through (facts.js).
+    ...(list(raw.facts).length ? { facts: normalizeFacts(raw.facts) } : {}),
     // What the others have in mind for them, and what they came with (initiative.js).
     ...(normalizeIdeas(raw.ideas) ? { ideas: normalizeIdeas(raw.ideas) } : {}), ...(list(raw.approached).length ? { approached: normalizeApproached(raw.approached) } : {}),
     // What an ordinary week of theirs is made of (week.js).
@@ -450,6 +453,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
+  list(person.facts).length ? `\n[So it is]\n${factLines(person).map((one) => `- ${one}`).join("\n")}` : "",
   list(person.threads).length ? `\n[Still open]\n${threadLines(person).map((one) => `- ${one}`).join("\n")}` : "",
   person.clock ? `\nIt is ${person.clock} now.` : "",
   person.stopped ? `\n[Where time stands still, on ${person.stopped.date}] ${person.stopped.until} From there it goes on.` : "",

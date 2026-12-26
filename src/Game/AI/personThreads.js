@@ -24,9 +24,9 @@ const LATER = "later than these";
 const daysFrom = (date) => Array.from({ length: DAYS_NAMED }, (_, index) => { const on = addGameDays(date, index + 1); return [`${dayName(on)} (${index ? `in ${index + 1} days` : "tomorrow"})`, on]; });
 const nothing = (said) => /^\W*(?:nothing|none|nobody|n\/a|no more)\b/i.test(said) || said.length < 12;
 const SMALL = new Set(["you", "your", "the", "and", "his", "her", "him", "she", "for", "with", "that", "this", "has", "have", "must", "will", "are", "was", "still", "from", "back", "some", "their", "them"]);
-const stems = (told) => [...new Set(String(told).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((word) => word.length > 2 && !SMALL.has(word)).map((word) => word.slice(0, 5)))];
+export const wordsOf = (told) => [...new Set(String(told).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((word) => word.length > 2 && !SMALL.has(word)).map((word) => word.slice(0, 5)))];
 // (George's charm was open, and came back as a new thing in other words.)
-export const isSame = (one, other) => { const [a, b] = [stems(one.what), stems(other.what)]; const both = a.filter((word) => b.includes(word)).length; const less = Math.min(a.length, b.length); return less > 1 && (both >= less * 0.6 || (both > 1 && Boolean(one.due) && one.due === other.due)); };
+export const isSame = (one, other) => { const [a, b] = [wordsOf(one.what), wordsOf(other.what)]; const both = a.filter((word) => b.includes(word)).length; const less = Math.min(a.length, b.length); return less > 1 && (both >= less * 0.6 || (both > 1 && Boolean(one.due) && one.due === other.due)); };
 
 // `unread`: what was lived since (runtime/threads.js unreadOf). `date`: today. `only`: "old" or "new", for a small model: with the open
 // ones in view it gave them again as new, and a sister's dragon had no place left. (What is there already is left out by readThreads.)

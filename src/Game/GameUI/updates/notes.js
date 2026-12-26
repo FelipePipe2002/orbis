@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/facts.js, AI/personFacts.js, AI/personSlips.js; gameplay.js withFactsHeld, withHangsSettled; lifeWorld.js belongsTo.
+    id: "2027-01-it-stays-so",
+    kind: "minor",
+    date: "2027-01-07",
+    banners: [{
+      title: "It stays so",
+      items: [
+        "The story remembers who has what now: a key you gave away stays given away, and what is broken stays broken until somebody mends it.",
+        "What somebody is going through is the same next week: an illness, a debt, a lost home.",
+        "Whoever is far away writes or calls, and does not suddenly stand beside you.",
+        "Days of the week and dates fit together.",
+        "A game or a fight you walked away from is told to its end as a page of its own.",
+      ],
+    }],
+  },
+  {
     // AI/personInitiative.js, runtime/initiative.js; gameplay.js withIdeasOfOthers; personJoins.js readFetched.
     id: "2027-01-they-come-to-you",
     kind: "minor",

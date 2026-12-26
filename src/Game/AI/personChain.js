@@ -16,6 +16,7 @@ import { nameTold } from "../../runtime/lore.js";
 import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { readCould } from "./personDeeds.js";
+import { rightDays } from "./personSlips.js";
 import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_PAGES_TASK = "personPages";
@@ -41,8 +42,8 @@ export const whoTold = (person) => [
   describeSkills(person.skills).length ? `What they can do, as others would see it (never told as a level or a number):\n${describeSkills(person.skills).slice(0, 14).join("\n")}` : "",
 ].filter(Boolean).join("\n");
 export const castTold = (person, others) => {
-  const known = person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it does not say a word." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
-  const rest = others.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 130)}` : ""}${one.says ? ` Speaks ${text(one.says, 90)}.` : ""}`);
+  const known = person.people.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it does not say a word." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
+  const rest = others.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}.${one.manner ? ` ${text(one.manner, 130)}` : ""}${one.says ? ` Speaks ${text(one.says, 90)}.` : ""}`);
   return [known.length ? `[Whom you know]\n${known.join("\n")}` : "", rest.length ? `[Who else is there; you have not met them, or hardly]\n${rest.join("\n")}` : ""].filter(Boolean).join("\n\n");
 };
 
@@ -102,7 +103,8 @@ const GOES_IN = Object.freeze({
   heard: ({ talk, roll }) => (talk.length ? `You hear people speak of this, half of it wrong, and in the middle of something else: ${text(nth(talk, roll), 200)}` : "You overhear the end of something that is not meant for you, and do not understand it."),
   strong: ({ person, roll }) => { const all = list(person.skills).filter((skill) => skill.value >= 25).sort((a, b) => b.value - a.value).slice(0, 3); return all.length ? `Something turns out to be easy for you, because of ${nth(all, roll).name}, or of what you know from home. Somebody notices.` : ""; },
   wrong: () => "Something ordinary goes wrong in it: a meal, a door, a shoe, a timetable, a sum of money.",
-  home: ({ person }) => (list(person.people).some((one) => /mother|father|brother|sister|wife|husband|son|daughter|aunt|uncle|grand/i.test(one.is)) ? "Somebody of your family is in it, or a word of theirs that you remember at the wrong moment." : ""),
+  // (Told only that "somebody of your family is in it", a boy at a school far from home sat at his mother's kitchen table.)
+  home: ({ person }) => { const family = list(person.people).filter((one) => /mother|father|brother|sister|wife|husband|son|daughter|aunt|uncle|grand/i.test(one.is)); return !family.length ? "" : family.every((one) => one.far || one.away) ? "A word of somebody of your family comes to your mind in it at the wrong moment, or lies in the post. They are far away, and so are you: nobody of them is there, and you are not at home." : "Somebody of your family is in it, or a word of theirs that you remember at the wrong moment."; },
   // (In a flat in Rosario it was a hum in the wall and the owner of a workshop in the corridor at night.)
   odd: ({ others }) => (!others.length ? "" : "Something very small happens in it that cannot be explained. Nobody explains it, and you are not sure you saw it."),
 });
@@ -166,6 +168,8 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
 
 // ---- What happens in them ------------------------------------------------------------------------------
 
+// What is so (runtime/facts.js), in front of whoever writes.
+export const factsTold = (lines) => (list(lines).length ? `[So it is. Nothing you write goes against it, and it is not told for its own sake]\n${lines.map((line) => `- ${text(line, 230)}`).join("\n")}` : "");
 const openTold = (loose) => (loose.length ? `[Still open from before: some of it moves on in these days, and what has a day comes on that day]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "");
 // (Only how the last one ended: shown the whole of it, the first new page was that page once more, word for word.)
 const lastTold = (before) => { const [last] = before.slice(-1); return last ? `[What has been, and does not happen again]\n${before.slice(-6, -1).map((page) => `- ${dayName(page.date)}. ${text(page.title, 120)}`).concat(`- ${dayName(last.date)}. ${text(last.title, 120)}. It ended so: … ${last.text.slice(-320)}`).join("\n")}` : ""; };
@@ -184,7 +188,7 @@ const SHOWN = Object.freeze([
 ]);
 // (Its people came along all the same, where a life was like theirs: on the stairs of a house in Rosario stood Ilse from the second floor.)
 const STRANGERS = /(?<!\p{L})(?:Ilse|Bruno)(?!\p{L})/u;
-const ELSEWHERE = "(What was asked and answered first is of another life: its manner is yours here, its people and things are not.)";
+const ELSEWHERE = "(What was asked and answered first is of another life: its manner is yours here, its people and things are not.) A room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it.";
 const sideways = "The great things of this world are seen from the side: through a door, across a room, in what somebody lets slip. You never see, learn or guess a secret.";
 // Asked by itself what happens, and for nothing else, and in plain words. (Left to invent while it told, the 35B wrote of smells, light and
 // pangs of sympathy. In fields, "what happens", "who says what", it filled them in with what one expects: a hat, a feast, a lesson. Asked
@@ -192,11 +196,11 @@ const sideways = "The great things of this world are seen from the side: through
 // platform, saw it as a bookmark at dinner, and opened a door with it at night. Left to think before it answers, it thought for two
 // minutes and never answered. Shown an example of an incident, a goat and forty cheeses, it had the cheeses at King's Cross.)
 const ideasAsked = (count) => `What happens in each of these ${count} events? ${count > 3 ? "One matter between people runs through at least three of them, and ends otherwise than it began. " : ""}What is certain stays as it is, and the incident happens within it. Call people by their names. No weather, no smells, no feelings. Answer with nothing but a numbered list, 1 to ${count}: for each ONE sentence of 30 to 45 words, built so: somebody wants something particular of somebody, BUT something comes in between that nobody would have guessed and that is just like these people, AND SO it ends in a way that leaves something behind: a promise with its day, a thing in the wrong hands, a secret that is now yours too, an invitation, a bet. Everything in it is a particular thing: not "a tool" but which one and whose, not "a dish" but what is in it and who hates it. Things people do; no feelings, no meaning, and nothing that says what it did to a relationship.`;
-export const buildIdeasRequest = (person, events, { loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
+export const buildIdeasRequest = (person, events, { settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
   systemPrompt: [
     `You plan the days of one person, who is "you", in a life game that is played for the people in it. What happens is what truly could, to these people, in this place, on this day: they come with a wish, a plan, a question or a bit of news; they help, tease, invite, borrow, ${person.age >= 18 ? "flirt, " : ""}sulk, tell on each other, make up. It is funny because of how people are, never by slapstick; nobody is hurt or in danger, and nothing is a riddle, unless a note says so. Most days have something good in them. By the end of each, something between two people is a little different from before. They hang together: what somebody asked for, promised or let slip in one is taken up in a later one, by name. Nobody is reduced to a habit or a saying.`,
-    worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), openTold(loose), lastTold(before),
-    `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most. Animals do not speak. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
+    worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before),
+    `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most, and a room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it. Animals do not speak. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
 });
@@ -232,10 +236,10 @@ export const isChoppy = (told) => { const all = sentencesOf(told.replace(/["“�
 const pagesAsked = (at, count) => `Write ${count > 1 ? `the pages ${at + 1} to ${at + count}` : `page ${at + 1}`} and nothing else, each following on the one before. None of them says again what has been told, and none has a sentence, a picture or a gesture of an earlier one. Each begins with a line "# number. Headline", the headline about what happens on it, with some wit, in the manner of a newspaper of a small town, and no two of them built alike, and then its paragraph. The last sentence of a page is a deed or a line of speech, and is no comment on it; it does not begin by saying again what a note says. Somebody speaks four times on a page at most. The player is “you” in every sentence, and “I” only where somebody speaks.`;
 // `events`: those to be told now, `at` the first of them (0 for the first of these days); `soFar`: the pages before them. `last`: with
 // them the days are over; `holds`: the moment they stop in, where they do; else `cliff`: "asks", or "happens".
-export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = false, holds = "", cliff = "asks", loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
+export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = false, holds = "", cliff = "asks", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => ({
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words, with a dry sense of humour; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”. Animals do not speak. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
-    ELSEWHERE, worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), openTold(loose), lastTold(before), sideways, inLanguage(language),
+    ELSEWHERE, worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before), sideways, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: [
     // (Not the pages themselves: with seven of them in view, a bus driver's week was from its fifth page on the first four, sentence by
@@ -286,7 +290,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     const given = new Set(/^s/.test(event.of ?? "") ? [] : stems(`${event.told ?? ""} ${event.happens ?? ""}`));
     // (With its first sentence gone, or two of them, a page begins in the middle: “This is the best I can do,” he says, and nobody knew who.)
     let gone = 0;
-    const told = whole(sentencesOf(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you)).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
+    const told = whole(sentencesOf(rightDays(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you), event.date)).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
     if (tellsAgain(told, [...soFar.map((one) => one.text), ...read])) return [];
     read.push(told);
     return told.length > 120 && !isStuck(told) && (again || (!isChoppy(told) && gone < 2)) ? [{ ...event, title: text(title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, ""), 120).replace(/^["“]+|["”.\s]+$/g, ""), text: told }] : [];

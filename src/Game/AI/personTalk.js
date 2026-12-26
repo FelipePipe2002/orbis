@@ -10,6 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
+import { factLines } from "../../runtime/facts.js";
 import { asCalled, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -52,6 +53,7 @@ const whatTheyKnow = (person, one, recalled = []) => [
   ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${page}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => wasThere(entry, one.name) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${pageTold(entry, index === all.length - 1 ? 1200 : 700)}`),
+  ...factLines(person, { about: [one.name] }).map((line) => `- So it is: ${line}`),
   ...person.agreed.filter((entry) => entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
 ].filter(Boolean).join("\n");
 

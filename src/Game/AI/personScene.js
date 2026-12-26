@@ -144,16 +144,18 @@ export const readPlay = (answer, person, entry, { said = "" } = {}) => {
 
 // How what hung in the balance ended, where the player acted in it and then let it go its way.
 export const PERSON_END_TASK = "personEnd";
-export const buildEndRequest = (person, entry, { country = "", facts = "", rules = "", language = "" } = {}) => ({
+export const buildEndRequest = (person, entry, { played = true, hidden = false, country = "", facts = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     did: words(4, 220, `What ${person.name} did in it that counted, by the page.`),
     stands: pick([ENDS.well, ENDS.part, ENDS.ill], "How it ended, by how it stood last and by what they did."),
     told: words(20, 260, `That end in one or two sentences, as people there would tell it the next day: the result, and what ${person.name} had to do with it.`),
+    // (Told in those words, a lost game was a report: "you, lacking experience, makes a reckless move".)
+    page: words(90, 480, `The same as the page a player reads: to ${person.name} as "you", in the present tense, in three to five plain sentences that go on from where the page stopped, with something somebody says between quotation marks.`),
   }) },
   systemPrompt: [`You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, worldLine({ country, date: entry.date, facts, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}\n\nWithout ${person.name} it would have ended so: ${text(entry.hangs?.comes, 300)}\n\nHow did it end?`,
+  userMessage: `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${text(entry.hangs?.comes, 300)}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${text(entry.hangs?.comes, 500)}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\nHow did it end?`,
 });
-export const readEnd = (answer) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { went, told: text(answer.told, 300) } : null; };
+export const readEnd = (answer) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { went, told: text(answer.told, 300), ...(text(answer.page).length > 60 ? { page: whole(answer.page, 480, 520) } : {}) } : null; };
 
 // Those a page has: who it is about, who has spoken on it, and whom the player calls in.
 const whoIsHere = (person, entry, said) => {

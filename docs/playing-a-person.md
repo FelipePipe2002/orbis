@@ -234,6 +234,17 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
 - **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 
+## Facts that hold
+
+A silver key was with the teacher who had asked for it, lost by the boy who had given it back, and in the crop of his owl, within a week; a sister of eight stood in a tower far from home. `runtime/facts.js`, `AI/personFacts.js`, `AI/personSlips.js`; `withFactsHeld` in `gameplay.js`.
+
+- **What is so is written down** (`person.facts`, fourteen lines at most): a thing, with who has it, where and in what state; or somebody, with what is so of them, an illness, a debt, a lost home. It stands before whoever thinks up the days, edits, writes and judges them, and in a talk where it names the one who is talking.
+- **It is asked as a table.** Asked for "what is settled", in sentences, the 35B gave promises and appointments, which are threads. Asked *which thing*, and *who has it now*, it gives things; and what is written of the same thing again takes the place of what was (`sameOf`).
+- **After the days,** once their pages can be read, some 12 seconds. Of what is known only what the pages speak of is asked again (`factsTouched`).
+- **Code sees the rest:** a date with the wrong weekday is put right, and "by Tuesday", said on a Tuesday, is the next one (`rightDays`); a try of a page in which somebody speaks who is somewhere else is not taken, unless there is a letter or a call in it (`thereWrongly`); and in the plot whoever is far away is marked as such (`withAwayMarked`). Both know English only. Of 266 pages there were four such slips.
+- **Who belongs where:** a scenario's groups (a line of its sheet with `tag`) stand beside those of its cast ("House: Gryffindor", `belongsTo`), and a room that belongs to a house, a family or a trade is for those who belong there.
+- **How a page that hung has ended** is told as a page, to "you", also where the player let it go. It was the referee's report: "you, lacking experience, makes a reckless move".
+
 ## They come to the player
 
 "I loved that Harry and Ron asked him to find Hermione, that is exactly what I want", and: "not forcing it … let the AI take the initiative, some random day somebody invites you to study, or Malfoy comes and bullies you because of who you are, or somebody wants a duel, or a picnic" (a player, 2026-12-26). `AI/personInitiative.js`, `runtime/initiative.js`; `withIdeasOfOthers` in `gameplay.js`.

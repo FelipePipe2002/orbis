@@ -74,6 +74,8 @@ const meant = (entry, tags) => !list(entry.for).length || entry.for.some((tag) =
 // What somebody there knows of these days, the player's person by their `tags`.
 export const factsAt = (life, date, tags = [], storyNow = null) => list(life?.facts).filter((entry) => within(entry, date) && meant(entry, tags) && cameSo(entry.by, storyNow) && !isFallenFact(entry.while, storyNow)).map((entry) => clean(entry.text, 400)).join(" ");
 
+// Which of the groups of that world one of the cast belongs to: "House: Gryffindor". (Not told, two Gryffindors sat in the tower of Ravenclaw.)
+export const belongsTo = (life, name) => { const own = castOf(life, name)?.play; return list(life?.sheet).filter((line) => line.tag && (own?.meant?.[line.key] ?? own?.sheet?.[line.key])).map((line) => `${line.key}: ${clean(own?.meant?.[line.key] ?? own?.sheet?.[line.key], 40)}`).join(", "); };
 // Which year of the school (or whatever it is) somebody is in, by the day they entered: 0 before, and past the last once they have left.
 export const stageAt = (life, entered, date) => {
   const day = life?.stages?.day;

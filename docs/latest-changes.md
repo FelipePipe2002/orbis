@@ -86,6 +86,8 @@ After Eli's 301 seconds the marks were changed to be given once for all three tr
 
 **Who might come to the player** (`AI/personInitiative.js`) is thought up behind the pages too, some 27 seconds. The first days of an older save take that long more.
 
+**What is so** (`AI/personFacts.js`) is gone through behind the pages, some 12 seconds. Four full days of Eli, nine pages, took 347 seconds with all of it, of which some 75 ran behind the pages.
+
 ## How it writes
 
 | Task | Temperature | |
