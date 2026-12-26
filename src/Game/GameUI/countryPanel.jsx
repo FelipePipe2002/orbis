@@ -1,4 +1,5 @@
 /*! Open Historia — standalone country panel */
+import { Button, Icon, Panel, Tab, Tabs } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import StatsPane from "./stats.jsx";
 import { PersonDossier } from "./lifeDossier.jsx";
@@ -9,11 +10,11 @@ import { ADVISOR_SLIDE } from "./advisorSlide.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../../runtime/mobileUi.js";
 
-const COUNTRY_PANEL_WIDTH = "min(20rem, calc(100vw - 1rem))";
+const COUNTRY_PANEL_WIDTH = "min(27rem, calc(100vw - 1rem))";
 
 const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, requestedTarget = "", onConsumeTarget }) => {
   const [isResizing, setIsResizing] = useState(false);
-  const [handleHover, setHandleHover] = useState(false);
+
   const isMobile = useIsMobile();
   // Where the player is one person the panel is theirs first, and their country's a tab away.
   const life = useRuntimeState("world", livesAsPerson) === true;
@@ -41,7 +42,7 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
   }, [onResize, onResizeEnd]);
 
   return (
-    <div className="oh-country-dossier" style={{
+    <Panel as="aside" engraved={!isMobile} className="oh-country-dossier" inert={!open} aria-label="Country" style={{
       // Pinned to the top and the bottom, as the advisor is (advisor.jsx): a
       // 100vh drawer anchored at the bottom ran off the top of a phone's
       // screen while its address bar showed, and took the ✕ with it.
@@ -55,67 +56,46 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
       // clear of it (every inset is 0 on a desktop).
       ...(isMobile
         ? { left: 0, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box" }
-        : { width: `calc(${width || COUNTRY_PANEL_WIDTH} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid rgba(255,255,255,0.1)" }),
-      backgroundColor: "rgba(24, 24, 27, 0.95)",
-      backdropFilter: "blur(8px)",
+        : { width: `calc(${width || COUNTRY_PANEL_WIDTH} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid var(--orb-line-soft)" }),
       zIndex: isMobile ? 10040 : 9997,
-      boxShadow: open ? "-4px 0 24px rgba(0,0,0,0.4)" : "none",
+      boxShadow: open ? "var(--orb-shadow)" : "none",
       transition: `transform ${ADVISOR_SLIDE}, box-shadow ${ADVISOR_SLIDE}`,
       display: "flex",
       flexDirection: "column",
-      color: "white",
-      fontFamily: "sans-serif",
       overflow: "hidden",
     }}>
       {/* Not on a phone, where it is the whole screen. */}
       {typeof onResize === "function" && !isMobile && (
-        <div
-          onPointerDown={handleResizeStart}
-          onPointerEnter={() => setHandleHover(true)}
-          onPointerLeave={() => setHandleHover(false)}
-          title="Drag to resize"
-          style={{
-            position: "absolute", left: 0, top: 0, bottom: 0, width: "10px",
-            cursor: "ew-resize", zIndex: 30, touchAction: "none",
-            display: "flex", alignItems: "center", justifyContent: "center",
+        <div className="dossier-resize" onPointerDown={handleResizeStart}
+          data-dragging={isResizing} title="Drag to resize" role="separator" tabIndex={0}
+          aria-label="Resize country panel" aria-orientation="vertical"
+          onKeyDown={event => {
+            if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+            event.preventDefault();
+            const change = event.key === "ArrowLeft" ? 24 : -24;
+            onResize(event.currentTarget.parentElement.clientWidth + change);
+            onResizeEnd?.();
           }}
-        >
-          <div style={{
-            width: "3px", height: "42px", borderRadius: "2px",
-            backgroundColor: isResizing
-              ? "rgba(96,165,250,0.95)"
-              : handleHover ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.22)",
-            transition: "background-color 0.15s",
-          }} />
-        </div>
+        />
       )}
 
-      <div className="oh-country-dossier-toolbar" style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.1)", display: "flex", gap: "0.55rem", padding: "0.65rem 0.8rem" }}>
-        <span aria-hidden="true" style={{ color: "var(--oh-ui-accent, #8ecbe8)", fontSize: "1.1rem", lineHeight: 1 }}>◈</span>
-        <div style={{ minWidth: 0 }}>
-          {life ? <div style={{ color: "var(--oh-ui-text, #d7e5f0)", fontSize: "0.72rem", fontWeight: 850, letterSpacing: "0.13em", textTransform: "uppercase" }}>You</div> : <div style={{ color: "var(--oh-ui-text, #d7e5f0)", fontSize: "0.72rem", fontWeight: 850, letterSpacing: "0.13em", textTransform: "uppercase" }}>Country</div>}
-        </div>
-        {life && (
-          <div role="group" aria-label="What the panel shows" className="oh-life-tabs">
-            {[["me", "Myself"], ["country", "My country"]].map(([key, label]) => <button key={key} type="button" aria-pressed={shown === key} onClick={() => setAbout(key)}>{label}</button>)}
-          </div>
-        )}
-        <div style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="oh-tap"
-          onClick={onClose}
-          title="Close country panel"
-          aria-label="Close country panel"
-          style={{ background: "none", border: "none", color: "rgba(255,255,255,0.55)", cursor: "pointer", fontSize: "1.35rem", lineHeight: 1, padding: "0 0 0 0.5rem", display: "flex", alignItems: "center" }}
-        >✕</button>
+      <div className="oh-country-dossier-toolbar">
+        <Icon name={shown === "me" ? "person" : "flag"} />
+        {life ? (
+          <Tabs role="group" aria-label="What the panel shows">
+            {[["me", "Myself"], ["country", "My country"]].map(([key, label]) => (
+              <Tab role="button" key={key} aria-pressed={shown === key} onClick={() => setAbout(key)}>{label}</Tab>
+            ))}
+          </Tabs>
+        ) : <strong>Country</strong>}
+        <Button quiet onClick={onClose} title="Close country panel" aria-label="Close country panel"><Icon name="close" /></Button>
       </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
         {shown === "me" && <PersonDossier active={open} />}
         {shown !== "me" && <StatsPane active={open} mapRef={mapRef} requestedTarget={requestedTarget} onConsumeTarget={onConsumeTarget} />}
       </div>
-    </div>
+    </Panel>
   );
 };
 

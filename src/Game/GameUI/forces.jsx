@@ -1,4 +1,5 @@
 /*! Open Historia — Forces panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Icon } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   subscribeUnits,
@@ -27,19 +28,10 @@ const TYPE_LABEL = {
   artillery: "Artillery",
   garrison: "Garrison",
 };
-const TYPE_GLYPH = {
-  infantry: "🛡",
-  armor: "⚙",
-  air: "✈",
-  naval: "⚓",
-  artillery: "💥",
-  garrison: "🏰",
-};
-
 // Strength is a percentage of the formation's established strength, so the bands
 // are readable: near full, worn down, or a shell of itself.
 export const strengthColor = (strength) =>
-  strength > 60 ? "#4ade80" : strength > 25 ? "#fbbf24" : "#f87171";
+  strength > 60 ? "var(--orb-good)" : strength > 25 ? "var(--orb-watch)" : "var(--orb-risk)";
 
 // Intent, in the player's language rather than the schema's. Shared with the unit
 // popup (Selection/Units.jsx), which imports it from here — the two must not
@@ -76,14 +68,14 @@ const STATUS_LABEL = {
 };
 
 const surface = {
-  backgroundColor: "rgba(24, 24, 27, 0.92)",
-  backdropFilter: "blur(6px)",
-  WebkitBackdropFilter: "blur(6px)",
-  border: "1px solid rgba(255,255,255,0.12)",
-  borderRadius: "12px",
-  color: "white",
-  fontFamily: "sans-serif",
-  boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+  backgroundColor: "var(--orb-panel)",
+  backdropFilter: "none",
+  WebkitBackdropFilter: "none",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
+  fontFamily: "var(--orb-body)",
+  boxShadow: "var(--orb-shadow)",
 };
 
 // What the row says a formation is doing: its posture — the AI's statement of
@@ -104,26 +96,26 @@ const UnitRow = ({ unit, dimmed, onClick }) => (
       gap: "8px",
       flex: 1,
       minWidth: 0,
-      background: "rgba(255,255,255,0.04)",
-      border: "1px solid rgba(255,255,255,0.08)",
-      borderRadius: "8px",
+      background: "var(--orb-raised)",
+      border: "1px solid var(--orb-line-soft)",
+      borderRadius: "var(--orb-radius-in)",
       padding: "6px 8px",
       cursor: "pointer",
-      color: "white",
-      textAlign: "left",
+      color: "var(--orb-text)",
+      textAlign: "start",
       opacity: dimmed ? 0.65 : 1,
     }}
   >
-    <span style={{ fontSize: "1.1rem", lineHeight: 1 }}>{TYPE_GLYPH[unit.type] ?? "🛡"}</span>
+    <Icon name="swords" />
     <div style={{ minWidth: 0, flex: 1 }}>
-      <div style={{ fontSize: "12px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <div style={{ fontSize: "var(--orb-small)", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {unit.name}
       </div>
-      <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.55)" }}>
+      <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
         {TYPE_LABEL[unit.type] ?? unit.type} · {polityDisplayName(unit.ownerCode)} · {unitActivity(unit)}
       </div>
     </div>
-    <span style={{ fontSize: "12px", fontWeight: 700, color: strengthColor(unit.strength) }}>
+    <span style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: strengthColor(unit.strength) }}>
       {unit.strength}%
     </span>
   </button>
@@ -132,20 +124,20 @@ const UnitRow = ({ unit, dimmed, onClick }) => (
 const fieldStyle = {
   width: "100%",
   boxSizing: "border-box",
-  background: "rgba(0,0,0,0.3)",
-  color: "white",
-  border: "1px solid rgba(255,255,255,0.15)",
-  borderRadius: "6px",
+  background: "var(--orb-sunken)",
+  color: "var(--orb-text)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
   padding: "4px",
-  fontSize: "12px",
+  fontSize: "var(--orb-small)",
 };
 const smallButtonStyle = {
-  background: "rgba(255,255,255,0.08)",
-  border: "1px solid rgba(255,255,255,0.15)",
-  borderRadius: "6px",
-  color: "white",
+  background: "var(--orb-raised)",
+  border: "1px solid var(--orb-line-soft)",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
-  fontSize: "11px",
+  fontSize: "var(--orb-small)",
   padding: "4px 8px",
 };
 
@@ -185,12 +177,12 @@ const UnitEditor = ({ unit, onPlace, onClose }) => {
   };
 
   return (
-    <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "8px", padding: "8px", margin: "-2px 0 7px", display: "flex", flexDirection: "column", gap: "5px" }}>
+    <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "8px", margin: "-2px 0 7px", display: "flex", flexDirection: "column", gap: "5px" }}>
       <input className="oh-tap-row" type="text" value={name} aria-label="Unit name" onChange={(e) => setName(e.target.value)} style={fieldStyle} />
       <div style={{ display: "flex", gap: "5px" }}>
         <select className="oh-tap-row" value={type} aria-label="Unit type" onChange={(e) => setType(e.target.value)} style={{ ...fieldStyle, flex: 1 }}>
           {UNIT_TYPES.map((entry) => (
-            <option key={entry} value={entry} style={{ color: "black" }}>{TYPE_LABEL[entry] ?? entry}</option>
+            <option key={entry} value={entry} style={{ color: "var(--orb-text)" }}>{TYPE_LABEL[entry] ?? entry}</option>
           ))}
         </select>
         <input
@@ -207,13 +199,13 @@ const UnitEditor = ({ unit, onPlace, onClose }) => {
       </div>
       <select className="oh-tap-row" value={status} aria-label="Unit status" onChange={(e) => setStatus(e.target.value)} style={fieldStyle}>
         {UNIT_STATUSES.map((entry) => (
-          <option key={entry} value={entry} style={{ color: "black" }}>{STATUS_LABEL[entry] ?? entry}</option>
+          <option key={entry} value={entry} style={{ color: "var(--orb-text)" }}>{STATUS_LABEL[entry] ?? entry}</option>
         ))}
       </select>
       <input className="oh-tap-row" type="text" value={note} placeholder="Note (optional)" aria-label="Note" onChange={(e) => setNote(e.target.value)} style={fieldStyle} />
-      {error && <div role="alert" style={{ color: "#fca5a5", fontSize: "11px" }}>{error}</div>}
+      {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
       <div style={{ display: "flex", gap: "5px" }}>
-        <button className="oh-tap-row" onClick={save} disabled={saving} style={{ ...smallButtonStyle, flex: 1, background: "rgba(59,130,246,0.35)", fontWeight: 600 }}>
+        <button className="oh-tap-row" onClick={save} disabled={saving} style={{ ...smallButtonStyle, flex: 1, background: "var(--orb-hover)", fontWeight: 600 }}>
           {saving ? "Saving…" : "Save"}
         </button>
         <button className="oh-tap-row" onClick={onPlace} style={{ ...smallButtonStyle, flex: 1 }}>Move on map</button>
@@ -326,7 +318,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
           onClick={() => setEditingId((current) => (current === u.id ? "" : u.id))}
           style={{ ...smallButtonStyle, flexShrink: 0, width: "2rem", padding: 0 }}
         >
-          ✎
+          <Icon name="orders" />
         </button>
       </div>
       {editingId === u.id && (
@@ -359,7 +351,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
             alignItems: "center",
             gap: "12px",
             padding: "8px 14px",
-            fontSize: "13px",
+            fontSize: "var(--orb-base)",
             // Centred from left: 50%, the banner may only be half the screen
             // wide, which squeezed the hint into a column on a phone. There it
             // is as wide as its words, up to the screen, and wraps past that.
@@ -369,19 +361,19 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
           }}
         >
           {/* A placement that could not be saved stays armed and says why. */}
-          <span role={mode.error ? "alert" : undefined} style={mode.error ? { color: "#fca5a5" } : undefined}>
+          <span role={mode.error ? "alert" : undefined} style={mode.error ? { color: "var(--orb-brass-bright)" } : undefined}>
             {mode.error || ((isTouch ? TOUCH_MODE_HINT : MODE_HINT)[mode.kind] ?? "Select a target")}
           </span>
           <button
             className="oh-tap-row"
             onClick={() => clearInteractionMode()}
             style={{
-              background: "rgba(220,70,70,0.25)",
-              border: "1px solid rgba(255,255,255,0.15)",
-              borderRadius: "6px",
-              color: "white",
+              background: "var(--orb-risk-bg)",
+              border: "1px solid var(--orb-line-soft)",
+              borderRadius: "var(--orb-radius-in)",
+              color: "var(--orb-text)",
               cursor: "pointer",
-              fontSize: "11px",
+              fontSize: "var(--orb-small)",
               padding: "3px 9px",
             }}
           >
@@ -408,12 +400,12 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <strong style={{ fontSize: "14px" }}>Forces</strong>
+            <strong style={{ fontSize: "var(--orb-base)" }}>Forces</strong>
             <button
               className="oh-tap"
               onClick={() => setOpen(false)}
               aria-label="Close forces"
-              style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: "14px" }}
+              style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)" }}
             >
               ✕
             </button>
@@ -424,17 +416,17 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
               children keep the panel's indentation. */}
           <div style={scrollAsOne ? { flex: 1, minHeight: 0, overflowY: "auto" } : { display: "contents" }}>
           {/* Deploy controls */}
-          <div style={{ background: "rgba(255,255,255,0.05)", borderRadius: "8px", padding: "8px", marginBottom: "10px" }}>
-            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)", marginBottom: "6px" }}>Deploy a unit</div>
+          <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "8px", marginBottom: "10px" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "6px" }}>Deploy a unit</div>
             <div style={{ display: "flex", gap: "5px", marginBottom: "6px" }}>
               <select
                 className="oh-tap-row"
                 value={deployType}
                 onChange={(e) => setDeployType(e.target.value)}
-                style={{ flex: 1, background: "rgba(0,0,0,0.3)", color: "white", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "6px", padding: "4px", fontSize: "12px" }}
+                style={{ flex: 1, background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)" }}
               >
                 {availableTypes.map((t) => (
-                  <option key={t} value={t} style={{ color: "black" }}>
+                  <option key={t} value={t} style={{ color: "var(--orb-text)" }}>
                     {TYPE_LABEL[t] ?? t}
                   </option>
                 ))}
@@ -447,7 +439,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
                 value={deployStrength}
                 onChange={(e) => setDeployStrength(e.target.value)}
                 title="Strength, as a percentage of the formation's established strength"
-                style={{ width: "4rem", background: "rgba(0,0,0,0.3)", color: "white", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "6px", padding: "4px", fontSize: "12px" }}
+                style={{ width: "4rem", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)" }}
               />
             </div>
             <input
@@ -456,7 +448,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
               value={deployName}
               placeholder="Unit name (optional)"
               onChange={(e) => setDeployName(e.target.value)}
-              style={{ width: "100%", boxSizing: "border-box", background: "rgba(0,0,0,0.3)", color: "white", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "6px", padding: "4px", fontSize: "12px", marginBottom: "6px" }}
+              style={{ width: "100%", boxSizing: "border-box", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)", marginBottom: "6px" }}
             />
             {/* What the formation actually IS. A counter that only says "Naval, 78%"
                 tells the player nothing; "1 aircraft carrier, 2 frigates" does. */}
@@ -466,29 +458,29 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
               value={deployComposition}
               placeholder="Composition, e.g. 2 frigates (optional)"
               onChange={(e) => setDeployComposition(e.target.value)}
-              style={{ width: "100%", boxSizing: "border-box", background: "rgba(0,0,0,0.3)", color: "white", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "6px", padding: "4px", fontSize: "12px", marginBottom: "6px" }}
+              style={{ width: "100%", boxSizing: "border-box", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)", marginBottom: "6px" }}
             />
             <button
               className="oh-tap-row"
               onClick={startDeploy}
               disabled={turnRunning}
-              style={{ width: "100%", background: "rgba(59,130,246,0.35)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "6px", color: turnRunning ? "rgba(255,255,255,0.4)" : "white", cursor: turnRunning ? "not-allowed" : "pointer", fontSize: "12px", fontWeight: 600, padding: "6px 0" }}
+              style={{ width: "100%", background: "var(--orb-hover)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: turnRunning ? "var(--orb-muted)" : "var(--orb-text)", cursor: turnRunning ? "not-allowed" : "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "6px 0" }}
             >
               Place on map →
             </button>
             {turnRunning && (
-              <div style={{ fontSize: "10px", color: "rgba(255,255,255,0.45)", marginTop: "5px" }}>
+              <div style={{ fontSize: "var(--orb-meta)", color: "var(--orb-muted)", marginTop: "5px" }}>
                 {TURN_RUNNING_NOTE}
               </div>
             )}
           </div>
 
           <div style={scrollAsOne ? undefined : { overflowY: "auto", flex: 1 }}>
-            <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)", margin: "0 0 5px" }}>
+            <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", margin: "0 0 5px" }}>
               Your units ({myUnits.length})
             </div>
             {myUnits.length === 0 && (
-              <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.35)", marginBottom: "8px" }}>
+              <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", marginBottom: "8px" }}>
                 None yet — deploy a unit above, or jump time to let the war unfold.
               </div>
             )}
@@ -496,7 +488,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
 
             {otherUnits.length > 0 && (
               <>
-                <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.6)", margin: "8px 0 5px" }}>
+                <div style={{ fontSize: "var(--orb-small)", color: "var(--orb-muted)", margin: "8px 0 5px" }}>
                   Other forces ({otherUnits.length})
                 </div>
                 {otherUnits.map((u) => renderUnit(u, true))}

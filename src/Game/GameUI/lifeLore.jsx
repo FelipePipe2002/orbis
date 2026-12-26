@@ -6,18 +6,18 @@ import { LORE_MOST } from "../../runtime/lore.js";
 import { addLore, changeLore } from "../AI/gameplayLazy.js";
 import { cardStyle } from "./statParts.jsx";
 
-const FIELD = { background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 7, boxSizing: "border-box", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", lineHeight: 1.5, padding: "0.5rem 0.6rem", width: "100%" };
-const TEXT = { color: "rgba(255,255,255,0.84)", fontSize: "0.78rem", lineHeight: 1.55, margin: 0, overflowWrap: "anywhere" };
-const LABEL = { color: "rgba(255,255,255,0.6)", display: "block", fontSize: "0.7rem", fontWeight: 700, margin: "0.6rem 0 0.25rem" };
-const LINK = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.74rem", fontWeight: 650, minHeight: "1.8rem", padding: 0 };
+const FIELD = { background: "var(--orb-paper)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-ink)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-read)", lineHeight: 1.5, padding: "0.5rem 0.6rem", width: "100%" };
+const TEXT = { color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.55, margin: 0, overflowWrap: "anywhere" };
+const LABEL = { color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, margin: "0.6rem 0 0.25rem" };
+const LINK = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, minHeight: "1.8rem", padding: 0 };
 
 // Who knows it, as the player's person does: that somebody was told behind their back, they do not.
 const Known = ({ one }) => {
     const told = (one.told ?? []).filter((entry) => !entry.quiet);
     const knowing = [...one.who, ...told.map((entry) => entry.who)];
     return (one.known === "all"
-        ? <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", fontWeight: 700 }}>No secret</span>
-        : <span style={{ color: "#fbbf24", fontSize: "0.7rem", fontWeight: 700 }}>{one.known === "none" && !told.length ? "Secret: only you know" : <>Secret, known to{": "}{one.family && <span>your family</span>}{one.family && knowing.length > 0 && ", "}<span data-no-translate>{knowing.join(", ")}</span></>}</span>);
+        ? <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 700 }}>No secret</span>
+        : <span style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{one.known === "none" && !told.length ? "Secret: only you know" : <>Secret, known to{": "}{one.family && <span>your family</span>}{one.family && knowing.length > 0 && ", "}<span data-no-translate>{knowing.join(", ")}</span></>}</span>);
 };
 
 const Passage = ({ one, disabled, onChange }) => {
@@ -27,10 +27,10 @@ const Passage = ({ one, disabled, onChange }) => {
         return (
             <article data-life-lore={one.known} style={{ ...cardStyle, marginTop: "0.6rem" }}>
             <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.7rem", justifyContent: "space-between", marginBottom: "0.3rem" }}>
-            <b data-no-translate style={{ color: "#fff", fontSize: "0.8rem" }}>{one.title}</b><Known one={one} />
+            <b data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{one.title}</b><Known one={one} />
             </div>
             <p data-no-translate style={TEXT}>{one.text}</p>
-            {parts.map((entry) => <p key={entry.who} style={{ ...TEXT, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem", marginTop: "0.3rem" }}><span data-no-translate>{entry.who}</span>{" "}<span>knows only this:</span>{" "}<span data-no-translate>{entry.part}</span></p>)}
+            {parts.map((entry) => <p key={entry.who} style={{ ...TEXT, color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}><span data-no-translate>{entry.who}</span>{" "}<span>knows only this:</span>{" "}<span data-no-translate>{entry.part}</span></p>)}
             <button type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(one.text)}>Change it</button>
             </article>
         );
@@ -42,7 +42,7 @@ const Passage = ({ one, disabled, onChange }) => {
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.2rem 1.1rem", marginTop: "0.7rem" }}>
         <button type="button" className="oh-tap-row oh-life-main" disabled={disabled || !draft.trim()} onClick={() => (draft.trim() === one.text ? setDraft(null) : keep(draft))}>{disabled ? "Reading it…" : "Keep it"}</button>
         <button type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(null)}>Cancel</button>
-        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "#fca5a5", marginLeft: "auto" }} disabled={disabled} onClick={() => keep("")}>Take it out</button>
+        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => keep("")}>Take it out</button>
         </div>
         </article>
     );
@@ -75,7 +75,7 @@ export const LifeLore = ({ person, disabled }) => {
     return (
         <div style={{ padding: "0.2rem 0.25rem 0" }}>
         {person.trueName && <p style={{ ...TEXT, marginTop: "0.5rem" }}><span>Your real name, which few know:</span>{" "}<b data-no-translate>{person.trueName}</b>{knowing.length > 0 && <>{" "}<span>You have told it to:</span>{" "}<span data-no-translate>{knowing.join(", ")}</span></>}</p>}
-        {person.seems && <p style={{ ...TEXT, color: "rgba(255,255,255,0.7)", marginTop: "0.5rem" }}><span style={{ color: "rgba(255,255,255,0.5)" }}>What people take you for:</span>{" "}<span data-no-translate>{person.seems}</span></p>}
+        {person.seems && <p style={{ ...TEXT, color: "var(--orb-text)", marginTop: "0.5rem" }}><span style={{ color: "var(--orb-muted)" }}>What people take you for:</span>{" "}<span data-no-translate>{person.seems}</span></p>}
         {lore.map((one) => <Passage key={one.id} one={one} disabled={disabled || busy} onChange={change} />)}
         {writing ? (
             <div style={{ marginTop: "0.8rem" }}>

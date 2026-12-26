@@ -27,3 +27,10 @@ test("the chat, Actions and Myself take their parts from the country's screens, 
 test("what others are good at is not shown", () => {
   for (const file of ["./lifeDossier.jsx", "./lifeChat.jsx", "./skills.jsx"]) assert.doesNotMatch(read(file), /one\.skills|teacherOf|SkillsOf/, file);
 });
+
+test("a person's roster shows direct requests and known news without exposing hidden motives or news", () => {
+  const source = read("./lifeDossier.jsx");
+  assert.match(source, /person\.asks\.findLast\(ask => ask\.who === one\.name\)/);
+  assert.match(source, /one\.own\.findLast\(\(entry\) => entry\.known && !entry\.secret\)/);
+  assert.doesNotMatch(source, /one\.(?:wants|matter|memory)\b/);
+});

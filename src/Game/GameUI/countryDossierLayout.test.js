@@ -176,17 +176,17 @@ test("a compact rectangular view switch stays below the displayed chart or bloc 
   const switchStyle = css.split(".oh-country-landscape-switch {")[1]?.split("}")[0] || "";
   const buttonStyle = css.split(".oh-country-landscape-switch button {")[1]?.split("}")[0] || "";
   assert.match(switchStyle, /width:\s*max-content;/);
-  assert.match(switchStyle, /border-radius:\s*6px;/);
+  assert.match(switchStyle, /border-radius:\s*var\(--orb-radius-in\);/);
   assert.match(buttonStyle, /min-height:\s*2\.1rem;/);
-  assert.match(buttonStyle, /border-radius:\s*4px;/);
+  assert.match(buttonStyle, /border-radius:\s*var\(--orb-radius-in\);/);
   assert.doesNotMatch(switchStyle + buttonStyle, /999px|999rem|50%/);
 });
-test("Country toolbar follows opt-in palette and retains original styling as CSS fallback", () => {
-  assert.match(css, /\.oh-country-dossier-toolbar\s*\{[\s\S]*?background: var\(--oh-ui-header, rgba\(10, 16, 25, \.74\)\);/);
-  assert.match(drawer, /aria-hidden="true" style=\{\{ color: "var\(--oh-ui-accent, #8ecbe8\)"/);
-  assert.match(drawer, /color: "var\(--oh-ui-text, #d7e5f0\)"[\s\S]*?>Country<\/div>/);
-  assert.match(css, /\.oh-country-dossier-toolbar\s*\{[\s\S]*?backdrop-filter: blur\(12px\)/,
-    "toolbar must remain a legible translucent header in Original mode");
+test("Country toolbar uses the engraved drawer and keeps closed content unfocusable", () => {
+  assert.match(drawer, /<Panel as="aside" engraved=\{!isMobile\} className="oh-country-dossier" inert=\{!open\}/);
+  assert.match(drawer, /<Icon name=\{shown === "me" \? "person" : "flag"\}/);
+  assert.match(drawer, /role="separator" tabIndex=\{0\}/);
+  assert.match(css, /\.oh-country-dossier-toolbar\s*\{[^}]*border-bottom: 1px solid var\(--orb-line\)/);
+  assert.doesNotMatch(css, /backdrop-filter: blur/);
 });
 
 test("Live Intelligence Service matches National ledger without replacing its canonical intelligence score", () => {
@@ -195,7 +195,7 @@ test("Live Intelligence Service matches National ledger without replacing its ca
   assert.match(card, /className="oh-country-intelligence-stat-heading"/);
   assert.match(card, /className="oh-country-intelligence-stat-label"/);
   assert.match(card, /className="oh-country-intelligence-stat-value">\{value\}\/100<\/span>/);
-  assert.match(card, /<Bar value=\{value\} color="#38bdf8" \/>/);
+  assert.match(card, /<Bar value=\{value\} color="var\(--orb-brass-lit\)" \/>/);
   assert.doesNotMatch(card, /\.\.\.cardStyle|backgroundColor: "rgba\(/,
     "the legacy boxed stats treatment must not return");
   assert.match(css, /\.oh-country-intelligence-stat\s*\{[\s\S]*?background: transparent;[\s\S]*?border-bottom: 1px solid var\(--dossier-line\)/);

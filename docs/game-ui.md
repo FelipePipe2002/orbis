@@ -333,6 +333,10 @@ When the menu is closed, `LibraryTopBar` renders the session and exit controls a
 | 🧭 Advisor | inline chat | Loads/saves history to `JSON_URLS.advisor`; `startChat()`/`loadHistory()` bootstrap; `sendMessage(text)` → advisor reply. Renders markdown (`react-markdown`) and inline ` ```chart ` blocks via `AdvisorChart` (Chart.js) — only after `validateChartConfig` (`advisorBlocks.js`) passes them: bar, line, pie or doughnut, with labels and a number somewhere; one that fails shows `📉 The chart could not be drawn: <why>` instead of throwing mid-render. A question asked after the world moved on carries a line above it — `⏳ Since 1 January 2016 · 3 events · 1 change by the Game Master` — whose tooltip is the whole catch-up note the advisor was given (see [conversations](ai-overview.md#conversations-one-copy-a-stable-prefix-and-a-catch-up-note)). Dates under replies go through `gameDates.js` (they used to show a day early west of Greenwich). A reply's fences are taken apart by `parseAdvisorReply` (`advisorReply.js`); an ` ```actions ` block is applied once, on arrival, by `planAdvisorActionEdits` (`advisorBlocks.js`), and removing a planned troop order puts its unit back as the Actions panel's delete does. A ` ```deploy ` entry of a type the scenario does not allow (`world.allowedUnitTypes`) gets no **Place** button, and `deployUnit` refuses one too; a placement that fails says why under its button. A document that reached the government in a turn shows as a notice between the messages — `📄 A new paper on your desk: <title>, <how it came>` with **Read it** / **Put it away** (`AdvisorDocumentNotice`) — hidden until the reveal reaches its event, merged in while the drawer is open, never sent to the model, and taken back with an undone turn (see [reports](ai-overview.md#reports-what-only-some-governments-know)). Only the last 12 messages are drawn at first; **Show N earlier messages** at the top brings back 20 more at a time (the transcript itself is never trimmed). 🗑 clears the chat; ✕ closes (the only exit on phones where the drawer covers 🧭) |
 | 📊 Stats | `StatsPane` | National stat sheet (see [§5.2](#52-statspane--srcgamegameuistatsjsx)) |
 
+The personal and country records use the same right drawer in `countryPanel.jsx`. Drag its left edge or focus the separator and use the arrow keys. Each view keeps navigation above its scrolling content. The personal roster uses spoken requests and known news. A contact's private wishes and unshared news stay outside the dossier. The player can still review their own background and choose who knows it.
+
+The statistics viewer uses the shared modal dialog. Selected metrics have corresponding dashes in the plot and key. Up to four compatible series share one chart. Default index colours are local to the interface. Scenario-defined indices retain their authored colours.
+
 ### 5.1 Advisor width state
 
 The drawer is user-resizable by dragging its **left edge**. Width lives in `Main` as px (drag maps 1:1 to the pointer):
@@ -340,7 +344,7 @@ The drawer is user-resizable by dragging its **left edge**. Width lives in `Main
 | Constant / fn | Value / behavior | File |
 |---|---|---|
 | `ADVISOR_MIN_WIDTH` | `280` | `main.jsx` |
-| `ADVISOR_DEFAULT_WIDTH` | `320` (the old fixed 20rem) | `main.jsx` |
+| `ADVISOR_DEFAULT_WIDTH` | `432` when no width is saved | `main.jsx` |
 | `clampAdvisorWidth(px)` | clamps to `[min(280, vw−16), vw−16]` | `main.jsx` |
 | `readAdvisorWidth()` | reads `localStorage["oh-advisor-width"]`, else default | `main.jsx` |
 | `handleAdvisorResize(px)` | sets state + writes `localStorage["oh-advisor-width"]` | `main.jsx` |

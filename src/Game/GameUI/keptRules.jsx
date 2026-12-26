@@ -8,11 +8,11 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { addRules, changeRecord, changeRule } from "../AI/gameplayLazy.js";
 import { cardStyle } from "./statParts.jsx";
 
-const FIELD = { background: "rgba(0,0,0,0.28)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 7, boxSizing: "border-box", color: "#fff", fontFamily: "inherit", fontSize: "0.8rem", lineHeight: 1.5, padding: "0.5rem 0.6rem", resize: "vertical", width: "100%" };
-const TEXT = { color: "rgba(255,255,255,0.84)", fontSize: "0.78rem", lineHeight: 1.55, margin: 0, overflowWrap: "anywhere" };
-const SOFT = { color: "rgba(255,255,255,0.55)", fontSize: "0.72rem", lineHeight: 1.45, margin: 0 };
-const LABEL = { color: "rgba(255,255,255,0.6)", display: "block", fontSize: "0.7rem", fontWeight: 700, margin: "0.6rem 0 0.25rem" };
-const LINK = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.74rem", fontWeight: 650, minHeight: "1.8rem", padding: 0 };
+const FIELD = { background: "var(--orb-paper)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-ink)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-read)", lineHeight: 1.5, padding: "0.5rem 0.6rem", resize: "vertical", width: "100%" };
+const TEXT = { color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.55, margin: 0, overflowWrap: "anywhere" };
+const SOFT = { color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: 0 };
+const LABEL = { color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, margin: "0.6rem 0 0.25rem" };
+const LINK = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, minHeight: "1.8rem", padding: 0 };
 const ROW = { display: "flex", flexWrap: "wrap", gap: "0.2rem 1.1rem", marginTop: "0.5rem" };
 const selectRules = (world) => world?.kept?.rules ?? null;
 
@@ -21,9 +21,9 @@ const Rule = ({ one, disabled, attempt }) => {
     if (!draft) {
         return (
             <article data-kept-rule={one.record ? "record" : "rule"} style={{ ...cardStyle, marginTop: "0.6rem" }}>
-            <p data-no-translate style={{ ...TEXT, color: "#fff", fontWeight: 650 }}>{one.what}</p>
+            <p data-no-translate style={{ ...TEXT, color: "var(--orb-text)", fontWeight: 650 }}>{one.what}</p>
             {one.record && (
-                <div style={{ borderLeft: "2px solid rgba(251,191,36,0.55)", marginTop: "0.5rem", paddingLeft: "0.65rem" }}>
+                <div style={{ borderLeft: "2px solid var(--orb-line-chosen)", marginTop: "0.5rem", paddingLeft: "0.65rem" }}>
                 {one.now ? <p data-no-translate style={{ ...TEXT, whiteSpace: "pre-line" }}>{one.now}</p> : <p style={SOFT}>Nothing to write down yet.</p>}
                 {one.now && one.date && <p style={{ ...SOFT, marginTop: "0.2rem" }}><span>Written down on</span>{" "}<span data-no-translate>{formatGameDateReadable(one.date, "D MMMM YYYY") || one.date}</span></p>}
                 </div>
@@ -45,7 +45,7 @@ const Rule = ({ one, disabled, attempt }) => {
         <div style={ROW}>
         <button type="submit" className="oh-tap-row oh-life-main" disabled={disabled || !draft.what.trim()}>Keep it</button>
         <button type="button" className="oh-tap-row" style={LINK} onClick={() => setDraft(null)}>Cancel</button>
-        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "#fca5a5", marginLeft: "auto" }} disabled={disabled} onClick={() => attempt(() => changeRule({ id: one.id, what: "" }))}>Take it out</button>
+        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => attempt(() => changeRule({ id: one.id, what: "" }))}>Take it out</button>
         </div>
         </form>
     );
@@ -81,7 +81,7 @@ export const KeptRules = ({ disabled }) => {
             </div>
             </div>
         ) : rules.length < RULES_MOST && <button type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>Add a rule</button>}
-        {error && <div role="alert" style={{ color: "#fca5a5", fontSize: "0.74rem" }}>{error}</div>}
+        {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
         </div>
     );
 };

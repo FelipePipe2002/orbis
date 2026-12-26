@@ -27,10 +27,10 @@ test("theme initializes before the first React render and Settings General owns 
   assert.match(paletteCss, /:focus-visible/);
 });
 test("Country and Advisor use a shared chrome palette without editing charts or game state", () => {
-  assert.match(country, /--dossier-ink: var\(--oh-ui-bg,/);
-  assert.match(country, /--dossier-accent: var\(--oh-ui-accent,/);
-  assert.match(country, /\.oh-country-ranking-context\s*\{[\s\S]*?background: var\(--oh-ui-surface,/);
-  assert.match(country, /\.oh-country-landscape-switch\s*\{[\s\S]*?background: var\(--oh-ui-surface,/);
+  assert.match(country, /--dossier-ink: var\(--orb-panel\)/);
+  assert.match(country, /--dossier-accent: var\(--orb-brass-lit\)/);
+  assert.match(country, /\.oh-country-ranking-context\s*\{[\s\S]*?background: var\(--orb-raised\)/);
+  assert.match(country, /\.oh-country-landscape-switch\s*\{[\s\S]*?background: var\(--orb-raised\)/);
   assert.match(advisor, /--oh-advisor-bg: var\(--oh-ui-bg,/);
   assert.match(advisor, /--oh-advisor-accent: var\(--oh-ui-accent,/);
   assert.match(advisor, /\.oh-advisor-composer-field\s*\{[\s\S]*?background: var\(--oh-ui-surface,/);

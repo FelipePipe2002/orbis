@@ -23,8 +23,8 @@ const GENERAL_TOLD = Object.freeze({
 });
 // From red to green and gold, as the country's indices go.
 const LEVEL_COLOR = Object.freeze({
-  none: "#94a3b8", beginner: "#fb923c", trained: "#fde047", skilled: "#a3e635", professional: "#4ade80", expert: "#22c55e", "world class": "#06b6d4", legend: "#38bdf8",
-  "very low": "#f87171", low: "#fb923c", average: "#fde047", high: "#a3e635", exceptional: "#4ade80", extraordinary: "#38bdf8",
+  none: "var(--orb-muted)", beginner: "var(--orb-watch)", trained: "var(--orb-watch)", skilled: "var(--orb-rare)", professional: "var(--orb-good)", expert: "var(--orb-good)", "world class": "var(--orb-info)", legend: "var(--orb-info)",
+  "very low": "var(--orb-risk)", low: "var(--orb-watch)", average: "var(--orb-watch)", high: "var(--orb-rare)", exceptional: "var(--orb-good)", extraordinary: "var(--orb-info)",
 });
 const NAME_TOLD = Object.freeze({ Strength: "Strength", Agility: "Agility", Intelligence: "Intelligence", Charisma: "Charisma", Willpower: "Willpower", Creativity: "Creativity" });
 const TALENT_TOLD = Object.freeze({ "no gift for it": "No gift for it", gifted: "Gifted", "a prodigy": "A prodigy" });

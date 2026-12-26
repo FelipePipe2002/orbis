@@ -24,11 +24,11 @@ import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
 import { Bar, cardStyle } from "./statParts.jsx";
 import { EconomyCard, statsSubtabStyle } from "./stats.jsx";
 
-const TABS = Object.freeze([["life", "🏠 Life"], ["skills", "💪 Skills"], ["people", "🤝 People"], ["money", "💰 Money"]]);
-const indexColor = (value) => (value < 25 ? "#f87171" : value < 45 ? "#fb923c" : value < 65 ? "#fde047" : "#4ade80");
-const pillStyle = { backgroundColor: "rgba(245,158,11,0.18)", border: "1px solid rgba(245,158,11,0.5)", borderRadius: "999px", color: "#fbbf24", flexShrink: 0, fontSize: "0.62rem", fontWeight: 700, padding: "0.14rem 0.5rem" };
-const textStyle = { color: "rgba(255,255,255,0.82)", fontSize: "0.78rem", lineHeight: 1.5, margin: 0 };
-const linkStyle = { background: "none", border: "none", color: "var(--oh-ui-accent, #7dd3fc)", cursor: "pointer", fontFamily: "inherit", fontSize: "0.74rem", fontWeight: 650, padding: "0.2rem 0", textAlign: "left" };
+const TABS = Object.freeze([["life", "Life"], ["skills", "Skills"], ["people", "People"], ["money", "Money"]]);
+const indexColor = (value) => (value < 25 ? "var(--orb-risk)" : value < 45 ? "var(--orb-watch)" : value < 65 ? "var(--orb-watch)" : "var(--orb-good)");
+const pillStyle = { backgroundColor: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.14rem 0.5rem" };
+const textStyle = { color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, margin: 0 };
+const linkStyle = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.2rem 0", textAlign: "start" };
 
 const Section = ({ title, children, ...rest }) => <section className="oh-country-ledger-section" {...rest}><div className="oh-country-ledger-header">{title}</div>{children}</section>;
 const Link = ({ children, ...rest }) => <button type="button" className="oh-tap-row" style={linkStyle} {...rest}>{children}</button>;
@@ -37,8 +37,8 @@ const Link = ({ children, ...rest }) => <button type="button" className="oh-tap-
 const Gauge = ({ label, word, value }) => (
     <div style={{ ...cardStyle, marginTop: "1rem" }}>
     <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
-    <span style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{label}</span>
-    <span style={{ fontSize: "0.85rem", fontWeight: 800 }}>{word}</span>
+    <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{label}</span>
+    <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{word}</span>
     </div>
     <Bar value={value} color={indexColor(value)} />
     </div>
@@ -81,7 +81,7 @@ const Skills = ({ person, disabled }) => {
 
 // How far what goes on in the country and the world reaches (runtime/person.js times).
 const TIME_TOLD = Object.freeze({ 1: "People talk of it", 2: "It has changed your days", 3: "Life is upside down" });
-const TIME_COLOR = Object.freeze({ 1: "rgba(255,255,255,0.55)", 2: "#fb923c", 3: "#f87171" });
+const TIME_COLOR = Object.freeze({ 1: "var(--orb-muted)", 2: "var(--orb-watch)", 3: "var(--orb-risk)" });
 // (What a scenario shows beside health and mood, runtime/lifeWorld.js gauges, in the words of its own.)
 const GAUGE_TOLD = [[20, "Spent"], [40, "Low"], [60, "Strained"], [80, "Good"], [101, "Strong"]];
 const Words = ({ person, disabled }) => {
@@ -100,15 +100,17 @@ const Life = ({ person, life, date, disabled }) => {
     const facts = [...(stage ? [{ key: "School", value: stage }] : []), ...(person.sheet ?? [])];
     return (
     <>
-    <Gauge label="❤ Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
-    <Gauge label="☀ Mood" word={MOOD_TOLD[moodWord(person.mood)]} value={person.mood} />
+    <div className="personal-gauges">
+    <Gauge label="Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
+    <Gauge label="Mood" word={MOOD_TOLD[moodWord(person.mood)]} value={person.mood} />
     {Object.entries(person.gauges ?? {}).map(([name, value]) => <Gauge key={name} label={<span data-no-translate>{name}</span>} word={GAUGE_TOLD.find(([most]) => value < most)[1]} value={value} />)}
+    </div>
     {facts.length > 0 && (
         <Section title="Who you are">
         <dl data-life-sheet="" style={{ margin: 0 }}>
         {facts.map(({ key, value }) => (
-            <div key={key} data-no-translate style={{ borderBottom: "1px solid rgba(156,188,211,0.13)", display: "grid", fontSize: "0.78rem", gap: "0.6rem", gridTemplateColumns: "5.2rem minmax(0, 1fr)", lineHeight: 1.45, padding: "0.45rem 0.48rem" }}>
-            <dt style={{ color: "rgba(255,255,255,0.5)" }}>{key}</dt><dd style={{ color: "rgba(255,255,255,0.88)", margin: 0 }}>{value.charAt(0).toUpperCase() + value.slice(1)}</dd>
+            <div key={key} data-no-translate style={{ borderBottom: "1px solid var(--orb-line-soft)", display: "grid", fontSize: "var(--orb-small)", gap: "0.6rem", gridTemplateColumns: "5.2rem minmax(0, 1fr)", lineHeight: 1.45, padding: "0.45rem 0.48rem" }}>
+            <dt style={{ color: "var(--orb-muted)" }}>{key}</dt><dd style={{ color: "var(--orb-text)", margin: 0 }}>{value.charAt(0).toUpperCase() + value.slice(1)}</dd>
             </div>
         ))}
         </dl>
@@ -127,13 +129,13 @@ const Life = ({ person, life, date, disabled }) => {
     {person.times.length > 0 && (
         <Section title="What everybody lives with">
         {person.times.map((time) => (
-            <div key={time.id} data-life-time={time.level} style={{ borderBottom: "1px solid rgba(156,188,211,0.13)", padding: "0.5rem 0.48rem" }}>
+            <div key={time.id} data-life-time={time.level} style={{ borderBottom: "1px solid var(--orb-line-soft)", padding: "0.5rem 0.48rem" }}>
             <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.6rem", justifyContent: "space-between" }}>
-            <span data-no-translate style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 750 }}>{time.name}</span>
-            <span style={{ color: TIME_COLOR[time.level], fontSize: "0.7rem", fontWeight: 700 }}>{TIME_TOLD[time.level]}</span>
+            <span data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{time.name}</span>
+            <span style={{ color: TIME_COLOR[time.level], fontSize: "var(--orb-small)", fontWeight: 700 }}>{TIME_TOLD[time.level]}</span>
             </div>
             {time.level > 1 && <p data-no-translate style={{ ...textStyle, marginTop: "0.25rem" }}>{time.them || time.seen}</p>}
-            {time.level > 1 && time.signs[0] && <p data-no-translate style={{ ...textStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem", marginTop: "0.2rem" }}>{time.signs[0]}</p>}
+            {time.level > 1 && time.signs[0] && <p data-no-translate style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.2rem" }}>{time.signs[0]}</p>}
             </div>
         ))}
         </Section>
@@ -157,12 +159,12 @@ const People = ({ person, life, date }) => {
         <Section title="People you know">
         <div style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
         {[...person.people].sort((one, other) => one.feels - other.feels).map((one) => (
-            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={one.wants}>
-            {one.portrait && <p style={{ ...textStyle, color: "rgba(255,255,255,0.72)", fontSize: "0.76rem" }} data-no-translate>{one.portrait}</p>}
-            {one.why?.text && <p style={{ ...textStyle, color: one.why.up ? "#8fd6a8" : "#e39a9a", fontSize: "0.74rem" }}><span aria-hidden="true">{one.why.up ? "▲" : "▼"}</span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
-            {one.own?.some((entry) => entry.known) && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known).text}</span></p>}
-            {forLife(one).length > 0 && <p style={{ ...textStyle, color: "rgba(255,255,255,0.68)", fontSize: "0.74rem" }}><span style={{ color: "rgba(255,255,255,0.45)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
-            {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.74rem" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
+            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
+            {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
+            {one.why?.text && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true">{one.why.up ? "▲" : "▼"}</span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
+            {one.own?.some((entry) => entry.known && !entry.secret) && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known && !entry.secret).text}</span></p>}
+            {forLife(one).length > 0 && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
+            {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
             <Link onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : isFar(life, person, one, date) ? "Write to them" : "Talk"}</Link>
             {!isFar(life, person, one, date) && <Link onClick={() => openLife("actions", { draft: `Go with ${one.name} to ` })}>Do something with them</Link>}
             </div>}
@@ -172,7 +174,7 @@ const People = ({ person, life, date }) => {
         </Section>
         {person.lost?.length > 0 && (
             <Section title="Those you have lost">
-            {person.lost.map((one) => <p key={one.name} data-no-translate style={{ ...textStyle, borderBottom: "1px solid rgba(156,188,211,0.13)", padding: "0.45rem 0.48rem" }}><b>{one.name}</b> · {whatTheyAre(one)} · {formatGameDateReadable(one.date, "D MMMM YYYY")}</p>)}
+            {person.lost.map((one) => <p key={one.name} data-no-translate style={{ ...textStyle, borderBottom: "1px solid var(--orb-line-soft)", padding: "0.45rem 0.48rem" }}><b>{one.name}</b> · {whatTheyAre(one)} · {formatGameDateReadable(one.date, "D MMMM YYYY")}</p>)}
             </Section>
         )}
         </>
@@ -186,8 +188,8 @@ const Money = ({ person, date }) => {
         <>
         <Section title="Money">
         <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
-        <EconomyCard label="In hand" value={moneyText(money.inHand, money.unit)} tone={money.inHand < 0 ? "#f87171" : "#4ade80"} />
-        <EconomyCard label="Left a month" value={moneyText(left, money.unit)} tone={left < 0 ? "#f87171" : undefined} />
+        <EconomyCard label="In hand" value={moneyText(money.inHand, money.unit)} tone={money.inHand < 0 ? "var(--orb-risk)" : "var(--orb-good)"} />
+        <EconomyCard label="Left a month" value={moneyText(left, money.unit)} tone={left < 0 ? "var(--orb-risk)" : undefined} />
         <EconomyCard label="Pay a month" value={moneyText(money.pay, money.unit)} />
         <EconomyCard label="Home, food and bills" value={moneyText(money.costs, money.unit)} sub="a month" />
         </div>
@@ -196,10 +198,10 @@ const Money = ({ person, date }) => {
             <Section title="Coming and going">
             <ul style={{ listStyle: "none", margin: 0, padding: "0.35rem 0.48rem 0" }}>
             {[...money.log].sort((one, other) => compareGameDates(other.date, one.date)).slice(0, 14).map((entry, index) => (
-                <li key={`${entry.date}-${index}`} style={{ borderBottom: "1px solid rgba(156,188,211,0.13)", display: "grid", fontSize: "0.75rem", gap: "0.6rem", gridTemplateColumns: "3.2rem minmax(0, 1fr) auto", padding: "0.45rem 0" }}>
-                <span data-no-translate style={{ color: "rgba(255,255,255,0.45)" }}>{formatGameDateReadable(entry.date, "D MMM") || date}</span>
-                <span style={{ color: "rgba(255,255,255,0.82)", overflowWrap: "anywhere" }}>{entry.about}</span>
-                <b data-no-translate style={{ color: entry.amount > 0 ? "#86efac" : "#fca5a5", fontVariantNumeric: "tabular-nums" }}>{entry.amount > 0 ? "+" : ""}{moneyText(entry.amount, money.unit)}</b>
+                <li key={`${entry.date}-${index}`} style={{ borderBottom: "1px solid var(--orb-line-soft)", display: "grid", fontSize: "var(--orb-small)", gap: "0.6rem", gridTemplateColumns: "3.2rem minmax(0, 1fr) auto", padding: "0.45rem 0" }}>
+                <span data-no-translate style={{ color: "var(--orb-muted)" }}>{formatGameDateReadable(entry.date, "D MMM") || date}</span>
+                <span style={{ color: "var(--orb-text)", overflowWrap: "anywhere" }}>{entry.about}</span>
+                <b data-no-translate style={{ color: entry.amount > 0 ? "var(--orb-good)" : "var(--orb-brass-bright)", fontVariantNumeric: "tabular-nums" }}>{entry.amount > 0 ? "+" : ""}{moneyText(entry.amount, money.unit)}</b>
                 </li>
             ))}
             </ul>
@@ -220,16 +222,16 @@ export const PersonDossier = ({ active }) => {
     if (!person) return null;
     return (
         <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }} data-life-dossier="">
-        <div className="oh-country-dossier-scroll" style={{ flex: 1, overflowY: "auto", padding: "0 1rem 1.25rem", scrollbarWidth: "thin", textAlign: "left" }}>
+        <div className="oh-country-dossier-scroll" style={{ flex: 1, overflowY: "auto", padding: "0 1rem 1.25rem", scrollbarWidth: "thin", textAlign: "start" }}>
         <div className="oh-country-hero" style={{ alignItems: "flex-start", display: "flex", gap: "0.86rem" }}>
         <Face name={person.name} size="3.6rem" />
         <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.5rem" }}>
-        <span data-no-translate className="oh-country-hero-title" style={{ flex: "1 1 10rem", fontSize: "1.3rem", fontWeight: 850, lineHeight: 1.16, minWidth: 0, overflowWrap: "anywhere" }}>{person.name}</span>
+        <span data-no-translate className="oh-country-hero-title" style={{ flex: "1 1 10rem", fontWeight: 700, lineHeight: 1.16, minWidth: 0, overflowWrap: "anywhere" }}>{person.name}</span>
         <span style={pillStyle}>You</span>
         </div>
-        <div data-no-translate style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.76rem", marginTop: "0.15rem" }}>{[person.age || "", person.place?.name || person.town, country].filter(Boolean).join(" · ")}</div>
-        <div data-no-translate style={{ color: "#fbbf24", fontSize: "0.76rem", fontWeight: 650, marginTop: "0.1rem" }}>{person.work}</div>
+        <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", marginTop: "0.15rem" }}>{[person.age || "", person.place?.name || person.town, country].filter(Boolean).join(" · ")}</div>
+        <div data-no-translate style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 650, marginTop: "0.1rem" }}>{person.work}</div>
         </div>
         </div>
         {!person.ready && (

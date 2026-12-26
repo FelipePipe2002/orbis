@@ -115,14 +115,13 @@ export const Words = ({ text }) => {
 };
 
 // Who somebody is, where a country has its flag: their initials, in a colour of their own.
-export const faceColor = (name) => { const colors = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#94a3b8", "#ec4899"]; return colors[[...String(name)].reduce((all, letter) => (all * 31 + letter.charCodeAt(0)) >>> 0, 0) % colors.length]; };
 export const Face = ({ name, size = "1.7rem" }) => (
-    <span aria-hidden="true" data-no-translate className="oh-life-face" style={{ background: `color-mix(in srgb, ${faceColor(name)} 26%, #1b1d22)`, borderColor: `color-mix(in srgb, ${faceColor(name)} 60%, transparent)`, fontSize: `calc(${size} * 0.4)`, height: size, width: size }}>
+    <span aria-hidden="true" data-no-translate className="oh-life-face" style={{ background: "var(--orb-panel)", borderColor: "var(--orb-brass-deep)", fontSize: `calc(${size} * 0.4)`, height: size, width: size }}>
     {String(name).trim().split(/\s+/).filter((part) => !/^\p{Lu}\p{Ll}{0,2}\.$/u.test(part)).filter((part, index, all) => index === 0 || index === all.length - 1).map((part) => [...part][0]).join("").toUpperCase()}
     </span>
 );
 // How somebody feels about the player, as the forces at home are shown (homeFront.jsx).
-export const feelingColor = (feels) => (feels < 15 ? "#f87171" : feels < 35 ? "#fb923c" : feels < 55 ? "#fde047" : feels < 75 ? "#a3e635" : "#4ade80");
+export const feelingColor = (feels) => (feels < 15 ? "var(--orb-risk)" : feels < 35 ? "var(--orb-watch)" : feels < 55 ? "var(--orb-muted)" : feels < 75 ? "var(--orb-rare)" : "var(--orb-good)");
 
 export const Launcher = ({ isOpen, title, icon, count = 0, onToggle }) => (
     <DockButton icon={icon} title={title} label={icon === "chat" ? "Talk" : title}

@@ -7,17 +7,17 @@ import React from "react";
 import { compareGameDates, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { governmentStanding, normalizeHome } from "../../runtime/homePolitics.js";
 
-const FAINT = "rgba(255,255,255,0.5)";
-const BODY = { color: "rgba(255,255,255,0.82)", fontSize: "0.74rem", lineHeight: 1.45, margin: 0 };
-const LABEL = { color: FAINT, fontSize: "0.68rem", fontWeight: 650 };
-const CARD = { background: "rgba(0,0,0,0.18)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "10px", padding: "0.55rem 0.65rem" };
+const FAINT = "var(--orb-muted)";
+const BODY = { color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: 0 };
+const LABEL = { color: FAINT, fontSize: "var(--orb-meta)", fontWeight: 650 };
+const CARD = { background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.65rem" };
 const onDay = (date) => (date ? formatGameDateReadable(date, "D MMMM YYYY") || date : "");
-const MOODS = [[20, "Out of patience", "#f87171"], [40, "Close to breaking", "#fb923c"], [60, "Restless", "#fde047"], [80, "Bears with you", "#a3e635"], [101, "Stands by you", "#4ade80"]];
+const MOODS = [[20, "Out of patience", "var(--orb-risk)"], [40, "Close to breaking", "var(--orb-watch)"], [60, "Restless", "var(--orb-watch)"], [80, "Bears with you", "var(--orb-rare)"], [101, "Stands by you", "var(--orb-good)"]];
 const moodOf = (patience) => MOODS.find(([most]) => patience < most);
 const NAMES = { street: "The streets", army: "The army", opposition: "The opposition" };
 
 const Bar = ({ value, color, label }) => (
-    <div role="img" aria-label={label} style={{ background: "rgba(255,255,255,0.12)", borderRadius: "999px", height: "0.36rem", overflow: "hidden" }}>
+    <div role="img" aria-label={label} style={{ background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "0.36rem", overflow: "hidden" }}>
     <div style={{ background: color, height: "100%", width: `${Math.max(2, Math.min(100, value))}%` }} />
     </div>
 );
@@ -26,15 +26,15 @@ const Bar = ({ value, color, label }) => (
 export const StandingCard = ({ name, plain = false, note = null, mood, color, value, wants = "", because = "", children = null, ...rest }) => (
     <div {...rest} style={{ ...CARD, display: "grid", gap: "0.32rem" }}>
     <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.5rem", justifyContent: "space-between" }}>
-    <span style={{ color: "#fff", fontSize: "0.8rem", fontWeight: 750 }}>
+    <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>
     {plain ? <span>{name}</span> : <span data-no-translate>{name}</span>}
     {note && <span style={{ ...LABEL, marginLeft: "0.4rem" }}>{note}</span>}
     </span>
-    <span style={{ color, fontSize: "0.7rem", fontWeight: 700 }}>{mood}</span>
+    <span style={{ color, fontSize: "var(--orb-small)", fontWeight: 700 }}>{mood}</span>
     </div>
     <Bar value={value} color={color} label={mood} />
     {wants && <p style={BODY}><span style={LABEL}>Wants: </span><span data-no-translate>{wants}</span></p>}
-    {because && <p data-no-translate style={{ ...BODY, color: "rgba(255,255,255,0.6)" }}>{because}</p>}
+    {because && <p data-no-translate style={{ ...BODY, color: "var(--orb-muted)" }}>{because}</p>}
     {children}
     </div>
 );
@@ -63,16 +63,16 @@ export const HomeFront = ({ world, country, gameDate = "" }) => {
             {election && (
                 <div>
                 <div style={LABEL}>{election.early ? "Early election" : election.elects === "legislature" ? "Next election, for the legislature" : "Next election"}</div>
-                <div style={{ color: "#fff", fontSize: "0.82rem", fontWeight: 750 }}>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>
                 <span>{onDay(election.date)}</span>
-                {ahead > 0 && ahead < 366 && <span style={{ color: ahead <= 90 ? "#fde047" : FAINT, fontSize: "0.72rem", fontWeight: 650, marginLeft: "0.5rem" }}>{`in ${ahead} days`}</span>}
+                {ahead > 0 && ahead < 366 && <span style={{ color: ahead <= 90 ? "var(--orb-brass-bright)" : FAINT, fontSize: "var(--orb-small)", fontWeight: 650, marginLeft: "0.5rem" }}>{`in ${ahead} days`}</span>}
                 </div>
                 </div>
             )}
             {voters !== null && (
                 <div style={{ display: "grid", gap: "0.25rem" }}>
                 <div style={LABEL}>{`Voters behind the government: ${voters}%`}</div>
-                <Bar value={voters} color={voters >= 50 ? "#4ade80" : voters >= 35 ? "#fde047" : "#fb923c"} label={`Voters behind the government: ${voters}%`} />
+                <Bar value={voters} color={voters >= 50 ? "var(--orb-good)" : voters >= 35 ? "var(--orb-brass-bright)" : "var(--orb-brass-bright)"} label={`Voters behind the government: ${voters}%`} />
                 {seats !== null && <div style={LABEL}>{`Seats of the government: ${seats}%`}</div>}
                 </div>
             )}
@@ -82,7 +82,7 @@ export const HomeFront = ({ world, country, gameDate = "" }) => {
         {lastElection && (
             <div style={{ ...CARD, display: "grid", gap: "0.3rem" }}>
             <div style={LABEL}>Last election</div>
-            <div style={{ color: lastElection.kept ? "#4ade80" : "#fb923c", fontSize: "0.76rem", fontWeight: 700 }}>
+            <div style={{ color: lastElection.kept ? "var(--orb-good)" : "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 700 }}>
             <span>{lastElection.kept ? "The government held" : "The government lost"}</span>
             <span style={{ color: FAINT, fontWeight: 600, marginLeft: "0.5rem" }}>{onDay(lastElection.date)}</span>
             </div>

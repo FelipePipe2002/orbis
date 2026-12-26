@@ -1,4 +1,6 @@
 /*! Open Historia — national stats pane © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Button, Icon } from "./orbis/parts.jsx";
 import React, { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
@@ -177,34 +179,43 @@ const storeSheet = (key, entry) => {
 };
 
 const refreshMenuButtonStyle = {
-    background: "rgba(255,255,255,0.05)",
-    border: "1px solid rgba(255,255,255,0.14)",
-    borderRadius: "8px",
-    color: "#e7e7e9",
+    background: "var(--orb-raised)",
+    border: "1px solid var(--orb-line-soft)",
+    borderRadius: "var(--orb-radius-in)",
+    color: "var(--orb-text)",
     cursor: "pointer",
-    fontSize: "0.74rem",
-    fontWeight: 750,
+    fontSize: "var(--orb-small)",
+    fontWeight: 700,
     padding: "0.4rem 0.7rem",
 };
 
 const refreshMenuHintStyle = {
-    color: "rgba(255,255,255,0.42)",
-    fontSize: "0.64rem",
+    color: "var(--orb-muted)",
+    fontSize: "var(--orb-meta)",
     lineHeight: 1.4,
     marginTop: "0.25rem",
 };
 
 const clamp01 = (value) => Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
 
-const INDEX_ROWS = DEFAULT_STAT_INDEX_ROWS;
+// Scenario authors can supply their own marks. The six built-in indices
+// use labels, so the values and their bars line up across the two columns.
+const indexTones = {
+    sovereignty: "brass-lit", foodAutonomy: "good", energyAutonomy: "watch",
+    economicIndependence: "info", internalSecurity: "risk", internationalReputation: "rare",
+};
+const INDEX_ROWS = DEFAULT_STAT_INDEX_ROWS.map(row => ({
+    ...row, icon: "", color: `var(--orb-${indexTones[row.key] || "text"})`,
+}));
+const seriesDashes = [undefined, "9 5", "2 5", "9 4 2 4"];
 
 const sectionTitleStyle = {
-    color: "#adcadc",
-    fontSize: "0.67rem",
-    fontWeight: 850,
+    color: "var(--orb-brass-lit)",
+    fontSize: "var(--orb-meta)",
+    fontWeight: 700,
     letterSpacing: "0.09em",
     margin: "1.3rem 0 0.6rem",
-    borderBottom: "1px solid rgba(146,186,210,0.15)",
+    borderBottom: "1px solid var(--orb-line-soft)",
     paddingBottom: "0.48rem",
     textTransform: "uppercase",
 };
@@ -271,28 +282,28 @@ const customMetricUnitLabel = (stat) => {
 };
 
 export const EconomyCard = ({ label, value, sub, tone }) => (
-    <div className="oh-country-economic-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid rgba(156,188,211,0.13)", borderRadius: 0, padding: "0.64rem 0.48rem" }}>
-    <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
+    <div className="oh-country-economic-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid var(--orb-line-soft)", borderRadius: 0, padding: "0.64rem 0.48rem" }}>
+    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
     {label}
     </div>
-    <div data-no-translate style={{ color: tone, fontSize: "1.05rem", fontWeight: 800 }}>{compactEconomyValue(value) || "—"}</div>
-    {sub && <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.68rem", marginTop: "0.15rem" }}>{sub}</div>}
+    <div data-no-translate style={{ color: tone, fontSize: "var(--orb-read)", fontWeight: 700 }}>{compactEconomyValue(value) || "—"}</div>
+    {sub && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem" }}>{sub}</div>}
     </div>
 );
 
 // All 0–100 indices share one compact treatment. The surrounding section grid
 // retains each scenario author's exact section and metric order.
-export const IndexMetricCard = ({ icon = "", label, value, color = "#a1a1aa" }) => {
+export const IndexMetricCard = ({ icon = "", label, value, color = "var(--orb-muted)" }) => {
     const numeric = readCustomStatNumber(value);
     const bounded = clamp01(numeric);
     return (
-        <div className="oh-country-index-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid rgba(156,188,211,0.13)", borderRadius: 0, minWidth: 0, padding: "0.6rem 0.48rem" }}>
-            <div style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.7rem", minHeight: "1.9em", overflowWrap: "anywhere" }}>
+        <div className="oh-country-index-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid var(--orb-line-soft)", borderRadius: 0, minWidth: 0, padding: "0.6rem 0.48rem" }}>
+            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", minHeight: "1.9em", overflowWrap: "anywhere" }}>
                 {icon} {label}
             </div>
-            <div data-no-translate style={{ fontSize: "1.12rem", fontWeight: 800, margin: "0.25rem 0 0.5rem" }}>
+            <div data-no-translate style={{ fontSize: "var(--orb-read)", fontWeight: 700, margin: "0.25rem 0 0.5rem" }}>
                 {Number.isFinite(numeric) ? bounded : "—"}
-                {Number.isFinite(numeric) && <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.62rem", fontWeight: 600 }}> / 100</span>}
+                {Number.isFinite(numeric) && <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 600 }}> / 100</span>}
             </div>
             <Bar value={Number.isFinite(numeric) ? bounded : 0} color={color} />
         </div>
@@ -302,14 +313,14 @@ export const IndexMetricCard = ({ icon = "", label, value, color = "#a1a1aa" }) 
 const CustomStatCard = ({ stat, value }) => {
     const formatted = formatCustomStatValue(stat, value);
     if (stat.kind === "index") {
-        return <IndexMetricCard icon={stat.icon} label={stat.label} value={value} color={stat.color || "#a1a1aa"} />;
+        return <IndexMetricCard icon={stat.icon} label={stat.label} value={value} color={stat.color || "var(--orb-text)"} />;
     }
     return (
-        <div className="oh-country-economic-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid rgba(156,188,211,0.13)", borderRadius: 0, padding: "0.64rem 0.48rem" }}>
-            <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.05em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
+        <div className="oh-country-economic-datum" style={{ ...cardStyle, background: "none", border: 0, borderBottom: "1px solid var(--orb-line-soft)", borderRadius: 0, padding: "0.64rem 0.48rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.05em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
                 {stat.icon} {stat.label}
             </div>
-            <div data-no-translate style={{ color: stat.color || "#e7e7e9", fontSize: "1.05rem", fontWeight: 800, overflowWrap: "anywhere" }}>
+            <div data-no-translate style={{ color: stat.color || "var(--orb-text)", fontSize: "var(--orb-read)", fontWeight: 700, overflowWrap: "anywhere" }}>
                 {formatted}
             </div>
         </div>
@@ -352,10 +363,10 @@ const CustomStatsSheet = ({ definition, sheet, hiddenKeys = [] }) => {
 const IntelligenceServiceCard = ({ value, style }) => (
     <div className="oh-country-intelligence-stat" style={style}>
         <div className="oh-country-intelligence-stat-heading">
-            <span className="oh-country-intelligence-stat-label">🕵 Intelligence service</span>
+            <span className="oh-country-intelligence-stat-label">Intelligence service</span>
             <span data-no-translate className="oh-country-intelligence-stat-value">{value}/100</span>
         </div>
-        <Bar value={value} color="#38bdf8" />
+        <Bar value={value} color="var(--orb-brass-lit)" />
     </div>
 );
 
@@ -381,9 +392,9 @@ const MILITARY_FIGURE_LABELS = Object.freeze({
     spending: "Spending",
 });
 const MILITARY_FIGURE_ORDER = Object.freeze(["quality", "technology", "spending", "manpowerShare", "weariness", "resources", "land", "sea", "air"]);
-const MILITARY_OWN_COLOR = "#2bc1f3";
-const MILITARY_SHARED_COLOR = "rgba(255,255,255,0.32)";
-const MILITARY_WEARY_COLOR = "#f59e0b";
+const MILITARY_OWN_COLOR = "var(--orb-brass-lit)";
+const MILITARY_SHARED_COLOR = "var(--orb-muted)";
+const MILITARY_WEARY_COLOR = "var(--orb-brass-bright)";
 
 // Where every country stands on each figure, for the hairline on its bar (none
 // for weariness: every country begins a war at none).
@@ -392,9 +403,9 @@ const MILITARY_FIGURE_MARKS = Object.freeze({ quality: 50, technology: 50, spend
 
 // A figure's bar, 0 to 100, and a hairline where every country stands.
 const MilitaryBar = ({ value, mark, color }) => (
-    <div style={{ backgroundColor: "rgba(255,255,255,0.1)", borderRadius: "999px", height: "6px", overflow: "hidden", position: "relative" }}>
-    <div style={{ backgroundColor: color, borderRadius: "999px", height: "100%", width: `${clamp01(value)}%` }} />
-    {mark !== undefined && <div style={{ backgroundColor: "rgba(255,255,255,0.55)", height: "100%", left: `${clamp01(mark)}%`, position: "absolute", top: 0, width: "1px" }} />}
+    <div style={{ backgroundColor: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "6px", overflow: "hidden", position: "relative" }}>
+    <div style={{ backgroundColor: color, borderRadius: "var(--orb-radius-in)", height: "100%", width: `${clamp01(value)}%` }} />
+    {mark !== undefined && <div style={{ backgroundColor: "var(--orb-hover)", height: "100%", left: `${clamp01(mark)}%`, position: "absolute", top: 0, width: "1px" }} />}
     </div>
 );
 
@@ -418,10 +429,10 @@ const MilitaryCard = ({ world, country, style }) => {
     return (
         <div style={{ ...cardStyle, ...style }}>
             <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.2rem" }}>
-                <span style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>
                     Military power
                 </span>
-                <span data-no-translate style={{ fontSize: "1.05rem", fontWeight: 800 }}>{power}</span>
+                <span data-no-translate style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>{power}</span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.45rem" }}>
                 {MILITARY_FIGURE_ORDER.filter((key) => key !== "resources" || profile.supplied).map((key) => {
@@ -431,25 +442,25 @@ const MilitaryCard = ({ world, country, style }) => {
                     const text = key === "manpowerShare" ? `${Math.round(value * 10) / 10}%` : `${Math.round(value)}/100`;
                     return (
                         <div key={key} style={{ alignItems: "center", display: "grid", gap: "0.5rem", gridTemplateColumns: "6.4rem minmax(0, 1fr) 3.2rem" }}>
-                            <span style={{ color: own[key] ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.6)", fontSize: "0.72rem" }}>{MILITARY_FIGURE_LABELS[key]}</span>
+                            <span style={{ color: own[key] ? "var(--orb-text)" : "var(--orb-muted)", fontSize: "var(--orb-small)" }}>{MILITARY_FIGURE_LABELS[key]}</span>
                             <MilitaryBar value={value} mark={MILITARY_FIGURE_MARKS[key]} color={color} />
-                            <span data-no-translate style={{ fontSize: "0.72rem", fontVariantNumeric: "tabular-nums", fontWeight: 800, textAlign: "right" }}>{text}</span>
+                            <span data-no-translate style={{ fontSize: "var(--orb-small)", fontVariantNumeric: "tabular-nums", fontWeight: 700, textAlign: "end" }}>{text}</span>
                         </div>
                     );
                 })}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.55rem" }}>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.55rem" }}>
                 {profile.counted
                     ? "In colour: its own figures. In grey: what every country has. The mark on a bar is where every country stands."
                     : "This scenario does not count countries' own military figures: every country fights with the same."}
             </div>
             {worn && (
-                <div data-oh-attrition="" style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                <div data-oh-attrition="" style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                     {`Lost to attrition, the weather and being cut off: ${worn.lastMen.toLocaleString()} men last turn, ${worn.warMen.toLocaleString()} in this war.`}
                 </div>
             )}
             {profile.supplied && profile.refill !== null && (
-                <div data-oh-war-resources-refill="" style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.3rem" }}>
+                <div data-oh-war-resources-refill="" style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>
                     {`Its economy refills its war resources by about ${profile.refill} a month, less under a blockade.`}
                 </div>
             )}
@@ -457,7 +468,7 @@ const MilitaryCard = ({ world, country, style }) => {
     );
 };
 
-const stabilityColor = (value) => (value < 40 ? "#ef4444" : value < 70 ? "#f59e0b" : "#22c55e");
+const stabilityColor = (value) => (value < 40 ? "var(--orb-risk)" : value < 70 ? "var(--orb-watch)" : "var(--orb-good)");
 
 const cleanText = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const lowerText = (value) => cleanText(value).toLocaleLowerCase();
@@ -500,12 +511,12 @@ const relationStatusForScore = (score = 0) => {
 
 const relationTone = (score = 0) => {
     const key = relationStatusForScore(score);
-    if (["hostile", "rival"].includes(key)) return "#f87171";
-    if (key === "strained") return "#fb923c";
-    if (key === "cautious") return "#fbbf24";
-    if (key === "friendly") return "#34d399";
-    if (key === "cordial") return "#60a5fa";
-    return "#d1d1d5";
+    if (["hostile", "rival"].includes(key)) return "var(--orb-risk)";
+    if (key === "strained") return "var(--orb-watch)";
+    if (key === "cautious") return "var(--orb-watch)";
+    if (key === "friendly") return "var(--orb-good)";
+    if (key === "cordial") return "var(--orb-info)";
+    return "var(--orb-text)";
 };
 
 const formatRelationScore = (value) => {
@@ -518,13 +529,13 @@ const prettyToken = (value) => cleanText(value)
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const statusBadgeStyle = (tone) => ({
-    backgroundColor: `${tone}1f`,
-    border: `1px solid ${tone}66`,
-    borderRadius: "999px",
+    backgroundColor: `color-mix(in srgb, ${tone} 12%, transparent)`,
+    border: `1px solid color-mix(in srgb, ${tone} 40%, transparent)`,
+    borderRadius: "var(--orb-radius-in)",
     color: tone,
     display: "inline-flex",
-    fontSize: "0.58rem",
-    fontWeight: 800,
+    fontSize: "var(--orb-meta)",
+    fontWeight: 700,
     letterSpacing: "0.04em",
     lineHeight: 1,
     padding: "0.18rem 0.38rem",
@@ -534,12 +545,12 @@ const statusBadgeStyle = (tone) => ({
 
 const agreementStatusTone = (status) => {
     const key = lowerText(status);
-    if (key === "active") return "#34d399";
-    if (key === "suspended") return "#fbbf24";
-    return "#94a3b8";
+    if (key === "active") return "var(--orb-good)";
+    if (key === "suspended") return "var(--orb-watch)";
+    return "var(--orb-muted)";
 };
 
-const warStatusTone = (status) => (lowerText(status) === "active" ? "#f87171" : "#fbbf24");
+const warStatusTone = (status) => (lowerText(status) === "active" ? "var(--orb-risk)" : "var(--orb-watch)");
 
 // A war the engine opened from a battle the model narrated records that fact as
 // its cause (nativeWarLedger.js reconcileCombatWarState), which is bookkeeping,
@@ -553,9 +564,9 @@ const RelationMeter = ({ score, tone }) => {
     const value = Math.max(-100, Math.min(100, Number(score) || 0));
     const width = `${Math.abs(value) / 2}%`;
     return (
-        <div aria-hidden="true" className="oh-country-relation-meter" style={{ backgroundColor: "rgba(255,255,255,0.1)", borderRadius: "999px", height: "3px", marginTop: "0.15rem", overflow: "hidden", position: "relative" }}>
-        <div style={{ backgroundColor: "rgba(255,255,255,0.22)", height: "100%", left: "50%", position: "absolute", top: 0, width: "1px" }} />
-        <div style={{ backgroundColor: tone, borderRadius: "999px", height: "100%", left: value >= 0 ? "50%" : `calc(50% - ${width})`, position: "absolute", top: 0, width }} />
+        <div aria-hidden="true" className="oh-country-relation-meter" style={{ backgroundColor: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: "3px", marginTop: "0.15rem", overflow: "hidden", position: "relative" }}>
+        <div style={{ backgroundColor: "var(--orb-hover)", height: "100%", left: "50%", position: "absolute", top: 0, width: "1px" }} />
+        <div style={{ backgroundColor: tone, borderRadius: "var(--orb-radius-in)", height: "100%", left: value >= 0 ? "50%" : `calc(50% - ${width})`, position: "absolute", top: 0, width }} />
         </div>
     );
 };
@@ -564,7 +575,7 @@ const RelationMeter = ({ score, tone }) => {
 // still available by expanding the specific relationship, with no new AI lookup.
 const DiplomaticRelationRow = ({ relation, expanded, onToggle, onPick }) => {
     const hasScore = relation.score !== null && relation.score !== undefined && relation.score !== "" && Number.isFinite(Number(relation.score));
-    const tone = hasScore ? relationTone(relation.score) : "#94a3b8";
+    const tone = hasScore ? relationTone(relation.score) : "var(--orb-brass-lit)";
     return (
         <div data-country-record className="oh-country-relation-row">
             <button
@@ -573,21 +584,21 @@ const DiplomaticRelationRow = ({ relation, expanded, onToggle, onPick }) => {
                 onClick={onToggle}
                 aria-expanded={expanded}
                 aria-label={`Details for ${relation.counterpartName}`}
-                style={{ alignItems: "center", background: expanded ? "rgba(255,255,255,0.035)" : "none", border: 0, color: "inherit", cursor: "pointer", display: "flex", gap: "0.45rem", minHeight: "2.35rem", padding: "0.42rem 0.65rem", textAlign: "left", width: "100%" }}
+                style={{ alignItems: "center", background: expanded ? "var(--orb-raised)" : "none", border: 0, color: "inherit", cursor: "pointer", display: "flex", gap: "0.45rem", minHeight: "2.35rem", padding: "0.42rem 0.65rem", textAlign: "start", width: "100%" }}
             >
-                <span title={relation.counterpartName} style={{ color: "rgba(255,255,255,0.9)", flex: 1, fontSize: "0.73rem", fontWeight: 750, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{relation.counterpartName}</span>
+                <span title={relation.counterpartName} style={{ color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-small)", fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{relation.counterpartName}</span>
                 <span className="oh-country-relation-signal">
-                    <span data-no-translate style={{ color: tone, fontSize: "0.81rem", fontVariantNumeric: "tabular-nums", fontWeight: 850 }}>{hasScore ? formatRelationScore(relation.score) : "—"}</span>
+                    <span data-no-translate style={{ color: tone, fontSize: "var(--orb-small)", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{hasScore ? formatRelationScore(relation.score) : "—"}</span>
                     {hasScore && <RelationMeter score={relation.score} tone={tone} />}
                 </span>
                 <span style={{ ...statusBadgeStyle(tone), justifyContent: "center", minWidth: "3.9rem" }}>{hasScore ? prettyToken(relation.displayStatus) : "Unrated"}</span>
-                <span aria-hidden="true" style={{ color: "rgba(255,255,255,0.45)", flexShrink: 0, fontSize: "0.8rem", transform: expanded ? "rotate(180deg)" : "none" }}>⌄</span>
+                <span aria-hidden="true" style={{ color: "var(--orb-muted)", flexShrink: 0, fontSize: "var(--orb-small)", transform: expanded ? "rotate(180deg)" : "none" }}>⌄</span>
             </button>
             {expanded && (
-                <div className="oh-country-relation-detail" style={{ background: "rgba(0,0,0,0.14)", padding: "0.55rem 0.7rem 0.65rem" }}>
-                    <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.66rem", lineHeight: 1.5, overflowWrap: "anywhere" }}>{relation.summary || "Tracked bilateral relationship."}</div>
+                <div className="oh-country-relation-detail" style={{ background: "var(--orb-sunken)", padding: "0.55rem 0.7rem 0.65rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, overflowWrap: "anywhere" }}>{relation.summary || "Tracked bilateral relationship."}</div>
                     {onPick && relation.counterpart && (
-                        <button type="button" className="oh-tap-row" onClick={() => onPick(relation.counterpart)} style={{ background: "none", border: 0, color: "#93c5fd", cursor: "pointer", fontSize: "0.68rem", fontWeight: 750, marginTop: "0.5rem", padding: 0, textAlign: "left" }}>Inspect country ›</button>
+                        <button type="button" className="oh-tap-row" onClick={() => onPick(relation.counterpart)} style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.5rem", padding: 0, textAlign: "start" }}>Inspect country ›</button>
                     )}
                 </div>
             )}
@@ -595,10 +606,10 @@ const DiplomaticRelationRow = ({ relation, expanded, onToggle, onPick }) => {
     );
 };
 
-const DiplomacyMetric = ({ label, value, tone = "#e7e7e9" }) => (
+const DiplomacyMetric = ({ label, value, tone = "var(--orb-text)" }) => (
     <div className="oh-country-diplomacy-metric">
-        <div style={{ color: "#a2b6c6", fontSize: "0.59rem", fontWeight: 750, letterSpacing: "0.055em", lineHeight: 1.4, minHeight: "2em", textTransform: "uppercase" }}>{label}</div>
-        <div data-no-translate style={{ color: tone, fontSize: "1.45rem", fontWeight: 850, lineHeight: 1.18, marginTop: "0.28rem" }}>{value}</div>
+        <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.055em", lineHeight: 1.4, minHeight: "2em", textTransform: "uppercase" }}>{label}</div>
+        <div data-no-translate style={{ color: tone, fontSize: "var(--orb-page)", fontWeight: 700, lineHeight: 1.18, marginTop: "0.28rem" }}>{value}</div>
     </div>
 );
 
@@ -638,7 +649,7 @@ const GroupsOnTerritory = ({ world, targetCountry, isPlayer, mapRef }) => {
 
     return (
         <>
-        <div style={sectionTitleStyle}>{isPlayer ? "👥 Groups on our territory" : "👥 Groups on its territory"}</div>
+        <div style={sectionTitleStyle}>{isPlayer ? "Groups on our territory" : "Groups on its territory"}</div>
         <div style={{ ...cardStyle, padding: 0, overflow: "hidden" }}>
         {rows.map((row, index) => {
             const count = row.regionIds.length;
@@ -652,17 +663,17 @@ const GroupsOnTerritory = ({ world, targetCountry, isPlayer, mapRef }) => {
                 disabled={!canShow}
                 onClick={() => show(row.bounds)}
                 title={canShow ? "Show on the map" : undefined}
-                style={{ alignItems: "flex-start", background: "none", border: "none", borderTop: index ? "1px solid rgba(255,255,255,0.07)" : "none", color: "inherit", cursor: canShow ? "pointer" : "default", display: "flex", gap: "0.55rem", padding: "0.55rem 0.65rem", textAlign: "left", width: "100%" }}
+                style={{ alignItems: "flex-start", background: "none", border: "none", borderTop: index ? "1px solid var(--orb-line-soft)" : "none", color: "inherit", cursor: canShow ? "pointer" : "default", display: "flex", gap: "0.55rem", padding: "0.55rem 0.65rem", textAlign: "start", width: "100%" }}
                 >
-                <span aria-hidden="true" style={{ background: row.color, borderRadius: "2px", boxShadow: "0 0 0 1px rgba(0,0,0,0.55)", flexShrink: 0, height: "10px", marginTop: "0.2rem", width: "10px" }} />
+                <span aria-hidden="true" style={{ background: row.color, borderRadius: "var(--orb-radius-in)", boxShadow: "var(--orb-shadow)", flexShrink: 0, height: "10px", marginTop: "0.2rem", width: "10px" }} />
                 <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ color: "rgba(255,255,255,0.88)", display: "block", fontSize: "0.74rem", fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
-                <span style={{ color: "rgba(255,255,255,0.45)", display: "block", fontSize: "0.62rem", marginTop: "0.12rem" }}>{held}</span>
+                <span style={{ color: "var(--orb-text)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
+                <span style={{ color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-meta)", marginTop: "0.12rem" }}>{held}</span>
                 {row.description && (
-                    <span style={{ WebkitBoxOrient: "vertical", WebkitLineClamp: 2, color: "rgba(255,255,255,0.38)", display: "-webkit-box", fontSize: "0.62rem", lineHeight: 1.4, marginTop: "0.2rem", overflow: "hidden" }}>{row.description}</span>
+                    <span style={{ WebkitBoxOrient: "vertical", WebkitLineClamp: 2, color: "var(--orb-muted)", display: "-webkit-box", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.2rem", overflow: "hidden" }}>{row.description}</span>
                 )}
                 </span>
-                {row.own && isPlayer && <span style={statusBadgeStyle("#2bc1f3")}>Our group</span>}
+                {row.own && isPlayer && <span style={statusBadgeStyle("var(--orb-info)")}>Our group</span>}
                 </button>
             );
         })}
@@ -787,25 +798,25 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
     return (
         <>
         <div className="oh-country-diplomacy-summary">
-            <DiplomacyMetric label="Relations" value={diplomacy.relations.length} tone="#91d4f4" />
-            <DiplomacyMetric label="Active agreements" value={diplomacy.activeAgreements} tone="#6dd7b5" />
-            <DiplomacyMetric label="Conflicts" value={diplomacy.currentWars.length} tone={diplomacy.currentWars.length ? "#ff8c82" : "#9aabb8"} />
+            <DiplomacyMetric label="Relations" value={diplomacy.relations.length} tone="var(--orb-brass-lit)" />
+            <DiplomacyMetric label="Active agreements" value={diplomacy.activeAgreements} tone="var(--orb-good)" />
+            <DiplomacyMetric label="Conflicts" value={diplomacy.currentWars.length} tone={diplomacy.currentWars.length ? "var(--orb-risk)" : "var(--orb-brass-lit)"} />
         </div>
 
         {diplomacy.subordination && (
-            <section className="oh-country-ledger-section" style={{ borderLeft: "3px solid #d6b878", padding: "0.15rem 0.65rem 0.45rem" }}>
+            <section className="oh-country-ledger-section" style={{ borderLeft: "3px solid var(--orb-line-chosen)", padding: "0.15rem 0.65rem 0.45rem" }}>
             <div className="oh-country-ledger-header">Subordination</div>
-            <div style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.78rem", fontWeight: 850, marginTop: "0.28rem" }}>{diplomacy.subordination.headline}</div>
-            <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.66rem", lineHeight: 1.45, marginTop: "0.22rem" }}>{diplomacy.subordination.meaning}</div>
+            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.28rem" }}>{diplomacy.subordination.headline}</div>
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.22rem" }}>{diplomacy.subordination.meaning}</div>
             {diplomacy.subordination.facts.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.28rem", marginTop: "0.45rem" }}>
                 {diplomacy.subordination.facts.map((fact) => (
-                    <span key={fact} style={{ backgroundColor: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "999px", color: "rgba(255,255,255,0.68)", fontSize: "0.58rem", padding: "0.15rem 0.38rem" }}>{fact}</span>
+                    <span key={fact} style={{ backgroundColor: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", padding: "0.15rem 0.38rem" }}>{fact}</span>
                 ))}
                 </div>
             )}
             {diplomacy.subordination.provenance && (
-                <div style={{ color: "rgba(255,255,255,0.36)", fontSize: "0.58rem", fontStyle: "italic", lineHeight: 1.4, marginTop: "0.4rem" }}>{diplomacy.subordination.provenance}</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontStyle: "italic", lineHeight: 1.4, marginTop: "0.4rem" }}>{diplomacy.subordination.provenance}</div>
             )}
             </section>
         )}
@@ -821,7 +832,7 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     row.fromIntelligence ? "From intelligence" : "",
                 ].filter(Boolean);
                 return (
-                    <div data-country-record key={row.id || `${row.overlord}-${row.puppetKey}`} style={{ borderBottom: "1px solid rgba(156,188,211,0.1)", padding: "0.56rem 0.25rem" }}>
+                    <div data-country-record key={row.id || `${row.overlord}-${row.puppetKey}`} style={{ borderBottom: "1px solid var(--orb-line-soft)", padding: "0.56rem 0.25rem" }}>
                     <div style={{ alignItems: "flex-start", display: "flex", gap: "0.55rem", justifyContent: "space-between" }}>
                     <div style={{ minWidth: 0 }}>
                     {onPick && row.puppetKey ? (
@@ -830,16 +841,16 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                             className="oh-tap-row"
                             onClick={() => onPick(row.puppetKey)}
                             aria-label={`Inspect ${row.puppetName}`}
-                            style={{ background: "none", border: 0, color: "#c7dcff", cursor: "pointer", display: "block", fontSize: "0.72rem", fontWeight: 750, maxWidth: "100%", overflow: "hidden", padding: 0, textAlign: "left", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                            style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, maxWidth: "100%", overflow: "hidden", padding: 0, textAlign: "start", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                         >{row.puppetName} ›</button>
                     ) : (
-                        <div style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.72rem", fontWeight: 750, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.puppetName}</div>
+                        <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.puppetName}</div>
                     )}
                     {facts.length > 0 && (
-                        <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.6rem", lineHeight: 1.4, marginTop: "0.14rem" }}>{facts.join(" · ")}</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.14rem" }}>{facts.join(" · ")}</div>
                     )}
                     </div>
-                    <span style={statusBadgeStyle(row.secrecy === "covert" ? "#d4d4d8" : "#60a5fa")}>{prettyToken(row.kindLabel)}</span>
+                    <span style={statusBadgeStyle(row.secrecy === "covert" ? "var(--orb-text)" : "var(--orb-info)")}>{prettyToken(row.kindLabel)}</span>
                     </div>
                     </div>
                 );
@@ -858,7 +869,7 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
         <section className="oh-country-ledger-section">
         <div className="oh-country-ledger-header">
             <span>Bilateral relations</span>
-            <span style={{ color: "#8196a8", fontSize: "0.6rem", fontWeight: 600 }}>{`−100 to +100 · ${diplomacy.relations.length} recorded`}</span>
+            <span style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 600 }}>{`−100 to +100 · ${diplomacy.relations.length} recorded`}</span>
         </div>
         {diplomacy.relations.length > 0 && (
             <div className="oh-country-relation-tools" style={{ alignItems: "center", display: "flex", gap: "0.4rem" }}>
@@ -868,13 +879,13 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     placeholder="Find country or relation…"
                     value={relationSearch}
                     onChange={(event) => setRelationSearch(event.target.value)}
-                    style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.13)", borderRadius: "7px", color: "#f4f4f5", flex: 1, fontSize: "0.68rem", minHeight: "2rem", minWidth: 0, padding: "0.35rem 0.55rem" }}
+                    style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-meta)", minHeight: "2rem", minWidth: 0, padding: "0.35rem 0.55rem" }}
                 />
                 <select
                     aria-label="Sort bilateral relations"
                     value={relationSort}
                     onChange={(event) => setRelationSort(event.target.value)}
-                    style={{ background: "#242429", border: "1px solid rgba(255,255,255,0.13)", borderRadius: "7px", color: "#e4e4e7", cursor: "pointer", flexShrink: 0, fontSize: "0.66rem", minHeight: "2rem", maxWidth: "8.2rem", padding: "0.3rem" }}
+                    style={{ background: "var(--orb-panel)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontSize: "var(--orb-meta)", minHeight: "2rem", maxWidth: "8.2rem", padding: "0.3rem" }}
                 >
                     <option value="strongest">Strongest first</option>
                     <option value="weakest">Weakest first</option>
@@ -895,11 +906,11 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
             );
         })}
         {!diplomacy.relations.length ? (
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.45)", fontSize: "0.68rem", padding: "0.65rem" }}>
-                No tracked bilateral relations. An absent record is not the same as explicit neutrality.
+            <div style={{ borderTop: "1px solid var(--orb-line-soft)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", padding: "0.65rem" }}>
+                No relations have been reported. Unlisted countries may still take sides.
             </div>
         ) : visibleRelations.length === 0 && (
-            <div style={{ borderTop: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.48)", fontSize: "0.68rem", padding: "0.65rem" }}>
+            <div style={{ borderTop: "1px solid var(--orb-line-soft)", color: "var(--orb-muted)", fontSize: "var(--orb-meta)", padding: "0.65rem" }}>
                 {`No relationships match the search. ${diplomacy.relations.length} records are still available.`}
             </div>
         )}
@@ -914,12 +925,12 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                 <div data-country-record className="oh-country-agreement" key={agreement.id || `${agreement.title}-${index}`} style={{ padding: "0.62rem 0.15rem" }}>
                 <div style={{ alignItems: "flex-start", display: "flex", gap: "0.55rem", justifyContent: "space-between" }}>
                 <div style={{ minWidth: 0 }}>
-                <div style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.72rem", fontWeight: 750 }}>{agreement.title || "Untitled agreement"}</div>
-                <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", marginTop: "0.14rem" }}>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{agreement.title || "Untitled agreement"}</div>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.14rem" }}>
                 {prettyToken(agreement.type || "other")} · {counterpartText}
                 </div>
                 {agreement.lastUpdatedDate && (
-                    <div style={{ color: "rgba(255,255,255,0.28)", fontSize: "0.58rem", marginTop: "0.12rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.12rem" }}>
                     Updated {agreement.lastUpdatedDate}
                     </div>
                 )}
@@ -929,8 +940,8 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                 </div>
             );
         }) : (
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.68rem", padding: "0.7rem 0.15rem" }}>
-            No canonical formal agreements involving this polity.
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", padding: "0.7rem 0.15rem" }}>
+            No formal agreements on record.
             </div>
         )}
         </section>
@@ -943,22 +954,22 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
             // it stays the catalogued sentence.
             const startedDate = war.startedLabel;
             return (
-                <div data-country-record key={war.id || `${war.title}-${index}`} style={{ borderBottom: "1px solid rgba(156,188,211,0.13)", padding: "0.7rem 0.2rem" }}>
+                <div data-country-record key={war.id || `${war.title}-${index}`} style={{ borderBottom: "1px solid var(--orb-line-soft)", padding: "0.7rem 0.2rem" }}>
                 <div style={{ alignItems: "flex-start", display: "flex", gap: "0.55rem", justifyContent: "space-between" }}>
                 <div style={{ minWidth: 0 }}>
-                <div style={{ color: "rgba(255,255,255,0.86)", fontSize: "0.72rem", fontWeight: 750 }}>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>
                 vs {war.opponents.length ? war.opponents.join(" · ") : "Unknown opponent"}
                 </div>
-                <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", marginTop: "0.14rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.14rem" }}>
                 {war.title || "Canonical conflict"}{startedDate ? ` · since ${startedDate}` : ""}
                 </div>
                 {war.allies.length ? (
-                    <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.61rem", marginTop: "0.14rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.14rem" }}>
                     {`Fighting alongside ${war.allies.join(" · ")}`}
                     </div>
                 ) : null}
                 {war.causeText ? (
-                    <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.61rem", lineHeight: 1.35, marginTop: "0.14rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.35, marginTop: "0.14rem" }}>
                     {`Why it began: ${war.causeText}`}
                     </div>
                 ) : null}
@@ -969,7 +980,7 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     type="button"
                     className="oh-tap-row"
                     onClick={() => showEventOnTimeline(war.timelineEventId)}
-                    style={{ background: "none", border: "none", color: "#2bc1f3", cursor: "pointer", display: "block", font: "inherit", fontSize: "0.61rem", fontWeight: 700, marginTop: "0.22rem", padding: 0, textAlign: "left" }}
+                    style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", font: "inherit", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.22rem", padding: 0, textAlign: "start" }}
                     >
                     {war.timelineIsFirst ? "See how it began on the timeline" : "See it on the timeline"}
                     </button>
@@ -982,8 +993,8 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                 </div>
             );
         }) : (
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "0.68rem", padding: "0.7rem 0.15rem" }}>
-            No active or ceasefire canonical conflicts involving this polity.
+            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", padding: "0.7rem 0.15rem" }}>
+            No wars or ceasefires on record.
             </div>
         )}
         </section>
@@ -1028,21 +1039,14 @@ const usePartiesCompile = (targetCountry) => {
 
 // `touch`: a thumb-sized tab. The inline minHeight would beat the tap class.
 export const statsSubtabStyle = (selected, touch = false) => ({
-    alignItems: "center",
-    backgroundColor: "transparent",
+    backgroundColor: selected ? "var(--orb-raised)" : "var(--orb-panel)",
     border: 0,
-    borderBottom: selected ? "2px solid #86c9e7" : "2px solid transparent",
-    borderRadius: 0,
-    color: selected ? "#eaf7fd" : "rgba(194,211,224,0.58)",
+    borderBottom: selected ? "2px solid var(--orb-brass)" : "2px solid transparent",
+    color: selected ? "var(--orb-brass-bright)" : "var(--orb-muted)",
     cursor: "pointer",
-    display: "flex",
-    flex: 1,
-    fontSize: "0.68rem",
-    fontWeight: selected ? 850 : 680,
-    justifyContent: "center",
-    minHeight: touch ? "3rem" : "2.8rem",
-    padding: "0.55rem 0.3rem",
-    transition: "background-color 0.15s, border-color 0.15s, color 0.15s",
+    font: "400 var(--orb-small)/1.3 var(--orb-body)",
+    minHeight: touch ? 44 : 40,
+    padding: "var(--orb-1)",
 });
 
 // A statistics sheet on a phone: exactly the screen, clear of the notch and the
@@ -1076,7 +1080,7 @@ const advancedMetricGroupsFor = (indexRows = INDEX_ROWS, definition = null) => {
                 label: stat.label,
                 unit: customMetricUnit(stat),
                 unitLabel: customMetricUnitLabel(stat),
-                color: stat.color || "#a1a1aa",
+                color: stat.color || "var(--orb-text)",
                 format: (value) => formatCustomStatValue(stat, value),
                 bounded01: stat.kind === "index" || (Number(stat.minimum) === 0 && Number(stat.maximum) === 100),
                 nonNegative: Number.isFinite(Number(stat.minimum)) && Number(stat.minimum) >= 0,
@@ -1089,9 +1093,9 @@ const advancedMetricGroupsFor = (indexRows = INDEX_ROWS, definition = null) => {
             label: "Headline economy",
             icon: "◈",
             metrics: [
-                { key: "gdp", label: "GDP", unit: "gdp", color: "#34d399", format: formatEuroTotal },
-                { key: "gdpPerCapita", label: "GDP per capita", unit: "gdpPerCapita", color: "#e7e7e9", format: formatEuroPerCapita },
-                { key: "population", label: "Population", unit: "population", color: "#94a3b8", format: formatPopulation },
+                { key: "gdp", label: "GDP", unit: "gdp", color: "var(--orb-good)", format: formatEuroTotal },
+                { key: "gdpPerCapita", label: "GDP per capita", unit: "gdpPerCapita", color: "var(--orb-text)", format: formatEuroPerCapita },
+                { key: "population", label: "Population", unit: "population", color: "var(--orb-brass-lit)", format: formatPopulation },
             ],
         },
         {
@@ -1099,11 +1103,11 @@ const advancedMetricGroupsFor = (indexRows = INDEX_ROWS, definition = null) => {
             label: "Economic conditions",
             icon: "↗",
             metrics: [
-                { key: "gdpGrowth", label: "GDP growth", unit: "economicPercent", color: "#34d399", format: (value) => formatPercent(value, { signed: true }) },
-                { key: "inflation", label: "Inflation", unit: "economicPercent", color: "#f59e0b", format: formatPercent },
-                { key: "unemployment", label: "Unemployment", unit: "economicPercent", color: "#60a5fa", format: formatPercent },
-                { key: "publicDebt", label: "Public debt", unit: "economicPercent", color: "#94a3b8", format: formatPercent },
-                { key: "budgetBalance", label: "Budget balance", unit: "economicPercent", color: "#f87171", format: (value) => formatPercent(value, { signed: true }) },
+                { key: "gdpGrowth", label: "GDP growth", unit: "economicPercent", color: "var(--orb-good)", format: (value) => formatPercent(value, { signed: true }) },
+                { key: "inflation", label: "Inflation", unit: "economicPercent", color: "var(--orb-watch)", format: formatPercent },
+                { key: "unemployment", label: "Unemployment", unit: "economicPercent", color: "var(--orb-info)", format: formatPercent },
+                { key: "publicDebt", label: "Public debt", unit: "economicPercent", color: "var(--orb-rare)", format: formatPercent },
+                { key: "budgetBalance", label: "Budget balance", unit: "economicPercent", color: "var(--orb-risk)", format: (value) => formatPercent(value, { signed: true }) },
             ],
         },
         {
@@ -1111,7 +1115,7 @@ const advancedMetricGroupsFor = (indexRows = INDEX_ROWS, definition = null) => {
             label: "Strategic indices",
             icon: "⚑",
             metrics: [
-                { key: "stability", label: "National stability", unit: "index", color: "#22c55e", format: (value) => `${Math.round(Number(value) || 0)}` },
+                { key: "stability", label: "National stability", unit: "index", color: "var(--orb-good)", format: (value) => `${Math.round(Number(value) || 0)}` },
                 ...indexRows.map((row) => ({
                     key: row.key,
                     label: row.label,
@@ -1126,9 +1130,9 @@ const advancedMetricGroupsFor = (indexRows = INDEX_ROWS, definition = null) => {
             label: "GDP sectors",
             icon: "▦",
             metrics: [
-                { key: "agriculture", label: "Agriculture", unit: "sector", color: "#22c55e", format: formatPercent },
-                { key: "industry", label: "Industry", unit: "sector", color: "#3b82f6", format: formatPercent },
-                { key: "services", label: "Services", unit: "sector", color: "#f59e0b", format: formatPercent },
+                { key: "agriculture", label: "Agriculture", unit: "sector", color: "var(--orb-good)", format: formatPercent },
+                { key: "industry", label: "Industry", unit: "sector", color: "var(--orb-brass-lit)", format: formatPercent },
+                { key: "services", label: "Services", unit: "sector", color: "var(--orb-brass-bright)", format: formatPercent },
             ],
         },
     ];
@@ -1147,12 +1151,7 @@ const formatHistoryDate = (value, { compact = false } = {}) => {
     const text = String(value || "");
     const parts = parseGameDate(text);
     if (!parts) return text || "Unknown date";
-    // BC and early years: the game-date formatter (Intl has no era unless asked).
-    if (parts.year < 1000) return formatGameDateReadable(text, compact ? "MMM YYYY" : "D MMM YYYY");
-    const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
-    return new Intl.DateTimeFormat(undefined, compact
-        ? { month: "short", year: "numeric", timeZone: "UTC" }
-        : { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+    return formatGameDateReadable(text, compact ? "MMM YYYY" : "D MMM YYYY");
 };
 
 const historyDateMs = (value) => {
@@ -1161,13 +1160,13 @@ const historyDateMs = (value) => {
 };
 
 const advancedRangeStyle = (active) => ({
-    backgroundColor: active ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.04)",
-    border: `1px solid ${active ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.08)"}`,
-    borderRadius: "7px",
-    color: active ? "#f4f4f5" : "rgba(255,255,255,0.5)",
+    backgroundColor: active ? "var(--orb-sunken)" : "var(--orb-raised)",
+    border: `1px solid ${active ? "var(--orb-line)" : "var(--orb-line-soft)"}`,
+    borderRadius: "var(--orb-radius-in)",
+    color: active ? "var(--orb-text)" : "var(--orb-muted)",
     cursor: "pointer",
-    fontSize: "0.68rem",
-    fontWeight: 800,
+    fontSize: "var(--orb-meta)",
+    fontWeight: 700,
     padding: "0.42rem 0.62rem",
 });
 
@@ -1184,7 +1183,7 @@ const AdvancedLineChart = ({ samples, metricKeys, metricsByKey, compact = false,
 
     if (!hasValues || !metrics.length) {
         return (
-            <div style={{ alignItems: "center", color: "rgba(255,255,255,0.38)", display: "flex", flex: 1, fontSize: "0.82rem", justifyContent: "center", minHeight: compact || fill ? "8rem" : "330px", textAlign: "center" }}>
+            <div style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", flex: 1, fontSize: "var(--orb-base)", justifyContent: "center", minHeight: compact || fill ? "8rem" : "330px", textAlign: "center" }}>
                 No historical samples are available for this selection yet.
             </div>
         );
@@ -1232,13 +1231,13 @@ const AdvancedLineChart = ({ samples, metricKeys, metricsByKey, compact = false,
     return (
         <div style={{ minHeight: 0, position: "relative", width: "100%" }}>
             <svg aria-label="Historical statistics chart" role="img" viewBox={`0 0 ${width} ${height}`} style={{ display: "block", height: "auto", maxHeight: "58vh", minHeight: "340px", width: "100%", ...(compact ? { maxHeight: "none", minHeight: 0 } : fill ? { height: "100%", maxHeight: "none", minHeight: 0 } : null) }}>
-                <rect x={pad.left} y={pad.top} width={plotWidth} height={plotHeight} rx="10" fill="rgba(8,8,10,0.18)" stroke="rgba(255,255,255,0.06)" />
+                <rect x={pad.left} y={pad.top} width={plotWidth} height={plotHeight} rx="10" fill="var(--orb-sunken)" stroke="var(--orb-line-soft)" />
                 {yTicks.map((tick, index) => {
                     const y = pad.top + (plotHeight * index) / Math.max(1, yTicks.length - 1);
                     return (
                         <g key={`y-${index}`}>
-                            <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="rgba(255,255,255,0.08)" strokeDasharray={index === yTicks.length - 1 ? "0" : "3 6"} />
-                            <text x={pad.left - 12} y={y + 4} textAnchor="end" fill="rgba(255,255,255,0.42)" fontSize="12" fontWeight="600">{axisFormat(tick)}</text>
+                            <line x1={pad.left} x2={width - pad.right} y1={y} y2={y} stroke="var(--orb-line-soft)" strokeDasharray={index === yTicks.length - 1 ? "0" : "3 6"} />
+                            <text x={pad.left - 12} y={y + 4} textAnchor="end" fill="var(--orb-text)" fontSize="12" fontWeight="600">{axisFormat(tick)}</text>
                         </g>
                     );
                 })}
@@ -1247,26 +1246,26 @@ const AdvancedLineChart = ({ samples, metricKeys, metricsByKey, compact = false,
                     const x = xFor(sample);
                     return (
                         <g key={`x-${sample.date}`}>
-                            <line x1={x} x2={x} y1={pad.top} y2={pad.top + plotHeight} stroke="rgba(255,255,255,0.05)" />
-                            <text x={x} y={height - 24} textAnchor="middle" fill="rgba(255,255,255,0.42)" fontSize="12" fontWeight="600">{formatHistoryDate(sample.date, { compact: true })}</text>
+                            <line x1={x} x2={x} y1={pad.top} y2={pad.top + plotHeight} stroke="var(--orb-line-soft)" />
+                            <text x={x} y={height - 24} textAnchor="middle" fill="var(--orb-text)" fontSize="12" fontWeight="600">{formatHistoryDate(sample.date, { compact: true })}</text>
                         </g>
                     );
                 })}
-                {metrics.map((metric) => (
-                    <path key={metric.key} d={pathFor(metric)} fill="none" stroke={metric.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 5px ${metric.color}44)` }} />
+                {metrics.map((metric, index) => (
+                    <path key={metric.key} strokeDasharray={seriesDashes[index]} d={pathFor(metric)} fill="none" stroke={metric.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                 ))}
                 {validSamples.length <= 24 && metrics.map((metric) => validSamples.map((sample) => {
                     const value = historyMetricValue(sample, metric.key);
                     if (!Number.isFinite(value)) return null;
-                    return <circle key={`${metric.key}-${sample.date}`} cx={xFor(sample)} cy={yFor(value)} r="3.7" fill={metric.color} stroke="#141417" strokeWidth="2" />;
+                    return <circle key={`${metric.key}-${sample.date}`} cx={xFor(sample)} cy={yFor(value)} r="3.7" fill={metric.color} stroke="var(--orb-line-chosen)" strokeWidth="2" />;
                 }))}
                 {hovered && (
                     <>
-                        <line x1={hoverX} x2={hoverX} y1={pad.top} y2={pad.top + plotHeight} stroke="rgba(255,255,255,0.34)" strokeWidth="1" />
+                        <line x1={hoverX} x2={hoverX} y1={pad.top} y2={pad.top + plotHeight} stroke="var(--orb-line)" strokeWidth="1" />
                         {metrics.map((metric) => {
                             const value = historyMetricValue(hovered, metric.key);
                             if (!Number.isFinite(value)) return null;
-                            return <circle key={`hover-${metric.key}`} cx={hoverX} cy={yFor(value)} r="6" fill={metric.color} stroke="#141417" strokeWidth="3" />;
+                            return <circle key={`hover-${metric.key}`} cx={hoverX} cy={yFor(value)} r="6" fill={metric.color} stroke="var(--orb-line-chosen)" strokeWidth="3" />;
                         })}
                     </>
                 )}
@@ -1278,18 +1277,18 @@ const AdvancedLineChart = ({ samples, metricKeys, metricsByKey, compact = false,
                     const right = index === validSamples.length - 1 ? width - pad.right : (x + next) / 2;
                     return <rect key={`hit-${sample.date}`} x={left} y={pad.top} width={Math.max(2, right - left)} height={plotHeight} fill="transparent" onMouseEnter={() => setHoverIndex(index)} onMouseMove={() => setHoverIndex(index)} onMouseLeave={() => setHoverIndex(null)} />;
                 })}
-                <text x={pad.left} y="18" fill="rgba(255,255,255,0.38)" fontSize="11" fontWeight="700" letterSpacing="1">{metrics[0]?.unitLabel || ADVANCED_UNIT_LABELS[unit] || "Value"}</text>
+                <text x={pad.left} y="18" fill="var(--orb-text)" fontSize="12" fontWeight="700" letterSpacing="1">{metrics[0]?.unitLabel || ADVANCED_UNIT_LABELS[unit] || "Value"}</text>
             </svg>
             {hovered && (
-                <div style={{ backgroundColor: "rgba(16,16,18,0.96)", border: "1px solid rgba(148,163,184,0.22)", borderRadius: "10px", boxShadow: "0 12px 35px rgba(0,0,0,0.35)", left: `min(calc(${((hoverX / width) * 100).toFixed(2)}% + 10px), calc(100% - 190px))`, padding: "0.55rem 0.65rem", pointerEvents: "none", position: "absolute", top: "1.1rem", width: "180px", zIndex: 2 }}>
-                    <div data-no-translate style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.64rem", fontWeight: 800, letterSpacing: "0.04em", marginBottom: "0.45rem", textTransform: "uppercase" }}>{formatHistoryDate(hovered.date)}</div>
+                <div style={{ backgroundColor: "var(--orb-panel)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", boxShadow: "var(--orb-shadow)", left: `min(calc(${((hoverX / width) * 100).toFixed(2)}% + 10px), calc(100% - 190px))`, padding: "0.55rem 0.65rem", pointerEvents: "none", position: "absolute", top: "1.1rem", width: "180px", zIndex: 2 }}>
+                    <div data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", marginBottom: "0.45rem", textTransform: "uppercase" }}>{formatHistoryDate(hovered.date)}</div>
                     {metrics.map((metric) => {
                         const value = historyMetricValue(hovered, metric.key);
                         if (!Number.isFinite(value)) return null;
                         return (
                             <div key={metric.key} style={{ alignItems: "center", display: "flex", gap: "0.45rem", justifyContent: "space-between", marginTop: "0.28rem" }}>
-                                <span style={{ alignItems: "center", color: "rgba(255,255,255,0.62)", display: "flex", fontSize: "0.66rem", gap: "0.35rem", minWidth: 0 }}><span style={{ backgroundColor: metric.color, borderRadius: "999px", height: "7px", width: "7px" }} />{metric.label}</span>
-                                <span data-no-translate style={{ color: "#fff", fontSize: "0.7rem", fontWeight: 850 }}>{metric.format(value)}</span>
+                                <span style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", fontSize: "var(--orb-meta)", gap: "0.35rem", minWidth: 0 }}><span style={{ backgroundColor: metric.color, borderRadius: "var(--orb-radius-in)", height: "7px", width: "7px" }} />{metric.label}</span>
+                                <span data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{metric.format(value)}</span>
                             </div>
                         );
                     })}
@@ -1338,11 +1337,6 @@ const AdvancedStatsModal = ({
 
     useEffect(() => {
         if (!open) return undefined;
-        const onKeyDown = (event) => {
-            if (event.key === "Escape") onClose();
-        };
-        window.addEventListener("keydown", onKeyDown);
-
         // Advanced Statistics is portaled to document.body so it escapes the
         // narrow Stats drawer's transformed/clipped containing block. Lock the
         // page behind it while the full-workspace viewer is open.
@@ -1350,7 +1344,6 @@ const AdvancedStatsModal = ({
         if (document?.body) document.body.style.overflow = "hidden";
 
         return () => {
-            window.removeEventListener("keydown", onKeyDown);
             if (document?.body) document.body.style.overflow = priorOverflow;
         };
     }, [open, onClose]);
@@ -1383,41 +1376,48 @@ const AdvancedStatsModal = ({
             : "No history yet";
 
     return createPortal(
-        <div role="dialog" aria-modal="true" aria-label={`Advanced statistics for ${countryName}`} style={{ alignItems: "center", background: "rgba(6,6,7,0.8)", backdropFilter: "blur(10px)", display: "flex", inset: 0, justifyContent: "center", padding: isMobile ? 0 : "clamp(0.8rem, 2vw, 1.6rem)", position: "fixed", zIndex: 2147483000 }}>
-            <div style={{ background: "rgba(20,20,22,0.995)", border: "1px solid var(--oh-hud-border)", borderRadius: "18px", boxShadow: "var(--oh-hud-shadow)", display: "flex", flexDirection: "column", height: `min(880px, calc(${APP_HEIGHT} - 2.4rem))`, maxWidth: "1380px", minHeight: "580px", overflow: "hidden", width: "min(96vw, 1380px)", ...(isMobile ? phoneSheetStyle : fit ? { minHeight: 0 } : null) }}>
-                <div style={{ alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.08)", display: "flex", gap: "0.75rem", padding: "0.85rem 1rem" }}>
-                    <div style={{ alignItems: "center", backgroundColor: "rgba(59,130,246,0.12)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "9px", display: "flex", flexShrink: 0, height: "2.25rem", justifyContent: "center", overflow: "hidden", width: "2.25rem" }}>
-                        {flagUrl ? <img alt="" src={bundledFlagUrl(flagUrl)} style={{ height: "100%", objectFit: "contain", width: "100%" }} /> : <span style={{ color: "#93c5fd", fontSize: "0.72rem", fontWeight: 900 }}>{flagFallback}</span>}
+        <Dialog title={`Advanced statistics for ${countryName}`} className="country-chart"
+            onClose={onClose} header={
+                <header className="country-chart-head">
+                    <div style={{ alignItems: "center", backgroundColor: "var(--orb-hover)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexShrink: 0, height: "2.25rem", justifyContent: "center", overflow: "hidden", width: "2.25rem" }}>
+                        {flagUrl ? <img alt="" src={bundledFlagUrl(flagUrl)} style={{ height: "100%", objectFit: "contain", width: "100%" }} /> : <span style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{flagFallback}</span>}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.65rem" }}>
-                            <span style={{ color: "#f8fafc", fontSize: "1rem", fontWeight: 900 }}>Advanced Statistics</span>
-                            <span style={{ color: "rgba(255,255,255,0.48)", fontSize: "0.76rem", fontWeight: 700 }}>{countryName}</span>
+                            <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-read)", fontWeight: 700 }}>Advanced Statistics</span>
+                            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{countryName}</span>
                         </div>
-                        <div style={{ color: "rgba(255,255,255,0.32)", fontSize: "0.64rem", marginTop: "0.15rem" }}>{sampleSpan} · {visibleSamples.length} snapshot{visibleSamples.length === 1 ? "" : "s"}</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem" }}>{sampleSpan} · {visibleSamples.length} snapshot{visibleSamples.length === 1 ? "" : "s"}</div>
                     </div>
-                    <button type="button" className="oh-tap" onClick={onClose} aria-label="Close advanced statistics" style={{ alignItems: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: "8px", color: "rgba(255,255,255,0.62)", cursor: "pointer", display: "flex", fontSize: "1rem", height: "2.25rem", justifyContent: "center", width: "2.25rem" }}>×</button>
-                </div>
-
+                    <Button quiet onClick={onClose} aria-label="Close advanced statistics"><Icon name="close" /></Button>
+                </header>
+            }>
+            <div className="country-chart-body" style={isMobile ? phoneSheetStyle : undefined}>
                 {/* On a phone one column that scrolls as a whole: the chart, its
                     figures, then the time range and the statistics to plot. */}
                 <div style={{ display: "grid", flex: 1, gridTemplateColumns: "minmax(0, 1fr) minmax(285px, 330px)", minHeight: 0, ...(isMobile ? { display: "block", overflowY: "auto" } : null) }}>
                     <div style={{ display: "flex", flexDirection: "column", minHeight: 0, padding: "1rem 1rem 0.9rem" }}>
                         <div style={{ alignItems: "flex-start", display: "flex", flexWrap: "wrap", gap: "0.55rem", justifyContent: "space-between", marginBottom: "0.35rem" }}>
                             <div>
-                                <div style={{ color: "rgba(255,255,255,0.9)", fontSize: "0.82rem", fontWeight: 850 }}>{selectedMetrics.map((metric) => metric.label).join(" · ")}</div>
-                                <div style={{ color: "rgba(255,255,255,0.34)", fontSize: "0.64rem", marginTop: "0.15rem" }}>{selectedMetrics[0]?.unitLabel || ADVANCED_UNIT_LABELS[selectedUnit] || "Value"}</div>
+                                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>{selectedMetrics.map((metric) => metric.label).join(" · ")}</div>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem" }}>{selectedMetrics[0]?.unitLabel || ADVANCED_UNIT_LABELS[selectedUnit] || "Value"}</div>
                             </div>
                             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.55rem" }}>
-                                {selectedMetrics.map((metric) => <span key={metric.key} style={{ alignItems: "center", color: "rgba(255,255,255,0.58)", display: "inline-flex", fontSize: "0.63rem", gap: "0.3rem" }}><span style={{ backgroundColor: metric.color, borderRadius: "999px", height: "7px", width: "7px" }} />{metric.label}</span>)}
+                                {selectedMetrics.map((metric, index) => (
+                                    <span key={metric.key} className="chart-legend">
+                                        <svg aria-hidden="true" width="34" height="8"><line x1="1" x2="33" y1="4" y2="4"
+                                            stroke={metric.color} strokeWidth="3" strokeLinecap="round" strokeDasharray={seriesDashes[index]} /></svg>
+                                        {metric.label}
+                                    </span>
+                                ))}
                             </div>
                         </div>
 
-                        <div style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "12px", display: "flex", flex: 1, minHeight: isMobile ? "10rem" : fit ? 0 : "390px", overflow: "hidden", padding: "0.35rem" }}>
+                        <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flex: 1, minHeight: isMobile ? "10rem" : fit ? 0 : "390px", overflow: "hidden", padding: "0.35rem" }}>
                             {status === "loading" ? (
-                                <div style={{ alignItems: "center", color: "rgba(255,255,255,0.42)", display: "flex", flex: 1, fontSize: "0.82rem", justifyContent: "center" }}>Loading campaign history…</div>
+                                <div style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", flex: 1, fontSize: "var(--orb-base)", justifyContent: "center" }}>Loading campaign history…</div>
                             ) : status === "error" ? (
-                                <div style={{ alignItems: "center", color: "#fca5a5", display: "flex", flex: 1, fontSize: "0.8rem", justifyContent: "center", padding: "2rem", textAlign: "center" }}>{error || "Historical Stats could not be loaded."}</div>
+                                <div style={{ alignItems: "center", color: "var(--orb-brass-bright)", display: "flex", flex: 1, fontSize: "var(--orb-small)", justifyContent: "center", padding: "2rem", textAlign: "center" }}>{error || "Historical Stats could not be loaded."}</div>
                             ) : (
                                 <AdvancedLineChart samples={visibleSamples} metricKeys={metricKeys} metricsByKey={metricsByKey} compact={isMobile} fill={fit && !isMobile} />
                             )}
@@ -1439,10 +1439,10 @@ const AdvancedStatsModal = ({
                                                         ? formatCompactNumber(delta)
                                                         : `${delta > 0 ? "+" : ""}${Math.round(delta * 10) / 10}${metric.unit === "index" ? "" : " pp"}`;
                                     return (
-                                        <div key={metric.key} style={{ backgroundColor: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: "9px", minWidth: 0, padding: "0.55rem 0.65rem" }}>
-                                            <div style={{ color: "rgba(255,255,255,0.36)", fontSize: "0.55rem", fontWeight: 800, letterSpacing: "0.05em", overflow: "hidden", textOverflow: "ellipsis", textTransform: "uppercase", whiteSpace: "nowrap" }}>{metric.label}</div>
-                                            <div data-no-translate style={{ color: metric.color, fontSize: "0.92rem", fontWeight: 900, marginTop: "0.16rem" }}>{end === null ? "—" : metric.format(end)}</div>
-                                            <div style={{ color: delta == null ? "rgba(255,255,255,0.3)" : delta > 0 ? "#86efac" : delta < 0 ? "#fca5a5" : "rgba(255,255,255,0.42)", fontSize: "0.58rem", marginTop: "0.08rem" }}>{deltaText} over range</div>
+                                        <div key={metric.key} style={{ backgroundColor: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", minWidth: 0, padding: "0.55rem 0.65rem" }}>
+                                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.05em", overflow: "hidden", textOverflow: "ellipsis", textTransform: "uppercase", whiteSpace: "nowrap" }}>{metric.label}</div>
+                                            <div data-no-translate style={{ color: metric.color, fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.16rem" }}>{end === null ? "—" : metric.format(end)}</div>
+                                            <div style={{ color: delta == null ? "var(--orb-muted)" : delta > 0 ? "var(--orb-good)" : delta < 0 ? "var(--orb-brass-bright)" : "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.08rem" }}>{deltaText} over range</div>
                                         </div>
                                     );
                                 })}
@@ -1450,28 +1450,28 @@ const AdvancedStatsModal = ({
                         )}
                     </div>
 
-                    <aside style={{ backgroundColor: "rgba(9,9,10,0.24)", borderLeft: "1px solid rgba(255,255,255,0.07)", minHeight: 0, overflowY: "auto", padding: "0.9rem 0.85rem 1rem", ...(isMobile ? { borderLeft: "none", borderTop: "1px solid rgba(255,255,255,0.07)", overflowY: "visible" } : null) }}>
-                        <div style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.58rem", fontWeight: 900, letterSpacing: "0.08em", textTransform: "uppercase" }}>Time range</div>
+                    <aside style={{ backgroundColor: "var(--orb-sunken)", borderLeft: "1px solid var(--orb-line-soft)", minHeight: 0, overflowY: "auto", padding: "0.9rem 0.85rem 1rem", ...(isMobile ? { borderLeft: "none", borderTop: "1px solid var(--orb-line-soft)", overflowY: "visible" } : null) }}>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>Time range</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.5rem" }}>
-                            {[['all', 'All'], ['1y', '1 year'], ['5y', '5 years'], ['10y', '10 years']].map(([key, label]) => <button key={key} type="button" className="oh-tap-row" onClick={() => setRange(key)} style={advancedRangeStyle(range === key)}>{label}</button>)}
+                            {[['all', 'All'], ['1y', '1 year'], ['5y', '5 years'], ['10y', '10 years']].map(([key, label]) => <button key={key} type="button" className="oh-tap-row" aria-pressed={range === key} onClick={() => setRange(key)} style={advancedRangeStyle(range === key)}>{label}</button>)}
                         </div>
 
                         <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginTop: "1rem" }}>
-                            <span style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.58rem", fontWeight: 900, letterSpacing: "0.08em", textTransform: "uppercase" }}>Statistics</span>
-                            <span style={{ color: "rgba(147,197,253,0.8)", fontSize: "0.58rem", fontWeight: 800 }}>Selected {metricKeys.length}/4</span>
+                            <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>Statistics</span>
+                            <span style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700 }}>Selected {metricKeys.length}/4</span>
                         </div>
-                        <div style={{ color: "rgba(255,255,255,0.28)", fontSize: "0.58rem", lineHeight: 1.4, marginTop: "0.3rem" }}>Compatible metrics can share a chart. Choosing a different scale switches the graph automatically.</div>
+                        <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.4, marginTop: "0.3rem" }}>Compatible metrics can share a chart. Choosing a different scale switches the graph automatically.</div>
 
                         {metricGroups.map((group) => (
-                            <div key={group.key} style={{ borderTop: "1px solid rgba(255,255,255,0.07)", marginTop: "0.75rem", paddingTop: "0.65rem" }}>
-                                <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.68rem", fontWeight: 850, marginBottom: "0.35rem" }}>{group.icon} {group.label}</div>
+                            <div key={group.key} style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.75rem", paddingTop: "0.65rem" }}>
+                                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, marginBottom: "0.35rem" }}>{statSheetDefinition?.custom && group.icon} {group.label}</div>
                                 <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                                     {group.metrics.map((metric) => {
                                         const checked = metricKeys.includes(metric.key);
                                         const compatible = !selectedMetrics.length || selectedUnit === metric.unit || checked;
                                         return (
-                                            <button key={metric.key} type="button" className="oh-tap-row" onClick={() => toggleMetric(metric)} style={{ alignItems: "center", backgroundColor: checked ? `${metric.color}16` : "transparent", border: `1px solid ${checked ? `${metric.color}50` : "transparent"}`, borderRadius: "7px", color: checked ? "rgba(255,255,255,0.9)" : compatible ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.32)", cursor: "pointer", display: "flex", fontSize: "0.66rem", fontWeight: checked ? 800 : 650, gap: "0.45rem", padding: "0.38rem 0.45rem", textAlign: "left", width: "100%" }}>
-                                                <span aria-hidden="true" style={{ alignItems: "center", backgroundColor: checked ? metric.color : "rgba(255,255,255,0.08)", border: `1px solid ${checked ? metric.color : "rgba(255,255,255,0.13)"}`, borderRadius: "4px", color: "#121214", display: "inline-flex", flexShrink: 0, fontSize: "0.55rem", fontWeight: 1000, height: "14px", justifyContent: "center", width: "14px" }}>{checked ? "✓" : ""}</span>
+                                            <button key={metric.key} type="button" className="oh-tap-row" aria-pressed={checked} onClick={() => toggleMetric(metric)} style={{ alignItems: "center", backgroundColor: checked ? `color-mix(in srgb, ${metric.color} 10%, transparent)` : "transparent", border: `1px solid ${checked ? `color-mix(in srgb, ${metric.color} 36%, transparent)` : "transparent"}`, borderRadius: "var(--orb-radius-in)", color: checked ? "var(--orb-text)" : compatible ? "var(--orb-muted)" : "var(--orb-muted)", cursor: "pointer", display: "flex", fontSize: "var(--orb-meta)", fontWeight: checked ? 700 : 650, gap: "0.45rem", padding: "0.38rem 0.45rem", textAlign: "start", width: "100%" }}>
+                                                <span aria-hidden="true" style={{ alignItems: "center", backgroundColor: checked ? metric.color : "var(--orb-raised)", border: `1px solid ${checked ? metric.color : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", display: "inline-flex", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, height: "14px", justifyContent: "center", width: "14px" }}>{checked ? "✓" : ""}</span>
                                                 <span style={{ flex: 1, minWidth: 0 }}>{metric.label}</span>
                                             </button>
                                         );
@@ -1480,16 +1480,16 @@ const AdvancedStatsModal = ({
                             </div>
                         ))}
 
-                        <div style={{ backgroundColor: "rgba(59,130,246,0.07)", border: "1px solid rgba(96,165,250,0.14)", borderRadius: "9px", marginTop: "0.85rem", padding: "0.6rem 0.65rem" }}>
-                            <div style={{ color: "#bfdbfe", fontSize: "0.63rem", fontWeight: 850 }}>Campaign history</div>
-                            <div style={{ color: "rgba(255,255,255,0.38)", fontSize: "0.58rem", lineHeight: 1.45, marginTop: "0.2rem" }}>
+                        <div style={{ backgroundColor: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", marginTop: "0.85rem", padding: "0.6rem 0.65rem" }}>
+                            <div style={{ color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700 }}>Campaign history</div>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.45, marginTop: "0.2rem" }}>
                                 {persistentCount} permanent sample{persistentCount === 1 ? "" : "s"}{recoveredCount > 0 ? ` · ${recoveredCount} recovered from rollback snapshots` : ""}. A completed turn that changes these figures is recorded automatically.
                             </div>
                         </div>
                     </aside>
                 </div>
             </div>
-        </div>,
+        </Dialog>,
         document.body,
     );
 };
@@ -1540,29 +1540,29 @@ const WorldFiguresNote = ({ world, gameDate = "", startDate = "", touch }) => {
     const current = Boolean(gameDate) && last === gameDate;
     const signed = (value) => `${value > 0 ? "+" : "−"}${Math.abs(value)}`;
     return (
-        <section data-oh-world-figures="" style={{ borderTop: "1px solid rgba(255,255,255,0.1)", marginTop: "1rem", paddingTop: "0.9rem" }}>
-            <h3 style={{ color: "rgba(255,255,255,0.92)", fontSize: "0.86rem", fontWeight: 750, margin: 0 }}>The world's figures</h3>
-            <p style={{ color: "rgba(255,255,255,0.62)", fontSize: "0.74rem", lineHeight: 1.5, margin: "0.3rem 0 0.6rem" }}>
+        <section data-oh-world-figures="" style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "1rem", paddingTop: "0.9rem" }}>
+            <h3 style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, margin: 0 }}>The world's figures</h3>
+            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: "0.3rem 0 0.6rem" }}>
                 {last ? `Last updated on ${last}.` : `As they were on ${startDate || "the first day"}.`}{" "}
                 {every > 0 ? "A war, a blockade or another great event also updates the countries it reaches." : ""}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-                <select aria-label="How often every country is updated" className="oh-country-ranking-select" disabled={busy} value={String(every)} onChange={(event) => { const months = Number(event.target.value); void run(() => setWorldFiguresEvery(months)); }} style={{ flex: "1 1 10.5rem", fontSize: "0.78rem", minHeight: touch ? "2.75rem" : "2.3rem", width: "auto" }}>
+                <select aria-label="How often every country is updated" className="oh-country-ranking-select" disabled={busy} value={String(every)} onChange={(event) => { const months = Number(event.target.value); void run(() => setWorldFiguresEvery(months)); }} style={{ flex: "1 1 10.5rem", fontSize: "var(--orb-small)", minHeight: touch ? "2.75rem" : "2.3rem", width: "auto" }}>
                     {REVIEW_MONTHS.map((months) => <option key={months} value={String(months)}>{EVERY_LABELS[months]}</option>)}
                 </select>
                 <button type="button" className="oh-tap" disabled={busy || current} onClick={update} style={{ ...refreshMenuButtonStyle, flex: "1 1 5.5rem", minHeight: "2.3rem", opacity: busy || current ? 0.5 : 1, textAlign: "center" }}>{busy ? "Updating…" : "Update now"}</button>
             </div>
-            {error && <p role="alert" style={{ color: "#fca5a5", fontSize: "0.74rem", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{`The figures were left as they are. ${error}`}</p>}
-            {said && <p role="status" style={{ color: "rgba(255,255,255,0.72)", fontSize: "0.74rem", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{said}</p>}
+            {error && <p role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{`The figures were left as they are. ${error}`}</p>}
+            {said && <p role="status" style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{said}</p>}
             {moves.length > 0 && (
                 <ul style={{ display: "grid", gap: "0.65rem", listStyle: "none", margin: "0.85rem 0 0", padding: 0 }}>
                     {[...moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6).map((move, index) => (
-                        <li key={`${move.date}-${index}`} style={{ fontSize: "0.76rem", lineHeight: 1.45 }}>
-                            <div data-no-translate style={{ color: "rgba(255,255,255,0.88)" }}>{move.what}</div>
-                            <div style={{ color: "rgba(255,255,255,0.58)", fontSize: "0.7rem", marginTop: "0.12rem" }}>
+                        <li key={`${move.date}-${index}`} style={{ fontSize: "var(--orb-small)", lineHeight: 1.45 }}>
+                            <div data-no-translate style={{ color: "var(--orb-text)" }}>{move.what}</div>
+                            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.12rem" }}>
                                 <span data-no-translate>{move.date} · {move.whom.join(", ")}</span>{` (${move.count} ${move.count === 1 ? "country" : "countries"})`}
                             </div>
-                            <div style={{ color: "rgba(255,255,255,0.75)", display: "flex", flexWrap: "wrap", fontSize: "0.7rem", fontVariantNumeric: "tabular-nums", gap: "0.1rem 0.7rem", marginTop: "0.12rem" }}>
+                            <div style={{ color: "var(--orb-text)", display: "flex", flexWrap: "wrap", fontSize: "var(--orb-small)", fontVariantNumeric: "tabular-nums", gap: "0.1rem 0.7rem", marginTop: "0.12rem" }}>
                                 {MOVE_LABELS.filter(([key]) => move[key]).map(([key, label]) => <span key={key}>{label} <b data-no-translate>{signed(move[key])}</b></span>)}
                             </div>
                         </li>
@@ -1579,14 +1579,14 @@ const LeaderLine = ({ world, country }) => {
     if (!leader) return null;
     const last = leader.before?.at(-1);
     return (
-        <div data-oh-leader="" style={{ fontSize: "0.74rem", lineHeight: 1.45, marginTop: "0.12rem" }}>
-            <span style={{ color: "#fbbf24" }}>Leader: <span data-no-translate>{leader.name}</span></span>
+        <div data-oh-leader="" style={{ fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.12rem" }}>
+            <span style={{ color: "var(--orb-brass-bright)" }}>Leader: <span data-no-translate>{leader.name}</span></span>
             {leader.since && (
-                <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
                     {LEADERS_HOW[leader.how] ? `${LEADERS_HOW[leader.how][0].toUpperCase()}${LEADERS_HOW[leader.how].slice(1)}, ` : ""}{`since ${leader.since}`}{last ? `, after ${last.name}` : ""}
                 </div>
             )}
-            {leader.next && <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem" }}>{`${leader.next.name} takes office on ${leader.next.from}.`}</div>}
+            {leader.next && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>{`${leader.next.name} takes office on ${leader.next.from}.`}</div>}
         </div>
     );
 };
@@ -1710,16 +1710,16 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
                 <button type="button" className="oh-tap-row" onClick={() => setShowAll(true)} style={{ ...refreshMenuButtonStyle, marginTop: "0.6rem", width: "100%" }}>Show every country</button>
             )}
             {ranking.rows.length === 0 && (
-                <p style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.76rem", marginTop: "0.8rem" }}>No country has this figure yet.</p>
+                <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.8rem" }}>No country has this figure yet.</p>
             )}
             {almanacLeft > 0 && (
-                <p role="status" style={{ color: "#fde047", fontSize: "0.72rem", lineHeight: 1.45, marginTop: "0.7rem" }}>{`Looking up the figures of ${almanacLeft} more countries. The list fills as they come.`}</p>
+                <p role="status" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.7rem" }}>{`Looking up the figures of ${almanacLeft} more countries. The list fills as they come.`}</p>
             )}
             {estimated && (
-                <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.7rem" }}>A figure with ~ is an estimate. Open a country to have it assessed in full.</p>
+                <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.7rem" }}>A figure with ~ is an estimate. Open a country to have it assessed in full.</p>
             )}
             {ranking.unranked > 0 && almanacLeft === 0 && (
-                <p style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.7rem", lineHeight: 1.45, marginTop: "0.7rem" }}>
+                <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.7rem" }}>
                     {metric.sheet
                         ? "Countries that have not been assessed are left out. Open a country's sheet, or track it, to add it here."
                         : metric.key === "military"
@@ -1772,7 +1772,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
     const [statSheetDefinition, setStatSheetDefinition] = useState({ custom: false, sections: [] });
     const [statSheetDefinitionReady, setStatSheetDefinitionReady] = useState(false);
     const [statSheetDefinitionError, setStatSheetDefinitionError] = useState("");
-    const [indexRows, setIndexRows] = useState(() => DEFAULT_STAT_INDEX_ROWS.map((row) => ({ ...row })));
+    const [indexRows, setIndexRows] = useState(() => INDEX_ROWS);
 
     useEffect(() => {
         if (!active) return undefined;
@@ -1784,7 +1784,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             setStatSheetDefinition(definition);
             setIndexRows(definition?.custom
                 ? flattenStatSheetRows(definition).filter((row) => row.kind === "index")
-                : DEFAULT_STAT_INDEX_ROWS.map((row) => ({ ...row })));
+                : INDEX_ROWS);
             setStatSheetDefinitionReady(true);
         }).catch((error) => {
             if (cancelled) return;
@@ -2402,9 +2402,9 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
     const breakdown = useMemo(() => {
         const raw = sheet?.gdpBreakdown ?? {};
         const parts = [
-            { key: "agriculture", label: "Agriculture", color: "#22c55e", value: clamp01(raw.agriculture) },
-            { key: "industry", label: "Industry", color: "#3b82f6", value: clamp01(raw.industry) },
-            { key: "services", label: "Services", color: "#f59e0b", value: clamp01(raw.services) },
+            { key: "agriculture", label: "Agriculture", color: "var(--orb-good)", value: clamp01(raw.agriculture) },
+            { key: "industry", label: "Industry", color: "var(--orb-brass-lit)", value: clamp01(raw.industry) },
+            { key: "services", label: "Services", color: "var(--orb-brass-bright)", value: clamp01(raw.services) },
         ];
         const total = parts.reduce((sum, part) => sum + part.value, 0) || 1;
         return parts.map((part) => ({ ...part, share: (part.value / total) * 100 }));
@@ -2432,7 +2432,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
         <div className="oh-country-dossier-scroll" style={{ flex: 1, overflowY: "auto", padding: "0 1rem 1.25rem", scrollbarWidth: "thin" }}>
 
         {!targetCountry && (
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.85rem" }}>
+            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-base)" }}>
             No active game. Start one to see national statistics.
             </p>
         )}
@@ -2441,7 +2441,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             <>
             {/* Country identity: an anchored dossier header rather than another information card. */}
             <div className="oh-country-hero" style={{ alignItems: "flex-start", display: "flex", gap: "0.86rem" }}>
-            <div className="oh-country-hero-flag" style={{ alignItems: "center", backgroundColor: "rgba(59,130,246,0.16)", border: "1px solid rgba(214,235,247,0.2)", borderRadius: "5px", color: "#93c5fd", display: "flex", flexShrink: 0, fontSize: "1rem", fontWeight: 800, height: "3.1rem", justifyContent: "center", overflow: "hidden", width: "4.65rem" }}>
+            <div className="oh-country-hero-flag" style={{ alignItems: "center", backgroundColor: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", display: "flex", flexShrink: 0, fontSize: "var(--orb-read)", fontWeight: 700, height: "3.1rem", justifyContent: "center", overflow: "hidden", width: "4.65rem" }}>
             {flagUrl && !flagFailed ? (
                 <img
                 alt=""
@@ -2453,22 +2453,22 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.5rem" }}>
-            <span className="oh-country-hero-title" style={{ flex: "1 1 10rem", fontSize: "1.3rem", fontWeight: 850, lineHeight: 1.16, minWidth: 0, overflowWrap: "anywhere" }}>
+            <span className="oh-country-hero-title" style={{ flex: "1 1 10rem", fontWeight: 700, lineHeight: 1.16, minWidth: 0, overflowWrap: "anywhere" }}>
             {polity?.name || displayName || targetCountry}
             </span>
             {isPlayer && (
-                <span style={{ backgroundColor: "rgba(245,158,11,0.18)", border: "1px solid rgba(245,158,11,0.5)", borderRadius: "999px", color: "#fbbf24", flexShrink: 0, fontSize: "0.62rem", fontWeight: 700, padding: "0.14rem 0.5rem" }}>
+                <span style={{ backgroundColor: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.14rem 0.5rem" }}>
                 Your country
                 </span>
             )}
             </div>
             {headerSheet && (
                 <>
-                <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.76rem", marginTop: "0.15rem" }}>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", marginTop: "0.15rem" }}>
                 {[headerSheet.capital, headerSheet.continent].filter(Boolean).join(" · ")}
                 </div>
                 {!publicPoliticalProfile && headerSheet.government && (
-                    <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.72rem", marginTop: "0.1rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.1rem" }}>
                     {headerSheet.government}
                     </div>
                 )}
@@ -2480,13 +2480,13 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     {powerTierLabel && (
                         <span
                             data-power-tier={powerTier}
-                            style={{ background: "rgba(59,130,246,0.16)", border: "1px solid rgba(96,165,250,0.38)", borderRadius: "999px", color: "#bfdbfe", fontSize: "0.61rem", fontWeight: 700, padding: "0.1rem 0.38rem" }}
+                            style={{ background: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.1rem 0.38rem" }}
                         >
                             {powerTierLabel}
                         </span>
                     )}
                     {politicalTags.map((tag) => (
-                        <span key={tag} style={{ background: "rgba(255,255,255,0.06)", border: "1px solid var(--oh-grey-border)", borderRadius: "999px", color: "rgba(255,255,255,0.76)", fontSize: "0.61rem", padding: "0.1rem 0.38rem" }}>{tag}</span>
+                        <span key={tag} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontSize: "var(--orb-meta)", padding: "0.1rem 0.38rem" }}>{tag}</span>
                     ))}
                 </div>
             )}
@@ -2499,7 +2499,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 title="Refresh options"
                 aria-label="Refresh options"
                 aria-expanded={Boolean(refreshMenuStep)}
-                style={{ background: "none", border: "none", color: refreshMenuStep ? "#2bc1f3" : "rgba(255,255,255,0.4)", cursor: "pointer", fontSize: "1rem", padding: 0 }}
+                style={{ background: "none", border: "none", color: refreshMenuStep ? "var(--orb-brass-lit)" : "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-read)", padding: 0 }}
                 >↻</button>
             )}
             </div>
@@ -2539,7 +2539,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 )}
                 {!statSheetDefinition.custom && refreshMenuStep === "confirm" && (
                     <div>
-                    <div style={{ color: "rgba(255,255,255,0.82)", fontSize: "0.74rem", lineHeight: 1.45 }}>
+                    <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45 }}>
                     Rebuild this country's baseline from scratch? It uses 1 request and replaces the current numbers.
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem", marginTop: "0.45rem" }}>
@@ -2550,7 +2550,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                         setRefreshMenu({ target: "", step: "" });
                         loadSheet({ force: true, forceReassess: true });
                     }}
-                    style={{ ...refreshMenuButtonStyle, borderColor: "rgba(248,113,113,0.45)", color: "#fca5a5" }}
+                    style={{ ...refreshMenuButtonStyle, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)" }}
                     >Rebuild baseline</button>
                     <button
                     type="button"
@@ -2570,25 +2570,25 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             aria-pressed={statsView === "politics"}
             onClick={() => setStatsView("politics")}
             style={statsSubtabStyle(statsView === "politics", touch)}
-            >🏛 Politics</button>
+            >Politics</button>
             <button
             type="button"
             aria-pressed={statsView === "diplomacy"}
             onClick={() => setStatsView("diplomacy")}
             style={statsSubtabStyle(statsView === "diplomacy", touch)}
-            >🤝 Diplomacy</button>
+            >Diplomacy</button>
             <button
             type="button"
             aria-pressed={statsView === "economy"}
             onClick={() => setStatsView("economy")}
             style={statsSubtabStyle(statsView === "economy", touch)}
-            >{statSheetDefinition.custom ? "📊 National" : "📈 Economy"}</button>
+            >{statSheetDefinition.custom ? "National" : "Economy"}</button>
             <button
             type="button"
             aria-pressed={statsView === "ranking"}
             onClick={() => setStatsView("ranking")}
             style={statsSubtabStyle(statsView === "ranking", touch)}
-            >🏆 Ranking</button>
+            >Ranking</button>
             </div>
 
             <div className="oh-country-content" data-view={statsView}>
@@ -2616,24 +2616,24 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             )}
 
             {statsView === "economy" && statSheetDefinitionError && (
-                <div style={{ backgroundColor: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", fontSize: "0.8rem", marginTop: "1rem", padding: "0.7rem 0.8rem" }}>
+                <div style={{ backgroundColor: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-small)", marginTop: "1rem", padding: "0.7rem 0.8rem" }}>
                 {statSheetDefinitionError}
                 </div>
             )}
 
             {statsView === "economy" && !statSheetDefinitionError && state.status === "loading" && (
-                <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.82rem", marginTop: "1rem" }}>
+                <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-base)", marginTop: "1rem" }}>
                 {state.waiting ? "Waiting for the world to finish updating, then compiling national statistics…" : "Compiling national statistics…"}
                 </p>
             )}
 
             {statsView === "economy" && state.status === "error" && (
-                <div style={{ backgroundColor: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: "10px", fontSize: "0.8rem", marginTop: "1rem", padding: "0.7rem 0.8rem" }}>
+                <div style={{ backgroundColor: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-small)", marginTop: "1rem", padding: "0.7rem 0.8rem" }}>
                 {state.error}
                 <button
                 className="oh-tap-row"
                 onClick={() => loadSheet({ force: true })}
-                style={{ background: "none", border: "none", color: "#93c5fd", cursor: "pointer", display: "block", fontSize: "0.8rem", fontWeight: 700, marginTop: "0.4rem", padding: 0 }}
+                style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.4rem", padding: 0 }}
                 >Try again</button>
                 </div>
             )}
@@ -2658,7 +2658,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             )}
 
             {statsView !== "economy" && !worldSnapshot && (
-                <p style={{ color: "rgba(255,255,255,0.42)", fontSize: "0.76rem", marginTop: "1rem" }}>
+                <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "1rem" }}>
                 Loading diplomatic state…
                 </p>
             )}
@@ -2679,10 +2679,10 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 {/* National stability */}
                 <div style={{ ...cardStyle, marginTop: "1rem" }}>
                 <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
-                <span style={{ color: "rgba(255,255,255,0.55)", fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-                ⚠ National stability
+                <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                National stability
                 </span>
-                <span data-no-translate style={{ fontSize: "0.85rem", fontWeight: 800 }}>
+                <span data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>
                 {clamp01(sheet.stability)}/100
                 </span>
                 </div>
@@ -2692,7 +2692,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 {intelligence !== null && <IntelligenceServiceCard value={intelligence} style={{ marginTop: "0.6rem" }} />}
 
                 {/* Strategic indices */}
-                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>⚑ Strategic indices</div>
+                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>Strategic indices</div>
                 <div style={{ display: "grid", gap: "0.55rem", gridTemplateColumns: "repeat(auto-fit, minmax(min(12rem, 100%), 1fr))" }}>
                 {indexRows.map((row) => (
                     <IndexMetricCard key={row.key} icon={row.icon} label={row.label} value={sheet.indices?.[row.key]} color={row.color} />
@@ -2700,66 +2700,66 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 </div>
 
                 {/* Population — whole polity plus core/integrated vs other territories. */}
-                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>👥 Population</div>
+                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>Population</div>
                 <div style={cardStyle}>
-                <div style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.62rem", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
+                <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.06em", marginBottom: "0.3rem", textTransform: "uppercase" }}>
                 Total population
                 </div>
-                <div data-no-translate style={{ color: "#e7e7e9", fontSize: "1.15rem", fontWeight: 800 }}>
+                <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-title)", fontWeight: 700 }}>
                 {formatPopulation(totalPopulation)}
                 </div>
                 {populationScope && (
-                    <div data-no-translate style={{ color: "rgba(255,255,255,0.45)", fontSize: "0.68rem", marginTop: "0.2rem" }}>
+                    <div data-no-translate style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.2rem" }}>
                     {populationScope}
                     </div>
                 )}
                 </div>
 
                 {/* Economy */}
-                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>📈 Economy</div>
+                <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>Economy</div>
                 <div style={{ display: "grid", gap: "0.55rem", gridTemplateColumns: "1fr 1fr" }}>
                 <EconomyCard
                 label="GDP"
                 value={formatEuroTotal(sheet.economy?.gdp)}
                 sub={`Growth ${formatPercent(sheet.economy?.gdpGrowth, { signed: true })} · 2026-EUR eq.`}
-                tone="#34d399"
+                tone="var(--orb-good)"
                 />
                 <EconomyCard
                 label="GDP/capita"
                 value={formatEuroPerCapita(displayedPerCapita)}
                 sub={capitaScope}
-                tone="#e7e7e9"
+                tone="var(--orb-text)"
                 />
-                <EconomyCard label="Inflation" value={formatPercent(sheet.economy?.inflation)} tone="#34d399" />
-                <EconomyCard label="Unemployment" value={formatPercent(sheet.economy?.unemployment)} tone="#34d399" />
-                <EconomyCard label="Public debt" value={formatPercent(sheet.economy?.publicDebt)} sub="of GDP" tone="#34d399" />
+                <EconomyCard label="Inflation" value={formatPercent(sheet.economy?.inflation)} tone="var(--orb-good)" />
+                <EconomyCard label="Unemployment" value={formatPercent(sheet.economy?.unemployment)} tone="var(--orb-good)" />
+                <EconomyCard label="Public debt" value={formatPercent(sheet.economy?.publicDebt)} sub="of GDP" tone="var(--orb-good)" />
                 <EconomyCard
                 label="Budget balance"
                 value={formatPercent(sheet.economy?.budgetBalance, { signed: true })}
                 sub={`${budgetNegative ? "Deficit" : "Surplus"} · of GDP`}
-                tone={budgetNegative ? "#f87171" : "#34d399"}
+                tone={budgetNegative ? "var(--orb-risk)" : "var(--orb-good)"}
                 />
                 </div>
                 {sheet.economy?.currency && (
-                    <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.66rem", marginTop: "0.45rem" }}>
+                    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.45rem" }}>
                     Domestic currency: <span data-no-translate>{sheet.economy.currency}</span> · GDP accounting shown in 2026-EUR-equivalent values.
                     </div>
                 )}
 
                 {/* GDP breakdown */}
                 <div style={{ ...cardStyle, marginTop: "0.9rem" }}>
-                <div style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.74rem", marginBottom: "0.5rem" }}>
+                <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", marginBottom: "0.5rem" }}>
                 GDP breakdown
                 </div>
-                <div style={{ borderRadius: "999px", display: "flex", height: "10px", overflow: "hidden" }}>
+                <div style={{ borderRadius: "var(--orb-radius-in)", display: "flex", height: "10px", overflow: "hidden" }}>
                 {breakdown.map((part) => (
                     <div key={part.key} style={{ backgroundColor: part.color, width: `${part.share}%` }} />
                 ))}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem 0.8rem", marginTop: "0.5rem" }}>
                 {breakdown.map((part) => (
-                    <span key={part.key} style={{ alignItems: "center", color: "rgba(255,255,255,0.6)", display: "flex", fontSize: "0.68rem", gap: "0.3rem" }}>
-                    <span style={{ backgroundColor: part.color, borderRadius: "2px", height: "7px", width: "7px" }} />
+                    <span key={part.key} style={{ alignItems: "center", color: "var(--orb-muted)", display: "flex", fontSize: "var(--orb-meta)", gap: "0.3rem" }}>
+                    <span style={{ backgroundColor: part.color, borderRadius: "var(--orb-radius-in)", height: "7px", width: "7px" }} />
                     {part.label} <span data-no-translate>{part.value}%</span>
                     </span>
                 ))}
@@ -2773,7 +2773,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     them out for every country (MilitaryCard). */}
                 {worldSnapshot && (
                     <>
-                    <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>⚔ Military</div>
+                    <div className="oh-country-stat-category" style={{ ...sectionTitleStyle, margin: undefined }}>Military</div>
                     <MilitaryCard world={worldSnapshot} country={resolvedTargetKey || targetCountry} />
                     </>
                 )}
@@ -2781,23 +2781,23 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 <button
                 type="button"
                 onClick={() => setAdvancedOpen(true)}
-                style={{ alignItems: "center", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "11px", color: "#e7e7ea", cursor: "pointer", display: "flex", gap: "0.65rem", justifyContent: "space-between", marginTop: "0.9rem", padding: "0.72rem 0.8rem", textAlign: "left", width: "100%" }}
+                style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", display: "flex", gap: "0.65rem", justifyContent: "space-between", marginTop: "0.9rem", padding: "0.72rem 0.8rem", textAlign: "start", width: "100%" }}
                 >
                     <span style={{ alignItems: "center", display: "flex", gap: "0.6rem", minWidth: 0 }}>
-                        <span style={{ alignItems: "center", backgroundColor: "rgba(59,130,246,0.18)", border: "1px solid rgba(147,197,253,0.2)", borderRadius: "8px", display: "inline-flex", flexShrink: 0, fontSize: "1rem", height: "2rem", justifyContent: "center", width: "2rem" }}>📊</span>
+                        <span style={{ alignItems: "center", backgroundColor: "var(--orb-hover)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", display: "inline-flex", flexShrink: 0, fontSize: "var(--orb-read)", height: "2rem", justifyContent: "center", width: "2rem" }}><Icon name="news" /></span>
                         <span style={{ minWidth: 0 }}>
-                            <span style={{ display: "block", fontSize: "0.76rem", fontWeight: 850 }}>Advanced statistics</span>
-                            <span style={{ color: "rgba(255,255,255,0.42)", display: "block", fontSize: "0.62rem", marginTop: "0.08rem" }}>Explore campaign trends and historical snapshots</span>
+                            <span style={{ display: "block", fontSize: "var(--orb-small)", fontWeight: 700 }}>Advanced statistics</span>
+                            <span style={{ color: "var(--orb-muted)", display: "block", fontSize: "var(--orb-meta)", marginTop: "0.08rem" }}>Explore campaign trends and historical snapshots</span>
                         </span>
                     </span>
-                    <span style={{ color: "rgba(147,197,253,0.75)", flexShrink: 0, fontSize: "1rem" }}>›</span>
+                    <span style={{ color: "var(--orb-brass-lit)", flexShrink: 0, fontSize: "var(--orb-read)" }}>›</span>
                 </button>
 
                 </>
             )}
 
-            <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "0.7rem", marginTop: "1rem" }}>
-            Click any country on the map to inspect it, or open its card and choose Stats.
+            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "1rem" }}>
+            Choose a country on the map to see its record.
             </p>
             </div>
             </>
