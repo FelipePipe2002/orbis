@@ -20,6 +20,7 @@ New to the codebase? Read **[Architecture Overview](architecture.md)** first —
 ### Game
 - [How Orbis looks](../STYLE.md) — The look the app is being moved to: colours, type, parts, the map, phones, and how to move a screen over. [Sample page](style/specimen.html), [its CSS](style/orbis.css).
 - [Playing a person](playing-a-person.md) — Living as one person instead of governing: the design, a person's turn, talks, memory, a scenario's own world and hidden story, and what playing it with small models taught.
+- [What changed lately in a person's life](latest-changes.md) — More context, more time and how pages are made since 24 December 2026: before and after, with what was measured.
 - [Game Map & Rendering](game-map.md) — In-game MapLibre rendering: region/country layers, owner colouring, disputed stripes, labels, cities/markers/units, the decorative globe, and `world.json` data flow.
 - [In-Game UI (HUD, Panels & Buttons)](game-ui.md) — Complete HUD/panels/buttons reference: shell, z-index ladder, main menu, and every panel with its state/props and map/AI/server data flow.
 - [An address for every screen](addresses.md) — What stands behind the # of the address, and how a reload, Back and Forward put the screens back.
