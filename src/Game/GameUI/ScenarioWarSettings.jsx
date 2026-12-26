@@ -15,6 +15,7 @@
 // (scenarioWarSettings.js). A country may say otherwise for itself: its
 // Military figures in the map editor's Countries panel (Editor/MilitaryFields.jsx).
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useRef, useState } from "react";
 
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -274,7 +275,7 @@ const ScenarioWarSettings = ({ value, gameDate = "", onChange }) => {
               title={MECHANIC_HINTS[key]}
               type="button"
             >
-              <span aria-hidden="true">{on ? "✓" : "○"}</span>
+              <span aria-hidden="true">{on && <Icon name="check" />}</span>
               {MECHANIC_LABELS[key]}
             </button>
           );

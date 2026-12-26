@@ -510,7 +510,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
 
       {flags.nextMilestone && (
         <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.45rem" }}>
-          {flags.nextMilestone.repeat ? "↻" : "▸"} Next: {flags.nextMilestone.title}
+          <Icon name={flags.nextMilestone.repeat ? "refresh" : "next"} /> Next: {flags.nextMilestone.title}
           {flags.nextMilestone.date ? ` — ${(formatGameDateReadable(flags.nextMilestone.date) || flags.nextMilestone.date)}` : ""}
           {flags.nextMilestone.repeat && (
             <span style={{ color: "var(--orb-muted)" }}>

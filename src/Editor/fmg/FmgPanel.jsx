@@ -75,7 +75,7 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
           background: "var(--orb-raised)",
         }}
       >
-        <Icon name="map" size={16} /> GENERATE {open ? "▸" : "◂"}
+        <Icon name="map" size={16} /> GENERATE <Icon name={open ? "chevronRight" : "chevronLeft"} size={16} />
       </button>
 
       {open && (
@@ -160,7 +160,7 @@ const FmgPanel = ({ open, onToggle, busy, log = [], onGenerate }) => {
               opacity: busy ? 0.85 : 1,
             }}
           >
-            {busy ? "Generating…" : "⚙ Generate & import"}
+            {busy ? "Generating…" : "Generate & import"}
           </button>
 
           {/* console log */}

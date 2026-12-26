@@ -1,6 +1,6 @@
 /*! Open Historia — the pin of the player's person © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-.oh-person-pin { background: none; border: 0; cursor: pointer; display: block; height: 3rem; padding: 0; position: relative; width: 2.4rem; }
-.oh-person-pin::before { background: #221a0a; bottom: 0; content: ""; height: 1rem; left: calc(50% - 1px); position: absolute; width: 2px; }
-.oh-person-pin span { align-items: center; background: #e8c37a; border: 2px solid #221a0a; border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); color: #221a0a; display: flex; font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 1.2rem; font-weight: 700; height: 2.1rem; justify-content: center; left: 0.02rem; position: absolute; top: 0; width: 2.1rem; }
-.oh-person-pin:hover span { background: #f2d397; }
-.oh-person-pin:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.oh-person-pin { background: none; border: 0; cursor: pointer; display: block; height: 3rem; padding: 0; position: relative; width: max(44px, 2.4rem); }
+.oh-person-pin::before { background: var(--orb-ink); bottom: 0; content: ""; height: 1rem; left: calc(50% - 1px); position: absolute; width: 2px; }
+.oh-person-pin span { align-items: center; background: var(--orb-paper); border: 2px solid var(--orb-ink); border-radius: 50%; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); color: var(--orb-ink); display: flex; font-family: var(--orb-display); font-size: 1.2rem; font-weight: 700; height: 2.1rem; justify-content: center; left: 50%; transform: translateX(-50%); position: absolute; top: 0; width: 2.1rem; }
+.oh-person-pin:hover span { background: var(--orb-brass-bright); }
+.oh-person-pin:focus-visible { outline: 2px solid var(--orb-paper); outline-offset: 2px; }

@@ -3,6 +3,7 @@
 // opens (runtime/newspaper.js): paper and ink whatever the game's own theme is,
 // set in columns, one column on a phone. Its last editions can be leafed
 // through, and a new one printed whenever something has happened since.
+import { Icon } from "./orbis/parts.jsx";
 import { Tool } from "./orbis/Frame.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -133,11 +134,11 @@ const Newspaper = ({ world, game, onClose, onSeen }) => {
     return createPortal(
         <div className="oh-paper-room" role="dialog" aria-modal="true" aria-label="News" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
         <div className="oh-paper-tools">
-        <button type="button" onClick={() => setAt(index - 1)} disabled={index <= 0} aria-label="Older edition">‹</button>
-        <button type="button" onClick={() => setAt(index + 1)} disabled={index >= editions.length - 1} aria-label="Newer edition">›</button>
+        <button type="button" onClick={() => setAt(index - 1)} disabled={index <= 0} aria-label="Older edition"><Icon name="back" /></button>
+        <button type="button" onClick={() => setAt(index + 1)} disabled={index >= editions.length - 1} aria-label="Newer edition"><Icon name="next" /></button>
         <button type="button" className="oh-paper-print" onClick={print} disabled={printing || turnRunning || fresh === 0}>{printing ? "Printing…" : "Print today's edition"}</button>
         <span role="status">{error || note}</span>
-        <button type="button" onClick={onClose} aria-label="Close the newspaper">✕</button>
+        <button type="button" onClick={onClose} aria-label="Close the newspaper"><Icon name="close" /></button>
         </div>
         {edition
             ? <Page paper={paper} edition={edition} country={game.country} world={world ?? {}} flags={flags ?? {}} />

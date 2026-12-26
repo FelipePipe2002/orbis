@@ -107,16 +107,9 @@ With terrain on, flat layers (`background`, `fill`, `line`, `raster`, `hillshade
 **To test a change here:** compare fixed cameras byte for byte against a build of the published package on the same game code, with two runs of that build as the noise floor, terrain on and off, with symbols and custom layers hidden as well as shown. Include the poles, the date line, high zoom, and tilt with rotation: a bug that only showed near Antarctica passed nine cameras elsewhere. An opening view compares the same way only straight after the game opens, as city labels pick their side from how the camera got there.
 
 
-### The interface's glass (`frostedPanels.js`, `FrostLayer.jsx`)
+### Interface panels
 
-On a phone the browser's `backdrop-filter` held the map to half its frame rate: each blurred panel stops the page's drawing to read what is behind it, every frame the map moves. Its strength makes no difference (1px to 8px were all about 50 fps at 90 Hz), and neither does any one panel, and with it on, an empty map ran no faster than a full one. So the map paints the glass itself instead, on every device: its top layer copies the finished frame, blurs a copy an eighth of the size, and paints that where the panels are. The Galaxy A15 went from 52 to 88 fps. The main menu keeps the browser's blur, as it covers the map.
-
-- **Which panels:** those reading `--oh-hud-blur`, found by their inline style. A new one is picked up by itself.
-- **Overlays keep the browser's blur.** The map can only blur itself, so a menu or drawer would show the interface it covers sharply through it. A panel over 120px tall (`isOverlay`) counts as one. It costs nothing while the map stands still behind it, and the map does with one open.
-- **The panels move on their own:** they are looked for every 150ms, and the map draws for a moment after one moves, so a panel that goes leaves no patch behind.
-- **Nothing may read the map's canvas for a picture of the map:** the glass is in it.
-- **The frame is taken with `blitFramebuffer`.** `copyTexSubImage2D` from the canvas stalled the GPU for about 500ms at a time on the globe, though not on the flat map.
-- **If the shaders fail, or the graphics context is lost,** `FROST_CLASS` comes off and the browser blurs again.
+The Orbis panels use solid surfaces, so `MapScene.jsx` no longer mounts `FrostLayer`. Its shader and geometry helpers remain available for legacy views. The player’s marker uses paper and ink with their initial. Map symbols, borders, terrain and military overlays retain their own colours.
 
 ### Labels behind the globe (`polityTextCustomLayer.js`)
 
@@ -157,7 +150,7 @@ MapLibre's mouse handlers already call `preventDefault()` on `contextmenu` over 
 ### "Loading tiles…" and "Changing basemap…"
 
 - **Loading tiles…** — a small pill at the bottom. A basemap tile starting to load marks a loading spell (React state is touched once per spell); the pill shows only if tiles are still loading 700 ms later (`LOADING_TOAST_DELAY_MS`), so local tiles never flash it. The next idle hides it; an 8 s timer is the backstop. Hidden while the basemap transition is up.
-- **Changing basemap…** — a blurred cover with a progress bar, from a basemap change after the first idle until the new map is idle. For NatGeo Dark it waits for the real vector style's remount, not the fallback's idle. If the polity text renderer (PTR) was drawing the names before the change (`ptrMountedBeforeBasemapCommit`), it also waits for `polity-text-renderer` on the new style, so the player never sees an unlabelled frame. A 20 s watchdog always lifts it.
+- **Changing basemap…** — a charcoal panel with a brass progress bar, from a basemap change after the first idle until the new map is idle. For NatGeo Dark it waits for the real vector style's remount, not the fallback's idle. If the polity text renderer (PTR) was drawing the names before the change (`ptrMountedBeforeBasemapCommit`), it also waits for `polity-text-renderer` on the new style, so the player never sees an unlabelled frame. A 20 s watchdog always lifts it.
 
 ---
 

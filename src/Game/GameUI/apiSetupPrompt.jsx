@@ -1,3 +1,4 @@
+import { Icon } from "./orbis/parts.jsx";
 import { Dialog } from "./orbis/Dialog.jsx";
 import React, { useId, useMemo, useState } from "react";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -354,7 +355,7 @@ const TutorialVideo = () => {
           onClick={() => setPlaying(true)}
           style={{ alignItems: "center", background: "transparent", border: 0, color: "var(--orb-text)", cursor: "pointer", display: "flex", fontFamily: "inherit", fontSize: "var(--orb-base)", fontWeight: 700, gap: "0.5rem", height: "100%", justifyContent: "center", padding: "0.6rem", width: "100%" }}
         >
-          <span aria-hidden="true">▶</span>
+          <Icon name="play" />
           <span>{"Play the video (loads YouTube)"}</span>
         </button>
       )}

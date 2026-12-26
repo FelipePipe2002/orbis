@@ -28,7 +28,7 @@ test("the update window still offers the beta's download, opened in the player's
   assert.match(main, /ipcMain\.handle\("setup:open-beta", \(\) => shell\.openExternal\(BETA_DOWNLOAD_URL\)\)/);
   const page = read("../electron/setup.html");
   // Native or Beta, Native the one highlighted.
-  assert.match(page, /Do you want the Native or the Beta version for the best experience\?/);
+  assert.match(page, /Choose Native for performance or the beta for early features\./);
   assert.match(page, /<button type="button" class="recommended" id="getNative">Download Native<\/button>/);
   assert.match(page, /<button type="button" class="quiet" id="getBeta">Download the beta<\/button>/);
   assert.match(main, /ipcMain\.handle\("setup:open-native", \(\) => shell\.openExternal\(NATIVE_DOWNLOAD_URL\)\)/);

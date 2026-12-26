@@ -117,56 +117,20 @@ body,
 body {
   overflow: hidden;
   overscroll-behavior: none;
-  background: #131315;
-  color: #f6f6f7;
-  font-family: "Segoe UI", sans-serif;
+  background: var(--orb-ground);
+  color: var(--orb-text);
+  font-family: var(--orb-body);
 }
 
 * {
   box-sizing: border-box;
 }
 
-/* -------------------------------------------------------------------------
-   HUD glass surface tokens (ported from kernely's Continuum branch). Every
-   fixed HUD surface — the menu button and game menu, the bottom toolbar, the
-   date widget, the search field, the polity badge, the top session pill —
-   reads its finish from here, so they stay one material.
-
-   Glass is for the HUD ONLY: the things you look at with the map behind them.
-   Everything else — the Workshop, the library, the community browser, the
-   setup and loading screens — is flat dark grey, because a panel that fills
-   the screen has nothing to be translucent over.
-   ------------------------------------------------------------------------- */
+/* Earlier theme presets still provide these names for embedded controls. */
 :root {
-  --oh-hud-bg: rgba(18, 18, 20, 0.52);
-  --oh-hud-bg-strong: rgba(17, 17, 19, 0.66);
-  --oh-hud-bg-soft: rgba(34, 34, 38, 0.46);
-  --oh-hud-border: rgba(236, 236, 238, 0.17);
-  --oh-hud-border-strong: rgba(240, 240, 242, 0.29);
-  --oh-hud-text: #f8f8f9;
-  --oh-hud-muted: rgba(233, 233, 236, 0.64);
-  --oh-hud-faint: rgba(233, 233, 236, 0.38);
-  --oh-hud-blue: #4b91ff;
-  --oh-hud-blue-soft: rgba(75, 145, 255, 0.16);
-  --oh-hud-amber: #f5bd4f;
-  --oh-hud-amber-hover: #ffd06d;
-  --oh-hud-red: #ef4444;
-  --oh-hud-radius: 16px;
-  /* The flat surfaces. Selected reads DARKER than its neighbours, not brighter:
-     nothing in this app glows to say it is chosen. */
-  --oh-grey-bg: #131315;
-  --oh-grey-surface: #1b1b1e;
-  --oh-grey-raised: #232327;
-  --oh-grey-selected: #0e0e10;
-  --oh-grey-border: rgba(255, 255, 255, 0.1);
-  --oh-grey-border-strong: rgba(255, 255, 255, 0.22);
-  --oh-grey-text: #e7e7ea;
-  --oh-grey-muted: rgba(231, 231, 234, 0.6);
-  --oh-grey-faint: rgba(231, 231, 234, 0.38);
-  --oh-hud-shadow: 0 20px 56px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(255,255,255,0.03);
-  --oh-hud-shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255,255,255,0.1);
-  --oh-hud-glass: blur(14px) saturate(1.18);
-  --oh-hud-blur: var(--oh-hud-glass);
+  --oh-hud-shadow-soft: var(--orb-shadow);
+  --oh-hud-glass: none;
+  --oh-hud-blur: none;
 }
 
 /* Bridge older controls until their screen moves over. Map ownership,
@@ -206,288 +170,9 @@ body {
   --oh-hud-shadow-soft: var(--orb-shadow);
 }
 
-/* While the map paints the glass itself (Map/frostedPanels.js). */
+/* Older map layers must not apply a second surface behind a plate. */
 :root.oh-map-frost {
   --oh-hud-blur: none;
-}
-
-.startup-shell {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: #0f0f11;
-}
-
-.startup-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
-  background-size: 3.5rem 3.5rem;
-  opacity: 0.6;
-}
-
-/* The two soft shapes behind the panel. Grey, and dim enough to read as a
-   lit wall rather than a light. */
-.startup-aurora {
-  position: absolute;
-  width: 32rem;
-  height: 32rem;
-  border-radius: 999px;
-  filter: blur(48px);
-  opacity: 0.5;
-  animation: startupFloat 8s ease-in-out infinite;
-}
-
-.startup-aurora-left {
-  left: -8rem;
-  top: -4rem;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.startup-aurora-right {
-  right: -8rem;
-  bottom: -6rem;
-  background: rgba(255, 255, 255, 0.025);
-  animation-delay: -3s;
-}
-
-.startup-panel {
-  position: relative;
-  width: min(32rem, calc(100vw - 2rem));
-  padding: 1.75rem;
-  border: 1px solid var(--oh-grey-border);
-  border-radius: 1.5rem;
-  background: var(--oh-grey-surface);
-  box-shadow: 0 2rem 5rem rgba(0, 0, 0, 0.5);
-}
-
-.startup-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  border: 1px solid var(--oh-grey-border);
-  background: var(--oh-grey-raised);
-  color: rgba(228, 228, 231, 0.85);
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.startup-orbit {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 9rem;
-  height: 9rem;
-  margin: 1.4rem auto 1.2rem;
-}
-
-.startup-orbit-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.startup-orbit-ring-large {
-  animation: startupSpin 16s linear infinite;
-}
-
-.startup-orbit-ring-small {
-  inset: 0.9rem;
-  border-color: rgba(255, 255, 255, 0.08);
-  animation: startupSpinReverse 10s linear infinite;
-}
-
-.startup-core {
-  position: relative;
-  width: 4.25rem;
-  height: 4.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  background: var(--oh-grey-raised);
-  border: 1px solid var(--oh-grey-border);
-  color: var(--oh-grey-text);
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
-
-.startup-scanline {
-  position: absolute;
-  width: 8rem;
-  height: 1px;
-  background: rgba(235, 235, 238, 0.6);
-  animation: startupPulse 2.2s ease-in-out infinite;
-}
-
-.startup-title {
-  margin: 0;
-  font-size: clamp(1.6rem, 2vw, 2rem);
-  text-align: center;
-  letter-spacing: 0.01em;
-}
-
-.startup-subtitle {
-  margin: 0.8rem auto 0;
-  max-width: 28rem;
-  text-align: center;
-  line-height: 1.55;
-  color: rgba(230, 230, 233, 0.68);
-  font-size: 0.95rem;
-}
-
-.startup-progress-card {
-  margin-top: 1.4rem;
-  padding: 0.95rem 1rem 1rem;
-  border-radius: 1rem;
-  border: 1px solid var(--oh-grey-border);
-  background: var(--oh-grey-bg);
-}
-
-.startup-progress-meta,
-.startup-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  font-size: 0.84rem;
-}
-
-.startup-progress-meta {
-  color: rgba(235, 235, 238, 0.82);
-}
-
-.startup-progress-track {
-  position: relative;
-  width: 100%;
-  height: 0.62rem;
-  margin-top: 0.7rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.startup-progress-fill {
-  position: relative;
-  height: 100%;
-  border-radius: inherit;
-  background: rgba(231, 231, 234, 0.72);
-  transition: width 280ms ease;
-}
-
-.startup-progress-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.12);
-  transform: translateX(-100%);
-  animation: startupShimmer 1.4s linear infinite;
-}
-
-.startup-status-row {
-  margin-top: 0.8rem;
-  color: rgba(224, 224, 228, 0.68);
-}
-
-.startup-steps {
-  display: grid;
-  gap: 0.65rem;
-  margin-top: 1.15rem;
-}
-
-.startup-step {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.72rem 0.85rem;
-  border-radius: 0.9rem;
-  border: 1px solid var(--oh-grey-border);
-  background: var(--oh-grey-bg);
-  color: rgba(228, 228, 231, 0.58);
-  font-size: 0.88rem;
-  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
-}
-
-.startup-step-indicator {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  flex-shrink: 0;
-}
-
-/* The step being worked on reads darker than the ones around it, like every
-   other selected thing in the app. */
-.startup-step-active {
-  border-color: var(--oh-grey-border-strong);
-  background: var(--oh-grey-selected);
-  color: rgba(240, 240, 242, 0.92);
-}
-
-.startup-step-active .startup-step-indicator {
-  background: rgba(255, 255, 255, 0.85);
-}
-
-.startup-step-done {
-  color: rgba(231, 231, 234, 0.8);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.startup-step-done .startup-step-indicator {
-  background: rgba(255, 255, 255, 0.5);
-}
-
-@keyframes startupSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes startupSpinReverse {
-  to {
-    transform: rotate(-360deg);
-  }
-}
-
-@keyframes startupPulse {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scaleX(0.88);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-}
-
-@keyframes startupShimmer {
-  to {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes startupFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-
-  50% {
-    transform: translate3d(1.4rem, -1rem, 0);
-  }
 }
 
 /* -------------------------------------------------------------------------
@@ -546,20 +231,20 @@ body {
 
 /* Scrollbars: thin and dark, so they do not stand out against the dark
    interface (the owner: "restyle all the scroll bars so they dont stand out
-   so much being white"). The thumb is a faint light grey on no track, a little
+   so much being white"). The thumb is brass on a dark track, a little
    brighter while the pointer is over what scrolls. `scrollbar-color` is
    inherited, so this reaches every scrolling element; `scrollbar-width` is
    not, so it is set on each, and a style that hides a scrollbar outright
    (scrollbarWidth: "none" written inline) still wins. Browsers that do not
    know these properties are given the same look the older way. */
 :root {
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--orb-scroll) var(--orb-track);
 }
 * {
   scrollbar-width: thin;
 }
 *:hover {
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  scrollbar-color: var(--orb-brass) var(--orb-track);
 }
 @supports not (scrollbar-color: auto) {
   ::-webkit-scrollbar {
@@ -569,12 +254,12 @@ body {
   }
   ::-webkit-scrollbar-thumb {
     background-clip: padding-box;
-    background-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--orb-scroll);
     border: 2px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--orb-radius-in);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.28);
+    background-color: var(--orb-brass);
   }
   ::-webkit-scrollbar-track,
   ::-webkit-scrollbar-corner {
@@ -597,11 +282,11 @@ select {
 }
 select option,
 select optgroup {
-  background-color: #1f1f23 !important;
-  color: #f4f4f5 !important;
+  background-color: var(--orb-ground) !important;
+  color: var(--orb-act-ink) !important;
 }
 select option:disabled {
-  color: #8b8b93 !important;
+  color: var(--orb-muted) !important;
 }
 
 /* While a list scrolls under a still cursor, what passes under it takes no
@@ -651,7 +336,7 @@ button:active:not(:disabled) {
 }
 .oh-skeleton::after {
   animation: oh-skeleton-glimmer 1.9s ease-in-out infinite;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--orb-line-soft);
   bottom: 0;
   content: "";
   left: 0;
@@ -822,19 +507,19 @@ button:active:not(:disabled) {
   width: auto !important;
   top: 0.75rem !important;
   left: 0.75rem !important;
-  background: rgba(18, 20, 26, 0.75) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 8px !important;
+  background: var(--orb-panel) !important;
+  border: 1px solid var(--orb-line) !important;
+  border-radius: var(--orb-radius) !important;
   padding: 3px !important;
   display: flex !important;
   flex-direction: column !important;
   gap: 2px !important;
 }
 .ol-zoom button {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #fff !important;
+  background: var(--orb-raised) !important;
+  color: var(--orb-brass-bright) !important;
   border: none !important;
-  border-radius: 6px !important;
+  border-radius: var(--orb-radius-in) !important;
   width: 28px !important;
   height: 28px !important;
   font-size: 1.1rem !important;
@@ -846,6 +531,8 @@ button:active:not(:disabled) {
   transition: background 0.15s ease !important;
 }
 .ol-zoom button:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
+  background: var(--orb-hover) !important;
 }
-
+@media (pointer: coarse) {
+  .ol-zoom button { min-width: 44px; min-height: 44px; }
+}

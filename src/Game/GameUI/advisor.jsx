@@ -1,6 +1,7 @@
 /*! Open Historia — portions (drawer close/slide + mobile layout) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Button, Icon, Panel } from "./orbis/parts.jsx";
 import React, { useState, useRef, useEffect } from "react";
+import { useUiTheme } from "../../runtime/uiTheme.js";
 import { Chart, registerables } from "chart.js";
 import { sendMessage, startChat, loadHistory } from "../AI/main.jsx";
 import { requestDiplomaticChat } from "./chat.jsx";
@@ -541,98 +542,97 @@ const AdvisorInstitutionDraftAction = ({ draft, completed, onExecute }) => {
     );
 };
 
-const CHART_COLORS = ["var(--orb-brass-lit)","var(--orb-good)","var(--orb-risk)","var(--orb-brass-bright)","var(--orb-brass-lit)","var(--orb-risk)","var(--orb-brass-lit)"];
+// Canvas needs resolved colours and numeric sizes. The legend and table use
+// the same labels and values as the reply, including gaps in a series.
+const CHART_TONES = ["brass-lit", "info", "good", "risk", "rare", "text", "brass-bright"];
 
 const AdvisorChart = ({ config }) => {
     const canvasRef = useRef(null);
-    const chartRef  = useRef(null);
-    const isCartesian     = config.type !== "pie" && config.type !== "doughnut";
-    const isPieOrDoughnut = config.type === "pie"  || config.type === "doughnut";
-    const isPercent       = config.options?.unit === "percent";
-
-    const coloredConfig = {
-        ...config,
-        data: {
-            ...config.data,
-            datasets: config.data.datasets.map((ds, i) => {
-                const color     = CHART_COLORS[i % CHART_COLORS.length];
-                const pieColors = (config.data.labels || []).map((_, j) => CHART_COLORS[j % CHART_COLORS.length]);
-                return {
-                    borderColor:      isPieOrDoughnut ? undefined : color,
-                    backgroundColor:  isPieOrDoughnut ? pieColors : config.type === "line" ? `${color}26` : color,
-                    borderWidth: 2,
-                    pointRadius:      config.type === "line" ? "var(--orb-radius-in)" : undefined,
-                    pointHoverRadius: config.type === "line" ? "var(--orb-radius-in)" : undefined,
-                    tension:          config.type === "line" ? 0.4 : undefined,
-                    ...ds,
-                };
-            }),
-        },
-    };
-
-    const legendItems = (() => {
-        if (!coloredConfig?.data?.datasets) return [];
-        if (isPieOrDoughnut) {
-            const labels = coloredConfig.data.labels || [];
-            const colors = coloredConfig.data.datasets[0]?.backgroundColor || [];
-            return labels.map((label, i) => ({ label, color: Array.isArray(colors) ? colors[i] : CHART_COLORS[i % CHART_COLORS.length] }));
-        }
-        return coloredConfig.data.datasets.map((ds, i) => ({
-            label: ds.label || "",
-            color: Array.isArray(ds.borderColor) ? ds.borderColor[0] : ds.borderColor || CHART_COLORS[i % CHART_COLORS.length],
-        }));
-    })();
+    const theme = useUiTheme();
+    const { labels, datasets } = config.data;
+    const circular = config.type === "pie" || config.type === "doughnut";
+    const isPercent = config.options?.unit === "percent";
+    const rows = Math.max(labels.length, ...datasets.map(ds => ds.data.length));
+    const legend = circular ? labels : datasets.map(ds => String(ds.label || ""));
+    const valueAt = value => value == null ? "—" : String(value) + (isPercent ? "%" : "");
 
     useEffect(() => {
-        if (!canvasRef.current) return;
-        if (chartRef.current) chartRef.current.destroy();
-        const ctx = canvasRef.current.getContext("2d");
-        chartRef.current = new Chart(ctx, {
-            ...coloredConfig,
+        const canvas = canvasRef.current;
+        const styles = getComputedStyle(canvas);
+        const tone = key => styles.getPropertyValue("--orb-" + key).trim();
+        const colors = CHART_TONES.map(tone);
+        const colorAt = i => colors[i % colors.length];
+        const font = { size: 12, family: tone("body") };
+        const axis = {
+            grid: { color: tone("line-soft") },
+            border: { color: tone("line") },
+            ticks: { color: tone("muted"), font },
+        };
+        const chart = new Chart(canvas, {
+            type: config.type,
+            data: {
+                labels,
+                datasets: datasets.map((ds, i) => ({
+                    ...ds,
+                    borderColor: circular ? tone("panel") : colorAt(i),
+                    backgroundColor: circular ? Array.from({ length: rows }, (_, j) => colorAt(j)) : colorAt(i),
+                    borderWidth: 2,
+                    ...(config.type === "line" ? { pointRadius: 3, pointHoverRadius: 5, tension: 0.3, fill: false } : {}),
+                })),
+            },
             options: {
-                ...coloredConfig.options,
+                ...config.options,
+                animation: false,
                 responsive: true,
                 maintainAspectRatio: false,
                 layout: { padding: { top: 4, bottom: 4 } },
                 plugins: {
-                    ...coloredConfig.options?.plugins,
+                    ...config.options?.plugins,
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: "var(--orb-panel)",
-                                     borderColor: "var(--orb-line-soft)", borderWidth: 1,
-                                     titleColor: "var(--orb-text)", bodyColor: "var(--orb-muted)",
-                                     padding: 10, cornerRadius: "var(--orb-radius-in)",
-                                     ...coloredConfig.options?.plugins?.tooltip,
-                                     callbacks: {
-                                         label: (ctx) => ` ${ctx.parsed.y ?? ctx.parsed}${isPercent ? "%" : ""}`,
-                                     ...coloredConfig.options?.plugins?.tooltip?.callbacks,
-                                     },
+                        backgroundColor: tone("panel"), borderColor: tone("line"), borderWidth: 1,
+                        titleColor: tone("text"), bodyColor: tone("text"), titleFont: font, bodyFont: font,
+                        padding: 10, cornerRadius: 3,
+                        callbacks: { label: ctx => " " + ctx.formattedValue + (isPercent ? "%" : "") },
                     },
                 },
-                scales: isCartesian ? {
-                    x: { ticks: { color: "var(--orb-muted)", font: { size: 10, family: "sans-serif" } }, grid: { color: "var(--orb-muted)" }, border: { color: "var(--orb-muted)" }, ...coloredConfig.options?.scales?.x },
-                                     y: { ticks: { color: "var(--orb-muted)", font: { size: 10, family: "sans-serif" }, callback: val => `${val}${isPercent ? "%" : ""}` }, grid: { color: "var(--orb-muted)" }, border: { color: "var(--orb-muted)" }, ...coloredConfig.options?.scales?.y },
-                } : undefined,
+                scales: circular ? undefined : {
+                    x: { ...axis, ...config.options?.scales?.x },
+                    y: { ...axis, ...config.options?.scales?.y, ticks: {
+                        ...axis.ticks, ...config.options?.scales?.y?.ticks,
+                        callback: value => String(value) + (isPercent ? "%" : ""),
+                    } },
+                },
             },
         });
-        return () => { if (chartRef.current) chartRef.current.destroy(); };
-    }, [config]);
+        return () => chart.destroy();
+    }, [config, circular, datasets, isPercent, labels, rows, theme]);
 
     return (
-        <div style={{ marginTop: "0.75rem", width: "100%", boxSizing: "border-box" }}>
-        {legendItems.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem 0.85rem", marginBottom: "0.5rem" }}>
-            {legendItems.map((item, i) => (
-                <span key={i} style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)" }}>
-                <span style={{ width: "8px", height: "8px", borderRadius: "var(--orb-radius-in)", backgroundColor: item.color || "var(--orb-raised)", flexShrink: 0 }} />
-                {item.label}
-                </span>
-            ))}
+        <div className="advisor-chart">
+            <div className="advisor-chart-key" data-no-translate="">
+                {legend.map((label, i) => <span key={i}>
+                    <i style={{ background: "var(--orb-" + CHART_TONES[i % CHART_TONES.length] + ")" }} />
+                    {label || i + 1}
+                </span>)}
             </div>
-        )}
-        <div style={{ position: "relative", width: "100%", height: "175px" }}>
-        <canvas ref={canvasRef} />
-        </div>
+            <div style={{ position: "relative", height: "13rem" }}>
+                <canvas ref={canvasRef} aria-hidden="true" />
+            </div>
+            <details>
+                <summary>Chart values</summary>
+                <div className="oh-md-table-wrap" data-no-translate="">
+                    <table>
+                        <thead><tr><th />{datasets.map((ds, i) => <th scope="col" key={i}>{String(ds.label || i + 1)}</th>)}</tr></thead>
+                        <tbody>{Array.from({ length: rows }, (_, i) => (
+                            <tr key={i}>
+                                <th scope="row">{labels[i] ?? i + 1}</th>
+                                {datasets.map((ds, j) => <td key={j}>{valueAt(ds.data[i])}</td>)}
+                            </tr>
+                        ))}</tbody>
+                    </table>
+                </div>
+            </details>
         </div>
     );
 };

@@ -63,9 +63,9 @@ const COMPONENTS = { table: TableWrap, a: ExternalLink, img: LocalImage };
 
 const markdownStyles = `
 .oh-md {
-    --oh-md-accent: #3b82f6;
-    --oh-md-rule: rgba(255,255,255,0.14);
-    --oh-md-dim: rgba(255,255,255,0.62);
+    --oh-md-accent: var(--orb-brass-lit);
+    --oh-md-rule: var(--orb-line);
+    --oh-md-dim: var(--orb-muted);
     /* The bubbles set pre-wrap for the player's own typed text; inside rendered
        markdown it would double every line break and wreck table layout. */
     white-space: normal;
@@ -78,41 +78,46 @@ const markdownStyles = `
        or model id from overflowing the bubble. */
     overflow-wrap: break-word;
 }
-.advisor-markdown { --oh-md-accent: #60a5fa; }
-.chat-markdown { --oh-md-accent: #d4d4d8; }
+.orb-paper .oh-md {
+    --oh-md-accent: var(--orb-ink);
+    --oh-md-rule: var(--orb-paper-rule);
+    --oh-md-dim: var(--orb-ink-muted);
+}
+.orb-paper .oh-md :is(pre, code, blockquote) { background: var(--orb-paper-wash); }
+.orb-paper .oh-md pre code { background: none; }
 
 .oh-md > *:first-child { margin-top: 0; }
 .oh-md > *:last-child { margin-bottom: 0; }
 
 .oh-md p { margin: 0 0 0.5rem 0; }
-.oh-md strong { color: rgba(255,255,255,0.97); font-weight: 700; }
-.oh-md em { color: rgba(255,255,255,0.78); }
-.oh-md del { color: rgba(255,255,255,0.4); text-decoration-color: rgba(255,255,255,0.35); }
+.oh-md strong { color: inherit; font-weight: 700; }
+.oh-md em { color: inherit; }
+.oh-md del { color: var(--oh-md-dim); text-decoration-color: var(--oh-md-dim); }
 .oh-md a { color: var(--oh-md-accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--oh-md-accent) 40%, transparent); }
 .oh-md a:hover { border-bottom-color: var(--oh-md-accent); }
 
 /* Three levels that read as three levels at 0.85rem in a narrow column: a
    titled rule, a plain bold line, then a small-caps label. */
 .oh-md h1, .oh-md h2, .oh-md h3, .oh-md h4, .oh-md h5, .oh-md h6 {
-    color: rgba(255,255,255,0.95);
+    color: inherit;
     font-weight: 700;
     line-height: 1.3;
     margin: 0.9rem 0 0.4rem;
 }
 .oh-md h1 { font-size: 1.02rem; letter-spacing: 0.01em; border-bottom: 1px solid var(--oh-md-rule); padding-bottom: 0.28rem; }
-.oh-md h2 { font-size: 0.94rem; border-bottom: 1px solid rgba(255,255,255,0.09); padding-bottom: 0.22rem; }
+.oh-md h2 { font-size: 0.94rem; border-bottom: 1px solid var(--oh-md-rule, var(--orb-line-soft)); padding-bottom: 0.22rem; }
 .oh-md h3 { font-size: 0.88rem; }
 .oh-md h4, .oh-md h5, .oh-md h6 {
-    font-size: 0.74rem;
+    font-size: var(--orb-meta);
     text-transform: uppercase;
     letter-spacing: 0.07em;
-    color: color-mix(in srgb, var(--oh-md-accent) 65%, rgba(255,255,255,0.85));
+    color: color-mix(in srgb, var(--oh-md-accent) 65%, var(--orb-text));
 }
 
 .oh-md ul, .oh-md ol { margin: 0.3rem 0 0.6rem 0; padding-left: 1.15rem; }
 .oh-md li { margin-bottom: 0.22rem; }
 .oh-md li > ul, .oh-md li > ol { margin: 0.22rem 0 0.1rem 0; }
-.oh-md li::marker { color: color-mix(in srgb, var(--oh-md-accent) 70%, transparent); }
+.oh-md li::marker { color: var(--oh-md-accent); }
 .oh-md ol > li::marker { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* Task lists: the checkbox replaces the bullet rather than sitting beside it.
@@ -128,10 +133,10 @@ const markdownStyles = `
 .oh-md blockquote {
     border-left: 2px solid var(--oh-md-accent);
     background: color-mix(in srgb, var(--oh-md-accent) 7%, transparent);
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 var(--orb-radius-in) var(--orb-radius-in) 0;
     margin: 0.55rem 0;
     padding: 0.4rem 0.7rem;
-    color: rgba(255,255,255,0.82);
+    color: inherit;
 }
 .oh-md blockquote p:last-child { margin-bottom: 0; }
 
@@ -142,17 +147,17 @@ const markdownStyles = `
 }
 
 .oh-md code {
-    background: rgba(0,0,0,0.32);
-    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--orb-sunken);
+    border: 1px solid var(--oh-md-rule, var(--orb-line-soft));
     border-radius: 4px;
-    font-size: 0.8em;
+    font-size: max(var(--orb-meta), .85em);
     padding: 0.08rem 0.3rem;
     white-space: pre-wrap;
 }
 .oh-md pre {
-    background: rgba(0,0,0,0.32);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
+    background: var(--orb-sunken);
+    border: 1px solid var(--oh-md-rule, var(--orb-line-soft));
+    border-radius: var(--orb-radius-in);
     margin: 0.5rem 0;
     overflow-x: auto;
     padding: 0.65rem 0.75rem;
@@ -167,7 +172,7 @@ const markdownStyles = `
     width: 100%;
 }
 .oh-md-table-wrap th, .oh-md-table-wrap td {
-    border: 1px solid rgba(255,255,255,0.10);
+    border: 1px solid var(--oh-md-rule, var(--orb-line-soft));
     padding: 0.3rem 0.5rem;
     text-align: left;
     vertical-align: top;
@@ -190,16 +195,16 @@ const markdownStyles = `
 .oh-md-table-wrap thead th {
     /* The fallback is for a bare body (no .oh-md, so no accent set), where an
        unset variable would drop the header's background altogether. */
-    background: color-mix(in srgb, var(--oh-md-accent, #3b82f6) 16%, rgba(255,255,255,0.05));
-    color: rgba(255,255,255,0.95);
+    background: color-mix(in srgb, var(--oh-md-accent, var(--orb-brass-lit)) 16%, var(--orb-raised));
+    color: inherit;
     font-weight: 700;
     letter-spacing: 0.02em;
 }
-.oh-md-table-wrap tbody tr:nth-child(even) { background: rgba(255,255,255,0.04); }
-.oh-md-table-wrap td:first-child { color: rgba(255,255,255,0.9); font-weight: 600; }
+.oh-md-table-wrap tbody tr:nth-child(even) { background: var(--orb-raised); }
+.oh-md-table-wrap td:first-child { color: inherit; font-weight: 600; }
 
 .oh-md .footnotes { border-top: 1px solid var(--oh-md-rule); color: var(--oh-md-dim); font-size: 0.78rem; margin-top: 0.8rem; padding-top: 0.4rem; }
-.oh-md .footnotes h2 { border: 0; font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; }
+.oh-md .footnotes h2 { border: 0; font-size: var(--orb-meta); letter-spacing: 0.07em; text-transform: uppercase; }
 `;
 
 // One stylesheet for every panel that renders markdown, injected once.

@@ -124,7 +124,7 @@ const PackCard = ({ post, onClick }) => {
                     <img src={post.pictureUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block", opacity: 0.78 }} />
                 ) : (
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.2rem", color: "var(--orb-muted)" }}>
-                        <span style={{ fontSize: "var(--orb-page)", lineHeight: 1 }}>▦</span>
+                        <span style={{ fontSize: "var(--orb-page)", lineHeight: 1 }}><Icon name="flag" /></span>
                         <span style={{ fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em" }}>FLAG PACK</span>
                     </div>
                 )}

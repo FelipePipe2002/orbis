@@ -136,7 +136,7 @@ import {
 
 const baseStyle = {
     position: "fixed",
-    backgroundColor: "var(--oh-hud-bg)",
+    backgroundColor: "var(--orb-panel)",
     backdropFilter: "none",
     zIndex: 9999,
     display: "flex",
@@ -146,7 +146,7 @@ const baseStyle = {
     fontFamily: "var(--orb-body)",
     borderRadius: "var(--orb-radius-in)",
     border: "1px solid var(--orb-line)",
-    boxShadow: "var(--oh-hud-shadow-soft)",
+    boxShadow: "var(--orb-shadow)",
 };
 
 const labelStyle = {
@@ -2030,7 +2030,7 @@ const DiagnosticsLogViewer = () => {
             <span style={{ color: "var(--orb-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1 }}>
             {entry.message}{entry.repeat > 1 ? ` (×${entry.repeat})` : ""}
             </span>
-            {entry.detail && <span style={{ color: "var(--orb-muted)" }}>{expanded === index ? "▾" : "▸"}</span>}
+            {entry.detail && <span style={{ color: "var(--orb-muted)" }}><Icon name={expanded === index ? "down" : "next"} /></span>}
             </div>
             {expanded === index && (
                 <pre style={{

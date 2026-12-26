@@ -39,11 +39,14 @@ test("the website's demo notice takes its fonts from the bundle", () => {
   assert.match(home, /import "\.\.\/\.\.\/assets\/fonts\/fonts\.css";/);
   // It adds one <style> of its own and no stylesheet from anywhere.
   assert.doesNotMatch(home, /rel:\s*"stylesheet"|el\("link"/);
-  // The two families it is set in are the two the bundle carries.
-  const css = readFileSync(path.join(root, "assets", "fonts", "fonts.css"), "utf8");
-  for (const family of ["Cinzel", "EB Garamond"]) {
-    assert.ok(home.includes(`'${family}'`), `the entry screen uses ${family}`);
-    assert.ok(css.includes(`font-family: '${family}';`), `${family} is in the bundle`);
+  const css = readFileSync(path.join(root, "styles.css"), "utf8");
+  for (const [token, family] of [["--orb-display", "Cormorant Garamond"], ["--orb-body", "Libre Baskerville"]]) {
+    assert.ok(home.includes("var(" + token + ")"));
+    assert.ok(css.includes(token + ': "' + family + '"'));
+    assert.ok(css.includes('font-family: "' + family + '";'), family + " is in the bundle");
+  }
+  for (const [, file] of css.matchAll(/url\(\.\/assets\/fonts\/([^)]+)\)/g)) {
+    assert.ok(readFileSync(path.join(root, "assets", "fonts", file)).length > 0);
   }
   // Every font the bundled sheet names is a file beside it.
   assert.doesNotMatch(css, /url\(\s*["']?(?:https?:)?\/\//, "the bundled sheet fetches nothing from another host");

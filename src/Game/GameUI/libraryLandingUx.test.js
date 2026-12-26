@@ -248,9 +248,9 @@ test("each page has a header of its own on a wide screen: its name and its actio
 
 test("scrollbars are thin and dark everywhere, and a hidden one stays hidden", () => {
   const styles = fs.readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
-  assert.match(styles, /:root \{\s+scrollbar-color: rgba\(255, 255, 255, 0\.16\) transparent;\s+\}/);
+  assert.match(styles, /:root \{\s+scrollbar-color: var\(--orb-scroll\) var\(--orb-track\);\s+\}/);
   assert.match(styles, /\* \{\s+scrollbar-width: thin;\s+\}/);
-  assert.match(styles, /\*:hover \{\s+scrollbar-color: rgba\(255, 255, 255, 0\.28\) transparent;\s+\}/);
+  assert.match(styles, /\*:hover \{\s+scrollbar-color: var\(--orb-brass\) var\(--orb-track\);\s+\}/);
   assert.match(styles, /@supports not \(scrollbar-color: auto\) \{\s+::-webkit-scrollbar \{/);
   // No white thumb anywhere in the stylesheet.
   assert.doesNotMatch(styles, /scrollbar-color: (?:#fff|white|rgba\(255, ?255, ?255, ?(?:0\.[5-9]|1)\))/i);

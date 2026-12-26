@@ -13,7 +13,6 @@ import { fileURLToPath } from "node:url";
 // pattern, or an effect on the map itself.
 const ALLOWED = [
   { file: "src/Game/Map/World.jsx", has: "radial-gradient(circle, #fff 0 7%", why: "the flash of a strike on the map, not a surface" },
-  { file: "src/styles.css", has: "1px, transparent 1px)", why: "grid lines one pixel wide" },
 ];
 
 const root = fileURLToPath(new URL("../", import.meta.url));

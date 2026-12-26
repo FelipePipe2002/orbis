@@ -5,6 +5,7 @@
 // they are set, each on its own; a game of it opens a country's statistics from
 // them without asking the AI.
 
+import { Icon } from "./orbis/parts.jsx";
 import React, { useMemo, useRef, useState } from "react";
 
 import { acceptFor } from "../../runtime/fileAccept.js";
@@ -165,7 +166,7 @@ const ScenarioStartingStatsPanel = ({ details, onDetailsChange, definition, game
           return (
             <li key={key} style={{ background: opened ? "var(--orb-raised)" : "transparent", borderTop: index ? "1px solid var(--orb-line-soft)" : 0 }}>
               <button aria-expanded={opened} onClick={() => setOpen(opened ? "" : key)} style={{ alignItems: "center", background: "none", border: 0, color: "inherit", cursor: "pointer", display: "flex", gap: "0.7rem", minHeight: touch ? "2.9rem" : "2.4rem", padding: "0.35rem 0.8rem", textAlign: "start", width: "100%" }} type="button">
-                <span aria-hidden="true" style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", width: "0.7rem" }}>{opened ? "▾" : "▸"}</span>
+                <span aria-hidden="true" style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", width: "0.7rem" }}><Icon name={opened ? "down" : "next"} /></span>
                 <span data-no-translate style={{ color: "var(--orb-text)", flex: "0 1 auto", fontSize: "var(--orb-small)", fontWeight: 700 }}>{name}</span>
                 <span style={{ ...hintStyle, flex: "1 1 0", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{brief(key)}</span>
                 <span style={{ color: has === rows.length ? "var(--orb-good)" : has ? "var(--orb-brass-bright)" : "var(--orb-muted)", flex: "0 0 auto", fontSize: "var(--orb-small)", fontVariantNumeric: "tabular-nums", fontWeight: 700 }}>{has === rows.length ? "Complete" : has ? `${has} of ${rows.length}` : "Empty"}</span>

@@ -138,7 +138,7 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
     </div>
     {active && (
       <div style={{ position: "absolute", top: 6, right: 6, background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", fontSize: "var(--orb-meta)", padding: "0.1rem 0.35rem" }}>
-        ✓ In use
+        In use
       </div>
     )}
     {onDelete && (
@@ -167,7 +167,7 @@ const FlagCard = ({ title, subtitle, imageUrl, active, onClick, onPublish, onDel
           lineHeight: 1, padding: "0.2rem 0.35rem",
         }}
       >
-        ⤴
+        <Icon name="share" size={16} />
       </button>
     )}
   </div>
@@ -392,7 +392,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
               on one row; on mobile it would eat a whole wrapped line, so drop it. */}
           {!isMobile && <div style={{ flex: 1 }} />}
           <label style={uploadBtn} title="Upload your own">
-            {isMobile ? "⬆" : "⬆ Upload your own"}
+            {isMobile ? <Icon name="upload" size={16} /> : "Upload your own"}
             <input
               type="file"
               accept={FLAG_ACCEPT}
@@ -402,7 +402,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
           </label>
           {currentFlag && (
             <button type="button" style={closeBtn} title="Use the standard flag again" onClick={() => pick(null)}>
-              {isMobile ? "↺" : "Remove"}
+              {isMobile ? <Icon name="undo" size={16} /> : "Remove"}
             </button>
           )}
           <button type="button" className="oh-tap" aria-label="Close flag picker" style={{ ...closeBtn, marginLeft: isMobile ? "auto" : undefined }} onClick={onClose}><Icon name="close" size={16} /></button>
@@ -500,7 +500,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                   onClick={() => openFlagPublishForm({ name: ownerCode ? `${ownerCode} flag` : "", author, polity: ownerCode || "" })}
                   title="Opens the hub's flag form — drag your image in and submit"
                 >
-                  ⬆ Share a flag
+                  Share a flag
                 </button>
                 <a
                   href={communityFlagsHubUrl()}
@@ -510,7 +510,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                 >
                   Open hub ↗
                 </a>
-                <button type="button" style={tabBtn(false)} onClick={() => loadCommunity(true)}>↻ Refresh</button>
+                <button type="button" style={tabBtn(false)} onClick={() => loadCommunity(true)}>Refresh</button>
               </div>
 
               {communityError && <div style={{ ...dim, color: "var(--orb-brass-bright)" }}>{communityError}</div>}
@@ -520,7 +520,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
               ) : filteredCommunity.length === 0 ? (
                 <div style={dim}>
                   {community.length === 0
-                    ? "No community flags yet — “⬆ Share a flag” posts one to the hub for everyone."
+                    ? "No community flags yet — “Share a flag” posts one to the hub for everyone."
                     : `No community flag matches “${query}”.`}
                 </div>
               ) : (
@@ -543,7 +543,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                       </div>
                       <div style={{ padding: "0.4rem 0.5rem" }}>
                         <div style={{ fontSize: "var(--orb-small)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {post.official && <span title="Posted by the project">✓ </span>}
+                          {post.official && <span title="Posted by the project"><Icon name="check" size={16} /> </span>}
                           {post.title}
                         </div>
                         <div style={{ fontSize: "var(--orb-small)", opacity: 0.55 }}>by {post.author}</div>
@@ -561,7 +561,7 @@ const FlagPicker = ({ open, onClose, ownerCode, currentFlag, mapFlags = {}, auth
                           {busyId === post.id
                             ? (post.fromScenario ? "Adding…" : "Applying…")
                             : post.fromScenario
-                              ? `⬇ Add ${post.flagCount} flag${post.flagCount === 1 ? "" : "s"}`
+                              ? `Add ${post.flagCount} flag${post.flagCount === 1 ? "" : "s"}`
                               : "Use this flag"}
                         </button>
                       </div>

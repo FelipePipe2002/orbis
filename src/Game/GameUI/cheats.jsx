@@ -4899,7 +4899,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                                 <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, overflowWrap: "anywhere" }}>{fields.name || regionId}</div>
                                 <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.12rem" }}>{regionId}</div>
                             </div>
-                            <span style={{ background: `${stateTone}18`, border: `1px solid ${stateTone}55`, borderRadius: "var(--orb-radius-in)", color: stateTone, flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", padding: "0.22rem 0.5rem", textTransform: "uppercase" }}>
+                            <span style={{ background: `color-mix(in srgb, ${stateTone} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${stateTone} 33%, transparent)`, borderRadius: "var(--orb-radius-in)", color: stateTone, flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.04em", padding: "0.22rem 0.5rem", textTransform: "uppercase" }}>
                                 {stateLabel}
                             </span>
                         </div>

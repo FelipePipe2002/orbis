@@ -2,10 +2,10 @@
 .oh-panel-edge { position: absolute; touch-action: none; z-index: 3; }
 .oh-panel-edge.is-right { bottom: 0; cursor: ew-resize; right: 0; top: 1.9rem; width: 5px; }
 .oh-panel-edge.is-top { cursor: ns-resize; height: 6px; left: 0; right: 1.9rem; top: 0; }
-.oh-panel-edge:is(:hover, :active) { background: var(--oh-ui-accent, #60a5fa); }
-.oh-panel-corner { align-items: flex-start; background: none; border: 0; border-bottom-left-radius: 8px; color: rgba(255, 255, 255, 0.6); display: flex; height: 1.75rem; justify-content: flex-end; padding: 0.36rem; position: absolute; right: 0; top: 0; touch-action: none; width: 1.75rem; z-index: 4; }
-.oh-panel-corner:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.oh-panel-corner:focus-visible { outline: 2px solid #60a5fa; outline-offset: -2px; }
+.oh-panel-edge:is(:hover, :active) { background: var(--orb-brass-lit); }
+.oh-panel-corner { align-items: flex-start; background: none; border: 0; border-bottom-left-radius: var(--orb-radius-in); color: var(--orb-muted); display: flex; height: 1.75rem; justify-content: flex-end; padding: 0.36rem; position: absolute; right: 0; top: 0; touch-action: none; width: 1.75rem; z-index: 4; }
+.oh-panel-corner:hover { background: var(--orb-hover); color: var(--orb-text); }
+.oh-panel-corner:focus-visible { outline: 2px solid var(--orb-brass-bright); outline-offset: -2px; }
 /* A phone's bezel has no corner to take hold of: the bar over its screen. */
-.oh-panel-corner.is-top { border-radius: 999px; height: 0.9rem; justify-content: center; left: 50%; padding: 0.22rem 0; right: auto; transform: translateX(-50%); width: 5rem; }
+.oh-panel-corner.is-top { border-radius: var(--orb-radius-in); height: 0.9rem; justify-content: center; left: 50%; padding: 0.22rem 0; right: auto; transform: translateX(-50%); width: 5rem; }
 .oh-panel-corner.is-top > i { background: currentColor; border-radius: 2px; height: 3px; width: 2.6rem; }

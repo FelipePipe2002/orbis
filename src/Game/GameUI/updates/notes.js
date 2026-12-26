@@ -96,6 +96,7 @@ const NEW_UPDATES = [
         ] },
         { heading: "Advisor", icon: "people", items: [
           "Drag the edge of your conversation to give replies more room, or use the arrow keys on that edge.",
+          "Open Chart values below a graph to compare the exact figures.",
           "Clearing a conversation now asks for a second click.",
         ] },
         { heading: "Diplomacy", icon: "flag", items: [

@@ -1292,9 +1292,7 @@ function World({ mapRef, projection: requestedProjection, terrainEnabled, onInit
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "rgba(8, 11, 15, 0.24)",
-            backdropFilter: "blur(7px)",
-            WebkitBackdropFilter: "blur(7px)",
+            background: "var(--orb-scrim)",
             pointerEvents: "auto",
             transition: "opacity 160ms ease",
           }}
@@ -1303,13 +1301,13 @@ function World({ mapRef, projection: requestedProjection, terrainEnabled, onInit
             width: 238,
             maxWidth: "calc(100vw - 48px)",
             padding: "15px 17px 14px",
-            borderRadius: 12,
-            background: "rgba(14, 17, 22, 0.82)",
-            border: "1px solid rgba(255,255,255,0.10)",
-            boxShadow: "0 12px 36px rgba(0,0,0,0.28)",
-            color: "rgba(239,242,246,0.94)",
+            borderRadius: "var(--orb-radius-in)",
+            background: "var(--orb-panel)",
+            border: "1px solid var(--orb-line)",
+            boxShadow: "var(--orb-shadow)",
+            color: "var(--orb-text)",
             textAlign: "center",
-            fontSize: 13,
+            font: "400 var(--orb-base)/1.4 var(--orb-body)",
             letterSpacing: "0.01em",
           }}>
             <div style={{ marginBottom: 10, fontWeight: 600 }}>Changing basemap…</div>
@@ -1317,14 +1315,14 @@ function World({ mapRef, projection: requestedProjection, terrainEnabled, onInit
               height: 3,
               width: "100%",
               overflow: "hidden",
-              borderRadius: 999,
-              background: "rgba(255,255,255,0.10)",
+              borderRadius: "var(--orb-radius-in)",
+              background: "var(--orb-sunken)",
             }}>
               <div style={{
                 height: "100%",
                 width: `${Math.max(4, basemapTransition.progress)}%`,
-                borderRadius: 999,
-                background: "rgba(226,232,240,0.86)",
+                borderRadius: "var(--orb-radius-in)",
+                background: "var(--orb-brass-lit)",
                 transition: "width 180ms ease-out",
               }} />
             </div>
@@ -1338,14 +1336,13 @@ function World({ mapRef, projection: requestedProjection, terrainEnabled, onInit
           left: "50%",
           transform: "translateX(-50%)",
           zIndex: 5,
-          background: "rgba(0,0,0,0.6)",
-          color: "#aab",
+          background: "var(--orb-panel)",
+          color: "var(--orb-text)",
           padding: "6px 14px",
-          borderRadius: 20,
-          fontSize: 13,
+          borderRadius: "var(--orb-radius-in)",
+          font: "400 var(--orb-base)/1.4 var(--orb-body)",
           pointerEvents: "none",
           transition: "opacity 0.3s",
-          backdropFilter: "blur(4px)",
         }}>
           Loading tiles…
         </div>

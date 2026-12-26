@@ -131,7 +131,7 @@ export const CommunitySourceBadge = ({ url }) => {
 };
 
 // `activeLabel`: what the mark on an active card says.
-const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ In use", badge, onClick, onDelete, onPublish, communityUrl = null, fromCommunity = false }) => (
+const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "In use", badge, onClick, onDelete, onPublish, communityUrl = null, fromCommunity = false }) => (
   <div
     style={{ ...cardSurface, outline: active ? "2px solid var(--orb-line)" : "none", outlineOffset: "-2px" }}
     onClick={onClick}
@@ -169,7 +169,7 @@ const BasemapCard = ({ title, imageUrl, imageFilter, active, activeLabel = "✓ 
           onClick={(e) => { e.stopPropagation(); onPublish(); }}
           style={{ position: "absolute", left: 6, bottom: 6, background: "var(--orb-hover)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", height: "1.5rem", width: "1.5rem", lineHeight: 1 }}
         >
-          ⤴
+          <Icon name="share" size={16} />
         </button>
       )}
       {onDelete && (
@@ -215,8 +215,8 @@ const DetailedMaps = ({ list, loading, download, onDownload, onCancel }) => {
             const busy = download?.id === entry.id;
             const label = busy
               ? `Downloading…${download.percent !== null ? ` ${download.percent}%` : ""}`
-              : upToDate ? `✓ Downloaded (v${have})`
-                : have ? `⬆ Update to v${latest.version} (${size})` : `⬇ Download (${size})`;
+              : upToDate ? `Downloaded (v${have})`
+                : have ? `Update to v${latest.version} (${size})` : `Download (${size})`;
             return (
               <div key={entry.id} style={{ ...cardSurface, flex: "unset", cursor: "default" }}>
                 <div style={{ position: "relative", aspectRatio: "3 / 2", background: "var(--orb-panel)" }}>
@@ -278,7 +278,7 @@ const ScenarioMapsList = ({ maps, onMakeStarting, onRemove, onShownOver, onSaveT
       <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
         {maps.map((map) => (
           <div key={map.key} style={mapRow}>
-            <span style={{ width: "1rem", textAlign: "center" }} title={map.starting ? "The starting map" : undefined}>{map.starting ? "★" : ""}</span>
+            <span style={{ width: "1rem", textAlign: "center" }} title={map.starting ? "The starting map" : undefined}>{map.starting && <Icon name="star" size={16} />}</span>
             <span data-no-translate style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{map.name}</span>
             <span style={{ fontSize: "var(--orb-small)", opacity: 0.55, fontWeight: 600 }}>{MAP_KIND_LABELS[`${map.kind}Label`]}</span>
             {map.kind === "detailed" && (
@@ -306,7 +306,7 @@ const ScenarioMapsList = ({ maps, onMakeStarting, onRemove, onShownOver, onSaveT
             )}
             {!map.starting && (
               <button type="button" style={smallBtn} title="Players start on this map" onClick={() => onMakeStarting(map)}>
-                ★ Make starting map
+                Make starting map
               </button>
             )}
             {!map.starting && (
@@ -497,7 +497,7 @@ const BasemapPicker = ({
       } else if (result?.libraryError) {
         setNotice({ tone: "error", text: "The basemap is in this scenario's maps, but it could not be saved to Your basemaps, so it will not be here to reuse." });
       } else if (result?.added) {
-        setNotice({ tone: "warn", text: "Added to this scenario's maps. To draw on it, make it the starting map (★)." });
+        setNotice({ tone: "warn", text: "Added to this scenario's maps. To draw on it, choose Make starting map." });
       }
     } catch (e) {
       window.alert(`Could not add that map: ${e?.message || e}`);
@@ -621,7 +621,7 @@ const BasemapPicker = ({
             aria-label={isMobile ? "Add basemap or detailed map" : undefined}
             title="A basemap: a picture (.png, .jpg) or a painted map (.geojson, .kml, .zip…). Or a detailed map: a .pmtiles file of picture tiles, up to 500 MB. GeoTIFF files and .pmtiles of vector tiles are shown for the current session only."
           >
-            {busy ? (isMobile ? "…" : "Adding…") : isMobile ? "⬆" : "⬆ Add basemap or detailed map"}
+            {busy ? (isMobile ? "…" : "Adding…") : isMobile ? <Icon name="upload" size={16} /> : "Add basemap or detailed map"}
             <input
               type="file"
               accept={acceptFor(BACKGROUND_ACCEPT)}
@@ -663,7 +663,7 @@ const BasemapPicker = ({
                       imageUrl={esriPreviewUrl(b.service)}
                       imageFilter={b.previewFilter}
                       active={builtinInScenario(b.id)}
-                      activeLabel={startingBuiltin(b.id) ? "★ Starting map" : "✓ In this scenario"}
+                      activeLabel={startingBuiltin(b.id) ? "Starting map" : "In this scenario"}
                       onClick={() => onAddBuiltin?.(b.id)}
                     />
                   ))}
@@ -675,7 +675,7 @@ const BasemapPicker = ({
                 {loading ? (
                   <div style={dim}>Loading…</div>
                 ) : !painted.length ? (
-                  <div style={dim}>No basemaps of your own yet. Use “⬆ Add basemap or detailed map” to add a picture or a painted map (.png, .jpg, .geojson…); it stays here so you can reuse it on any scenario.</div>
+                  <div style={dim}>No basemaps of your own yet. Use “Add basemap or detailed map” to add a picture or a painted map (.png, .jpg, .geojson…); it stays here so you can reuse it on any scenario.</div>
                 ) : (
                   <div style={rowScroll}>
                     {painted.map((bm) => (
@@ -684,7 +684,7 @@ const BasemapPicker = ({
                         title={bm.name}
                         imageUrl={bm.thumbnail}
                         active={!browse && libraryInScenario(bm)}
-                        activeLabel="✓ In this scenario"
+                        activeLabel="In this scenario"
                         badge={bm.kind === "vector" ? "drawn map" : "picture"}
                         onClick={browse ? undefined : () => onAddLibrary?.(bm)}
                         onDelete={() => handleDelete(bm)}
@@ -703,7 +703,7 @@ const BasemapPicker = ({
                 {loading ? (
                   <div style={dim}>Loading…</div>
                 ) : !mine.some((bm) => bm.kind === "tiled") ? (
-                  <div style={dim}>No detailed maps yet. Download one from the Community tab, or add your own .pmtiles file with “⬆ Add basemap or detailed map”. A detailed map is drawn on top of a scenario&apos;s basemap.</div>
+                  <div style={dim}>No detailed maps yet. Download one from the Community tab, or add your own .pmtiles file with “Add basemap or detailed map”. A detailed map is drawn on top of a scenario&apos;s basemap.</div>
                 ) : (
                   <div style={rowScroll}>
                     {mine.filter((bm) => bm.kind === "tiled").map((bm) => (
@@ -712,7 +712,7 @@ const BasemapPicker = ({
                         title={bm.name}
                         imageUrl={bm.thumbnail}
                         active={!browse && detailedInScenario(bm)}
-                        activeLabel={startingDetailed(bm) ? "★ Starting map" : "✓ In this scenario"}
+                        activeLabel={startingDetailed(bm) ? "Starting map" : "In this scenario"}
                         badge={`detailed${bm.official ? ` v${bm.official.version}` : ""} · ${formatBytes(bm.bytes)}`}
                         onClick={browse ? undefined : () => onAddLibrary?.(bm)}
                         onDelete={() => handleDelete(bm)}
@@ -743,7 +743,7 @@ const BasemapPicker = ({
                 >
                   Open hub ↗
                 </a>
-                <button type="button" style={tabBtn(false)} onClick={() => { loadCommunity(true); loadOfficial(true); }}>↻ Refresh</button>
+                <button type="button" style={tabBtn(false)} onClick={() => { loadCommunity(true); loadOfficial(true); }}>Refresh</button>
               </div>
               {communityFilter !== "painted" && (
                 <div style={{ marginBottom: "1.3rem" }}>
@@ -763,7 +763,7 @@ const BasemapPicker = ({
               {communityLoading ? (
                 <div style={dim}>Loading community basemaps…</div>
               ) : community.length === 0 && !communityError ? (
-                <div style={dim}>No community basemaps yet — share one of yours with the ⤴ button on a “Your basemaps” card in My Maps.</div>
+                <div style={dim}>No community basemaps yet — share one of yours with the Share button on a “Your basemaps” card in My Maps.</div>
               ) : (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))", gap: "0.8rem" }}>
                   {community.map((post) => {
@@ -807,7 +807,7 @@ const BasemapPicker = ({
                             opacity: canInstall || installed ? 1 : 0.5,
                           }}
                         >
-                          {busyId === post.id ? "Installing…" : installed ? "✓ Installed" : "⬇ Install"}
+                          {busyId === post.id ? "Installing…" : installed ? "Installed" : "Install"}
                         </button>
                       </div>
                     </div>

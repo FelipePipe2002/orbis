@@ -296,7 +296,7 @@ const FeaturePopup = () => {
               </span>
               {!isCity ? (
                 <span style={{
-                  border: `1px solid ${statusMeta.color}55`,
+                  border: `1px solid color-mix(in srgb, ${statusMeta.color} 33%, transparent)`,
                   borderRadius: "var(--orb-radius-in)",
                   color: statusMeta.color,
                   fontSize: "var(--orb-meta)",

@@ -51,7 +51,7 @@ const ReferencePanel = ({ refImage, setRefImage, onRecenter, onClose }) => {
           marginBottom: 10,
         }}
       >
-        {refImage ? "⬆ Replace image" : "⬆ Upload reference image"}
+        {refImage ? "Replace image" : "Upload reference image"}
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"

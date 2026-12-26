@@ -407,7 +407,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
               aria-label="Close forces"
               style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)" }}
             >
-              ✕
+              <Icon name="close" />
             </button>
           </div>
 

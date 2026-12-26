@@ -383,7 +383,7 @@ const describeScenarioTiledBasemap = (bundle) => {
     : " Players installing it are offered its detailed maps from the official list, with their sizes, as part of the install.";
   if (!unlisted.length) return offered;
   const names = unlisted.map((map) => map.name).join(", ");
-  const notListed = ` Not on the official Open Historia list: ${names}. Players see the drawn map it is shown over instead. To get one added, use ⤴ on it in the Map Editor's Maps window (My Maps → Your detailed maps): the Open Historia team reviews it and adds it to the list.`;
+  const notListed = ` Not on the official Open Historia list: ${names}. Players see the drawn map it is shown over instead. To get one added, use Share on it in the Map Editor's Maps window (My Maps → Your detailed maps): the Open Historia team reviews it and adds it to the list.`;
   return (unlisted.length < detailed.length ? offered : "") + notListed;
 };
 
@@ -645,7 +645,7 @@ const CommunityPanel = ({ fullPage = false, onPlay }) => {
         if (split.previewBytes) files[split.previewName] = split.previewBytes;
         extra =
           " Its custom basemap is bundled inside the .zip, so the scenario is self-contained — just drag the one file." +
-          " (To also list the basemap on its own in the community Basemaps tab, open the editor's Basemap picker and hit ⤴ on it.)";
+          " (To also list the basemap on its own in the community Basemaps tab, open the editor's Basemap picker and choose Share.)";
       } else {
         extra = dedup.referenced
           ? " Its custom basemap was reused from the community hub, so the file stays small."

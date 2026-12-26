@@ -1,4 +1,6 @@
 /*! Open Historia — portions (mobile HUD wiring + advisor/forces launchers) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Button, Head, Scroll } from "./orbis/parts.jsx";
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GenerationRatingToast } from "./generationRatingToast.jsx";
 import { SettingsButton, SettingsMenu } from "./settings";
@@ -139,70 +141,13 @@ const checkWebGL = () => {
 };
 
 const WebGLWarningPopup = () => (
-  <div
-    style={{
-      position: "fixed",
-      inset: 0,
-      backgroundColor: "rgba(0, 0, 0, 0.7)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      zIndex: 9999,
-    }}
-  >
-    <div
-      style={{
-        backgroundColor: "#1a1a1e",
-        border: "1px solid #e94560",
-        borderRadius: "12px",
-        padding: "2rem",
-        maxWidth: "420px",
-        width: "90%",
-        color: "#eaeaea",
-        boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-        textAlign: "center",
-      }}
-    >
-      <div
-        style={{
-          fontSize: "3rem",
-          marginBottom: "0.75rem",
-          color: "#e94560",
-          display: "flex",
-          justifyContent: "center",
-        }}
-      >
-        ⚠️
-      </div>
-      <h2 style={{ margin: "0 0 0.75rem", fontSize: "1.3rem", color: "#e94560" }}>
-        WebGL Not Available
-      </h2>
-      <p style={{ margin: "0 0 0.5rem", lineHeight: 1.6, color: "#ccc", fontSize: "0.95rem" }}>
-        This application requires <strong style={{ color: "#eaeaea" }}>WebGL</strong> to render
-        the map, but it doesn't appear to be supported or enabled in your browser.
-      </p>
-      <p style={{ margin: "0 0 1.5rem", lineHeight: 1.6, color: "#999", fontSize: "0.85rem" }}>
-        Try enabling hardware acceleration in your browser settings, updating your graphics
-        drivers, or switching to a WebGL-supported browser such as Chrome or Firefox.
-      </p>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        style={{
-          border: "1px solid #e94560",
-          borderRadius: "8px",
-          background: "#e94560",
-          color: "#fff",
-          padding: "0.55rem 1.2rem",
-          fontSize: "0.9rem",
-          fontWeight: 700,
-          cursor: "pointer",
-        }}
-      >
-        Reload
-      </button>
-    </div>
-  </div>
+  <Dialog title="WebGL Not Available" header={<Head title="WebGL Not Available" icon="alert" />}>
+    <Scroll style={{ padding: "var(--orb-4)", lineHeight: 1.55 }}>
+      <p style={{ marginTop: 0 }}>The map needs WebGL. Orbis will try again automatically.</p>
+      <p>Check that hardware acceleration is turned on in your browser settings. Updating your graphics drivers or opening the game in another browser may also help.</p>
+      <Button primary onClick={() => window.location.reload()}>Reload</Button>
+    </Scroll>
+  </Dialog>
 );
 
 // Continuance's advisor glyph, drawn like the other HUD icons.

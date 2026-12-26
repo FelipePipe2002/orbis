@@ -13,7 +13,6 @@ import WarRoomTools from "./WarRoomTools.jsx";
 import TransportLayers from "./TransportLayers.jsx";
 import AirLayers from "./AirLayers.jsx";
 import StrikeLayers from "./StrikeLayers.jsx";
-import FrostLayer from "./FrostLayer.jsx";
 import SeaBattleLayers from "./SeaBattleLayers.jsx";
 import SeasonLayers from "./SeasonLayers.jsx";
 import IceLayers from "./IceLayers.jsx";
@@ -176,7 +175,6 @@ const MapScene = ({ isGlobe = false }) => {
       <AirLayers />
       <Units />
       <PersonMarker />
-      <FrostLayer />
       <GlobeEffects active={isGlobe} />
       <RegionPopup />
       <CountryInfoPanel />

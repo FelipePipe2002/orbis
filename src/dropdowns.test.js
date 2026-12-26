@@ -12,8 +12,8 @@ const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
 
 test("every dropdown's list is dark with light text, whatever the dropdown says for itself", () => {
   assert.match(css, /select \{\s+color-scheme: dark;\s+\}/);
-  assert.match(css, /select option,\s+select optgroup \{\s+background-color: #1f1f23 !important;\s+color: #f4f4f5 !important;\s+\}/);
-  assert.match(css, /select option:disabled \{\s+color: #8b8b93 !important;\s+\}/);
+  assert.match(css, /select option,\s+select optgroup \{\s+background-color: var\(--orb-ground\) !important;\s+color: var\(--orb-act-ink\) !important;\s+\}/);
+  assert.match(css, /select option:disabled \{\s+color: var\(--orb-muted\) !important;\s+\}/);
 });
 
 test("the two colours can be told apart", () => {
@@ -23,6 +23,7 @@ test("the two colours can be told apart", () => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
-  assert.ok(contrast("#1f1f23", "#f4f4f5") > 12);
-  assert.ok(contrast("#1f1f23", "#8b8b93") > 4);
+  const token = name => css.match(new RegExp(name + ": (#[0-9a-f]{6});"))[1];
+  assert.ok(contrast(token("--orb-ground"), token("--orb-act-ink")) > 12);
+  assert.ok(contrast(token("--orb-ground"), token("--orb-muted")) > 4.5);
 });

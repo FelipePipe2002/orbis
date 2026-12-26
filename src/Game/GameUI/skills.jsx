@@ -4,6 +4,7 @@
 // passed; SkillList shows them after that (life.jsx), where a player says what
 // they practise day by day.
 
+import { Icon } from "./orbis/parts.jsx";
 import { useState } from "react";
 
 import { CUSTOM_MOST, GENERAL, SKILL_NAME_MOST, levelOf } from "../../runtime/skills.js";
@@ -53,7 +54,7 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
             <Slider skill={skill} label={NAME_TOLD[name]} disabled={disabled} onValue={(value) => setGeneral(name, value)} />
             <output data-no-translate>{skill ? Math.round(skill.value) : "–"}</output>
             <small>{skill ? LEVEL_TOLD[levelOf(skill.value, true).word] : "The AI decides"}</small>
-            {skill?.set && !disabled && !life ? <button type="button" className="oh-skill-x" aria-label="Let the AI decide" title="Let the AI decide" onClick={() => onChange(skills.filter((one) => one !== skill))}>↺</button> : <span />}
+            {skill?.set && !disabled && !life ? <button type="button" className="oh-skill-x" aria-label="Let the AI decide" title="Let the AI decide" onClick={() => onChange(skills.filter((one) => one !== skill))}><Icon name="undo" /></button> : <span />}
           </div>
         );
       })}
@@ -66,7 +67,7 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
           <Slider skill={skill} label={skill.name || "Value of the skill"} disabled={disabled} onValue={(value) => put(index, { value })} />
           <output data-no-translate>{Math.round(skill.value)}</output>
           <small>{LEVEL_TOLD[levelOf(skill.value).word]}</small>
-          <button type="button" className="oh-skill-x" aria-label="Remove this skill" disabled={disabled} onClick={() => onChange(skills.filter((_, at) => at !== index))}>✕</button>
+          <button type="button" className="oh-skill-x" aria-label="Remove this skill" disabled={disabled} onClick={() => onChange(skills.filter((_, at) => at !== index))}><Icon name="close" /></button>
         </div>
       ))}
       </div>

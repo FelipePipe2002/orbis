@@ -1144,7 +1144,7 @@ export const SuggestionCountBadge = ({ count, onClick }) => {
       title="People have suggested changes to this scenario"
       style={{ alignItems: "center", background: "color-mix(in srgb, var(--orb-brass-lit) 22%, transparent)", border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 55%, transparent)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", display: "inline-flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", padding: "0.3rem 0.6rem", position: "relative", zIndex: 3 }}
     >
-      {count === 1 ? "💬 1 suggestion" : `💬 ${count} suggestions`}
+      <Icon name="chat" /> {count === 1 ? "1 suggestion" : `${count} suggestions`}
     </button>
   );
 };
@@ -1157,7 +1157,7 @@ export const SuggestionsBanner = ({ scenarios, onOpen }) => {
   if (!rows.length) return null;
   return (
     <div style={{ alignItems: "center", background: "color-mix(in srgb, var(--orb-brass-lit) 10%, transparent)", border: "1px solid color-mix(in srgb, var(--orb-brass-lit) 30%, transparent)", borderRadius: "var(--orb-radius-in)", display: "flex", flexWrap: "wrap", gap: "0.6rem", marginBottom: "1rem", padding: "0.7rem 0.9rem" }}>
-      <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>💬 People have suggested changes to your scenarios</span>
+      <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}><Icon name="chat" /> People have suggested changes to your scenarios</span>
       <span style={{ flex: 1 }} />
       {rows.map(({ scenario, count }) => (
         <button key={scenario.id} type="button" className="oh-tap-row" onClick={() => onOpen?.(scenario)} style={tapFit(buttonStyle, touch)}>

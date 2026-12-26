@@ -445,3 +445,11 @@
   .oh-advisor-send, .oh-advisor-mic, .oh-advisor-mic-progress span { transition: none; }
   .oh-advisor-mic[data-listening="true"] { animation: none; }
 }
+
+.advisor-chart { min-width: 0; max-width: 100%; margin-top: var(--orb-3); }
+.advisor-chart-key { display: flex; flex-wrap: wrap; gap: .5rem 1rem; color: var(--orb-text); font-size: var(--orb-small); }
+.advisor-chart-key span { display: inline-flex; align-items: center; gap: .4rem; }
+.advisor-chart-key i { width: .6rem; height: .6rem; }
+.advisor-chart summary { padding-block: .5rem; cursor: pointer; color: var(--orb-brass-bright); font-size: var(--orb-small); }
+.advisor-chart table { font-variant-numeric: tabular-nums; }
+.advisor-chart td { text-align: end; }
