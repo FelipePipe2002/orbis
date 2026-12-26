@@ -11,6 +11,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  readableSocialFeed,
   UNSEEN_EVENTS_KEY,
   createMemoryStorage,
   createUnseenEvents,
@@ -120,4 +121,20 @@ test("a board entry waits for its latest linked event, including after reloading
   assert.deepEqual(withoutUnseenProjects(projects, unseenIn(latest, turn)).map(row => row.id), ["standing", "clinic"]);
   assert.deepEqual(withoutUnseenProjects(projects, new Set(["e4"])), projects);
   assert.equal(withoutUnseenProjects(projects, new Set()), projects);
+});
+
+test("Rostra withholds new voices and results while leaving the player's post in place", () => {
+  const result = { round: 4, votes: 3, shares: [1, 2] };
+  const feed = [
+    { kind: "player", round: 3, poll: { choices: ["Yes", "No"], results: result }, landed: -2 },
+    { kind: "voice", round: 3 },
+    { kind: "voice", round: 4, text: "Future news" },
+    { kind: "player", round: 4, text: "My own post" },
+  ];
+  assert.deepEqual(readableSocialFeed(feed, 4, true), [
+    { kind: "player", round: 3, poll: { choices: ["Yes", "No"] } }, feed[1], feed[3],
+  ]);
+  assert.equal(readableSocialFeed(feed, 4, false), feed);
+  assert.equal(feed[0].poll.results, result);
+  assert.equal(feed[0].landed, -2);
 });

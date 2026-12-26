@@ -212,3 +212,18 @@ export const withoutUnseenReports = (reports, unseen) => (unseen?.size
 export const withoutUnseenProjects = (projects, unseen) => unseen?.size
   ? asArray(projects).filter(project => !asArray(project?.eventIds).some(id => unseen.has(asText(id))))
   : projects;
+
+// Rostra receives a whole round together, without an event id on each
+// reaction. Keep earlier posts and the player's own writing available.
+export const readableSocialFeed = (feed, round, waiting) => {
+  if (!waiting) return feed;
+  return feed.filter(post => post.kind === "player" || Number(post.round) < round).map(post => {
+    const pollPending = Number(post.poll?.results?.round) >= round;
+    const pendingSupport = post.kind === "player" && post.round === round - 1 && Number.isFinite(post.landed);
+    if (!pollPending && !pendingSupport) return post;
+    const shown = { ...post };
+    if (pendingSupport) delete shown.landed;
+    if (pollPending) shown.poll = { choices: post.poll.choices };
+    return shown;
+  });
+};

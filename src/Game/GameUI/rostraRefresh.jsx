@@ -12,12 +12,12 @@ import React, { useState } from "react";
 
 import { generateRostraPosts } from "../AI/gameplayLazy.js";
 
-const INK = "#f4f4f5";
-const INK_SOFT = "rgba(244,244,245,0.56)";
-const INK_FAINT = "rgba(244,244,245,0.34)";
+const INK = "var(--orb-text)";
+const INK_SOFT = "var(--orb-muted)";
+const INK_FAINT = "var(--orb-muted)";
 
 export const RefreshIcon = ({ size = 15 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M21 4v6h-6" />
     <path d="M3 20v-6h6" />
     <path d="M5.2 9a8 8 0 0 1 13.6-2.6L21 10" />
@@ -33,12 +33,12 @@ export const RefreshButton = ({ busy = false, disabled = false, onClick }) => (
       className="oh-tap-row"
       onClick={onClick}
       disabled={busy || disabled}
-      style={{ alignItems: "center", background: INK, border: "none", borderRadius: "999px", color: "#0b0b0d", cursor: busy || disabled ? "default" : "pointer", display: "inline-flex", fontFamily: "inherit", fontSize: "0.78rem", fontWeight: 800, gap: "0.4rem", marginTop: "0.65rem", opacity: disabled ? 0.5 : 1, padding: "0.42rem 1.05rem" }}
+      style={{ alignItems: "center", background: "var(--orb-act)", border: "1px solid var(--orb-act-edge)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-act-ink)", cursor: busy || disabled ? "default" : "pointer", display: "inline-flex", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.4rem", marginTop: "0.65rem", opacity: disabled ? 0.5 : 1, padding: "0.42rem 1.05rem" }}
     >
       <RefreshIcon />
       <span>{busy ? "Refreshing…" : "Refresh"}</span>
     </button>
-    <div style={{ color: INK_FAINT, fontSize: "0.66rem", marginTop: "0.5rem" }}>One AI request</div>
+    <div style={{ color: INK_FAINT, fontSize: "var(--orb-meta)", marginTop: "0.5rem" }}>One AI request</div>
   </>
 );
 
@@ -62,12 +62,12 @@ const EmptyFeedRefresh = ({ canPost = true }) => {
   };
   return (
     <div style={{ padding: "1.6rem 1.1rem", textAlign: "center" }}>
-      <div style={{ color: INK, fontSize: "0.9rem", fontWeight: 750 }}>Nothing has been posted yet.</div>
-      <div style={{ color: INK_SOFT, fontSize: "0.76rem", lineHeight: 1.45, marginTop: "0.35rem" }}>
+      <div style={{ color: INK, fontSize: "var(--orb-base)", fontWeight: 700 }}>Nothing has been posted yet.</div>
+      <div style={{ color: INK_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.35rem" }}>
         Refresh to see what the people who make the news are posting.
       </div>
       <RefreshButton busy={busy} disabled={!canPost} onClick={() => void refresh()} />
-      {error && <div role="alert" data-no-translate style={{ color: "rgba(253,186,116,0.95)", fontSize: "0.72rem", lineHeight: 1.4, marginTop: "0.6rem", overflowWrap: "anywhere" }}>{error}</div>}
+      {error && <div role="alert" data-no-translate style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.6rem", overflowWrap: "anywhere" }}>{error}</div>}
     </div>
   );
 };

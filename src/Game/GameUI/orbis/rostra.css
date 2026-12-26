@@ -1,0 +1,24 @@
+/*! Orbis — Rostra, AGPL-3.0-or-later (see LICENSE). */
+.rostra-controls { display: grid; gap: 10px; }
+.rostra-date { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: var(--orb-small); color: var(--orb-muted); }
+.rostra-tabs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+.rostra-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 4px; overflow-wrap: anywhere; }
+.rostra-tabs b { color: var(--orb-brass-bright); }
+.rostra-hold { padding: 8px 0; color: var(--orb-muted); font-size: var(--orb-small); }
+[data-panel="rostra"] { container-type: inline-size; }
+[data-panel="rostra"] .orb-map-body { padding: 4px 8px 14px; }
+.rostra-scroll { overflow-wrap: anywhere; }
+.rostra-scroll button:focus-visible { outline-offset: -2px !important; }
+.rostra-scroll .rostra-composer { color: var(--orb-ink) !important; background: var(--orb-paper) !important; font: 400 var(--orb-read)/1.55 var(--orb-body) !important; padding: 9px 12px !important; }
+.rostra-scroll .rostra-composer::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+.rostra-search-input::placeholder { color: var(--orb-muted); opacity: 1; }
+.rostra-search-hit:hover { background: var(--orb-hover); }
+.rostra-action:hover { color: var(--orb-brass-bright) !important; }
+@container (max-width: 490px) {
+  .rostra-tabs button { flex-direction: column; gap: 3px; padding-block: 7px; }
+  .rostra-tabs button b { font-size: var(--orb-meta); }
+  .rostra-tabs button svg { flex-shrink: 0; }
+}
+@media (pointer: coarse), (max-width: 767px) {
+  [data-panel="rostra"] :is(button, input) { min-height: 44px; }
+}

@@ -50,11 +50,11 @@ import { RefreshButton, RefreshIcon } from "./rostraRefresh.jsx";
 // opening joins the first request (Selection/reportRequests.js).
 const feedRequests = createReportRequests();
 
-const INK = "#f4f4f5";
-const INK_SOFT = "rgba(244,244,245,0.56)";
-const INK_FAINT = "rgba(244,244,245,0.34)";
-const LINE = "rgba(255,255,255,0.08)";
-const LIKED = "#f43f5e";
+const INK = "var(--orb-text)";
+const INK_SOFT = "var(--orb-muted)";
+const INK_FAINT = "var(--orb-muted)";
+const LINE = "var(--orb-line-soft)";
+const LIKED = "var(--orb-risk)";
 
 const iconProps = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
 const ReplyIcon = () => <svg {...iconProps}><path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.6A8.4 8.4 0 1 1 21 11.5z" /></svg>;
@@ -65,29 +65,15 @@ const ClearGlyph = () => <svg {...iconProps} width={14} height={14} strokeWidth=
 const PinGlyph = () => <svg {...iconProps} width={15} height={15}><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>;
 const FlagGlyph = () => <svg {...iconProps} width={15} height={15}><path d="M5 21V4" /><path d="M5 4.5c4.5-2 7.5 2 14 0v9c-6.5 2-9.5-2-14 0" /></svg>;
 
-const STYLE_ID = "rostra-search-styles";
-const ensureStyles = () => {
-  if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = STYLE_ID;
-  style.textContent = `
-  @keyframes rostraShimmer { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
-  .rostra-search-input::placeholder { color: ${INK_FAINT}; }
-  .rostra-search-hit:hover { background: rgba(255,255,255,0.05); }
-  @media (prefers-reduced-motion: reduce) { .rostra-shimmer { animation: none !important; } }
-  `;
-  document.head.appendChild(style);
-};
-
 const pillButtonStyle = {
   background: INK,
   border: "none",
-  borderRadius: "999px",
-  color: "#0b0b0d",
+  borderRadius: "var(--orb-radius-in)",
+  color: "var(--orb-text)",
   cursor: "pointer",
   fontFamily: "inherit",
-  fontSize: "0.78rem",
-  fontWeight: 800,
+  fontSize: "var(--orb-small)",
+  fontWeight: 700,
   marginTop: "0.65rem",
   padding: "0.42rem 1.05rem",
 };
@@ -100,7 +86,7 @@ const actionStyle = {
   cursor: "default",
   display: "inline-flex",
   fontFamily: "inherit",
-  fontSize: "0.72rem",
+  fontSize: "var(--orb-small)",
   gap: "0.3rem",
   minWidth: "2.8rem",
   padding: "0.15rem 0",
@@ -109,7 +95,7 @@ const actionStyle = {
 const PersonAvatar = ({ author }) => {
   const { initials, colour } = placeFeedAvatar(author);
   return (
-    <span aria-hidden="true" style={{ alignItems: "center", background: colour, borderRadius: "50%", color: "#fff", display: "flex", flex: "0 0 auto", fontSize: "0.8rem", fontWeight: 700, height: "2.4rem", justifyContent: "center", letterSpacing: "0.02em", width: "2.4rem" }}>
+    <span aria-hidden="true" style={{ alignItems: "center", background: colour, borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", display: "flex", flex: "0 0 auto", fontSize: "var(--orb-small)", fontWeight: 700, height: "2.4rem", justifyContent: "center", letterSpacing: "0.02em", width: "2.4rem" }}>
       {initials}
     </span>
   );
@@ -122,12 +108,12 @@ const PersonPost = ({ post, language, liked, onLike }) => (
     <PersonAvatar author={post.author} />
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ alignItems: "baseline", display: "flex", gap: "0.3rem", minWidth: 0 }}>
-        <span style={{ color: INK, flex: "0 1 auto", fontSize: "0.84rem", fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{post.author}</span>
-        {post.handle && <span style={{ color: INK_SOFT, flex: "0 10 auto", fontSize: "0.78rem", minWidth: "2rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{`@${post.handle}`}</span>}
-        <span style={{ color: INK_SOFT, flex: "0 0 auto", fontSize: "0.78rem" }}>{`· ${placeFeedAgeLabel(post.minutesAgo, language)}`}</span>
+        <span style={{ color: INK, flex: "0 1 auto", fontSize: "var(--orb-base)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{post.author}</span>
+        {post.handle && <span style={{ color: INK_SOFT, flex: "0 10 auto", fontSize: "var(--orb-small)", minWidth: "2rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{`@${post.handle}`}</span>}
+        <span style={{ color: INK_SOFT, flex: "0 0 auto", fontSize: "var(--orb-small)" }}>{`· ${placeFeedAgeLabel(post.minutesAgo, language)}`}</span>
       </div>
-      {post.about && <div style={{ color: INK_FAINT, fontSize: "0.7rem", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{post.about}</div>}
-      <div style={{ color: INK, fontSize: "0.86rem", lineHeight: 1.45, marginTop: "0.25rem", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{post.text}</div>
+      {post.about && <div style={{ color: INK_FAINT, fontSize: "var(--orb-small)", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{post.about}</div>}
+      <div style={{ color: INK, fontSize: "var(--orb-base)", lineHeight: 1.45, marginTop: "0.25rem", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{post.text}</div>
       <div style={{ alignItems: "center", display: "flex", gap: "1.1rem", marginTop: "0.5rem" }}>
         <span style={actionStyle}><ReplyIcon />{placeFeedCountLabel(post.replies, language)}</span>
         <span style={actionStyle}><RepostIcon />{placeFeedCountLabel(post.reposts, language)}</span>
@@ -149,14 +135,14 @@ const PersonPost = ({ post, language, liked, onLike }) => (
 
 // What stands in for the posts while the request is out.
 const SkeletonPost = ({ width }) => {
-  const bar = (w, h = "0.65rem") => ({ animation: "rostraShimmer 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite", background: "rgba(255,255,255,0.1)", borderRadius: "999px", height: h, width: w });
+  const bar = (w, h = "0.65rem") => ({ background: "var(--orb-hover)", borderRadius: "var(--orb-radius-in)", height: h, width: w });
   return (
     <div aria-hidden="true" style={{ borderBottom: `1px solid ${LINE}`, display: "flex", gap: "0.65rem", padding: "0.8rem 1rem" }}>
-      <span className="rostra-shimmer" style={{ ...bar("2.4rem", "2.4rem"), borderRadius: "50%", flex: "0 0 auto" }} />
+      <span style={{ ...bar("2.4rem", "2.4rem"), borderRadius: "var(--orb-radius-in)", flex: "0 0 auto" }} />
       <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.5rem", paddingTop: "0.2rem" }}>
-        <span className="rostra-shimmer" style={bar("45%")} />
-        <span className="rostra-shimmer" style={bar("92%")} />
-        <span className="rostra-shimmer" style={bar(width)} />
+        <span style={bar("45%")} />
+        <span style={bar("92%")} />
+        <span style={bar(width)} />
       </div>
     </div>
   );
@@ -170,8 +156,8 @@ const tabStyle = (active) => ({
   cursor: "pointer",
   flex: 1,
   fontFamily: "inherit",
-  fontSize: "0.8rem",
-  fontWeight: 750,
+  fontSize: "var(--orb-small)",
+  fontWeight: 700,
   minWidth: 0,
   overflow: "hidden",
   padding: "0.55rem 0.5rem 0.45rem",
@@ -179,7 +165,7 @@ const tabStyle = (active) => ({
   whiteSpace: "nowrap",
 });
 
-const sectionLabel = { color: INK_SOFT, fontSize: "0.64rem", fontWeight: 800, letterSpacing: "0.08em", padding: "0.65rem 1rem 0.35rem", textTransform: "uppercase" };
+const sectionLabel = { color: INK_SOFT, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", padding: "0.65rem 1rem 0.35rem", textTransform: "uppercase" };
 
 // The game, the day and the language a feed answers for, read when the tab is
 // first shown and again on another day. The language is handed to the request as
@@ -247,7 +233,6 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  useEffect(() => { ensureStyles(); }, []);
 
   // The game and what is kept for it, once the tab is first shown, and again
   // when the game moves on to another day or is another game.
@@ -397,7 +382,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
       {/* The search box: a country or a region. */}
       <div style={{ borderBottom: `1px solid ${LINE}`, padding: "0.65rem 0.85rem" }}>
-        <label style={{ alignItems: "center", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: "999px", color: INK_SOFT, display: "flex", gap: "0.45rem", padding: "0.38rem 0.75rem" }}>
+        <label style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: INK_SOFT, display: "flex", gap: "0.45rem", padding: "0.38rem 0.75rem" }}>
           <SearchGlyph />
           <input
             ref={inputRef}
@@ -415,7 +400,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
             placeholder="Search countries and regions"
             aria-label="Search countries and regions"
             enterKeyHint="search"
-            style={{ background: "transparent", border: "none", color: INK, flex: 1, fontFamily: "inherit", fontSize: "0.84rem", minWidth: 0, outline: "none", padding: 0 }}
+            style={{ background: "transparent", border: "none", color: INK, flex: 1, fontFamily: "inherit", fontSize: "var(--orb-base)", minWidth: 0, outline: "none", padding: 0 }}
           />
           {query && (
             <button type="button" className="oh-tap" aria-label="Clear the search" onClick={() => { setQuery(""); inputRef.current?.focus(); }} style={{ alignItems: "center", background: "none", border: "none", color: INK_SOFT, cursor: "pointer", display: "inline-flex", padding: 0 }}>
@@ -427,8 +412,8 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
 
       {searching ? (
         <div role="listbox" aria-label="Places">
-          {catalog === null && <div style={{ color: INK_SOFT, fontSize: "0.76rem", padding: "0.8rem 1rem" }}>Reading the map…</div>}
-          {catalog !== null && hits.length === 0 && <div style={{ color: INK_SOFT, fontSize: "0.78rem", padding: "0.9rem 1rem" }}>No country or region by that name.</div>}
+          {catalog === null && <div style={{ color: INK_SOFT, fontSize: "var(--orb-small)", padding: "0.8rem 1rem" }}>Reading the map…</div>}
+          {catalog !== null && hits.length === 0 && <div style={{ color: INK_SOFT, fontSize: "var(--orb-small)", padding: "0.9rem 1rem" }}>No country or region by that name.</div>}
           {hits.map((hit) => (
             <button
               key={placeFeedPlaceKey(hit)}
@@ -437,12 +422,12 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               aria-selected="false"
               className="oh-tap-row rostra-search-hit"
               onClick={() => pick(hit)}
-              style={{ alignItems: "center", background: "none", border: "none", borderBottom: `1px solid ${LINE}`, color: INK, cursor: "pointer", display: "flex", fontFamily: "inherit", gap: "0.65rem", padding: "0.6rem 1rem", textAlign: "left", width: "100%" }}
+              style={{ alignItems: "center", background: "none", border: "none", borderBottom: `1px solid ${LINE}`, color: INK, cursor: "pointer", display: "flex", fontFamily: "inherit", gap: "0.65rem", padding: "0.6rem 1rem", textAlign: "start", width: "100%" }}
             >
               <span style={{ color: INK_SOFT, display: "inline-flex", flex: "0 0 auto" }}>{hit.scope === "region" ? <PinGlyph /> : <FlagGlyph />}</span>
               <span style={{ minWidth: 0 }}>
-                <span data-no-translate style={{ display: "block", fontSize: "0.84rem", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{placeFeedPlaceTitle(hit)}</span>
-                <span style={{ color: INK_FAINT, display: "block", fontSize: "0.7rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <span data-no-translate style={{ display: "block", fontSize: "var(--orb-base)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{placeFeedPlaceTitle(hit)}</span>
+                <span style={{ color: INK_FAINT, display: "block", fontSize: "var(--orb-small)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {hit.scope !== "region" ? "Country" : hit.polity ? <span data-no-translate>{hit.polity}</span> : "Held by no country"}
                 </span>
               </span>
@@ -454,11 +439,11 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
           {/* Where and when, and new posts (one AI request). */}
           <div style={{ alignItems: "center", display: "flex", gap: "0.6rem", padding: "0.6rem 1rem 0.45rem" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div data-no-translate style={{ fontSize: "0.98rem", fontWeight: 850, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
-              <div style={{ color: INK_SOFT, fontSize: "0.68rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{dateLong}</div>
+              <div data-no-translate style={{ fontSize: "var(--orb-read)", fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
+              <div style={{ color: INK_SOFT, fontSize: "var(--orb-meta)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{dateLong}</div>
             </div>
             {picked && (
-              <button type="button" className="oh-tap-row" onClick={() => { setPicked(null); setNationwide(false); }} style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: "999px", color: INK_SOFT, cursor: "pointer", fontFamily: "inherit", fontSize: "0.68rem", fontWeight: 700, padding: "0.32rem 0.7rem" }}>
+              <button type="button" className="oh-tap-row" onClick={() => { setPicked(null); setNationwide(false); }} style={{ background: "var(--orb-raised)", border: "none", borderRadius: "var(--orb-radius-in)", color: INK_SOFT, cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.32rem 0.7rem" }}>
                 Your country
               </button>
             )}
@@ -469,7 +454,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               title="Load new posts (one AI request)"
               disabled={!canAsk}
               onClick={ask}
-              style={{ alignItems: "center", background: "rgba(255,255,255,0.06)", border: "none", borderRadius: "999px", color: INK, cursor: canAsk ? "pointer" : "default", display: "inline-flex", flex: "0 0 auto", height: "2rem", justifyContent: "center", opacity: canAsk ? 1 : 0.45, padding: 0, width: "2rem" }}
+              style={{ alignItems: "center", background: "var(--orb-raised)", border: "none", borderRadius: "var(--orb-radius-in)", color: INK, cursor: canAsk ? "pointer" : "default", display: "inline-flex", flex: "0 0 auto", height: "2rem", justifyContent: "center", opacity: canAsk ? 1 : 0.45, padding: 0, width: "2rem" }}
             >
               <RefreshIcon />
             </button>
@@ -488,7 +473,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               <div style={{ ...sectionLabel, padding: "0 0 0.4rem" }}>Trending</div>
               <div data-no-translate style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
                 {trends.map((trend) => (
-                  <span key={trend} style={{ background: "rgba(255,255,255,0.07)", borderRadius: "999px", color: INK, fontSize: "0.74rem", fontWeight: 650, padding: "0.22rem 0.6rem" }}>{trend}</span>
+                  <span key={trend} style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", color: INK, fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.22rem 0.6rem" }}>{trend}</span>
                 ))}
               </div>
             </div>
@@ -505,7 +490,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
             <div style={sectionLabel}>What people are saying</div>
             {waiting && session && wanted[placeFeedPlaceKey(place)] && (
               <div role="status">
-                <div style={{ color: INK_SOFT, fontSize: "0.74rem", padding: "0.2rem 1rem 0.2rem" }}>Tuning in…</div>
+                <div style={{ color: INK_SOFT, fontSize: "var(--orb-small)", padding: "0.2rem 1rem 0.2rem" }}>Tuning in…</div>
                 <SkeletonPost width="70%" />
                 <SkeletonPost width="48%" />
                 <SkeletonPost width="82%" />
@@ -513,16 +498,16 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
             )}
             {failure !== undefined && !waiting && (
               <div role="alert" style={{ borderBottom: `1px solid ${LINE}`, padding: "1rem", textAlign: "center" }}>
-                <div style={{ fontSize: "0.86rem", fontWeight: 700 }}>The posts could not be loaded.</div>
-                {failure && <div data-no-translate style={{ color: INK_SOFT, fontSize: "0.72rem", lineHeight: 1.4, marginTop: "0.3rem", overflowWrap: "anywhere" }}>{failure}</div>}
+                <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>The posts could not be loaded.</div>
+                {failure && <div data-no-translate style={{ color: INK_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.4, marginTop: "0.3rem", overflowWrap: "anywhere" }}>{failure}</div>}
                 <button type="button" className="oh-tap-row" onClick={ask} style={pillButtonStyle}>Try again</button>
               </div>
             )}
             {/* Nothing kept for today: one press asks. */}
             {!waiting && failure === undefined && batches.length === 0 && session && (
               <div style={{ padding: "1.1rem 1rem 1.4rem", textAlign: "center" }}>
-                <div style={{ color: INK, fontSize: "0.86rem", fontWeight: 750 }}>Nothing has been posted here yet.</div>
-                <div style={{ color: INK_SOFT, fontSize: "0.76rem", lineHeight: 1.45, marginTop: "0.3rem" }}>
+                <div style={{ color: INK, fontSize: "var(--orb-base)", fontWeight: 700 }}>Nothing has been posted here yet.</div>
+                <div style={{ color: INK_SOFT, fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.3rem" }}>
                   {`Refresh to see what ordinary people in ${title} are posting.`}
                 </div>
                 <RefreshButton onClick={ask} />
@@ -535,7 +520,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               return (
                 <div key={batch.id}>
                   {line && (
-                    <div style={{ background: "rgba(255,255,255,0.03)", borderBottom: `1px solid ${LINE}`, color: INK_SOFT, fontSize: "0.68rem", fontWeight: 700, padding: "0.38rem 1rem", textAlign: "center" }}>
+                    <div style={{ background: "var(--orb-raised)", borderBottom: `1px solid ${LINE}`, color: INK_SOFT, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.38rem 1rem", textAlign: "center" }}>
                       {line.kind === "date" ? formatGameDateReadable(line.gameDate) || line.gameDate : "Earlier"}
                     </div>
                   )}
@@ -546,7 +531,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               );
             })}
             {batches.length > 0 && (
-              <div style={{ color: INK_FAINT, fontSize: "0.66rem", lineHeight: 1.45, padding: "0.85rem 1.2rem 1.1rem", textAlign: "center" }}>
+              <div style={{ color: INK_FAINT, fontSize: "var(--orb-meta)", lineHeight: 1.45, padding: "0.85rem 1.2rem 1.1rem", textAlign: "center" }}>
                 Written by your AI model. Each new feed is one AI request.
               </div>
             )}

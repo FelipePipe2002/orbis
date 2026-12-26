@@ -102,6 +102,10 @@ const NEW_UPDATES = [
           "Search for a country to start a conversation. Check your networks, warnings and latest reports in Intelligence.",
           "Reports tied to a world event arrive when you reach that event.",
         ] },
+        { heading: "Rostra", icon: "people", items: [
+          "On desktop, stretch Rostra as wide as you like. Write a post or a poll from the top of the feed.",
+          "Read this turn’s events before the new posts and poll results appear.",
+        ] },
         { heading: "Institutions", icon: "book", items: [
           "Search by name or type. On a wide screen, read the agenda beside your proposal while you write.",
           "Your role and the voting rule stay in view as you move between sections.",

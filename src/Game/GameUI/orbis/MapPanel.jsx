@@ -45,7 +45,7 @@ function usePanelMove(ref) {
   };
 }
 
-export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, tall = true }) {
+export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, bodyRef, tall = true }) {
   const panel = useRef(null);
   const close = useRef(null);
   const [size, setSize] = usePanelSize(sizeKey);
@@ -87,7 +87,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
       </Head>
       {headerTools && <div className="orb-map-tools">{headerTools}</div>}
       {subtitle && <Meta as="div" className="orb-map-subtitle">{subtitle}</Meta>}
-      <Scroll className="orb-map-body" key={bodyKey}>{children}</Scroll>
+      <Scroll ref={bodyRef} className="orb-map-body" key={bodyKey}>{children}</Scroll>
       {footer && <footer className="orb-map-foot">{footer}</footer>}
     </Panel>
   );

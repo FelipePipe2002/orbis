@@ -724,3 +724,5 @@ The map editor keeps its resizable map beside a 316px dock. Tools names the draw
 Map cards keep an eight-pixel gap at the viewport edges. The phone sheet covers floating tools while open. Related events and the events named on city, structure and unit cards follow the turn reveal. Country advisor reports wait until the reveal ends.
 
 The live war room and after-action reports use `orbis/command.js`. `warRoomTheme.js` retains the historical update artwork. Only the existing spy and reconnaissance rules can reveal enemy plans.
+
+Rostra uses `MapPanel` with a 40rem desktop default and resizes in both directions. While events are still being revealed, Rostra keeps earlier posts and the player’s posts. The latest round’s new voices, poll results and place requests wait for the end of the reveal.

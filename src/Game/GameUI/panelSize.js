@@ -20,7 +20,7 @@ export const PANEL_DEFAULTS = Object.freeze({
     timeline: { width: 34, height: null, share: 44 },
     actions: { width: 38, height: null, share: 44 },
     chat: { width: 58, height: null, share: 100 },
-    rostra: { width: 34, height: null, share: 100 },
+    rostra: { width: 40, height: null, share: 100 },
 });
 
 const keyOf = (panel) => `oh-panel-size-${panel}`;
