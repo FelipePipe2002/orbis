@@ -29,6 +29,7 @@ import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
+import { normalizeThreads, threadLines } from "./threads.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value, 400).toLowerCase();
@@ -224,8 +225,9 @@ export const normalizePerson = (raw) => {
     // Whom they mean to vote for in the election of that day.
     vote: clean(raw.vote?.date, 20) ? { date: clean(raw.vote.date, 20), party: clean(raw.vote.party, 80) } : null,
     worldSince: clean(raw.worldSince, 20), newsSince: clean(raw.newsSince, 20), othersSince: clean(raw.othersSince, 20), wantsSince: clean(raw.wantsSince, 20),
-    // What is still open after the last pages, and comes back one day (AI/personChain.js).
-    ...(list(raw.loose).length ? { loose: list(raw.loose).map((one) => clean(one, 170)).filter(Boolean).slice(0, 6) } : {}),
+    // What is still open and comes back one day (threads.js), and up to where they have been gone through. (`loose`: the lines of an older save.)
+    threads: normalizeThreads(raw.threads, raw.loose),
+    ...(raw.threadsRead && Number.isFinite(Number(raw.threadsRead.round)) ? { threadsRead: { round: Number(raw.threadsRead.round), date: clean(raw.threadsRead.date, 20), ...(raw.threadsRead.played === true ? { played: true } : {}) } } : {}),
     // Those they have lost.
     ...(list(raw.lost).length ? { lost: list(raw.lost).map((one) => ({ name: clean(one?.name, 60), is: clean(one?.is, 80), date: clean(one?.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
     times: list(raw.times).map(normalizeTime).filter(Boolean), timesSince: clean(raw.timesSince, 20),
@@ -442,7 +444,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
   person.pursuits.length ? `\n[Begun, and not there yet]\n${person.pursuits.map((one) => `- ${one.text}${one.so ? ` (so far: ${clean(one.so, 220)})` : ""}`).join("\n")}` : "",
   person.agreed.length ? `\n[Agreed between them]\n${person.agreed.map((one) => `- With ${one.who}${one.day ? `, for ${one.day}` : ""}: ${one.text}`).join("\n")}` : "",
-  list(person.loose).length ? `\n[Still open]\n${person.loose.map((one) => `- ${one}`).join("\n")}` : "",
+  list(person.threads).length ? `\n[Still open]\n${threadLines(person).map((one) => `- ${one}`).join("\n")}` : "",
   person.clock ? `\nIt is ${person.clock} now.` : "",
   person.stopped ? `\n[Where time stands still, on ${person.stopped.date}] ${person.stopped.until} From there it goes on.` : "",
   diary && person.diary.at(-1)?.kind === "opening" ? `\n[Where it has begun, on ${person.diary.at(-1).date}: there ${person.name} is. This has been, and none of it happens again]\n${pageTold(person.diary.at(-1), 1600)}` : "",
@@ -836,7 +838,6 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     // (What hangs is the last of its day: the days stand still in it.)
     diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
-    ...(lived?.loose ? { loose: lived.loose } : {}),
     ...(lived?.newsRead ? { newsSince: to } : {}), ...(list(lived?.others).length ? { othersSince: to } : {}),
   });
 };

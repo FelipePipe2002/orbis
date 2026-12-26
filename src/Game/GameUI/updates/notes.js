@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    // runtime/threads.js, AI/personThreads.js; gameplay.js withThreadsHeld, threadsNow.
+    id: "2027-01-nothing-is-forgotten",
+    kind: "minor",
+    date: "2027-01-03",
+    banners: [{
+      title: "Nothing is forgotten",
+      items: [
+        "What is left open in a person's life is remembered one by one: a promise, a debt, an invitation, a quarrel, something strange.",
+        "What you promise in a talk or in a scene counts, too.",
+        "What has a day comes on that day. If you have done nothing about it, you see what comes of that.",
+        "What is done is over, and nobody brings it up again.",
+        "Something nobody has spoken of for weeks comes up once more, and is brought to an end.",
+      ],
+    }],
+  },
+  {
     // AI/personBest.js; gameplay.js tellAsChain, talkWith, stepIn; personChain.js toYou, PAGES_AT_ONCE.
     id: "2027-01-worth-the-wait",
     kind: "minor",

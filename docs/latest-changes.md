@@ -33,7 +33,7 @@ The tries and the editor are only for **a model on the player's own computer** (
 | "Who you are", in the player's words | 1,200 letters, 500 of them read | 4,000 | `ABOUT_MOST` | `da8b255` |
 | Family, past and secrets | none | 24,000 letters; each is told what they may know | `LORE_MOST`, `runtime/lore.js` | `da8b255` |
 | The days before, given to the plot and each page | titles | the last 6 pages, up to 1,400 letters each | `there.before`, `gameplay.js` | `f5b8449` |
-| What is still open | none | up to 5 lines (they get stuck: TODO A1) | `person.loose` | `f5b8449` |
+| What is still open | none | up to 8, each with its day, how it stands and what comes of it if nothing is done | `runtime/threads.js` | after `a8aa782` |
 | Who somebody is | a manner, 130 letters | a portrait, up to 400, and how they talk | `personPortrait.js` | `26df28e` |
 | A talk | everything in one text | turn by turn, as it was said | `buildSaidRequest`, `personTalk.js` | `26df28e` |
 | Pages a plan is about, for the referee | none | given whole | `pagesTouched` | `84e2b13` |
@@ -69,13 +69,17 @@ The player said on 25 December: "i could even wait 5 minutes if that improves th
 | Eli, before | 98, 125, 148, 180 | |
 | Eli, five days, editor and 2 tries | 222 | flowery: marks alone like ornament |
 | Eli, five days, editor and 3 tries | 301 | |
-| Tomás, four days, as it is now | 282 | about 150 until the pages can be read; the rest is the country's turn, behind them |
+| Eli, four days, with what is open (8 pages) | 292 | 19 of them behind the pages |
+| Tomás, four days, with what is open | 398 | about 220 until the pages can be read |
+| Tomás, four days, before that | 282 | about 150 until the pages can be read; the rest is the country's turn, behind them |
 
-After Eli's 301 seconds the marks were changed to be given once for all three tries instead of after each. Eli has not been measured since.
+After Eli's 301 seconds the marks were changed to be given once for all three tries instead of after each.
 
 **Pages are written one at a time** with a local model. Three in one answer took 38 seconds for six pages, one at a time 27, and the third of three was the thinnest. An AI that is paid for still writes three at once (`PAGES_AT_ONCE`).
 
 **There is no time left over.** Whatever is added has to save elsewhere, or run behind the pages (the table in [TODO.md](../TODO.md)).
+
+**What is open** is gone through after the days (some 27 seconds, once their pages can be read) and before the next ones where something was said or played in between.
 
 ## How it writes
 
@@ -103,6 +107,5 @@ They are in `src/Game/AI/sampling.js`.
 
 ## Not looked at yet
 
-- Eli's week with the last two repairs (notes copied, "Elliot").
 - A whole month of an ordinary life.
 - The 9B and a hosted model since then.

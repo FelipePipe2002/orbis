@@ -193,7 +193,7 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **What the player set out to do comes first** (`ownAsked`): the longest pages, asked for after the notes and never in them, since what stands in a note stands on the page. A plan anybody can simply carry out (`simple`, `personSkills.js`) is carried out, and whether it is for a later day is read from the player's words and the calendar (`saysLater`): asked of the model, "I help George on Saturday" was told as it went on Saturday and put off in the same answer. The pages of the last days a plan is about are given to the referee whole (`pagesTouched`).
 - **A page is sent back** when it is stuck, choppy, tells the note or another page over again, or has lost its beginning; an "I" is turned into "you" by code, and animals are not left a word.
 - **What goes into the free pages is people** (`GOES_IN`): a favour, an hour with somebody, two who want different things, something that goes well, a new face. Things that cannot be explained are for worlds that have such things.
-- **What stays open** (`buildLeftRequest`, `person.loose`) goes into the next days, and into every talk.
+- **What stays open** goes into the next days, and into every talk (below).
 - **Own moments run through** (`storyHolds`) where they only settle something of the player's person, or where the next one follows within a day. A House is chosen first (`buildChosenRequest`), so that the pages after it know it. Going back to such a page unsettles it again (`chosen` of the last days).
 - **A page has a place** (`at`), a town it names or where they live, and the map goes there (`runtime/flyTo.js`).
 - Where the chain cannot be told, the days are told page by page, as before.
@@ -208,6 +208,20 @@ The diary was kept for half a year and then lost, everybody remembered six thing
 - **Marks love ornament.** After five days chosen by marks alone, smells, eyes and shadows had doubled and the talk was halved. So `plainness` is counted by code and weighs in. Counted against a page as well: what it says of its note word for word (`copied`).
 - **What did not help** and is not in the game: a novelist's thoughts about the person before a talk, and sample talks in the prompt.
 - **"Eli waits" becomes "you wait"** (`toYou`): the verb is turned with the name, or "you waits" goes from the notes onto the page.
+
+## What is open, and comes back
+
+A key was still a riddle two weeks after its door had been opened, and a dragon promised for Friday was never spoken of again (a school year played by hand, 2026-12-25). `runtime/threads.js`, `AI/personThreads.js`; `withThreadsHeld`, `threadsNow` in `gameplay.js`.
+
+- **The cause:** the open things were five lines in one field, asked for anew after each turn. The 35B copied the old list, five of five. Asked of each by itself, and first *what the pages do with it*, it knew that the key was given back and the debt still stood.
+- **A record each** (`person.threads`, eight at most): what, who, its day, what happens if nothing is done (`else`), how it stands, when it was last touched. The lines of an older save become such records.
+- **Two questions with a local model,** what has become of the old and what is new. In one, the new ones were the old ones again. The new are asked for without the old in view, and what is there already is left out by code (`isSame`); what it says of that one is added to it.
+- **When.** After the days, once their pages can be read, so that nobody waits for it; and before the next days, for what was said and played in between (`unreadOf`, `threadsRead`): then only what is open with those who were there (`threadsWith`). Whoever goes back to an earlier page has the threads of before, and the pages that stay are gone through with the next days.
+- **Its day comes** (`dueThreads`, `buildDueRequest`): was it seen to, is a plan of these days about it, or was nothing done? Then it is a page of these days: it comes to pass, or its `else` does. A plan tells it itself.
+- **What nobody touches for two weeks** (`quietThread`) comes up once more, one at a time, and takes a step or ends.
+- **Four at most in a stretch of days,** in the place of free pages, so that the days do not grow longer. The others keep their day and come with the next ones: of five in one week two had been told, and a match went by without a word.
+- **`else` is told to nobody else.** In view of whoever writes the pages it would happen on the next one.
+- A day by its name alone was a week late: each is named with how far off it is, "Sunday 26 July (in 2 days)".
 
 ## The people of an ordinary life
 

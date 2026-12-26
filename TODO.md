@@ -14,7 +14,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | | Task | Size |
 |---|---|---|
 | **A. A life that answers** | *the main work now* | |
-| [A1](#a1-threads-that-live) | Threads that live | medium |
 | [A2](#a2-facts-that-hold) | Facts that hold | medium |
 | [A3](#a3-what-you-do-leaves-something) | What you do leaves something | large |
 | [A4](#a4-plans-with-something-at-stake) | Plans with something at stake | medium |
@@ -22,6 +21,7 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 | [A6](#a6-people-with-lives-of-their-own) | People with lives of their own | large |
 | [A7](#a7-days-that-are-not-alike) | Days that are not alike | medium |
 | [A8](#a8-growing-into-somebody) | Growing into somebody | large |
+| [A9](#a9-everyday-life-in-between) | Everyday life in between | medium |
 | **[B. Lives to play and test](#b-lives-to-play-and-test)** | An ordinary month, the later school years, other models | |
 | **[C. Worlds to live in](#c-worlds-to-live-in)** | The world of a life in the Scenario Editor | |
 | **[D. Governments](#d-governments)** | Home politics elsewhere, secrets, parties, seats, promises | |
@@ -44,8 +44,6 @@ Three lives played with the local 35B were read page by page: Eli (seven weeks a
 
 | What | Seen |
 |---|---|
-| Open threads are stuck | Eli's list was the same five lines, word for word, after five turns from 5 to 19 October |
-| New ones are not noticed | A dragon promised to his sister by Friday, a study group, a hidden note: none was on the list |
 | Nearly everything works | 16 of Eli's 25 plans came off, 1 was refused. Of Nell's 52, 40 came off and 3 were refused |
 | Little is different afterwards | A plan leaves a page and a feeling, and hardly anything one can use later |
 | Everybody becomes the same | Nell's eight school skills began between 1 and 14, and after 22 months all lie between 36 and 41 |
@@ -55,12 +53,13 @@ Three lives played with the local 35B were read page by page: Eli (seven weeks a
 
 ### In what order
 
-1. **A1 and A2.** Everything else rests on the story remembering rightly.
-2. **A3, A4 and A5.** Here the player feels it most.
-3. **A6 and A7.**
-4. **A8.** It asks most of the scenarios.
+1. **A2.** Everything else rests on the story remembering rightly. (What is open and comes back, A1, is built: `runtime/threads.js`, [playing-a-person.md](docs/playing-a-person.md).)
+2. **A9.** The player asked for it on 25 December: the days between two great things are to be lived, too.
+3. **A3, A4 and A5.** Here the player feels it most.
+4. **A6 and A7.**
+5. **A8.** It asks most of the scenarios.
 
-After each of the four, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
+After each of the five, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
 
 ### How long a turn may take
 
@@ -68,18 +67,18 @@ The player is content with up to **five minutes**. Five days of Eli took 301 sec
 
 | | Seconds |
 |---|---|
-| A1, threads read and judged | + 15 |
 | A2, facts checked | + 5, most of it by code |
 | A3, marks and later consequences | + 10 |
 | A4, risk and outcome | + 5 |
 | Free pages told twice instead of three times (`TRIES` in `personBest.js`); the player's own plans stay at three | − 40 |
+| A9, the week of a life: asked once, and again when it changes | 0 to 10 |
 | A5, A6 and A7: asked behind the first pages, while the player reads | 0 |
 
 These are estimates. Measure each when it is built.
 
 ### Rules for all of them
 
-- **Ask in plain words, and read the facts from the answer in a second question.** The stuck threads are what happens otherwise.
+- **Prose is asked for in plain words, facts in a form, and in the form of each thing by itself:** first what happened, then what follows from it. One field for a whole list was copied from the turn before, five lines of five.
 - **Code counts and remembers, the AI invents.** No lists of forbidden words against the habits of one model: the model may change.
 - **Nothing is about Hogwarts.** Houses, points and exams come from the scenario.
 - **What others hide, can do or plan is not shown to the player.**
@@ -88,61 +87,18 @@ These are estimates. Measure each when it is built.
 
 ---
 
-### A1. Threads that live
-
-**Why.** A story one believes in remembers what is open. Ours writes a list and then does not look at it again: George was still to mend his charm "on Saturday", two Saturdays later, and a key was still a riddle after its door had been opened.
-
-**Today.**
-- `person.loose` is a list of at most five lines of text.
-- After the pages, `buildLeftRequest` (`src/Game/AI/personChain.js`) asks for it anew, as one of several fields of a form. `readLeft` replaces the old list with the answer.
-- It is given to whoever thinks up the next days (`openTold`), to the editor (`personBest.js`) and to talks (`person.js`).
-
-**The cause was found.** On Eli's last pages the model was asked three ways:
-1. In the form, with the old list: it copied three of the old lines, and nothing new.
-2. In the form, without it: "the ink stain on the desk".
-3. In plain words, thread by thread: it called three of the five settled, said how the other two stood, and named three good new ones, each with who is behind it and what happens if the player does nothing.
-
-So it is the way of asking, not the model. The third way works.
-
-**What we want.**
-- A thread is a record:
-
-  | Field | Example |
-  |---|---|
-  | `what` | You promised Sophie a wooden dragon with wings that move |
-  | `who` | Sophie |
-  | `due` | the day, where there is one |
-  | `else` | what happens if the player does nothing: she has no present from you, and says that it does not matter |
-  | `stands` | how it stands now, in one line |
-  | `opened`, `touched` | days |
-
-- **After each turn** every thread is settled, moved on or untouched, and up to three new ones are taken up.
-- **A thread acts by itself.** When its day has come and nothing was done, what stands under `else` happens, on a page.
-- **Nothing is dropped silently.** One untouched for two weeks comes back in a page, or ends in a sentence.
-- **Promises count,** also those made in a talk or in a scene.
-
-**How.**
-- One plain request after the pages (the wording of the probe is a good start), then a short structured one that only reads it.
-- Threads whose day falls into the next days go to `beatsOf` as something certain, so that `layDays` gives them a place.
-- Old saves: a line of text becomes a thread with only `what`.
-- Six to eight at once at most. When there are more, the least touched ends first.
-- Mind `lifeBack.js`: going back a page has to bring back the threads of that day. (Tomás's went back when a scene on an earlier page was played.)
-
-**Done when.** In a month of Eli no thread stands unchanged for two weeks, and at least half of those opened have an end one can point to.
-
----
-
 ### A2. Facts that hold
 
-**Why.** One wrong fact breaks the spell. Seen: "by Tuesday noon" on a Tuesday; "Friday, 19 October" on a Saturday; Julian wants money for a medical bill while his page speaks of debt collectors; Gryffindors sitting in the Ravenclaw common room.
+**Why.** One wrong fact breaks the spell. Seen: "by Tuesday noon" on a Tuesday; "Friday, 19 October" on a Saturday; Julian wants money for a medical bill while his page speaks of debt collectors; Gryffindors sitting in the Ravenclaw common room; Sophie, eight years old and at home in York, standing behind her brother in his tower, though those who write were told that she is far away and only writes.
 
 **Today.** The pages know the days before as text, and `near` (`personContextOf`) says where the player's person lives. What is settled is not written down anywhere by itself. The marks for a page (`personBest.js`, "holds") ask whether it goes against its note or what was before.
 
 **What we want.**
-- **One short list of what is settled:** who has what, where things are, who knows what, what somebody is going through. Kept up with the threads (A1), in the same request.
+- **One short list of what is settled:** who has what, where things are, who knows what, what somebody is going through. Kept up after the days as the threads are (`withThreadsHeld`), behind the pages.
 - **Days and dates are checked by code.** The weekday of a date is worked out; a day named on a page for something to come has to lie after it. What can be put right is put right, else the try is not taken.
 - **Who can be where** comes from the scenario, as a sentence on a place ("only for pupils of the House"), and is given to the plot and the editor.
-- **Of the three tries of a page, one that breaks the list is not taken.**
+- **Of the three tries of a page, one that breaks the list is not taken.** Nor one in which somebody is there who is known to be somewhere else (`far`, `away`).
+- **A match nobody played** (a page that hangs, passed over) is told in the referee's words, in the third person: "you, lacking experience, makes a reckless move". It should be a page like the others.
 
 **How.** The list is given to the plot, the editor, the pages and the marks. Keep it under some 15 lines: the long notes were copied out. An object that changes hands on a page changes it on the list.
 
@@ -167,7 +123,7 @@ So it is the way of asking, not the model. The third way works.
 4. **The world is told differently.** Where a deed touches the scenario's own story, the next points are asked again with it. Check that this also happens for small deeds that add up.
 
 **How.**
-- The marks are read from the finished page, in the question that reads what the pages did (A1), and not asked of the referee, who already has much to do.
+- The marks are read from the finished page, in the questions that read what the pages did (`personThreads.js`), and not asked of the referee, who already has much to do.
 - Later consequences: a list on the person (`due`, `goes back to`, `what`), at most four waiting. When one is due it goes to `beatsOf` as certain. Before it is told it is asked whether it still fits.
 - A lent or sold thing leaves the list. Everything goes back with `lifeBack.js`.
 
@@ -209,12 +165,12 @@ So it is the way of asking, not the model. The third way works.
 **What we want.** One page after the days:
 - **What changed:** the marks of A3, money, skills that took a step.
 - **Who** has come closer or cooled, and by what (`bonds` is there already).
-- **What is open,** and until when (A1).
+- **What is open,** and until when (`person.threads`; without what happens if nothing is done).
 - **Three temptations** made from the player's own threads: one plain, one bold, one funny. A press makes one a plan.
 
 **How.** Everything but the temptations is read from the record, without a request. The temptations are asked behind the pages, while the player reads. New screens are built in the look of [STYLE.md](STYLE.md); it says how.
 
-**Needs.** A1 and A3.
+**Needs.** A3, and the new look: it is a screen of its own.
 
 **Done when.** The player can begin the next days from this page alone, without having to think up something first.
 
@@ -282,12 +238,40 @@ So it is the way of asking, not the model. The third way works.
 
 ---
 
+### A9. Everyday life in between
+
+**Why.** In the player's words (2026-12-25): "add every day life events, to fill in the middle, because I sent an action but I want in the middle while we simulate add events, for example in the Harry Potter one a class of DADA, or a game of chess with Ron, or an event with a friend, etc. not just these ones, but while focusing on what the player wants and the lore develops, fill in the gaps to make it more immersive".
+
+What one does all day is what makes a place real. A plan is the point of a week, but a week has lessons, meals, shifts, a bus, a game somebody always loses.
+
+**Today.**
+- `layDays` (`personChain.js`) lays plans, visits, news and the scenario's story on their days and fills up with free events (`eventsFor`: 5 for one day, 8 for ten). What goes into those is drawn from `GOES_IN`: a favour, two who want different things, something that goes wrong. None of it says what an ordinary Tuesday there looks like.
+- A scenario may bring everyday scenes (`life.scenes`; `scenesFor`, `lifeWorld.js`): lessons, the library, a match. **One** comes in a stretch of up to twelve days, and only where an author has written them. Tomás in Buenos Aires has none, and a school week can pass without a lesson.
+
+**What we want.**
+- **The week of this life,** known to the game: what they do on which days and at what hour, with whom, where. For a pupil the timetable; for somebody in a workshop opening hours, regulars and the bus; for a mother of three the mornings. Thought up once for each life from what it is, and again when it changes (a new job, holidays, the next school year). A scenario's own scenes and lessons come first.
+- **Habits with people:** chess with Ron on Thursdays, the coffee with Vera before her shift. They come from what was done together twice or from what the player says, and they go on by themselves until somebody lets them drop.
+- **About a third of the pages of a week are of this kind,** laid between the great ones. They are full scenes and not lists: a lesson in which something happens to somebody.
+- **They serve the story.** An everyday page is where a thread moves on in passing, where two people get to know each other, where the hidden story leaves a trace: what one hears in a lesson matters a week later. What the player set out to do stays the longest page and comes first.
+- **They differ.** The same lesson has another matter each time, and grows: who could not lift a feather in September does so in October. What was there lately rests (A7).
+- **One can step in** as on any page, and what one is good at or practises counts (A8).
+
+**How.**
+- A record `person.week`: some eight to twelve entries (`what`, `with`, `where`, `days`, `hour`), asked in plain words and read afterwards, like all of it. The people in it are ones the player knows or the scenario has; dead or absent ones are left out by code.
+- `layDays` draws from it by weekday and hour for its free events, those that came longest ago first, and mixes one line of `GOES_IN` into it: the *where* from the week, the *what happens* from there. That is the smallest change that would already be felt.
+- With a scenario: more than one of `scenesFor` in a week, and the lessons of the timetable by year.
+- Holidays, Sundays, illness and a stay elsewhere change the week. Mind `termAt` and `person.place`.
+- More pages cost more time: some 15 seconds each. Better every third free page is an everyday one than three more pages.
+
+**Done when.** After a week of Eli one can say which lessons he had and what happened in one of them, and he has played, eaten or walked with a friend without having ordered it. After a week of Tomás one knows how a day in the workshop goes. And neither has pushed the player's own plans to the side.
+
+---
+
 ## B. Lives to play and test
 
 Played by hand with the local model, on copies of saves, never on the player's own.
 
 - **A whole month of an ordinary life.** So far ten days of Tomás. Does it stay interesting without magic, and ordinary without getting dull?
-- **Eli's week once more.** Two faults of 25 December were mended (notes copied onto the page, "Elliot" instead of "you") and not seen again in a game since.
 - **The school years three to seven.** Nell has come to June 1993. What to look at: does the hidden story hold, how long does a turn get, do people grow older.
 - **Lives nobody has tried:** an old person, a child of eight, a poor one, a famous one, somebody in 1200, and one in Spanish throughout. (Verbs after "you" and the count of ornaments in `personBest.js` know only English.)
 - **With the 9B and a hosted model** since pages are told several times: the 9B may be the better choice for whoever does not want to wait.
@@ -299,9 +283,9 @@ Played by hand with the local model, on copies of saves, never on the player's o
 
 ## D. Governments
 
-A government gets less testing than a person for now. What A1 and A3 bring is worth having there as well: open matters with a day, and orders whose consequences come back later.
+A government gets less testing than a person for now. What the threads of a life and A3 bring is worth having there as well: open matters with a day, and orders whose consequences come back later.
 
-- **What was promised, broken or used.** Promises of a campaign, a trade deal broken, a secret used against somebody. Today the player writes it in an order or a chat, and the AI judges; no code keeps it, so it is forgotten. A record like the threads of A1 would do for all three.
+- **What was promised, broken or used.** Promises of a campaign, a trade deal broken, a secret used against somebody. Today the player writes it in an order or a chat, and the AI judges; no code keeps it, so it is forgotten. A record like the threads of a life would do for all three.
 - **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); others change governments only by the news. Begin with the neighbours and the great powers.
 - **Governments that remember each other,** and not only the player (`runtime/courts.js` keeps `memory` of what the player did).
 - **What a new leader does with old grudges.** New leaders come with aims of their own (`leadersRequest.js`), and the country's memory stays as it was. An election could soften it, a coup turn it round.
