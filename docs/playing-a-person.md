@@ -262,6 +262,8 @@ A silver key was with the teacher who had asked for it, lost by the boy who had 
 - **Who belongs where:** a scenario's groups (a line of its sheet with `tag`) stand beside those of its cast ("House: Gryffindor", `belongsTo`), and a room that belongs to a house, a family or a trade is for those who belong there.
 - **How a page that hung has ended** is told as a page, to "you", also where the player let it go. It was the referee's report: "you, lacking experience, makes a reckless move".
 
+The same facts table also reads that day's conversations. Each line says who spoke to whom. In a direct promise that line supplies the giver and recipient, even if the reader swaps them. A promise, a given name and ownership each have their own entry. Lending changes custody and can leave ownership alone. An ordinary state has to be judged worth knowing next month before it enters the table. Old notes still load. The reader cannot reconstruct missing facts from conversations it never saw.
+
 ## They come to the player
 
 "I loved that Harry and Ron asked him to find Hermione, that is exactly what I want", and: "not forcing it … let the AI take the initiative, some random day somebody invites you to study, or Malfoy comes and bullies you because of who you are, or somebody wants a duel, or a picnic" (a player, 2026-12-26). `AI/personInitiative.js`, `runtime/initiative.js`; `withIdeasOfOthers` in `gameplay.js`.

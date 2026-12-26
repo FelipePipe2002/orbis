@@ -531,7 +531,7 @@ import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
-import { PERSON_FACTS_TASK, buildFactsRequest, factsTouched, readFacts } from "./personFacts.js";
+import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
 import { thereWrongly, withAwayMarked } from "./personSlips.js";
 import { PERSON_WEEK_TASK, buildWeekRequest, readWeek } from "./personWeek.js";
 import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, threadBeats } from "./personThreads.js";
@@ -20510,15 +20510,15 @@ const withThreadsHeld = async (person, context, { date, played = false, signal }
   }
 };
 // What is so after the last pages (personFacts.js, runtime/facts.js), with what was played on those before them.
-const withFactsHeld = async (person, context, { date, signal } = {}) => {
+const withFactsHeld = async (person, context, { date, signal, talks = [] } = {}) => {
   const round = Math.max(0, ...person.diary.map((entry) => entry.round));
   const pages = person.diary.filter((entry) => ["plan", "people", "story", "opening", "days", "next", "heard", "news"].includes(entry.kind) && (entry.text || entry.lines?.length) && (entry.round === round || (entry.round === round - 1 && normalizeArray(entry.lines).some((line) => line.me)))).slice(-12);
-  if (!pages.length) return person;
+  if (!pages.length && !talks.length) return person;
   try {
-    const touched = factsTouched(person, pages);
-    const ask = (only) => askLocalModel(PERSON_FACTS_TASK, { ...buildFactsRequest(person, pages, { ...context, touched, date, only }), signal });
+    const touched = factsTouched(person, [...pages, ...talks]);
+    const ask = (only) => askLocalModel(PERSON_FACTS_TASK, { ...buildFactsRequest(person, pages, { ...context, touched, date, only, talks }), signal });
     const answer = isAnsweredLocally() ? { ...(touched.length ? await ask("old") : {}), ...await ask("new") } : await ask("");
-    const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched }), { round, date }));
+    const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched, talks }), { round, date }));
     logDebugEvent("turn", "What is so in their life.", factLines(next, { most: 60 }), { verbose: true });
     return next;
   } catch (error) {
@@ -21171,7 +21171,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
   if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
-  const withOpen = isHours ? next : await withIdeasOfOthers(await withFactsHeld(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, signal }), context, { date: to, days, life, storyNow, round, signal });
+  const withOpen = isHours ? next : await withIdeasOfOthers(await withFactsHeld(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, signal, talks: factTalks(person, from) }), context, { date: to, days, life, storyNow, round, signal });
   const posts = [...(isActiveFeatureEnabled("socialMedia") ? postsOf(person, lived.others, to) : []), ...await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.near }, signal, phases })];
   return { person: withOpen, to, storyNow, events: storyEvents.sort((one, other) => compareGameDates(one.date, other.date)), posts, lifeDays: { ...lifeDays, posts } };
 };

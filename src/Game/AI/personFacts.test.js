@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildIdeasRequest, layDays, readPages } from "./personChain.js";
-import { buildFactsRequest, factsTouched, readFacts } from "./personFacts.js";
+import { buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
+import { factLines, withFacts } from "../../runtime/facts.js";
 import { rightDays, thereWrongly, withAwayMarked } from "./personSlips.js";
 
 const mara = normalizePerson({
@@ -16,7 +17,7 @@ test("only what the pages speak of is asked again, each by itself, and things ar
   const touched = factsTouched(mara, pages);
   assert.deepEqual(touched.map((one) => one.id), ["a"]);
   const { tool, userMessage } = buildFactsRequest(mara, pages, { touched, date: "2001-02-05" });
-  assert.deepEqual(Object.keys(tool.schema.properties), ["fact1", "thing1", "thing2", "thing3", "thing4", "thing5", "life1", "life2"]);
+  assert.deepEqual(Object.keys(tool.schema.properties), ["fact1", "lasting", "thing1", "thing2", "thing3", "thing4", "thing5", "life1", "life2"]);
   assert.match(userMessage, /1\. the ladder: in your shed/);
   assert.deepEqual(Object.keys(buildFactsRequest(mara, pages, { touched, date: "2001-02-05", only: "old" }).tool.schema.properties), ["fact1"]);
   const [so, other, gone] = tool.schema.properties.fact1.properties.now.enum;
@@ -25,6 +26,51 @@ test("only what the pages speak of is asked again, each by itself, and things ar
   assert.deepEqual(read({ fact1: { did: "x", now: other, is: "It is back with Pim." }, thing1: { thing: "Pim's key.", is: "in the pocket of Mara Lund" }, life1: { who: "Pim Holt", is: "He owes the bank a boat." } }), { old: { a: { is: "It is back with Pim." } }, fresh: [{ of: "Pim's key", is: "in the pocket of you" }, { of: "Pim Holt", is: "He owes the bank a boat." }] });
   assert.deepEqual(read({ fact1: { did: "x", now: gone, is: "x" }, thing1: { thing: "the broken lamp", is: "mended by Pim" } }), { old: { a: { gone: true }, b: { is: "mended by Pim" } }, fresh: [] });
   assert.equal(readFacts(null, mara), null);
+});
+
+test("promises belong to the speaker, even when two people promise each other the same thing", () => {
+  const date = "2001-02-05";
+  const person = normalizePerson({ ...mara, people: [{ ...mara.people[0], talk: [
+    { date: "2001-02-04", me: true, text: "Yesterday." },
+    { date, me: true, text: "I promise to bring a map." },
+    { date, me: false, text: "I promise to bring a map too." },
+  ] }] });
+  const talks = factTalks(person, date);
+  const request = buildFactsRequest(person, pages, { date, talks, only: "new" });
+  assert.match(request.userMessage, /T1 \(Mara Lund to Pim Holt\): I promise/);
+  assert.doesNotMatch(request.userMessage, /Yesterday/);
+  const [, first, second] = request.tool.schema.properties.lasting.items.properties.source.enum;
+  const promise = { kind: "promise", by: "Pim Holt", to: "Mara Lund", of: "bring a map", is: "By Friday." };
+  const found = readFacts({ lasting: [{ ...promise, source: first }, { ...promise, source: second }, { ...promise, source: "unknown" }] }, person, { talks });
+  const next = normalizePerson(withFacts(person, found, { round: 4, date }));
+  assert.deepEqual(factLines(next, { about: ["Pim Holt"] }), ["Mara Lund promised Pim Holt to bring a map. By Friday.", "Pim Holt promised Mara Lund to bring a map. By Friday."]);
+  assert.deepEqual(factLines(next, { about: ["A stranger"] }), []);
+  assert.deepEqual(normalizePerson(JSON.parse(JSON.stringify(next))).facts, next.facts);
+});
+
+test("named places and groups, ownership and custody last separately from passing states", () => {
+  const date = "2001-02-05";
+  const passing = { duration: "passing or empty", is: "at rest" };
+  const found = readFacts({
+    thing1: { ...passing, thing: "her arms" }, life1: { ...passing, who: "Pim Holt" },
+    thing2: { thing: "the compass", duration: "still worth knowing next month", is: "Pim Holt has borrowed it." },
+    lasting: [
+      { kind: "owner", source: "on the pages", by: "Mara Lund", to: "Pim Holt", of: "the compass", is: "Lent to Pim Holt." },
+      { kind: "name", source: "on the pages", by: "Mara Lund", to: "Pim Holt", of: "North", is: "Their club" },
+      { kind: "name", source: "on the pages", by: "Pim Holt", of: "Ax", is: "The workroom" },
+    ],
+  }, mara);
+  assert.equal(found.fresh.length, 4);
+  const next = normalizePerson(withFacts(mara, found, { round: 5, date }));
+  const lines = factLines(next);
+  assert.match(lines.join(" "), /the compass belongs to Mara Lund.*North: Their club.*Ax: The workroom.*the compass: Pim Holt has borrowed it/);
+  assert.doesNotMatch(lines.join(" "), /at rest/);
+  const touched = next.facts.filter((one) => one.kind === "owner");
+  const transfer = { now: "it is otherwise now", owner: "Pim Holt", is: "A gift from Mara Lund." };
+  const changed = readFacts({ fact1: transfer }, next, { touched });
+  const after = withFacts(next, changed, { round: 6, date: "2001-02-06" });
+  assert.ok(factLines(after).includes("the compass belongs to Pim Holt. A gift from Mara Lund."));
+  assert.ok(!factLines(after).some((line) => line.includes("belongs to Mara Lund")));
 });
 
 test("whoever writes has it before them", () => {
