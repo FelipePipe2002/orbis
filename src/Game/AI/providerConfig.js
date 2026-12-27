@@ -728,6 +728,9 @@ const resolveEntry = (entry, connectionsById) => {
         endpoint: connection.endpoint,
         model,
         customParams: entry.customParamsOverride.trim() ? entry.customParamsOverride : connection.customParams,
+        // The connection identifies Studio even when a player overrides the
+        // output mode for one model. Other local servers can use JSON too.
+        ...(connection.defaultStructuredMode ? { defaultStructuredMode: connection.defaultStructuredMode } : {}),
         structuredMode: entry.structuredMode === "auto" ? connection.defaultStructuredMode ?? "auto" : entry.structuredMode,
         toolStrict: connection.toolStrict,
         label: describeEntry(model, connectionDisplayName(connection)),
@@ -741,6 +744,11 @@ export function getResolvedFallbackList() {
     const connectionsById = new Map(getConnections().map((connection) => [connection.id, connection]));
     return getFallbackList().map((entry) => resolveEntry(entry, connectionsById)).filter(Boolean);
 }
+
+// The same prompt travels to a task's preferred model and every fallback.
+// Include the information inline if Studio can receive that prompt, even
+// when the first model on the list understands function calls.
+export const needsInlineLookups = () => getResolvedFallbackList().some(isLocalAiStudio);
 
 // Whether an entry has what its provider needs before a call can go out: a
 // hosted provider its key, a self-hosted one its endpoint.

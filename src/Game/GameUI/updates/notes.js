@@ -109,6 +109,7 @@ const NEW_UPDATES = [
           "Bombing cities can hurt your reputation. Releasing prisoners and keeping a truce through peace talks can help it.",
           "When offering peace, name a region to demand or give a percentage and number of years for reparations.",
           "Open the newspaper for letters, war reports, foreign coverage and news from your town.",
+          "With Local AI Studio, your advisor gets the names of groups on the map directly.",
           "The newspaper follows up on public promises after their due date.",
           "Rostra can carry an unconfirmed report before your agents discover a foreign plan.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",

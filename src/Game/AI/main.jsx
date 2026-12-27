@@ -11,6 +11,7 @@ import {
     getReasoningEnabled,
     getResolvedFallbackList,
     isLocalAiStudio,
+    needsInlineLookups,
     resolveTaskFallbackEntries,
     providerSupportsModelDiscovery,
     saveRecentModel,
@@ -3658,7 +3659,7 @@ const advisorGroupContext = ({ world, player }) => loadRegionCatalog().catch(() 
     audience: viewerAudience([player]),
 }));
 const advisorGroupLookups = ({ world, player }) => {
-    if (!advisorGroupFunctionsAllowed()) return null;
+    if (!advisorGroupFunctionsAllowed() || needsInlineLookups()) return null;
     const groupCount = advisorGroupCount(world);
     if (!groupCount) return null;
     let contextPromise = null;

@@ -504,7 +504,7 @@ import { MAP_SETTING_KEYS, getMapSetting, getMapSettingDefaultOn } from "../../r
 import { AI_FIRST_BYTE_TIMEOUT_MS, AI_IDLE_TIMEOUT_MS, createIdleDeadline, runWithIdleDeadline } from "./idleDeadline.js";
 import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
-import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
+import { getResolvedFallbackList, isFallbackListConfigured, needsInlineLookups } from "./providerConfig.js";
 import { allLocalModels, endpointIsLocal } from "./localEndpoint.js";
 import { createTales, earlierOf, embeddingModelFrom, taleOf } from "./retoldEvents.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
@@ -1959,7 +1959,7 @@ const activeLookupDirective = () => (unlimitedRequests()
 // that speaks AS a polity must pass a viewer here: chat_history, spy_network and
 // list_projects answer from material a government keeps to itself.
 const buildTaskLookups = (bundle, { maxRounds, audience = SIMULATION_AUDIENCE, mapSource = null } = {}) => {
-  if (!lookupFunctionsEnabled()) return null;
+  if (!lookupFunctionsEnabled() || needsInlineLookups()) return null;
   const context = lazyLookupContext(bundle, { audience, mapSource });
   // similar_events beside them once the related-events model has loaded
   // (relatedEventsSearch.js), and past_talks while some chat is kept on file

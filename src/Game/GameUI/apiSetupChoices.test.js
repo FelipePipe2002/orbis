@@ -56,6 +56,7 @@ const loaded = (() => {
     stdin: {
       contents: [
         'export * from "./src/Game/GameUI/apiSetupPrompt.jsx";',
+        'export { needsInlineLookups } from "./src/Game/AI/providerConfig.js";',
         'export { callAI, embedWithServer, listServerChatModels } from "./src/Game/AI/main.jsx";',
         'export { LOCAL_AI_STUDIO_TEMPLATE, isLocalAiStudio, chooseConnectionProvider, updateEntry, COMMANDCODE_TEMPLATE, COMMANDCODE_BASE_URL, COMMANDCODE_MODEL, COMMANDCODE_KEYS_URL, COMMANDCODE_PRICING_URL, CONNECTION_TEMPLATES, GEMINI_DEFAULT_CHAIN, getResolvedFallbackList, getConnections } from "./src/Game/AI/providerConfig.js";',
       ].join("\n"),
@@ -324,6 +325,67 @@ test("setting it up again changes the model on its one entry, and keeps the key"
   // The player's own choice wins.
   loaded.updateEntry(entries[0].id, { structuredMode: "text_json" });
   assert.equal(loaded.getResolvedFallbackList()[0].structuredMode, "text_json");
+});
+
+test("Studio gets inline information even after an output override or a switch to a fallback", () => {
+  studio();
+  const [entry] = loaded.getResolvedFallbackList();
+  assert.ok(loaded.isLocalAiStudio(entry));
+  loaded.updateEntry(entry.id, { structuredMode: "text_json" });
+  assert.equal(loaded.needsInlineLookups(), true);
+  saveSetupChoice("custom", { provider: "openai-compatible", endpoint: "http://localhost:11434/v1", model: "other" });
+  const [first, ...others] = loaded.getResolvedFallbackList();
+  assert.equal(loaded.isLocalAiStudio(first), false);
+  assert.ok(others.some(loaded.isLocalAiStudio));
+  assert.equal(loaded.needsInlineLookups(), true);
+});
+
+test("a player's choice of JSON on another server does not turn it into Studio", () => {
+  saveSetupChoice("custom", { provider: "openai-compatible", endpoint: "http://localhost:11434/v1", model: "other" });
+  const [first] = loaded.getResolvedFallbackList();
+  loaded.updateEntry(first.id, { structuredMode: "json_schema" });
+  assert.equal(loaded.isLocalAiStudio(loaded.getResolvedFallbackList()[0]), false);
+  assert.equal(loaded.needsInlineLookups(), false);
+});
+
+test("a compatible local advisor can call a group lookup and receives its answer with the same call id", async () => {
+  saveSetupChoice("custom", { provider: "openai-compatible", endpoint: "http://localhost:11434/v1", model: "other" });
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).endsWith("/models")) return Response.json({ data: [{ id: "other", loaded: true }] });
+    sent.push(JSON.parse(init.body));
+    const first = sent.length === 1;
+    const message = first
+      ? { tool_calls: [{ id: "grp1", type: "function", function: { name: "list_groups", arguments: "{}" } }] }
+      : { content: "Harbour Union" };
+    return Response.json({ choices: [{ message, finish_reason: first ? "tool_calls" : "stop" }] });
+  };
+  try {
+    let calls = 0;
+    const result = await loaded.callAI("Look up the groups.", [{ role: "user", parts: [{ text: "Who is there?" }] }], {
+      taskKey: "advisor", onChunk() {},
+      lookups: {
+        tools: [{ name: "list_groups", description: "List groups.", schema: { type: "object", properties: {} } }],
+        maxRounds: 1,
+        execute: async (name) => {
+          assert.equal(name, "list_groups");
+          calls++;
+          return { groups: [{ name: "Harbour Union" }] };
+        },
+      },
+    });
+    assert.equal(calls, 1);
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].tools[0].function.name, "list_groups");
+    const answer = sent[1].messages.find((message) => message.role === "tool");
+    assert.equal(answer.tool_call_id, "grp1");
+    assert.match(answer.content, /Harbour Union/);
+    assert.equal(sent[1].tools, undefined);
+    assert.equal(result, "Harbour Union");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });
 
 test("its calls ask for the model to stay loaded, and for a schema rather than a tool", async () => {
