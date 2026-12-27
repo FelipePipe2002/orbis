@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+A sea landing in a local order needs a named destination. The linked event queues a transport with the requested number of formations, or the usual load if none was given. It sails in the next period. The transport engine checks the route and opens a front on hostile arrival.
+
 In a single-government game a hosted skip can carry up to two foreign governments in its final request. The board, due agent reports and history take priority. The game picks who can act and discover secrets using `planCourts`. A new private plan lasts 90 days. Its eventual outcome must refer to a dated event that survives publication. An early stop, a provider refusing the larger request or too little room leaves that work for another turn. Local games keep their own government request.
 
 Open Historia keeps a running game in five plain-JSON documents served from a per-scenario/per-game runtime endpoint. The largest and most important is **`world.json`** — the political map plus everything the AI has changed since the scenario began (region ownership, polities, colors, tags, reputation, units, structures, interactive events, history). The **turn loop** is a "time jump": the AI returns a batch of `events`, each carrying machine-readable `impacts`, and `applyEventImpactsToWorld` folds those impacts into world state before it is persisted; the map re-renders because the write announces itself and `useWorldState` is listening.

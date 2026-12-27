@@ -57,7 +57,7 @@ const commandsSchema = (where, description, talks = false) => ({
     against: { type: "string", enum: where },
     stretch: { type: "string", enum: STRETCHES, description: "The part of the line it is about; all when it names none." },
     place: { type: "string", maxLength: 60, description: "The city or town it names to be taken, surrounded or landed at. Empty when it names none." },
-    formations: { type: "integer", minimum: 0, maximum: 40, description: "Only for more troops: how many divisions. A call-up of reservists is 6 to 12." },
+    formations: { type: "integer", minimum: 0, maximum: 40, description: "For a landing, the number of divisions ordered aboard, or 0 if unspecified. For reinforcements, how many divisions. A call-up of reservists is 6 to 12." },
   }),
 });
 
@@ -284,6 +284,12 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
     if (at < 0) return;
     for (const command of commandsOf(answer?.[`order${orderIndex + 1}`])) {
       const enemy = command.against;
+      // The voyage begins before a front exists. The transport engine checks
+      // the destination and opens the front on arrival, even in peacetime.
+      if (command.order === "ship") {
+        front.push([`${player}–${command.place}`, player, "ship", "", String(at + 1), objectiveOf(command), "", "", "", command.count || ""].join("~"));
+        continue;
+      }
       const war = warBetween(ledger, player, enemy);
       const open = list(battlefields).find((field) => list(field?.sides).some((side) => list(side).some((name) => same(name, player))) && list(field?.sides).some((side) => list(side).some((name) => same(name, enemy))));
       const attack = ATTACKS.has(command.order);

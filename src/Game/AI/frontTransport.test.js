@@ -23,6 +23,7 @@ import { syntheticMap } from "../../runtime/fronts/syntheticMap.js";
 import { TRANSPORT_LOAD_USUAL, TRANSPORT_ORDERS, orderTransport } from "../../runtime/fronts/transports.js";
 import { FRONTS_BLOCK_MAX, TRANSPORTS_TEXT_MAX, buildFrontsBlock, describePeriod, describeTransports } from "./frontPrompt.js";
 import { runTurnFronts, transportRefusal } from "./frontTurn.js";
+import { readLocalWar } from "./localWar.js";
 import { decodeFrontOrders, isTransportOrder, screenFrontOrders } from "./nativeFrontLedger.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +69,25 @@ const event = (id, date, extra = {}) => ({ id, date, title: `The ${id} of the wa
 const applied = (world, run) => ({ ...applyEventImpactsToWorld({ colors: {}, events: run.events, world: { ...world, battlefields: run.battlefields ?? world.battlefields } }).world, transports: run.transports ?? world.transports });
 const FIRST = { fromDate: "2024-03-01", toDate: "2024-03-11", seed: "campaign|2|2024-03-01" };
 const SECOND = { fromDate: "2024-03-11", toDate: "2024-03-31", seed: "campaign|3|2024-03-11" };
+
+test("a local order can put troops to sea before war is declared, and lands only on arrival", async () => {
+  const map = sheet();
+  const world = worldOn(map, { wars: [] });
+  const events = normalizeEvents([event("e1", "2024-03-08", { impacts: { actionIds: ["sail"] } })]);
+  const options = { player: "Aland", orders: [{ id: "sail" }] };
+  const sailing = { command: "land troops from the sea", against: "Borduria", place: "Port", formations: 6 };
+  const read = (command) => readLocalWar({ event1: { war: "no war in it" }, order1: [command] }, events, options);
+  assert.equal(read({ ...sailing, place: "" }).frontOrders, "");
+  const frontOrders = decodeFrontOrders(read(sailing).frontOrders);
+  assert.deepEqual(frontOrders[0].eventIndexes, [0]);
+  const ordered = await runTurnFronts(turn(map, world, { ...FIRST, events, frontOrders }));
+  assert.equal(ordered.transports[0].raise, 6);
+  assert.equal(ordered.transports[0].status, "ordered");
+  assert.deepEqual(ordered.battlefields, []);
+  const sailed = await runTurnFronts(turn(map, applied(world, ordered), SECOND));
+  assert.equal(sailed.transports[0].status, "landed");
+  assert.deepEqual(sailed.battlefields[0].sides, [["Aland"], ["Borduria"]]);
+});
 
 test("a line of orders sends a transporter: ship, rail or airlift, with what carries the troops, how many, and how fast", () => {
   assert.deepEqual(TRANSPORT_ORDERS, { ship: "sea", rail: "land", airlift: "air" });
