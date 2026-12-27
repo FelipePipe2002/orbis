@@ -4,7 +4,7 @@
 // (runtime/courts.js courtForPlayer, which never hands over one that has not).
 // In a country's Diplomacy view (stats.jsx) and in Intelligence (chat.jsx).
 import React from "react";
-import { courtForPlayer } from "../../runtime/courts.js";
+import { courtForPlayer, knownPlans } from "../../runtime/courts.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 
 const FAINT = "var(--orb-muted)";
@@ -23,6 +23,39 @@ const Line = ({ label, children }) => (children ? (
 ) : null);
 
 export const hasGovernmentMind = (world, country) => Boolean(courtForPlayer(world, country));
+
+const Plan = ({ secret, country, onOpen }) => (
+    <div style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.65rem", overflowWrap: "anywhere" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: ".5rem", flexWrap: "wrap" }}>
+            <strong style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>
+                {country && <span data-no-translate>{country} · </span>}<span>{secret.title}</span>
+            </strong>
+            {country && <button type="button" className="oh-tap-row" onClick={() => onOpen(country)}
+                style={{ color: "var(--orb-text)", fontFamily: "inherit", fontSize: "var(--orb-small)", cursor: "pointer",
+                    border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: ".3rem .65rem", background: "var(--orb-raised)" }}>Dossier</button>}
+        </div>
+        <p data-no-translate style={BODY}>{secret.text}</p>
+        <div style={{ color: FAINT, fontSize: "var(--orb-meta)", marginTop: "0.2rem" }}>
+            <span>{secret.found}</span>{secret.knownDate ? " · " : ""}<span>{onDay(secret.knownDate)}</span>{" · "}<span>{secret.status === "running" ? "Still going on" : "It has ended"}</span>
+        </div>
+        {secret.outcome && <p data-no-translate style={BODY}>{onDay(secret.outcome.date)} · {secret.outcome.title}</p>}
+    </div>
+);
+
+export const DiscoveredPlans = ({ world, onOpen }) => {
+    const plans = knownPlans(world);
+    if (!plans.length) return null;
+    return (
+        <section data-discovered-plans="" style={{ display: "grid", gap: ".5rem" }}>
+            <div style={{ display: "flex", gap: ".45rem", alignItems: "baseline", color: "var(--orb-brass-bright)" }}>
+                <strong>Discovered plans</strong><span style={LABEL}>{plans.length}</span>
+            </div>
+            {plans.map(({ country, secret }, index) => (
+                <Plan key={`${country}-${secret.id || index}`} {...{ country, secret, onOpen }} />
+            ))}
+        </section>
+    );
+};
 
 export const GovernmentMind = ({ world, country, onlySecrets = false }) => {
     const mind = courtForPlayer(world, country);
@@ -51,15 +84,7 @@ export const GovernmentMind = ({ world, country, onlySecrets = false }) => {
             )}
             </>
         )}
-        {secrets.map((secret) => (
-            <div key={secret.id} style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.55rem 0.65rem" }}>
-            <div style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{secret.title}</div>
-            <p data-no-translate style={BODY}>{secret.text}</p>
-            <div style={{ color: FAINT, fontSize: "var(--orb-meta)", marginTop: "0.2rem" }}>
-            <span>{secret.found}</span>{secret.knownDate ? " · " : ""}<span>{onDay(secret.knownDate)}</span>{" · "}<span>{secret.status === "running" ? "Still going on" : "It has ended"}</span>
-            </div>
-            </div>
-        ))}
+        {secrets.map((secret) => <Plan key={secret.id} secret={secret} />)}
         </div>
     );
 };

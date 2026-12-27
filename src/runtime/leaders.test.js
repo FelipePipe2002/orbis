@@ -4,10 +4,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "../Game/AI/leadersRequest.js";
 import { normalizeWorldState } from "./gameState.js";
-import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "./leaders.js";
+import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNewLeader, withNextLeader } from "./leaders.js";
 import { leaderOf } from "./socialFeed.js";
 
 const party = (id) => ({ id, name: id === "labour" ? "Labour Party" : "Reform UK", support: { percent: 20 } });
+
+test("a successor weighs dated memories once and cannot replace a later government", () => {
+  const date = "2031-02-05";
+  const change = {
+    country: "Germany", name: "Greta Miller", was: "Friedrich Merz", from: date, how: "coup",
+    memory: [{ date: "2030-11-15", text: "A neighbour opened the port." }],
+    dealings: [{ date: "2030-10-08", other: "Coast", text: "A levy was dropped." }],
+  };
+  const request = buildNewLeadersRequest([change], { player: "North" });
+  assert.match(request.userMessage, /2030-11-15 A neighbour opened the port/);
+  assert.match(request.userMessage, /Coast.*levy/);
+  const changes = readNewLeaders({ leader1: { wants: "Peace across the region", sees: "The port matters.", feels: "warmer" } }, [change]);
+  const seated = seatNewLeaders(world(), changes, date);
+  assert.equal(seated.minds[0].feels, "warmer");
+  assert.equal(seatNewLeaders(seated.world, [{ ...changes[0], recorded: true }], date).minds.length, 0);
+  const later = withNewLeader(seated.world, { country: "Germany", name: "Kira Meyer" }, { date: "2031-02-07" });
+  assert.deepEqual(seatNewLeaders(later, changes, date), { world: later, minds: [] });
+});
 const world = () => normalizeWorldState({
   almanac: { "United Kingdom": { population: 7e7, leader: "Keir Starmer", government: "Parliamentary monarchy" }, Mali: { population: 2e7, leader: "Assimi Goïta", government: "Military junta" }, Germany: { leader: "Friedrich Merz" } },
   countryStats: { Germany: { leader: "Friedrich Merz", capital: "Berlin", economy: { gdp: 5e12, inflation: 2 } } },

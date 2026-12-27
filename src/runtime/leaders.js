@@ -105,6 +105,22 @@ export const withNewLeader = (world, change, { date = "" } = {}) => {
   return next;
 };
 
+// A leader's assessment may arrive after the next turn has already replaced
+// them. Apply their outlook only once, alongside their actual inauguration.
+export const seatNewLeaders = (world, changes, date) => {
+  let next = world;
+  const minds = [];
+  for (const change of changes) {
+    const current = governs(next, change.country);
+    const incoming = samePerson(current?.name, change.name);
+    if (incoming && (!change.recorded || current?.since === (change.from || date))) continue;
+    if (current?.name && change.was && !samePerson(current.name, change.was) && !incoming) continue;
+    next = withNewLeader(next, change, { date: change.from || date });
+    if (change.mind && samePerson(governs(next, change.country)?.name, change.name)) minds.push(change.mind);
+  }
+  return { world: next, minds };
+};
+
 // The leaders changed by the events' own operations (a hosted model writes them, a small one now and then), where
 // another place still names the one before: the same is written there too. [{ country, name }]
 export const leadersToldByOperations = (world, events) => list(events).flatMap((event) => list(event?.impacts?.politicalActorOps).filter((entry) => entry?.op === "replace-leader").flatMap((entry) => {

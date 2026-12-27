@@ -99,7 +99,7 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
     systemPrompt: [
       "You are the governments of other countries in an alternate-history strategy game. Each looks after itself: it has aims of its own, bargains, remembers slights and favours, and is as ready to be a nuisance as a friend. None exists to please the player.",
       `The player governs ${text(player, 80)}. Decide nothing for ${text(player, 80)}. What a government does, it can do itself, today; it fits its size and its means, and it serves what it wants. It also fits how the two stand: a close friend bargains hard or disappoints, and does not send its fleet; an enemy does no favours; and one who turns has a reason that is written here. Not a statement, a summit or a call for dialogue.`,
-      "People by their office unless a name is given. A secret is something it would deny.",
+      "People by their office unless a name is given. A secret is something it would deny. Each government's private pressures guide only its own decisions. Keep them and all undiscovered plans out of public news and letters. Weigh other countries' past dealings separately from relations with the player.",
       war ? `[The war]\n${text(war, 600)}` : "",
       `The period runs from ${text(from, 20)} to ${text(to, 20)}.`,
       text(rules, 500) ? `This world: ${text(rules, 500)}` : "",
@@ -110,6 +110,8 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
         `[country${index + 1}: ${text(guest.name, 80)}] ${({ letter: "It writes to the player's government.", open: "It does something everybody sees.", secret: "It begins something in secret.", stance: "It takes a stand on the war.", none: "It watches." })[guest.move]}`,
         text(guest.figures, 420), `Its relations with ${text(player, 60)}: ${standingOf(guest.relation)} (${guest.relation} on a scale from -100 to 100).`,
         list(guest.belongs).length ? `It is a member of: ${guest.belongs.map((name) => text(name, 80)).join(", ")}` : "",
+        ...list(guest.pressure).map((line) => `Private domestic pressure: ${text(line, 160)}`),
+        ...list(guest.dealings).map((entry) => `With ${text(entry.other, 80)} (${text(entry.date, 20)}): ${text(entry.text, 150)}`),
         guest.wants ? `It wants: ${text(guest.wants, 200)}` : "", guest.fears ? `It fears: ${text(guest.fears, 200)}` : "",
         list(guest.memory).length ? `It has not forgotten, and needs no telling again: ${list(guest.memory).slice(-3).map((entry) => text(entry.text, 170)).join("; ")}` : "",
         guest.plan ? `In secret it is already ${SECRET_WORDS[guest.plan.kind]}: ${text(guest.plan.text, 240)}` : "",
@@ -168,11 +170,16 @@ export const readLocalCourts = (answer, guests, { player = "", finished = [], fr
     }
     return [mind];
   });
-  finished.forEach(({ country }, index) => {
+  const outcomes = [];
+  finished.forEach(({ country, plan }, index) => {
     const said = answer?.[`outcome${index + 1}`];
+    if (!text(said?.deed)) return;
+    const first = events.length;
     news({ ...said, description: [whole(said?.deed, 340), whole(said?.answer, 240), whole(said?.changed, 220)].filter(Boolean).join(" ") }, country, { importance: "major" });
+    const event = events[first];
+    if (event) outcomes.push({ country, plan, title: event.title, date: event.date });
   });
-  return { events, outreach, minds };
+  return { events, outreach, minds, outcomes };
 };
 
 // A secret that was found, as the player's own government reads of it.

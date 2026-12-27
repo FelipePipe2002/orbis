@@ -89,6 +89,9 @@ export const buildNewLeadersRequest = (changes, { player = "", language = "", ru
       `[leader${index + 1}] ${text(change.name, 80)} ${HOW[change.how] ?? "governs"} in ${text(change.country, 80)}${change.was ? `, in the place of ${text(change.was, 80)}` : ""}.`,
       `${text(change.event?.title, 160)}\n${text(change.event?.description, 600)}`,
       change.wants ? `The one before wanted: ${text(change.wants, 180)}` : "", change.sees ? `And of ${you}: ${text(change.sees, 200)}` : "",
+      list(change.memory).length ? `The country's record with ${you} remains true. Decide what still matters to the new leader and explain the change in outlook in 'sees'.` : "",
+      ...list(change.memory).slice(-3).map((entry) => `- ${text(entry.date, 20)} ${text(entry.text, 160)}`),
+      ...list(change.dealings).map((entry) => `With ${text(entry.other, 80)} (${text(entry.date, 20)}): ${text(entry.text, 150)}`),
       Number.isFinite(change.relation) ? `Relations of the two countries: ${change.relation} on a scale from -100 to 100.` : "",
     ].filter(Boolean).join("\n")).join("\n\n"),
   };

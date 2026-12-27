@@ -521,7 +521,7 @@ import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf,
 import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
-import { courtOf, isCovertOrder, planCourts, playersWar, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
+import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, publishedCourtTurn, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
 import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
@@ -571,7 +571,7 @@ import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, 
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
-import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
+import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
 import { REVIEW_MONTHS, developmentsSince, needsFigureJudgement, normalizeWorldFigures, reviewDue, withReview } from "../../runtime/worldFigures.js";
 import { REPLY_TASK, WORDING_TASK, buildReplyRequest, buildWordingRequest, readReply, readWording } from "./diplomaticWording.js";
@@ -642,7 +642,7 @@ import {
   describeTerritoryForConversation,
   territorialControlRows,
 } from "./standingContext.js";
-import { buildBoundedPoliticalDecisionContextSet } from "./politicalDecisionContext.js";
+import { buildBoundedPoliticalDecisionContextSet, courtPressure } from "./politicalDecisionContext.js";
 import {
   getPoliticalProfile,
   getPoliticalProfileKey,
@@ -3277,7 +3277,7 @@ const localCourtEvents = async ({ plan, courts, countries, period, before, world
   const { guests, finished, found } = courts;
   const dated = (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, Math.round(day))));
   const revealed = foundEvents(found, { player, dateOf: (share) => dated(share * period.days) });
-  state.courts = { minds: [], finished, found };
+  state.courts = { minds: [], finished: [], found };
   if (!guests.length && !finished.length) return revealed;
   const war = playersWar(world, player);
   const lately = before.slice(-36);
@@ -3291,6 +3291,8 @@ const localCourtEvents = async ({ plan, courts, countries, period, before, world
     return {
       ...guest, first: guest.first, wants: court.wants || normalizeArray(goals).join("; "), fears: court.fears, sees: court.sees, memory: court.memory, relation: Number(relation?.score) || 0,
       figures: isCompleteCountryStatSheet(sheet) ? describeFigures(guest.name, sheet).slice(0, 260) : "",
+      pressure: courtPressure(world?.politicalActors?.byPolity?.[guest.name]),
+      dealings: dealingsWithOthers(world, guest.name, player),
       plan: normalizeArray(court.plans).find((entry) => entry.status === "running"),
       news: lately.filter((event) => tells(`${event?.title} ${event?.description}`)).slice(-4).map((event) => `${event.date} ${event.title}`),
       orders: normalizeArray(plan.orders).filter((order) => !isCovertOrder(order)).map((order) => order.text || order.title).filter(tells),
@@ -3310,7 +3312,7 @@ const localCourtEvents = async ({ plan, courts, countries, period, before, world
       player, finished, from: period.from, dateOf: dated, addDays: addGameDays, toldBefore: (title) => before.some((event) => sameStory(event?.title, title)),
     });
     plan.letters = read.outreach;
-    state.courts = { minds: read.minds, finished, found };
+    state.courts = { minds: read.minds, finished: read.outcomes, found };
     // (Of what they do in secret the log says nothing but that there is something.)
     logDebugEvent("turn", `${read.minds.length} other government(s) had their turn: ${read.events.length} public act(s), ${read.outreach.length} letter(s), ${read.minds.filter((mind) => mind.plan).length} matter(s) kept from the player.`, read.events.map((event) => event.title));
     return [...revealed, ...read.events.map(({ sanctions, ...event }) => {
@@ -10743,7 +10745,7 @@ const applySimulationResult = async ({
   }
   // Those who went to war this turn are enemies, and their treaties with each other are over (runtime/warFallout.js).
   // What other governments made of the turn, and what they keep from it (runtime/courts.js).
-  if (result.courts) worldWithImpacts = withCourtsTurn(worldWithImpacts, result.courts, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
+  if (result.courts) worldWithImpacts = withCourtsTurn(worldWithImpacts, publishedCourtTurn(result.courts, freshEvents), { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
   // And how the forces at home stand after it (runtime/homePolitics.js).
   if (result.home) worldWithImpacts = withHomeTurn(worldWithImpacts, result.home, { player: normalizeString(baseGame.country), round: nextGame.round, date: nextGame.gameDate, days: turnDays(baseGame, nextGame), addDays: addGameDays });
   if (normalizeArray(result.personPosts).length) worldWithImpacts = { ...worldWithImpacts, socialFeed: normalizeArray(result.personPosts).reduce((feed, post) => withTalkOf(feed, [post], { country: normalizeString(baseGame.country), date: post.date, round: nextGame.round }), worldWithImpacts.socialFeed) };
@@ -15362,7 +15364,14 @@ const followNewLeaders = (round) => {
     const relationWith = (country) => normalizeArray(world.relations).find((relation) => [relation?.a, relation?.b].includes(country) && [relation?.a, relation?.b].includes(player))?.score;
     let whole = now;
     if (now.length && isAnsweredLocally()) {
-      const asked = now.slice(0, 4).map((change) => ({ ...change, ...(({ wants, sees } = {}) => ({ wants, sees }))(courtOf(world, change.country) ?? {}), relation: Number(relationWith(change.country)), parties: normalizeArray(world.politicalActors?.byPolity?.[change.country]?.parties).map((party) => party.name) }));
+      const asked = now.slice(0, 4).map((change) => {
+        const { wants, sees, memory } = courtOf(world, change.country) ?? {};
+        return {
+          ...change, wants, sees, memory, dealings: dealingsWithOthers(world, change.country, player),
+          relation: Number(relationWith(change.country)),
+          parties: normalizeArray(world.politicalActors?.byPolity?.[change.country]?.parties).map((party) => party.name),
+        };
+      });
       whole = await askLocalModel(LEADERS_TASK, buildNewLeadersRequest(asked, { player, language: normalizeString(world.language || bundle.game?.language), rules: normalizeString(world.simulationRules) }))
         .then((answer) => [...readNewLeaders(answer, asked), ...now.slice(4)], () => now);
     }
@@ -15372,9 +15381,8 @@ const followNewLeaders = (round) => {
       await mutateWorldState((latest) => {
         let next = normalizeWorldState(latest);
         for (const change of later) next = withNextLeader(next, change);
-        for (const change of whole) if (!samePerson(governs(next, change.country)?.name, change.name) || change.recorded) next = withNewLeader(next, change, { date: change.from || date });
-        const minds = whole.map(({ mind }) => mind).filter(Boolean);
-        return withCourtsTurn(next, { minds }, { player, round: Number(round) || 0, date, idFor: (a, b) => relationIdForPair(a, b, next) });
+        const seated = seatNewLeaders(next, whole, date);
+        return withCourtsTurn(seated.world, { minds: seated.minds }, { player, round: Number(round) || 0, date, idFor: (a, b) => relationIdForPair(a, b, seated.world) });
       }, { emitEvents: true });
     } finally {
       endSimulation();

@@ -40,6 +40,9 @@ const normalizePlan = (raw) => {
   if (!text || !kind) return null;
   return {
     id: clean(raw.id, 120), kind, text, against: clean(raw.against, 80), date: clean(raw.date, 20), endsBy: clean(raw.endsBy, 20),
+    ...(raw.status === "done" && clean(raw.outcome?.title) ? { outcome: {
+      title: clean(raw.outcome.title, 160), date: clean(raw.outcome.date, 20), eventId: clean(raw.outcome.eventId, 160),
+    } } : {}),
     status: raw.status === "done" ? "done" : "running", ...(Object.hasOwn(FOUND_BY, clean(raw.known)) ? { known: clean(raw.known), knownDate: clean(raw.knownDate, 20) } : {}),
   };
 };
@@ -69,8 +72,38 @@ export const courtForPlayer = (world, country) => {
   const court = courtOf(world, country);
   if (!court) return null;
   const { plans, stance, ...rest } = court;
-  return { ...rest, ...(stance ? { stance: stance.what } : {}), secrets: plans.filter((plan) => plan.known).map((plan) => ({ ...plan, found: FOUND_BY[plan.known], title: PLAN_KINDS[plan.kind] })) };
+  return { ...rest, ...(stance ? { stance: stance.what } : {}), secrets: list(plans).filter((plan) => Object.hasOwn(FOUND_BY, plan?.known)).map((plan) => ({ ...plan, found: FOUND_BY[plan.known], title: PLAN_KINDS[plan.kind] })) };
 };
+
+export const knownPlans = (world) => Object.keys(world?.courts ?? {})
+  .flatMap((name) => {
+    const mind = courtForPlayer(world, name);
+    return mind ? mind.secrets.map((secret) => ({ country: mind.name, secret })) : [];
+  })
+  .sort((a, b) => (gameDateDayNumber(b.secret.knownDate) ?? -Infinity) - (gameDateDayNumber(a.secret.knownDate) ?? -Infinity)
+    || a.country.localeCompare(b.country));
+
+// A government can remember another country's dealings with it even after
+// their shared event has left the recent news. Only use the public record.
+export const dealingsWithOthers = (world, country, player) => list(world?.relations)
+  .flatMap((row) => {
+    const other = same(row?.a, country) ? row.b : same(row?.b, country) ? row.a : "";
+    if (!other || same(other, player) || same(other, country)
+        || !list(row.sourceEventIds).some((id) => clean(id)) || !clean(row.summary)) return [];
+    return [{ other: clean(other, 80), date: clean(row.lastUpdatedDate, 20), text: clean(row.summary, 150) }];
+  })
+  .sort((a, b) => (gameDateDayNumber(b.date) ?? -Infinity) - (gameDateDayNumber(a.date) ?? -Infinity))
+  .slice(0, 3);
+
+// An answer can fail, or a draft outcome can be removed from the timeline.
+// A due plan stays due until the player can actually read how it ended.
+export const publishedCourtTurn = (turn, events) => ({
+  ...turn,
+  finished: list(turn?.finished).flatMap((entry) => {
+    const event = list(events).find((row) => same(row?.title, entry.title) && row?.date === entry.date);
+    return event ? [{ ...entry, eventId: event.id }] : [];
+  }),
+});
 
 // ---- Who acts, and how, this turn ------------------------------------------------------
 
@@ -172,7 +205,10 @@ export const withCourtsTurn = (world, { minds = [], finished = [], found = [] } 
     if (key) courts[key] = { ...courts[key], plans: courts[key].plans.map((plan) => (plan.id === id ? { ...plan, ...change } : plan)) };
   };
   for (const { country, plan, by } of found) mark(country, plan.id, { known: by, knownDate: date });
-  for (const { country, plan } of finished) mark(country, plan.id, { status: "done", ...(plan.known ? {} : { known: "outcome", knownDate: date }) });
+  for (const { country, plan, title, date: day, eventId } of finished) mark(country, plan.id, {
+    status: "done", ...(plan.known ? {} : { known: "outcome", knownDate: day || date }),
+    ...(title ? { outcome: { title, date: day || date, eventId } } : {}),
+  });
   let relations = list(world?.relations);
   for (const mind of minds) {
     const key = Object.keys(courts).find((name) => same(name, mind.name)) ?? mind.name;

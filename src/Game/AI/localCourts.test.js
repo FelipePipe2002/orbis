@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { validateGameplayPayload } from "./gameplaySchemas.js";
-import { courtForPlayer, withCourtsTurn } from "../../runtime/courts.js";
+import { courtForPlayer, dealingsWithOthers, publishedCourtTurn, withCourtsTurn } from "../../runtime/courts.js";
+import { courtPressure } from "./politicalDecisionContext.js";
 
 const guest = (name, move, extra) => ({ name, move, first: false, relation: 10, ...extra });
 const war = { id: "w", sideA: ["Argentina"], sideB: ["Paraguay"] };
@@ -42,6 +43,34 @@ test("what they do in the open is news, a letter is a letter, and a secret is ne
   assert.equal(validateGameplayPayload("jumpForward", { events: events.map(({ sanctions: _sanctions, ...event }) => event), diplomaticOutreach: outreach, stopDate: "2016-12-16", summary: "A month." }).error ?? "", "");
   const kept = withCourtsTurn({}, { minds }, { player: "Argentina", round: 9, date: "2016-12-16" });
   assert.deepEqual([courtForPlayer(kept, "Brazil").wants, courtForPlayer(kept, "Chile").secrets.length, kept.relations.length], ["Lithium", 0, 4]);
+});
+
+test("unfinished, repeated or unpublished news cannot dispose of a plan", () => {
+  assert.deepEqual(read({ outcome1: undefined }).outcomes, []);
+  assert.deepEqual(read({ outcome1: { ...answer.outcome1, deed: "" } }).outcomes, []);
+  assert.deepEqual(read({ outcome1: { ...answer.outcome1, title: answer.country3.title } }).outcomes, []);
+  const { events, outcomes } = read();
+  const turn = { finished: outcomes };
+  assert.deepEqual(publishedCourtTurn(turn, events.slice(0, -1)).finished, []);
+  const event = { ...events.at(-1), id: "parade" };
+  const before = { courts: { Bolivia: { name: "Bolivia", plans: [{ ...plan, id: "p" }] } } };
+  const after = withCourtsTurn(before, publishedCourtTurn({ finished: [{ ...outcomes[0], plan: { ...plan, id: "p" } }] }, [event]));
+  const secret = courtForPlayer(after, "Bolivia").secrets[0];
+  assert.equal(secret.knownDate, event.date);
+  assert.deepEqual(secret.outcome, { title: event.title, eventId: event.id, date: event.date });
+});
+
+test("a government considers the public record with its neighbours and its own pressures", () => {
+  const row = { a: "Chile", b: "Brazil", summary: "A dock dispute", sourceEventIds: ["e"], lastUpdatedDate: "2025-04-01" };
+  const dealings = dealingsWithOthers({ relations: [row, { ...row, a: "Brazil", b: "Peru", sourceEventIds: [] },
+    { ...row, a: "Argentina" }, { ...row, b: "Paraguay" }] }, "Brazil", "Argentina");
+  assert.deepEqual(dealings, [{ other: "Chile", text: row.summary, date: row.lastUpdatedDate }]);
+  const pressure = courtPressure({ politicalPressures: { issues: { security: { strain: 60, salience: 50, lean: -50 } } } });
+  const { userMessage } = buildLocalCourtsRequest([{ ...guests[0], dealings, pressure }, guests[1]], { player: "Argentina" });
+  const [first, second] = userMessage.split("[country2");
+  assert.match(first, /Security.*restraint/);
+  assert.match(first, /Chile.*dock dispute/);
+  assert.doesNotMatch(second, /Security|dock dispute/);
 });
 
 test("aims and memories are each government's own", () => {

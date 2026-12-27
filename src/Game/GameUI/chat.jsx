@@ -71,7 +71,7 @@ import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStor
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { UNSEEN_EVENTS_CHANGED, withoutUnseenChats, withoutUnseenIntercepts, withoutUnseenMessages, withoutUnseenReports } from "../../runtime/unseenEvents.js";
 import { notificationCursorStorageKey, readChatSeen as readSeen, writeChatSeen as writeSeen } from "../../runtime/campaignProgress.js";
-import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
+import { DiscoveredPlans, GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
 import { unseenEventIdsFor, useUnseenEventIds } from "./useUnseenEvents.js";
 import InstitutionsWorkspace, { Emblem as InstitutionEmblem, Facts as InstitutionFacts, SmallPill as InstitutionPill } from "./InstitutionsWorkspace.jsx";
 import { buildInstitutionDiplomacyView } from "../../runtime/institutionalDiplomacyView.js";
@@ -3508,6 +3508,11 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             </div>
                         </div>
                     </div>
+                    <DiscoveredPlans world={world} onOpen={(name) => {
+                        setCountryQuery("");
+                        setSelectedCountry(name);
+                        setSection("countries");
+                    }} />
                 </div>
             )}
 

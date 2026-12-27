@@ -558,6 +558,10 @@ const pressureLine = (row) => {
   return `- ${titleCaseMetric(row.issue)}: ${qualitativeBand(row.salience)} salience, ${qualitativeBand(row.strain)} strain; pressure leans toward ${direction}${momentum}`;
 };
 
+export const courtPressure = (actor) => selectPressureIssues(actor, 2)
+  .filter((row) => row.strain > 0 || row.salience > 0)
+  .map(pressureLine);
+
 const dispositionLines = (disposition) => Object.entries(disposition)
   .filter(([key]) => key !== "updatedAt")
   .map(([key, value]) => `- ${titleCaseMetric(key)}: ${qualitativeBand(value)}`);

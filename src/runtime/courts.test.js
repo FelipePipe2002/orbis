@@ -2,10 +2,22 @@
 // Run: node --test src/runtime/courts.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courtForPlayer, isCovertOrder, planCourts, runningPlans, withCourtsTurn } from "./courts.js";
+import { courtForPlayer, isCovertOrder, knownPlans, planCourts, runningPlans, withCourtsTurn } from "./courts.js";
 import { normalizeWorldState } from "./gameState.js";
 
 const relation = (b, score) => ({ id: `r-${b}`, a: "Argentina", b, score });
+
+test("Intelligence pools only discovered plans across countries, newest discovery first", () => {
+  const saved = normalizeWorldState({ courts: {
+    South: { plans: [{ ...plan, text: "Unseen" }, { ...plan, known: "agent", knownDate: "2001-05-01" }] },
+    East: { plans: [{ ...plan, known: "outcome", status: "done", knownDate: "2001-05-09" }] },
+    West: { plans: [{ ...plan, text: "Do not show this", known: "unknown" }] },
+  } });
+  const found = knownPlans(saved);
+  assert.deepEqual(found.map(({ country, secret }) => [country, secret.known]), [["East", "outcome"], ["South", "agent"]]);
+  assert.doesNotMatch(JSON.stringify(found), /Unseen|Do not show/);
+  assert.deepEqual(knownPlans({}), []);
+});
 const base = { relations: [relation("Chile", 55), relation("Brazil", 45), relation("Peru", -10), relation("Uruguay", 30), relation("Bolivia", 5)] };
 const mind = (name, extra) => ({ name, wants: "Copper", fears: "Isolation", sees: "A loud neighbour.", remembers: "It broke its word.", feels: "colder", ...extra });
 const plan = { kind: "arming", text: "It trains two new brigades in the north.", against: "Argentina", endsBy: "2017-03-01" };
