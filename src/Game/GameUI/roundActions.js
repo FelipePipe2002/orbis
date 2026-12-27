@@ -86,13 +86,20 @@ function projectValue(project) {
         project.summary && words(project.summary), project.lastUpdate && words(project.lastUpdate), project.tags.map(words).join(", "));
 }
 
-function government({ game, world, actions }, rows) {
-    if (!game.country) return;
+export function* playerOrders(actions, country) {
+    if (!country) return;
     for (const raw of list(actions)) {
         if (!visible(raw)) continue;
         const order = normalizeActionEntry(raw);
         if (!order || order.status !== "planned" || order.source === "cabinet"
-            || (order.ownerCode && order.ownerCode !== game.country)) continue;
+            || (order.ownerCode && order.ownerCode !== country)) continue;
+        yield { raw, order };
+    }
+}
+
+function government({ game, world, actions }, rows) {
+    if (!game.country) return;
+    for (const { raw, order } of playerOrders(actions, game.country)) {
         const number = rows.orders.size + 1;
         const move = order.unitRevert || order.source === "order";
         // Even the title of a diplomatic order can be the start of a

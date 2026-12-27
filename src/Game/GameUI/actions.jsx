@@ -28,6 +28,7 @@ import { orderStep } from "./governmentOrders.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
+import { useOrderDraft } from "./orderDraft.js";
 import { uiString } from "../../runtime/translator.js";
 import { useFailureReportButton } from "../../runtime/saveDebugLog.js";
 import { queuedActionIds, selectSavedSuggestions, suggestionsFellBack } from "./actionSuggestions.js";
@@ -820,7 +821,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     }, [tab]);
     const decision = useOpenDecision();
     const [actions, setActions] = React.useState([]);
-    const [inputValue, setInputValue] = React.useState("");
+    const [inputValue, setInputValue] = useOrderDraft();
     const game = useRuntimeState("game", selectGameHeader);
     const country = game.country || "your nation";
     // Full display name for the header, never the code.

@@ -20,9 +20,11 @@ import {
 } from "../../runtime/assets.js";
 import { restorePointsFor, undoableTurns } from "../../runtime/turnCommit.js";
 import { getLibraryState } from "../../runtime/library.js";
-import { BeforeThen } from "./lifeComing.jsx";
-import { SetOut, hoursOn, partTold } from "./lifeTime.jsx";
-import { keepPlanDraft } from "./planDraft.js";
+import { SetOut, Schedule, hoursOn, partTold } from "./lifeTime.jsx";
+import { lifeSchedule, lifeStep } from "./turnPreview.js";
+import { useOrderDraft } from "./orderDraft.js";
+import { playerOrders } from "./roundActions.js";
+import { keepPlanDraft, usePlanDraft } from "./planDraft.js";
 import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
@@ -919,6 +921,28 @@ const useRestorePointReading = (read, initial, deps) => {
     return [value, setValue];
 };
 
+function OrdersForTurn({ onOpenActions }) {
+    const [draft] = useOrderDraft();
+    const actions = useRuntimeState("actions");
+    const country = useRuntimeState("game", game => game?.country);
+    const orders = [...playerOrders(actions, country)];
+    return (
+        <Section className="time-plans" data-time-orders={orders.length}>
+            <Label>Queued actions</Label>
+            <Button quiet data-guide-control="time-orders" onClick={onOpenActions}>Review orders</Button>
+            {orders.length ? <ol>
+                {orders.map(({ order }, index) => <li key={index}>
+                    {order.kind === "chat" ? "Diplomatic message" : <span data-no-translate>{order.text}</span>}
+                </li>)}
+            </ol> : <Meta>No orders queued.</Meta>}
+            {draft.trim() && <div className="time-draft" data-included="false">
+                <strong>Draft stays here. Choose Queue action in Actions to send it.</strong>
+                <p data-no-translate>{draft.trim()}</p>
+            </div>}
+        </Section>
+    );
+}
+
 const TimelineSkipPanel = ({
     canUndo,
     currentDate,
@@ -931,6 +955,8 @@ const TimelineSkipPanel = ({
     offeredInteractive = null,
     onAcceptModeSuggestion,
     onAutoJump,
+    onOpenActions,
+    world,
     onUntil = null,
     person = null,
     onCancel,
@@ -976,7 +1002,7 @@ const TimelineSkipPanel = ({
     // before pressing Go instead of after a turn has been spent finding out.
     const customDays = Number(customValue) * (unitToDays[customUnit] ?? 1);
     const customLanding = Number.isFinite(customDays) && customDays > 0 && Number.isSafeInteger(Math.ceil(customDays))
-        ? jumpLandingLabel(currentDate, customDays)
+        ? person && !jumpDayStep(customDays) ? jumpLandingLabel(currentDate, lifeStep(person, customDays)) : jumpLandingLabel(currentDate, customDays)
         : "";
     // A length typed in is thought through while the player decides, a moment after the typing stops, in the land
     // war's own worker; typing again calls it off and begins again (AI/frontPrethink.js). Only at a war: with none
@@ -1007,6 +1033,12 @@ const TimelineSkipPanel = ({
     const automatic = choice === "auto";
     const duration = custom ? customDays : preset?.days;
     const landing = custom ? customLanding : preset?.sublabel;
+    const draft = usePlanDraft();
+    const calendar = React.useRef(null);
+    const span = automatic ? UNTIL_WEEKS * 7 : landing && duration;
+    const preview = useMemo(() => isOpen && person && !blocked && span
+        ? lifeSchedule(world, currentDate, span, draft) : null, [isOpen, person, blocked, span, world, currentDate, draft]);
+    const dated = preview && (preview.meetings.length + preview.late.length + preview.due.length);
     // Every mark is a day for short intervals, a week, month or year for
     // longer ones. Never allocate an array in proportion to a typed year.
     const unit = duration > 730 ? 365 : duration > 70 ? 30 : duration > 31 ? 7 : 1;
@@ -1033,6 +1065,13 @@ const TimelineSkipPanel = ({
                             {marks > 0 && <Scale count={marks} current={marks - 1}>
                                 <span>Today</span><span data-no-translate>{landing}</span>
                             </Scale>}
+                            {dated > 0 && <Button quiet className="time-review-dates" data-guide-control="time-schedule"
+                                onClick={() => { calendar.current?.focus({ preventScroll: true }); calendar.current?.scrollIntoView({ block: "start" }); }}>
+                                <span>Review dates</span>
+                                {preview.meetings.length > 0 && <span><span>Meetings</span> · {preview.meetings.length}</span>}
+                                {preview.late.length > 0 && <span><span>Overdue</span> · {preview.late.length}</span>}
+                                {preview.due.length > 0 && <span><span>Not planned yet</span> · {preview.due.length}</span>}
+                            </Button>}
                             <Button primary onClick={start} disabled={blocked || (custom && !customLanding)}
                                 data-guide-control={person ? "time-start-life" : "time-start-country"}>
                                 Let time pass
@@ -1106,8 +1145,7 @@ const TimelineSkipPanel = ({
                         </Button>
                     )}
                 </div>
-                {person && <SetOut person={person} />}
-                {person && !busy && <BeforeThen person={person} date={currentDate} days={automatic ? 7 : Number(duration)} />}
+                {isOpen && !blocked && (person ? <SetOut person={person} /> : <OrdersForTurn onOpenActions={onOpenActions} />)}
                 <Section>
                     <Label>Choose how much time passes</Label>
                     <div className="time-choices" role="group" aria-label="How long?">
@@ -1141,6 +1179,10 @@ const TimelineSkipPanel = ({
                         </select>
                     </div>
                 </Section>
+                {preview && (dated > 0 || preview.pursuits.length > 0 || automatic) &&
+                    <div className="time-calendar" ref={calendar} tabIndex={-1}>
+                        <Schedule preview={preview} automatic={automatic} />
+                    </div>}
             </div>
         </MapPanel>
     );
@@ -1446,6 +1488,7 @@ const TimelineHistoryPanel = ({
 
 const DateWidget = ({
     onOpenEvents,
+    onOpenActions,
     activePanel = null,
     mapRef,
     onSetPanel = null,
@@ -2917,6 +2960,8 @@ const DateWidget = ({
     return (
         <>
         <TimelineSkipPanel
+        world={worldState}
+        onOpenActions={onOpenActions || (() => setPanel("actions"))}
         canUndo={undoCount > 0}
         currentDate={currentDate}
         error={error}

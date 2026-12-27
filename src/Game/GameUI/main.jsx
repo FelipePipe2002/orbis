@@ -27,6 +27,7 @@ import { useWarRoom } from "../Map/warRoomStore.js";
 import { DISCORD_URL, GITHUB_URL, REDDIT_URL } from "../../runtime/communityLinks.js";
 import { useCountryDisplayName } from "../../runtime/polityNames.js";
 import { DateWidget } from "./time";
+import { createOrderDraft, OrderDraftContext } from "./orderDraft.js";
 import { Other } from "./other";
 import { Toolbar } from "./chat";
 import { LIFE_OPEN, openLife } from "./life.jsx";
@@ -248,9 +249,11 @@ const Main = ({
   // Their incremental merges would keep replies, notifications and active
   // recipients from the discarded future. Start both from the restored files.
   const [restoreCount, setRestoreCount] = useState(0);
+  const [orderDraft, setOrderDraft] = useState(createOrderDraft);
   useEffect(() => {
     const afterReturn = () => {
       setPendingAdvisorPrompt("");
+      setOrderDraft(createOrderDraft());
       setRestoreCount((count) => count + 1);
     };
     window.addEventListener("oh:round-restored", afterReturn);
@@ -830,8 +833,10 @@ const Main = ({
             not before: at startup the menu above is all there is. */}
         {gameEntered && (
           <>
+            <OrderDraftContext.Provider value={orderDraft}>
             <DateWidget
               activePanel={activeBottomPanel}
+              onOpenActions={() => { setActionsTab({ tab: "actions" }); setActiveBottomPanel("actions"); }}
               onOpenEvents={() => setActiveBottomPanel("history")}
               mapRef={mapRef}
               onSetPanel={setActiveBottomPanel}
@@ -849,6 +854,7 @@ const Main = ({
               mapRef={mapRef}
               actionsTab={actionsTab}
             />
+            </OrderDraftContext.Provider>
             <MapModeSelector dockStyle={advisorDockStyle} />
             <Other
               personName={asPerson ? personName : ""}

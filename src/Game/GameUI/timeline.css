@@ -12,11 +12,17 @@
 .time-today h3 { margin: 0; font: 600 var(--orb-page)/1.2 var(--orb-display); }
 .time-warning { gap: var(--orb-1); background: var(--orb-watch-bg); color: var(--orb-watch); font-size: var(--orb-small); padding: var(--orb-2); }
 .time-warning[role="alert"] { background: var(--orb-risk-bg); color: var(--orb-risk); }
-.time-warning ul, .time-plans ul { margin: 0; padding-inline-start: var(--orb-4); }
+.time-warning ul, .time-plans :is(ul, ol) { margin: 0; padding-inline-start: var(--orb-4); }
 .time-plans { display: flex; align-items: baseline; gap: var(--orb-1); flex-wrap: wrap; }
 .time-plans .orb-label { flex: 1 1 auto; }
 .time-plans > .orb-button { margin-inline-start: auto; }
-.time-plans ul, .time-plans .orb-meta { flex: 1 0 100%; order: 1; }
+.time-plans :is(ul, ol), .time-plans .orb-meta, .time-draft { flex: 1 0 100%; order: 1; min-width: 0; overflow-wrap: anywhere; }
+.time-draft { border-inline-start: 2px solid var(--orb-watch); padding-inline-start: var(--orb-2); }
+.time-draft[data-included="true"] { border-color: var(--orb-line-chosen); }
+.time-draft strong { font-size: var(--orb-small); color: var(--orb-watch); }
+.time-draft[data-included="true"] strong, .time-body summary { color: var(--orb-brass-bright); }
+.time-draft p { margin: 0; white-space: pre-wrap; }
+.time-body summary { cursor: pointer; padding-block: var(--orb-1); }
 .time-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--orb-2); }
 .time-choices .orb-row {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--orb-1);
@@ -31,6 +37,9 @@
 .time-custom > div { display: grid; grid-template-columns: 1fr 2fr; gap: var(--orb-2); }
 .time-custom .orb-field { min-width: 0; }
 .time-commit { gap: var(--orb-2); }
+.time-calendar { display: grid; gap: var(--orb-3); }
+.time-commit .time-review-dates { flex-wrap: wrap; justify-content: flex-start; gap: var(--orb-1) var(--orb-2); font-size: var(--orb-small); }
+.time-review-dates > span:first-child { margin-inline-end: auto; text-decoration: underline; text-underline-offset: 3px; }
 .time-commit .orb-scale-names { gap: var(--orb-2); }
 .oh-tl-requests { font-size: var(--orb-meta); line-height: 1.5; color: var(--orb-muted); }
 .oh-tl-requests[data-low] { color: var(--orb-watch); }

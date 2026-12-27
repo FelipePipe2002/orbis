@@ -76,6 +76,14 @@ export const timeControlGuide = {
         challenge: "The crews have their orders and you’ve picked a duration. What starts the round?",
         order: 30,
     },
+    "time-orders": {
+        label: "Review orders",
+        text: "Open Actions to check your queue or finish the draft. Only queued orders go with the next turn.",
+    },
+    "time-schedule": {
+        label: "Review dates",
+        text: "See meetings and deadlines for the selected interval. Change the duration to check which dates it covers.",
+    },
     "time-undo": {
         label: "Undo last turn",
         text: "Go straight back to the save from before the last turn. This discards later changes, so use Events / Timeline if you just want to reread a page.",

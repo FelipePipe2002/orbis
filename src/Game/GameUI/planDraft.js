@@ -2,7 +2,7 @@
 // What a person sets out to do is written under Actions, and time passes from the Timeline: what is still in the box when it does counts,
 // as anyone would expect. So both can see it, and it becomes a plan at one place.
 import { useSyncExternalStore } from "react";
-import { PLANS_MOST } from "../../runtime/person.js";
+import { planForTurn } from "./turnPreview.js";
 import { changePerson } from "./life.jsx";
 
 let written = "";
@@ -20,7 +20,7 @@ export const keepPlanDraft = async () => {
     if (!text) return;
     let kept = false;
     await changePerson((now) => {
-        if ((now.plans?.length ?? 0) >= PLANS_MOST) return now;
+        if (!planForTurn(now, text)) return now;
         kept = true;
         return { ...now, plans: [...(now.plans ?? []), { id: planId(), text }] };
     });

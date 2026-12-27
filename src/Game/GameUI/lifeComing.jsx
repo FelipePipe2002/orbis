@@ -5,7 +5,7 @@
 // be changed or kept.
 import { Button, Label, Meta, Section } from "./orbis/parts.jsx";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
-import { asPlan, comingUp, dayInWords, forgotten, weekdayName } from "../../runtime/comingUp.js";
+import { asPlan, comingUp, dayInWords, weekdayName } from "../../runtime/comingUp.js";
 import { Words, openLife } from "./life.jsx";
 import "./lifeComing.css";
 
@@ -30,7 +30,8 @@ export const ComingList = ({ items, disabled = false }) => (
                     <p data-no-translate><Words text={one.what} /></p>
                     {one.who && <Meta data-no-translate>{one.who}</Meta>}
                 </div>
-                {one.kind === "asked" ? <Button data-guide-control="life-answer" quiet disabled={disabled} onClick={() => openLife("chat", { who: one.who })}>Answer</Button>
+                {one.kind === "weekly" ? <Meta className="coming-kept">{one.part}</Meta>
+                    : one.kind === "asked" ? <Button data-guide-control="life-answer" quiet disabled={disabled} onClick={() => openLife("chat", { who: one.who })}>Answer</Button>
                     : one.planned ? <Meta className="coming-kept">{one.kind === "agreed" ? "You will be there" : "Planned"}</Meta>
                         : <Button data-guide-control="life-plan-reminder" quiet disabled={disabled} onClick={() => planIt(one)}>Plan it</Button>}
             </li>
@@ -51,17 +52,14 @@ export const DoNotForget = ({ person, date, most = 4, within = 0, asked = true, 
     );
 };
 
-const BEFORE_MOST = 2;
-// Before time passes: what falls into the days that are about to, and is not planned. (`days`: how many.)
-export const BeforeThen = ({ person, date, days }) => {
-    const all = Number.isFinite(days) && days > 0 ? forgotten(person, { date, days }) : [];
-    if (!all.length) return null;
+export const BeforeThen = ({ late, due }) => {
+    const count = late.length + due.length;
+    if (!count) return null;
     return (
-        <Section className="coming coming-before" role="status" data-life-before={all.length}>
-            <Label>Not planned yet</Label>
-            <Meta as="p">This falls into the days you are about to let pass. If you do nothing about it, they will show what comes of that.</Meta>
-            <ComingList items={all.slice(0, BEFORE_MOST)} />
-            {all.length > BEFORE_MOST && <Button data-guide-control="life-review-reminders" quiet onClick={() => openLife("actions")}><span>Show everything that is open</span>{" "}<span data-no-translate>({all.length})</span></Button>}
+        <Section className="coming coming-before" role="status" data-life-before={count}>
+            {late.length > 0 && <><Label>Overdue</Label><ComingList items={late} /></>}
+            {due.length > 0 && <><Label>Not planned yet</Label><ComingList items={due} /></>}
+            {count > 2 && <Button data-guide-control="life-review-reminders" quiet onClick={() => openLife("actions")}>Show everything that is open</Button>}
         </Section>
     );
 };
