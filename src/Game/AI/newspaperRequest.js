@@ -5,8 +5,9 @@
 // back. The page is asked for in its parts, each naming the event it is about, so
 // that every one is there and none is about something that did not happen.
 
+import { countriesOf } from "../../runtime/newspaper.js";
+
 const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
-const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => text(value, 1e4).toLowerCase();
 const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
@@ -19,8 +20,10 @@ const whole = (value, max) => {
 };
 export const NEWSPAPER_TASK = "newspaper";
 
-export const buildNewspaperRequest = (news, { player = "", date = "", name = "", motto = "", special = false, figures = "", home = "", before = [], language = "", rules = "", person = "", leader = "" } = {}) => {
+export const buildNewspaperRequest = (news, { player = "", date = "", name = "", motto = "", special = false, figures = "", home = "", before = [], language = "", rules = "", person = "", leader = "", town = "" } = {}) => {
   const country = text(player, 80);
+  const abroad = news.findIndex((entry) => countriesOf(entry).some((name) => fold(name) !== fold(player)));
+  const foreign = countriesOf(news[abroad]).find((name) => fold(name) !== fold(player));
   const number = { type: "integer", minimum: 1, maximum: news.length, description: "The number of the event it is about. Each part another." };
   const story = (least, most, what) => record({ event: number, headline: words(12, 100, "In the present tense, as papers do. Not the event's own title."), text: words(least, most, what) });
   return {
@@ -33,6 +36,12 @@ export const buildNewspaperRequest = (news, { player = "", date = "", name = "",
         ...Object.fromEntries([1, 2, 3, 4].slice(0, Math.max(0, Math.min(4, news.length - 3))).map((index) => [`brief${index}`, record({ event: number, text: words(40, 180, "One sentence, for the column of news in brief.") })])),
         quote: record({ words: words(20, 200, "The sentence of the day, as somebody touched by one of these events said it."), who: words(5, 90, "Who said it: by office or trade and place, no name unless the event gives one.") }),
         opinion: record({ title: words(8, 90, "Its title."), text: words(180, 620, `The paper's own view of what the government of ${country} did or left undone, in its own voice: it praises, warns or mocks, and says what it would do.`) }),
+        letter: story(60, 360, "A reader writes in the first person about a public event. Sign with a trade, no invented name or private details."),
+        ...(foreign ? { abroad: record({
+          event: { type: "integer", enum: [abroad + 1] }, headline: words(8, 100, `A different headline in a newspaper in ${foreign}.`),
+          text: words(60, 360, `What that paper in ${foreign} emphasises about event ${abroad + 1}. Same facts, a different local concern.`),
+        }) } : {}),
+        ...(town ? { town: story(60, 360, `For the town paper of ${text(town, 80)}, what a public event means to readers here. No private matters, inventions or new events.`) } : {}),
       }),
     },
     systemPrompt: [
@@ -51,10 +60,11 @@ export const buildNewspaperRequest = (news, { player = "", date = "", name = "",
 // What editionFrom takes, with the paper's name where it was asked for.
 export const readNewspaper = (answer, news) => {
   const eventOf = (part) => news[Number(part?.event) - 1] ?? null;
-  const countries = (event) => list(event?.places).map((place) => /^country:\s*(.+)$/i.exec(text(place, 120))?.[1]).filter(Boolean);
+  const countries = countriesOf;
   const storyOf = (part, most) => { const event = eventOf(part); return event && text(part.headline) ? { headline: text(part.headline, 160), text: whole(part.text, most), eventId: event.id, countries: countries(event), ...(text(part.standfirst) ? { standfirst: text(part.standfirst, 300) } : {}) } : null; };
   return {
     lead: storyOf(answer?.lead, 1300), stories: [answer?.story2, answer?.story3].map((part) => storyOf(part, 600)).filter(Boolean),
+    letter: storyOf(answer?.letter, 360), town: storyOf(answer?.town, 360), abroad: storyOf(answer?.abroad, 360),
     briefs: [1, 2, 3, 4].map((index) => answer?.[`brief${index}`]).map((part) => ({ text: whole(part?.text, 180), eventId: eventOf(part)?.id })).filter((brief) => brief.text && brief.eventId),
     quote: answer?.quote, opinion: answer?.opinion ? { title: answer.opinion.title, text: whole(answer.opinion.text, 620) } : null,
     name: text(answer?.paper?.name, 60), motto: text(answer?.paper?.motto, 120),

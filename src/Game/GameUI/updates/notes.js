@@ -107,6 +107,7 @@ const NEW_UPDATES = [
           "News from occupied regions follows refugees and partisans.",
           "Bombing cities can hurt your reputation. Releasing prisoners and keeping a truce through peace talks can help it.",
           "When offering peace, name a region to demand or give a percentage and number of years for reparations.",
+          "Open the newspaper for letters, war reports, foreign coverage and news from your town.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",
           "Eight more countries in the 2026 scenario start with political parties and parliamentary seats.",
           "Follow election pledges in Projects. Trade deals now record suspensions and cancellations.",

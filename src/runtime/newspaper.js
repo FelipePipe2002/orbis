@@ -39,13 +39,20 @@ export const normalizeEdition = (raw) => {
   if (!lead || !clean(raw.date, 20)) return null;
   const said = clean(raw.quote?.words, 300) ? { words: clean(raw.quote.words, 300), who: clean(raw.quote.who, 120) } : null;
   const opinion = clean(raw.opinion?.text, 900) ? { title: clean(raw.opinion.title, 140), text: clean(raw.opinion.text, 900) } : null;
+  const eventIds = list(raw.eventIds).map((id) => clean(id, 120)).filter(Boolean).slice(0, 40);
+  const supplements = list(raw.supplements).flatMap((part) => {
+    const row = article(part, 1200);
+    if (!row?.text || !eventIds.includes(row.eventId) || !["letters", "abroad", "town", "war"].includes(part.kind)) return [];
+    return [{ ...row, kind: part.kind }];
+  }).slice(0, 10);
   return {
     id: clean(raw.id, 60) || `edition-${whole(raw.number)}`, number: whole(raw.number), round: whole(raw.round), date: clean(raw.date, 20), from: clean(raw.from, 20), ...(raw.special === true ? { special: true } : {}), ...(raw.asked === true ? { asked: true } : {}),
     lead, stories: list(raw.stories).map((entry) => article(entry, 1200)).filter(Boolean).slice(0, 3),
     briefs: list(raw.briefs).map((entry) => ({ text: clean(entry?.text, 260), eventId: clean(entry?.eventId, 120) })).filter((entry) => entry.text).slice(0, 6),
     ...(said ? { quote: said } : {}), ...(opinion ? { opinion } : {}),
     figures: list(raw.figures).filter((entry) => entry?.what in SHEET_FIGURES && Number.isFinite(Number(entry.now))).map((entry) => ({ what: entry.what, now: Number(entry.now), ...(Number.isFinite(entry.was) ? { was: entry.was } : {}) })).slice(0, 6),
-    ...(Number.isFinite(raw.voters) ? { voters: raw.voters } : {}), eventIds: list(raw.eventIds).map((id) => clean(id, 120)).filter(Boolean).slice(0, 40),
+    ...(Number.isFinite(raw.voters) ? { voters: raw.voters } : {}), eventIds,
+    ...(supplements.length ? { supplements } : {}),
   };
 };
 export const normalizeNewspaper = (raw) => {
@@ -57,7 +64,7 @@ export const normalizeNewspaper = (raw) => {
 
 // ---- What there is to print -----------------------------------------------------------
 
-const countriesOf = (event) => list(event?.places).map((place) => /^country:\s*(.+)$/i.exec(clean(place, 120))?.[1]).filter(Boolean);
+export const countriesOf = (event) => list(event?.places).map((place) => place?.kind === "country" ? clean(place.name, 80) : /^country:\s*(.+)$/i.exec(clean(place, 120))?.[1]).filter(Boolean);
 const isMajor = (event) => fold(event?.importance) === "major";
 export const concerns = (event, player) => event?.playerRelated === true || countriesOf(event).some((name) => fold(name) === fold(player));
 
@@ -120,9 +127,29 @@ export const editionFrom = (written, news, { world = {}, paper = null, player = 
   const used = new Set([lead.eventId]);
   const others = (entries, fallback) => [...list(entries), ...fallback].filter((entry) => entry?.eventId && !used.has(entry.eventId) && used.add(entry.eventId));
   const stories = others(list(written?.stories).filter((story) => story?.headline && story.text), set.stories).slice(0, 2);
+  // Archive the reports with their edition. A later war, a move or another
+  // newspaper must never change what was in an earlier issue.
+  const supplements = news.filter((event) => event.warId).slice(0, 5).map((event) => ({
+    kind: "war", headline: event.title, text: sentences(event.description, 5, 1000), eventId: event.id,
+    countries: countriesOf(event), standfirst: event.date,
+  }));
+  for (const [kind, part] of [["letters", written?.letter], ["abroad", written?.abroad], ["town", written?.town]]) {
+    const source = news.find((event) => event.id === part?.eventId);
+    if (!source || !part?.text || !part.headline) continue;
+    const town = clean(world.person?.town, 100);
+    const foreign = countriesOf(source).find((name) => fold(name) !== fold(player));
+    if ((kind === "town" && !town) || (kind === "abroad" && !foreign)) continue;
+    const local = [lead, ...stories].find((item) => item.eventId === source.id);
+    supplements.push({
+      kind, headline: part.headline, text: part.text, eventId: source.id,
+      countries: kind === "abroad" ? [foreign] : [],
+      standfirst: kind === "town" ? town : kind === "abroad" ? local?.headline || source.title : source.title,
+    });
+  }
   return normalizeEdition({
     ...written, id: `edition-${number}-${date}`, number, round, date, from: last?.date || startDate, special, asked, lead, stories, briefs: others(written?.briefs, [...set.briefs, ...set.stories.map((story) => ({ text: story.headline, eventId: story.eventId }))]).slice(0, BRIEFS),
     figures: figuresFor(world, player, last), ...(voters === null ? {} : { voters }), eventIds: news.map((event) => event.id),
+    supplements,
   });
 };
 

@@ -12,6 +12,34 @@ const events = [
   event("f", "2026-08-21"), event("g", "2026-08-22"), event("h", "2026-08-23"),
 ];
 const player = "Aland";
+
+test("inside pages keep a snapshot of public news and carry only their own edition's sources", () => {
+  const front = event("shore", "2026-06-01", { warId: "war", places: [{ kind: "country", name: "Bland" }] });
+  const sealed = event("sealed", "2026-06-01", { warId: "war", description: "Confidential." });
+  const news = newsSince([front, sealed], null, { player, hidden: new Set(["sealed"]) });
+  const options = { player, town: "Brook", date: "2026-06-01", world: { person: { town: "Brook" } } };
+  const request = buildNewspaperRequest(news, options);
+  assert.ok(request.tool.schema.properties.town);
+  assert.deepEqual(request.tool.schema.properties.abroad.properties.event.enum, [1]);
+  assert.doesNotMatch(request.userMessage, /Confidential/);
+  const item = { headline: "A closed port", text: "The ferry has stopped.", event: 1 };
+  const written = readNewspaper({ lead: item, town: item, letter: item, abroad: { ...item, headline: "Last boat for home" } }, news);
+  const first = editionFrom(written, news, options);
+  assert.deepEqual(first.supplements.map((part) => part.kind), ["war", "letters", "abroad", "town"]);
+  assert.ok(first.supplements.every((part) => part.eventId === "shore"));
+  assert.deepEqual(first.supplements[2].countries, ["Bland"]);
+  assert.equal(first.supplements[2].standfirst, "A closed port");
+  assert.equal(first.supplements[3].standfirst, "Brook");
+  options.world.person.town = "Another town";
+  const hidden = { ...first.supplements[0], eventId: "sealed", text: "Confidential." };
+  const saved = normalizeNewspaper({ editions: [{ ...first, supplements: [...first.supplements, hidden] }] });
+  assert.deepEqual(saved.editions[0], first);
+  assert.equal(editionFrom(null, news, options).supplements[0].headline, front.title);
+  const home = [event("only", "2026-06-02", { places: ["country: Aland"] })];
+  const tool = buildNewspaperRequest(home, { player }).tool;
+  assert.ok(!tool.schema.properties.town && !tool.schema.properties.abroad);
+  assert.equal(editionFrom(readNewspaper({ letter: { ...item, event: 8 }, town: item, abroad: item }, home), home, about).supplements, undefined);
+});
 const world = { countryStats: { Aland: { stability: 50, economy: { gdpGrowth: 2, inflation: 30, unemployment: 7 } } } };
 const about = { world, player, date: "2026-08-31", startDate: "2026-07-15", round: 2 };
 const paperOf = (list = events, extra = {}) => withEdition(null, editionFrom(null, newsSince(list, null, { player }), { ...about, ...extra }), { name: "The Aland Herald", motto: "Read by all" });

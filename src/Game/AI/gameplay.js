@@ -15334,7 +15334,7 @@ export const printNewspaper = async ({ hidden = [], special = false, asked = tru
       figures: isCompleteCountryStatSheet(sheet) ? moved.map(({ what, now, was }) => `${what} ${now}${was === undefined || was === now ? "" : ` (was ${was})`}`).join(", ") : "",
       home: home?.forces.map((force) => `${force.name}: ${force.wants}`).filter((line) => !line.endsWith(": ")).join("\n") ?? "",
       before: normalizeArray(paper?.editions).map((edition) => edition.lead.headline),
-      ...(person ? { person: `${person.name}, ${person.work},`, leader: normalizeString(governs(world, player)?.name) } : {}),
+      ...(person ? { person: `${person.name}, ${person.work},`, town: person.town, leader: normalizeString(governs(world, player)?.name) } : {}),
     }));
     written = readNewspaper(answer, news);
   } catch (error) {
