@@ -21104,7 +21104,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const campaign = activeCampaignId();
   const { person, context } = await talkOf(who);
   // (The last two pages with them are told anyway: personTalk.js whatTheyKnow.)
-  const lived = person.diary.filter((entry) => wasThere(entry, who) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry) => entry.id);
+  const lived = person.diary.filter((entry) => wasThere(entry, who, person) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry) => entry.id);
   const recalled = await recallPages(person, words, { who, skip: new Set(lived), most: 3, signal });
   const about = { ...context, recalled, shared: await loreFor(loreKnownTo(person, person.people.find((one) => one.name === who)).filter((passage) => passage.known !== "all" || person.lore.length < 12), words, { most: 4, signal }), roll: hash(`${who}:${context.date}:times`) };
   // (First what they say, as anybody talks; then what it settles.)

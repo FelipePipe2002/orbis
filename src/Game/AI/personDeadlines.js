@@ -3,6 +3,7 @@
 import { factLines } from "../../runtime/facts.js";
 import { addGameDays, compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { hasTalkNote } from "../../runtime/person.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { dayName } from "./personRequest.js";
 
@@ -52,7 +53,7 @@ export const previousTalk = (lines, one, player, date) => {
 // A fact's 'since' can be the date a whole month was read. It tells us
 // when the note was made, not necessarily when the promise was made.
 // Never discard a debt just because its original due date has passed.
-export const talkFacts = (person, one, date) => factLines(person, {
+export const talkFacts = (person, one, date) => factLines({ ...person, facts: (person.facts ?? []).filter(visibleRecord) }, {
   about: [one.name],
   render: (line, fact) => {
     if (!isGameDate(date)) return line;
@@ -71,7 +72,7 @@ export const talkFacts = (person, one, date) => factLines(person, {
 // reveal what others said in confidence, or what happens if nobody acts.
 export const talkTiming = (person, one, date) => {
   if (one.animal || !isGameDate(date)) return "";
-  const dated = (person.threads ?? []).filter((item) => item.who === one.name && isGameDate(item.due || item.pastDue));
+  const dated = (person.threads ?? []).filter((item) => visibleRecord(item) && item.who === one.name && isGameDate(item.due || item.pastDue));
   const before = dated.filter((item) => compareGameDates(item.due || item.pastDue, date) < 0);
   const current = dated.filter((item) => item.due && compareGameDates(item.due, date) >= 0);
   return [

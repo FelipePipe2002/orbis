@@ -123,7 +123,9 @@ const PAGE_READ = 900;
 // Only the latter record who was there, by the people named or the lines they spoke.
 const canRecall = (entry) => ["opening", "plan", "people", "heard", "story"].includes(entry.kind)
   || (entry.kind === "days" && (entry.you || entry.lines?.length));
-export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => canRecall(entry) && (!who || wasThere(entry, who)) && !skip.has(entry.id)).map((entry) => {
+export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => canRecall(entry) && (!who || wasThere(entry, who, person)) && !skip.has(entry.id)).map((page) => {
+  // A witness knows the scene, not what the player typed to start it.
+  const entry = who && page.plan ? { ...page, plan: "" } : page;
   const other = person.people.find((one) => one.name === entry.who);
   return { id: entry.id, text: `${other ? `${other.name}, ${other.is}. ` : ""}${entry.plan ? `${text(saidOf(entry), 160)}. ` : ""}${entry.title}. ${pageTold(entry, PAGE_READ)}`, told: `${pageLine(entry, PAGE_READ)}${entry.turned && !entry.lines?.length ? ` ${entry.turned}` : ""}` };
 });

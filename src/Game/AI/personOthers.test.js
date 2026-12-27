@@ -95,6 +95,18 @@ test("what they write is on a page of its own and in the talk; what they do not 
   assert.deepEqual([post.author, post.text, post.reach.likes < 2000], ["Nico Paz", "Pump day", true]);
 });
 
+test("a private turn of events remains in the speaker's life without being given to the dialogue writer", () => {
+  const who = "Nico Paz";
+  const person = normalizePerson(withOwnLives(carlos(), [
+    { who, date: from, text: "The pump has broken." },
+    { who, date: to, text: "The price was 740.", secret: true, matter: { ...matter(), secret: true } },
+  ], { to }));
+  const request = buildTalkRequest(person, who, "Any news?", { date: to });
+  assert.match(request.systemPrompt, /The pump has broken/);
+  assert.doesNotMatch(JSON.stringify(request), /740|Dario Luna/);
+  assert.equal(person.people[1].own.at(-1).text, "The price was 740.");
+});
+
 test("in a talk they know their own life, and what they have told is known", () => {
   const person = withOwnLives(carlos(), [readLife(null, { ...move({ tells: false, posts: false }), matter: matter() })], { to });
   const { systemPrompt, tool } = buildTalkRequest(person, "Nico Paz", "How are you?", { date: to });

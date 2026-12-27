@@ -183,7 +183,7 @@ const normalizePlace = (raw) => {
   return raw && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { name: clean(raw.name, 80), lng, lat } : null;
 };
 // A scene as it is read: who says or does what. No `who` is what happens; `me`, the player's own words.
-const normalizeLines = (raw) => list(raw).map((line) => ({ who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
+const normalizeLines = (raw) => list(raw).map((line) => ({ ...privacyOf(line), who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
 // A player can leave the scene before the result is known. The choice lasts until the result replaces it.
 export const sceneClosed = (entry) => entry?.over === true || entry?.hangs?.closed === true;
 const normalizeEntry = (raw) => {
@@ -193,6 +193,7 @@ const normalizeEntry = (raw) => {
     ? { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400), ...(raw.hangs.closed === true ? { closed: true } : {}) } : null;
   const closed = sceneClosed({ over: raw.over, hangs });
   return {
+    ...privacyOf(raw),
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
@@ -288,10 +289,21 @@ export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|thei
 // no longer what: "the very delivery route you need to take to pay your rent", 2026-12-24.)
 export const pageTold = (entry, most = 600) => clean(entry?.you && !entry.lines?.length ? `(“You” is the player.) ${entry.text}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
 
-// Whether somebody was in a page: it is about them, or they speak in it.
-// (A page told to "you" names those who are in it, by their first name mostly: a flatmate did not know of the dinner she had been cooked.)
-const isNamed = (told, name) => { const words = ` ${String(told ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `; return [name, name.split(" ")[0]].some((one) => one.length > 2 && words.includes(` ${one.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `)); };
-export const wasThere = (entry, name) => entry?.who === name || list(entry?.lines).some((line) => !line.me && line.who === name) || (entry?.you === true && isNamed(entry.text, name));
+// An explicit conversation belongs to its participants. Only prose without
+// a speaker or addressee needs the older name-based evidence of presence.
+const nameWords = value => " " + value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+export const wasThere = (entry, name, person) => {
+  if (!name || !visibleRecord(entry)) return false;
+  const lines = list(entry.lines);
+  if (!lines.every(visibleRecord)) return false;
+  if (entry.who === name || lines.some(line => !line.me && line.who === name)) return true;
+  if (entry.who || lines.length || entry.kind === "heard" || !entry.you) return false;
+  const prose = nameWords(String(entry.text ?? "").replace(/“[^”]*”|«[^»]*»|"[^"]*"|「[^」]*」/gu, " "));
+  const first = name.split(" ")[0];
+  if (first !== name && prose.includes(nameWords(name))) return true;
+  return first.length > 2 && prose.includes(nameWords(first))
+    && ![...list(person?.people), ...list(person?.archive)].some(one => one.name !== name && fold(one.name.split(" ")[0]) === fold(first));
+};
 
 // What things cost there, for whoever is asked for a price: about, by what people earn.
 export const pricesTold = (money) => { const about = (share) => moneyText(round2(money.usual * share), money.unit); return `An ordinary month's pay is ${about(1)}; a small flat costs about ${about(0.33)} a month, a room ${about(0.16)}, a week's food ${about(0.09)}, an evening out ${about(0.03)}, a day's casual work brings ${about(0.045)}.`; };

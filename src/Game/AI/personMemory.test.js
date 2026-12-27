@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
-import { buildTalkRequest } from "./personTalk.js";
+import { buildLinesRequest, buildSaidRequest, buildTalkRequest } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -77,6 +77,48 @@ test("the page that has to do with what is said comes back, of those lived with 
   assert.deepEqual(await nearestTo(reader(), "My phone rang", pages), []);
   assert.deepEqual(await nearestTo(reader(async () => null), "Where is my money?", pages), [], "and without a model nothing comes back");
   assert.match(buildTalkRequest(person, "Nico Paz", "Where is my money?", { date: START, recalled: [found.told] }).systemPrompt, /Comes back to Nico Paz now, from long ago: .*Three Hundred/);
+});
+
+test("a mention does not share a private exchange or a player's intentions with the person named", () => {
+  const [owner, guest, other] = ["Mira Lin", "Ana West", "Ana Grey"];
+  const person = normalizePerson({
+    name: "Jo Vale", ready: true, people: [owner, guest, other].map(name => ({ name, is: "a friend" })),
+    diary: [
+      { id: "a", kind: "heard", who: owner, text: "Mira writes that Ana West must not know about the kiln." },
+      { id: "b", kind: "plan", who: owner, plan: "Get her to sell it in secret", text: "Mira shows you the kiln for Ana." },
+      { id: "c", kind: "days", lines: [{ who: owner, says: "The kiln is ready for Ana." }], text: "Mira mentions Ana." },
+      { id: "d", kind: "opening", text: "“Ask Ana West about the kiln,” you say." },
+      { id: "e", kind: "days", text: "Ana pays for the kiln." },
+      { id: "f", kind: "story", text: "Ana West hangs a notice in the window." },
+      { id: "g", kind: "people", who: guest, private: true, text: "Private page." },
+      { id: "h", kind: "people", lines: [{ who: guest, hidden: true, says: "Private line." }] },
+    ].map(entry => ({ date: START, title: "The shop", you: true, ...entry })),
+    facts: [{ of: "Ana West", is: "Private note.", private: true }],
+    threads: [{ id: "t", who: guest, what: "Private deadline.", hidden: true, due: START }],
+    agreed: [{ id: "p", who: guest, text: "Private agreement.", hidden: true, day: START }],
+  });
+  const loaded = normalizePerson(JSON.parse(JSON.stringify(person)));
+  assert.equal(loaded.facts.length, 1);
+  assert.equal(loaded.threads.length, 1);
+  assert.equal(loaded.agreed.length, 1);
+  const saw = who => pagesAbout(loaded, { who });
+  assert.deepEqual(saw(owner).map(p => p.id), ["a", "b", "c"]);
+  assert.doesNotMatch(JSON.stringify(saw(owner)), /sell it in secret/);
+  assert.match(JSON.stringify(pagesAbout(loaded)), /sell it in secret/);
+  assert.deepEqual(saw(guest).map(p => p.id), ["f"]);
+  assert.deepEqual(saw(other), []);
+  const about = "Who hangs a notice in the window?";
+  assert.match(buildSaidRequest(loaded, other, about, { date: START }).systemPrompt, /You were not there/);
+  assert.doesNotMatch(buildSaidRequest(loaded, guest, about, { date: START }).systemPrompt, /You were not there/);
+  for (const name of [owner, guest, other]) {
+    const context = { date: START, recalled: saw(name).map(p => p.told) };
+    for (const request of [buildSaidRequest(loaded, name, "Any news?", context),
+      buildTalkRequest(loaded, name, "Any news?", context), buildLinesRequest(loaded, name, context)]) {
+      assert.doesNotMatch(request.systemPrompt, /Private (note|deadline|agreement|page|line)|sell it in secret/);
+      assert.equal(request.systemPrompt.includes("kiln"), name === owner);
+      assert.equal(request.systemPrompt.includes("hangs a notice"), name === guest);
+    }
+  }
 });
 
 test("the opening and ordinary scenes can return to a witness, without repeating recent pages", async () => {

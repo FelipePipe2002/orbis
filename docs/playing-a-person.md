@@ -120,6 +120,8 @@ Asked for by the same player: general abilities everybody has, custom skills fro
 
 ## A talk that went in circles
 
+Recent memories and older diary search use the same witness check. A letter or a conversation with named participants belongs to those people. Mentioning a third party does not give them the exchange. Witnesses see the resulting scene without the player's original instructions. Private pages, lines, notes, dates and agreements stay out of the speaker's evidence. An older scene with no participant list can still be found by a name in the narration outside quoted speech. A shared first name is insufficient. This fallback cannot prove attendance from prose alone.
+
 A landlord had come to offer a neighbourhood delivery job. Asked about it, he spoke of "the very delivery route you need to take to pay your rent" and a Chinese blockade, five times over (2026-12-24). Every cause was ours:
 
 - **He had forgotten it.** Since pages of the diary are scenes, a visit has `lines` and no `text`, and the talk read only `text`. `pageTold` gives both.
@@ -158,6 +160,7 @@ To play one again: the scripts are not kept; `gp.bringPersonToLife`, `simulateTi
 - **Each has one matter at a time** (`matter`), in a part of life the dice pick (`AREAS`), so that not everybody has the same. Left to choose, the 9B gave everybody a loaf of bread and a wet fuse box.
 - The five closest contacts take turns first, starting with whoever has gone longest without progress. The weekly check still moves at most five people, starts at most three stories and allows one letter in a week or two on a longer skip. Busy people can make progress without writing. A private step never uses up a letter.
 - In **Myself → People**, the three latest updates each person has shared appear with their dates. A newer secret cannot displace those updates. Someone who has yet to tell you their news can still do so in a talk.
+- Private developments stay with the owner in the save. When writing dialogue the speaker can draw on the parts they are willing to share. Neither a secret update nor its private outline goes into those requests.
 - **It is laid out once, from its first step to a good and a bad end** (`buildMatterRequest`, some 5 s). Asked week by week what comes next, the 9B told the last week again, whatever it was told of not doing so. From then on the game takes the next step by itself, about every other week, and the dice choose the end; whoever the player has talked with lately fares better.
 - **Only their words are asked for after that** (`buildNewsOfRequest`, some 2 s), and only where they write or post. A step told a second time by the model came out thinner, so its own sentence is kept as it is.
 - **The player is not named where it is laid out**, nor is their home or trouble: told of a man over a bakery with a cat and a rent to pay, it gave his mother a sick cat, his boss the bakery's debt and his friend the rent. Told his name, it had him lend the money.
