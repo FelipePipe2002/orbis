@@ -82,7 +82,8 @@ const NEW_UPDATES = [
           "One good deed can no longer fulfil two wishes in a row for the same person.",
           "A missed deadline stays in the past unless someone sets a new date.",
           "Open People in Myself to see the last three updates each person shared with you.",
-          "Mentioning someone in a private conversation no longer gives them the whole conversation."
+          "Mentioning someone in a private conversation no longer gives them the whole conversation.",
+          "People remember the scene where you became friends, fell out or made up.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

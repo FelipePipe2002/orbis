@@ -87,6 +87,24 @@ const LINES_MOST = 90;
 const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
 const FAME_MOST = 40;
+// A scene that changed a relationship outlasts the next small favour.
+export const BOND_STEPS = ["Became friends", "Shared a secret", "Stood up for you", "Became rivals", "Fell out", "Made up"];
+const keptMoment = moment => visibleRecord(moment) && BOND_STEPS.includes(moment.kind) && clean(moment.date, 20) && clean(moment.text, 200)
+  ? { moment: { kind: moment.kind, date: clean(moment.date, 20), text: clean(moment.text, 200) } } : {};
+const earnedMoment = (one, change) => {
+  const kind = change.moment?.kind;
+  const before = one.moment?.kind;
+  if (one.animal || !kind || before === kind) return {};
+  if (change.up === ["Became rivals", "Fell out"].includes(kind)) return {};
+  // Being friendly after a quarrel does not settle it. Nor is a small
+  // kindness enough to replace a confidence with a first friendship.
+  const estranged = before === "Fell out" || before === "Became rivals";
+  if (kind === "Made up" ? !estranged : change.up && estranged) return {};
+  if (kind === "Became friends" && (before || one.feels < 55)) return {};
+  if (kind === "Shared a secret" && one.feels < 65) return {};
+  return keptMoment(change.moment);
+};
+
 // Retain up to three shared updates alongside the last five steps.
 // A whole private matter should not erase what the player just learned.
 const keepNews = all => {
@@ -140,6 +158,7 @@ const normalizeKnown = (raw) => {
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
     ...(clean(raw.portrait, 520) ? { portrait: clean(raw.portrait, 520) } : {}), ...(clean(raw.hides, 230) ? { hides: clean(raw.hides, 230) } : {}),
     // What last brought them closer or further away: what a player reads beside how they feel.
+    ...keptMoment(raw.moment),
     ...(clean(raw.why?.text, 160) ? { why: { ...privacyOf(raw.why), text: clean(raw.why.text, 160), date: clean(raw.why.date, 20), up: raw.why.up === true } } : {}),
     // How much closer they have come on the last day they did (grownBy).
     ...(clean(raw.risen?.date, 20) ? { risen: { date: clean(raw.risen.date, 20), by: Math.max(0, sum(raw.risen.by)) } } : {}),
@@ -915,7 +934,10 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, ...(one.story ? { text: one.story, ...chained(one) } : { lines: [{ who: one.who, says: one.message }] }) });
   }
   // (What the days have done between them and the others, with the reason: AI/personChain.js.)
-  for (const one of list(lived?.bonds)) people = people.map((other) => (fold(other.name) !== fold(one.who) ? other : { ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0], why: { text: one.because, date: to, up: one.up === true } }));
+  for (const one of list(lived?.bonds)) people = people.map(other => fold(other.name) !== fold(one.who) ? other : {
+    ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0],
+    ...earnedMoment(other, one), why: { text: one.because, date: to, up: one.up === true },
+  });
   for (const one of list(lived?.met)) ({ people, archive } = withMet({ ...person, people, archive }, { ...one, feels: one.feels ?? 54 }, { date: to }));
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...(one.hangs ? { hangs: { went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });

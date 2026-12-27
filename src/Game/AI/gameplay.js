@@ -20956,7 +20956,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       pages.push(...some.flatMap(({ nr }) => [...got, ...more].find((page) => page.nr === nr) ?? []));
     }
     if (pages.length < events.length / 2) throw new Error("Too few pages came.");
-    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, { ...there, residence: termAt(life, person, targetDate) }), signal }), writer, { last: pages.at(-1).text });
+    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, { ...there, residence: termAt(life, person, targetDate) }), signal }), writer, { last: pages.at(-1).text, pages });
     // Where each page is, for the map: a town it names, or else where they live in these days.
     try {
       const gazetteer = buildPlacementGazetteer(await lazyLookupContext({ world: bundle.world })(), bundle.world);

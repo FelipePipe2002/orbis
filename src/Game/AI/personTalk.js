@@ -60,6 +60,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "") => [
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
   ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
+  visibleRecord(one.moment) ? `- Between you and ${person.name} on ${one.moment.date} (the page calls ${person.name} "you"): ${one.moment.kind}. ${rememberedBy(person, one, one.moment.text)}` : "",
   ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${rememberedBy(person, one, page)}`),
   ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => wasThere(entry, one.name, person) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${rememberedBy(person, one, pageTold(entry, index === all.length - 1 ? 1200 : 700))}`),

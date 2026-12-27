@@ -13,7 +13,7 @@
 import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { asPublic, privateIdentity, seemsOf } from "../../runtime/lore.js";
-import { feelingWord, inTheirWords, moneyText, planMoney, splitWords } from "../../runtime/person.js";
+import { BOND_STEPS, feelingWord, inTheirWords, moneyText, planMoney, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { readCould } from "./personDeeds.js";
 import { rightDays } from "./personSlips.js";
@@ -360,6 +360,8 @@ export const buildLeftRequest = (person, pages, { language = "", residence = nul
     // (How a page moves people: a flatmate had been cooked for, laughed with and helped, and was "neutral" for a month.)
     ...(person.people.length ? { bonds: { type: "array", minItems: 0, maxItems: 4, description: `Those to whom ${person.name} has come closer, or who have cooled, by what they went through on these pages, as the other one sees it: what they do not know moves nobody. Small kindnesses count. Only where something has really passed between them.`, items: record({
       who: pick(person.people.map((one) => one.name)), now: pick([CLOSER, COLDER]), because: words(12, 130, "By what, in a few words, as one would remember it: \"You carried her bags up five floors.\" To the player, who is \"you\"."),
+      turn: pick(["ordinary", ...BOND_STEPS], "Usually ordinary. Only a decisive scene changes a relationship. They choose friendship, confide in you, defend you against someone, become rivals, break with you or settle an earlier quarrel. Helping, teasing or disagreeing alone is ordinary."),
+      scene: words(0, 180, "For a change, quote the exact words or action that made the difference. Empty for ordinary."),
     }) } } : {}),
     met: { type: "array", minItems: 0, maxItems: 2, description: `Whom ${person.name} has got to know on these pages, by a name, and will go on seeing. Nobody known already, and nobody who only sold a ticket.`, items: record({
       name: words(2, 50, "The name, as it stands on the page."), is: words(4, 70, `What they are to ${person.name}: "a neighbour from the third floor".`),
@@ -372,8 +374,21 @@ export const buildLeftRequest = (person, pages, { language = "", residence = nul
 });
 // (`last`: the last page. What is asked stands on it: with nobody asking, it gave its own question back, "What does this last page leave?")
 const onPage = (ask, last) => { const first = bare(ask).split(" ").slice(0, 4).join(" "); return !last || bare(last).includes(first) ? ask : ""; };
-export const readLeft = (answer, person = null, { last = "" } = {}) => ({
-  bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150) })),
+const momentOf = (one, pages, person) => {
+  if (!BOND_STEPS.includes(one.turn)) return {};
+  const plain = value => value.replace(/[“”]/g, '"').replace(/’/g, "'").toLowerCase();
+  const quote = plain(text(one.scene, 180)).replace(/^"|"$/g, "");
+  if (quote.length < 8) return {};
+  for (const page of pages.slice(-9).reverse()) {
+    const at = plain(page.text || "").indexOf(quote);
+    if (at >= 0 && wasThere({ ...page, you: true }, one.who, person)) {
+      return { moment: { kind: one.turn, date: page.date, text: page.text.slice(at, at + quote.length) } };
+    }
+  }
+  return {};
+};
+export const readLeft = (answer, person = null, { last = "", pages = [] } = {}) => ({
+  bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150), ...momentOf(one, pages, person) })),
   met: list(answer?.met).map((one) => ({
     name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80),
     ...(["yes", "no"].includes(one.nearby) ? { at: one.nearby === "yes" ? "school" : "elsewhere" } : {}),

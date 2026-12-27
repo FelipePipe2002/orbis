@@ -14,6 +14,21 @@ const country = (sheet, world = {}) => ({
     world: { countryStats: { West: sheet }, ...world },
 });
 
+test("returning shows the shared news and the remembered scene, even at the same warmth", () => {
+    const contact = { name: "Lei", is: "a neighbour", feels: 64 };
+    const earlier = life({ people: [contact] });
+    const now = life({ people: [{ ...contact,
+        moment: { kind: "Became friends", date: "2020-05-22", text: "We are friends." },
+        own: [{ date: "2020-05-23", text: "The shop opens.", known: true },
+            { text: "Bank loan.", secret: true, known: true }, { text: "A surprise." }],
+    }] });
+    const changes = roundStatChanges(now, earlier);
+    assert.deepEqual(changes.map(row => row.before), ["2020-05-22 · Became friends · We are friends.", "2020-05-23 · The shop opens."]);
+    assert.deepEqual(roundStatChanges(earlier, now).map(row => row.after), changes.map(row => row.before));
+    now.world.person.people[0].moment.private = true;
+    assert.equal(roundStatChanges(now, earlier).length, 1);
+});
+
 test("Myself and Return show the player's property and grants without exposing private notes", () => {
     const key = { kind: "owner", of: "brass key", by: "Jo", to: "Lee", is: "A private note." };
     const permission = { kind: "permission", by: "Lee", to: "Jo", of: "use the workshop on Tuesdays", is: "A private note." };

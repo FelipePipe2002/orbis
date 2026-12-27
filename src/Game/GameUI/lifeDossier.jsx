@@ -10,6 +10,7 @@ import { isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
 import { forLife, hasLived, healthWord, moneyText, moodWord, sharedNews, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
@@ -221,6 +222,10 @@ const People = ({ person, life, date }) => {
         {[...person.people].sort((one, other) => Number(waiting.has(other.name)) - Number(waiting.has(one.name)) || one.feels - other.feels).map((one) => (
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
+            {visibleRecord(one.moment) && <div style={{ ...textStyle, marginBlock: "0.35rem", borderInlineStart: "2px solid var(--orb-muted)", paddingInlineStart: "0.55rem" }}>
+                <b>{one.moment.kind}</b>{" · "}<span data-no-translate>{formatGameDateReadable(one.moment.date, "D MMM YYYY")}</span>
+                <div data-no-translate style={{ fontStyle: "italic" }}>{one.moment.text}</div>
+            </div>}
             {one.why?.text && !one.why.private && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true"><Icon name={one.why.up ? "up" : "down"} /></span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
             <RecentNews one={one} />
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}

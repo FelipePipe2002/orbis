@@ -3,6 +3,37 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { isStuck, entersMeetingName, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
+import { buildSaidRequest } from "./personTalk.js";
+
+test("a decisive moment stays with the witness after an ordinary favour and a reload", () => {
+  const who = "Tom Boot";
+  const line = "We’re friends, then.";
+  const date = "2026-03-09";
+  const page = { date, text: 'Tom Boot nods. “' + line + '”' };
+  const answer = { who, now: "closer", because: "You agreed to be friends.", turn: "Became friends", scene: '"We\'re friends, then."' };
+  const advance = (person, changes, pages = [page]) => {
+    const { bonds } = readLeft({ bonds: [{ ...answer, ...changes }] }, person, { pages });
+    return withDaysLived(person, { bonds }, { from: date, to: "2026-03-15", round: 3 });
+  };
+  const step = person => person.people.find(one => one.name === who).moment;
+  const met = advance(eli, {});
+  const moment = { kind: answer.turn, date, text: line };
+  assert.deepEqual(step(met), moment);
+  const saved = normalizePerson(JSON.parse(JSON.stringify(advance(met, { turn: "ordinary", because: "You brought the bread." }))));
+  assert.deepEqual(step(saved), moment);
+  assert.ok(buildSaidRequest(saved, who, "Hello", { date }).systemPrompt.includes(line));
+  assert.equal(step(advance(eli, { scene: "No such scene." })), undefined);
+  assert.equal(step(advance(eli, {}, [{ ...page, who: "Ida Marsh" }])), undefined);
+  assert.equal(step(advance(eli, {}, [{ ...page, secret: true }])), undefined);
+  assert.equal(step(advance(eli, { turn: "Made up" })), undefined);
+  assert.equal(step(advance(eli, { turn: "Shared a secret" })), undefined);
+  assert.equal(step(advance(eli, { now: "colder" })), undefined);
+  assert.equal(step(advance(eli, { turn: "Stood up for you" })).kind, "Stood up for you");
+  assert.equal(step(advance(eli, { now: "colder", turn: "Became rivals" })).kind, "Became rivals");
+  const left = advance(saved, { now: "colder", turn: "Fell out" });
+  assert.equal(step(advance(left, {})).kind, "Fell out");
+  assert.equal(step(advance(left, { turn: "Made up" })).kind, "Made up");
+});
 
 const eli = normalizePerson({ name: "Eli Marsh", ready: true, about: "I am a carpenter's son.", money: { unit: "$", inHand: 5, usual: 80 }, people: [{ name: "Ida Marsh", is: "his mother", feels: 80 }, { name: "Tom Boot", is: "a friend", feels: 60 }], skills: [{ name: "Flying", value: 4 }, { name: "Carving", value: 60 }], plans: [{ id: "k", text: "I ask the knight to move {it does}" }] });
 const roll = () => 0.4;

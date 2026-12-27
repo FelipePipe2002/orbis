@@ -1,7 +1,7 @@
 /*! Orbis — changes on the player's sheets, AGPL-3.0-or-later (see LICENSE). */
 import { livesInWorld, stageTold } from "../../runtime/lifeWorld.js";
 import { formatMilitaryPower, militaryProfile } from "../../runtime/militaryPower.js";
-import { livesAsPerson, moneyText, normalizePerson } from "../../runtime/person.js";
+import { livesAsPerson, moneyText, normalizePerson, sharedNews } from "../../runtime/person.js";
 import { resolvePolityIdentity } from "../../runtime/polityIdentity.js";
 import { intelligenceOf } from "../../runtime/spycraft.js";
 import { DEFAULT_STAT_INDEX_ROWS, flattenStatSheetRows, readCustomStatNumber } from "../../runtime/statIndexDefinitions.js";
@@ -51,7 +51,13 @@ function personal({ game, world }, add) {
     }
     const levels = ["", "People talk of it", "It has changed your days", "Life is upside down"];
     for (const time of person.times) add(time.name, levels[time.level], "times/" + time.id);
-    for (const { name, feels } of person.people) add(`People you know · ${name}`, score(feels));
+    for (const one of person.people) {
+        const { name, feels, moment } = one;
+        add(`People you know · ${name}`, score(feels));
+        if (visibleRecord(moment)) add(name, [moment.date, moment.kind, moment.text].join(" · "), "moment/" + name);
+        const news = sharedNews(one).map(entry => [entry.date, entry.text].filter(Boolean).join(" · "));
+        if (news.length) add(name, news.join("\n"), "news/" + name);
+    }
     for (const { name, date } of person.lost ?? []) add(`Those you have lost · ${name}`, date);
 }
 

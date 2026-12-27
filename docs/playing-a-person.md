@@ -155,6 +155,8 @@ To play one again: the scripts are not kept; `gp.bringPersonToLife`, `simulateTi
 
 ## Lives of their own
 
+**Myself → People** keeps the most recent turning point in a relationship, with a date and the words on the page. It appears again in the next talk and in the preview of a return. The usual end-of-round reading (`personChain.js`) can identify a friendship, confidence, defence, rivalry, falling-out or reconciliation. The game checks the quotation, who was there and the direction of the change. Friendship requires at least 55 warmth and confiding requires 65. Reconciliation needs a prior quarrel or rivalry. A small kindness still affects warmth without erasing the scene. Old saves start without a recorded turning point.
+
 "Other characters does not advance in their life … make it feel that the world is real and things advance if you do nothing" (2026-12-24). `AI/personOthers.js`, `whoMoves` and `withOwnLives` in `runtime/person.js`.
 
 - **Each has one matter at a time** (`matter`), in a part of life the dice pick (`AREAS`), so that not everybody has the same. Left to choose, the 9B gave everybody a loaf of bread and a wet fuse box.
