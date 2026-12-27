@@ -1,5 +1,6 @@
 /*! Open Historia — portions (reasoning toggle + small-screen menu) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-import { Button, Icon, Panel } from "./orbis/parts.jsx";
+import { Button, Icon, Label, Panel } from "./orbis/parts.jsx";
+import { guidePreferences } from "./guideInvitation.js";
 import "./orbis/settings.css";
 import { Tool } from "./orbis/Frame.jsx";
 import React, { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -586,6 +587,16 @@ const Toggle = ({ label, enabled, onToggle, disabled = false, inactive = "" }) =
         <span className="pref-track" data-inactive={Boolean(inactive)} aria-hidden="true" />
     </button>
 );
+
+function TutorialChoice({ mode, label }) {
+    const [ask, setAsk] = useState(() => guidePreferences.shouldAsk(mode));
+    const toggle = () => {
+        guidePreferences.setAsking(mode, !ask);
+        setAsk(!ask);
+    };
+    return <Toggle label={label} enabled={ask} onToggle={toggle}
+        inactive={guidePreferences.sessionOnly(mode) ? "This choice lasts until you close the app." : ""} />;
+}
 
 const ApiProviderSelector = ({ provider, onProviderChange }) => {
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
@@ -3413,6 +3424,11 @@ const SettingsMenu = ({
             <QuickMenuPanel title="Help">
                 <div style={grid}>
                     {guide}
+                    <div role="group" aria-label="Offer the tutorial in new games">
+                        <Label as="div">Offer the tutorial in new games</Label>
+                        <TutorialChoice mode="person" label="Character games" />
+                        <TutorialChoice mode="government" label="Government games" />
+                    </div>
                     <QuickAction title="Wiki" description="How-to pages and setup help" symbol="book" href="/wiki/" />
                     <QuickAction
                         title={updateCheckResult.status === "checking" ? "Checking for updates…" : "Check for updates"}

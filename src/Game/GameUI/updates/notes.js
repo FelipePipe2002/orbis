@@ -63,7 +63,7 @@ const NEW_UPDATES = [
       lead: "Open How to play in the game menu. Follow a first day as a person or give your first orders as a government.",
       sections: [
         { heading: "Find your way", icon: "map", items: [
-          "New games offer a tutorial. You can turn off the invitation separately for character and government games.",
+          "In the game menu, open Help to turn tutorial invitations on or off separately for each kind of game.",
           "On desktop, pick a button to see what it does. Try a Find it challenge without sending messages or spending a turn.",
           "In Find a tool, search for a button by name to see where to find it and when you can use it.",
           "Reopen How to play to return to the same button, or choose Start over.",

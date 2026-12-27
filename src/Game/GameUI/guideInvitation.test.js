@@ -31,6 +31,7 @@ for (const mode of ["government", "person"]) {
         const open = () => createGuidePreferences(() => ({
             getItem: key => data.get(key),
             setItem: (key, value) => data.set(key, value),
+            removeItem: key => data.delete(key),
         }));
         const other = mode === "government" ? "person" : "government";
         assert.equal(open().shouldAsk(mode), true);
@@ -41,8 +42,37 @@ for (const mode of ["government", "person"]) {
         open().stopAsking(other);
         assert.equal(open().shouldAsk(mode), false);
         assert.equal(open().shouldAsk(other), false);
+        const running = open();
+        running.setAsking(mode, true);
+        assert.equal(running.shouldAsk(mode), true);
+        assert.equal(open().shouldAsk(mode), true);
+        assert.equal(open().shouldAsk(other), false);
+        assert.deepEqual([...data.keys()], [`orbis:tutorial:skip:${other}`]);
     });
 }
+
+test("a blocked change overrides an old device choice until the next successful write", () => {
+    const data = new Map([["orbis:tutorial:skip:government", "1"]]);
+    let blocked = true;
+    const prefs = createGuidePreferences(() => ({
+        getItem: key => data.get(key),
+        setItem: (key, value) => data.set(key, value),
+        removeItem(key) {
+            if (blocked) throw Error("Read only");
+            data.delete(key);
+        },
+    }));
+    prefs.setAsking("government", true);
+    assert.equal(prefs.shouldAsk("government"), true);
+    assert.equal(prefs.sessionOnly("government"), true);
+    assert.equal(prefs.sessionOnly("person"), false);
+    blocked = false;
+    prefs.setAsking("government", true);
+    assert.equal(prefs.sessionOnly("government"), false);
+    assert.equal(data.size, 0);
+    prefs.stopAsking("government");
+    assert.equal(prefs.shouldAsk("government"), false);
+});
 
 test("a device with storage disabled can still dismiss the invitation for this session", () => {
     const prefs = createGuidePreferences(() => { throw Error("Storage disabled"); });
@@ -50,6 +80,10 @@ test("a device with storage disabled can still dismiss the invitation for this s
     prefs.stopAsking("government");
     assert.ok(!prefs.shouldAsk("government"));
     assert.ok(prefs.shouldAsk("person"));
+    prefs.stopAsking("person");
+    prefs.setAsking("government", true);
+    assert.ok(prefs.shouldAsk("government"));
+    assert.ok(!prefs.shouldAsk("person"));
 });
 
 test("only starting a fresh game offers the tour, after the last setup step", () => {
