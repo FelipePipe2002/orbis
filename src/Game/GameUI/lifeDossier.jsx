@@ -20,6 +20,7 @@ import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, 
 import { KeptRules } from "./keptRules.jsx";
 import { LifeLore } from "./lifeLore.jsx";
 import { LifeProgress } from "./lifeProgress.jsx";
+import { lifeProperty } from "./lifeProperty.js";
 import { LifeRewrite, useLifeWriting } from "./lifeRewrite.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
@@ -148,6 +149,13 @@ const Life = ({ person, life, date, disabled }) => {
         <MissedResults person={person} life={life} date={date} disabled={disabled} />
         </Section>
     )}
+    {lifeProperty(person).map(({ label, items }) => (
+        <Section key={label} title={label}>
+            <ul data-no-translate style={{ margin: 0, paddingInlineStart: "1.6rem", lineHeight: 1.6, overflowWrap: "anywhere" }}>
+                {items.map(item => <li key={item}>{item}</li>)}
+            </ul>
+        </Section>
+    ))}
     <Section title="Your life">
     <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
     <EconomyCard label={isActiveFeatureEnabled("socialMedia") ? "Followers" : "Know your name"} value={person.followers.toLocaleString("en-US")} sub={RANK_TOLD[fameOf(person.followers)]} />

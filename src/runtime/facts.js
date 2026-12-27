@@ -19,8 +19,10 @@ export const normalizeFacts = (raw) => {
   const seen = new Set();
   const facts = list(raw).map((one, index) => ({
     id: clean(one?.id, 30) || `f-${index + 1}`, of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
-    ...(["name", "promise", "owner"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
+    ...(["name", "promise", "owner", "permission"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
+    ...(one?.hidden || one?.secret || one?.private || one?.visible === false || one?.revealed === false || one?.unrevealed ? { private: true } : {}),
     ...(one?.kind === "promise" && one.saidOn ? { saidOn: clean(one.saidOn, 20) } : {}),
+    ...(one?.kind === "permission" && one.revoked === true ? { revoked: true } : {}),
   })).filter((one) => one.of && one.is && !seen.has(one.id) && seen.add(one.id));
   // Old saves may already name two owners. Keep the latest statement.
   // A loan or an item's whereabouts still have their own ordinary note.
@@ -55,10 +57,12 @@ export const sameFact = (a, b) => {
   if (a.kind !== b.kind) return false;
   if (!a.kind) return sameOf(a.of, b.of);
   if (a.kind === "owner") return sameItem(a.of, b.of);
-  if (a.kind === "promise" && (a.by !== b.by || a.to !== b.to)) return false;
+  if ((a.kind === "promise" || a.kind === "permission") && (a.by !== b.by || a.to !== b.to)) return false;
   return a.of.toLowerCase() === b.of.toLowerCase();
 };
 export const factText = (one) => {
+  if (one.kind === "permission" && one.revoked) return `${one.by} withdrew permission. ${one.to} may no longer ${one.of}.`;
+  if (one.kind === "permission") return `${one.by} gave ${one.to} permission to ${one.of}. ${one.is}`;
   if (one.kind === "promise") return `${one.by} promised ${one.to} to ${one.of}. ${one.is}`;
   if (one.kind === "owner") return `${one.of} belongs to ${one.by}. ${one.is}`;
   if (one.kind === "name") return `${one.of}: ${one.is}${one.by ? ` (named by ${one.by})` : ""}${one.to ? ` with ${one.to}` : ""}`;
@@ -67,7 +71,16 @@ export const factText = (one) => {
 // `found` (AI/personFacts.js readFacts): { old: { id: { gone } or { is } }, fresh: [{ of, is }] }, or null where nothing could be read.
 export const withFacts = (person, found, { round, date }) => {
   if (!found) return person;
-  const kept = list(person.facts).flatMap((one) => { const now = found.old?.[one.id]; return now?.gone ? [] : [now?.is ? { ...one, ...now, since: date } : one]; });
+  const kept = list(person.facts).flatMap((one) => {
+    const now = found.old?.[one.id];
+    // Silence left the referee free to apply a different grant to the
+    // same person. A withdrawal is a fact until access is granted again.
+    if (now?.gone && one.kind === "permission") {
+      return [{ ...one, revoked: true, is: "Access withdrawn.", since: date }];
+    }
+    if (now?.gone) return [];
+    return [now?.is ? { ...one, ...now, since: date } : one];
+  });
   // Older saves can lack dates. A new transfer still takes precedence.
   const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
   return { ...person, facts: normalizeFacts(all) };
@@ -84,6 +97,31 @@ export const factLines = (person, { about = null, to = "", most = SHOWN_MOST, re
   return current.filter((one) => shown.has(one)).map((one) => render(factText(one), one));
 };
 
+// The referee can confuse two things belonging to the same person. Point
+// to the exact subject of this plan, never a hit on the person's name or
+// an incidental word in the account. A returned item is still relevant.
+export function factsForPlan(person, plan) {
+  const words = new Set(partsOf(plan));
+  let best = 0;
+  const matches = [];
+  for (const fact of list(person?.facts)) {
+    if (fact.private || !(fact.kind === "owner" || (fact.kind === "permission" && fact.to === person.name))) continue;
+    const subject = [...new Set(partsOf(fact.of))];
+    const hits = subject.filter(word => words.has(word));
+    if (!hits.length) continue;
+    // For a grant, the leading action alone does not identify the object.
+    if (fact.kind === "permission" && subject.length > 1 && hits.length === 1 && hits[0] === subject[0]) continue;
+    // A shared time or place at the end of a grant is weaker than
+    // its subject. Prefer an earlier match, then the fraction matched.
+    const score = hits.length / subject.length - subject.indexOf(hits[0]);
+    if (matches.length && score < best) continue;
+    if (score > best) matches.length = 0;
+    best = score;
+    matches.push(fact);
+  }
+  return matches.length > 2 ? [] : matches.map(factText);
+}
+
 // A named weekly arrangement can turn up twice, as a calendar hour and an
 // older note. Only the hour knows its current day, place and activity. Avoid
 // matching a name inside another word, or revising a separate one-off favour.
@@ -97,7 +135,7 @@ const namesMeeting = (line, key) => {
   });
 };
 const describesMeeting = (person, fact, hour) => {
-  if (!hour?.meeting || fact.kind === "owner") return false;
+  if (!hour?.meeting || fact.kind === "owner" || fact.kind === "permission") return false;
   if (fact.kind === "promise" && !((fact.by === person.name && fact.to === hour.with) || (fact.to === person.name && fact.by === hour.with))) return false;
   const name = meetingKey(hour.meeting);
   const line = fact.of + " " + fact.is;

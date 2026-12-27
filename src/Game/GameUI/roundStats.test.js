@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { roundStatChanges } from "./roundStats.js";
+import { lifeProperty } from "./lifeProperty.js";
+import { normalizePerson } from "../../runtime/person.js";
 
 const life = (person, gameDate = "2020-05-23") => ({
     game: { country: "West", gameDate },
@@ -10,6 +12,27 @@ const life = (person, gameDate = "2020-05-23") => ({
 const country = (sheet, world = {}) => ({
     game: { country: "West" },
     world: { countryStats: { West: sheet }, ...world },
+});
+
+test("Myself and Return show the player's property and grants without exposing private notes", () => {
+    const key = { kind: "owner", of: "brass key", by: "Jo", to: "Lee", is: "A private note." };
+    const permission = { kind: "permission", by: "Lee", to: "Jo", of: "use the workshop on Tuesdays", is: "A private note." };
+    const now = life({ facts: [key, permission, { ...key, of: "loan", by: "Lee", to: "Jo" },
+        { ...permission, to: "Joy" }, { ...permission, of: "enter the vault", hidden: true },
+        { ...key, of: "letter", private: true }, { ...key, of: "secret", visible: false },
+        { ...permission, of: "call the port", kind: "promise" }, { of: "You", is: "A private note." }] });
+    const earlier = life({ facts: [{ ...key, by: "Lee", to: "" }, { ...permission, revoked: true }] });
+    const loaded = normalizePerson(now.world.person);
+    const values = [
+        { label: "What you own", items: ["brass key"] },
+        { label: "Permission from", items: ["Lee · use the workshop on Tuesdays"] },
+    ];
+    assert.deepEqual(lifeProperty(loaded), values);
+    assert.deepEqual(lifeProperty(normalizePerson(loaded)), values);
+    const lost = values.map(({ label, items }) => ({ label, before: items[0], after: "—" }));
+    assert.deepEqual(roundStatChanges(now, earlier), lost);
+    assert.deepEqual(roundStatChanges(earlier, now), lost.map(({ label, before }) => ({ label, before: "—", after: before })));
+    assert.deepEqual(lifeProperty({}), []);
 });
 
 test("returning compares the two personal sheets in order, including zero, gains and losses", () => {

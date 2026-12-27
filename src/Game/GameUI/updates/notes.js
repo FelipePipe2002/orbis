@@ -75,6 +75,7 @@ const NEW_UPDATES = [
           "Find someone by name, check weekly meetings in Actions and keep your draft when trying an idea.",
           "End a scene when you are ready. Continuing your first scene keeps the day’s appointments.",
           "People use the name you gave them. Check Myself for a result your diary recorded but your sheet missed.",
+          "Myself now lists what you own and the permissions you have. What changed shows when you gain or lose them.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

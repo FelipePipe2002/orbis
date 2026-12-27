@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
+import { buildPlansRequest } from "./personRequest.js";
 import { buildIdeasRequest, layDays, readPages } from "./personChain.js";
 import { buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
@@ -123,6 +124,132 @@ test("a cited commitment in another language still needs the matching speaker an
   assert.equal(read()[0].by, "Pim Holt");
   talks[0].declined = true;
   assert.deepEqual(read(), []);
+});
+
+test("the actual plan referee sees separate grants after a month, and a withdrawal affects only its subject", () => {
+  const grant = (of, date, person, round) => {
+    const evidence = "You have my permission to " + of + ".";
+    const talks = [{ speaker: "Pim Holt", listener: person.name, text: evidence, date }];
+    const row = { kind: "permission", intent: "permission granted", source: "T1 (Pim Holt to Mara Lund)",
+      evidence, by: person.name, to: "Pim Holt", of, is: "Every Saturday." };
+    const found = readFacts({ lasting: [row] }, person, { talks });
+    assert.equal(found.fresh[0].to, person.name);
+    assert.equal(found.fresh[0].by, "Pim Holt");
+    return withFacts(person, found, { round, date });
+  };
+  const first = grant("use the boathouse", "2001-01-01", mara, 1);
+  const second = grant("use the stable", "2001-01-02", first, 2);
+  const other = Array.from({ length: 30 }, (_, i) => ({ of: "other item " + i, is: "in town" }));
+  const later = withFacts(second, { fresh: other }, { round: 3, date: "2001-01-31" });
+  const plan = { id: "p1", text: "I use the boathouse and the stable." };
+  const loaded = normalizePerson(JSON.parse(JSON.stringify({ ...later, plans: [plan] })));
+  const referee = person => {
+    const request = buildPlansRequest(person, { from: "2001-02-03", days: 1 });
+    return request.systemPrompt + request.userMessage;
+  };
+  assert.match(referee(loaded), /Pim Holt gave Mara Lund permission to use the boathouse/);
+  assert.match(referee(loaded), /permission to use the stable/);
+  const pages = [{ date: "2001-02-02", text: "Pim Holt withdrew the boathouse permission." }];
+  const touched = factsTouched(loaded, pages);
+  assert.deepEqual(touched.map(one => one.of), ["use the boathouse"]);
+  const newNotes = buildFactsRequest(loaded, pages, { only: "new", touched });
+  assert.match(newNotes.userMessage, /Pim Holt gave Mara Lund permission to use the boathouse/);
+  assert.doesNotMatch(newNotes.userMessage, /use the stable/);
+  assert.equal(newNotes.tool.schema.properties.fact1, undefined);
+  const gone = readFacts({ fact1: { now: "it is used up, over, or matters to nobody any more" } }, loaded, { touched, pages });
+  const revised = withFacts(loaded, gone, { round: 4, date: "2001-02-02" });
+  assert.doesNotMatch(referee(revised), /permission to use the boathouse/);
+  assert.match(referee(normalizePerson(revised)), /Mara Lund may no longer use the boathouse/);
+  assert.match(referee(revised), /Withdrawing one permission leaves every other grant in force/);
+  assert.match(referee(revised), /permission to use the stable/);
+  const renewal = { ...first.facts[0], intent: "permission granted", evidence: "You may use the boathouse again.", source: "T1 (Pim Holt to Mara Lund)" };
+  const talks = [{ speaker: "Pim Holt", listener: "Mara Lund", text: renewal.evidence }];
+  const renewed = withFacts(revised, readFacts({ lasting: [renewal] }, revised, { talks }), { round: 5, date: "2001-02-03" });
+  assert.match(referee(renewed), /permission to use the boathouse/);
+  assert.doesNotMatch(referee(renewed), /no longer use/);
+  assert.equal(renewed.facts.filter(f => f.kind === "permission").length, 2);
+});
+
+test("each plan sees the specific relevant item, including its loss, with the player text unchanged", () => {
+  const access = { kind: "permission", by: "Pim Holt", to: mara.name, of: "use the printing press", is: "Every afternoon." };
+  const facts = [access, { ...access, of: "use the kiln", revoked: true }, { ...access, to: "Pia Lane", of: "use the kiln", is: "Unrelated" },
+    { kind: "owner", by: "Pim Holt", of: "workshop key", is: "Returned to the desk." },
+    { kind: "owner", by: "Pim Holt", of: "kiln handle", is: "Hidden", hidden: true }];
+  const cases = [
+    ["I use the kiln.", /may no longer use the kiln/],
+    ["I enter the workshop.", /workshop key belongs to Pim Holt/],
+    ["I use the printing press.", /permission to use the printing press/],
+    ["I use my bicycle.", null],
+    ["During opening hours I ask for the kiln.", /may no longer use the kiln/],
+  ];
+  for (const order of [cases.slice(0, 4), cases.slice(1).reverse()]) {
+    const plans = order.map(([text], i) => ({ id: "plan" + i, text }));
+    const make = facts => buildPlansRequest(normalizePerson({ ...mara, plans, facts }), { from: "2001-02-03" }).userMessage;
+    const message = make([...facts, { ...access, of: "use the loom during opening hours" }]);
+    const rows = message.split("\n");
+    const current = line => line.startsWith("[Current fact for plan ");
+    assert.equal(rows.filter(line => !current(line)).join("\n"), make([]));
+    for (const [i, [text, expected]] of order.entries()) {
+      const index = rows.findIndex(line => line.includes(text));
+      assert.ok(index >= 0);
+      const selected = rows.filter(line => line.startsWith("[Current fact for plan " + (i + 1) + "]"));
+      assert.equal(selected.length, expected ? 1 : 0);
+      if (expected) {
+        assert.equal(rows[index + 1], selected[0]);
+        assert.match(selected[0], expected);
+      }
+    }
+    assert.doesNotMatch(message, /Unrelated|Hidden/);
+  }
+});
+
+test("permission needs an actual grant on the page or in the cited talk", () => {
+  const evidence = "Pim granted Mara permission to draw here.";
+  const row = { kind: "permission", of: "draw here", source: "on the pages", by: "Pim Holt", to: mara.name,
+    is: "In the morning.", intent: "permission granted", evidence };
+  const pages = [{ date: "2001-02-05", text: evidence }];
+  const read = changes => readFacts({ lasting: [{ ...row, ...changes }] }, mara, { pages }).fresh;
+  assert.equal(read({}).length, 1);
+  assert.equal(read({ of: "permission to draw here" })[0].of, "draw here");
+  assert.deepEqual(readFacts({ fact1: { access: "withdrawn", now: "it is otherwise now" } }, mara, {
+    touched: [{ ...row, id: "pass" }],
+  }).old, { pass: { gone: true } });
+  for (const changes of [{ evidence: "" }, { evidence: "May I draw here?" }, { to: row.by },
+    { evidence: "The door stands open." }, { intent: "request, refusal or invitation" }]) {
+    assert.deepEqual(read(changes), []);
+  }
+  const talks = [{ speaker: row.by, listener: mara.name, text: evidence, declined: true }];
+  assert.deepEqual(readFacts({ lasting: [{ ...row, source: "T1 (Pim Holt to Mara Lund)" }] }, mara, { talks }).fresh, []);
+});
+
+test("a prize belongs to the recipient even when the giver is named as the actor", () => {
+  const row = { kind: "owner", source: "on the pages", by: "Pim Holt", owner: mara.name, to: mara.name,
+    of: "toolbox", is: "The competition prize." };
+  const read = owner => readFacts({ lasting: [{ ...row, owner }] }, mara).fresh;
+  assert.equal(read(mara.name)[0].by, mara.name);
+  assert.equal(read(mara.name)[0].to, "");
+  assert.deepEqual(read(""), []);
+});
+
+test("the last holder is the one remembered when a loan is returned in the same round", () => {
+  const row = { kind: "owner", source: "on the pages", of: "silver pen", by: "Pim Holt", to: mara.name, is: mara.name };
+  const found = readFacts({ lasting: [row, { ...row, is: "Pim Holt" }] }, mara);
+  assert.deepEqual(found.fresh, [{ kind: "owner", of: "silver pen", by: "Pim Holt", to: "", is: "Pim Holt" }]);
+  const wrong = readFacts({ lasting: [row, { ...row, by: mara.name }] }, mara);
+  assert.equal(wrong.fresh[0].by, "Pim Holt");
+});
+
+test("returning a loan clears the borrower even when the owner stays the same", () => {
+  const by = "Pim Holt", of = "ink pen";
+  const borrowed = normalizePerson({ ...mara, facts: [{ kind: "owner", by, to: mara.name, of, is: "Mara has it." }] });
+  const update = borrower => {
+    const fact1 = { now: "it is otherwise now", owner: by, borrower, is: "In the drawer." };
+    const found = readFacts({ fact1 }, borrowed, { touched: borrowed.facts });
+    return withFacts(borrowed, found, { round: 2, date: "2001-02-05" }).facts[0];
+  };
+  for (const value of ["", undefined, "nobody", by]) assert.equal(update(value).to, "");
+  assert.equal(update("").by, by);
+  assert.equal(update("Eli Lane").to, "Eli Lane");
 });
 
 test("a second mention by the borrower cannot override a known owner", () => {

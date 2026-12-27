@@ -7,6 +7,7 @@ import { intelligenceOf } from "../../runtime/spycraft.js";
 import { DEFAULT_STAT_INDEX_ROWS, flattenStatSheetRows, readCustomStatNumber } from "../../runtime/statIndexDefinitions.js";
 import { formatCustomStatValue } from "./customStatFormatting.js";
 import { visibleRecord } from "./roundRows.js";
+import { lifeProperty } from "./lifeProperty.js";
 
 const score = value => `${Math.max(0, Math.min(100, Math.round(value)))}/100`;
 const percent = value => `${Math.round(value * 10) / 10}%`;
@@ -40,6 +41,9 @@ function personal({ game, world }, add) {
     add("Home", person.lives);
     add("What weighs on you", person.trouble);
     for (const { key, value } of person.sheet ?? []) add(key, value, "sheet/" + key);
+    for (const { label, items } of lifeProperty(person)) {
+        for (const value of items) add(label, value, "property/" + label + "/" + value);
+    }
     for (const [name, value] of Object.entries(person.gauges ?? {})) add(name, score(value), "gauge/" + name);
     const practice = { some: "Now and then", daily: "Every day", all: "Day and night" };
     for (const skill of person.skills) {

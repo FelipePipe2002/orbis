@@ -13,6 +13,7 @@
 // but for that and the calendar.
 
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
+import { factsForPlan } from "../../runtime/facts.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -218,6 +219,11 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
   // With what each comes to: by the words alone, a paid dinner for eight brought in pocket money, eleven dollars.
   const priced = (size) => (size === "nothing" ? size : `${size}, about ${moneyText(sizeOf(person.money, size), person.money.unit)}`);
   const sizes = canPay(person.money).map(priced);
+  const withRecord = (plan, index) => {
+    const lines = notesOf(plan) ? [] : factsForPlan(person, plan.text);
+    const action = `${index + 1}. ${planFor(plan, person.money, name)}`;
+    return [action, ...lines.map(line => `[Current fact for plan ${index + 1}] ${line}`)].join("\n");
+  };
   return {
     tool: {
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
@@ -275,12 +281,14 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
+      person.facts?.some(one => one.kind === "permission")
+        ? "Check the exact action and resource in each plan. Apply only permission for that action and resource. A different grant cannot cover it. Withdrawing one permission leaves every other grant in force. Respect the current record even if an older page says otherwise." : "",
       times ? `[What everybody there lives with; it helps or stands in the way where a plan has to do with it]\n${times}` : "",
       `What ${name} can do alone happens when they set out to do it, wise or not: leaving a job, spending money they have, going somewhere, telling somebody something. Then say what it leads to. What needs others depends on them: what is easy succeeds, what is hard may fail, and what is out of an ordinary person's reach does not happen. People have reasons of their own. What ${name} sets out to take part in takes place, a match, a lesson or a feast: nothing is called off that nothing given here calls off. How luck falls is said beside each plan and is not yours to change; bad luck is as large as the thing itself: with something small and everyday it is a cold, a quarrel, a ball lost or an hour wasted, and nobody is badly hurt, lost or dead by it. What ${name} knows and can do, by the player's own words, is true, and shows: who is good at something is found good at it, and a beginner is found a beginner. Where a door closes, say which other stands open. What the player hopes of their own story is never found to have been nothing, a chance or a dream: at worst it does not come off yet, and leaves a trace. Things take the time they take: an application is not an interview, and an interview is not a contract; but an answer comes to who waits for one. What somebody remembers has happened: who was shown or given a thing has it, and asks for it no more. Nobody knows what was not done or said before them. Levels, luck and abilities are for you alone: what you tell shows them and never names them.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     // ("At my flat" was the flat of the last man named.)
-    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map((plan, index) => `${index + 1}. ${planFor(plan, person.money, name)}`).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
+    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map(withRecord).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
   };
 };
 
