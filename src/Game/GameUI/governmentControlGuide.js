@@ -5,15 +5,21 @@
 // party name, a translated label or the contents of a player's order.
 import { editGuide } from "./queuedEditGuide.js";
 
-export const governmentControlGuide = {
+const queued = {
     "gov-edit-queued": editGuide.edit,
     "gov-queued-text": editGuide.text,
     "gov-save-queued": editGuide.save,
     "gov-cancel-queued": editGuide.cancel,
+};
+
+const me = {
     "shared-myself": {
         label: "Myself",
         text: "Return to your own life. Check your health, money and friendships before making a plan.",
     },
+};
+
+const country = {
     "shared-country": {
         label: "My country",
         text: "See the government and conditions where you live. Your character still decides only what they personally try.",
@@ -165,6 +171,9 @@ export const governmentControlGuide = {
         label: "Compare a measure",
         text: "Add or remove this measure on the chart. Compare two lines around the date of a major event.",
     },
+};
+
+const actions = {
     // Writing a draft, saving an order and letting time pass are separate.
     "gov-write": {
         label: "Write an order", order: 10,
@@ -262,7 +271,9 @@ export const governmentControlGuide = {
         label: "Read the assessment",
         text: "Expand the latest assessment to see gains, obstacles and possible next steps without asking the AI again.",
     },
+};
 
+const results = {
     // Give a useful next move even before a first result exists.
     "gov-results": {
         label: "Results",
@@ -282,6 +293,9 @@ export const governmentControlGuide = {
         label: "Read the outcome", order: 20,
         text: "Expand a long entry to read it in full and see the story when one was recorded. Choose Show less to fold it away.",
     },
+};
+
+const projects = {
     "gov-ongoing": {
         label: "Projects", order: 30,
         text: "For work that takes several rounds, look here for milestones and delays. You can also ask your advisor to plan a new project.",
@@ -391,3 +405,8 @@ export const governmentControlGuide = {
         text: "Stop the work now and move its record to Closed. The progress it reached stays in the record.",
     },
 };
+
+export const governmentPanels = {
+    me, country, actions: { ...queued, ...actions }, results, projects,
+};
+export const governmentControlGuide = Object.assign({}, ...Object.values(governmentPanels));

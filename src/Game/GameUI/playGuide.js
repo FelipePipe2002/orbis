@@ -1,4 +1,6 @@
 /*! Orbis — first rounds and the tools available in a game, AGPL-3.0-or-later (see LICENSE). */
+import { controlGuide, panelControls } from "./guideControls.js";
+
 // A lesson opens a screen. Submitting, sending, applying and advancing time
 // are deliberately absent from this list of destinations.
 const life = [
@@ -90,16 +92,32 @@ export function guideTools({ person, social, fronts, espionage }) {
         ["ai", "settings", "AI settings", "Choose a model or check the connection if a turn gets stuck."],
         ["general", "settings", "General settings", "Adjust the language, appearance, motion and privacy settings."],
     ];
-    return tools.map(([to, icon, label, text]) => ({ to, icon, label, text }));
+    const controls = panelControls({ person, espionage });
+    return tools.map(([to, icon, label, text]) => ({ to, icon, label, text, controls: controls[to] ?? [] }));
 }
 
 const searchable = words => words.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function findTools(tools, query, lookup) {
-    const words = searchable(query.trim()).split(/\s+/);
-    return tools.filter(tool => {
-        const haystack = searchable([tool.label, tool.text, lookup?.(tool.label), lookup?.(tool.text)].join(" "));
-        return words.every(word => haystack.includes(word));
-    });
+    const term = searchable(query.trim());
+    if (!term) return tools;
+    const words = term.split(/\s+/);
+    const exact = [], matches = [], buttons = [];
+    for (const tool of tools) {
+        const panel = searchable([tool.label, tool.text, lookup?.(tool.label), lookup?.(tool.text)].join(" "));
+        if (words.every(word => panel.includes(word))) matches.push(tool);
+        const seen = new Set();
+        for (const control of tool.controls) {
+            const { label } = controlGuide[control];
+            if (label === tool.label || seen.has(label)) continue;
+            seen.add(label);
+            const names = [label, lookup?.(label)].filter(Boolean).map(searchable);
+            if (names.includes(term)) exact.push({ ...tool, control });
+            else if (words.every(word => names.some(name => name.includes(word)))) buttons.push({ ...tool, control });
+        }
+    }
+    // Keep task searches such as "weekly meetings" on their destination
+    // when only part of another control's name also matches.
+    return matches.length ? [...exact, ...matches] : [...exact, ...buttons];
 }
 
 export function guidePage(topic, person) {

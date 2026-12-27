@@ -1,7 +1,7 @@
 /*! Orbis — choosing how far to go and reading what happened, AGPL-3.0-or-later (see LICENSE). */
 // Only the short route has an order. All other controls can be explored
 // when they appear, including recovery choices and the two return steps.
-export const timeControlGuide = {
+const skip = {
     "time-few-hours": {
         label: "A few hours",
         text: "Stay close to the action. This selects the next part of the day, or tomorrow morning if it’s already night.",
@@ -144,7 +144,9 @@ export const timeControlGuide = {
         label: "Return to the scene",
         text: "Pick up the scene where you left it. Finish it or set it aside before you advance time.",
     },
+};
 
+const history = {
     "time-mine": {
         label: "My days",
         text: "Read what your character did this round. On pages with Step in, you can speak or act before moving on.",
@@ -277,7 +279,9 @@ export const timeControlGuide = {
         label: "Rollback turn",
         text: "Restore the game to just before this turn, losing the changes since then. Check your AI settings before trying again.",
     },
+};
 
+const viewer = {
     "time-round": {
         label: "Round number",
         text: "Select a numbered circle for the actions you gave on that date. Two rounds can share a date.",
@@ -346,3 +350,8 @@ export const timeControlGuide = {
         text: "Leave the archive and open the latest round. You can reveal unread reports there or follow a round in progress.",
     },
 };
+
+export const timePanels = {
+    skip, history, viewer,
+};
+export const timeControlGuide = Object.assign({}, ...Object.values(timePanels));

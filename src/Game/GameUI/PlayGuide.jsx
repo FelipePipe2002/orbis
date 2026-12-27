@@ -4,6 +4,7 @@ import { lookupLabel } from "../../runtime/translator.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { GuideTour } from "./GuideTour.jsx";
+import { controlGuide, prerequisites } from "./guideControls.js";
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Button, Field, Icon, Label, Meta, Paper, Row, Scroll, Tab, Tabs } from "./orbis/parts.jsx";
 import { findTools, firstRound, guidePage, guideTools } from "./playGuide.js";
@@ -35,8 +36,8 @@ export function GuideInvitation({ person, onAnswer }) {
     );
 }
 
-function Tools({ tools, topic, onGo }) {
-    const [query, setQuery] = useState("");
+function Tools({ tools, topic, onGo, query, setQuery, onShow, previews }) {
+    const [expanded, setExpanded] = useState(null);
     const matches = findTools(tools, query, lookupLabel);
     const here = !query && matches.find(tool => tool.to === topic);
     const ordered = here ? [here, ...matches.filter(tool => tool !== here)] : matches;
@@ -44,20 +45,33 @@ function Tools({ tools, topic, onGo }) {
         <div className="guide-search">
             <Icon name="search" />
             <Field type="search" aria-label="Find a tool" value={query} placeholder="Search by name or task"
-                onChange={event => setQuery(event.target.value)} />
+                onChange={event => { setQuery(event.target.value); setExpanded(null); }} />
         </div>
         <Scroll key={query} className="guide-list">
             {!ordered.length && <div role="status">
                 <p>No tools match this search.</p>
                 <Button onClick={() => setQuery("")}>Show all tools</Button>
             </div>}
-            {ordered.map(tool => (
-                <Row key={tool.to} onClick={() => onGo(tool.to)}>
+            {ordered.map(tool => {
+                const id = tool.control;
+                const item = controlGuide[id];
+                const show = item && previews.some(lesson => lesson.to === tool.to);
+                const opened = item && expanded === id;
+                const choose = () => {
+                    if (!item) onGo(tool.to);
+                    else if (show) onShow(tool);
+                    else setExpanded(opened ? null : id);
+                };
+                return <Row key={id ?? tool.to} onClick={choose} aria-expanded={item && !show ? opened : undefined}>
                     <Icon name={tool.icon} />
-                    <span><strong>{tool.label}</strong><Meta as="span">{tool.text}</Meta></span>
-                    <Icon name="next" />
-                </Row>
-            ))}
+                    <span>
+                        <strong>{item?.label ?? tool.label}</strong>
+                        <Meta as="span">{item ? tool.label : tool.text}</Meta>
+                        {opened && <span>{prerequisites[id] ?? item.text}</span>}
+                    </span>
+                    <Icon name={opened ? "back" : "next"} />
+                </Row>;
+            })}
         </Scroll>
     </>;
 }
@@ -74,6 +88,8 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
         ? tools.find(tool => tool.to === initial.topic) : null;
     const [detail, setDetail] = useState(Boolean(contextual && !mobile));
     const [directory, setDirectory] = useState(initial.directory && !detail);
+    const [query, setQuery] = useState("");
+    const [found, setFound] = useState(null);
     const [index, setIndex] = useState(topic ? initial.step : lastStep);
     const lessons = firstRound(person);
     const step = lessons[index];
@@ -83,12 +99,16 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
         onGo(to);
     };
     const inspect = detail || (topic && !initial.directory && index === initial.step);
-    const preview = mobile || directory ? null : inspect ? "inspect" : step.to;
+    const preview = mobile ? null : found?.to ?? (directory ? null : inspect ? "inspect" : step.to);
     useLayoutEffect(() => {
         onPreview(preview);
         return () => onPreview(null);
     }, [preview, onPreview]);
     useBackToClose(true, onClose);
+    if (preview && found) {
+        return <GuideTour key={found.control} lessons={[found]} index={0} target={found.control}
+            onClose={onClose} onTools={() => setFound(null)} />;
+    }
     if (preview) {
         return <GuideTour key={detail ? "context" : "round"} lessons={detail ? [contextual] : lessons}
             index={detail ? 0 : index} onMove={move} onClose={onClose}
@@ -102,7 +122,8 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
                 <Tab role="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>First round</Tab>
                 <Tab role="button" aria-pressed={directory} onClick={() => setDirectory(true)}>Find a tool</Tab>
             </Tabs>
-            {directory ? <Tools tools={tools} topic={initial.topic} onGo={go} /> : <>
+            {directory ? <Tools tools={tools} topic={initial.topic} onGo={go} query={query} setQuery={setQuery}
+                onShow={setFound} previews={mobile ? [] : lessons} /> : <>
                 <nav className="guide-steps" aria-label="First round">
                     {lessons.map(({ label, icon, to }, n) => (
                         <button type="button" key={to} aria-current={n === index ? "step" : undefined}

@@ -3,11 +3,14 @@
 // when players want to explore an individual control.
 import { editGuide } from "./queuedEditGuide.js";
 
-export const lifeControlGuide = {
+const queued = {
     "life-edit-queued": editGuide.edit,
     "life-queued-text": editGuide.text,
     "life-save-queued": editGuide.save,
     "life-cancel-queued": editGuide.cancel,
+};
+
+const sheet = {
     // Your sheet
     "life-sheet-life": {
         label: "Life",
@@ -39,15 +42,21 @@ export const lifeControlGuide = {
     "life-profile": { label: "See your profile", text: "Open your public Rostra profile. Use Talk for anything you only want one person to hear." },
     "life-confirm-result": { label: "Confirm result", text: "Copy this result from the diary to your character sheet. Check that the event really settled it before confirming." },
     "life-older-contacts": { label: "Older contacts", text: "Open Conversations and search for a person from earlier in your life. You can still read a conversation if the person is unreachable." },
-    "life-weekly": { label: "Weekly meetings", text: "Open Under way to see regular appointments, including the day, place and company." },
+    "life-weekly": { label: "See weekly meetings", text: "Open Under way to see regular appointments, including the day, place and company." },
     "life-start-talk": { label: "Contact this person", text: "Open your conversation to answer a request, speak nearby or write to someone far away. You choose what to send." },
     "life-outing": {
         label: "Plan an outing",
         text: "Start a plan with this person’s name already in the box. Add a destination and what you hope to do there.",
         example: "Go with my friend to the mill to ask about cheaper flour.",
     },
+};
+
+const identity = {
     "life-identity": { label: "Who you are", text: "Open Myself to check the background, relationships and abilities you start with." },
     "life-show-identity": { label: "Your starting life", text: "Expand the details the storyteller chose for you. You can still change the opening before time passes." },
+};
+
+const edit = {
     "life-edit-character": { label: "Change your starting life", text: "Open your original description for editing. Rewriting it can change the people and circumstances you start with." },
     "life-starting-story": {
         label: "Who you are",
@@ -55,7 +64,9 @@ export const lifeControlGuide = {
         example: "I deliver flour for my aunt. I hope to run my own bakery one day.",
     },
     "life-rewrite": { label: "Write your life again", text: "Ask the storyteller to create your opening from this description. A successful rewrite replaces your starting life." },
+};
 
+const actions = {
     // Plans and promises
     "life-actions": { label: "Actions", text: "Plan what to try next. You can have up to four plans ready for a round." },
     "life-write": {
@@ -92,6 +103,9 @@ export const lifeControlGuide = {
     "life-choose-plan": { label: "Use this idea", text: "Put this suggestion in your plan box. If you already wrote something, choose which draft to keep." },
     "life-vote": { label: "Your vote", text: "Choose the party you support in the upcoming election. This is your personal vote." },
     "life-plan-link": { label: "Plan your next move", text: "Return to Actions to review what you already planned or write a new plan." },
+};
+
+const going = {
     "life-open-talk": { label: "Open conversations", text: "Pick someone to talk to. Agree on a name, a day and a place if you want to meet regularly." },
     "life-discuss-meeting": {
         label: "Discuss meeting",
@@ -102,14 +116,22 @@ export const lifeControlGuide = {
     "life-restore-promise": { label: "Keep it after all", text: "Restore a dated promise you had decided to miss. Check the date so you can plan around it." },
     "life-drop-agreement": { label: "Let it drop", text: "Remove this undated agreement from your list. Talk to the person again to make another arrangement." },
     "life-abandon": { label: "Give it up", text: "Remove this pursuit from your ongoing plans. Check the progress shown here before you drop it." },
+};
+
+const skip = {
     "life-adjust-plans": { label: "Review your plans", text: "Return to Actions to write or change what you will do. Time stays still while you edit." },
+};
+
+const reminders = {
     "life-answer": { label: "Answer a request", text: "Open the conversation with the person who asked. You can ask a question before agreeing to anything." },
     "life-plan-reminder": { label: "Plan it", text: "Turn a reminder into an editable draft. Check the date and add how you plan to follow through." },
     "life-all-reminders": { label: "All open matters", text: "Open the Under way tab to see all your requests and commitments." },
     "life-review-reminders": { label: "Check what is due", text: "Go back to Actions to review commitments that could fall inside this time skip." },
     "life-keep-draft": { label: "Keep my draft", text: "Dismiss the suggestion and keep the words you already wrote." },
     "life-replace-draft": { label: "Replace draft", text: "Put the suggested wording in the box in place of your draft. You can edit it before sending." },
+};
 
+const chat = {
     // Talk
     "life-contact": {
         label: "Choose a person",
@@ -157,7 +179,9 @@ export const lifeControlGuide = {
         order: 20,
     },
     "life-back-to-chats": { label: "Back to conversations", text: "Return to your contacts. Your draft stays with this person while you browse the other conversations." },
+};
 
+const history = {
     // Scenes and pages
     "life-step-in": {
         label: "Step in",
@@ -208,7 +232,9 @@ export const lifeControlGuide = {
         text: "Open Actions to decide how to follow up on this round. You can write a plan before starting the clock.",
         order: 40,
     },
+};
 
+const skills = {
     // Skills
     "life-skill-level": { label: "Starting level", text: "Set your starting ability from 0 to 100. A score around 70 means you could earn a living from it." },
     "life-skill-name": {
@@ -262,3 +288,8 @@ export const lifeControlGuide = {
     "life-cancel-rule": { label: "Cancel rule changes", text: "Discard your edits and keep the existing instruction and record." },
     "life-remove-rule": { label: "Take this rule out", text: "Remove the instruction and its record. Copy any details you still need before you do." },
 };
+
+export const lifePanels = {
+    me: { ...sheet, ...edit, ...skills }, actions: { ...queued, ...identity, ...actions, ...reminders }, going, skip, chat, history,
+};
+export const lifeControlGuide = Object.assign({}, ...Object.values(lifePanels));

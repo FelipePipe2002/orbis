@@ -1,12 +1,52 @@
 /*! Orbis — the controls on this visit to a panel, AGPL-3.0-or-later (see LICENSE). */
 import { advisorControlGuide } from "./advisorControlGuide.js";
 import { forcesControlGuide } from "./forcesControlGuide.js";
-import { lifeControlGuide } from "./lifeControlGuide.js";
-import { governmentControlGuide } from "./governmentControlGuide.js";
-import { timeControlGuide } from "./timeControlGuide.js";
+import { lifeControlGuide, lifePanels } from "./lifeControlGuide.js";
+import { governmentControlGuide, governmentPanels } from "./governmentControlGuide.js";
+import { timeControlGuide, timePanels } from "./timeControlGuide.js";
 import { conversationControlGuide } from "./conversationControlGuide.js";
 
 export const controlGuide = { ...advisorControlGuide, ...forcesControlGuide, ...lifeControlGuide, ...governmentControlGuide, ...timeControlGuide, ...conversationControlGuide };
+
+// A control can be absent until the player has something to act on. Use
+// the lesson's catalog, never the player's data or a live panel, to find it.
+const forLife = new Set(["time-few-hours", "time-needed", "time-schedule", "time-start-life", "time-mine", "time-world"]);
+const forCountry = new Set(["time-six-hours", "time-auto", "time-orders", "time-start-country", "time-stories",
+    "time-enter-moment", "time-resume", "time-play", "time-pass", "time-decide"]);
+export function panelControls({ person, espionage }) {
+    const panels = {};
+    const add = (to, key) => (panels[to] ??= []).push(key);
+    const role = person ? lifePanels : governmentPanels;
+    for (const [to, entries] of Object.entries(role)) {
+        if (to === "me" && !person) continue;
+        for (const key of Object.keys(entries)) add(to, key);
+    }
+    for (const [to, entries] of Object.entries(timePanels)) {
+        for (const key of Object.keys(entries)) {
+            if (!(person ? forCountry : forLife).has(key)) add(to, key);
+        }
+    }
+    if (person) {
+        add("me", "shared-myself");
+        add("results", "shared-outcome");
+    } else {
+        for (const key of Object.keys(advisorControlGuide)) add("advisor", key);
+        for (const key of Object.keys(forcesControlGuide)) add("forces", key);
+    }
+    for (const key of Object.keys(conversationControlGuide)) {
+        if (key.startsWith("social-")) add("social", key);
+        else if (key === "shared-copy") add("chat", key);
+        else if (key.startsWith("shared-") && key !== "shared-stop") continue;
+        else if (!person && (espionage || !(key === "talk-spy" || key.startsWith("intel-")))) add("chat", key);
+    }
+    return panels;
+}
+
+export const prerequisites = {
+    "life-end-scene": "Open My days after the turn ends. Choose a recent scene that is still open.",
+    "gov-edit-goal": "Set a standing goal in Actions first. You can edit it between turns.",
+    "time-return": "Select an earlier round number with a full save. You can review the changes before confirming.",
+};
 
 // One entry per kind of control, even when a list contains hundreds of
 // contacts or old rounds. The individual rows remain pickable in the panel.

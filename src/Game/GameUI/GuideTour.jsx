@@ -1,7 +1,7 @@
 /*! Orbis — walk through the real game controls, AGPL-3.0-or-later (see LICENSE). */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, Label, Meta, Panel, Paper, Scroll } from "./orbis/parts.jsx";
-import { challengeFor, controlGuide, controlPath } from "./guideControls.js";
+import { challengeFor, controlGuide, controlPath, prerequisites } from "./guideControls.js";
 import { watchPanel } from "./guideTargets.js";
 import "./guideTour.css";
 
@@ -31,7 +31,7 @@ function ButtonList({ options, onPick, practicing }) {
     );
 }
 
-export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onFirst }) {
+export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onFirst, target }) {
     const dialog = useRef(null);
     const watcher = useRef(null);
     const step = lessons[index];
@@ -42,7 +42,7 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
     const entries = here ? panel.entries : [];
     const { all, stops } = controlPath(entries.map(entry => entry.key));
     const cursor = choice.position === -1 ? stops.length - 1 : Math.min(choice.position ?? 0, stops.length - 1);
-    const id = all.includes(choice.id) ? choice.id : stops[cursor];
+    const id = target ?? (all.includes(choice.id) ? choice.id : stops[cursor]);
     const candidates = entries.filter(entry => entry.key === id);
     const current = candidates.find(entry => entry.node === choice.node) ??
         candidates.find(entry => entry.area) ?? candidates[0];
@@ -94,6 +94,7 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
     };
     const keyDown = event => {
         event.stopPropagation();
+        if (target) return;
         if (event.metaKey || event.ctrlKey || event.altKey || event.target.tagName === "SELECT") return;
         if (event.key === "ArrowRight" && !last && !practicing) advance(1);
         if (event.key === "ArrowLeft" && !practicing) advance(-1);
@@ -102,14 +103,24 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
     return (
         <dialog className="guide-tour" ref={dialog} aria-label="How to play"
             onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={keyDown}>
-            <Spotlight entries={entries} current={current} onPick={pick} practicing={practicing} />
+            <Spotlight entries={target ? [] : entries} current={current} onPick={pick} practicing={practicing} />
             <Panel engraved className="play-guide guide-card">
                 <header className="guide-bar">
                     <Icon name="book" />
-                    {onFirst ? <Button quiet onClick={onFirst}>First round</Button> : <strong>First round</strong>}
+                    {target ? <strong>{step.label}</strong> :
+                        onFirst ? <Button quiet onClick={onFirst}>First round</Button> : <strong>First round</strong>}
                     <Button quiet onClick={onTools}><Icon name="search" />Find a tool</Button>
                     <Button quiet onClick={onClose} aria-label="Close guide" title="Close guide"><Icon name="close" /></Button>
                 </header>
+                {target ? <>
+                    <Scroll className="guide-lesson" aria-live="polite">
+                        <h3>{title}</h3>
+                        <p>{item.text}</p>
+                        {!here ? <Meta as="p" role="status">Opening panel…</Meta> :
+                            (!current || current.disabled) && <Paper>{prerequisites[target] ?? "Unavailable right now."}</Paper>}
+                    </Scroll>
+                    <footer><Button primary onClick={onClose}>Back to the game<Icon name="check" /></Button></footer>
+                </> : <>
                 {!onFirst && <nav className="guide-stops" aria-label="First round">
                     {lessons.map(({ to, icon, label }, n) => (
                         <button type="button" key={to} title={label} aria-label={label}
@@ -161,6 +172,7 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
                             </Button>
                         </>}
                 </footer>
+                </>}
             </Panel>
         </dialog>
     );
