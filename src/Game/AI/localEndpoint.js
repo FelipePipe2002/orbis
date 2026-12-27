@@ -31,3 +31,7 @@ export const endpointIsLocal = (endpoint) => {
         return false;
     }
 };
+
+// An optional automatic hint may not fall through to a paid account.
+export const allLocalModels = entries => Array.isArray(entries) && entries.length > 0
+    && entries.every(entry => entry?.provider === "openai-compatible" && endpointIsLocal(entry.endpoint));

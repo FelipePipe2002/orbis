@@ -13,7 +13,7 @@
 import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { asPublic, privateIdentity, seemsOf } from "../../runtime/lore.js";
-import { feelingWord, inTheirWords, splitWords } from "../../runtime/person.js";
+import { feelingWord, inTheirWords, moneyText, planMoney, splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { readCould } from "./personDeeds.js";
 import { rightDays } from "./personSlips.js";
@@ -72,10 +72,21 @@ const pageToYou = (told, you) => (you ? String(told).split(/(["“][^"“”]*["
 // Somebody has an idea, and comes with it (personInitiative.js). It is theirs: they begin it, and the player has not looked for it.
 const comesBy = (person, { who, idea, back }) => `${who}, ${isOf(person, who) || idea.is || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}has something in mind, and comes to you with it; you have not looked for it. ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.why ? `(Why, for you alone, and nobody says it: ${idea.why}) ` : ""}${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : person.people.some((one) => one.name === who && one.animal) ? "It does not say a word: what it wants one sees by what it does, and it waits for you." : "They say it in their own words and mean you, and wait for what you say."}${back ? ` Something old between you is touched in it: ${back.text}` : ""}`;
 // What these days have to tell, each as a note: [{ id, kind, date, told, hour?, index }]. (`id` finds the way back: chainTold.)
-export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [] } = {}) => [
+function withPayments(plans, balance) {
+  let money = balance;
+  return plans.map(plan => {
+    const change = planMoney(money, plan);
+    if (!change) return plan;
+    money = { ...money, inHand: money.inHand + change };
+    const amount = moneyText(Math.abs(change), money.unit);
+    return { ...plan, payment: ` Show why you ${change < 0 ? "pay" : "receive"} ${amount} in this scene.` };
+  });
+}
+
+export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [], balance = person.money } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
   ...points.map((point, index) => ({ id: `s${index}`, date: point.date, ...(HOUR_OF[point.part] !== undefined ? { hour: HOUR_OF[point.part] } : {}), told: `${point.where ? `${text(point.where, 120)}. ` : ""}${point.fetched ? `This concerns ${list(point.who).filter((who) => who !== person.name).slice(0, 3).join(", ")}, and they do not want to go into it without you: whoever of them is free to comes for you, says in a few hurried words what is going on and who is missing, and asks you to come along. ` : ""}${point.joined ? `It happens to ${list(point.who).filter((who) => who !== person.name).slice(0, 4).join(", ")}, and you are beside them: what they have found, hold or are asked stays theirs. ` : point.near === "mine" ? "" : "You are there, or near: "}${text(point.sight || point.seen, 900)}${point.near === "mine" && point.opens && !point.holds ? ` ${text(point.opens, 400)}` : ""}${point.settled ? ` And so it is settled: ${point.settled}` : ""}${point.plan ? ` ${setOutTo(point.plan)}` : ""}` })),
-  ...plans.map((plan, index) => ({ id: `p${index}`, date: plan.date, ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
+  ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
   ...acts.map((act, index) => (act.idea ? { id: `a${index}`, date: act.date, hour: HOUR_OF[act.idea.part], told: comesBy(person, act) } : { id: `a${index}`, date: act.date, told: `${act.who}${isOf(person, act.who) ? `, ${isOf(person, act.who)},` : ""} ${act.because ? `is let down by you. ${act.because}` : awayFrom(person, act.who) && !act.letter ? "lives in another town, and calls or writes, in the middle of something else." : act.letter ? `is somewhere else, and a letter comes from there, ${text(act.letter, 60)}: some of it is read, in their own words.` : "comes to you of their own accord, in the middle of something else."} It is about ${act.own ? `this, which has happened to them: ${act.own}` : `${act.about || "what they want"}${act.open ? `: “${text(act.open, 200)}”` : /^what this person wants/.test(act.about ?? "") ? `: ${text(list(person.people).find((one) => one.name === act.who)?.wants, 140)}` : ""}`}.${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.back ? ` Something old between you is touched: ${act.back.text}` : ""}` })),
   ...news.map((piece, index) => ({ id: `n${index}`, date: piece.date, told: piece.time ? `${piece.time.level < 2 ? `It is over, or nearly: ${piece.time.name}. What was missing or closed is there again, bit by bit.` : `It is seen everywhere by now: ${piece.time.name}. ${piece.time.seen}`} Seen of it: ${list(piece.time.signs).join(" ")}${piece.time.them ? ` For you: ${piece.time.them}` : ""}` : `Word of this reaches you, ${piece.way}, in two or three versions of which one is exaggerated: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)}` })),
 ].map((beat) => ({ ...beat, told: toYou(beat.told, person), ...(beat.begins ? { begins: toYou(beat.begins, person) } : {}) })).sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));

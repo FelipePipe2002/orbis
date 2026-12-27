@@ -6,13 +6,29 @@
 // what kind of word it is. And "it would be good to have a first action, like get to the platform 9 3/4 … also for events where we can
 // do something": three things that could be done, for the next days, or in a scene.
 
-import { splitWords, describePerson } from "../../runtime/person.js";
+import { canChooseApproach, splitWords, describePerson } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { PARTS, isPart } from "../../runtime/lifeClock.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_NOTES_TASK = "personNotes";
 export const PERSON_DEEDS_TASK = "personDeeds";
+
+// A hint at queue time. This task gets only the player's own action.
+// No character sheet, private direction, plot, skill rating or die roll.
+export const PERSON_STAKES_TASK = "personStakes";
+export const buildStakesRequest = action => canChooseApproach(action) ? {
+  tool: {
+    name: "submit_stakes", description: "A possible gain and setback, before play.",
+    schema: record({
+      kind: pick(["ordinary", "challenge"], "Visits, travel, basic errands and practice are ordinary. A contest or test of ability is a challenge."),
+      hint: words(0, 140, "For a challenge, one short sentence saying what you might gain and what could go wrong. Otherwise empty."),
+    }),
+  },
+  systemPrompt: "Help a player weigh a plan. Only use what they wrote. Give a possibility, never an outcome. Do not invent people, numbers, motives or secrets.",
+  userMessage: text(action, 300),
+} : null;
+export const readStakes = answer => answer?.kind === "challenge" && typeof answer.hint === "string" && !/[{}]/.test(answer.hint) ? text(answer.hint, 140) : "";
 
 const COMES_TRUE = "a fact: something that is so there, happens, or somebody does";
 const IS_HOW = "the telling: it is to be short or long, or to look at something, or to leave it out";

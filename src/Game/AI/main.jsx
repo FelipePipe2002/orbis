@@ -32,7 +32,7 @@ import {
     parseContextWindowError,
     requestChars,
 } from "./contextWindow.js";
-import { endpointIsLocal, isLocalHostname } from "./localEndpoint.js";
+import { allLocalModels, endpointIsLocal, isLocalHostname } from "./localEndpoint.js";
 import { createKoboldCppMemory, endpointOriginOf, isKoboldCppModelName, saysKoboldCpp } from "./koboldCpp.js";
 import { MIN_CACHEABLE_PREFIX_CHARS, renderTemplateCached, splitSystemPromptForCache } from "./promptLayout.js";
 import { chatModelsFrom, looksLikeModelFilePath, resolveServedModelId } from "./modelIds.js";
@@ -3015,6 +3015,8 @@ export async function callAI(systemPrompt, history, opts = {}) {
     }
 
     const { entries, preferredEntryId } = resolveTaskFallbackEntries(providerOpts.taskKey);
+    // The settings may have changed while the game and world were read.
+    if (providerOpts.taskKey === "personStakes" && (savingRequests() || !allLocalModels(entries))) return null;
     // Named for where the call STARTS; the answer names who actually answered.
     const firstChoice = entries.find((entry) => entry.id === preferredEntryId) ?? entries[0];
     const provider = firstChoice?.provider ?? "(none)";

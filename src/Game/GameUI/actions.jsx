@@ -195,7 +195,7 @@ const movesUnit = (action) => Boolean(action?.unitRevert) && (action.status ?? "
 // the queue again before it writes it.
 // One order, or one plan of a person's (lifeActions.jsx): what it is, in the words it was given, and the ✕.
 export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null, person = false,
-    entry, onEdit, editLocked = locked }) => {
+    entry, onEdit, editLocked = locked, footer = null }) => {
     const description = React.useId();
     const [edit, setEdit] = React.useState(null);
     const trigger = React.useRef(null);
@@ -237,6 +237,7 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
         </div>
     );
     return (
+        <>
         <div className="order-row">
             <div id={description}>
                 {title && <strong data-no-translate>{title}</strong>}
@@ -250,6 +251,8 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
                 <Icon name="close" />
             </Button>}
         </div>
+        {footer}
+        </>
     );
 };
 

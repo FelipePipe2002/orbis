@@ -23,6 +23,23 @@
 .order-row:hover { background: var(--orb-raised); }
 .order-row > div { flex: 1; min-width: 0; white-space: pre-wrap; }
 .order-row > button { flex: none; }
+.oh-plan-scope { font-size: var(--orb-small); line-height: 1.45; margin: 0 0 var(--orb-1); }
+.oh-plan-entry { border-bottom: 1px solid var(--orb-line-soft); }
+.oh-plan-entry > .order-row { border: none; }
+.orders-panel .oh-plan-approach {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--orb-2);
+    color: var(--orb-muted); padding: 0 var(--orb-1) var(--orb-3); font-size: var(--orb-small);
+}
+.oh-plan-approach > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.oh-plan-approach > span { flex: 1 1 10rem; }
+.oh-plan-approach > p { margin: 0; flex-basis: 100%; color: var(--orb-text); overflow-wrap: anywhere; }
+.orders-panel .oh-plan-approach button {
+    font: inherit; line-height: 1.35; color: inherit; padding: 0.3rem 0.6rem; cursor: pointer;
+    border-radius: 3px; background: transparent; border: 1px solid var(--orb-line-soft);
+}
+.orders-panel .oh-plan-approach button:hover { color: var(--orb-text); }
+.orders-panel .oh-plan-approach button[aria-pressed="true"] { color: var(--orb-panel); background: var(--orb-brass-lit); border-color: var(--orb-brass-lit); }
+.orders-panel .oh-plan-approach button:disabled { cursor: default; opacity: 0.65; }
 .order-row strong { color: var(--orb-brass-bright); }
 .order-row.order-edit { flex-direction: column; align-items: stretch; }
 .order-edit > textarea { width: 100%; min-height: 5.5rem; resize: vertical; }

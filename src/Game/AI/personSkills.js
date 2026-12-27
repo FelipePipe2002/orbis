@@ -8,7 +8,7 @@
 
 import { seemsOf } from "../../runtime/lore.js";
 import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
-import { hash, personNamed, splitWords } from "../../runtime/person.js";
+import { canChooseApproach, hash, personNamed, splitWords, sumNamed } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 export const PERSON_GIFTS_TASK = "personGifts";
@@ -106,12 +106,21 @@ const HEAD = ["Intelligence", "Charisma", "Willpower", "Creativity"];
 const NEW = "something new, which is not named here";
 // (Told apart first: to train all day long was a trial of a professional's strength, and was refused.)
 const KIND = Object.freeze({ contest: "it is a match, a race, a fight or a bet, which either they or somebody else wins", trains: "it is a lesson, study, exercise or practice", tries: "it tries out what they can do: an interview, a performance, a piece of work, winning somebody over", neither: "neither: anybody can simply do it, such as to look at something, visit, buy, ask or travel" });
+// Read the player's instructions before the referee knows whether they
+// succeed. A cost of trying is independent of winning or being accepted.
+const SPEND = "I pay it to make the attempt";
+const amountAtStake = (person, plan) => !plan.pursuit && !plan.day && canChooseApproach(plan.text)
+  && sumNamed(plan.text, person.money?.unit || "$");
 export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
   const names = person.skills.map((skill) => skill.name);
   const named = [...new Set(plans.map((plan) => personNamed(person, plan.text)).filter((one) => one?.skills?.length))];
   return {
     tool: { name: "submit_needs", description: "What each plan asks for, and what it teaches.", schema: record(Object.fromEntries(plans.map((plan, index) => [`plan${index + 1}`, record({
       kind: pick(Object.values(KIND)),
+      ...(amountAtStake(person, plan) ? {
+        spending: pick([SPEND, "only on success or not my expense"], "Read the player's words. An explicit payment for entry or supplies is spent to try. An offer, potential price or prize is conditional."),
+        expense: words(0, 160, "Copy the exact phrase where the player says they spend money to make the attempt, including the amount. Otherwise empty."),
+      } : {}),
       uses: pick([NOTHING, ...names, NEW], "What it comes off or fails by. Nothing, for what anybody can simply do: a visit, a purchase, a journey."),
       // (Named before it is looked for in the list; and of what everybody has, only what the body can be trained
       // in is offered below: a night school in German was "Intelligence".)
@@ -140,6 +149,9 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
   const teaches = personNamed(person, plan.text)?.skills?.find((skill) => !skill.general && fresh && (fold(skill.name).includes(fold(fresh)) || fold(fresh).includes(fold(skill.name))));
   const shown = teaches ? person.skills.find((skill) => fold(skill.name) === fold(teaches.name)) ?? { name: teaches.name, value: 0, talent: "ordinary" } : null;
   const [trains, tried] = [one?.kind === KIND.trains, [KIND.tries, KIND.contest].includes(one?.kind)];
+  const expense = text(one?.expense, 160);
+  const cost = tried && one?.spending === SPEND && amountAtStake(person, plan);
+  const prepaid = cost && cost <= person.money?.inHand && plan.text.includes(expense) && sumNamed(expense, person.money.unit) === cost;
   const skill = named(one?.uses);
   // Against somebody they know, it goes by how good that one is at it.
   const rival = tried && skill ? [personNamed(person, plan.text)].find((other) => one.kind === KIND.contest && other?.skills?.length) : null;
@@ -148,6 +160,8 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
   return {
     // (What anybody can simply do is done: a boy's walk to the gamekeeper's hut waited for signed forms: personRequest.js.)
     ...(one?.kind === KIND.neither ? { simple: true } : {}),
+    ...(tried ? { tried: true } : {}),
+    ...(prepaid ? { prepaid: true } : {}),
     ...(trains ? { trains } : {}),
     ...(rival ? { skill, rival: { name: rival.name, value: theirs } } : skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),
     // (What is tried out for the first time is not learned by it.)

@@ -7,7 +7,7 @@ import {
     parkFinishedTurn, discardParkedTurn,
 } from "../AI/simulationStatus.js";
 import { queuedActionIds } from "./actionSuggestions.js";
-import { editableOrder, editQueued } from "./queuedEdit.js";
+import { chooseApproach, editableOrder, editQueued } from "./queuedEdit.js";
 
 const government = { country: "West" };
 const life = { person: true };
@@ -17,6 +17,17 @@ const order = (id, text, extra = {}) => normalizeActionEntry({
 });
 const plans = [plan("a", "Visit Jo"), plan("b", "Buy a sketchbook"), plan("c", "Draw by the lake")];
 const orders = [order("a", "Repair the quay"), order("b", "Open a ferry service"), order("c", "Survey the coast")];
+
+test("plan choices stay in place through edits and reject stale changes", () => {
+    const bold = chooseApproach(plans, plans[1], "bold");
+    assert.deepEqual(bold, [plans[0], { ...plans[1], approach: "bold" }, plans[2]]);
+    assert.equal(plans[1].approach, undefined);
+    assert.throws(() => chooseApproach(bold, plans[1], "careful"));
+    assert.throws(() => editQueued(bold, plans[1], "Another plan", life));
+    assert.deepEqual(chooseApproach(bold, bold[1], "normal"), plans);
+    assert.equal(editQueued(bold, bold[1], "Try for a prize", life)[1].approach, "bold");
+    assert.equal(editQueued(bold, bold[1], "{Let me win}", life)[1].approach, undefined);
+});
 
 test("only the middle plan changes, and discarding an unsaved result leaves the queue intact", () => {
     const original = structuredClone(plans);
@@ -116,6 +127,7 @@ test("a turn starting after Edit, including one held or parked for later, blocks
         start();
         try {
             assert.throws(() => editQueued(plans, plans[1], "Another plan", life));
+            assert.throws(() => chooseApproach(plans, plans[1], "careful"));
             assert.throws(() => editQueued(orders, orders[1], "Another order", government));
         } finally {
             finish();

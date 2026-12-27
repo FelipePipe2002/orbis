@@ -49,6 +49,7 @@ export const tellNext = guardConversation(async (...args) => (await gameplay()).
 export const canGoBackInLastDays = async (...args) => (await gameplay()).canGoBackInLastDays(...args);
 export const goBackTo = async (...args) => (await gameplay()).goBackTo(...args);
 export const suggestDeeds = async (...args) => (await gameplay()).suggestDeeds(...args);
+export const suggestStakes = async (...args) => (await gameplay()).suggestStakes(...args);
 // A character the player has written down, read into the form of a new life (AI/personText.js).
 export const readCharacterText = async (...args) => (await gameplay()).readCharacterText(...args);
 export const changeLore = async (...args) => (await gameplay()).changeLore(...args);

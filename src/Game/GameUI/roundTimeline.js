@@ -2,6 +2,7 @@
 import { compareGameDates } from "../../runtime/gameDates.js";
 import { eventRounds } from "./eventRounds.js";
 import { roundPoint } from "../../runtime/roundRestore.js";
+import { withApproach } from "./roundRows.js";
 
 const list = (value) => Array.isArray(value) ? value : [];
 const text = (value) => typeof value === "string" ? value.trim() : "";
@@ -99,7 +100,7 @@ export function timelineNodes({ game, history, person, actions, eventLookup, uns
         nodes.push({
             id: "round-" + round, kind: "round", round, date: dates.get(round),
             restore: roundPoint(byRound.get(round), round, current, campaignId),
-            actions: [...plans.map(plan => text(plan.text)).filter(Boolean), ...ordersOf([...orders, ...resolved], game?.country)],
+            actions: [...plans.map(plan => withApproach(plan, text(plan.text))).filter(Boolean), ...ordersOf([...orders, ...resolved], game?.country)],
         });
     }
     return nodes;

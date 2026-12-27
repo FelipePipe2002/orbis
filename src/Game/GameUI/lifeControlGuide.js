@@ -4,6 +4,7 @@
 import { editGuide } from "./queuedEditGuide.js";
 
 const queued = {
+    "life-plan-approach": { label: "Plan approach", text: "Choose how much to risk on this plan. Everyday actions and practice stay the same." },
     "life-edit-queued": editGuide.edit,
     "life-queued-text": editGuide.text,
     "life-save-queued": editGuide.save,

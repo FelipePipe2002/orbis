@@ -26,7 +26,7 @@ import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
-import { describeSkills, hasSkills, levelOf, normalizeSkills, withPractice } from "./skills.js";
+import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
 import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
 import { clearMeetingFacts, factLines, normalizeFacts } from "./facts.js";
@@ -58,6 +58,9 @@ const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value
 export const ABOUT_MOST = 4000;
 export const PEOPLE_MOST = 16;
 export const PLANS_MOST = 4;
+// Normal is the original roll, including in saves made before this choice.
+export const canChooseApproach = text => !!text && !/[{}]/.test(text);
+const planChoice = plan => canChooseApproach(plan?.text) && ["careful", "bold"].includes(plan.approach) ? { approach: plan.approach } : {};
 // Every page is kept: twenty years of days, as players let them pass. What the AI reads of them: AI/personMemory.js.
 const DIARY_MOST = 4000;
 const CHAPTERS_MOST = 12;
@@ -229,7 +232,7 @@ export const normalizePerson = (raw) => {
     health: mark(raw.health, 80), mood: mark(raw.mood, 60), money: normalizeMoney(raw.money),
     people: contacts.slice(0, PEOPLE_MOST),
     ...(archive.length ? { archive } : {}),
-    plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
+    plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300), ...planChoice(plan) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
     // (What somebody asks in the scene it begins with is answered there, and is no letter to be answered.)
     asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20), ...(ask?.now === true ? { now: true } : {}) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
     // The moment the player had time stop at, to act in it: the next days begin there.
@@ -411,6 +414,19 @@ export const moneyText = (amount, unit) => {
 const moved = (money, amount, about, date) => (Math.round(amount)
   ? { ...money, inHand: money.inHand + Math.round(amount), log: [...money.log, { date, amount: Math.round(amount), about }].slice(-LOG_MOST) } : money);
 
+// The writer and the ledger use the same running balance. An entry fee
+// can be spent before the decision. A conditional price or prize waits.
+export function planMoney(money, plan) {
+  if (!money || plan.at) return 0;
+  const named = plan.named ? sumNamed(plan.text, money.unit) : 0;
+  if (plan.upfront && plan.named === "pays" && named > 0 && named <= money.inHand) return -named;
+  if (plan.hangs || plan.went === "impossible" || plan.named === "neither"
+      || (named > 0 && plan.went !== "done") || (plan.named === "pays" && named > money.inHand)) return 0;
+  const spent = plan.named === "receives" ? 0 : Math.min(Math.max(0, money.inHand), named || sizeOf(money, plan.paid));
+  const earned = plan.named === "pays" ? 0 : named || Math.min(sizeOf(money, plan.earned) * Math.max(1, plan.times || 1), money.usual * 8);
+  return Math.round(earned - spent);
+}
+
 // Pay and what living costs, on the first of every month that begins in the days
 // that pass. `inflation`, a year in per cent: living follows prices every month,
 // pay only once a quarter, so that in between it buys less.
@@ -537,6 +553,17 @@ const COMES_BACK = Object.freeze({ "done these days": 4, "some weeks": 6, "some 
 export const pursuitsDue = (person, to, most = 2) => person.pursuits.filter((one) => !one.next || compareGameDates(one.next, to) <= 0).slice(0, most);
 export const pursuitPlan = (one) => ({ id: one.id, pursuit: true, text: `What becomes of this, begun on ${one.since}: ${one.text}${one.so ? ` (So far: ${one.so})` : ""} Now an answer comes.` });
 
+// Only the referee's test of skill or a contest has stakes. A preview,
+// practice or a failed reading of the plan cannot make a walk dangerous.
+export const atStake = plan => plan.tried && !plan.simple && !plan.trains && !plan.day && !plan.pursuit && canChooseApproach(plan.text);
+export function planLuck(person, plan, round, difficulty) {
+  if (plan.trains) return "with";
+  const gap = plan.rival ? plan.skill.value - plan.rival.value : gapOf(plan.skill, plan.needs);
+  if (gap !== null && gap <= FAR_BELOW) return "beyond";
+  const lean = !atStake(plan) ? 0 : plan.approach === "careful" ? 0.12 : plan.approach === "bold" ? -0.12 : 0;
+  return luckOf(`${round}:${plan.id}`, difficulty, leanFor(person, plan.text) + leanOfGap(gap) + lean);
+}
+
 // A plan as the referee reads it: where it names a sum, whether they have it; what
 // the player has told whoever tells the story; and how the dice fell for it.
 export const planFor = (plan, money, name = "") => { const named = sumNamed(plan.text, money.unit); const parts = splitWords(plan.text);
@@ -544,6 +571,8 @@ export const planFor = (plan, money, name = "") => { const named = sumNamed(plan
   return [
     notes.length || parts.some(({ kind }) => kind === "does") ? parts.filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ") : plan.text,
     notes.length ? "" : skillTold(plan),
+    atStake(plan) && plan.approach === "careful" ? "(A careful attempt. A modest gain if it works, a small price if it goes wrong.)" : "",
+    atStake(plan) && plan.approach === "bold" ? "(A bold attempt. A larger gain if it works, a bigger setback if it goes wrong. Respect the stated sums and limits.)" : "",
     named ? `(${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : "",
     notes.length ? `(It is settled, by the player: ${notes.join("; ")}${name ? ` ${meansThem(name)}` : ""}. It comes true, and nothing takes it back or stands in its way.)` : plan.luck ? `(${LUCK_TOLD[plan.luck]})` : "",
   ].filter(Boolean).join(" ");
@@ -808,16 +837,13 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
       if (!plan.hangs && plan.who) people = heard(people, plan.who, { date: plan.date, feels: FEELS[plan.feels] ?? 0, text: plan.comes });
       continue;
     }
+    const change = planMoney(money, plan);
+    money = moved(money, change, plan.title || plan.text, plan.date);
     if (plan.hangs) {
       pursuits = pursuits.filter((one) => one.id !== plan.id);
-      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, ...chained(plan), who: plan.who, hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
+      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, ...chained(plan), who: plan.who, ...(change ? { money: change } : {}), hangs: { went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
       continue;
     }
-    const named = plan.named ? sumNamed(plan.text, money.unit) : 0;
-    const none = plan.went === "impossible" || plan.named === "neither" || (named > 0 && plan.went !== "done") || (plan.named === "pays" && named > money.inHand);
-    const spent = none || plan.named === "receives" ? 0 : Math.min(Math.max(0, money.inHand), named || sizeOf(money, plan.paid));
-    const change = Math.round((none || plan.named === "pays" ? 0 : named || Math.min(sizeOf(money, plan.earned) * Math.max(1, plan.times || 1), money.usual * 8)) - spent);
-    money = moved(money, change, plan.title || plan.text, plan.date);
     const feels = FEELS[plan.feels] ?? 0;
     // (What has only begun is waited for, and comes back; what ended is over.)
     pursuits = pursuits.filter((one) => one.id !== plan.id);

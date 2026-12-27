@@ -16,7 +16,7 @@ import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
-import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
+import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 
@@ -56,6 +56,13 @@ const ITSELF = "it goes by itself";
 const TURNS = "it is decided in one moment, by what they do in it";
 const STANDS = Object.freeze({ done: "It stands well for {name}, and is not won yet.", "done in part": "It stands even: it can still go either way.", "under way": "It stands even: it can still go either way.", "turned down": "It stands badly for {name}, and is not lost yet.", impossible: "It stands badly for {name}, and is not lost yet." });
 const namedSum = (name) => ({ [`${name} pays the money`]: "pays", [`${name} is given the money`]: "receives", "no money changes hands yet": "neither" });
+const UP_FRONT = "already paid before the attempt, even if it fails";
+const sumsFor = (name, plan) => atStake(plan) && plan.prepaid ? { [UP_FRONT]: "upfront" } : atStake(plan) ? {
+  [`${name} pays only if successful`]: "pays",
+  [`${name} receives the sum on success`]: "receives",
+  "no payment": "neither",
+  [UP_FRONT]: "upfront",
+} : namedSum(name);
 
 export const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 // What ran into the length it was asked for ends with its last whole word: "Sergio wiped his h".
@@ -203,7 +210,16 @@ const IN_PART = "agree to a part of it, or on a condition";
 const notesOf = (plan) => splitWords(plan.text).filter(({ kind }) => kind === "note").map(({ text: said }) => said).join("; ");
 const answersFor = (plan) => (notesOf(plan) ? ["agree", "nobody was asked"] : plan.luck === "with" ? ["agree", "have not answered yet", "nobody was asked"] : plan.luck === "even" ? ["agree", IN_PART, "have not answered yet", "nobody was asked"] : plan.luck === "beyond" ? ["refuse", "nobody was asked"] : ["agree", "refuse", "have not answered yet", "nobody was asked"]);
 // (`simple`: a visit, a walk, a letter, a question. How it goes there is what luck decides, and not whether they set out at all.)
-const endsFor = (plan) => (notesOf(plan) ? ["done"] : plan.simple ? (plan.luck === "with" ? ["done"] : ["done", "done in part"]) : plan.luck === "with" ? ["done", "under way", "impossible"] : plan.luck === "even" ? ["done", "done in part", "under way", "impossible"] : plan.luck === "beyond" ? ["turned down", "impossible"] : Object.keys(WENT));
+const setback = plan => atStake(plan) && ["against", "beyond"].includes(plan.luck);
+const endsFor = plan => {
+  if (notesOf(plan)) return ["done"];
+  if (plan.simple) return plan.luck === "with" ? ["done"] : ["done", "done in part"];
+  if (plan.luck === "beyond") return ["turned down", "impossible"];
+  if (setback(plan)) return ["turned down", "done in part", "impossible"];
+  if (plan.luck === "with") return ["done", "under way", "impossible"];
+  if (plan.luck === "even") return ["done", "done in part", "under way", "impossible"];
+  return Object.keys(WENT);
+};
 
 // `named`: those of the scenario's own cast whom a plan names and they do not know yet: [{ name, is }].
 // (`ahead`: what the scenario's story brings in these days by itself, told on pages of its own. Not knowing of it, whoever told of a
@@ -250,7 +266,10 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
           ...(!notesOf(plan) && !stop ? { grave: pick([NOT_GRAVE, GRAVE], "Whether somebody dies, is about to die or is maimed in this very deed, on that day. A danger that may come of it one day is none.") } : {}),
           ...(!notesOf(plan) && !stop ? { turns: pick([ITSELF, TURNS], `A match, a race, a duel, an exam, a trial, a speech, a vote, a chase, a rescue, a performance before others: decided in one moment by what ${name} does. Everything else goes by itself: a talk, a visit, a walk, a letter, a lesson, work, shopping, looking for something.`) } : {}),
-          went: pick(endsFor(plan), `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
+          went: pick(endsFor(plan), atStake(plan)
+            ? "Judge the goal, not the attempt. A rejection or loss is turned down. A partial gain is done in part."
+            : `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
+          ...(atStake(plan) ? { opening: words(setback(plan) ? 12 : 0, 120, "What new opportunity did this setback create? A concrete offer or lead specific to this attempt, different from earlier offers." + (setback(plan) ? "" : " Empty on success.")) } : {}),
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`),
           day: plan.day ? pick([dayName(plan.day)]) : when.schema,
@@ -258,7 +277,9 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
           wants: words(0, 150, "What that person wants of them now. Something else, once they have had what they wanted; empty when nothing has changed."),
-          ...(sumNamed(plan.text, person.money.unit) ? { sum: pick(Object.keys(namedSum(name)), `What becomes of the sum the plan names by the last day. Who buys, lends or gives, pays.`) } : {
+          ...(sumNamed(plan.text, person.money.unit) ? { sum: pick(Object.keys(sumsFor(name, plan)), atStake(plan)
+            ? "When does the money change hands? An explicit cost to enter or buy materials is already paid. A possible sale, prize or bid depends on the result."
+            : "What becomes of the sum the plan names by the last day. Who buys, lends or gives, pays.") } : {
             paid: pick(sizes, `What ${name} really paid for it by the last day. Asking, looking, applying and leaving a job cost nothing.`),
             // (Four Fridays of passing the hat brought the money of one song: what each time, and `times` above.)
             earned: pick(Object.keys(SIZES).map(priced), `What one such time brought ${name}, beside the usual pay: guests, customers and an audience pay the usual prices, each of them.`),
@@ -281,6 +302,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
+      person.plans.some(atStake) ? "On a test of ability or a contest, show what the chosen approach wins or costs. On a setback, name a concrete loss and one new opening. Put the loss in comes, the lead in opening. A missed hour, lost opportunity or change in trust can be enough. Record actual payments, feelings and new requests in their own fields too. Never invent a fee, spend money without leave or decide a moment still to be played." : "",
       person.facts?.some(one => one.kind === "permission")
         ? "Check the exact action and resource in each plan. Apply only permission for that action and resource. A different grant cannot cover it. Withdrawing one permission leaves every other grant in force. Respect the current record even if an older page says otherwise." : "",
       times ? `[What everybody there lives with; it helps or stands in the way where a plan has to do with it]\n${times}` : "",
@@ -309,9 +331,17 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const early = one.went === "done" && !notesOf(plan) && ((one.takes === "some weeks" && days < 7) || (one.takes === "some months" && days < 28) || (one.takes === "years" && days < 300));
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
     const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
+    const opening = text(one.opening, 120);
+    const cut = opening.length >= 118 && !/[.!?…。！？]$/u.test(opening);
+    const lead = !cut && atStake(plan) && ["turned down", "impossible", "done in part"].includes(went) ? opening : "";
+    const outcome = text(one.comes, 400);
+    const comes = lead && !outcome.includes(lead) ? outcome + " " + lead : outcome;
+    const payments = sumsFor(person.name, plan);
+    const payment = atStake(plan) && plan.prepaid ? "upfront" : Object.hasOwn(payments, one.sum) && sumNamed(plan.text, person.money.unit) ? payments[one.sum] : null;
     return {
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes: text(one.comes, 400), ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
-      times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", ...(namedSum(person.name)[one.sum] ? { named: namedSum(person.name)[one.sum] } : {}), takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
+      times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });
   if (plans.some((plan) => !plan)) return null;

@@ -17,6 +17,13 @@ const bridge = {
     note: "private briefing", onComplete: { text: "private operations" },
 };
 
+test("a change of approach alone is visible before a return", () => {
+    const state = approach => life({ plans: [{ id: "race", text: "Enter the race", approach }] });
+    assert.deepEqual(roundActionChanges(state("bold"), state("careful")).plans, [
+        { label: "Plan", before: "1. Enter the race · Bold", after: "1. Enter the race · Careful" },
+    ]);
+});
+
 test("the plan queue shows edits, the order of play and a removed plan without directions to the storyteller", () => {
     const town = { id: "town", text: "Visit town" };
     const now = life({ plans: [plan, town, { id: "note", text: "{private only}" }] });

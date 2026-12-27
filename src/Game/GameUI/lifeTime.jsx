@@ -8,6 +8,7 @@ import { Words, openLife } from "./life.jsx";
 import { usePlanDraft } from "./planDraft.js";
 import { BeforeThen, ComingList } from "./lifeComing.jsx";
 import { planForTurn } from "./turnPreview.js";
+import { withApproach } from "./roundRows.js";
 
 export const PART_TOLD = Object.freeze({ morning: "in the morning", midday: "around midday", afternoon: "in the afternoon", evening: "in the evening", night: "at night" });
 export const partTold = (person) => PART_TOLD[partNow(person)];
@@ -21,7 +22,7 @@ export const SetOut = ({ person }) => {
     return (
         <Section className="time-plans" data-life-set-out={plans.length + Number(included)}>
         <Label>What you set out to do</Label>
-        {plans.length > 0 && <ul data-no-translate>{plans.map(plan => <li key={plan.id}>{plan.text}</li>)}</ul>}
+        {plans.length > 0 && <ul data-no-translate>{plans.map(plan => <li key={plan.id}>{withApproach(plan, plan.text)}</li>)}</ul>}
         {!plans.length && !draft && <Meta>Nothing yet. The days will bring what they bring.</Meta>}
         {draft && <div className="time-draft" data-included={included}>
             <strong>{included ? "Draft included in this turn" : "Draft stays here. Your plan list is full."}</strong>

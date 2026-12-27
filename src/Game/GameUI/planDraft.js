@@ -18,11 +18,12 @@ const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(3
 export const keepPlanDraft = async () => {
     const text = written.trim();
     if (!text) return;
-    let kept = false;
+    let kept = null;
     await changePerson((now) => {
         if (!planForTurn(now, text)) return now;
-        kept = true;
-        return { ...now, plans: [...(now.plans ?? []), { id: planId(), text }] };
+        kept = { id: planId(), text };
+        return { ...now, plans: [...(now.plans ?? []), kept] };
     });
     if (kept && written.trim() === text) setPlanDraft("");
+    return kept;
 };

@@ -377,6 +377,14 @@ Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.
 
 ## Something to do
 
+After **Add plan**, choose **Careful** for a safer attempt with a smaller reward or **Bold** for a bigger possible gain and a greater risk of a setback. **Normal** keeps the usual odds. Drafts that go straight from the box to a turn use Normal. Time shows the choice before you go, and Tools → Events / Timeline keeps it with the plan.
+
+The choice moves the existing luck thresholds by twelve percentage points on a contest or test of skill, subject to their usual limits. Practice, ordinary actions, directions in braces and attempts far beyond your ability keep their rules. The referee describes the gain or loss and a possible next step. Payments, relationships and possessions use the ordinary records of the turn.
+
+An entry fee or other named amount you explicitly paid to make an attempt can be spent before you play the decisive moment. A price or prize that depends on success waits for the outcome. On a setback, look for the new opening in the account of what happened.
+
+With only local models configured and request saving off, adding or editing a plan can also show a possible gain and setback. Only the plan goes into this question. A hint is temporary and never determines the outcome. Plans with braces skip the question.
+
 "It would be good to have a first action, like get to the platform 9 3/4 … also for events where we can do something" (a player, 2026-12-24). `AI/personDeeds.js`.
 
 - **In a scene** the writer names three things the player could say or do there (`could` on the page): in the first scene, where the scenario's story is theirs to act in, where time was stopped, and after every turn of a scene.

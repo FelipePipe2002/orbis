@@ -11,10 +11,11 @@ import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
-import { PLANS_MOST, ballotOf, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
+import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
+import { getLibraryState } from "../../runtime/library.js";
 import { WEEKDAYS } from "../../runtime/week.js";
-import { suggestDeeds } from "../AI/gameplayLazy.js";
+import { suggestDeeds, suggestStakes } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
@@ -23,7 +24,7 @@ import { PART_TOLD, partTold } from "./lifeTime.jsx";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { underWay } from "./lifeChoices.js";
 import { keepPlanDraft, setPlanDraft, usePlanDraft } from "./planDraft.js";
-import { editQueued } from "./queuedEdit.js";
+import { chooseApproach, editQueued } from "./queuedEdit.js";
 import { LifeProgress } from "./lifeProgress.jsx";
 import { LifeRewrite, useFirstWriting } from "./lifeRewrite.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
@@ -95,7 +96,71 @@ const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
     </div>
 );
 
-const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSave, onAll }) => (
+const approaches = [
+    ["careful", "Careful", "A safer attempt with a smaller reward."],
+    ["normal", "Normal", "Take the usual risk for the usual reward."],
+    ["bold", "Bold", "Risk a bigger setback for a bigger reward."],
+];
+
+// Hints are optional and transient. A late answer cannot change a saved
+// plan, attach to a revision, or hold up a turn. Reading a queue is free.
+function usePlanHints(turnRunning, date) {
+    const [hints, setHints] = useState({});
+    const pending = useRef(new Map());
+    const game = getLibraryState()?.activeGameId;
+    useEffect(() => {
+        const requests = pending.current;
+        setHints({});
+        return () => {
+            for (const controller of requests.values()) controller.abort();
+            requests.clear();
+        };
+    }, [turnRunning, date, game]);
+    const forget = id => {
+        pending.current.get(id)?.abort();
+        setHints(all => {
+            if (!all[id]) return all;
+            const next = { ...all };
+            delete next[id];
+            return next;
+        });
+    };
+    const ask = async plan => {
+        if (!plan || turnRunning || getLibraryState()?.activeGameId !== game) return;
+        const { id } = plan;
+        const text = plan.text.replace(/\s+/g, " ").trim().slice(0, 300);
+        forget(id);
+        if (!canChooseApproach(text)) return;
+        const controller = new AbortController();
+        pending.current.set(id, controller);
+        try {
+            const hint = await suggestStakes(text, controller.signal);
+            if (hint && !controller.signal.aborted) setHints(all => ({ ...all, [id]: { text, hint } }));
+        } catch (error) {
+            if (!controller.signal.aborted) console.warn("[life] Could not preview this plan.", error);
+        } finally {
+            if (pending.current.get(id) === controller) pending.current.delete(id);
+        }
+    };
+    return { ask, forget, hints };
+}
+
+const PlanApproach = ({ plan, disabled, onSave, hint }) => {
+    const current = plan.approach || "normal";
+    return (
+        <div className="oh-plan-approach" role="group" aria-label="Plan approach">
+            <div>{approaches.map(([choice, label, explanation]) => (
+                <button key={choice} type="button" className="oh-tap-row" title={explanation}
+                    aria-pressed={choice === current} disabled={disabled} data-guide-control="life-plan-approach"
+                    onClick={() => choice !== current && onSave(now => ({ ...now, plans: chooseApproach(now.plans, plan, choice) }))}>{label}</button>
+            ))}</div>
+            <span>{approaches.find(([key]) => key === current)?.[2]}</span>
+            {hint?.text === plan.text && <p data-no-translate>{hint.hint}</p>}
+        </div>
+    );
+};
+
+const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSave, onAll, previews }) => (
     <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "thin" }}>
     {!hasLived(person) && <Beginning person={person} />}
     {person.ready && (
@@ -103,14 +168,27 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
         {ballot && parties.length > 1 && <Ballot parties={parties} day={ballot} vote={person.vote} disabled={turnRunning} onChange={(vote) => onSave((now) => ({ ...now, vote }))} />}
         <div>
         <PanelHeading>What you set out to do</PanelHeading>
+        {person.plans.some(plan => canChooseApproach(plan.text)) && (
+            <p className="oh-plan-scope">Choose how much to risk on this plan. Everyday actions and practice stay the same.</p>
+        )}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
         {person.plans.length === 0 && <PanelEmpty>Write a plan or pick an idea below. You can also let time pass without a plan.</PanelEmpty>}
-        {person.plans.map(plan => <OrderRow key={plan.id} person entry={plan} locked={turnRunning}
-            onEdit={(original, text) => changePerson(now => ({ ...now, plans: editQueued(now.plans, original, text, { person: true }) }))}
+        {person.plans.map(plan => <div key={plan.id} className="oh-plan-entry">
+        <OrderRow person entry={plan} locked={turnRunning}
+            footer={canChooseApproach(plan.text) && <PlanApproach plan={plan} disabled={turnRunning} onSave={onSave} hint={previews.hints[plan.id]} />}
+            onEdit={async (original, text) => {
+                const saved = await changePerson(now => ({ ...now, plans: editQueued(now.plans, original, text, { person: true }) }));
+                if (saved !== null) void previews.ask({ id: original.id, text });
+                return saved;
+            }}
             deleteTitle="Remove this plan" deleteLabel="Remove this plan"
-            onDelete={() => onSave(now => ({ ...now, plans: (now.plans ?? []).filter(one => one.id !== plan.id) }))}>
+            onDelete={() => {
+                previews.forget(plan.id);
+                onSave(now => ({ ...now, plans: (now.plans ?? []).filter(one => one.id !== plan.id) }));
+            }}>
             <Words text={plan.text} />
-        </OrderRow>)}
+        </OrderRow>
+        </div>)}
         </div>
         </div>
         <DoNotForget person={person} date={date} disabled={turnRunning} onAll={onAll} />
@@ -286,9 +364,10 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         }
     };
     const save = (change) => attempt(() => changePerson(change));
+    const previews = usePlanHints(turnRunning, date);
     const add = async () => {
         if (!draft.trim() || turnRunning || full) return;
-        await attempt(keepPlanDraft);
+        await attempt(async () => { void previews.ask(await keepPlanDraft()); });
     };
     // (What the scenario offers for these days, but where the player has written themselves where it begins; and nothing done already.)
     const [thought, setThought] = useState([]);
@@ -316,7 +395,7 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
             {error && <div role="alert" className="oh-life-error" style={{ padding: "var(--orb-2) var(--orb-4)" }}>{error}</div>}
             {tab === "results" ? <Results person={person} onPlan={() => setTab("actions")} /> : tab === "going" ? <Going person={person} date={date} world={world} tasks={tasks} disabled={turnRunning} onSave={save} /> : (
                 <>
-                <Plans person={person} date={date} onAll={() => setTab("going")} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={offer} onAsk={think} />} />
+                <Plans person={person} previews={previews} date={date} onAll={() => setTab("going")} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={offer} onAsk={think} />} />
                 {person.ready && !turnRunning && !full && prompt}
                 {person.ready && <OrderComposer person boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}

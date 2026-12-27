@@ -83,7 +83,9 @@ export const withTakenBack = (world, { page, line = -1 }) => {
 export const submittedPlansFor = (written, lived) => {
   const reached = new Set(list(lived?.plans).map((plan) => plan.id));
   for (const page of list(lived?.story)) if (page.plan) reached.add(page.plan.id);
-  return list(written).filter((plan) => reached.has(plan.id)).map(({ id, text }) => ({ id, text }));
+  return list(written).filter((plan) => reached.has(plan.id)).map(({ id, text, approach }) => ({
+    id, text, ...(["careful", "bold"].includes(approach) ? { approach } : {}),
+  }));
 };
 
 // `days`, what the last days brought as they were landed (AI/gameplay.js livePersonDays): { lived, ids: { plans, acts, news, others,

@@ -1,5 +1,13 @@
 /*! Orbis — comparisons of the player's visible records, AGPL-3.0-or-later (see LICENSE). */
+import { translateNow } from "../../runtime/translator.js";
+
 const join = (...parts) => parts.filter(Boolean).join(" · ");
+
+// Player text is deliberately outside the automatic translator.
+export const withApproach = (plan, text) => {
+    const choice = plan.approach === "bold" ? "Bold" : plan.approach === "careful" ? "Careful" : "";
+    return text && choice ? join(text, translateNow(choice)) : text;
+};
 
 export const visibleRecord = item => item && !item.hidden && !item.secret && !item.private
     && item.visible !== false && item.revealed !== false && !item.unrevealed;

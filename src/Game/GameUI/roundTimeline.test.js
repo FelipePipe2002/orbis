@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { formatRoute, gameRoute, parseRoute } from "../../runtime/appRoute.js";
 import { timelineNodes, timelineStart } from "./roundTimeline.js";
+import { submittedPlansFor } from "../../runtime/lifeBack.js";
 
 const today = "2026-06-03";
 const yesterday = "2026-06-02";
@@ -36,6 +37,16 @@ test("numbers give the orders at departure, smaller circles the resulting pages 
     assert.equal(nodes[5].restore, null);
     assert.equal(formatRoute(parseRoute("#/game/forge/timeline")), "#/game/forge/timeline");
     assert.equal(formatRoute(gameRoute("forge", ["events", "timeline"])), "#/game/forge/events");
+});
+
+test("departure and current rounds keep different approaches to the same plan", () => {
+    const plan = { id: "race", text: "Enter the race", approach: "bold", extra: "secret" };
+    const submittedPlans = submittedPlansFor([plan], { plans: [plan] });
+    assert.deepEqual(submittedPlans, [{ id: "race", text: "Enter the race", approach: "bold" }]);
+    const nodes = timelineNodes({ game, eventLookup, history: [{ ...history[0], submittedPlans }, history[1]],
+        person: { ...person, plans: [{ ...plan, approach: "careful" }] } });
+    assert.deepEqual(nodes.filter(node => node.actions).map(node => node.actions).slice(-2),
+        [["Enter the race · Bold"], ["Enter the race · Careful"]]);
 });
 
 test("government history never shows another player's orders, automatic orders or hidden text", () => {

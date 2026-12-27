@@ -503,7 +503,7 @@ import { AI_FIRST_BYTE_TIMEOUT_MS, AI_IDLE_TIMEOUT_MS, createIdleDeadline, runWi
 import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
 import { getResolvedFallbackList, isFallbackListConfigured } from "./providerConfig.js";
-import { endpointIsLocal } from "./localEndpoint.js";
+import { allLocalModels, endpointIsLocal } from "./localEndpoint.js";
 import { createTales, earlierOf, embeddingModelFrom, taleOf } from "./retoldEvents.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift, pagesTouched } from "./personMemory.js";
@@ -546,7 +546,7 @@ import { asKnown, belongsTo, openingAt, asTaught, atSchool, capAt, castNamed, ca
 import { PERSON_AFAR_TASK, PERSON_SIGNS_TASK, PERSON_TIMES_TASK, buildAfarRequest, buildSignsRequest, buildTimesRequest, farAway, hasChanged, mattersOf, needsSigns, readAfar, readSigns, readTimes } from "./personTimes.js";
 import { PERSON_NEXT_WANTS_TASK, PERSON_WANTS_TASK, buildNextWantsRequest, buildWantsRequest, readWants, wishersNow, withNextWants } from "./personWants.js";
 import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
-import { FAR_BELOW, gapOf, hasSkills, leanOfGap } from "../../runtime/skills.js";
+import { hasSkills } from "../../runtime/skills.js";
 import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, readPost, readVoices, repliers, talkers } from "./personPost.js";
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { LORE_AT_ONCE, PERSON_LORE_TASK, isSaidHidden, TOLD_AT_ONCE, buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
@@ -554,7 +554,7 @@ import { isFamily, isShortLore, knowTrueName, knowsOf, knowsTrueName, loreKnownT
 import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping, readSort } from "./keptRequest.js";
 import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
-import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, buildDeedsRequest, buildNotesRequest, hasNotes, readDeeds, readNotes } from "./personDeeds.js";
+import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, PERSON_STAKES_TASK, buildDeedsRequest, buildNotesRequest, buildStakesRequest, hasNotes, readDeeds, readNotes, readStakes } from "./personDeeds.js";
 import { PARTS, hasCome, isPart, partAfter } from "../../runtime/lifeClock.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, readComes, readOpening } from "./personOpening.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
@@ -567,7 +567,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene, spokenByPlayer } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20736,12 +20736,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // the player let it drop, somebody waited for them.
   const due = agreedDue(person, targetDate);
   // How good they are at what it comes down to weighs on it, and too far below it there is no luck to be had.
-  const luck = ({ id, text: said, skill, needs, trains, rival }) => {
-    // (To practise is anybody's: no bad luck keeps them from it.)
-    if (trains) return "with";
-    const gap = rival ? skill.value - rival.value : gapOf(skill, needs);
-    return gap !== null && gap <= FAR_BELOW ? "beyond" : luckOf(`${round}:${id}`, normalizeString(bundle.game?.difficulty), leanFor(person, said) + leanOfGap(gap));
-  };
+  const luck = plan => planLuck(person, plan, round, normalizeString(bundle.game?.difficulty));
   // And what they began earlier and wait to hear of comes back.
   const back = pursuitsDue(person, targetDate).map((one) => ({ ...pursuitPlan(one), origin: one.text, since: one.since }));
   // (What was begun first comes first: a demo was sent off and turned down, and recorded after it.)
@@ -20895,6 +20890,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const hung = judged.plans.find((plan) => plan.hangs);
     const letters = others.map((one, index) => ({ ...one, at: index })).filter((one) => one.message);
     const given = {
+      balance: paidThrough(person.money, from, targetDate, { inflation: person.typedPay > 0 ? context.inflation : 0 }),
       plans: period.plans.map((plan) => ({ ...plan, ...(plan.begins && days >= 2 && !plan.hangs && !plan.day ? { first: addGameDays(from, 1) } : {}) })),
       acts: period.acts, news: period.news, letters,
       points: seen.map((point) => ({ ...point, holds: point.id === hold?.id, settled: chosen.filter((one) => one.id === point.id).map((one) => `${one.key}: ${one.value}.`).join(" ") })),
@@ -21359,6 +21355,14 @@ export const readCharacterText = async (written, { life = null, first = "", lang
   life, first, language, onStep,
   ask: { form: (request) => askLocalModel(PERSON_SORT_TASK, { ...request, signal }), words: (request) => askLocalText(PERSON_WHO_TASK, { ...request, signal }) },
 });
+
+// Optional advice must not spend a paid request, including on fallback.
+export const suggestStakes = async (action, signal) => {
+  if (signal.aborted || isSimulationBusy() || savingRequests() || !isAnsweredLocally()) return "";
+  if (!allLocalModels(getResolvedFallbackList())) return "";
+  const request = buildStakesRequest(action);
+  return request ? readStakes(await askLocalModel(PERSON_STAKES_TASK, { ...request, signal })) : "";
+};
 
 // Three things the player's person could set out to do.
 export const suggestDeeds = async ({ ideas = [], signal } = {}) => {

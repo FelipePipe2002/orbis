@@ -7,7 +7,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-import { endpointIsLocal, isLocalHostname } from "./localEndpoint.js";
+import { allLocalModels, endpointIsLocal, isLocalHostname } from "./localEndpoint.js";
+
+test("automatic hints require an entirely local list, including fallback entries", () => {
+    const local = { provider: "openai-compatible", endpoint: "http://127.0.0.1:9999/v1" };
+    assert.ok(allLocalModels([local, { ...local, endpoint: "localhost:8888" }]));
+    for (const other of [null, {}, { ...local, endpoint: "" }, { ...local, endpoint: "https://example.org" }, { ...local, provider: "gemini" }]) {
+        assert.equal(allLocalModels([local, other]), false);
+    }
+    assert.equal(allLocalModels([]), false);
+});
 
 const read = (relative) => fs.readFileSync(new URL(relative, import.meta.url), "utf8");
 

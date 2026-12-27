@@ -7,7 +7,7 @@ import { ballotOf, livesAsPerson, normalizePerson } from "../../runtime/person.j
 import { playerGoalEntryOf } from "../../runtime/playerGoal.js";
 import { deriveNextMilestone, describeTimeline, isPlayerProject } from "../../runtime/projects.js";
 import { WEEKDAYS } from "../../runtime/week.js";
-import { changedRows, visibleRecord as visible } from "./roundRows.js";
+import { changedRows, visibleRecord as visible, withApproach } from "./roundRows.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const join = (...parts) => parts.filter(Boolean).join(" · ");
@@ -45,7 +45,7 @@ function personal({ game, world }, rows) {
         rows.plans.set("ballot", { label: "Your vote", value: date(ballot), signature: person.vote.party });
     }
     person.plans.forEach((plan, i) => {
-        rows.plans.set("plan/" + plan.id, { label: "Plan", value: (i + 1) + ". " + words(plan.text), signature: plan.text });
+        rows.plans.set("plan/" + plan.id, { label: "Plan", value: (i + 1) + ". " + withApproach(plan, words(plan.text)), signature: plan.text });
     });
     // Only arrangements made in conversation are shown in Under way.
     // Other hours, their notes and the rest of the timetable are private.
