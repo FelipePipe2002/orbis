@@ -115,6 +115,26 @@ const inlineType = (node) => {
  */
 export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
   const lines = [];
+  // Home affairs can repeat the same two-field object dozens of times.
+  // Name an identical shape once in the printed instructions only. Keep all
+  // country and figure keys in place and leave the provider's grammar alone.
+  const shapes = new Map();
+  const labels = new Map();
+  const define = (records, label) => {
+    if (records.length < 2) return;
+    const first = records[0];
+    const { goes, event } = first?.properties ?? {};
+    if (!goes || !event || Object.keys(first.properties).length !== 2) return;
+    const same = JSON.stringify(first);
+    if (!records.every((entry) => JSON.stringify(entry) === same)) return;
+    shapes.set(label, first);
+    for (const entry of records) labels.set(entry, label);
+  };
+  if (schema?.properties?.events && schema.properties.politics) {
+    const fields = (object) => Object.values(object?.properties ?? {});
+    define(fields(schema.properties.figures).flatMap(fields), "FigureChange");
+    define(fields(schema.properties.government_support), "SupportChange");
+  }
   const pad = (depth) => indent.repeat(depth);
   const comment = (text) => (text ? `  // ${text}` : "");
 
@@ -157,7 +177,7 @@ export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
       const repeat = said?.has(`${name}\u0000${described}`);
       if (said && described) said.add(`${name}\u0000${described}`);
       const fieldNote = repeat ? "" : described;
-      const inline = inlineType(entry);
+      const inline = labels.get(entry) ?? inlineType(entry);
       if (inline) {
         const count = typeOf(entry) === "array" ? countWords(entry) : "";
         lines.push(`${pad(depth + 1)}${label}${inline},${comment([fieldNote, count && `(${count})`].filter(Boolean).join(" "))}`.trimEnd());
@@ -170,6 +190,14 @@ export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
 
   const inline = inlineType(schema);
   if (inline) return inline;
+  if (shapes.size) {
+    lines.push("// Wherever a type below appears, write the full object, never its type name.");
+    for (const [label, entry] of shapes) {
+      lines.push(`// ${label}`);
+      block(entry, 0);
+    }
+    lines.push("// Answer:");
+  }
   block(schema, 0, { note: oneLine(schema?.description) });
   return lines.join("\n");
 };

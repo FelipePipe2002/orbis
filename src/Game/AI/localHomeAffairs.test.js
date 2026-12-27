@@ -3,11 +3,31 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildLocalHomeAffairsRequest, mergeLocalHomeAffairs } from "./localHomeAffairs.js";
+import { renderSchemaOutline } from "./schemaOutline.js";
 import { applyPoliticalActorOperation, parsePoliticalArgs, validatePoliticalActorOperationShape } from "../../runtime/politicalActorOps.js";
 import { getPoliticalProfile, normalizePoliticalActors } from "../../runtime/politicalActors.js";
 import { mergeCountryStatPatch, withGrownEconomies } from "../../runtime/countryStats.js";
 
 const sheet = { stability: 62, indices: { energyAutonomy: 72, internationalReputation: 45 }, economy: { gdp: 100000000000, gdpGrowth: 1.2, inflation: 28, unemployment: 8.4, publicDebt: 62.3, budgetBalance: -3.1 } };
+
+test("the printed outline shares only identical figure and support objects, keeping the response schema whole", () => {
+  const countries = ["North", "South", "West", "East", "Centre"].map((name) => ({ name, sheet, parties: [{ name: "Union", governs: true, support: 30 }] }));
+  const { schema } = buildLocalHomeAffairsRequest([event("A"), event("B")], { player: "North", countries }).tool;
+  const before = structuredClone(schema);
+  const outline = renderSchemaOutline(schema);
+  assert.deepEqual(schema, before);
+  const forms = Object.values(schema.properties.figures.properties).flatMap((state) => Object.keys(state.properties));
+  assert.equal(outline.match(/: FigureChange,/g).length, forms.length);
+  assert.equal(outline.match(/: SupportChange,/g).length, 5);
+  assert.equal(outline.match(/0 for unchanged/g).length, 2);
+  for (const name of [...forms, ...countries.map((country) => country.name)]) assert.ok(outline.includes(JSON.stringify(name)));
+  assert.match(outline, /"up a lot"/);
+  assert.match(outline, /"loses a lot"/);
+  assert.match(outline, /"event": integer 0\.\.2/);
+  const changed = before.properties.figures.properties.North.properties;
+  changed.inflation = { ...changed.inflation, description: "Different instructions" };
+  assert.doesNotMatch(renderSchemaOutline(before), /FigureChange/);
+});
 const event = (title) => ({ date: "2016-08-10", title, description: `${title}.`, importance: "minor" });
 const worldOf = () => ({ politicalActors: normalizePoliticalActors({ schemaVersion: 2, byPolity: { Spain: {
   polityKey: "Spain", name: "Spain", goals: ["Keep the euro"], government: { form: "Constitutional monarchy" },
