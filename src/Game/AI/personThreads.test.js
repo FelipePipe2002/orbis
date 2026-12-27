@@ -65,6 +65,59 @@ test("an unchanged deadline stays put even when the same thread comes back among
   assert.equal(read.old.b.due, "");
 });
 
+test("a missed deadline cannot be renewed by a title, old reminder, second mention, or unrelated date", () => {
+  const date = "2001-02-12";
+  const expired = { ...mara.threads[1], due: "", pastDue: "2001-02-08", opened: "2001-02-09" };
+  const renewal = "Bring the painted door by Friday.";
+  const day = "Friday 16 February (in 4 days)";
+  const person = body => ({ ...mara, threads: [expired], diary: [{ ...mara.diary[0], title: renewal, date, text: body }] });
+  const read = (body, quote = renewal, when = day) => readThreads({
+    open1: { did: "Ida waits.", now: moved, stands: "Ida is waiting.", day: when, renewal: quote },
+    new1: { what: expired.what, who: expired.who, source: date, day },
+  }, person(body), { date });
+  const p = person("The painted door needs more work.");
+  const request = buildThreadsRequest(p, unreadOf(p), { date });
+  assert.match(request.userMessage, /Deadline passed on Thursday 8 February/);
+  assert.ok(request.tool.schema.properties.open1.properties.renewal);
+  assert.equal(read(p.diary[0].text).old.b.due, "");
+  assert.deepEqual(read(p.diary[0].text).fresh, []);
+  assert.equal(read(renewal, "").old.b.due, "");
+  assert.equal(read(renewal, renewal, "Thursday 15 February (in 3 days)").old.b.due, "");
+  const other = "The ferry sails by Friday.";
+  assert.equal(read(other, other).old.b.due, "");
+  assert.equal(read(renewal).old.b.due, "2001-02-16");
+  assert.equal(read('Ida says, “Bring the painted door by Friday.”', 'Ida says, "Bring the painted door by Friday."').old.b.due, "2001-02-16");
+  const summary = body => readThreads({ open1: { now: moved, stands: "Ida says to bring the painted door by Friday.", day } },
+    person(body), { date }).old.b.due;
+  assert.equal(summary("Ida stops. “Bring the painted door by Friday.”"), "2001-02-16");
+  assert.equal(summary("Bring the painted door by Friday?"), "");
+  assert.equal(summary("Do not bring the painted door by Friday."), "");
+  const named = "Deliver the painted door on 16 February.";
+  assert.equal(read(named, named).old.b.due, "2001-02-16");
+});
+
+test("a missed date is not a resolution, but a witnessed outcome is", () => {
+  const date = "2001-02-12";
+  const resolution = "Ida hangs the painted door herself.";
+  const person = { ...mara, threads: [mara.threads[1]], diary: [{ ...mara.diary[0], date, text: resolution }] };
+  const ended = quote => readThreads({ open1: { now: over, resolution: quote } }, person, { date }).old.b.over;
+  assert.equal(ended(""), false);
+  assert.equal(ended("The painted door was due on Thursday."), false);
+  assert.equal(ended(resolution), true);
+});
+
+test("a rescheduled weekday belongs to the speaker's week in their language", () => {
+  const date = "2001-02-12";
+  const renewal = "Te doy hasta el viernes para pintar la puerta.";
+  const p = { ...mara, threads: [{ ...mara.threads[1], what: "Pintar la puerta", due: "", pastDue: "2001-02-08" }],
+    diary: [{ ...mara.diary[0], text: renewal, date }] };
+  const read = (day, language) => readThreads({ open1: { now: moved, day, renewal } }, p, { date, language }).old.b.due;
+  for (const language of ["es", "Spanish", "Español"]) {
+    assert.equal(read("Friday 16 February (in 4 days)", language), "2001-02-16");
+    assert.equal(read("Friday 23 February (in 11 days)", language), "");
+  }
+});
+
 test("a weekday quoted on an earlier page belongs to that week", () => {
   const date = "2001-02-12";
   const page = { ...mara.diary[0], text: "Pim asks you to finish the roof by Friday." };

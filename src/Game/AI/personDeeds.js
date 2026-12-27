@@ -102,7 +102,11 @@ export const readDeeds = (answer) => readCould(answer?.could);
 // of hidden intentions, or ask for dialogue in the scene that just ended.
 export const buildNextPlansRequest = (person, { date, language } = {}) => {
   const open = comingUp(person, { date }).filter(item => !item.planned).slice(0, 6)
-    .map(item => [item.day, text(item.who, 60), text(item.what, 160)].filter(Boolean).join(" · "));
+    .map(item => {
+      const past = item.pastDue || (item.left < 0 && item.day);
+      const timing = past ? "Deadline passed on " + past + ". No replacement date." : item.day;
+      return [timing, text(item.who, 60), text(item.what, 160)].filter(Boolean).join(" · ");
+    });
   // Concrete example actions can end up as the player's actual options.
   const idea = description => isEnglish(language)
     ? record({ i: words(12, 200, description + ' Complete "I ..." with a present tense verb. Omit the initial I.') })

@@ -20403,7 +20403,7 @@ const withThreadsHeld = async (person, context, { date, played = false, signal }
     const some = talked ? { ...person, threads: talked } : person;
     const ask = (only) => askLocalModel(PERSON_THREADS_TASK, { ...buildThreadsRequest(some, unread, { ...context, date, only, ...(talked ? { asked: 2 } : {}) }), signal });
     const answer = isAnsweredLocally() && some.threads.length ? { ...await ask("old"), ...await ask("new") } : await ask("");
-    const read = readThreads(answer, some, { date });
+    const read = readThreads(answer, some, { date, language: context.language });
     const found = read && talked ? { ...read, fresh: read.fresh.filter((one) => !person.threads.some((other) => !talked.includes(other) && isSame(other, one))) } : read;
     const next = withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played });
     logDebugEvent("turn", "What is open in their life.", next.threads.map((one) => `${one.opened} ${one.what}${one.due ? ` [${one.due}]` : ""}${one.stands ? ` — ${one.stands}` : ""}`), { verbose: true });
@@ -20454,11 +20454,11 @@ const threadsNow = async (person, plans, { from, to, round, context, others = 0,
 };
 
 // Whether those they know have got what they wanted (personWants.js): by what was done, whoever was there.
-const withWantsHeld = async (person, context, { date, since = date, judged = {}, signal } = {}) => {
+const withWantsHeld = async (person, context, { date, since = date, judged = {}, signal, before } = {}) => {
   try {
-    const some = { ...person, people: wishersNow(person, { plans: judged.plans ?? [], since: person.wantsSince, fixed: (one) => Boolean(context.life && castOf(context.life, one.name)) }) };
+    const some = { ...person, people: wishersNow(person, { before, plans: judged.plans ?? [], since: person.wantsSince, fixed: (one) => Boolean(context.life && castOf(context.life, one.name)) }) };
     if (!some.people.length) return withWants(person, [], { date, since });
-    const settled = readWants(await askLocalModel(PERSON_WANTS_TASK, { ...buildWantsRequest(some, { ...context, ...judged, date }), signal }), some);
+    const settled = readWants(await askLocalModel(PERSON_WANTS_TASK, { ...buildWantsRequest(some, { ...context, ...judged, date }), signal }), some, judged);
     const found = settled.length ? withNextWants(settled, await askLocalModel(PERSON_NEXT_WANTS_TASK, { ...buildNextWantsRequest(person, settled, { ...context, facts: context.near, date }), signal })) : [];
     if (found.length) logDebugEvent("turn", "What they wanted has changed.", found.map((one) => `${one.who}: ${one.so} ${one.wants ? `Now: ${one.wants}` : ""}`));
     return withWants(person, found, { date, since });
@@ -20728,6 +20728,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (What was said and played since the last days may have settled something, or promised it.)
   if (!hours) person = await withThreadsHeld(person, context, { date: from, played: true, signal });
   // (Before anything else, what was said and done since: the day after, so that it is held against it once.)
+  const beforeWishes = person;
   if (wantsDue(person)) person = await withWantsHeld(person, context, { date: from, since: addGameDays(from, 1) || from, signal });
   // (What goes on in the country is there for the referee: a plan may be about it.)
   const around = homeNews(bundle, context.country, 3).map((event) => normalizeString(event.title));
@@ -20788,7 +20789,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   for (const one of named) if (judged.plans.some((plan) => plan.who === one.name)) person = normalizePerson(withMet(person, asKnown(one, { to: person.name, date: from }), { date: from }));
   // (Where the days stop before their end, what was to be done after that has not been: see below.)
   const before = person;
-  if (!hours && judged.plans.some((plan) => ["done", "done in part"].includes(plan.went))) person = await withWantsHeld(person, context, { date: targetDate, judged, signal });
+  if (!hours && judged.plans.some((plan) => ["done", "done in part"].includes(plan.went))) person = await withWantsHeld(person, context, { date: targetDate, judged, before: beforeWishes, signal });
   // (A look at the news every few days: most of it reaches nobody.)
   const news = (diffGameDays(person.newsSince, targetDate) ?? 3) >= 3 ? newsFor(normalizeEvents(bundle.events).filter((event) => !hardTimes(person).some((time) => time.id === `event:${event.id}` || (event.warId && time.id === `war:${event.warId}`))), { country: context.country, since: person.newsSince }) : [];
   let reached = [];

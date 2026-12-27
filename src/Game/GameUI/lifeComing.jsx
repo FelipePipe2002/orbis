@@ -11,6 +11,9 @@ import "./lifeComing.css";
 
 const SOON_DAYS = 1;
 const When = ({ one }) => {
+    if (one.pastDue) return <span className="coming-when">
+        <b>Was due</b>{" "}<span data-no-translate>{formatGameDateReadable(one.pastDue, "D MMMM YYYY") || one.pastDue}</span>
+    </span>;
     if (!one.day) return <span className="coming-when">No day named</span>;
     const date = formatGameDateReadable(one.day, "D MMMM") || one.day;
     return (

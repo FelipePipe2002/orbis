@@ -11,7 +11,7 @@ const shown = list => Array.isArray(list) ? list.filter(visibleRecord) : [];
 export const nextPlanContext = person => ({
     name: person.name, town: person.town, work: person.work,
     people: shown(person.people).map(({ name }) => ({ name })),
-    threads: shown(person.threads).map(({ id, who, what, due }) => ({ id, who, what, due })),
+    threads: shown(person.threads).map(({ id, who, what, due, pastDue }) => ({ id, who, what, due, pastDue })),
     asks: shown(person.asks).map(({ who, text, date }) => ({ who, text, date })),
     agreed: shown(person.agreed).map(({ id, who, text, day, broken }) => ({ id, who, text, day, broken })),
     plans: shown(person.plans).map(({ text }) => ({ text })),

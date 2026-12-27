@@ -67,6 +67,20 @@ test("the next plan is added once, without replacing a full queue or injecting a
     assert.ok(reminders(next.plans).every(one => !one.planListFull));
 });
 
+test("the recap dates a missed deadline without scheduling it for the following week", () => {
+    const person = normalizePerson({ ...prior, threads: [
+        { id: "a", what: "Repair the garden gate by Friday", pastDue: "2001-03-30" },
+        { id: "b", what: "Pay last month's rent", due: "2001-04-01" },
+    ] });
+    const rows = comingUp(person, { date });
+    assert.equal(rows.filter(row => row.day).length, 1);
+    assert.equal(rows[1].pastDue, "2001-03-30");
+    assert.equal(rows[1].left, null);
+    const { userMessage } = buildNextPlansRequest(nextPlanContext(person), { date });
+    assert.match(userMessage, /Deadline passed on 2001-03-30/);
+    assert.match(userMessage, /Deadline passed on 2001-04-01/);
+});
+
 test("new plans use visible open matters and never copy secret instructions into the queue", () => {
     const person = { ...current, trouble: "Private", trueName: "Hidden", threads: [
         { id: "ferry", what: "Fix the ferry", who: "May Vale", due: date, else: "Private" },

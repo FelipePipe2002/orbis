@@ -4,7 +4,8 @@
 // What the last pages have done with everything that is open (runtime/threads.js). Asked for the list anew, the 35B copied the old one, five
 // lines of five. Asked of each by itself, and first what the pages do with it, it knew that the key was back with the teacher, that the
 // debt still stood, and that a carved present was due on Friday.
-import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
+import { addGameDays, compareGameDates, diffGameDays, formatGameDateReadable, parseGameDate } from "../../runtime/gameDates.js";
+import { LANGUAGES } from "../../runtime/i18n.js";
 import { pageTold } from "../../runtime/person.js";
 import { unreadOf } from "../../runtime/threads.js";
 import { toYou } from "./personChain.js";
@@ -43,10 +44,14 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
   const pages = [...unread.pages, ...unread.played].slice(-PAGES_MOST);
   return {
     tool: { name: "submit_threads", description: "What has become of everything that is open, and what is newly open.", schema: record({
-      ...Object.fromEntries(threads.map((_, index) => [`open${index + 1}`, record({
+      ...Object.fromEntries(threads.map((one, index) => [`open${index + 1}`, record({
         did: words(4, 200, `What the pages and talks do with it, in one sentence, with who does what. "Nothing" where they do not touch it.`),
         now: pick(Object.values(NOW), "What that makes of it."),
         stands: words(4, 200, "How it stands now, in one short sentence, to the player as \"you\". A day by its name, never \"tomorrow\" or \"tonight\"."),
+        ...(expired(one, date) ? {
+          renewal: words(0, 200, "This deadline has passed. Only if the same task was explicitly given a new deadline, quote the new instruction with its date from a page or conversation. Otherwise leave empty and choose no day."),
+          resolution: words(0, 200, "Time passing alone does not settle a task. To close it, quote the words showing what happened to that particular task on a page or in conversation. Otherwise leave empty."),
+        } : {}),
         day,
       })])),
       ...Object.fromEntries(Array.from({ length: only === "old" ? 0 : asked }, (_, index) => [`new${index + 1}`, record({
@@ -65,17 +70,69 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: [
-      threads.length ? `[Open before]\n${threads.map((one, index) => `${index + 1}. ${one.what}${one.who ? ` (${one.who})` : ""}${one.due ? `, by ${dayName(one.due)}` : ""}${one.stands ? ` So far: ${one.stands}` : ""}`).join("\n")}` : "",
+      threads.length ? `[Open before]\n${threads.map((one, index) => `${index + 1}. ${one.what}${one.who ? ` (${one.who})` : ""}${timingOf(one, date)}${one.stands ? ` So far: ${one.stands}` : ""}`).join("\n")}` : "",
       pages.length ? `[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 1200)}`).join("\n\n")}` : "",
       ...unread.talks.map((talk) => `[Said between you and ${talk.who} since]\n${talk.lines.slice(-10).map((line) => `${line.date ? dayName(line.date) + ". " : ""}${line.me ? "You" : talk.who}: ${text(line.text, 300)}`).join("\n")}`),
       only === "old" ? "What has become of each?" : threads.length ? "What has become of each, and what is newly open?" : "What is open after this, for the days to come?",
     ].filter(Boolean).join("\n\n"),
   };
 };
-export const readThreads = (answer, person, { date = "" } = {}) => {
+const expired = (one, date) => Boolean(one.pastDue || (one.due && date && compareGameDates(one.due, date) < 0));
+const timingOf = (one, date) => expired(one, date)
+  ? ` [Deadline passed on ${dayName(one.pastDue || one.due)}. Do not roll it forward.]`
+  : one.due ? `, by ${dayName(one.due)}` : "";
+
+// Never count a page title, a date heading, a plan or the old description
+// as evidence that somebody has really given the player another deadline.
+const passage = value => text(value, 2400).normalize("NFKC").toLowerCase().replace(/’/g, "'").replace(/[“”]/g, '"');
+const spoken = unread => [
+  ...[...unread.pages, ...unread.played].slice(-PAGES_MOST).flatMap(page =>
+    [page.text, page.turned, ...list(page.lines).map(line => line.says)].filter(Boolean)
+      .map(body => ({ date: page.date, body: passage(body) }))),
+  ...unread.talks.flatMap(talk => talk.lines.slice(-10).filter(line => !line.declined)
+    .map(line => ({ date: line.date, body: passage(line.text) }))),
+];
+// A renewed date must be present in the quote. Match complete numbers
+// (the 18th is never the 8th) and anchor weekdays to when they were spoken.
+const dateIn = (quote, source, due, language) => {
+  if (deadlineOf(quote, source) === due) return true;
+  const tokens = value => " " + passage(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  const words = tokens(quote);
+  const names = [due, formatGameDateReadable(due, "D MMMM"), formatGameDateReadable(due, "MMMM D")];
+  if (names.some(name => name && words.includes(tokens(name)))) return true;
+  const locale = LANGUAGES.find(row => [row.code, row.name, row.native].some(key => passage(key) === passage(language)))?.code;
+  if (!locale || locale === "en") return false;
+  const { day, month, year } = parseGameDate(due);
+  const value = new Date(0);
+  value.setUTCFullYear(year, month - 1, day);
+  const label = options => tokens(new Intl.DateTimeFormat(locale, { ...options, calendar: "gregory", timeZone: "UTC" }).format(value));
+  if (words.includes(label({ day: "numeric", month: "long" }))) return true;
+  const days = diffGameDays(source, due);
+  return days > 0 && days < 7 && words.includes(label({ weekday: "long" }));
+};
+const verifiedChange = (one, words, unread, due, language) => {
+  const quote = passage(words);
+  if (!quote || /[?？]/.test(quote)) return false;
+  const terms = wordsOf(quote);
+  const calendar = wordsOf([due && dayName(due), dayName(one.pastDue || one.due)].join(" "));
+  if (!wordsOf(one.what).some(word => !calendar.includes(word) && terms.includes(word))) return false;
+  return spoken(unread).some(line => line.date && compareGameDates(line.date, one.pastDue || one.due) >= 0
+    && line.body.includes(quote) && (!due || dateIn(quote, line.date, due, language)));
+};
+// Sometimes the date and instruction are quoted in the summary instead
+// of the quote field. Only accept a whole sentence from the actual scene.
+const repeatedInstruction = (one, summary, unread, due, language) => {
+  const words = passage(summary);
+  return spoken(unread).some(line => line.body.split(/(?<=[.!?。！？])\s+/u).some(sentence => {
+    const quote = sentence.replace(/^["«]+|[.!。！"»]+$/gu, "");
+    return quote && words.includes(quote) && verifiedChange(one, quote, unread, due, language);
+  }));
+};
+export const readThreads = (answer, person, { date = "", language = "" } = {}) => {
   if (!answer || typeof answer !== "object") return null;
   const dates = new Map(daysFrom(date));
-  const sources = sourceDays(unreadOf(person));
+  const unread = unreadOf(person);
+  const sources = sourceDays(unread);
   const threads = list(person.threads);
   // ("Tomorrow at four", kept as it was said, was tomorrow with every turn: a rival waited at his board for three weeks.)
   const named = (told, on) => told.replace(/\b(?:on )?tomorrow\b/gi, (_, at) => `${at ? "on" : "On"} ${dayName(addGameDays(on, 1))}`).replace(/\btonight\b/gi, `on the evening of ${dayName(on)}`);
@@ -83,9 +140,13 @@ export const readThreads = (answer, person, { date = "" } = {}) => {
   const old = Object.fromEntries(threads.flatMap((one, index) => {
     const said = answer[`open${index + 1}`];
     if (!said) return [];
-    const over = said.now === NOW.over;
+    const past = expired(one, date);
+    const over = said.now === NOW.over && (!past || verifiedChange(one, said.resolution, unread));
     const moved = said.now === NOW.moved;
-    return [[one.id, { over, moved, stands: nothing(text(said.stands)) ? "" : toPlayer(whole(said.stands, 200)), due: moved ? dates.get(said.day) ?? "" : "" }]];
+    const proposed = moved ? dates.get(said.day) ?? "" : "";
+    const due = proposed && past && !verifiedChange(one, said.renewal, unread, proposed, language)
+      && !repeatedInstruction(one, said.stands, unread, proposed, language) ? "" : proposed;
+    return [[one.id, { over, moved, stands: nothing(text(said.stands)) ? "" : toPlayer(whole(said.stands, 200)), due }]];
   }));
   const fresh = [];
   // (One that has just ended does not begin again, either.)
@@ -98,7 +159,7 @@ export const readThreads = (answer, person, { date = "" } = {}) => {
     const next = { what, who: nothing(`${text(said.who, 60)}            `) ? "" : text(said.who, 60), due: original || dates.get(said.day) || "", else: nothing(text(said.else)) ? "" : toPlayer(whole(said.else, 220)) };
     // (What it says of one that is there already belongs to that one.)
     const there = threads.find((one) => isSame({ ...one, due: old[one.id]?.due || one.due }, next));
-    if (there && old[there.id]?.moved) Object.assign(old[there.id], { ...(there.else ? {} : { else: next.else }), due: old[there.id].due || next.due });
+    if (there && old[there.id]?.moved && !expired(there, date)) Object.assign(old[there.id], { ...(there.else ? {} : { else: next.else }), due: old[there.id].due || next.due });
     if (!there && !fresh.some((one) => isSame(one, next))) fresh.push(next);
   }
   return { old, fresh };

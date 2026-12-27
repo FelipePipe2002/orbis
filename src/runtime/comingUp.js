@@ -30,7 +30,11 @@ const isOne = (one, other) => {
 export const comingUp = (person, { date = "" } = {}) => {
   const all = [
     ...visible(person?.agreed).filter((one) => !one.broken).map((one) => ({ id: one.id, kind: "agreed", what: one.text, who: one.who, day: one.day || "", so: "" })),
-    ...visible(person?.threads).map((one) => ({ id: one.id, kind: "open", what: one.what, who: one.who, day: one.due || "", so: one.stands || "" })),
+    ...visible(person?.threads).map((one) => ({
+      id: one.id, kind: "open", what: one.what, who: one.who, day: one.due || "", so: one.stands || "",
+      // Preserve the date for display without putting it back on the calendar.
+      ...(!one.due && one.pastDue ? { pastDue: one.pastDue } : {}),
+    })),
     ...visible(person?.asks).map((one, index) => ({ id: `ask-${index}-${one.date}`, kind: "asked", what: one.text, who: one.who, day: "", so: "" })),
   ];
   const kept = all.filter((one, index) => !all.slice(0, index).some((other) => isOne(other, one)));

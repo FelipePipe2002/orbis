@@ -377,6 +377,10 @@ Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.
 
 ## Something to do
 
+If a friend changes what they want after a scene, the game skips that new wish when it checks the same memories again later in the turn. Agreeing to do a job is different from doing it. A visit you arranged can still be ahead of you.
+
+A missed delivery may still matter. The reminder keeps its original date until a later page or exchange explicitly gives it a new one. If the reader cannot connect the new date to those words, it keeps the old date in the history.
+
 At the end of **My days**, review the changes since the start of this round, including belongings and what brought contacts closer or drove them away. Check **Do not forget** for dates. Under **The days ahead**, choose an idea to add it to Actions without touching your draft. **Let time pass** opens the usual preview. If your game does not have a previous snapshot, the comparison is omitted.
 
 With only local models and no request limit, Orbis can prepare three ideas while you read. Otherwise, use **Ask the AI for ideas** when you want them. These are plans for the coming days. The choices on a story page still belong to that scene.

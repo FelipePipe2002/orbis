@@ -41,6 +41,39 @@ test("a wish is over only where a line shows it, and another comes in its place"
   assert.deepEqual(normalizePerson(after), after);
 });
 
+test("a wish made after the first assessment cannot use the same memories in the second", () => {
+  const before = carlos();
+  const changed = withWants(before, [{ who: "Elena Rivera", wants: "to help a neighbour", met: true,
+    so: "Carlos started work." }], { date: "2026-08-03" });
+  assert.deepEqual(wishersNow(changed, { before }).map(one => one.name), ["Roberto Rivera"]);
+  assert.ok(wishersNow(changed).some(one => one.name === "Elena Rivera"));
+  assert.equal(changed.people[0].memory.length, 1);
+});
+
+test("each assessment checks the cited line against the evidence actually sent with it", () => {
+  const plans = [{ text: "I start work", date: "2026-07-28", went: "done", comes: "Carlos started work." }];
+  const read = (where, more = {}, context = { plans }) => readWants({ wish1: {
+    where, so: "Carlos started work.", stands: MET, proof: "what was wanted actually happened", ...more,
+  } }, carlos(), context);
+  assert.equal(read("3").length, 1);
+  assert.deepEqual(read("3", {}, {}), []);
+  for (const where of [undefined, "", "0", "4", "-1", "1.5", "3 letters"]) assert.deepEqual(read(where), []);
+  assert.deepEqual(read("3", { proof: "a plan or agreement only" }), []);
+  assert.deepEqual(read("3", { action: "" }), []);
+  assert.deepEqual(read("3", { action: "Carlos signs his contract." }), []);
+  assert.equal(read("3", { action: "Carlos started work." }).length, 1);
+  assert.equal(read("3", { action: "I start work ... Carlos started work." }).length, 1);
+  assert.deepEqual(read("3", { action: "Carlos started work. … I start work" }), []);
+  assert.deepEqual(read("3", { action: "I start work ... he gets paid" }), []);
+  assert.deepEqual(read("3", { so: " " }), []);
+});
+
+test("a complete new wish keeps the last word even at the requested length", () => {
+  const wish = "to help the neighbourhood committee write a letter asking for space in the old station where people can bring their broken bicycles before the weekend";
+  assert.ok(wish.length >= 142 && wish.length <= 150);
+  assert.equal(withNextWants([{}], { wish1: wish })[0].wants, wish);
+});
+
 test("only those are asked about whom these days have to do with", () => {
   const one = (name, is, more = {}) => ({ name, is, wants: "a hand", talk: [], ...more });
   const person = { name: "Nell", diary: [{ date: "1991-12-01", title: "Chess", text: "Ron moves his queen.", plan: "" }], people: [one("Ron Weasley", "a friend"), one("Mary Harker", "her mother"), one("Oliver Wood", "a captain"), one("Hagrid", "the gamekeeper"), one("Lavender Brown", "a girl", { talk: [{ me: true, date: "1991-12-03" }] }), one("Harry Potter", "a boy")] };
@@ -54,6 +87,7 @@ test("a finished job on an ordinary day counts even without a plan", () => {
   const person = carlos({ diary: [day], wantsSince: "2026-07-28" });
   assert.equal(wantsDue(person), true);
   assert.match(buildWantsRequest(person).systemPrompt, /permanent contract/);
+  assert.match(buildWantsRequest(person).tool.schema.properties.wish1.properties.where.description, /Prefer seeing the thing happen/);
   assert.equal(wantsDue(withWants(person, [], { date: "2026-07-29", since: "2026-07-30" })), false);
   assert.doesNotMatch(buildWantsRequest(carlos({ diary: [{ ...day, you: false }] })).systemPrompt, /permanent contract/);
 });
