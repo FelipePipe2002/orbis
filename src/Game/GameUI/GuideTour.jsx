@@ -1,7 +1,7 @@
 /*! Orbis — walk through the real game controls, AGPL-3.0-or-later (see LICENSE). */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, Label, Meta, Panel, Paper, Scroll } from "./orbis/parts.jsx";
-import { challengeFor, controlGuide, controlPath, prerequisites } from "./guideControls.js";
+import { challengeFor, controlGuide, controlPath, guidePosition, prerequisites } from "./guideControls.js";
 import { watchPanel } from "./guideTargets.js";
 import "./guideTour.css";
 
@@ -31,18 +31,18 @@ function ButtonList({ options, onPick, practicing }) {
     );
 }
 
-export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onFirst, target }) {
+export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onFirst, target, initialControl, onStep }) {
     const dialog = useRef(null);
     const watcher = useRef(null);
     const step = lessons[index];
     const [panel, setPanel] = useState(null);
-    const [choice, setChoice] = useState({});
+    const [choice, setChoice] = useState({ id: initialControl });
     const [quiz, setQuiz] = useState(null);
     const here = panel?.topic === step.to && panel.ready;
     const entries = here ? panel.entries : [];
     const { all, stops } = controlPath(entries.map(entry => entry.key));
-    const cursor = choice.position === -1 ? stops.length - 1 : Math.min(choice.position ?? 0, stops.length - 1);
-    const id = target ?? (all.includes(choice.id) ? choice.id : stops[cursor]);
+    const { cursor, id: selectedId } = guidePosition({ all, stops }, choice);
+    const id = target ?? selectedId;
     const candidates = entries.filter(entry => entry.key === id);
     const current = candidates.find(entry => entry.node === choice.node) ??
         candidates.find(entry => entry.area) ?? candidates[0];
@@ -66,6 +66,14 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
     // The selected control may be below the fold in a short or resized
     // panel. Repeated controls prefer a row already visible to the player.
     const selected = current?.node;
+    useLayoutEffect(() => {
+        if (here && id) onStep?.(index, id);
+    }, [here, id, index, onStep]);
+    // The question and the answer have different lesson trees. Keep the
+    // chooser reachable for another try, even after a correct answer.
+    useLayoutEffect(() => {
+        if (quiz || choice.solved) dialog.current.querySelector(".guide-picker select")?.focus();
+    }, [quiz, choice.solved]);
     useLayoutEffect(() => {
         if (selected) watcher.current.reveal(selected);
     }, [selected]);
@@ -108,7 +116,8 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
                 <header className="guide-bar">
                     <Icon name="book" />
                     {target ? <strong>{step.label}</strong> :
-                        onFirst ? <Button quiet onClick={onFirst}>First round</Button> : <strong>First round</strong>}
+                        onFirst ? <Button quiet onClick={onFirst}>First round</Button> :
+                        <Button quiet onClick={() => chapter(0)}>Start over</Button>}
                     <Button quiet onClick={onTools}><Icon name="search" />Find a tool</Button>
                     <Button quiet onClick={onClose} aria-label="Close guide" title="Close guide"><Icon name="close" /></Button>
                 </header>

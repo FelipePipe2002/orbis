@@ -584,6 +584,10 @@ const Main = ({
   // Where the player is one person (runtime/person.js), what a government commands is out of sight: the
   // forces, the war room and the cabinet's advisor. Their life opens with the game.
   const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
+  const rememberLesson = useCallback((index, control) => {
+    setLesson({ gameId: activeGame?.id, person: asPerson, index, control });
+  }, [activeGame?.id, asPerson]);
+  const currentLesson = lesson?.gameId === activeGame?.id && lesson?.person === asPerson ? lesson : null;
   const personName = useRuntimeState("world", world => world?.person?.name || "");
   // Their days open with the game; who has not said yet who they are says it under Actions (life.jsx).
   const born = useRuntimeState("world", (world) => world?.person?.ready === true) === true;
@@ -1053,8 +1057,8 @@ const Main = ({
       {touring &&
         <PlayGuide key={activeGame?.id} topic={guideTopic} person={asPerson}
           social={isFeatureEnabled(features, "socialMedia")} fronts={hasFronts} espionage={features.espionage?.enabled !== false}
-          lastStep={lesson?.gameId === activeGame?.id && lesson?.person === asPerson ? lesson.index : 0}
-          onStep={index => setLesson({ gameId: activeGame?.id, person: asPerson, index })}
+          lastStep={currentLesson?.index ?? 0} lastControl={currentLesson?.control}
+          onStep={rememberLesson}
           onClose={() => setGuideTopic(null)} onGo={visit} onPreview={setPreview} />}
     </GuidePreview.Provider>
     </GuideContext.Provider>

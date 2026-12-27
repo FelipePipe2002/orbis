@@ -2,7 +2,28 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { challengeFor, clipControl, controlGuide, controlPath } from "./guideControls.js";
+import { challengeFor, clipControl, controlGuide, controlPath, guidePosition } from "./guideControls.js";
+
+test("resume by ID, even after a different control has taken its position", () => {
+    for (const keys of [
+        ["life-write", "life-submit", "life-plan-time", "life-remove"],
+        ["gov-write", "gov-submit", "gov-duration", "gov-remove"],
+    ]) {
+        const path = controlPath(keys);
+        const id = path.stops[2];
+        assert.ok(id);
+        assert.deepEqual(guidePosition(path, { id }), { id, cursor: 2 });
+        const fewer = controlPath(keys.slice(1));
+        assert.deepEqual(guidePosition(fewer, { id }), { id, cursor: 1 });
+        assert.deepEqual(guidePosition(fewer, { id: path.stops[0], position: 2 }), { id: fewer.stops[0], cursor: 0 });
+        assert.deepEqual(guidePosition(path, {}), { id: path.stops[0], cursor: 0 });
+        assert.deepEqual(guidePosition(path, { position: -1 }), { id: path.stops.at(-1), cursor: path.stops.length - 1 });
+        const extra = keys.at(-1);
+        assert.ok(!path.stops.includes(extra));
+        assert.equal(guidePosition(path, { id: extra }).id, extra);
+        assert.equal(guidePosition(controlPath([]), { id }).id, undefined);
+    }
+});
 
 test("one short path per panel keeps duplicate rows available without repeated steps", () => {
     const { all, stops } = controlPath(["shared-close", "life-send", "life-contact", "life-contact",

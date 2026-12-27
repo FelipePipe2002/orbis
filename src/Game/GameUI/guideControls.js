@@ -59,6 +59,16 @@ export function controlPath(keys) {
     return { all: [...new Set([...stops, ...main, ...all])], stops };
 }
 
+// Control IDs survive a reordering of the buttons. A missing control is
+// different from moving back a chapter, which lands on its last stop.
+export function guidePosition({ all, stops }, choice = {}) {
+    const saved = choice.id && all.includes(choice.id);
+    const index = saved ? stops.indexOf(choice.id) : -1;
+    const position = choice.id && !saved ? 0 : choice.position ?? 0;
+    const cursor = index >= 0 ? index : position === -1 ? stops.length - 1 : Math.min(position, stops.length - 1);
+    return { cursor, id: saved ? choice.id : stops[cursor] };
+}
+
 export function challengeFor(keys, current) {
     const available = [...new Set(keys)];
     if (available.length < 2) return null;

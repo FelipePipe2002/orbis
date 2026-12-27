@@ -78,7 +78,7 @@ function Tools({ tools, topic, onGo, query, setQuery, onShow, previews }) {
 
 // Keep the last lesson in the open game's UI. Nothing here goes into its
 // save, or calls the storyteller, or marks an event as read.
-export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, onStep, onClose, onGo, onPreview }) {
+export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, lastControl, onStep, onClose, onGo, onPreview }) {
     const initial = guidePage(topic, person);
     const mobile = useIsMobile();
     const tools = guideTools({ person, social, fronts, espionage });
@@ -94,10 +94,6 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
     const lessons = firstRound(person);
     const step = lessons[index];
     const move = n => { setIndex(n); onStep(n); };
-    const go = to => {
-        if (!directory) onStep(index);
-        onGo(to);
-    };
     const inspect = detail || (topic && !initial.directory && index === initial.step);
     const preview = mobile ? null : found?.to ?? (directory ? null : inspect ? "inspect" : step.to);
     useLayoutEffect(() => {
@@ -112,9 +108,11 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
     if (preview) {
         return <GuideTour key={detail ? "context" : "round"} lessons={detail ? [contextual] : lessons}
             index={detail ? 0 : index} onMove={move} onClose={onClose}
+            initialControl={!topic && index === lastStep ? lastControl : undefined}
+            onStep={detail ? undefined : onStep}
             onFirst={detail ? () => setDetail(false) : null}
             onTools={() => { setDetail(false); setDirectory(true); }}
-            onTry={inspect ? onClose : () => go(step.to)} />;
+            onTry={inspect ? onClose : () => onGo(step.to)} />;
     }
     return (
         <Dialog title="How to play" icon="book" className="play-guide" onClose={onClose} closeLabel="Close guide">
@@ -122,7 +120,7 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
                 <Tab role="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>First round</Tab>
                 <Tab role="button" aria-pressed={directory} onClick={() => setDirectory(true)}>Find a tool</Tab>
             </Tabs>
-            {directory ? <Tools tools={tools} topic={initial.topic} onGo={go} query={query} setQuery={setQuery}
+            {directory ? <Tools tools={tools} topic={initial.topic} onGo={onGo} query={query} setQuery={setQuery}
                 onShow={setFound} previews={mobile ? [] : lessons} /> : <>
                 <nav className="guide-steps" aria-label="First round">
                     {lessons.map(({ label, icon, to }, n) => (
@@ -137,11 +135,12 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
                     <h3>{step.title}</h3>
                     <p>{step.text}</p>
                     <Paper><Label as="div">Example</Label>{step.example}</Paper>
-                    <Button onClick={() => go(step.to)}><Icon name={step.icon} />{step.label}<Icon name="go" /></Button>
+                    <Button onClick={() => onGo(step.to)}><Icon name={step.icon} />{step.label}<Icon name="go" /></Button>
                     <Meta as="p">Open the screen to try it. Return to this guide from the game menu.</Meta>
                 </Scroll>
                 <footer>
                     <Button quiet disabled={!index} onClick={() => move(index - 1)}><Icon name="back" />Previous</Button>
+                    {index > 0 && <Button quiet onClick={() => move(0)}>Start over</Button>}
                     {index === lessons.length - 1
                         ? <Button onClick={onClose}>Back to the game<Icon name="check" /></Button>
                         : <Button onClick={() => move(index + 1)}>Next step<Icon name="next" /></Button>}
