@@ -43,8 +43,8 @@ import {
 // as scripts/seed-web-defaults.mjs bundles them.
 import { migrateToCommonNames, needsCommonNames, scenarioPredatesCommonNames } from "../../../server/commonNames.js";
 import COMMON_NAME_RENAMES from "./generated/commonNames.js";
-import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "../../../server/restorePoints.js";
-import { checkRoundReview, ROUND_DOCUMENTS, roundReview } from "../../../server/roundReview.js";
+import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, copyRestorePoints, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "../../../server/restorePoints.js";
+import { checkRoundReview, copyMeta, copyName, earlierPointsForCopy, ROUND_DOCUMENTS, roundReview } from "../../../server/roundReview.js";
 import { coverObjectUrl } from "./coverUrls.js";
 import { createCoarseRegionsCache } from "./coarseRegionsCache.js";
 import { onMemoryPressure } from "../memoryPressure.js";
@@ -1083,18 +1083,25 @@ const storedRound = record => Object.fromEntries(ROUND_DOCUMENTS.map(key => {
   return [key, value === undefined ? undefined : coerceRuntimeValue(key, value)];
 }));
 
+// Keep a review and a copy on the same rules, including saves which
+// still carry their snapshots inline. Never migrate a source to copy it.
+const selectedPoint = async (tx, id, snapshotId) => {
+  const manifest = (await tx.get(STORES.kv, GAME_MANIFEST_KEY))?.value;
+  const record = await tx.get(STORES.games, id);
+  if (manifest?.activeGameId !== id || !record) throw new Error("The saved round changed. Reopen the timeline and try again.");
+  const inline = gameSnapshots(record);
+  const entries = inline ?? (await tx.get(STORES.snapshotIndex, id))?.entries ?? [];
+  const readPoint = async entry => inline ? entry : entry && (await tx.get(STORES.snapshots, entry.slot))?.snapshot;
+  const snapshot = await readPoint(entries.find(entry => entry.id === snapshotId));
+  return { manifest, record, snapshot, entries, readPoint };
+};
+
 // Read the selected game, point and index together, including changes
 // made by another tab. Only read scenario fallbacks outside the transaction.
 const readRoundReview = async (id, snapshotId) => {
   const stores = [STORES.kv, STORES.games, STORES.snapshotIndex, STORES.snapshots];
   const { review, record } = await idbTransaction(stores, async tx => {
-    const selected = (await tx.get(STORES.kv, GAME_MANIFEST_KEY))?.value?.activeGameId;
-    const record = await tx.get(STORES.games, id);
-    if (selected !== id || !record) throw new Error("The saved round changed. Reopen the timeline and try again.");
-    const inline = gameSnapshots(record);
-    const entries = inline ?? (await tx.get(STORES.snapshotIndex, id))?.entries ?? [];
-    const target = entries.find(entry => entry.id === snapshotId);
-    const snapshot = inline ? target : target && (await tx.get(STORES.snapshots, target.slot))?.snapshot;
+    const { record, snapshot, entries } = await selectedPoint(tx, id, snapshotId);
     return { review: roundReview(id, storedRound(record), snapshot, entries), record };
   });
   for (const key of ROUND_DOCUMENTS) {
@@ -1515,6 +1522,38 @@ const deleteScenario = async (id) => {
 };
 
 // --- Game mutations -------------------------------------------------------
+// Validate and create in one transaction. The player can open the new
+// campaign after commit; neither game is ever rewound to build the other.
+const branchGame = (gameId, request) => serializeWrite(async () => {
+  const catalog = await getGameCatalog();
+  const source = catalog.games.find(game => game.id === gameId);
+  if (!source) throw new Error("The saved round changed. Reopen the timeline and try again.");
+  const name = copyName(source, request, catalog.games);
+  const id = await ensureUniqueId(name.slice(0, 96), "game");
+  const stores = [STORES.kv, STORES.games, STORES.gameMeta, ...recordRowStores("game")];
+  await idbTransaction(stores, async tx => {
+    const { record, manifest, entries, snapshot, readPoint } = await selectedPoint(tx, gameId, request.snapshotId);
+    const prior = earlierPointsForCopy(request, gameId, storedRound(record), snapshot, entries);
+    if (await tx.get(STORES.games, id)) throw new Error("Another game was created. Try again.");
+    const older = checkedExportHistory(gameId, await Promise.all(prior.map(readPoint)), prior);
+    const copy = emptyGameRecord(id);
+    copy.meta = copyMeta(readGameMeta(gameId, record.meta), id, name);
+    copy.cover = copyCover(record.cover);
+    for (const key of GAME_BUNDLE_DATA_KEYS) {
+      const value = ROUND_DOCUMENTS.includes(key) ? snapshot.state[key] : runtimeValueFromRecord(record, key);
+      if (value === undefined) continue;
+      if (OPTIONAL_JSON_ASSET_KEYS.includes(key)) copy[key] = value;
+      else copy.json[key] = value;
+    }
+    setGameSnapshots(copy, copyRestorePoints(older, gameId, id, snapshot.round - 1));
+    await putRecordRows(tx, "game", copy, { reuseRestorePoints: false });
+    await tx.put(STORES.games, copy);
+    await tx.put(STORES.gameMeta, projectGameMeta(copy));
+    await tx.put(STORES.kv, { key: GAME_MANIFEST_KEY, value: { ...manifest, order: [id, ...manifest.order] } });
+  });
+  return getGameDetails(id);
+});
+
 const createGame = async (body = {}) => {
   const id = await ensureUniqueId(body.id || body.name || "game", "game");
   const record = emptyGameRecord(id);
@@ -2710,6 +2749,7 @@ export const handleGames = async ({ method, segments, body, rawBody, contentType
       return null;
     }
     if (sub === "export" && method === "GET") return jsonResponse(await exportGameBundle(id));
+    if (sub === "branch" && method === "POST") return jsonResponse(await branchGame(id, body ?? {}), 201);
     if (sub === "snapshots") {
       if (method === "GET") return jsonResponse(await readGameSnapshots(id));
       if (method === "PUT") return jsonResponse(await writeGameSnapshots(id, body));
@@ -2732,7 +2772,7 @@ export const handleGames = async ({ method, segments, body, rawBody, contentType
     }
     return null;
   } catch (error) {
-    const status = method === "GET" ? 404 : 400;
+    const status = error.status === 409 ? 409 : method === "GET" ? 404 : 400;
     return errorResponse(error.message, status);
   }
 };

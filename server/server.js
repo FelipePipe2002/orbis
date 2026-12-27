@@ -38,6 +38,7 @@ import {
   changeRuntimeRestorePoints,
   readGameSnapshots,
   readRoundReview,
+  branchGame,
   readGameParkedTurn,
   readRuntimeJsonAsset,
   resolveRuntimeGeojsonAsset,
@@ -954,6 +955,14 @@ app.get("/api/games/:gameId/export", (req, res) => {
     res.json(exportGameBundle(req.params.gameId));
   } catch (error) {
     sendError(res, 404, error);
+  }
+});
+
+app.post("/api/games/:gameId/branch", jsonParser, (req, res) => {
+  try {
+    res.status(201).json(branchGame(req.params.gameId, req.body));
+  } catch (error) {
+    sendError(res, error.status === 409 ? 409 : 400, error);
   }
 });
 

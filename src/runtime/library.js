@@ -12,6 +12,7 @@ import { logDebugEvent, setDebugLogContext } from "./debugLog.js";
 import { setActiveFeatures } from "./gameFeatures.js";
 import { enqueueContentStrings } from "./translator.js";
 import { withScenarioLicense } from "./scenarioLicense.js";
+import { resetCopyProgress, setRevealCampaign } from "./campaignProgress.js";
 
 const LIBRARY_API_ROOT = "/api/library";
 const SCENARIOS_API_ROOT = "/api/scenarios";
@@ -205,6 +206,7 @@ const applyLibraryCatalog = (catalog) => {
 
   const activeGameChanged = activeGameId !== libraryState.activeGameId;
 
+  setRevealCampaign(activeGameId);
   setLibraryState({
     activeGame,
     activeGameId,
@@ -569,6 +571,30 @@ export const activateGame = async (gameId) => {
   // active one changes nothing else.
   enterGame();
   return state;
+};
+
+// Creation never changes the selected game. Only open the finished copy,
+// through the same activation and remount as Play on its library card.
+export const playFromRoundInCopy = async (point, revision, name, currentRound) => {
+  const source = libraryState.activeGameId;
+  if (!source || point?.campaignId !== source || !point.id || !revision) {
+    throw new Error("The saved round changed. Reopen the timeline and try again.");
+  }
+  const details = await requestJson(`${GAMES_API_ROOT}/${encodeURIComponent(source)}/branch`, {
+    method: "POST", body: { snapshotId: point.id, round: point.round, currentRound, revision, name },
+  });
+  const id = details?.game?.id;
+  if (!id || id === source) throw new Error("The copy could not be created.");
+  resetCopyProgress(id);
+  // The player may have left for another game while a large archive copied.
+  if (libraryState.activeGameId !== source) return details;
+  try {
+    await activateGame(id);
+  } catch {
+    await refreshLibraryCatalog({ force: true }).catch(() => {});
+    throw Object.assign(new Error("The copy was saved. Open it from Games to continue."), { copySaved: true });
+  }
+  return details;
 };
 
 export const removeGame = async (gameId) => {

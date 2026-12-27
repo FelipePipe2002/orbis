@@ -220,16 +220,18 @@ const gameWithHistory = () => {
   return root;
 };
 
+const gameFiles = (root, id) => {
+  const dir = path.join(root, "games", id);
+  return Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile()).map((entry) => {
+      const file = path.join(entry.parentPath, entry.name);
+      return [path.relative(dir, file), readFileSync(file)];
+    }));
+};
+
 test("two imports can undo all three turns and returning in one leaves the other and the source intact", () => {
   const root = gameWithHistory();
-  const files = (id) => {
-    const dir = path.join(root, "games", id);
-    return Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile()).map((entry) => {
-        const file = path.join(entry.parentPath, entry.name);
-        return [path.relative(dir, file), readFileSync(file)];
-      }));
-  };
+  const files = (id) => gameFiles(root, id);
   const inspect = (id, round) => {
     const expected = stateAt(round);
     const { activeGame, state, index, snapshots } = runStore(root, `
@@ -278,6 +280,102 @@ test("two imports can undo all three turns and returning in one leaves the other
   inspect(copy, 2);
   assert.deepEqual(files(GAME), original);
   assert.deepEqual(files(sibling), untouched);
+});
+
+test("a desktop branch starts at the chosen round and the two games can take different paths", () => {
+  const root = gameWithHistory();
+  const prompts = { story: "A quiet port" };
+  writeJson(path.join(root, "games", GAME, "prompts.json"), prompts);
+  runStore(root, `store.writeGameParkedTurn("${GAME}", { campaignId: "${GAME}", round: 4 });`);
+  const original = gameFiles(root, GAME);
+  const { first, second, active } = runStore(root, `
+    const { revision } = store.readRoundReview("snap-2-1000");
+    const branch = () => store.branchGame("${GAME}", {
+      snapshotId: "snap-2-1000", round: 2, currentRound: 4, revision,
+    }).game;
+    const first = branch();
+    const second = branch();
+    ${report("{ first, second, active: store.getLibraryCatalog().activeGameId }")}
+  `);
+  assert.equal(active, GAME);
+  assert.equal(new Set([first.id, second.id, GAME]).size, 3);
+  assert.equal(new Set([first.name, second.name, "Campaign"]).size, 3);
+  assert.match(first.name, /Campaign.*2/);
+  const copy = first.id;
+  assert.deepEqual(readJson(path.join(root, "games", copy, "prompts.json")), prompts);
+  const sibling = gameFiles(root, second.id);
+  const open = (id) => runStore(root, `
+    const gameId = ${JSON.stringify(id)};
+    store.setActiveGame(gameId);
+    const read = key => store.readRuntimeJsonAsset(key).data;
+    const state = Object.fromEntries(${JSON.stringify(Object.keys(stateAt(2)))}.map(key => [key, read(key)]));
+    ${report('{ state, points: read("snapshots"), parked: store.readGameParkedTurn(gameId) }')}
+  `);
+  const start = open(copy);
+  assert.deepEqual(start.state, stateAt(2));
+  assert.equal(start.parked, null);
+  assert.deepEqual(start.points, [{ ...history[2], campaignId: copy }]);
+  assert.equal(undoableTurns(start.points, { round: 2, campaignId: copy }), 1);
+
+  // Deliberately reuse the same point and event IDs in two different games.
+  const advance = (id, round, decision) => {
+    const state = stateAt(round);
+    const snapshot = snap(round, { campaignId: id, id: "choice", state, timeline: { eventIds: ["result"] } });
+    const next = {
+      ...state, game: stateAt(round + 1).game, events: [{ id: "result", title: decision }],
+      world: { ...state.world, person: { ...state.world.person, diary: [{ id: "trip", plan: decision }] } },
+    };
+    runStore(root, `
+      store.changeRuntimeRestorePoints(${JSON.stringify({ campaignId: id, beforeRound: round, snapshot })});
+      store.writeRuntimeTurnState(${JSON.stringify({ ...next, expectedGameId: id })});
+    `);
+    return next;
+  };
+  const alternate = advance(copy, 2, "Stay in town");
+  assert.deepEqual(gameFiles(root, GAME), original, "playing the copy never touches a source file");
+  const source = open(GAME);
+  assert.deepEqual(source.state, stateAt(4));
+  assert.deepEqual(source.points, history);
+  assert.equal(source.parked.campaignId, GAME);
+  const continued = advance(GAME, 4, "Board the ferry");
+  for (const [id, expected, count] of [[copy, alternate, 2], [GAME, continued, 4]]) {
+    const { state, points } = open(id);
+    assert.deepEqual(state, expected);
+    assert.equal(points.length, count);
+    assert.equal(points[0].id, "choice");
+    assert.ok(points.every(point => point.campaignId === id));
+    assert.deepEqual(points[0].state, stateAt(count));
+  }
+  assert.deepEqual(gameFiles(root, second.id), sibling);
+});
+
+test("a changed game or a damaged or foreign point cannot leave a partial desktop branch", () => {
+  const root = gameWithHistory();
+  const request = runStore(root, `
+    const { revision } = store.readRoundReview("snap-3-1000");
+    ${report('{ snapshotId: "snap-3-1000", round: 3, currentRound: 4, revision }')}
+  `);
+  const refuse = body => {
+    const before = gameFiles(root, GAME);
+    const failure = runStore(root, `
+      let failure = "";
+      try { store.branchGame("${GAME}", ${JSON.stringify(body)}); }
+      catch (error) { failure = error.message; }
+      ${report("failure")}
+    `);
+    assert.match(failure, /game changed|round|history|restore point/i);
+    assert.deepEqual(readdirSync(path.join(root, "games")), [GAME]);
+    assert.deepEqual(readJson(path.join(root, "game-manifest.json")).order, [GAME]);
+    assert.deepEqual(gameFiles(root, GAME), before);
+  };
+  refuse({ ...request, round: 1 });
+  refuse({ ...request, revision: "stale" });
+  const file = id => path.join(storageOf(root), "snapshots", id + ".json");
+  writeJson(file(history[1].id), { ...history[1], campaignId: "another" });
+  refuse(request);
+  writeJson(file(history[1].id), history[1]);
+  writeJson(file(history[0].id), { ...history[0], state: { ...history[0].state, advisor: null } });
+  refuse(request);
 });
 
 test("a late edit between review and publication blocks a desktop return without a partial write", () => {

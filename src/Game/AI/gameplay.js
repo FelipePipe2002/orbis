@@ -589,7 +589,7 @@ import { LOCAL_CHAPTERS_TASK, buildLocalChaptersRequest, chaptersWanted, planCha
 import { LOCAL_STORYLINES_TASK, buildLocalStorylinesRequest, chapterUpdates, readLocalStorylines, storiesNote } from "./localStorylines.js";
 import { assertCampaignUnchanged, campaignChanged } from "../../runtime/campaignGuard.js";
 import { HELD_TURN_STALE_NOTE, heldTurnOutdated, mergeActionsAtCommit, restorePointProblem, restorePointsFor, storedActionsForMerge } from "../../runtime/turnCommit.js";
-import { getLibraryState, loadScenarioDetails, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
+import { getLibraryState, loadScenarioDetails, playFromRoundInCopy, readGameParkedTurn, removeGameParkedTurn, writeGameParkedTurn } from "../../runtime/library.js";
 import { getActivePlayerFocus, getActiveWorldDirection, idleDiplomacyChancePerMinute, isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { describeIntervention, journalTurn, truncateTurn } from "./intervene.js";
 import { applyChatActionBatch, describeChatActionFeedback } from "./chatActions.js";
@@ -9584,6 +9584,21 @@ const latestRollback = async (round) => {
   if (!entry?.id || restorePointProblem([entry], { round, campaignId: activeCampaignId() })) return null;
   const snap = await loadRollbackSnapshot(entry.id);
   return snap?.id === entry.id && !restorePointProblem([snap], { round, campaignId: activeCampaignId() }) ? snap : null;
+};
+
+// Keep a late reply or a background write from following the player into
+// the new game. The original never goes through rollback.
+export const playCopiedRound = async (point, revision, name, round) => {
+  assertNoTurnRunning();
+  if (isChatGenerationLikely() || !beginRoundReturn()) throw new Error("Wait for the reply to finish before opening a copy.");
+  beginSimulation();
+  try {
+    await besidesDone();
+    return await playFromRoundInCopy(point, revision, name, round);
+  } finally {
+    endRoundReturn();
+    endSimulation();
+  }
 };
 
 // A named return is exact. Ordinary Undo and Intervene keep the player's

@@ -84,6 +84,7 @@ export const setWorldFiguresEvery = async (...args) => (await gameplay()).setWor
 
 // --- Rollback ---------------------------------------------------------------
 export const rollBackToSnapshot = async (...args) => (await gameplay()).rollBackToSnapshot(...args);
+export const playCopiedRound = async (...args) => (await gameplay()).playCopiedRound(...args);
 // Intervene: stop the last turn after the events revealed so far (intervene.js).
 export const canInterveneInLastTurn = async (...args) => (await gameplay()).canInterveneInLastTurn(...args);
 export const interveneAfterEvent = async (...args) => (await gameplay()).interveneAfterEvent(...args);

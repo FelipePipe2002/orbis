@@ -304,6 +304,23 @@ export const timeControlGuide = {
         text: "Compare Now with After return to see what you would lose or get back. You need a full save for that round, and nothing changes until you confirm.",
         order: 30,
     },
+    "time-branch": {
+        label: "Play from here in a copy",
+        text: "Try another choice without losing your later rounds. First you’ll see where the copy would start and how it differs from your game now.",
+        order: 31,
+    },
+    "time-branch-name": {
+        label: "Copy name",
+        text: "Give this path a name you’ll recognize in Games. If the name is taken, Orbis adds a number.",
+    },
+    "time-branch-confirm": {
+        label: "Create and play",
+        text: "Open a separate game at this round, with its earlier history. Play either game from Games. Each keeps its own future.",
+    },
+    "time-branch-cancel": {
+        label: "Cancel",
+        text: "Close the preview without creating a copy. You can still browse the timeline.",
+    },
     "time-stay": {
         label: "Cancel",
         text: "Keep the game as it is and close the return preview. You can keep browsing the old round.",

@@ -26,7 +26,7 @@ import { keepPlanDraft } from "./planDraft.js";
 import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
-import { applyParkedTurn, askForInteractive, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
+import { applyParkedTurn, askForInteractive, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, playCopiedRound, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
 import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
 import { checksHeldError } from "../AI/turnChecks.js";
 import { describePlayerTurnFailures } from "../AI/playerTurnFailures.js";
@@ -2243,6 +2243,14 @@ const DateWidget = ({
         setUndoCount(result.remaining);
         setPanel("history");
     };
+    const startCopy = async (point, revision, name) => {
+        if (isLoading || jumpAbortRef.current || turnRunning || isRetryingHeld) throw new Error("Wait for the turn to finish before opening a copy.");
+        setIsLoading(true);
+        try {
+            await playCopiedRound(point, revision, name, gameData.round);
+        } finally { setIsLoading(false); }
+    };
+
     const returnToRound = async (point, revision) => {
         if (isLoading || jumpAbortRef.current || turnRunning || isRetryingHeld) throw new Error("Wait for the turn to finish before returning.");
         if (!point || point.campaignId !== campaignId) throw new Error("The saved round changed. Reopen the timeline and try again.");
@@ -2942,7 +2950,7 @@ const DateWidget = ({
         />
         {openPanel === "viewer" && gameData && (
             <EventViewer key={viewerTarget?.seq ?? 0} game={gameData} history={worldState?.simulationHistory}
-                snapshots={timelinePoints} campaignId={campaignId} onReturn={returnToRound} busy={isLoading || turnRunning || isRetryingHeld}
+                snapshots={timelinePoints} campaignId={campaignId} onReturn={returnToRound} onBranch={startCopy} busy={isLoading || turnRunning || isRetryingHeld}
                 person={person} eventLookup={eventLookup} unseen={unseenEventIds} focusId={viewerTarget?.eventId}
                 renderEvent={event => <EventCard event={event} lookups={cardLookups} />}
                 onClose={() => setPanel(null)} onOpenEvents={onOpenEvents ?? (() => setPanel("history"))} />

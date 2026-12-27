@@ -893,6 +893,106 @@ test("returning to a round in one imported game leaves the original and the othe
   await reopen(first, 2);
 });
 
+test("branching a government game preserves the source, earlier points and both independent futures", async () => {
+  await reset();
+  const { source, states, points } = await riverHistory();
+  ok(await games("PUT", source, { features: { playerFocus: { level: "focused" } } }));
+  const parked = { campaignId: source, round: 4 };
+  ok(await games("PUT", `${source}/parked-turn`, parked));
+  const stored = id => {
+    const index = db.get("snapshotIndex").get(id);
+    const slots = index.entries.map(entry => db.get("snapshots").get(entry.slot));
+    return structuredClone([db.get("games").get(id), db.get("gameMeta").get(id), index, slots]);
+  };
+  const original = stored(source);
+  const { revision } = ok(await call(store.handleRuntimeSnapshot, "GET", "snapshots/river-3/review"));
+  const branch = async () => {
+    const response = await games("POST", `${source}/branch`, {
+      snapshotId: "river-3", round: 3, currentRound: 4, revision, name: "River patrol",
+    });
+    assert.equal(response.status, 201);
+    return response.data.game;
+  };
+  const first = await branch();
+  const second = await branch();
+  assert.equal(first.name, "River patrol");
+  assert.equal(first.features.playerFocus.level, "focused");
+  assert.notEqual(first.name, second.name);
+  assert.equal(new Set([source, first.id, second.id]).size, 3);
+  assert.equal((await library()).activeGameId, source);
+  const sibling = stored(second.id);
+  const copy = first.id;
+  const play = async gameId => ok(await games("PUT", "active", { gameId }));
+  await play(copy);
+  assert.deepEqual(await readState(), states[3]);
+  assert.equal(ok(await games("GET", `${copy}/parked-turn`)), null);
+  const earlier = points.slice(1).map(point => ({ ...point, campaignId: copy }));
+  assert.deepEqual(ok(await runtime("GET", "snapshots")), earlier);
+  const index = ok(await runtime("GET", "snapshotsIndex")).entries;
+  assert.equal(undoableTurns(index, { round: 3, campaignId: copy }), 2);
+  assert.equal(roundPoint(index, 2, 3, copy).id, "river-2");
+
+  const advance = async (id, round, order) => {
+    const state = await readState();
+    const toDate = `2016-01-0${round + 1}`;
+    const snapshot = {
+      id: "next", campaignId: id, round, fromDate: state.game.gameDate, toDate,
+      state, timeline: { mode: "jump", eventIds: ["outcome"] },
+    };
+    ok(await call(store.handleRuntimeSnapshot, "POST", "snapshots", { campaignId: id, beforeRound: round, snapshot }));
+    const next = {
+      ...state, game: { ...state.game, round: round + 1, gameDate: toDate },
+      actions: [{ id: "order", status: "resolved", text: order }], events: [{ id: "outcome", title: order }],
+    };
+    ok(await turnCommit(toDate, { ...next, expectedGameId: id }));
+    return next;
+  };
+  const alternate = await advance(copy, 3, "Move the patrol");
+  assert.deepEqual(stored(source), original);
+  assert.deepEqual(ok(await games("GET", `${source}/parked-turn`)), parked);
+  await play(source);
+  assert.deepEqual(await readState(), states[4]);
+  assert.deepEqual(ok(await runtime("GET", "snapshots")), points);
+  const continued = await advance(source, 4, "Hold the crossing");
+  for (const [id, expected, prior] of [[copy, alternate, earlier], [source, continued, points]]) {
+    await play(id);
+    assert.deepEqual(await readState(), expected);
+    const [latest, ...rest] = ok(await runtime("GET", "snapshots"));
+    assert.equal(latest.id, "next");
+    assert.equal(latest.campaignId, id);
+    assert.deepEqual(latest.state, states[expected.game.round - 1]);
+    assert.deepEqual(rest, prior);
+  }
+  assert.deepEqual(stored(second.id), sibling);
+});
+
+test("a stale review, incomplete target or foreign earlier point cannot create a web branch", async () => {
+  await reset();
+  const { source } = await riverHistory();
+  const { revision } = ok(await call(store.handleRuntimeSnapshot, "GET", "snapshots/river-2/review"));
+  const request = { snapshotId: "river-2", round: 2, currentRound: 4, revision };
+  const refuse = async (body, status = 409) => {
+    const before = structuredClone(db);
+    const response = await games("POST", `${source}/branch`, body);
+    assert.equal(response.status, status);
+    assert.deepEqual(db, before, "no new game, metadata, orphaned slots or changed active game");
+  };
+  await refuse({ ...request, round: 3 });
+  const earlierChat = ok(await runtime("GET", "chat"));
+  ok(await runtime("PUT", "chat", [{ id: "council", messages: [{ text: "The crossing is closed" }] }]));
+  await refuse(request);
+  ok(await runtime("PUT", "chat", earlierChat));
+  const snapshot = round => {
+    const { slot } = db.get("snapshotIndex").get(source).entries.find(point => point.round === round);
+    return db.get("snapshots").get(slot).snapshot;
+  };
+  snapshot(1).campaignId = "another";
+  await refuse(request, 400);
+  snapshot(1).campaignId = source;
+  delete snapshot(2).state.chat;
+  await refuse(request);
+});
+
 test("a late order in another tab invalidates Return before the IndexedDB history is shortened", async () => {
   await reset();
   const { source, states } = await riverHistory();

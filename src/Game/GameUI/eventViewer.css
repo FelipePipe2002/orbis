@@ -7,6 +7,12 @@
 .viewer-confirm p { margin-block: var(--orb-1); }
 .viewer-warning { border-inline-start: 2px solid var(--orb-risk); padding-inline-start: var(--orb-3); margin-block: var(--orb-3); }
 .viewer-warning strong { color: var(--orb-brass-bright); }
+.viewer-copy { padding-block: var(--orb-2); margin-block: var(--orb-2); border-bottom: 1px solid var(--orb-line); }
+.viewer-copy label { display: grid; gap: var(--orb-1); margin-block-end: var(--orb-2); color: var(--orb-brass-bright); }
+.viewer-copy .orb-field { min-width: 0; }
+@container viewer (max-width: 38rem) {
+    .orb-map-foot:has([data-guide-control="time-branch"]) .orb-button { flex-basis: 100%; }
+}
 .viewer-key { color: var(--orb-muted); }
 .viewer-confirm p[role="alert"] { color: var(--orb-risk); padding-block: var(--orb-2); font-weight: 700; }
 .viewer-changes {

@@ -90,15 +90,21 @@ const checkArchive = (points, source, currentRound) => {
 export const checkedExportHistory = (gameId, points, entries) => {
   if (entries && (entries.length !== points.length || entries.some((entry, i) =>
     !points[i] || entry.id !== (points[i].id ?? "") || entry.round !== (points[i].round ?? null)
-      || (entry.timeline && !points[i].timeline)))) {
+      || (entry.timeline && !points[i].timeline)
+      || (entry.timeline && entry.campaignId && entry.campaignId !== gameId)))) {
     throw new Error("A saved restore point could not be read.");
   }
   checkArchive(points, gameId, Infinity);
   return points;
 };
 
-// Only the import path, with a freshly allocated destination ID, can change
-// ownership. The original index, live writes and restore guards stay local.
+// A ZIP import or a copy from the timeline owns a fresh set of slots. Live
+// writes and restore guards never translate a foreign campaign ID.
+export const copyRestorePoints = (points, source, destination, currentRound) => {
+  checkArchive(points, source, currentRound);
+  return points.map(point => point.timeline ? { ...point, campaignId: destination } : point);
+};
+
 export const importRestorePoints = ({ sourceCampaignId, snapshotsText, data }, gameId) => {
   if (snapshotsText == null && sourceCampaignId === undefined) return [];
   let points;
@@ -110,8 +116,7 @@ export const importRestorePoints = ({ sourceCampaignId, snapshotsText, data }, g
   if (sourceCampaignId !== undefined && (typeof sourceCampaignId !== "string" || !sourceCampaignId.trim() || !points?.length)) {
     throw new Error("The game export is missing its round history or source.");
   }
-  checkArchive(points, sourceCampaignId, Number(data?.game?.round ?? 1));
-  return points.map(point => point.timeline ? { ...point, campaignId: gameId } : point);
+  return copyRestorePoints(points, sourceCampaignId, gameId, Number(data?.game?.round ?? 1));
 };
 
 // Only a restore can replace these files along with the regular turn. A

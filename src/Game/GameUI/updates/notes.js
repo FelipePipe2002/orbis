@@ -88,6 +88,7 @@ const NEW_UPDATES = [
           "Use Current events to go back to the latest round.",
         ] },
         { heading: "Go back in time", icon: "flag", items: [
+          "Choose Play from here in a copy to try a different decision. You can keep playing both games from Games.",
           "Return to this round shows what you would lose or get back. If the game changes, you’ll need to review it again.",
           "Cancel keeps the present. Confirm return restores the earlier game and discards all later changes.",
           "Imported games keep their saved rounds. You can undo a turn in a copy without changing the original.",

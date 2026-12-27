@@ -63,7 +63,9 @@ test("practice distinguishes safe previews from stopping or discarding a round",
     assert.match(guide["time-stop"].text, /unseen ones never happen/);
     assert.match(guide["time-return"].text, /nothing changes until you confirm/);
     assert.match(guide["time-confirm"].text, /lose every later change/);
-    for (const key of ["stop", "discard", "discard-parked", "rollback", "undo", "confirm"]) {
+    assert.match(guide["time-branch"].text, /without losing your later rounds/);
+    assert.match(guide["time-branch-confirm"].text, /separate game.*earlier history/);
+    for (const key of ["stop", "discard", "discard-parked", "rollback", "undo", "confirm", "branch-confirm"]) {
         assert.equal(guide["time-" + key].challenge, undefined);
         assert.equal(guide["time-" + key].order, undefined);
     }

@@ -38,8 +38,8 @@ import {
   normalizeMissingBasemap,
   pickHubProvenance,
 } from "./hubProvenance.js";
-import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
-import { checkRoundReview, ROUND_DOCUMENTS, roundReview } from "./roundReview.js";
+import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, copyRestorePoints, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
+import { checkRoundReview, copyMeta, copyName, earlierPointsForCopy, ROUND_DOCUMENTS, roundReview } from "./roundReview.js";
 import { scenarioMusicField } from "./scenarioMusic.js";
 import { scenarioLanguagePack, scenarioLanguagesField, withoutScenarioLanguages } from "./scenarioLanguages.js";
 import { musicTracksDropped, usedMusicTrackIds } from "./keptMusic.js";
@@ -4885,6 +4885,10 @@ const importGameBundle = (bundle) => {
 
   const gameId = ensureUniqueId(meta.name || requestedScenarioId || "game", "game");
   const points = importRestorePoints(bundle, gameId);
+  return publishNewGame(gameId, points, () => writeImportedGame(gameId, meta, data, ref, scenarioId));
+};
+
+const publishNewGame = (gameId, points, writeDocuments) => {
   const gameDir = getGameDirectory(gameId);
   // Reserve a new directory exclusively. Never publish a game with only
   // part of its history, even when a write runs out of disk space.
@@ -4892,19 +4896,14 @@ const importGameBundle = (bundle) => {
   try {
     ensureDirectory(path.join(gameDir, "storage"));
     if (points.length) storeRestorePoints(gameId, points, { reuse: false });
-    writeImportedGame(gameId, meta, data, ref, scenarioId);
+    writeDocuments();
+    const manifest = getGameManifest();
+    manifest.order = [gameId, ...resolveOrderedIds(manifest.order, GAMES_DIR, DEFAULT_GAME_ID).filter(id => id !== gameId)];
+    saveGameManifest(manifest);
   } catch (error) {
     fs.rmSync(gameDir, { recursive: true, force: true });
     throw error;
   }
-
-  const manifest = getGameManifest();
-  manifest.order = resolveOrderedIds(manifest.order, GAMES_DIR, DEFAULT_GAME_ID).filter(
-    (entry) => entry !== gameId,
-  );
-  manifest.order.unshift(gameId);
-  saveGameManifest(manifest);
-
   return getGameDetails(gameId);
 };
 
@@ -4993,6 +4992,35 @@ const readRoundReview = snapshotId => {
   return review;
 };
 
+// Build the new directory directly at the selected round. Never activate,
+// rewind or write a temporary state into the source game.
+const branchGame = (gameId, request) => {
+  ensureGameStore();
+  if (!gameId || gameId !== getActiveGameId()) throw new Error("The saved round changed. Reopen the timeline and try again.");
+  recoverPendingTurnCommit(gameId);
+  const entries = readRestorePointIndex(gameId, { strict: true });
+  const directory = restorePointDirectory(gameId);
+  const readPoint = entry => entry && readJsonFile(path.join(directory, entry.slot), null);
+  const snapshot = readPoint(entries.find(entry => entry.id === request?.snapshotId));
+  const prior = earlierPointsForCopy(request, gameId, storedRound(gameId), snapshot, entries);
+  const source = readGameMeta(gameId);
+  const name = copyName(source, request, getGameCatalog().games);
+  const id = ensureUniqueId(name.slice(0, 96), "game");
+  const older = checkedExportHistory(gameId, prior.map(readPoint), prior);
+  const points = copyRestorePoints(older, gameId, id, snapshot.round - 1);
+  return publishNewGame(id, points, () => {
+    for (const key of ROUND_DOCUMENTS) writeJsonFile(getGameJsonPath(id, key), snapshot.state[key]);
+    // Prompts, tags, scenario sheet and emblems are game settings outside
+    // the nine round documents. A parked turn stays with its own game.
+    for (const key of GAME_BUNDLE_DATA_KEYS) {
+      if (!ROUND_DOCUMENTS.includes(key)) copyFileIfPresent(getGameJsonPath(gameId, key), getGameJsonPath(id, key));
+    }
+    copyGameOptionalAssets(id, gameId);
+    writeJsonFile(getGameMetaPath(id), copyMeta(source, id, name));
+    invalidateOwnerSchemaCache("game", id);
+  });
+};
+
 // One of the active game's restore points, by id: the file to send, or null.
 // The staged reveal wants one world, not the archive of twelve.
 const resolveRuntimeRestorePoint = (snapshotId) => {
@@ -5067,6 +5095,7 @@ export {
   updateScenarioFromBundle,
   readGameSnapshots,
   readRoundReview,
+  branchGame,
   readGameParkedTurn,
   readRuntimeJsonAsset,
   resolveRuntimeRestorePoint,

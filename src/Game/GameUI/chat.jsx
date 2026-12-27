@@ -68,6 +68,7 @@ import { compareGameDates, formatGameDateReadable, normalizeGameDate, parseGameD
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { UNSEEN_EVENTS_CHANGED, withoutUnseenChats, withoutUnseenIntercepts, withoutUnseenMessages, withoutUnseenReports } from "../../runtime/unseenEvents.js";
+import { notificationCursorStorageKey, readChatSeen as readSeen, writeChatSeen as writeSeen } from "../../runtime/campaignProgress.js";
 import { GovernmentMind, hasGovernmentMind } from "./governmentMind.jsx";
 import { unseenEventIdsFor, useUnseenEventIds } from "./useUnseenEvents.js";
 import InstitutionsWorkspace, { Emblem as InstitutionEmblem, Facts as InstitutionFacts, SmallPill as InstitutionPill } from "./InstitutionsWorkspace.jsx";
@@ -2494,7 +2495,6 @@ const CHAT_RENDER_WINDOW_STEP = 40;
 // mid-campaign polity rename or identity reconciliation therefore cannot make an
 // old message look newly arrived merely because "Austrian Empire" became
 // "Austria-Hungary".
-const NOTIFICATION_CURSOR_KEY = "oh:chat-notification-cursors-v2";
 const NOTIFICATION_SOUND_KEY = "oh:chat-notification-sound-v1";
 const MAX_NOTIFICATION_ITEMS = 40;
 const ACTIVE_REPLY_GRACE_MS = 15000;
@@ -2534,13 +2534,6 @@ const notificationCursorSnapshot = (chats) => Object.fromEntries(
         notificationCursorForChat(chat),
     ]),
 );
-
-// One baseline per save: the ids of another save's threads must never be
-// read as this save's, whether after an in-app switch or a reload after one.
-const notificationCursorStorageKey = () => {
-    const gameId = String(getLibraryState()?.activeGameId || "").trim();
-    return gameId ? `${NOTIFICATION_CURSOR_KEY}:${gameId}` : NOTIFICATION_CURSOR_KEY;
-};
 
 const readNotificationCursors = () => {
     try {
@@ -2660,24 +2653,6 @@ const isIncomingDiplomaticMessage = (message) => {
 // toolbar's unread badge and the panel's chat list. It used to be a useRef
 // inside the toolbar button, so the list could not read it and every remount
 // silently reset it.
-const SEEN_KEY = "oh:chat-seen";
-
-// null (not {}) when nothing has ever been recorded — the two cases differ: no
-// baseline at all means "first run, don't shout about chats that were already
-// there", while an empty baseline means every chat really is new.
-const readSeen = () => {
-    try {
-        const raw = localStorage.getItem(SEEN_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-    } catch { return null; }
-};
-
-const writeSeen = (totals) => {
-    try { localStorage.setItem(SEEN_KEY, JSON.stringify(totals)); } catch { /* private mode / quota */ }
-};
-
 const chatMessageCount = (chat) => chat?.messages?.length ?? 0;
 const seenTotals = (list) => Object.fromEntries(list.map((c) => [String(c.id), chatMessageCount(c)]));
 

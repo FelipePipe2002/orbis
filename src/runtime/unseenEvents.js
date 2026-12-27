@@ -21,41 +21,18 @@
 // Intervene ends it — so each entry is keyed by its turn's first event and the
 // rules only ever apply it to the turn the world says is newest.
 //
-// Import-free, like requestBudget.js: the storage is handed in, the rules are
-// plain data, and all of it is tested under bare node.
+// The live store scopes bookmarks by game. The rules also take an injected
+// store, and all of it is tested under bare node.
+import { campaignStorage, UNSEEN_EVENTS_KEY } from "./campaignProgress.js";
+export { createMemoryStorage, resetCopyProgress, setRevealCampaign, UNSEEN_EVENTS_KEY } from "./campaignProgress.js";
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const asText = (value) => String(value ?? "").trim();
 
-export const UNSEEN_EVENTS_KEY = "oh_unseen_turn_events";
-// Reveals remembered at once: one per recent turn across the saves on this device.
+// Preserve the existing limit when reading older shared bookmarks.
 const TURNS_KEPT = 6;
 
 // --- Where it is kept ---------------------------------------------------------
-
-export const createMemoryStorage = (initial = {}) => {
-  const values = new Map(Object.entries(initial).map(([key, value]) => [key, String(value)]));
-  return {
-    getItem: (key) => (values.has(key) ? values.get(key) : null),
-    setItem: (key, value) => { values.set(key, String(value)); },
-    removeItem: (key) => { values.delete(key); },
-  };
-};
-
-// Resolved at every read: the harness installs its localStorage after the game's
-// modules load, and a browser that refuses storage runs on memory — nothing is
-// then unseen after a reload, which is the old behaviour, never a stuck reveal.
-const fallbackMemory = createMemoryStorage();
-const resolveStorage = () => {
-  try {
-    if (typeof localStorage !== "undefined" && localStorage) return localStorage;
-  } catch { /* refused */ }
-  return fallbackMemory;
-};
-const liveStorage = {
-  getItem: (key) => resolveStorage().getItem(key),
-  setItem: (key, value) => resolveStorage().setItem(key, value),
-};
 
 const readState = (storage) => {
   try {
@@ -124,7 +101,7 @@ const announce = () => {
   } catch { /* no window: nothing is listening */ }
 };
 
-export const createUnseenEvents = ({ storage = liveStorage, onChange = announce } = {}) => {
+export const createUnseenEvents = ({ storage = campaignStorage, onChange = announce } = {}) => {
   const change = (next) => {
     writeState(storage, next);
     try { onChange(); } catch { /* a listener that fell over costs nothing */ }

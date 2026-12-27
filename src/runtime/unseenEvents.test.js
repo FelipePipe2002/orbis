@@ -1,7 +1,7 @@
 /*! Open Historia — unseen events tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // Run: node --test src/runtime/unseenEvents.test.js
 //
-// Runs without node_modules: unseenEvents.js imports nothing.
+// Runs without node_modules.
 //
 // The invariant: until the reveal reaches an event, nothing the player is shown
 // — and nothing the AI speaking to them is shown — contains it or anything it
@@ -15,6 +15,9 @@ import {
   UNSEEN_EVENTS_KEY,
   createMemoryStorage,
   createUnseenEvents,
+  resetCopyProgress,
+  setRevealCampaign,
+  unseenEvents,
   latestTurnEventIds,
   unseenIn,
   withSeenThrough,
@@ -26,9 +29,93 @@ import {
   withoutUnseenProjects,
   withoutUnseenReports,
 } from "./unseenEvents.js";
+import { notificationCursorStorageKey, readChatSeen, writeChatSeen } from "./campaignProgress.js";
 
 const turn = ["e1", "e2", "e3", "e4"];
 const worldWith = (eventIds) => ({ simulationHistory: [{ eventIds }, { eventIds: ["old-1"] }] });
+
+function installStorage(t, storage) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true });
+  t.after(() => {
+    setRevealCampaign("");
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  });
+}
+
+test("a new branch with the same event and chat IDs has independent bookmarks, even on undo", t => {
+  const storage = createMemoryStorage();
+  installStorage(t, storage);
+  setRevealCampaign("source");
+  unseenEvents.markTurnUnseen(turn);
+  unseenEvents.markSeenThrough(turn, 2);
+  writeChatSeen({ dock: 5 });
+  const cursors = notificationCursorStorageKey();
+  storage.setItem(cursors, '{"dock":{"count":5}}');
+  resetCopyProgress("source"); // never clear the game being played
+  resetCopyProgress("branch");
+  setRevealCampaign("branch");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 0);
+  assert.equal(readChatSeen(), null);
+  assert.notEqual(notificationCursorStorageKey(), cursors);
+  unseenEvents.markTurnUnseen(turn);
+  unseenEvents.markSeenThrough(turn, 3);
+  writeChatSeen({ dock: 1 });
+  setRevealCampaign("source");
+  assert.deepEqual([...unseenEvents.unseenFor(worldWith(turn))], ["e3", "e4"]);
+  assert.deepEqual(readChatSeen(), { dock: 5 });
+  assert.equal(storage.getItem(notificationCursorStorageKey()), '{"dock":{"count":5}}');
+  setRevealCampaign("branch");
+  assert.deepEqual([...createUnseenEvents().unseenInTurn(turn)], ["e4"]);
+  assert.deepEqual(readChatSeen(), { dock: 1 });
+  unseenEvents.clear();
+  setRevealCampaign("source");
+  assert.deepEqual([...unseenEvents.unseenInTurn(turn)], ["e3", "e4"]);
+});
+
+test("old saves retain the old shared progress, but copies do not inherit it or a reused ID's progress", t => {
+  const shared = JSON.stringify(withTurnUnseen({ turns: [] }, turn));
+  const storage = createMemoryStorage({
+    [UNSEEN_EVENTS_KEY]: shared, "oh:chat-seen": '{"dock":7}',
+    [UNSEEN_EVENTS_KEY + ":copy"]: shared, "oh:chat-seen:copy": '{"dock":5}',
+  });
+  installStorage(t, storage);
+  setRevealCampaign("original");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 3);
+  assert.deepEqual(readChatSeen(), { dock: 7 });
+  resetCopyProgress("copy");
+  setRevealCampaign("copy");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 0);
+  assert.equal(readChatSeen(), null);
+  writeChatSeen({});
+  assert.deepEqual(readChatSeen(), {});
+  setRevealCampaign("original");
+  unseenEvents.markSeenThrough(turn, 3);
+  writeChatSeen({ dock: 8 });
+  assert.equal(storage.getItem(UNSEEN_EVENTS_KEY), shared);
+  assert.equal(storage.getItem("oh:chat-seen"), '{"dock":7}');
+  setRevealCampaign("older");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 3);
+  assert.deepEqual(readChatSeen(), { dock: 7 });
+});
+
+test("a denied write keeps reveal and chat progress separate for this session", t => {
+  installStorage(t, {
+    getItem: () => null,
+    setItem: () => { throw new Error("no space"); },
+  });
+  setRevealCampaign("private-window");
+  unseenEvents.markTurnUnseen(turn);
+  writeChatSeen({ dock: 1 });
+  resetCopyProgress("private-copy");
+  setRevealCampaign("private-copy");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 0);
+  assert.equal(readChatSeen(), null);
+  setRevealCampaign("private-window");
+  assert.equal(unseenEvents.unseenInTurn(turn).size, 3);
+  assert.deepEqual(readChatSeen(), { dock: 1 });
+});
 
 test("a skip shows its first event; the reveal uncovers the rest in order", () => {
   let state = withTurnUnseen({ turns: [] }, turn);

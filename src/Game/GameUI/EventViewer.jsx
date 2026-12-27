@@ -4,7 +4,7 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { MapPanel } from "./orbis/MapPanel.jsx";
-import { Button, Figure, Icon, Label, Meta, Paper } from "./orbis/parts.jsx";
+import { Button, Field, Figure, Icon, Label, Meta, Paper } from "./orbis/parts.jsx";
 import { MarkdownStyleInjector } from "./markdown.jsx";
 import { DiaryEntry } from "./life.jsx";
 import { getLibraryState } from "../../runtime/library.js";
@@ -95,14 +95,23 @@ function ChangeTable({ title, rows, before, after }) {
     );
 }
 
-function Changes({ pair, data, error }) {
+function Changes({ pair, data, error, branch, name, setName, busy }) {
     const { earlier, returning, end } = pair;
     const sections = groups.filter(([key]) => data?.[key]?.length);
-    const headers = returning ? { before: "Now", after: "After return" }
+    const headers = branch ? { before: "Original", after: "In the copy" }
+        : returning ? { before: "Now", after: "After return" }
         : { before: roundTitle(earlier.round), after: roundTitle(end) };
     return (
         <div className="viewer-confirm">
-            {returning && <div className="viewer-warning">
+            {branch ? <div className="viewer-copy">
+                <label>
+                    <span>Copy name</span>
+                    <Field aria-label="Copy name" data-guide-control="time-branch-name" value={name} maxLength={120}
+                        disabled={busy} onChange={event => setName(event.target.value)} />
+                </label>
+                <p>The copy starts just before you advanced time in this round. Your original game keeps its later rounds. Open either game from Games to keep playing.</p>
+                <p className="viewer-key">Save any drafts you want to keep before switching games.</p>
+            </div> : returning && <div className="viewer-warning">
                 <strong>{roundTitle(end)} → {roundTitle(earlier.round)}</strong>
                 <p>Returning erases later rounds and restores everything to this point, including private records. Only changes you can see are listed here.</p>
             </div>}
@@ -129,7 +138,7 @@ const readChanges = (pair, game, campaignId, unseen) => reviewRounds(pair, {
 
 // Mounted only while Tools is open. This reader never advances the live
 // reveal, writes a bookmark, moves the map or offers a reply to an old scene.
-export function EventViewer({ game, history, person, eventLookup, unseen, renderEvent, focusId, onClose, onOpenEvents, snapshots, campaignId, busy, onReturn }) {
+export function EventViewer({ game, history, person, eventLookup, unseen, renderEvent, focusId, onClose, onOpenEvents, snapshots, campaignId, busy, onReturn, onBranch }) {
     const actions = useRuntimeState("actions");
     const life = useMemo(() => normalizePerson(person), [person]);
     const nodes = useMemo(() => timelineNodes({ game, history, person: life, actions, eventLookup, unseen, snapshots, campaignId }),
@@ -138,6 +147,7 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
     const node = nodes.find(item => item.id === picked) || timelineStart(nodes, focusId);
     const pair = comparisonFor(nodes, node, game.round);
     const [review, setReview] = useState(null);
+    const [copyName, setCopyName] = useState("");
     const active = useRef(null);
     useLayoutEffect(() => () => { active.current = null; }, [game.round, campaignId]);
     const dismiss = () => {
@@ -150,9 +160,13 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
     };
     const reviewing = pair && review && review.id === node.id && review.round === game.round
         && review.start === pair.earlier.id && review.end === pair.later?.id;
-    const compare = async (confirm = false) => {
+    const compare = async (confirm = false, branch = false) => {
         if (busy || !pair || active.current) return;
-        const request = { id: node.id, round: game.round, start: pair.earlier.id, end: pair.later?.id };
+        if (branch && !confirm && !reviewing) {
+            const title = getLibraryState()?.activeGame?.name || "Game";
+            setCopyName(title.slice(0, 96) + " — " + roundTitle(node.round));
+        }
+        const request = { id: node.id, round: game.round, start: pair.earlier.id, end: pair.later?.id, branch };
         active.current = request;
         setReview({ ...request, checking: true, data: confirm ? review.data : null });
         try {
@@ -161,10 +175,14 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
             if (getLibraryState()?.activeGameId !== campaignId) throw new Error("The saved round changed. Reopen the timeline and try again.");
             if (!confirm) setReview({ ...request, ...next });
             else if (reviewChanged(review, next)) {
-                setReview({ ...request, ...next, error: "The game changed. Check the new comparison before returning." });
-            } else await onReturn(pair.earlier, next.revision);
+                setReview({ ...request, ...next, error: branch ? "The game changed. Review the copy again." : "The game changed. Check the new comparison before returning." });
+            } else if (branch) await onBranch(pair.earlier, next.revision, copyName.trim());
+            else await onReturn(pair.earlier, next.revision);
         } catch (failure) {
-            if (active.current === request) setReview({ ...request, error: failure?.message || "The round could not be restored." });
+            if (active.current === request) setReview({
+                ...request, copySaved: failure?.copySaved,
+                error: failure?.message || (branch ? "The copy could not be created." : "The round could not be restored."),
+            });
         } finally {
             if (active.current === request) active.current = null;
         }
@@ -175,7 +193,7 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
     }, [picked, focusId, node.id, reviewing]);
     const isRound = node.kind === "round";
     const heading = reviewing
-        ? isRound ? `Return to round ${node.round}?` : "What changed"
+        ? review.branch ? "Play from here in a copy" : isRound ? `Return to round ${node.round}?` : "What changed"
         : isRound ? roundTitle(node.round) : eventCount(node.count);
     return (
         <MapPanel title="Events / Timeline" sizeKey="viewer" icon="time" isOpen onClose={onClose}
@@ -183,22 +201,31 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
             bodyKey={node.id + (reviewing ? "-changes" + (review.error ? "-warning" : "") : "")}
             footer={<>
                 {reviewing ? <>
-                    <Button onClick={dismiss} data-guide-control={isRound ? "time-stay" : "time-back"} disabled={busy}>{isRound ? "Cancel" : "Back to events"}</Button>
-                    {isRound && review.data && <Button risk disabled={busy || review.checking} data-guide-control="time-confirm"
-                        onClick={() => compare(true)}>{busy ? "Restoring…" : "Confirm return"}</Button>}
-                    {review.error && !review.data && <Button disabled={busy} onClick={() => compare()} data-guide-control="time-recompare">Try again</Button>}
-                </> : pair && <Button disabled={busy} onClick={() => compare()} data-guide-control={isRound ? "time-return" : "time-compare"}>
-                    <Icon name={isRound ? "undo" : "book"} />{isRound ? "Return to this round" : "What changed"}
-                </Button>}
+                    <Button onClick={dismiss} data-guide-control={review.branch ? "time-branch-cancel" : isRound ? "time-stay" : "time-back"} disabled={busy}>{isRound ? "Cancel" : "Back to events"}</Button>
+                    {isRound && review.data && (review.branch
+                        ? <Button disabled={busy || review.checking || !copyName.trim()} data-guide-control="time-branch-confirm"
+                            onClick={() => compare(true, true)}><Icon name="play" />{busy ? "Opening copy…" : "Create and play"}</Button>
+                        : <Button risk disabled={busy || review.checking} data-guide-control="time-confirm"
+                            onClick={() => compare(true)}>{busy ? "Restoring…" : "Confirm return"}</Button>)}
+                    {review.error && !review.data && !review.copySaved && <Button disabled={busy} onClick={() => compare(false, review.branch)} data-guide-control="time-recompare">Try again</Button>}
+                </> : pair && <>
+                    <Button disabled={busy} onClick={() => compare()} data-guide-control={isRound ? "time-return" : "time-compare"}>
+                        <Icon name={isRound ? "undo" : "book"} />{isRound ? "Return to this round" : "What changed"}
+                    </Button>
+                    {isRound && <Button disabled={busy} onClick={() => compare(false, true)} data-guide-control="time-branch">
+                        <Icon name="copy" />Play from here in a copy
+                    </Button>}
+                </>}
                 {!reviewing && <Button quiet onClick={onOpenEvents} data-guide-control="time-current"><Icon name="book" /> Current events <Icon name="next" /></Button>}
             </>}>
             <MarkdownStyleInjector />
             <div className="viewer-content journal">
                 <div className="viewer-heading" aria-live="polite">
                     <h3>{heading}</h3>
-                    <Meta>{isRound ? date(node.date) : [date(node.from), node.from !== node.to && date(node.to)].filter(Boolean).join(" – ")}</Meta>
+                    <Meta>{isRound ? [reviewing && review.branch && roundTitle(node.round), date(node.date)].filter(Boolean).join(" · ") : [date(node.from), node.from !== node.to && date(node.to)].filter(Boolean).join(" – ")}</Meta>
                 </div>
-                {reviewing ? <Changes pair={pair} data={review.data} error={review.error} /> : isRound ? <PlayerActions node={node} /> : <>
+                {reviewing ? <Changes pair={pair} data={review.data} error={review.error} branch={review.branch}
+                    name={copyName} setName={setCopyName} busy={busy || review.checking || review.copySaved} /> : isRound ? <PlayerActions node={node} /> : <>
                     {!node.count && <p>No events recorded for this period.</p>}
                     {node.items.map(({ page, event }, i) => page
                         ? <DiaryEntry key={"page-" + i} entry={page} unit={life.money.unit} past disabled />
