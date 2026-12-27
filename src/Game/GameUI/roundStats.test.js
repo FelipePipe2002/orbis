@@ -46,6 +46,21 @@ test("a new date can change the visible stage without a change to the stored she
     assert.deepEqual(roundStatChanges(before, after), [{ label: "School", before: "First", after: "Second" }]);
 });
 
+test("practice schedules and visible conditions change without exposing concealed entries", () => {
+    const make = practice => life({
+        skills: [{ name: "Sailing", value: 42, practice }, { name: "Private", value: 33, hidden: true }],
+        sheet: [{ key: "Private", value: practice, visible: false }],
+        times: [{ id: "storm", name: "Storm", level: practice === "all" ? 2 : 1 }],
+    });
+    const result = roundStatChanges(make("all"), make("some"));
+    assert.deepEqual(result, [
+        { label: "Skills · Sailing", before: "42/100 · Day and night", after: "42/100 · Now and then" },
+        { label: "Storm", before: "It has changed your days", after: "People talk of it" },
+    ]);
+    const stats = { custom: true, sections: [{ label: "Cabinet", hidden: true, stats: [{ key: "plan", label: "Private" }] }] };
+    assert.deepEqual(roundStatChanges(country({}), country({ customStats: { plan: 10 } }), stats), []);
+});
+
 test("hidden results, private notes and other people's skills are never revealed", () => {
     const before = life({ people: [{ name: "Lou" }], skills: [{ name: "Drawing", value: 20.1 }] });
     const after = life({

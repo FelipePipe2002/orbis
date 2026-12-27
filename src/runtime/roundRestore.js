@@ -25,7 +25,12 @@ export const checkedRound = (snapshot, target, game, campaignId) => {
     if (!snapshot.timeline || !completeRoundState(state)) {
         throw new Error("This restore point is incomplete. The game has not been changed.");
     }
-    return { id: snapshot.id, currentRound: target.currentRound, round: target.expectedRound };
+    const restore = { id: snapshot.id, currentRound: target.currentRound, round: target.expectedRound };
+    if (Object.hasOwn(target, "revision")) {
+        if (!target.revision || typeof target.revision !== "string") throw new Error("The game changed. Check the new comparison before returning.");
+        restore.revision = target.revision;
+    }
+    return restore;
 };
 
 // Capture the persisted documents before publication. The simulator's

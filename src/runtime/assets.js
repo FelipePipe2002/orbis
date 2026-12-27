@@ -1956,11 +1956,11 @@ export const loadRollbackSnapshotIndex = async () => {
 // archive when this tab already holds it, else just that one from the store
 // (/api/runtime/snapshots/:id). The staged reveal and viewAsSeen want one world. Shared, not a
 // copy: a caller that changes any of it copies that part first.
-export const loadRollbackSnapshot = async (snapshotId) => {
+export const loadRollbackSnapshot = async (snapshotId, { fresh = false } = {}) => {
   const id = String(snapshotId ?? "").trim();
   if (!id) return null;
   const held = jsonValueCache.get(JSON_URLS.snapshots);
-  if (Array.isArray(held)) return held.find((snap) => snap?.id === id) ?? null;
+  if (!fresh && Array.isArray(held)) return held.find((snap) => snap?.id === id) ?? null;
   try {
     const { response } = await fetchWithPersistence(withRuntimeToken(`/api/runtime/snapshots/${encodeURIComponent(id)}`), {
       bypassPersistentCache: true,
@@ -1970,6 +1970,15 @@ export const loadRollbackSnapshot = async (snapshotId) => {
     if (error?.status === 404) return null;
     throw error;
   }
+};
+
+// Always go to the active store. Cached JSON cannot detect changes in a
+// second tab or a replacement of the selected point.
+export const loadRoundReview = async snapshotId => {
+  const url = `/api/runtime/snapshots/${encodeURIComponent(snapshotId)}/review`;
+  const response = await fetch(withRuntimeToken(url), { cache: "no-store" });
+  if (!response.ok) throw new Error("The saved round changed. Reopen the timeline and try again.");
+  return response.json();
 };
 
 // The restore point a turn started from, found by its dates (fromDate, toDate)

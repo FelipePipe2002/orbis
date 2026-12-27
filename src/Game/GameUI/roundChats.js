@@ -3,6 +3,7 @@ import { advisorContacts, advisorMessagesFor, CHIEF_ADVISOR_THREAD, chiefAdvisor
 import { institutionsForPolity } from "../../runtime/institutions.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { withoutUnseenChats, withoutUnseenMessages } from "../../runtime/unseenEvents.js";
+import { visibleRecord } from "./roundRows.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const fold = value => String(value ?? "").trim().toLowerCase();
@@ -10,7 +11,10 @@ const fold = value => String(value ?? "").trim().toLowerCase();
 function threads(state, unseen) {
     const result = new Map();
     const life = state?.world?.person;
-    const person = life && normalizePerson({ name: life.name, people: life.people, archive: life.archive });
+    const contacts = people => list(people).filter(visibleRecord).map(one => ({
+        ...one, talk: withoutUnseenMessages(list(one.talk).filter(visibleRecord), unseen),
+    }));
+    const person = life && normalizePerson({ name: life.name, people: contacts(life.people), archive: contacts(life.archive) });
     if (person) {
         // LifeChat offers both lists together. A friend moving to the archive
         // does not erase a conversation. Government desks are off limits here.
@@ -23,7 +27,7 @@ function threads(state, unseen) {
     const player = fold(state?.game?.country);
     let councils;
     for (const chat of withoutUnseenChats(list(state?.chat), unseen)) {
-        if (!chat || chat.status === "closed" || (chat.player && fold(chat.player) !== player)) continue;
+        if (!visibleRecord(chat) || chat.status === "closed" || (chat.player && fold(chat.player) !== player)) continue;
         const countries = list(chat.countries);
         // A government can see a council only as a member. A hearing in
         // ordinary Diplomacy is separate and can precede membership.
@@ -35,11 +39,13 @@ function threads(state, unseen) {
         const names = countries.filter(country => !player || ![country?.name, country?.code, country].some(id => fold(id) === player))
             .map(country => typeof country === "string" ? country : country?.name).filter(Boolean);
         const label = chat.title || names.join(", ") || "Chat";
-        result.set("chat-" + (chat.id ?? label), { label, messages: list(chat.messages) });
+        const messages = list(chat.messages).filter(visibleRecord);
+        if (!messages.length && chat.messages?.length) continue;
+        result.set("chat-" + (chat.id ?? label), { label, messages });
     }
 
     const reports = new Set(list(state?.world?.reports).map(report => String(report?.id)));
-    const desk = list(state?.advisor).filter(entry => !entry?.player || fold(entry.player) === player);
+    const desk = list(state?.advisor).filter(entry => visibleRecord(entry) && (!entry.player || fold(entry.player) === player));
     const chief = { id: CHIEF_ADVISOR_THREAD, name: chiefAdvisorProfile(desk)?.name || "Advisor" };
     for (const contact of [chief, ...advisorContacts(desk)]) {
         const messages = withoutUnseenMessages(advisorMessagesFor(desk, contact.id), unseen)
@@ -87,11 +93,13 @@ export function roundChatChanges(fromState, toState, unseen = new Set(), directi
         const added = (to?.messages.length ?? 0) - common;
         // An empty diplomatic channel can itself be lost. An acquaintance
         // with whom the player has never spoken is not a lost conversation.
-        if (!removed && !added && (!id.startsWith("chat-") || (from && to))) continue;
+        const renamed = from && to && from.label !== to.label;
+        if (!removed && !added && !renamed && (!id.startsWith("chat-") || (from && to))) continue;
         rows.push({
             label: from?.label || to?.label,
             before: size(from),
             after: [
+                renamed && to.label,
                 size(to),
                 removed && `${removed} removed`,
                 added && (direction === "forward" ? `${added} added` : `${added} restored`),

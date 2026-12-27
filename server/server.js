@@ -37,6 +37,7 @@ import {
   updateScenarioFromBundle,
   changeRuntimeRestorePoints,
   readGameSnapshots,
+  readRoundReview,
   readGameParkedTurn,
   readRuntimeJsonAsset,
   resolveRuntimeGeojsonAsset,
@@ -1186,6 +1187,15 @@ app.get("/api/runtime/snapshots/:snapshotId", (req, res) => {
   }
 });
 
+app.get("/api/runtime/snapshots/:snapshotId/review", (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(readRoundReview(req.params.snapshotId));
+  } catch (error) {
+    sendError(res, 409, error);
+  }
+});
+
 app.put("/api/runtime/turn-commit", jsonParser, (req, res) => {
   try {
     if (!Number(req.headers["content-length"])) {
@@ -1196,7 +1206,7 @@ app.put("/api/runtime/turn-commit", jsonParser, (req, res) => {
     res.type("application/json");
     res.send(JSON.stringify(committed));
   } catch (error) {
-    sendError(res, 400, error);
+    sendError(res, error.status === 409 ? 409 : 400, error);
   }
 });
 

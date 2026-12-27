@@ -5141,6 +5141,9 @@ const commitCanonicalTurnPayload = async (payload, {
     headers: { "Content-Type": "application/json" },
     body,
   });
+  if (payload.restoreRound?.revision && response.status === 409) {
+    throw new Error("The game changed. Check the new comparison before returning.");
+  }
   if (!response.ok) throw new Error(`Failed to commit canonical turn: HTTP ${response.status}`);
 
   let committed = payload;

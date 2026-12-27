@@ -39,6 +39,7 @@ import {
   pickHubProvenance,
 } from "./hubProvenance.js";
 import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
+import { checkRoundReview, ROUND_DOCUMENTS, roundReview } from "./roundReview.js";
 import { scenarioMusicField } from "./scenarioMusic.js";
 import { scenarioLanguagePack, scenarioLanguagesField, withoutScenarioLanguages } from "./scenarioLanguages.js";
 import { musicTracksDropped, usedMusicTrackIds } from "./keptMusic.js";
@@ -3772,8 +3773,13 @@ const writeRuntimeTurnState = (payload, { failAfterAssetIndex = -1 } = {}) => {
   let plan;
   if (restoring) {
     const target = restorePointPath(activeGameId, payload.restoreRound?.id);
-    checkRoundRestore(payload, activeGameId, readJsonFile(getGameJsonPath(activeGameId, "game")), target && readJsonFile(target));
-    plan = changeRestorePointSlots(readRestorePointIndex(activeGameId, { strict: true }), { beforeRound: payload.restoreRound.round }, restorePointFileFor);
+    const snapshot = target && readJsonFile(target);
+    const prior = readRestorePointIndex(activeGameId, { strict: true });
+    checkRoundRestore(payload, activeGameId, readJsonFile(getGameJsonPath(activeGameId, "game")), snapshot);
+    if (Object.hasOwn(payload.restoreRound, "revision")) {
+      checkRoundReview(payload, activeGameId, storedRound(activeGameId), snapshot, prior);
+    }
+    plan = changeRestorePointSlots(prior, { beforeRound: payload.restoreRound.round }, restorePointFileFor);
   }
   const transactionId = `turn-${Date.now()}-${process.pid}-${Math.random().toString(16).slice(2)}`;
   const journalPath = turnCommitJournalPath(activeGameId);
@@ -4965,6 +4971,28 @@ const writeGameSnapshots = (gameId, snapshots) => {
   return { ok: true };
 };
 
+// Read the actual game files, without the runtime cache or a last-played
+// timestamp. An unreadable file must never look like an empty document.
+const storedRound = id => Object.fromEntries(ROUND_DOCUMENTS.map(key => {
+  const file = getGameJsonPath(id, key);
+  return [key, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined];
+}));
+
+const readRoundReview = snapshotId => {
+  const target = resolveRuntimeRestorePoint(snapshotId);
+  const id = getActiveGameId();
+  if (!target || !id) throw new Error("The saved round changed. Reopen the timeline and try again.");
+  const current = storedRound(id);
+  const review = roundReview(id, current, readJsonFile(target), readRestorePointIndex(id, { strict: true }));
+  current.world = normalizeRuntimeWorld("world", current.world);
+  if (current.colors) current.colors = colorsForThisMap({ data: current.colors, sourcePath: getGameJsonPath(id, "colors") }).data;
+  // A missing optional document can still be inherited from the scenario.
+  for (const key of ROUND_DOCUMENTS) {
+    if (current[key] === undefined) current[key] = readRuntimeJsonAsset(key)?.data;
+  }
+  return review;
+};
+
 // One of the active game's restore points, by id: the file to send, or null.
 // The staged reveal wants one world, not the archive of twelve.
 const resolveRuntimeRestorePoint = (snapshotId) => {
@@ -5038,6 +5066,7 @@ export {
   TRASH_KEEP_DAYS,
   updateScenarioFromBundle,
   readGameSnapshots,
+  readRoundReview,
   readGameParkedTurn,
   readRuntimeJsonAsset,
   resolveRuntimeRestorePoint,

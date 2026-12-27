@@ -893,6 +893,27 @@ test("returning to a round in one imported game leaves the original and the othe
   await reopen(first, 2);
 });
 
+test("a late order in another tab invalidates Return before the IndexedDB history is shortened", async () => {
+  await reset();
+  const { source, states } = await riverHistory();
+  const review = async () => ok(await call(store.handleRuntimeSnapshot, "GET", "snapshots/river-2/review"));
+  const restore = ({ snapshot, revision }) => turnCommit(snapshot.fromDate, {
+    ...snapshot.state, expectedGameId: source,
+    restoreRound: { id: snapshot.id, currentRound: 4, round: 2, revision },
+  });
+  const before = await review();
+  assert.deepEqual(before.current, states[4]);
+  ok(await runtime("PUT", "actions", [...states[4].actions, { id: "late", status: "planned", text: "Repair the quay" }]));
+  const intact = structuredClone(db);
+  assert.equal((await restore(before)).status, 409);
+  assert.deepEqual(db, intact);
+  const updated = await review();
+  assert.notEqual(before.revision, updated.revision);
+  ok(await restore(updated));
+  assert.deepEqual(await readState(), states[2]);
+  assert.equal((await games("GET", `${source}/snapshots`)).data.length, 1);
+});
+
 test("a foreign round in an import is refused before a game or any restore points are created", async () => {
   await reset();
   const { bundle, points } = await riverHistory();

@@ -9603,7 +9603,7 @@ export const rollBackToSnapshot = async (index = 0, target = null) => {
     const snapshots = restorePointsFor(await loadRollbackSnapshotIndex(), { round });
     const entry = snapshots[index];
     if (!entry?.id) return null;
-    const snap = await loadRollbackSnapshot(entry.id);
+    const snap = await loadRollbackSnapshot(entry.id, { fresh: !!target?.revision });
     if (!snap || snap.id !== entry.id) return null;
     if (!target) {
       const problem = restorePointProblem(snapshots, { round, campaignId, index });

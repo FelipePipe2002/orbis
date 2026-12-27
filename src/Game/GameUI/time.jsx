@@ -2243,7 +2243,7 @@ const DateWidget = ({
         setUndoCount(result.remaining);
         setPanel("history");
     };
-    const returnToRound = async point => {
+    const returnToRound = async (point, revision) => {
         if (isLoading || jumpAbortRef.current || turnRunning || isRetryingHeld) throw new Error("Wait for the turn to finish before returning.");
         if (!point || point.campaignId !== campaignId) throw new Error("The saved round changed. Reopen the timeline and try again.");
         const currentRound = gameData.round;
@@ -2251,7 +2251,7 @@ const DateWidget = ({
         setIsLoading(true);
         try {
             const result = await rollBackToSnapshot(index, {
-                currentRound, expectedRound: point.round, expectedSnapshotId: point.id,
+                currentRound, expectedRound: point.round, expectedSnapshotId: point.id, revision,
             });
             if (!result) throw new Error("The saved round changed. Reopen the timeline and try again.");
             setError("");

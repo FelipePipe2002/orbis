@@ -292,7 +292,7 @@ export const timeControlGuide = {
     },
     "time-compare": {
         label: "What changed",
-        text: "Compare the visible stats and chats on either side of this interval. Reveal the rest of the current events first if stats are still hidden.",
+        text: "Compare actions, stats, chats and events across these rounds. Reveal the remaining events to see the full comparison.",
         order: 30,
     },
     "time-back": {
@@ -301,7 +301,7 @@ export const timeControlGuide = {
     },
     "time-return": {
         label: "Return to this round",
-        text: "Preview which stats and conversations would change if you went back. You need a full save for that round, and nothing changes until you confirm.",
+        text: "Compare Now with After return to see what you would lose or get back. You need a full save for that round, and nothing changes until you confirm.",
         order: 30,
     },
     "time-stay": {

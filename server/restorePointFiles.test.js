@@ -280,6 +280,31 @@ test("two imports can undo all three turns and returning in one leaves the other
   assert.deepEqual(files(sibling), untouched);
 });
 
+test("a late edit between review and publication blocks a desktop return without a partial write", () => {
+  const root = gameWithHistory();
+  const result = runStore(root, `
+    const review = () => store.readRoundReview("snap-2-1000");
+    const before = review();
+    const payload = ({ campaignId, revision, snapshot }) => ({
+      ...snapshot.state, expectedGameId: campaignId,
+      restoreRound: { id: snapshot.id, currentRound: 4, round: 2, revision },
+    });
+    const chat = [{ id: "thread", messages: [{ text: "Tuesday" }] }];
+    store.writeRuntimeJsonAsset("chat", chat);
+    let denied;
+    try { store.writeRuntimeTurnState(payload(before)); } catch (error) { denied = error.status; }
+    const after = review();
+    const count = store.readGameSnapshots(before.campaignId).length;
+    store.writeRuntimeTurnState(payload(after));
+    ${report("{ denied, count, current: after.current, changed: before.revision !== after.revision, game: store.readRuntimeJsonAsset('game').data }")}
+  `);
+  assert.equal(result.denied, 409);
+  assert.equal(result.changed, true);
+  assert.equal(result.count, 3);
+  assert.deepEqual(result.current, { ...stateAt(4), chat: [{ id: "thread", messages: [{ text: "Tuesday" }] }] });
+  assert.deepEqual(result.game, stateAt(2).game);
+});
+
 test("an archive with one foreign restore point is rejected before a new game is created", () => {
   const root = gameWithHistory();
   const error = runStore(root, `

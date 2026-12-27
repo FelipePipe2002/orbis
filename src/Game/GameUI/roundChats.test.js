@@ -82,3 +82,15 @@ test("viewing a round forward marks new messages as added", () => {
         { label: "East", before: "No chat", after: "1 message · 1 added" },
     ]);
 });
+
+test("a renamed conversation is visible but private and unrevealed conversations stay out", () => {
+    const before = { game, chat: [
+        { ...thread, title: "Dock" },
+        { ...thread, id: "x", title: "Private", private: true },
+        { ...thread, id: "y", title: "Secret", messages: [{ hidden: true, text: "Never shown" }] },
+    ] };
+    const after = { game, chat: [{ ...thread, title: "Port" }] };
+    assert.deepEqual(roundChatChanges(before, after), [{ label: "Dock", before: "1 message", after: "Port · 1 message" }]);
+    const people = family([{ name: "Pia", talk: [{ text: "Secret", eventId: "new" }] }]);
+    assert.deepEqual(roundChatChanges(people, family([]), new Set(["new"])), []);
+});

@@ -6,6 +6,7 @@ import { resolvePolityIdentity } from "../../runtime/polityIdentity.js";
 import { intelligenceOf } from "../../runtime/spycraft.js";
 import { DEFAULT_STAT_INDEX_ROWS, flattenStatSheetRows, readCustomStatNumber } from "../../runtime/statIndexDefinitions.js";
 import { formatCustomStatValue } from "./customStatFormatting.js";
+import { visibleRecord } from "./roundRows.js";
 
 const score = value => `${Math.max(0, Math.min(100, Math.round(value)))}/100`;
 const percent = value => `${Math.round(value * 10) / 10}%`;
@@ -15,7 +16,12 @@ const euros = value => "€" + amount(value);
 // Only fields on Myself. A person's private facts, hidden outcome, archive,
 // others' intentions and others' skills must never reach the comparison.
 function personal({ game, world }, add) {
-    const person = normalizePerson(world.person);
+    const person = normalizePerson({
+        ...world.person,
+        ...Object.fromEntries(["sheet", "skills", "people", "lost", "times"].map(key => [
+            key, Array.isArray(world.person[key]) ? world.person[key].filter(visibleRecord) : [],
+        ])),
+    });
     if (!person) return;
     add("Name", person.name);
     add("Age", person.age || "");
@@ -35,7 +41,12 @@ function personal({ game, world }, add) {
     add("What weighs on you", person.trouble);
     for (const { key, value } of person.sheet ?? []) add(key, value, "sheet/" + key);
     for (const [name, value] of Object.entries(person.gauges ?? {})) add(name, score(value), "gauge/" + name);
-    for (const { name, value } of person.skills) add(`Skills · ${name}`, score(Math.floor(value)));
+    const practice = { some: "Now and then", daily: "Every day", all: "Day and night" };
+    for (const skill of person.skills) {
+        add(`Skills · ${skill.name}`, [score(Math.floor(skill.value)), practice[skill.practice]].filter(Boolean).join(" · "));
+    }
+    const levels = ["", "People talk of it", "It has changed your days", "Life is upside down"];
+    for (const time of person.times) add(time.name, levels[time.level], "times/" + time.id);
     for (const { name, feels } of person.people) add(`People you know · ${name}`, score(feels));
     for (const { name, date } of person.lost ?? []) add(`Those you have lost · ${name}`, date);
 }
@@ -54,13 +65,18 @@ function national({ game, world }, definition, add) {
     add("Intelligence service", score(intelligenceOf(world, key)));
     // A missing scenario definition cannot tell us which custom keys the
     // player can see. Never fall back to showing raw keys or other countries.
-    if (!sheet || definition === null || (!definition && sheet.customStats)) return;
+    if (!visibleRecord(sheet) || definition === null || (!definition && sheet.customStats)) return;
     const number = (label, input, format, id) => {
         const value = readCustomStatNumber(input);
         if (value !== null) add(label, format(value), id);
     };
     if (definition?.custom) {
-        for (const stat of flattenStatSheetRows(definition)) {
+        // Normalization drops visibility flags. Exclude private rows first.
+        const sections = (definition.sections ?? []).filter(visibleRecord).map(section => ({
+            ...section, stats: (section.stats ?? []).filter(visibleRecord),
+        }));
+        if (!sections.some(section => section.stats.length)) return;
+        for (const stat of flattenStatSheetRows({ ...definition, sections })) {
             if (stat.key === "intelligenceService") continue; // Stats shows the live value above.
             number(stat.label, sheet.customStats?.[stat.key], stat.kind === "index" ? score
                 : value => formatCustomStatValue(stat, value, { locale: "en-US" }), "custom/" + stat.key);

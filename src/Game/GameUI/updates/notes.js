@@ -84,11 +84,11 @@ const NEW_UPDATES = [
       lead: "In Tools → Events / Timeline, choose a round number for your actions or a smaller circle for the events between rounds.",
       sections: [
         { heading: "Read the record", icon: "book", items: [
-          "Choose What changed to compare your stats and chats across a round.",
+          "What changed now includes plans, meetings, orders and projects alongside stats, chats and events.",
           "Use Current events to go back to the latest round.",
         ] },
         { heading: "Go back in time", icon: "flag", items: [
-          "Choose Return to this round to see what you would lose. Only rounds saved in full have this option.",
+          "Return to this round shows what you would lose or get back. If the game changes, you’ll need to review it again.",
           "Cancel keeps the present. Confirm return restores the earlier game and discards all later changes.",
           "Imported games keep their saved rounds. You can undo a turn in a copy without changing the original.",
         ] },

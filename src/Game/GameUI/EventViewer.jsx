@@ -9,9 +9,9 @@ import { MarkdownStyleInjector } from "./markdown.jsx";
 import { DiaryEntry } from "./life.jsx";
 import { getLibraryState } from "../../runtime/library.js";
 import { loadStatSheetDefinition } from "../../runtime/statsSheet.js";
-import { JSON_URLS, readJson, loadRollbackSnapshot } from "../../runtime/assets.js";
+import { JSON_URLS, readJson, loadRollbackSnapshot, loadRoundReview } from "../../runtime/assets.js";
 import { readRoundState } from "../../runtime/roundRestore.js";
-import { compareRounds, comparisonFor } from "./roundChanges.js";
+import { reviewRounds, reviewChanged, comparisonFor } from "./roundChanges.js";
 import { timelineNodes, timelineStart } from "./roundTimeline.js";
 import "./eventViewer.css";
 
@@ -74,14 +74,21 @@ function PlayerActions({ node }) {
     );
 }
 
+const groups = [
+    ["plans", "Plans"], ["meetings", "Meetings"], ["orders", "Queued orders"],
+    ["goals", "Goals"], ["projects", "Projects"], ["stats", "Stats"], ["chats", "Chats"],
+    ["diary", "Diary"], ["events", "Events"], ["map", "Map"], ["units", "Units"], ["reports", "Reports"],
+];
+
 function ChangeTable({ title, rows, before, after }) {
-    if (!rows.length) return null;
     return (
-        <table className="viewer-changes">
+        <table aria-label={title} className="viewer-changes">
             <thead><tr><th scope="col">{title}</th><th scope="col">{before}</th><th scope="col">{after}</th></tr></thead>
             <tbody>{rows.map(({ label, before, after }, i) => (
                 <tr key={i}>
-                    <th scope="row">{label}</th><td dir="auto">{before}</td><td dir="auto">{after}</td>
+                    <th scope="row" dir="auto">{label}</th>
+                    <td dir="auto" className={before === "—" ? "is-absent" : after === "—" ? "is-lost" : ""}>{before}</td>
+                    <td dir="auto" className={after === "—" ? "is-absent" : before === "—" ? "is-restored" : ""}>{after}</td>
                 </tr>
             ))}</tbody>
         </table>
@@ -90,26 +97,31 @@ function ChangeTable({ title, rows, before, after }) {
 
 function Changes({ pair, data, error }) {
     const { earlier, returning, end } = pair;
+    const sections = groups.filter(([key]) => data?.[key]?.length);
     const headers = returning ? { before: "Now", after: "After return" }
         : { before: roundTitle(earlier.round), after: roundTitle(end) };
     return (
         <div className="viewer-confirm">
-            {returning && <p>This restores the game just before you advanced time. All later rounds and changes will be lost, including stats, actions and conversations.</p>}
+            {returning && <div className="viewer-warning">
+                <strong>{roundTitle(end)} → {roundTitle(earlier.round)}</strong>
+                <p>Returning erases later rounds and restores everything to this point, including private records. Only changes you can see are listed here.</p>
+            </div>}
             {error && <p role="alert">{error}</p>}
             {!data && !error && <p role="status">Checking changes…</p>}
             {data && <>
-                {data.pending && <p>Reveal the rest of the current events to compare stats.</p>}
-                {data.switched && <p>These rounds belong to different players. Their stats and chats are private.</p>}
-                {!data.switched && !data.pending && !data.stats.length && !data.chats.length && <p>No visible changes to stats or chats.</p>}
-                <ChangeTable title="Stats" rows={data.stats} {...headers} />
-                <ChangeTable title="Chats" rows={data.chats} {...headers} />
+                {data.pending && <p>Reveal the remaining events to see the full comparison.</p>}
+                {data.switched && <p>These rounds belong to different players. Their records are private.</p>}
+                {!data.switched && !data.pending && !sections.length && <p>No visible changes.</p>}
+                {sections.length > 0 && <p className="viewer-key">A dash means the item is absent in that round.</p>}
+                {sections.map(([key, title]) => <ChangeTable key={key} title={title} rows={data[key]} {...headers} />)}
             </>}
         </div>
     );
 }
 
-const readChanges = (pair, game, campaignId, unseen) => compareRounds(pair, {
+const readChanges = (pair, game, campaignId, unseen) => reviewRounds(pair, {
     game, campaignId, unseen,
+    loadReview: loadRoundReview,
     loadPoint: loadRollbackSnapshot,
     loadCurrent: () => readRoundState(key => readJson(JSON_URLS[key], { force: true, clone: false })),
     loadSheet: () => loadStatSheetDefinition(),
@@ -144,13 +156,13 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
         active.current = request;
         setReview({ ...request, checking: true, data: confirm ? review.data : null });
         try {
-            const data = await readChanges(pair, game, campaignId, unseen);
+            const next = await readChanges(pair, game, campaignId, unseen);
             if (active.current !== request) return;
             if (getLibraryState()?.activeGameId !== campaignId) throw new Error("The saved round changed. Reopen the timeline and try again.");
-            if (!confirm) setReview({ ...request, data });
-            else if (JSON.stringify(data) !== JSON.stringify(review.data)) {
-                setReview({ ...request, data, error: "The game changed. Check the new comparison before returning." });
-            } else await onReturn(pair.earlier);
+            if (!confirm) setReview({ ...request, ...next });
+            else if (reviewChanged(review, next)) {
+                setReview({ ...request, ...next, error: "The game changed. Check the new comparison before returning." });
+            } else await onReturn(pair.earlier, next.revision);
         } catch (failure) {
             if (active.current === request) setReview({ ...request, error: failure?.message || "The round could not be restored." });
         } finally {
@@ -168,7 +180,7 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
     return (
         <MapPanel title="Events / Timeline" sizeKey="viewer" icon="time" isOpen onClose={onClose}
             headerTools={<RoundStrip nodes={nodes} index={nodes.indexOf(node)} select={select} />}
-            bodyKey={node.id + (reviewing ? "-changes" : "")}
+            bodyKey={node.id + (reviewing ? "-changes" + (review.error ? "-warning" : "") : "")}
             footer={<>
                 {reviewing ? <>
                     <Button onClick={dismiss} data-guide-control={isRound ? "time-stay" : "time-back"} disabled={busy}>{isRound ? "Cancel" : "Back to events"}</Button>
