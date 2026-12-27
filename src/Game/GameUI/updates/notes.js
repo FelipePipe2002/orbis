@@ -89,6 +89,7 @@ const NEW_UPDATES = [
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
           "Choose a story style in Myself to change the tone of future pages.",
           "Free hours draw on different activities, and you can see preparations for an upcoming appointment.",
+          "A friend can bring back a shared joke from an earlier page.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

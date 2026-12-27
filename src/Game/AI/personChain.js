@@ -14,7 +14,7 @@ import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity, seemsOf } from "../../runtime/lore.js";
-import { BOND_STEPS, feelingWord, inTheirWords, moneyText, planMoney, splitWords, wasThere } from "../../runtime/person.js";
+import { BOND_STEPS, feelingWord, heardJoke, inTheirWords, moneyText, planMoney, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { readCould } from "./personDeeds.js";
@@ -398,11 +398,16 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
 
 const CLOSER = "closer";
 const COLDER = "colder";
+export const jokeReminder = ({ date, quote }) => ({ date, text: `A joke you both heard: “${quote}”. Give it a new twist that fits today. Do not repeat the line or say who first said it.` });
 // What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
 export const buildLeftRequest = (person, pages, { language = "", residence = null } = {}) => ({
   tool: { name: "submit_left", description: "What the last page leaves.", schema: record({
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
+    ...(pages.length > 1 && person.people.some(one => !one.animal) ? { joke: record({
+      who: pick(["", ...person.people.filter(one => !one.animal).map(one => one.name)], "One friend present and sharing the joke, or empty."),
+      quote: words(0, 120, "The funniest short spoken joke you both enjoyed on these pages. Copy one whole line of dialogue exactly. Leave empty if none. No threats, personal secrets or promises."),
+    }) } : {}),
     // (Given one as an example, it was one of the three: "I put my book away and offer her the seat", outside a shop.)
     could: { type: "array", minItems: 3, maxItems: 3, description: `Three things ${person.name} could do or say in the very last moment of the last page, with what and whom it has there: one plain, one bold, one that nobody expects.${inLanguage(language) ? ` ${inLanguage(language)}` : ""}`, items: record({ i: words(6, 130, "What they do or say then, in the first person and without the \"I\" before it.") }) },
     // (How a page moves people: a flatmate had been cooked for, laughed with and helped, and was "neutral" for a month.)
@@ -435,7 +440,13 @@ const momentOf = (one, pages, person) => {
   }
   return {};
 };
+const jokeOf = (candidate, pages, person) => {
+  if (!candidate?.quote || !person?.people.some(one => one.name === candidate.who && !one.animal)) return {};
+  const matches = pages.map((page, nth) => ({ nth, joke: heardJoke({ ...page, you: true }, candidate, person) })).filter(one => one.joke);
+  return matches.length === 1 ? { callback: matches[0] } : {};
+};
 export const readLeft = (answer, person = null, { last = "", pages = [] } = {}) => ({
+  ...jokeOf(answer?.joke, pages, person),
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150), ...momentOf(one, pages, person) })),
   met: list(answer?.met).map((one) => ({
     name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80),

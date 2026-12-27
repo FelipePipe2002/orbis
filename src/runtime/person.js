@@ -209,16 +209,26 @@ const normalizePlace = (raw) => {
 const normalizeLines = (raw) => list(raw).map((line) => ({ ...privacyOf(line), who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
 // A player can leave the scene before the result is known. The choice lasts until the result replaces it.
 export const sceneClosed = (entry) => entry?.over === true || entry?.hangs?.closed === true;
+// A joke stays on the page where it was heard. Keep a witness, never
+// infer the speaker from a name in the narration.
+export const heardJoke = (entry, joke, person) => {
+  const who = clean(joke?.who, 60), quote = clean(joke?.quote, 120).replace(/^["“«「]|["”»」]$/gu, "");
+  if (quote.length < 8 || !who || !visibleRecord(joke) || !wasThere(entry, who, person)) return null;
+  const said = clean(entry.text, 1400).match(/“[^”]+”|"[^"]+"|«[^»]+»|「[^」]+」/gu) ?? [];
+  return said.some(line => line.slice(1, -1).trim() === quote) ? { who, quote } : null;
+};
 const normalizeEntry = (raw) => {
   const title = clean(raw?.title, 140);
   if (!title) return null;
   const hangs = raw.over !== true && Object.values(WENT).includes(raw.hangs?.went)
     ? { went: raw.hangs.went, comes: clean(raw.hangs.comes, 400), ...(raw.hangs.closed === true ? { closed: true } : {}) } : null;
   const closed = sceneClosed({ over: raw.over, hangs });
+  const joke = raw.joke && heardJoke(raw, raw.joke);
   return {
     ...privacyOf(raw),
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(raw.kind === "days" && clean(raw.dayKind, 24) ? { dayKind: clean(raw.dayKind, 24) } : {}),
+    ...(joke ? { joke } : {}),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
@@ -328,6 +338,16 @@ export const wasThere = (entry, name, person) => {
   if (first !== name && prose.includes(nameWords(name))) return true;
   return first.length > 2 && prose.includes(nameWords(first))
     && ![...list(person?.people), ...list(person?.archive)].some(one => one.name !== name && fold(one.name.split(" ")[0]) === fold(first));
+};
+
+// The three most recent jokes are in play. Wait at least a week and
+// leave them out of difficult visits or conversations with strangers.
+export const sharedJoke = (person, who, date) => {
+  const friend = list(person.people).find(one => one.name === who);
+  if (!friend || friend.animal || friend.feels < 60) return null;
+  const page = list(person.diary).filter(entry => entry.joke && visibleRecord(entry)).slice(-3).reverse()
+    .find(entry => entry.joke.who === who && diffGameDays(entry.date, date) >= 7 && heardJoke(entry, entry.joke, person));
+  return page ? { date: page.date, quote: page.joke.quote } : null;
 };
 
 // What things cost there, for whoever is asked for a price: about, by what people earn.
@@ -835,7 +855,7 @@ export const stoppedAt = (lived, { from = "", to = "", asked = 0 } = {}) => {
 // The pages of a chain (AI/personChain.js) are told to "you", keep the order they were written in, and the last of them may leave something
 // to be done.
 const NTH_LAST = 99;
-const chained = (one) => (one.nth === undefined ? {} : { nth: one.nth, you: true, ...(one.spot ? { at: one.spot } : {}), ...(list(one.could).length ? { could: one.could } : {}) });
+const chained = (one) => (one.nth === undefined ? {} : { nth: one.nth, you: true, ...(one.joke ? { joke: one.joke } : {}), ...(one.spot ? { at: one.spot } : {}), ...(list(one.could).length ? { could: one.could } : {}) });
 
 // ---- What a period leaves behind -----------------------------------------------------------------
 

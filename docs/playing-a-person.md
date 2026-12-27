@@ -208,6 +208,8 @@ A talk allows twenty seconds for the older pages and the question together. A pl
 
 Free hours can bring an outing, a celebration, a friendly competition or a quiet evening conversation. The last four choices travel with the diary so a new round can favour different activities. An empty slot up to two weeks before a date you agreed can show preparations. The date itself stays put. The game already lets you play a contest over several exchanges and lose. It does not interrupt every week with a compulsory contest.
 
+When a friend visits, one of the last three shared jokes can come back with a twist after a week. The regular end-of-round reading can mark one exact line of dialogue on its original public page. Only the named friend who was there can bring it back. The writer decides what counted as funny. No separate request is needed.
+
 After twenty public story pages the planner and writer can get a short reminder to vary a recurring subject or turn of phrase. A subject has to turn up in both the heading and the first sentence on two pages, and on more than a third of the pages overall. Known names, plans, appointments, facts and open matters take precedence. It is a writing suggestion, so an object that matters can still come back.
 
 The scenario’s page guidance goes to the planner, editor and page writer, including the local requests. Before trimming individual sentences the reader checks whether the last fourteen words repeat a recent ending, even across several short lines. It asks for a fresh draft within the existing retry limit. A brief callback or wording required by the event can stay.

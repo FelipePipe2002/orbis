@@ -533,7 +533,7 @@ import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
 import { publicPages, varietyHint } from "./personVariety.js";
-import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
+import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
 import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
@@ -568,7 +568,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene, spokenByPlayer } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20852,11 +20852,17 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const acts = [...waited, ...coming.map((one) => ({ ...one, about: one.idea.does, feels: cameAs[one.idea.spirit] ?? "the same", small: Boolean(life && castOf(life, one.who)), at: "" })), ...acting.map(({ who, day }) => { const date = days < 1 ? from : addGameDays(from, day) || from; return { who, date, ...(life ? { small: Boolean(castOf(life, who)), at: termAt(life, person, date) ? termAt(life, person, date).town : person.town ? `at home, ${person.town}` : "" } : {}), ...comesWith(who, date), ...(life && isFar(life, person, person.people.find((one) => one.name === who) ?? {}, date, storyNow) && normalizeString(life.letters) ? { letter: normalizeString(life.letters) } : {}) }; })];
   // Some pages are told and some are scenes (personRequest.js isTold).
   // Now and then something old between them is touched.
-  const oldThing = (who) => { const old = forLife(person.people.find((one) => one.name === who)); return old.length && hash(`${round}:${who}:back`) < 0.25 ? old[Math.floor(hash(`${round}:${who}:which`) * old.length)] : null; };
+  const oldThing = ({ who, date, idea, because, about }) => {
+    if (hash(`${round}:${who}:back`) >= 0.25) return null;
+    const joke = !because && about !== ABOUT.quarrel && idea?.spirit !== "spite" && sharedJoke(person, who, date);
+    if (joke) return jokeReminder(joke);
+    const old = forLife(person.people.find(one => one.name === who));
+    return old.length ? old[Math.floor(hash(`${round}:${who}:which`) * old.length)] : null;
+  };
   const toldFor = (id, what) => isTold(what, hash(`${round}:${id}:told`));
   const period = {
     plans: judged.plans.filter((plan) => !plan.at).map((plan) => ({ ...plan, told: toldFor(plan.id, { alone: !plan.who && !plan.company, days }) })),
-    acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }), times: act.because ? "" : timesSign(person, `${round}:${act.who}`), back: oldThing(act.who) })),
+    acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }), times: act.because ? "" : timesSign(person, `${round}:${act.who}`), back: oldThing(act) })),
     // What has come over everybody has a page of its own.
     news: [...changed.map((time, index) => ({ time, date: addGameDays(from, Math.max(1, Math.min(Math.round(days), 2 + index * 2))) || from })), ...reached],
   };
@@ -20971,7 +20977,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       }
     } catch (error) { logDebugEvent("turn", "Where the pages are could not be found; the map stays.", error, { verbose: true }); }
     const told = chainTold(pages), end_ = pages.length - 1;
-    const page = (one, instead) => (one ? { title: one.title, story: one.text, lines: [], ask: "", nth: one.nth, ...(one.at ? { spot: one.at } : {}), ...(one.nth === end_ ? { could: left.could } : {}) } : instead);
+    const page = (one, instead) => (one ? { title: one.title, story: one.text, lines: [], ask: "", nth: one.nth, ...(left.callback && left.callback.nth === one.nth ? { joke: left.callback.joke } : {}), ...(one.at ? { spot: one.at } : {}), ...(one.nth === end_ ? { could: left.could } : {}) } : instead);
     const asker = writer.people.find((one) => left.asks && one.name.toLowerCase().includes(left.asks.toLowerCase()))?.name ?? "";
     return {
       plans: given.plans.map((plan, index) => ({ ...plan, ...page(told.p[index], { title: plan.text, story: plan.comes, lines: [] }) })),
