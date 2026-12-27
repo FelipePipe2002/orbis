@@ -20967,7 +20967,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const drafts = [];
       const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute: writer.people.filter((one) => one.animal).map((one) => one.name), you: person, earlier: there.before.map((one) => one.text), again });
       const ask = async (again = false) => {
-        const asked = careful ? forOnePage(request, { meeting, where: slot?.where, hour: some[0].hour, number: at + 1, attempt: drafts.length }) : request;
+        const asked = careful ? forOnePage(request, { language: there.language, meeting, where: slot?.where, hour: some[0].hour, number: at + 1, attempt: drafts.length }) : request;
         const answer = await askLocalText(PERSON_PAGES_TASK, { ...asked, signal });
         drafts.push(answer);
         return read(answer, again);

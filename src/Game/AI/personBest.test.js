@@ -2,6 +2,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bestOf, copied, firstGoodPage, forOnePage, plainness, buildEditorRequest, buildMarksRequest, readEditor, readMarks, withNotes } from "./personBest.js";
+import { buildPagesRequest } from "./personChain.js";
+
+test("non-English pages and retries finish in the chosen language without a competing English sample", () => {
+  const draft = (language) => buildPagesRequest({ name: "Alba", people: [], skills: [] },
+    [{ date: "2001-02-01", hour: "in the morning", goes: "A repaired lock." }], { language });
+  assert.ok(draft("English").shown.length);
+  for (const language of ["Spanish", "Thai", "Arabic"]) {
+    const request = draft(language);
+    assert.equal(request.shown.length, 0);
+    const retry = forOnePage(request, { attempt: 1, number: 3, language });
+    assert.ok(retry.userMessage.includes("# 3."));
+    assert.ok(retry.userMessage.split("\n").at(-1).includes("entirely in " + language));
+    assert.doesNotMatch(request.userMessage, /“you” in every sentence/);
+  }
+});
 
 const marks = (value) => ({ answers: value, own_voice: value, between_them: value, gives: value });
 

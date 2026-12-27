@@ -88,6 +88,7 @@ const NEW_UPDATES = [
           "Two people you know can tell you their sides of the same story.",
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
           "Choose a story style in Myself to change the tone of future pages.",
+          "Diary pages are less likely to switch to English when you play in another language.",
           "Free hours draw on different activities, and you can see preparations for an upcoming appointment.",
           "A friend can bring back a shared joke from an earlier page.",
           "Lessons and personal practice now count separately. Your diary shows how much each plan added.",

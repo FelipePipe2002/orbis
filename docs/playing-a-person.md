@@ -1,5 +1,7 @@
 # Playing a person
 
+When a life uses another language, the diary writer omits the English sample pages. For a local model, each page and retry ends with a reminder to keep the title, narration and dialogue in the game's language.
+
 What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first three parts** (`runtime/person.js`, `AI/personRequest.js`, `AI/personTalk.js`, `AI/localCabinet.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
 
 ## The main choice
