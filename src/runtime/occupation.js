@@ -9,6 +9,8 @@
 // or a treaty that makes it lawful, ends it. Land that was so when the game
 // began is not counted: that is how that world is. Plain data.
 
+import { gameDateDayNumber } from "./gameDates.js";
+
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 const fold = (value) => clean(value).toLowerCase();
 const finite = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
@@ -17,6 +19,32 @@ const BUDGET_EACH = 0.05;
 const BUDGET_MOST = 0.6;
 const SECURITY_EACH = 0.4;
 const SECURITY_MOST = 3;
+
+// One dispatch at a month boundary, only for a continuing occupation.
+// The public events themselves are the record, so a rollback restores eligibility.
+export const occupationDispatch = (world, { before, from, date, previous = [], players = [] } = {}) => {
+  const start = gameDateDayNumber(from);
+  const end = gameDateDayNumber(date);
+  if (start == null || end == null || start >= end || from.slice(0, -3) === date.slice(0, -3)) return null;
+  const wars = (Array.isArray(world?.wars) ? world.wars : []).filter((war) => war?.id && ["active", ""].includes(fold(war.status)));
+  if (!wars.length) return null;
+  const seen = new Set(previous.map((event) => event.id));
+  const side = (names, country) => Array.isArray(names) && names.some((name) => fold(name) === fold(country));
+  for (const [region, owner] of Object.entries(world.regionSovereigntyOverrides ?? {})) {
+    const holder = clean(world.regionOwnershipOverrides?.[region]);
+    if (!holder || !clean(owner) || fold(owner) === fold(holder)
+        || fold(before?.regionOwnershipOverrides?.[region]) !== fold(holder)
+        || fold(before?.regionSovereigntyOverrides?.[region]) !== fold(owner)) continue;
+    const war = wars.find(({ sideA, sideB }) => (side(sideA, holder) && side(sideB, owner)) || (side(sideB, holder) && side(sideA, owner)));
+    if (!war) continue;
+    for (const topic of ["refugees", "partisans"]) {
+      const id = `occupation-${topic}-${war.id}-${region}-${holder}`;
+      if (seen.has(id)) continue;
+      return { id, warId: war.id, date, region, holder, owner, topic, playerRelated: side(players, owner) || side(players, holder) };
+    }
+  }
+  return null;
+};
 
 // Map of a country's folded name to { name, regions } it holds of others', taken in one of `wars` of this game.
 export const occupiedBy = (world) => {

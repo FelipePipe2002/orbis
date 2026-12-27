@@ -104,6 +104,7 @@ const NEW_UPDATES = [
           "Hosted models can remember foreign goals and secret plans when there is room in the turn.",
           "Name a coastal town and how many divisions to send by sea. The convoy sails next turn.",
           "A territorial dispute between other countries can lead to an invasion.",
+          "News from occupied regions follows refugees and partisans.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",
           "Eight more countries in the 2026 scenario start with political parties and parliamentary seats.",
           "Follow election pledges in Projects. Trade deals now record suspensions and cancellations.",

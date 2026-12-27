@@ -524,7 +524,7 @@ import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, h
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
-import { withOccupationCosts } from "../../runtime/occupation.js";
+import { occupationDispatch, withOccupationCosts } from "../../runtime/occupation.js";
 import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
@@ -10761,6 +10761,24 @@ const applySimulationResult = async ({
   if (result.person) worldWithImpacts = { ...worldWithImpacts, person: withBallot(result.person, worldWithImpacts.home?.lastElection, { from: baseGame.gameDate, to: nextGame.gameDate, round: Number(baseGame.round) || 1 }) };
   // Land held against its people costs whoever holds it (runtime/occupation.js).
   worldWithImpacts = withOccupationCosts(worldWithImpacts, { days: turnDays(baseGame, nextGame) });
+  const dispatch = occupationDispatch(worldWithImpacts, {
+    before: baseWorld, from: baseGame.gameDate, date: nextGame.gameDate, previous: priorEvents, players: humanCountriesOf(nextGame),
+  });
+  if (dispatch) {
+    const { id, date, warId, region, holder, owner, topic, playerRelated } = dispatch;
+    const nameOf = await promptRegionNamer(worldWithImpacts).catch(() => () => "");
+    const place = nameOf(region).replace(/^region: /, "") || owner;
+    const fleeing = topic === "refugees";
+    const entry = normalizeEventEntry({
+      id, date, warId, playerRelated, source: "war", kind: fleeing ? "world" : "military", importance: "minor",
+      places: [{ kind: "country", name: owner }, { kind: "country", name: holder }],
+      title: fleeing ? uiString("Families flee {{place}}", { place }) : uiString("Partisans in {{place}}", { place }),
+      description: fleeing
+        ? uiString("Families leave the area held by {{holder}}. Volunteers open a shelter for refugees from {{place}}.", { holder, place })
+        : uiString("Partisans block a supply road in {{place}}. The garrison sent by {{holder}} doubles its patrols.", { holder, place }),
+    }, freshEvents.length);
+    if (entry) freshEvents.push(entry);
+  }
   worldWithImpacts = withWarFallout(worldWithImpacts, { before: baseWorld, date: nextGame.gameDate, round: nextGame.round, idFor: (a, b) => relationIdForPair(a, b, worldWithImpacts) });
   // The player's offers the skip's end accepted, told once the peace is made: the war ended by it (or by a peace
   // in its twin, makePeace). One that was not made is told as refused, like any other end of a player's war.

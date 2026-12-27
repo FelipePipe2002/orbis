@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+When a turn crosses a month boundary, a region held by the same enemy at both ends of the turn can produce a public report of refugees or partisan activity. At most one report appears per turn, once per subject, region, occupier and active war. Its event ID prevents repetition. The report describes the existing cost of occupation without applying another penalty.
+
 A foreign territorial claim can lead to a land offensive during local play. This requires an explicit crossing in the plan's public result and a new war with the same attacker and defender in that same dated event. The front engine resolves the border and the fighting. The plan itself transfers no land.
 
 A sea landing in a local order needs a named destination. The linked event queues a transport with the requested number of formations, or the usual load if none was given. It sails in the next period. The transport engine checks the route and opens a front on hostile arrival.
