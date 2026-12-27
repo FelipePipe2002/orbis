@@ -4,7 +4,7 @@
 const life = [
     {
         to: "me", label: "Myself", icon: "person", title: "Meet your character",
-        text: "Open Myself to see where you live, who you know and how much you can spend. Choose one thing you would like to change.",
+        text: "Life shows where you are and how you feel. Check People for friends and Money for what you can spend. Choose one thing to change.",
         example: "I need work. I know the baker, and I have enough money for two more days.",
     },
     {
@@ -14,7 +14,7 @@ const life = [
     },
     {
         to: "skip", label: "Time", icon: "time", title: "Choose how far to go",
-        text: "Open Time beside the date. Pick A few hours for one scene or 1 day for a full day. Check the plans and date, then choose Let time pass.",
+        text: "Pick A few hours for one scene or 1 day for a full day. Check your plans and the end date before choosing Let time pass.",
         example: "Give the baker a morning to answer. A longer jump could take you past your first day at work.",
     },
     {
@@ -31,7 +31,7 @@ const life = [
 const government = [
     {
         to: "country", label: "My country", icon: "flag", title: "Choose a priority",
-        text: "Open your country and check its stats. Pick one problem you can measure. Ask your advisor for ideas if you need a starting point.",
+        text: "Politics shows who holds power. Check Diplomacy for allies and Economy for the state of your country. Pick one problem to solve.",
         example: "Floods keep closing the market road. My priority is getting food to nearby towns.",
     },
     {
@@ -41,7 +41,7 @@ const government = [
     },
     {
         to: "skip", label: "Time", icon: "time", title: "Run a short round",
-        text: "Open Time beside the date. Choose a duration and check the end date. Let time pass starts the round. Events shows progress while the world responds.",
+        text: "Each duration shows when the round will end. Check the date before choosing Let time pass. Follow progress in Events.",
         example: "Choose 1 day for an inspection. Give a construction project longer, and check its progress between rounds.",
     },
     {
@@ -51,7 +51,7 @@ const government = [
     },
     {
         to: "results", label: "Results", icon: "check", title: "Check the outcome",
-        text: "Open Actions → Results to see what came of your orders. Check Projects for longer work. Your next order can address whatever is still unfinished.",
+        text: "Results shows what came of your orders. Expand a result to see its effects. Check Projects for longer work.",
         example: "The bridge needs repairs. I arrange a ferry while the crews work.",
     },
 ];

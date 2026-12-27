@@ -1,7 +1,9 @@
 /*! Orbis — a walk through the first round, AGPL-3.0-or-later (see LICENSE). */
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { lookupLabel } from "../../runtime/translator.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
+import { useIsMobile } from "../../runtime/useIsMobile.js";
+import { GuideTour } from "./GuideTour.jsx";
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Button, Field, Icon, Label, Meta, Paper, Row, Scroll, Tab, Tabs } from "./orbis/parts.jsx";
 import { findTools, firstRound, guidePage, guideTools } from "./playGuide.js";
@@ -36,7 +38,7 @@ function Tools({ tools, topic, onGo }) {
 
 // Keep the last lesson in the open game's UI. Nothing here goes into its
 // save, or calls the storyteller, or marks an event as read.
-export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, onStep, onClose, onGo }) {
+export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, onStep, onClose, onGo, onPreview }) {
     const initial = guidePage(topic, person);
     const [directory, setDirectory] = useState(initial.directory);
     const [index, setIndex] = useState(topic ? initial.step : lastStep);
@@ -47,7 +49,17 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
         if (!directory) onStep(index);
         onGo(to);
     };
+    const mobile = useIsMobile();
+    const preview = mobile || directory ? null : step.to;
+    useLayoutEffect(() => {
+        onPreview(preview);
+        return () => onPreview(null);
+    }, [preview, onPreview]);
     useBackToClose(true, onClose);
+    if (preview) {
+        return <GuideTour person={person} lessons={lessons} index={index} onMove={move}
+            onClose={onClose} onTools={() => setDirectory(true)} onTry={() => go(step.to)} />;
+    }
     return (
         <Dialog title="How to play" icon="book" className="play-guide" onClose={onClose} closeLabel="Close guide">
             <Tabs role="group" aria-label="How to play">

@@ -1,4 +1,5 @@
 /*! Open Historia — portions (era diplomacy + mobile panel sizing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { GuidePreview } from "./GuideButton.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Report } from "./orbis/Report.jsx";
@@ -5324,6 +5325,10 @@ const Chat = ({ isOpen, onToggle }) => {
 // ── Toolbar ───────────────────────────────────────────────────────────────────
 
 const Toolbar = memo(({ onOpenAdvisor, activePanel, onTogglePanel, mapRef, actionsTab = null }) => {
+    // Keep the original conversation open underneath a tour. Pretending to
+    // close and reopen Diplomacy would clear its unread messages.
+    const preview = React.useContext(GuidePreview);
+    const ordersOpen = activePanel === "actions" || preview === "actions" || preview === "results";
     // Search and the War Room use the same width, including when Rostra is off.
     const dock = useDockGeometry();
     return (
@@ -5334,15 +5339,15 @@ const Toolbar = memo(({ onOpenAdvisor, activePanel, onTogglePanel, mapRef, actio
         }}>
         {dock.life ? (
         <>
-        <LifeChat isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} icon="chat" />
-        <LifeActions isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} icon="orders" />
+        <LifeChat isOpen={activePanel === "chat" || preview === "chat"} onToggle={() => onTogglePanel("chat")} icon="chat" />
+        <LifeActions isOpen={ordersOpen} onToggle={() => onTogglePanel("actions")} icon="orders" />
         </>
         ) : (
         <>
         <Chat isOpen={activePanel === "chat"} onToggle={() => onTogglePanel("chat")} />
         {/* Projects & Operations is the Actions panel's second tab (actions.jsx);
             the advisor opens it there with actionsTab. */}
-        <Actions onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} requestedTab={actionsTab} isOpen={activePanel === "actions"} onToggle={() => onTogglePanel("actions")} />
+        <Actions onOpenAdvisor={onOpenAdvisor} mapRef={mapRef} requestedTab={actionsTab} isOpen={ordersOpen} onToggle={() => onTogglePanel("actions")} />
         </>
         )}
         {/* Rostra, the social network (social.jsx), in the slot Projects had. */}

@@ -1,7 +1,7 @@
 /*! Open Historia — standalone country panel */
 import { Button, Icon, Panel, Tab, Tabs } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useState } from "react";
-import { GuideButton } from "./GuideButton.jsx";
+import { GuideButton, GuidePreview } from "./GuideButton.jsx";
 import StatsPane from "./stats.jsx";
 import { PersonDossier } from "./lifeDossier.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
@@ -22,7 +22,8 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
   const [about, setAbout] = useState("me");
   const [lastSelf, setLastSelf] = useState(showMyself);
   if (showMyself !== lastSelf) { setLastSelf(showMyself); setAbout("me"); }
-  const shown = life && !requestedTarget ? about : "country";
+  const preview = React.useContext(GuidePreview);
+  const shown = preview === "me" ? "me" : life && !requestedTarget ? about : "country";
   useEffect(() => { if (requestedTarget) setAbout("country"); }, [requestedTarget]);
 
   const handleResizeStart = useCallback((event) => {

@@ -3,6 +3,9 @@ import { createContext, useContext } from "react";
 import { Button, Icon } from "./orbis/parts.jsx";
 
 export const GuideContext = createContext(null);
+// A walkthrough shows a real panel without making it the player's active
+// screen. Passive previews must not prepare missing data or advance play.
+export const GuidePreview = createContext(null);
 
 // A few of the panels are also embedded outside a game. Only an actual
 // game can open the guide and take the player to the panel it describes.

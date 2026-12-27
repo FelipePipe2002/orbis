@@ -2,7 +2,7 @@
 import "./orders.css";
 import { Button, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
-import { GuideButton } from "./GuideButton.jsx";
+import { GuideButton, GuidePreview } from "./GuideButton.jsx";
 import React from "react";
 import { APP_HEIGHT, APP_HEIGHT_VAR, SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
@@ -783,7 +783,9 @@ export const useActionsPanel = ({ isOpen, isTouch }) => {
 // `requestedTab`: { tab } from outside (the advisor's board card opens the
 // Projects tab); a new object each time, so the same tab can be asked for twice.
 const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = null }) => {
-    const [tab, setTab] = React.useState("actions");
+    const [selectedTab, setTab] = React.useState("actions");
+    const preview = React.useContext(GuidePreview);
+    const tab = preview === "actions" || preview === "results" ? preview : selectedTab;
     // The board is drawn from the first time its tab is opened and then kept,
     // so its search and its ticked tags survive a look at the orders.
     const [boardOpened, setBoardOpened] = React.useState(false);

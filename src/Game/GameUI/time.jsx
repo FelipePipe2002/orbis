@@ -1,5 +1,6 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Button, Field, Figure, Icon, Label, Meta, Paper, Prose, Row, Scale, Scroll, Section, Tab, Tabs, Tag } from "./orbis/parts.jsx";
+import { GuidePreview } from "./GuideButton.jsx";
 import { EventViewer } from "./EventViewer.jsx";
 import { eventRounds } from "./eventRounds.js";
 import { MapPanel } from "./orbis/MapPanel.jsx";
@@ -1186,11 +1187,13 @@ const TimelineHistoryPanel = ({
     restorePointMissing = false,
 }) => {
     const decision = useOpenDecision();
-    const [view, setView] = useState(readEventsView);
+    const [selectedView, setView] = useState(readEventsView);
+    const guided = React.useContext(GuidePreview) === "history";
+    const view = guided ? "stories" : selectedView;
     const turnKey = `${record?.id ?? ""}|${focusRequest?.seq ?? 0}|${progress?.startedAt ?? 0}`;
     const generating = live && (!record?.events.length || !preview);
     const [longSelected, setLongSelected] = useState(false);
-    const readingLong = Boolean(longStories) && longSelected && !live;
+    const readingLong = !guided && Boolean(longStories) && longSelected && !live;
     const chooseView = next => {
         setLongSelected(next === "long");
         if (next === "long") return;
@@ -1218,7 +1221,7 @@ const TimelineHistoryPanel = ({
     const handled = React.useRef(0);
     const life = useRuntimeState("world", livesAsPerson) === true;
     const [ownDays, setMine] = useState(true);
-    const mine = life && ownDays;
+    const mine = life && (guided || ownDays);
     useEffect(() => {
         const heard = (event) => {
             if (event?.detail?.panel !== "history") return;
@@ -1229,13 +1232,13 @@ const TimelineHistoryPanel = ({
         return () => window.removeEventListener(LIFE_OPEN, heard);
     }, []);
     useEffect(() => {
-        if (!isOpen || !requestHere || handled.current === focusRequest.seq) return;
+        if (guided || !isOpen || !requestHere || handled.current === focusRequest.seq) return;
         handled.current = focusRequest.seq;
         setLongSelected(false);
         setMine(false);
         setView("stories");
         setSelection({ key: pageKey, id: requested });
-    }, [focusRequest?.seq, isOpen, pageKey, requestHere, requested]);
+    }, [focusRequest?.seq, guided, isOpen, pageKey, requestHere, requested]);
     useEffect(() => {
         if (!isOpen || mine || readingLong) return;
         row.current?.scrollIntoView({ block: "nearest" });
@@ -1585,6 +1588,7 @@ const DateWidget = ({
     // round changes — after a jump or undo — and when a restore point is saved.
     const loadRollbackSnapshotCount = async () => undoableTurns(await loadRollbackSnapshotIndex(), { round: gameData?.round || 1 });
     const [undoCount, setUndoCount] = useRestorePointReading(loadRollbackSnapshotCount, 0, [gameData?.round]);
+    const guidePanel = React.useContext(GuidePreview);
     const openPanel = typeof onSetPanel === "function" ? activePanel : localOpenPanel;
     const campaignId = getLibraryState()?.activeGameId;
     const [timelinePoints] = useRestorePointReading(
@@ -2903,7 +2907,7 @@ const DateWidget = ({
         currentDate={currentDate}
         error={error}
         isLoading={isLoading}
-        isOpen={openPanel === "skip"}
+        isOpen={openPanel === "skip" || guidePanel === "skip"}
         held={held}
         isRetryingHeld={isRetryingHeld}
         modeSuggestion={modeSuggestion}
@@ -2938,7 +2942,7 @@ const DateWidget = ({
                 onClose={() => setPanel(null)} onOpenEvents={onOpenEvents ?? (() => setPanel("history"))} />
         )}
         <TimelineHistoryPanel
-        isOpen={openPanel === "history"}
+        isOpen={openPanel === "history" || guidePanel === "history"}
         onRevealNextEvent={revealNextEvent}
         onRevealAll={revealAllEvents}
         lookups={cardLookups}

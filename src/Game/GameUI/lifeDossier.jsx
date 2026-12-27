@@ -252,7 +252,7 @@ const Money = ({ person, date }) => {
 
 export const PersonDossier = ({ active }) => {
     const { person, turnRunning } = useLife(active);
-    useGifts(person, turnRunning);
+    useGifts(active ? person : null, turnRunning);
     const country = useRuntimeState("game", selectCountry) ?? "";
     const date = useRuntimeState("game", selectDate);
     const life = useRuntimeState("world", selectLife);

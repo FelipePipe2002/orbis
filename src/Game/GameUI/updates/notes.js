@@ -63,6 +63,7 @@ const NEW_UPDATES = [
       lead: "Open How to play in the game menu. Follow a first day as a person or give your first orders as a government.",
       sections: [
         { heading: "Find your way", icon: "map", items: [
+          "On desktop, each step opens and highlights a panel. Choose Try it to use it or press Escape to go back.",
           "Choose the question mark on a panel for help. Find a tool takes you straight to the screen you need.",
           "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
         ] },

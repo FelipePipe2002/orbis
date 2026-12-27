@@ -7,11 +7,11 @@ The in-game UI is a flat set of `position: fixed` React components layered over 
 
 ### How to play
 
-Open the game menu and choose **How to play** under **Tools** or **Help**. Panel question marks take you to the relevant lesson or tool. **First round** follows a character looking for work or a government reopening a road. Read the example, open the screen and make your own choice. The guide never sends a message, queues anything or starts the clock. Reopening it from the menu resumes the lesson during play.
+Open the game menu and choose **How to play** under **Tools** or **Help**. Panel question marks take you to the relevant lesson or tool. **First round** follows a character looking for work or a government reopening a road. On desktop each lesson opens the relevant panel in a read-only preview. The guide dims the surrounding map and chooses a clear corner for the explanation. Use **Previous** and **Next step**, the arrow keys or the five icons to move between lessons. **Try it** leaves the guide and opens that panel for normal use. **Finish tour**, **Close guide** and Escape dismiss the preview. The guide never sends a message, queues anything or starts the clock. Reopening it from the menu resumes the lesson during play. Phones keep a compact lesson with a button that opens the panel.
 
 **Find a tool** accepts words from the tool name or its description, including translations already available on the device. Try *weekly* as a person or *projects* as a government. The list follows the current role and availability of Rostra and the War Room. **Time** opens the duration chooser, **Events** follows the active or latest round, and **Events / Timeline** reviews earlier rounds.
 
-The lessons and available destinations live in `playGuide.js`. `PlayGuide.jsx` displays them and `main.jsx` routes a selection through the normal panel controls. Keep entries in step with the controls. A lesson can point to a screen but must leave the action to the player.
+The lessons and available destinations live in `playGuide.js`. `PlayGuide.jsx` displays them and `main.jsx` routes a selection through the normal panel controls. On desktop, `GuideTour.jsx` measures the real panel and `guideLayout.js` places the explanation. `GuidePreview` supplies the temporary panel without changing the route underneath, starting a simulation or requesting missing character or country data. Keep entries in step with the controls. A lesson can point to a screen but must leave the action to the player.
 
 ### Desktop layout and what the player can see
 

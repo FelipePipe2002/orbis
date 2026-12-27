@@ -1,7 +1,8 @@
 /*! Open Historia — who a person is, written again © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // Until their first day has passed, the player may change the words their person was made of, and have it all written anew
 // (AI/gameplay.js bringPersonToLife): under Actions where the AI made it all up, and else in "Myself", with those words.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { GuidePreview } from "./GuideButton.jsx";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ABOUT_MOST } from "../../runtime/person.js";
 import { useLifeProgress } from "../../runtime/lifeProgress.js";
 import { bringPersonToLife } from "../AI/gameplayLazy.js";
@@ -30,14 +31,15 @@ export const useLifeWriting = () => {
 
 // Whoever has not been written yet is written as soon as this is on the screen.
 export const useFirstWriting = (person) => {
+    const preview = useContext(GuidePreview);
     const writing = useLifeWriting();
     const asked = useRef(false);
     const { write } = writing;
     useEffect(() => {
-        if (person.ready || asked.current) return;
+        if (preview || person.ready || asked.current) return;
         asked.current = true;
         void write(person.about);
-    }, [person.ready, person.about, write]);
+    }, [person.ready, person.about, write, preview]);
     return writing;
 };
 

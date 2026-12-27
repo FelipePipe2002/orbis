@@ -30,7 +30,7 @@ import { DateWidget } from "./time";
 import { Other } from "./other";
 import { Toolbar } from "./chat";
 import { LIFE_OPEN, openLife } from "./life.jsx";
-import { GuideContext } from "./GuideButton.jsx";
+import { GuideContext, GuidePreview } from "./GuideButton.jsx";
 import { PlayGuide } from "./PlayGuide.jsx";
 import { OPEN_PERSON } from "../Map/PersonMarker.jsx";
 import MapModeSelector from "./MapModeSelector.jsx";
@@ -235,6 +235,7 @@ const Main = ({
   const [isForcesOpen, setIsForcesOpen] = useState(false);
   const [activeBottomPanel, setActiveBottomPanel] = useState(null);
   const [guideTopic, setGuideTopic] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [lesson, setLesson] = useState(null);
   const openGuide = useCallback((topic = "") => setGuideTopic(topic), []);
   const [showMyself, requestMyself] = useState(0);
@@ -680,7 +681,8 @@ const Main = ({
       else { setActionsTab({ tab: to }); setActiveBottomPanel("actions"); }
       return;
     }
-    setActiveBottomPanel(to);
+    if (asPerson && to === "history") openLife("history");
+    else setActiveBottomPanel(to);
   };
 
   // While the Events panel is open the map shows every troop of a battlefield
@@ -794,8 +796,14 @@ const Main = ({
   const warRoomShown = isWarRoomOpen && !mainMenuOpen && !hasNoGames;
   const hudStyle = warRoomShown ? HUD_OUT_OF_SIGHT : HUD_IN_SIGHT;
 
+  // Only the rendered panels follow the lesson. History, the map, and the
+  // user's open panels keep their place until the user chooses Try it.
+  const touring = guideTopic !== null && gameEntered && !mainMenuOpen && !isSettingsOpen && !warRoomShown;
+  const focus = touring ? preview : null;
+  const dossier = focus === "me" || focus === "country";
   return (
     <GuideContext.Provider value={openGuide}>
+    <GuidePreview.Provider value={focus}>
       {showWebGLWarning && <WebGLWarningPopup />}
       <div data-oh-hud="" style={hudStyle}>
         <LibraryTopBar settingsOpen={isSettingsOpen} onOpenSettings={() => {
@@ -892,9 +900,9 @@ const Main = ({
         )}
       </Suspense>
       <Suspense fallback={null}>
-        {shouldLoadCountry && (
+        {(shouldLoadCountry || dossier) && (
           <LazyCountryPanel
-            open={isCountryOpen}
+            open={dossier || isCountryOpen}
             showMyself={showMyself}
             onClose={() => setIsCountryOpen(false)}
             requestedTarget={pendingCountryTarget}
@@ -1016,12 +1024,13 @@ const Main = ({
       <PromptLimitNotice />
       <FallbackSwitchNotice />
       <AgentWaitingNotice />
-      {guideTopic !== null && gameEntered && !mainMenuOpen && !isSettingsOpen && !warRoomShown &&
+      {touring &&
         <PlayGuide key={activeGame?.id} topic={guideTopic} person={asPerson}
           social={isFeatureEnabled(features, "socialMedia")} fronts={hasFronts} espionage={features.espionage?.enabled !== false}
           lastStep={lesson?.gameId === activeGame?.id && lesson?.person === asPerson ? lesson.index : 0}
           onStep={index => setLesson({ gameId: activeGame?.id, person: asPerson, index })}
-          onClose={() => setGuideTopic(null)} onGo={visit} />}
+          onClose={() => setGuideTopic(null)} onGo={visit} onPreview={setPreview} />}
+    </GuidePreview.Provider>
     </GuideContext.Provider>
   );
 };

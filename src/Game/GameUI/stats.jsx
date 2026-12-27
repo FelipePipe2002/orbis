@@ -1,7 +1,8 @@
 /*! Open Historia — national stats pane © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Button, Icon } from "./orbis/parts.jsx";
-import React, { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { GuidePreview } from "./GuideButton.jsx";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -418,7 +419,8 @@ const MilitaryCard = ({ world, country, style }) => {
     // A country with no people known, or figures never rated, is rated against the others now that it is looked at
     // (militaryRating.js): "if it is not pregenerated, it should just generate it whenever it is needed for the game
     // for a country" (the owner, 2026-10-16). Background AI, once a sitting.
-    const unrated = Boolean(profile) && (profile.power === null || (profile.counted && wantsRating(militaryLookup(world)(country))));
+    const preview = useContext(GuidePreview);
+    const unrated = !preview && Boolean(profile) && (profile.power === null || (profile.counted && wantsRating(militaryLookup(world)(country))));
     useEffect(() => {
         if (unrated) void ensureMilitaryFigures([country], { reason: "its Military card" });
     }, [unrated, country]);
@@ -1618,7 +1620,8 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
     // Countries nobody has looked at are given the few figures a ranking goes by, from the scenario or many to a
     // request (gameplay.js ensureAlmanac), when the rankings are opened: nobody has to open two hundred sheets.
     const [almanacLeft, setAlmanacLeft] = useState(0);
-    const everyCountry = definition?.custom ? "" : countries.map((country) => country.key).join("|");
+    const preview = Boolean(useContext(GuidePreview));
+    const everyCountry = preview || definition?.custom ? "" : countries.map((country) => country.key).join("|");
     useEffect(() => {
         if (!everyCountry) return undefined;
         let here = true;
@@ -1632,11 +1635,11 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
     // not pregenerated, it should just generate it whenever it is needed for the game for a country" (the owner,
     // 2026-10-16). Nobody's sheet is assessed.
     const unrated = useMemo(() => {
-        if (metric?.key !== "military" || !ranking) return [];
+        if (preview || metric?.key !== "military" || !ranking) return [];
         const ranked = new Set(ranking.rows.map((row) => row.key));
         const lookup = warSettingsOf(world ?? {}).mechanics.military ? militaryLookup(world ?? {}) : null;
         return countries.map((country) => country.key).filter((key) => !ranked.has(key) || (lookup !== null && wantsRating(lookup(key))));
-    }, [metric?.key, ranking, countries, world]);
+    }, [preview, metric?.key, ranking, countries, world]);
     const unratedKey = unrated.join("|");
     useEffect(() => {
         if (unrated.length > 0) void ensureMilitaryFigures(unrated, { reason: "the military ranking" });
@@ -1737,6 +1740,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
 // `requestedTarget`: a polity to show instead of the player's own (a map card's
 // Stats button); `onConsumeTarget` is called once it has been taken.
 const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }) => {
+    const preview = Boolean(useContext(GuidePreview));
     const { activeGameId, runtimeScenario, token: libraryToken } = useLibraryState();
     const [player, setPlayer] = useState({ code: "", date: "", startDate: "", round: 0, gameKey: "game" });
     const [targetCountry, setTargetCountry] = useState("");
@@ -2218,6 +2222,11 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
     // browsing Politics on a free-tier key spent a request per country clicked.
     useEffect(() => {
         if (!active || !targetCountry || !statSheetDefinitionReady) return undefined;
+        // Opening a panel for a lesson isn't a request to assess this country.
+        if (preview) {
+            void loadSheet({ generate: false });
+            return undefined;
+        }
         let cancelled = false;
         if (statsView === "economy") {
             loadSheet().finally(() => {
@@ -2233,7 +2242,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             });
         }
         return () => { cancelled = true; };
-    }, [active, targetCountry, loadSheet, statSheetDefinitionReady, statsView]);
+    }, [active, targetCountry, loadSheet, statSheetDefinitionReady, statsView, preview]);
 
     useEffect(() => {
         if (!active || typeof window === "undefined") return undefined;
@@ -2259,7 +2268,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
     // Permanent history wins. For older saves, recover at most the twelve
     // recent turns the original chart used, reading only one world at a time.
     useEffect(() => {
-        if (!active || !advancedOpen || !targetCountry) return undefined;
+        if (!active || preview || !advancedOpen || !targetCountry) return undefined;
         if (activeGameId && player.gameKey !== activeGameId) return undefined;
         let cancelled = false;
 
@@ -2342,7 +2351,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
 
         loadHistory();
         return () => { cancelled = true; };
-    }, [active, activeGameId, advancedOpen, targetCountry, player.gameKey, player.date, player.round, state.sheet]);
+    }, [active, activeGameId, advancedOpen, targetCountry, player.gameKey, player.date, player.round, state.sheet, preview]);
 
     const sheet = state.sheet;
     const refreshMenuStep = refreshMenu.target === targetCountry && statsView === "economy" && state.status !== "loading"

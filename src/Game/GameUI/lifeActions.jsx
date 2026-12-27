@@ -4,7 +4,8 @@
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
 // saying who they are and the ballot. Time passes from the Timeline (time.jsx).
 import { Panel } from "./orbis/parts.jsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { GuidePreview } from "./GuideButton.jsx";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
@@ -255,7 +256,8 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     const country = useRuntimeState("game", selectCountry) ?? "";
     const date = useRuntimeState("game", selectDate);
     const isTouch = useTouchPrimary();
-    const [tab, setTab] = useState("actions");
+    const [selectedTab, setTab] = useState("actions");
+    const tab = useContext(GuidePreview) === "actions" ? "actions" : selectedTab;
     const draft = usePlanDraft();
     useEffect(() => () => setPlanDraft(""), []);
     const [error, setError] = useState("");

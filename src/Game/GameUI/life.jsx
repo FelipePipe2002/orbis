@@ -9,7 +9,8 @@
 // What the three share is here too. `openLife` goes from one to another; main.jsx listens.
 import { Button, DateMargin, Day, Figure, Icon, Meta, Paper, Prose, Scale, Scroll, Tag, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { GuidePreview } from "./GuideButton.jsx";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
 import { CALLED_UP, canStepIn, sceneClosed, stepsBack, moneyText, normalizePerson, withSceneClosed, splitWords } from "../../runtime/person.js";
@@ -101,7 +102,9 @@ export const useLife = (active) => {
 // A life begun before there were skills is asked about once, wherever it is first looked at.
 let asking = null;
 export const useGifts = (person, turnRunning) => {
-    const lacking = Boolean(person?.ready && !turnRunning && (!hasSkills(person.skills) || person.people.some((one) => !one.skills?.length || !one.manner || (!one.voice && !one.animal))));
+    // A guided look at Myself, Talk or Events must not request or save missing skills.
+    const preview = useContext(GuidePreview);
+    const lacking = Boolean(!preview && person?.ready && !turnRunning && (!hasSkills(person.skills) || person.people.some((one) => !one.skills?.length || !one.manner || (!one.voice && !one.animal))));
     useEffect(() => {
         if (!lacking || asking) return;
         asking = findGifts().catch((failure) => console.warn("[life] what they are good at could not be asked.", failure)).finally(() => { asking = null; });
@@ -310,26 +313,29 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     const person = useMemo(() => normalizePerson(saved), [saved]);
     const turnRunning = useTurnRunning(active);
     const date = useRuntimeState("game", selectDate);
-    useGifts(past ? null : person, turnRunning);
-    const lost = Boolean(!past && person?.ready && !person.place);
+    const preview = useContext(GuidePreview);
+    const readingNow = active && !past && !preview;
+    useGifts(readingNow ? person : null, turnRunning);
+    const lost = Boolean(readingNow && person?.ready && !person.place);
     useEffect(() => { if (lost) locatePerson().catch((failure) => console.warn("[life] they could not be put on the map.", failure)); }, [lost]);
     const top = useRef(null);
     // (Held here, and not read from storage while drawing: what is read there is kept from the first time.)
     const [turned, setTurned] = useState(null);
     const [canGoBack, setCanGoBack] = useState(false);
     useEffect(() => {
+        if (!readingNow) return undefined;
         let current = true;
         const look = () => { canGoBackInLastDays().then((can) => { if (current) setCanGoBack(can); }).catch(() => { if (current) setCanGoBack(false); }); };
-        if (active && !past && !turnRunning) look();
+        if (!turnRunning) look();
         window.addEventListener("oh:restore-point-saved", look);
         return () => { current = false; window.removeEventListener("oh:restore-point-saved", look); };
-    }, [active, past, round, turnRunning]);
+    }, [readingNow, round, turnRunning]);
     // The map goes where the page is: to another town than the page before, and not before the days are read.
     const pages = person ? pagesForRound(person.diary, round) : [];
     const picked = pages.findIndex((page) => markOf(page) === turned);
     const at = picked >= 0 ? picked : past || !person ? 0 : readingAt(browserStorage(), person, pages);
     const current = pages[at];
-    const place = active && !past && current?.at ? `${current.at.lng},${current.at.lat}` : "";
+    const place = readingNow && current?.at ? `${current.at.lng},${current.at.lat}` : "";
     const flown = useRef("");
     useEffect(() => {
         if (!place || flown.current === place) return;
