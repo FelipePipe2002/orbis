@@ -16,7 +16,7 @@
 
 export const MENU_TAB_IDS = Object.freeze(["games", "scenarios", "community"]);
 // The names in the address, and the panel each stands for (GameUI/main.jsx). One of the first can be open at a time.
-export const FOOT_PANELS = Object.freeze({ events: "history", actions: "actions", chat: "chat", social: "social" });
+export const FOOT_PANELS = Object.freeze({ events: "history", timeline: "viewer", actions: "actions", chat: "chat", social: "social" });
 export const SIDE_PANELS = Object.freeze(["advisor", "country", "war-room", "forces", "settings"]);
 
 const part = (value) => { try { return decodeURIComponent(value); } catch { return ""; } };

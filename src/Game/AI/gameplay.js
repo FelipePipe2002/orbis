@@ -266,7 +266,8 @@ import { eraSettingOf } from "../../runtime/warSettings.js";
 import { PLACEMENT_DIRECTIVE, describeApproximatePlacement, describeOtherKind, distanceKm as placementDistanceKm, hashText as placementHash, homeWaters, interiorPoint, isOpenSea, nearestInteriorPoint, nearestSea, pointInGeometry, regionWithinContainer, resolvePlacement, resolveRegionPlacement, seasForMap } from "./placement.js";
 import { loadWorldCities } from "./worldCities.js";
 import { FOOTPRINT_KM, obstaclesOf, spaceOut } from "../../runtime/featureSpacing.js";
-import { restorePointsWithin } from "../../runtime/restorePointBudget.js";
+import { checkedRound, readRoundState, timelineOfTurn } from "../../runtime/roundRestore.js";
+import { beginRoundReturn, endRoundReturn } from "./roundBarrier.js";
 import { LOOKUP_DIRECTIVE, buildLookupContext, executeLookup, lookupDirective, lookupToolsFor, placesNamedIn, withPastTalks, withSimilarEvents } from "./lookupTools.js";
 import { findPastTalks, findRelatedForSkip, installRelatedEventsIndexer, pastTalksSearch, similarEventsSearch } from "./relatedEventsSearch.js";
 import { FRONT_ORDER_FUNCTION, withFrontOrderFunction } from "./frontOrderFunction.js";
@@ -366,6 +367,9 @@ import { renderTemplateCached, staticPrefixEndOf } from "./promptLayout.js";
 import { attachAttemptOutcome, attachSkipTiming, finishAiRecord, normalizeParsedSummary } from "./telemetry.js";
 import {
   JSON_URLS,
+  loadRollbackSnapshot,
+  loadRollbackSnapshotIndex,
+  primeJson,
   getPrimedScenarioRegionCatalog,
   loadCountryNames,
   loadRegionCatalog,
@@ -555,7 +559,7 @@ import { PARTS, hasCome, isPart, partAfter } from "../../runtime/lifeClock.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, readComes, readOpening } from "./personOpening.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
 import { PERSON_NEXT_TASK, PERSON_ODD_TASK, buildNextRequest, buildOddRequest, readNext, readOdd } from "./personNext.js";
-import { alsoBack, cutDays, keepBack, withTakenBack } from "../../runtime/lifeBack.js";
+import { alsoBack, cutDays, keepBack, submittedPlansFor, withTakenBack } from "../../runtime/lifeBack.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
 import { visitsFor } from "../../runtime/initiative.js";
 import { weekDue, withWeek } from "../../runtime/week.js";
@@ -684,6 +688,7 @@ import {
   NO_RESPONSE_BODY_NOTE,
   RESPONSE_CUT_SHORT_REMARK,
   assertNoTurnRunning,
+  isChatGenerationLikely,
   attemptHeldTurn,
   beginSimulation,
   discardHeldTurns,
@@ -9539,9 +9544,6 @@ const normalizeGeneratedEvent = (entry, index = 0) => {
   };
 };
 
-// At most twelve restore points, and no more than fit the server's limit for the archive
-// (runtime/restorePointBudget.js restorePointsWithin).
-
 // flags.json as a rename is about to rewrite it, or null when it could not be
 // read. Read with no default: getNationFlags answers {} on an error, and the
 // renamed copy of {} written back would erase every authored flag.
@@ -9550,76 +9552,19 @@ const readFlagsForRename = () => readJson(JSON_URLS.flags, { force: true }).catc
   return null;
 });
 
-// Persist the PRE-turn state so the cheats menu's "Roll back turn" can restore it.
-// A dedicated per-game runtime asset (storage/snapshots.json) — never bundled with
-// a scenario or dragged through the 5s poll — capped so a long game can't grow it
-// without bound. A snapshot failure must never break a turn, but it is not
-// silent either: this returns whether the restore point was saved, and the turn
-// tells the player when it was not.
-//
-// Captured BEFORE the turn's commit, not after it: the steps after the commit
-// (spy reports, stolen papers, notices) take a while, and a turn whose app was
-// closed or killed in that time had no restore point, so the next Undo went
-// back two turns. It records the campaign it belongs to, and the round it was
-// taken on (the turn's starting round), which rollBackToSnapshot checks.
-//
-// The list is read without a default. A list that failed to read is not an
-// empty one, and writing [this one] over it would throw the other restore
-// points away; so a read failure other than "no file yet" saves nothing.
-// Restore points at or past this round are left out: they belong to a turn
-// that never landed (runtime/turnCommit.js restorePointsFor).
-//
-// `turn` is the journal of what the turn APPLIED (intervene.js journalTurn):
-// with the pre-turn state beside it, the turn can be applied again from any
-// point the player chooses — Intervene (interveneAfterEvent below).
-// `intercepts` is the agents' file as it stood before the turn filed anything
-// into it (sealed, as stored): an undone turn takes its agents' reports and the
-// documents they stole with it. A snapshot captured before this carried none,
-// and restoring one keeps today's file, less the copies of undone documents.
-// `flags` is flags.json as it stood before the turn, kept only when the turn
-// rewrote it (a rename moves a flag to the new name): flags can be large, and
-// no other part of a turn touches them.
-const captureRollbackSnapshot = async ({ campaignId = "", round, fromDate, toDate, game, world, events, actions, chat, colors, intercepts = null, flags = null, turn = null }) => {
+// One complete, immutable point per round. The index and its earlier slots
+// stay in the store, so advancing a long campaign never sends every world
+// back through the client. A failed turn's point is replaced on retry.
+const captureRollbackSnapshot = async ({ campaignId, round, fromDate, toDate, timeline, turn }) => {
   try {
-    // Read shared and written without the defensive copies: the older restore
-    // points only move along in a new array, never change (see
-    // loadRollbackSnapshots). Each copy was the whole archive, every turn.
-    // Unforced, for the reason given there.
-    let prior;
-    try {
-      prior = await readJson(JSON_URLS.snapshots, { clone: false });
-    } catch (error) {
-      if (!/HTTP 404\b/.test(String(error?.message))) throw error;
-      prior = [];
-    }
-    const list = restorePointsFor(Array.isArray(prior) ? prior : [], { round });
-    const snapshot = {
-      id: `snap-${round}-${Date.now()}`,
-      ...(campaignId ? { campaignId } : {}),
-      round,
-      fromDate,
-      toDate,
-      capturedAt: new Date().toISOString(),
-      state: {
-        game: cloneValue(game),
-        world: cloneValue(world),
-        events: cloneValue(events),
-        actions: cloneValue(actions),
-        chat: cloneValue(chat),
-        colors: cloneValue(colors),
-        ...(intercepts && typeof intercepts === "object" ? { intercepts: cloneValue(intercepts) } : {}),
-        ...(flags && typeof flags === "object" && !Array.isArray(flags) ? { flags: cloneValue(flags) } : {}),
-      },
-      ...(turn ? { turn: cloneValue(turn) } : {}),
-    };
-    snapshot.bytes = JSON.stringify(snapshot).length;
-    // The read and the copies above took a moment: the list is this campaign's.
+    const state = await readRoundState(key => readJson(JSON_URLS[key], { force: true, clone: false }));
     assertCampaignUnchanged(campaignId, activeCampaignId(), "restore point");
-    await writeJson(JSON_URLS.snapshots, restorePointsWithin([snapshot, ...list]), {
-      cacheClone: false,
-      cloneResult: false,
-      echo: false,
-    });
+    if (Number(state.game.round ?? 1) !== round) throw new Error("The round changed before it could be saved.");
+    const snapshot = {
+      id: `snap-${round}-${Date.now()}`, campaignId, round, fromDate, toDate,
+      capturedAt: new Date().toISOString(), state, timeline, ...(turn ? { turn } : {}),
+    };
+    await writeJson(JSON_URLS.snapshots, { campaignId, beforeRound: round, snapshot }, { updateRestorePoints: true });
     // Said to the Timeline, whose Rollback count and Intervene check read the
     // restore points again on it (time.jsx useRestorePointReading) and not only
     // when the round changes.
@@ -9627,131 +9572,80 @@ const captureRollbackSnapshot = async ({ campaignId = "", round, fromDate, toDat
     return true;
   } catch (error) {
     console.warn("[rollback] snapshot capture failed:", error);
-    logDebugEvent("warn", "[turn] The turn's restore point could not be saved; it cannot be undone.", { round, reason: error?.message || String(error) });
+    logDebugEvent("warn", "[turn] Could not save the starting round. The turn was not committed.", { round, reason: error?.message || String(error) });
     return false;
   }
 };
 
-// Restore points, newest first (index 0 = undo the most recent turn). Shared by
-// the cheats menu and the timeline's Undo control.
-//
-// SHARED, not copied: the list is the cached archive itself. It holds up to
-// twelve whole turns of game, world, events, actions and chat, 8-21 MB on a
-// long game, and a deep copy of all of it on every read was a multi-MB
-// allocation for callers that look at one restore point. Read it; never write
-// into it. A caller that hands part of a snapshot to code that may change it
-// copies that part: rollBackToSnapshot, interveneAfterEvent, the reveal's
-// staged world (time.jsx), viewAsSeen (gameState.js).
-//
-// And not re-read: this tab is the archive's only writer, every write
-// (writeJson) primes the cache with what it wrote, and the cache is swept when
-// the game changes. A forced read re-fetched and re-parsed 8-21 MB on every
-// turn, undo and reveal to get back the value already in hand.
-export const loadRollbackSnapshots = async () => {
-  const list = await readJson(JSON_URLS.snapshots, { defaultValue: [], clone: false }).catch(() => []);
-  return Array.isArray(list) ? list : [];
+// Staging, Intervene and going back to a diary page need one slot, not
+// the whole campaign. Always recheck the loaded file against its index.
+const latestRollback = async (round) => {
+  const [entry] = restorePointsFor(await loadRollbackSnapshotIndex(), { round });
+  if (!entry?.id || restorePointProblem([entry], { round, campaignId: activeCampaignId() })) return null;
+  const snap = await loadRollbackSnapshot(entry.id);
+  return snap?.id === entry.id && !restorePointProblem([snap], { round, campaignId: activeCampaignId() }) ? snap : null;
 };
 
-// Roll back to the start of the turn captured at `index`: restore the six
-// per-turn assets and the agents' file, discard that restore point and every
-// newer one (those turns no longer happened), and return the freshly-normalized
-// bundle so the caller can update immediately. Returns null if there is no such
-// snapshot.
-//
-// Wrapped in the same beginSimulation/endSimulation busy-lock every jump,
-// game-master and interactive event call already uses — without it, the idle pulse (on
-// its own real-time timer) could read chat.json mid-rollback, then write its own
-// read-modify-write back AFTER this function's restore, resurrecting the
-// pre-rollback chat history with its own new note landed on top.
-//
-// Refused, with NO_RESTORE_POINT_NOTE, when the restore point is not the start
-// of the turn `index + 1` turns ago in this campaign (runtime/turnCommit.js): a
-// turn in between that saved none would otherwise be taken back with it, and a
-// restore point filed into the wrong save would write another campaign over
-// this one.
-export const rollBackToSnapshot = async (index = 0) => {
+// A named return is exact. Ordinary Undo and Intervene keep the player's
+// standing goal and advisor discussion as before. Intervene already holds
+// the simulation lock when it calls this function.
+export const rollBackToSnapshot = async (index = 0, target = null) => {
+  if (target) {
+    assertNoTurnRunning();
+    if (isChatGenerationLikely() || !beginRoundReturn()) throw new Error("Wait for the reply to finish before returning.");
+  }
   beginSimulation();
   try {
     const campaignId = activeCampaignId();
+    if (target) await besidesDone();
     const game = await readJson(JSON_URLS.game, { force: true });
-    const snapshots = restorePointsFor(await loadRollbackSnapshots(), { round: game?.round || 1 });
-    const snap = snapshots[index];
-    if (!snap) return null;
-    const problem = restorePointProblem(snapshots, { round: game?.round || 1, campaignId, index });
-    if (problem) throw new Error(problem);
-    // A copy of the one restore point: what it restores becomes live state.
-    const s = cloneValue(snap.state ?? {}) ?? {};
-    // The player's standing goal is theirs, not the turn's (runtime/playerGoal.js):
-    // one set or changed after the snapshot — during the reveal, say, before an
-    // Intervene — stays.
-    const liveWorld = await readJson(JSON_URLS.world, { defaultValue: {}, force: true }).catch(() => null);
-    const worldToRestore = liveWorld && typeof liveWorld === "object" && liveWorld.playerGoals !== undefined
-      ? { ...(s.world ?? {}), playerGoals: liveWorld.playerGoals }
-      : (s.world ?? {});
-    // Rollback uses the same whole-generation publication seam as a forward
-    // turn. A restore must never expose restored history with pre-rollback
-    // world/actions if one underlying desktop file replacement is interrupted.
-    await writeCanonicalTurnState({
-      game: s.game ?? {},
-      world: worldToRestore,
-      events: s.events ?? [],
-      actions: s.actions ?? [],
-      chats: s.chat ?? [],
-      colors: s.colors ?? {},
-    }, {
-      expectedGameId: campaignId,
-    });
-    // The agents' file as it stood before the turn — the traffic and the stolen
-    // copies the turn filed go with it. Either way, a copy of a document the
-    // restored file no longer holds as stolen is taken out (reportDelivery.js).
-    const snapshotIntercepts = s.intercepts && typeof s.intercepts === "object" && !Array.isArray(s.intercepts) ? s.intercepts : null;
-    const restoredReports = normalizeWorldState(s.world ?? {}).reports;
-    await mutateInterceptsState((filed) => {
-      const base = snapshotIntercepts ?? filed;
-      const reconciled = withoutOrphanedDocuments(base, restoredReports);
-      return snapshotIntercepts || reconciled !== base ? reconciled : null;
-    });
-    // The flags as they were, when an undone turn renamed a polity and moved its
-    // flag. Without them an undone rename left the country with no flag, and
-    // Intervene re-ran the rename against flags that had already moved. Every
-    // turn from this restore point to the newest is undone, and only a turn
-    // that renamed kept its flags, so the oldest of those is the one to restore:
-    // undoing two turns at once whose older one renamed still puts it back.
-    const undoneFlags = snapshots.slice(0, index + 1)
-      .map((entry) => entry?.state?.flags)
-      .filter((flags) => flags && typeof flags === "object" && !Array.isArray(flags))
-      .at(-1);
-    if (undoneFlags) {
-      try {
-        await writeJson(JSON_URLS.flags, cloneValue(undoneFlags), { pretty: true });
-      } catch (error) {
-        console.warn("[rollback] the flags could not be restored:", error?.message || error);
+    const round = Number(game?.round) || 1;
+    const snapshots = restorePointsFor(await loadRollbackSnapshotIndex(), { round });
+    const entry = snapshots[index];
+    if (!entry?.id) return null;
+    const snap = await loadRollbackSnapshot(entry.id);
+    if (!snap || snap.id !== entry.id) return null;
+    if (!target) {
+      const problem = restorePointProblem(snapshots, { round, campaignId, index });
+      if (problem || (snap.campaignId && snap.campaignId !== campaignId) || snap.round !== entry.round) {
+        throw new Error(problem || "The saved round changed. Reopen the timeline and try again.");
       }
     }
-    // The advisor's notices of papers the restored world no longer puts in the
-    // government's hands go with them; its conversation is otherwise the
-    // player's and is not rolled back.
-    try {
-      await mutateAdvisorState((advisorMessages) => {
-        if (!Array.isArray(advisorMessages)) return null;
-        const keptMessages = withoutOrphanedNotices(advisorMessages, restoredReports, normalizeString(s.game?.country));
-        return keptMessages !== advisorMessages ? keptMessages : null;
-      });
-    } catch (error) {
-      console.warn("[rollback] the advisor's notices could not be reconciled:", error?.message || error);
+    const restoreRound = target ? checkedRound(snap, target, game, campaignId)
+      : { id: snap.id, currentRound: round, round: snap.round };
+    const s = snap.state;
+    let world = s.world;
+    let advisor = s.advisor;
+    let flags = s.flags;
+    let intercepts = s.intercepts;
+    if (!target) {
+      const live = await readJson(JSON_URLS.world, { force: true });
+      if (live.playerGoals !== undefined) world = { ...world, playerGoals: live.playerGoals };
+      const reports = normalizeWorldState(world).reports;
+      advisor = withoutOrphanedNotices(await readAdvisorMessages({ force: true }), reports, normalizeString(s.game?.country));
+      intercepts = withoutOrphanedDocuments(intercepts ?? await readInterceptsState({ force: true }), reports);
+      // Earlier restore points stored flags only on a change of ownership.
+      for (let i = index - 1; !flags && i >= 0; --i) {
+        if (snapshots[i].hasFlags || !snapshots[i].timeline) flags = (await loadRollbackSnapshot(snapshots[i].id))?.state?.flags;
+      }
     }
-    // Whatever was left of the undone turn's reveal went with it; the turn now
-    // newest was seen before the one after it was made.
+    assertCampaignUnchanged(campaignId, activeCampaignId(), "restore point");
+    const committed = await writeCanonicalTurnState({
+      game: s.game, world, events: s.events, actions: s.actions, chats: s.chat, colors: s.colors,
+      advisor, flags, intercepts,
+    }, { expectedGameId: campaignId, restoreRound });
+    // The same journal / IndexedDB transaction dropped this point and
+    // later ones. Do not let a cached copy resurrect the discarded future.
+    if (committed.published === false || !stillCampaign(campaignId)) return null;
+    primeJson(JSON_URLS.snapshots, undefined, { cache: false });
     unseenEvents.clear();
-    await writeJson(JSON_URLS.snapshots, snapshots.slice(index + 1), { cacheClone: false, cloneResult: false, echo: false });
+    if (target && typeof window !== "undefined") window.dispatchEvent(new Event("oh:round-restored"));
     const bundle = await readGameStateBundle({ force: true });
-    // A rollback is the one event that legitimately moves the clock BACKWARDS.
-    // The timeline's poll refuses any read older than what it already shows, so
-    // without this announcement it discarded every read of the restored state
-    // and the panel stayed pinned on the undone turn until the app restarted.
+    if (!stillCampaign(campaignId)) return null;
     if (typeof window !== "undefined") window.dispatchEvent(new Event("oh:rolled-back"));
-    return { bundle, round: snap.round, remaining: snapshots.length - (index + 1) };
+    return { bundle, round: snap.round, remaining: snapshots.length - index - 1 };
   } finally {
+    if (target) endRoundReturn();
     endSimulation();
   }
 };
@@ -9762,9 +9656,7 @@ export const rollBackToSnapshot = async (index = 0) => {
 export const canInterveneInLastTurn = async () => {
   const game = await readJson(JSON_URLS.game, { force: true }).catch(() => null);
   const round = game?.round || 1;
-  const snapshots = restorePointsFor(await loadRollbackSnapshots(), { round });
-  if (restorePointProblem(snapshots, { round, campaignId: activeCampaignId() })) return false;
-  return normalizeArray(snapshots[0]?.turn?.events).length > 1;
+  return normalizeArray((await latestRollback(round))?.turn?.events).length > 1;
 };
 
 // Intervene (intervene.js): stop the last turn after its `keptCount`-th event —
@@ -9782,8 +9674,7 @@ export const interveneAfterEvent = async (keptCount, { page = "", person: living
   try {
     // The restore point rollBackToSnapshot(0) will restore, which checks it.
     const game = await readJson(JSON_URLS.game, { force: true });
-    const snapshots = restorePointsFor(await loadRollbackSnapshots(), { round: game?.round || 1 });
-    const snap = snapshots[0];
+    const snap = await latestRollback(game?.round || 1);
     // A copy: the kept events are applied again below.
     const journal = cloneValue(snap?.turn);
     if (!page && !normalizeArray(journal?.events).length) return null;
@@ -10425,6 +10316,9 @@ const applySimulationResult = async ({
           fromDate: baseGame.gameDate,
           mode: normalizeString(result.mode) || "jump",
           plannedActions: plannedActionSnapshot,
+          // Empty means the player submitted nothing for these days. Absent
+          // means an older turn that can only be reconstructed from the diary.
+          ...(Array.isArray(result.lifeDays?.submittedPlans) ? { submittedPlans: result.lifeDays.submittedPlans } : {}),
           // The raw model response that failed to parse (runJsonTask), so the
           // fallback warning's "Save logging file" button (time.jsx) has
           // something to attach even after a reload — only ever non-empty on a
@@ -11508,25 +11402,14 @@ const applySimulationResult = async ({
   // resolved interactive event or a game-master command is one moment.
   // Saved BEFORE the commit, so no turn is on disk without one: it used to be
   // saved last, after the spy reports, and a turn whose app closed in between
-  // had none, so the next Undo went back two turns. A turn whose restore point
-  // cannot be saved is still written, and says so (restorePointSaved).
-  // The agents' file goes in as it stands before the turn files anything into
-  // it, so an undo takes the turn's reports and stolen copies back with
-  // everything else.
-  const baseIntercepts = await readInterceptsState({ force: true }).catch(() => null);
+  // had none, so the next Undo went back two turns. Do not advance if
+  // there is no durable way back.
   const restorePointSaved = await captureRollbackSnapshot({
     campaignId,
     round: baseGame.round || 1,
     fromDate: baseGame.gameDate || baseGame.startDate || "",
     toDate: nextGame.gameDate || "",
-    game: baseGame,
-    world: baseWorld,
-    events: baseEvents,
-    actions: baseActions,
-    chat: baseChats,
-    colors: baseColors,
-    intercepts: baseIntercepts,
-    flags: renamedFlags ? flagsBefore : null,
+    timeline: timelineOfTurn(nextWorld.simulationHistory?.[0]),
     turn: result.mode === "jump" || result.mode === "auto"
       ? journalTurn({
         events: freshEvents,
@@ -11551,6 +11434,10 @@ const applySimulationResult = async ({
       })
       : null,
   });
+  if (!restorePointSaved) {
+    unseenEvents.clear();
+    throw new Error("The round could not be saved in full. Time has not advanced. Check storage and try again.");
+  }
   // Saving it took a moment. A restore point left behind by a turn refused
   // here is one round ahead of its campaign, and never offered
   // (runtime/turnCommit.js restorePointsFor).
@@ -21178,7 +21065,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (stop) logDebugEvent("turn", `The days stop on ${stop}: somebody waits for ${person.name}.`);
   const withOpen = isHours ? next : await withFactsHeld(await withThreadsHeld(next, context, { date: to, signal }), context, { date: to, signal, talks: factTalks(person, from) });
   const posts = [...(isActiveFeatureEnabled("socialMedia") ? postsOf(person, lived.others, to) : []), ...await talkOfDeed({ bundle, person: next, lived, context: { ...context, facts: context.near }, signal, phases })];
-  return { person: withOpen, to, storyNow, events: storyEvents.sort((one, other) => compareGameDates(one.date, other.date)), posts, lifeDays: { ...lifeDays, posts } };
+  return { person: withOpen, to, storyNow, events: storyEvents.sort((one, other) => compareGameDates(one.date, other.date)), posts, lifeDays: { ...lifeDays, posts, submittedPlans: submittedPlansFor(asWritten, lived) } };
 };
 
 // The titles somebody would have seen in the papers lately: their country's own before others.
@@ -21415,8 +21302,7 @@ export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
 // (runtime/lifeBack.js cutDays). The world goes back to before these days and has them again up to then. Asks nobody.
 export const canGoBackInLastDays = async () => {
   const game = await readJson(JSON_URLS.game, { force: true }).catch(() => null);
-  const snapshots = restorePointsFor(await loadRollbackSnapshots(), { round: game?.round || 1 });
-  return !restorePointProblem(snapshots, { round: game?.round || 1, campaignId: activeCampaignId() }) && Boolean(snapshots[0]?.turn?.lifeDays);
+  return Boolean((await latestRollback(game?.round || 1))?.turn?.lifeDays);
 };
 export const goBackTo = async ({ entryId } = {}) => {
   if (isSimulationBusy()) throw new Error("Time is passing. Go back when it stands still.");

@@ -237,6 +237,18 @@ const Main = ({
   // object each time, so asking twice for the same tab still switches to it.
   const [actionsTab, setActionsTab] = useState(null);
   const [shouldLoadAdvisor, setShouldLoadAdvisor] = useState(false);
+  // The diplomacy and advisor drawers normally stay mounted when closed.
+  // Their incremental merges would keep replies, notifications and active
+  // recipients from the discarded future. Start both from the restored files.
+  const [restoreCount, setRestoreCount] = useState(0);
+  useEffect(() => {
+    const afterReturn = () => {
+      setPendingAdvisorPrompt("");
+      setRestoreCount((count) => count + 1);
+    };
+    window.addEventListener("oh:round-restored", afterReturn);
+    return () => window.removeEventListener("oh:round-restored", afterReturn);
+  }, []);
   const [shouldLoadCountry, setShouldLoadCountry] = useState(false);
   const [isFullscreenEnabled, setIsFullscreenEnabled] = useState(false);
   const [showWebGLWarning, setShowWebGLWarning] = useState(false);
@@ -744,6 +756,7 @@ const Main = ({
           <>
             <DateWidget
               activePanel={activeBottomPanel}
+              onOpenEvents={() => setActiveBottomPanel("history")}
               mapRef={mapRef}
               onSetPanel={setActiveBottomPanel}
               onTogglePanel={toggleBottomPanel}
@@ -753,6 +766,7 @@ const Main = ({
               countryOpen={isCountryOpen}
             />
             <Toolbar
+              key={`toolbar-${restoreCount}`}
               onOpenAdvisor={openAdvisor}
               activePanel={activeBottomPanel}
               onTogglePanel={toggleBottomPanel}
@@ -806,6 +820,7 @@ const Main = ({
       <Suspense fallback={null}>
         {shouldLoadAdvisor && (
           <LazyAdvisorPanel
+            key={`advisor-${restoreCount}`}
             isAdvisorOpen={isAdvisorOpen}
             mapRef={mapRef}
             onClose={() => setIsAdvisorOpen(false)}
@@ -906,7 +921,7 @@ const Main = ({
             setIsSettingsOpen(false);
           }}
           onOpenGameManagement={() => openLibraryTab("games")}
-          onOpenEvents={() => setActiveBottomPanel("history")}
+          onOpenTimeline={() => setActiveBottomPanel("viewer")}
           onOpenCheats={() => {
             setShouldLoadCheats(true);
             setIsCheatsOpen(true);

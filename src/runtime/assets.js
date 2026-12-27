@@ -1176,8 +1176,22 @@ export const writeJson = async (
     // saved value was parsed from, so the store can tell a no-op write by
     // comparing texts rather than deep-comparing the whole document.
     normalized = false,
+    updateRestorePoints = false,
   } = {},
 ) => {
+  // The archive lives in individual slots. An incremental change is not
+  // itself a replacement document and must never prime the full-list cache.
+  if (updateRestorePoints) {
+    if (url !== JSON_URLS.snapshots) throw new Error("Unexpected restore point destination.");
+    const response = await fetch(withRuntimeToken("/api/runtime/snapshots"), {
+      method: "POST", headers: JSON_HEADERS, body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error(`Could not save the restore point (HTTP ${response.status}).`);
+    const result = await response.json();
+    if (!result?.ok) throw new Error("The game did not confirm the restore point.");
+    primeJson(url, undefined, { cache: false });
+    return result;
+  }
   const stringifyStartedAt = perfNow();
   const payload = JSON.stringify(data, null, pretty ? 2 : 0);
   warnSlowJson("stringify", url, stringifyStartedAt, `${Math.round(payload.length / 1024)} KiB`);
@@ -1928,8 +1942,7 @@ export const buildRegionCatalogForMap = async (regionsGeojson) => {
   return sortedRegionCatalog(seen);
 };
 
-// The server's derived projection of the restore points: id/round/dates only.
-// snapshots.json itself carries every prior world and hits 8+ MB late in a game.
+// Dates, ids and timeline links. The full archive carries every prior world.
 export const loadRollbackSnapshotIndex = async () => {
   const data = await readJson(JSON_URLS.snapshotsIndex, {
     defaultValue: { entries: [] },
@@ -1940,9 +1953,8 @@ export const loadRollbackSnapshotIndex = async () => {
 };
 
 // One restore point by id, or null when the game has none by that id. From the
-// archive when this tab already holds it (a turn's capture primes it), else just
-// that one from the store (/api/runtime/snapshots/:id): the staged reveal and
-// viewAsSeen want one world, and the archive is up to twelve. Shared, not a
+// archive when this tab already holds it, else just that one from the store
+// (/api/runtime/snapshots/:id). The staged reveal and viewAsSeen want one world. Shared, not a
 // copy: a caller that changes any of it copies that part first.
 export const loadRollbackSnapshot = async (snapshotId) => {
   const id = String(snapshotId ?? "").trim();

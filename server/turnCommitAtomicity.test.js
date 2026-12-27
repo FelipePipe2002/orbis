@@ -42,6 +42,32 @@ test("whole-turn commit publishes all six canonical assets as one generation", (
   assert.equal(fs.existsSync(journal), false, "successful publication must remove the journal");
 });
 
+test("an interrupted restore finishes its extra files and removes only the undone branch on recovery", () => {
+  const extras = { advisor: [{ id: "before" }], flags: { North: "old" }, intercepts: { North: [] } };
+  const captured = (round) => ({ id: `point-${round}`, campaignId: gameId, round, state: generation(round) });
+  store.writeRuntimeTurnState(generation(4));
+  store.writeRuntimeJsonAsset("snapshots", [captured(3), captured(2), captured(1)]);
+  const restoreRound = { id: "point-2", currentRound: 4, round: 2 };
+  const restore = { ...generation(2), ...extras, expectedGameId: gameId, restoreRound };
+  for (const invalid of [
+    { restoreRound: { ...restoreRound, id: "point-1" } },
+    { restoreRound: { ...restoreRound, currentRound: 3 } },
+    { restoreRound: { ...restoreRound, round: 3 } },
+    { expectedGameId: "" }, { advisor: {} }, { intercepts: [] }, { flags: [] },
+  ]) assert.throws(() => store.writeRuntimeTurnState({ ...restore, ...invalid }));
+  assert.equal(readData("game").round, 4);
+  assert.equal(readData("snapshotsIndex").entries.length, 3);
+  assert.throws(() => store.writeRuntimeTurnState(restore, { failAfterAssetIndex: 6 }), /Injected turn-commit failure/);
+  assert.equal(readData("game").round, 2);
+  for (const key of Object.keys(extras)) assert.deepEqual(readData(key), extras[key], key);
+  assert.deepEqual(readData("snapshots").map((point) => point.id), ["point-1"]);
+  assert.equal(store.resolveRuntimeRestorePoint("point-2"), null);
+  const point = { ...captured(2), id: "branch-2" };
+  store.changeRuntimeRestorePoints({ campaignId: gameId, beforeRound: 2, snapshot: point });
+  store.writeRuntimeTurnState(generation(3));
+  assert.deepEqual(readData("snapshots").map((entry) => entry.id), ["branch-2", "point-1"]);
+});
+
 test("an interruption after every file stage recovers to the complete accepted generation before reads", () => {
   const journal = path.join(DATA_DIR, "games", gameId, "storage", "turn-commit-journal.json");
 

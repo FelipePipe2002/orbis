@@ -35,6 +35,7 @@ import {
   restoreScenarioBasemap,
   TRASH_KEEP_DAYS,
   updateScenarioFromBundle,
+  changeRuntimeRestorePoints,
   readGameSnapshots,
   readGameParkedTurn,
   readRuntimeJsonAsset,
@@ -1158,8 +1159,19 @@ app.get("/api/runtime/json/:assetKey", (req, res) => {
   }
 });
 
+// Only the new point crosses the wire. Sending every prior world as well
+// eventually made even a short skip too large for the request parser.
+app.post("/api/runtime/snapshots", largeJsonParser, (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(changeRuntimeRestorePoints(req.body));
+  } catch (error) {
+    sendError(res, 400, error);
+  }
+});
+
 // One of the active game's restore points, by id: the staged reveal needs the
-// world one turn started from, not the whole archive of twelve. Sent from its
+// world one turn started from, not the whole archive. Sent from its
 // file as stored, never parsed here.
 app.get("/api/runtime/snapshots/:snapshotId", (req, res) => {
   try {

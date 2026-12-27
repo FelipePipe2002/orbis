@@ -43,6 +43,7 @@ import { commitInstitutionLifecycleCommand } from "../../runtime/institutionLife
 import { getLibraryState } from "../../runtime/library.js";
 import { campaignChanged } from "../../runtime/campaignGuard.js";
 import { TURN_RUNNING_NOTE, assertNoTurnRunning, isSimulationBusy } from "../AI/simulationStatus.js";
+import { isReturningToRound, watchRoundWrites } from "../AI/roundBarrier.js";
 
 Chart.register(...registerables);
 
@@ -1095,6 +1096,9 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     const [loadFailed, setLoadFailed] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     const [storageRetrying, setStorageRetrying] = useState(false);
+    const storageRetryRef = useRef(false);
+    React.useLayoutEffect(() => watchRoundWrites(() => turnInFlightRef.current || sideEffectPendingRef.current
+        || threadSwitchingRef.current || contactMutationRef.current || storageRetryRef.current), []);
     useEffect(() => {
         onAdvisorSaveResult = (ok) => setSaveFailed(!ok);
         return () => { onAdvisorSaveResult = null; };
@@ -1239,7 +1243,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     // while a reply is in flight is forbidden: its streaming UI and write receipt
     // must reach the conversation it was asked in.
     const selectRecipient = async (id) => {
-        if (!hasBootstrapped || loadFailed || turnInFlightRef.current || sideEffectPendingRef.current || threadSwitchingRef.current) return;
+        if (isReturningToRound() || !hasBootstrapped || loadFailed || turnInFlightRef.current || sideEffectPendingRef.current || threadSwitchingRef.current) return;
         if (activeThreadIdRef.current === id) return;
         threadSwitchingRef.current = true;
         try {
@@ -1266,8 +1270,10 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         }
     };
 
+    const contactBusy = () => isReturningToRound() || turnInFlightRef.current || sideEffectPendingRef.current
+        || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed;
     const createRecipient = async (draft) => {
-        if (turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed) throw new Error("Cannot add a recipient while the Advisor is busy.");
+        if (contactBusy()) throw new Error("Cannot add a recipient while the Advisor is busy.");
         contactMutationRef.current = true;
         setContactsBusy(true);
         const random = globalThis.crypto?.randomUUID?.().replace(/-/g, "")
@@ -1284,7 +1290,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     };
 
     const reviseRecipient = async (id, draft) => {
-        if (turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed) throw new Error("Cannot edit a recipient while the Advisor is busy.");
+        if (contactBusy()) throw new Error("Cannot edit a recipient while the Advisor is busy.");
         contactMutationRef.current = true;
         setContactsBusy(true);
         try {
@@ -1297,7 +1303,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     };
 
     const saveChiefProfile = async (draft) => {
-        if (turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed) throw new Error("Cannot edit the chief advisor while the Advisor is busy.");
+        if (contactBusy()) throw new Error("Cannot edit the chief advisor while the Advisor is busy.");
         contactMutationRef.current = true;
         setContactsBusy(true);
         try {
@@ -1310,7 +1316,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     };
 
     const restoreChiefProfile = async () => {
-        if (turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed) throw new Error("Cannot restore the chief advisor while the Advisor is busy.");
+        if (contactBusy()) throw new Error("Cannot restore the chief advisor while the Advisor is busy.");
         contactMutationRef.current = true;
         setContactsBusy(true);
         try {
@@ -1323,7 +1329,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     };
 
     const retireRecipient = async (id, archived) => {
-        if (turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || loadFailed || saveFailed) throw new Error("Cannot retire a recipient while the Advisor is busy.");
+        if (contactBusy()) throw new Error("Cannot retire a recipient while the Advisor is busy.");
         contactMutationRef.current = true;
         setContactsBusy(true);
         try {
@@ -1350,7 +1356,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     // Retry sent the question twice, spending two requests, doubling the
     // reply and queueing its actions twice.
     const runTurn = async (text, options) => {
-        if (!text || !hasBootstrapped || loadFailed || saveFailed || turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || recipientLocked) return;
+        if (!text || !hasBootstrapped || contactBusy() || recipientLocked) return;
         turnInFlightRef.current = true;
         setIsLoading(true);
         try {
@@ -1544,7 +1550,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     // The microphone (AdvisorMic) passes what it heard; a click passes its event.
     const handleSend = (spoken) => {
         const text = (typeof spoken === "string" ? spoken : input).trim();
-        if (!text || !hasBootstrapped || loadFailed || saveFailed || turnInFlightRef.current || sideEffectPendingRef.current || contactMutationRef.current || threadSwitchingRef.current || recipientLocked) return;
+        if (!text || !hasBootstrapped || contactBusy() || recipientLocked) return;
         setInput("");
         return runTurn(text);
     };
@@ -1565,6 +1571,8 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
     // Retry for a conversation that could not be read: once it is, what was
     // said meanwhile (kept here, unsaved) follows it and is saved with it.
     const retryLoad = async () => {
+        if (isReturningToRound() || storageRetryRef.current) return;
+        storageRetryRef.current = true;
         setStorageRetrying(true);
         try {
             const saved = await loadMessages();
@@ -1583,16 +1591,20 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
             loadHistory(merged, threadId);
             if (said.length) await saveMessages(merged, threadId);
         } finally {
+            storageRetryRef.current = false;
             setStorageRetrying(false);
         }
     };
 
     // Retry for a save that failed: the conversation as it stands now.
     const retrySave = async () => {
+        if (isReturningToRound() || storageRetryRef.current) return;
+        storageRetryRef.current = true;
         setStorageRetrying(true);
         try {
             await saveMessages(messagesRef.current, activeThreadIdRef.current);
         } finally {
+            storageRetryRef.current = false;
             setStorageRetrying(false);
         }
     };
@@ -1944,7 +1956,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         <h2>Advisor</h2>
         <Button quiet={!confirmingClear} risk={confirmingClear}
         onClick={async () => {
-            if (!hasBootstrapped || loadFailed || saveFailed || contactMutationRef.current || turnInFlightRef.current || sideEffectPendingRef.current || threadSwitchingRef.current) return;
+            if (!hasBootstrapped || contactBusy()) return;
             if (!confirmingClear) { setConfirmingClear(true); return; }
             setConfirmingClear(false);
             const threadId = activeThreadIdRef.current;

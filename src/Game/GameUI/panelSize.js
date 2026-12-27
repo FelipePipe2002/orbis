@@ -16,6 +16,7 @@ export const PANEL_STEP_REM = 1;
 export const PANEL_DEFAULTS = Object.freeze({
     // Text to read: as tall as the screen allows, and never over half the map.
     events: { width: 44, height: null, share: 48 },
+    viewer: { width: 49, height: null, share: 54 },
     // "Make them bigger at least, or let me resize them" (a player, 2026-12-24).
     timeline: { width: 34, height: null, share: 44 },
     actions: { width: 38, height: null, share: 44 },

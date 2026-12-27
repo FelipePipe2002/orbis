@@ -3,20 +3,109 @@
 // captureRollbackSnapshot) are kept one per slot: a file each on the desktop
 // (server/libraryStore.js), an IndexedDB row each on the web
 // (src/runtime/web/libraryStore.js), with an index that keeps their order,
-// newest first. A turn adds one restore point and drops the oldest, so it writes
-// one slot instead of all twelve worlds (8-21 MB on a long game), and a reader
-// that wants one restore point reads one.
+// newest first. A turn writes one slot. A return drops the point it
+// restores and the ones after it. A reader that wants one point reads one.
 //
 // Pure, with no node imports: the web build bundles it too.
 
-// What the index keeps of a restore point: everything but its `state`.
+const record = (value) => value && typeof value === "object" && !Array.isArray(value);
+
+export const completeRoundState = state => record(state?.game) && record(state.world) && record(state.colors)
+  && Array.isArray(state.events) && Array.isArray(state.actions) && Array.isArray(state.chat)
+  && Array.isArray(state.advisor) && record(state.flags) && record(state.intercepts);
+
+// The viewer reads the index when it opens. Never copy the turn journal or
+// the state into it: they include private chats, intercepts and whole worlds.
+const timelineOf = (timeline) => {
+  const fields = (items, keys) => items.filter(record).map((item) => Object.fromEntries(
+    keys.filter((key) => typeof item[key] === "string").map((key) => [key, item[key]]),
+  ));
+  return {
+    ...(typeof timeline.mode === "string" ? { mode: timeline.mode } : {}),
+    ...(Array.isArray(timeline.eventIds) ? { eventIds: timeline.eventIds.filter((id) => typeof id === "string") } : {}),
+    ...(Array.isArray(timeline.submittedPlans) ? { submittedPlans: fields(timeline.submittedPlans, ["id", "text"]) } : {}),
+    ...(Array.isArray(timeline.plannedActions) ? { plannedActions: fields(timeline.plannedActions, ["id", "text", "title", "kind", "source", "ownerCode", "chatStarter"]) } : {}),
+  };
+};
+
 export const restorePointIndexEntry = (snap) => ({
   id: snap?.id ?? "",
   round: snap?.round ?? null,
   fromDate: snap?.fromDate ?? "",
   toDate: snap?.toDate ?? "",
   capturedAt: snap?.capturedAt ?? "",
+  ...(typeof snap?.campaignId === "string" && snap.campaignId ? { campaignId: snap.campaignId } : {}),
+  ...(record(snap?.timeline) && (!Object.hasOwn(snap, "state") || completeRoundState(snap.state))
+    ? { timeline: timelineOf(snap.timeline) } : {}),
+  ...(snap?.hasFlags === true || record(snap?.state?.flags) ? { hasFlags: true } : {}),
 });
+
+// A turn saves its starting position before it advances the clock. A rollback
+// commits the restored position before discarding the future. In both cases a
+// request from a different game or a clock that has moved on is stale.
+export const checkRestorePointChange = (change, gameId, game) => {
+  if (!gameId || change?.campaignId !== gameId) throw new Error("This restore point belongs to another game.");
+  const { beforeRound, snapshot } = change;
+  if (!record(game) || !Number.isSafeInteger(beforeRound) || beforeRound < 1 || beforeRound !== Number(game.round ?? 1)) {
+    throw new Error("The game's round changed before the restore point could be saved.");
+  }
+  if (!Object.hasOwn(change, "snapshot")) return;
+  const state = snapshot?.state;
+  if (!record(snapshot) || typeof snapshot.id !== "string" || !snapshot.id.trim() || snapshot.round !== beforeRound
+      || (snapshot.campaignId !== undefined && snapshot.campaignId !== gameId)
+      || (snapshot.timeline && !completeRoundState(state))
+      || !record(state?.game) || Number(state.game.round ?? 1) !== beforeRound || !record(state.world) || !record(state.colors)
+      || !Array.isArray(state.actions) || !Array.isArray(state.events) || !Array.isArray(state.chat)) {
+    throw new Error("The restore point is incomplete or belongs to a different round.");
+  }
+};
+
+// Only a restore can replace these files along with the regular turn. A
+// desktop journal replays this same whitelist if it was interrupted.
+export const restoreRoundExtras = (payload) => {
+  const extra = {};
+  for (const key of ["advisor", "flags", "intercepts"]) {
+    if (!Object.hasOwn(payload, key)) continue;
+    if (key === "advisor" ? !Array.isArray(payload[key]) : !record(payload[key])) throw new Error(`Invalid restore data for ${key}.`);
+    extra[key] = payload[key];
+  }
+  return extra;
+};
+
+// Recheck the saved point at publication, after the player chose it. A
+// different branch can have a turn with the same date and round number.
+export const checkRoundRestore = (payload, gameId, game, snapshot) => {
+  const { id, currentRound, round } = payload.restoreRound ?? {};
+  if (!gameId || payload.expectedGameId !== gameId || !Number.isSafeInteger(currentRound) || !Number.isSafeInteger(round)
+      || currentRound <= round || round < 1 || Number(game?.round) !== currentRound || payload.game.round !== round
+      || !id || snapshot?.id !== id || snapshot.round !== round || (snapshot.campaignId && snapshot.campaignId !== gameId)
+      || !record(snapshot.state?.world) || !record(snapshot.state?.game) || Number(snapshot.state.game.round ?? 1) !== round) {
+    throw new Error("This round can no longer be restored in the active game.");
+  }
+};
+
+// Never reconstruct a list of full snapshots to change a single slot. Reserve
+// even the slots being removed until the new index is safely in place.
+export const changeRestorePointSlots = (prior, { beforeRound, snapshot }, slotFor) => {
+  const entries = [], drops = [], writes = [];
+  const occupied = new Set();
+  for (const entry of prior) {
+    if (!entry?.slot || occupied.has(entry.slot) || !Number.isSafeInteger(Number(entry.round)) || Number(entry.round) < 1) {
+      throw new Error("The restore point index is damaged.");
+    }
+    occupied.add(entry.slot);
+    if (entry.round < beforeRound) entries.push(entry);
+    else drops.push(entry.slot);
+  }
+  if (snapshot) {
+    if (entries.some((entry) => entry.id === snapshot.id)) throw new Error("This restore point id is already in use.");
+    let slot = slotFor(snapshot.id, 0);
+    for (let attempt = 1; occupied.has(slot); attempt += 1) slot = slotFor(snapshot.id, attempt);
+    entries.unshift({ ...restorePointIndexEntry(snapshot), slot });
+    writes.push({ slot, snapshot });
+  }
+  return { entries, writes, drops };
+};
 
 // A restore point never changes once captured: every writer passes the older
 // ones along as they are (a turn puts a new one in front, an undo drops the

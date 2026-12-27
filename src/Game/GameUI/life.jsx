@@ -251,7 +251,7 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
     );
 };
 
-const Entry = ({ entry, unit, open, disabled, past, after = null, rewinds = false, onBack = null }) => {
+export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, rewinds = false, onBack = null }) => {
     const [busy, setBusy] = useState(false);
     // What was taken back, to be said otherwise.
     const [again, setAgain] = useState({ said: "", count: 0 });
@@ -346,7 +346,7 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     // (To a page that has just been written, or is about to be the last.)
     const toPage = (now, id) => { const among = now ? newPages(now) : pages; turnTo(Math.max(0, among.findIndex((page) => page.id === id)), among); };
     const afterOf = (entry) => (!past && pages.includes(entry) && !["vote", "raise", "skill", "heard"].includes(entry.kind) ? (busy, onBusy) => <After key={entry.id} entry={entry} onBusy={onBusy} disabled={turnRunning || busy} isLast={entry === pages.at(-1)} canGoBack={canGoBack} onPage={toPage} /> : null);
-    const told = (entry) => <Entry past={past} after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} rewinds={!past && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!past && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
+    const told = (entry) => <DiaryEntry past={past} after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} rewinds={!past && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!past && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
     return (
         <div ref={top} className="journal" data-reading={reading || undefined}>
             {!current && <p>No diary pages were written for this round.</p>}

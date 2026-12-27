@@ -1000,6 +1000,48 @@ test("a save from before the new stores reads as it is, and is moved once", asyn
   assert.deepEqual(getLog, [], "done once");
 });
 
+test("incremental restore points migrate the inline list and a restore publishes the whole branch at once", async () => {
+  await reset();
+  const id = await newGame("Round archive");
+  const change = (body) => call(store.handleRuntimeSnapshot, "POST", "snapshots", { campaignId: id, ...body });
+  const captured = (round) => ({
+    id: `r${round}`, round, campaignId: id,
+    state: { game: { round }, world: {}, colors: {}, events: [], actions: [], chat: [], flags: {}, advisor: [], intercepts: {} },
+    timeline: { mode: "jump", eventIds: ["event"], submittedPlans: [], plannedActions: [{ id: "action", text: "Buy grain", chatStarter: "Good morning.", secret: true }] },
+  });
+  ok(await runtime("PUT", "game", { round: 2 }));
+  makeLegacy(id);
+  ok(await change({ beforeRound: 2, snapshot: captured(2) }));
+  assert.equal("snapshots" in db.get("games").get(id), false);
+  for (let round = 3; round <= 14; round += 1) {
+    ok(await runtime("PUT", "game", { round }));
+    getLog.length = 0;
+    assert.deepEqual(ok(await change({ beforeRound: round, snapshot: captured(round) })), { ok: true, count: round });
+    assert.equal(getLog.includes("snapshots"), false, "appending loads no older worlds");
+  }
+  ok(await runtime("PUT", "game", { round: 15 }));
+  assert.equal((await change({ beforeRound: 3 })).status, 400);
+  assert.equal((await change({ beforeRound: 15, campaignId: "other" })).status, 400);
+  assert.equal((await change({ beforeRound: 15, snapshot: {} })).status, 400);
+  const index = ok(await runtime("GET", "snapshotsIndex")).entries;
+  assert.equal(index.length, 14);
+  assert.equal(index[0].timeline.mode, "jump");
+  assert.deepEqual(index[0].timeline.plannedActions, [{ id: "action", text: "Buy grain", chatStarter: "Good morning." }]);
+  const extras = { flags: { North: "old" }, advisor: [{ id: "earlier" }], intercepts: { North: [] } };
+  const restoreRound = { id: "r2", currentRound: 15, round: 2 };
+  const restore = (extra = {}) => turnCommit("2016-06-01", { expectedGameId: id, restoreRound, ...extras, ...extra });
+  assert.equal((await restore({ restoreRound: { ...restoreRound, currentRound: 4 } })).status, 400);
+  assert.equal((await restore({ restoreRound: { ...restoreRound, id: "r3" } })).status, 400);
+  assert.equal((await restore({ advisor: {} })).status, 400);
+  assert.equal(ok(await runtime("GET", "game")).round, 15);
+  assert.equal(ok(await runtime("GET", "snapshotsIndex")).entries.length, 14);
+  ok(await restore());
+  assert.equal(ok(await runtime("GET", "game")).round, 2);
+  for (const key of Object.keys(extras)) assert.deepEqual(ok(await runtime("GET", key)), extras[key]);
+  assert.deepEqual(ok(await runtime("GET", "snapshots")), [SNAPSHOT]);
+  assert.deepEqual([...db.get("snapshots").keys()], [`${id}/snap-1`]);
+});
+
 test("one restore point is read by its id, from its own row or an older save's list", async () => {
   await reset();
   const id = await newGame("Revealing");

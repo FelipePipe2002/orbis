@@ -10,6 +10,7 @@ import {
     JSON_URLS,
     loadCountryNames,
     loadRegionCatalog,
+    loadRollbackSnapshotIndex,
     readJson,
     writeJson,
 } from "../../runtime/assets.js";
@@ -46,7 +47,7 @@ import { PUPPET_COUP_LOYALTY, puppetKindLabel } from "../../runtime/puppets.js";
 import { PUPPET_KIND_OPTIONS, PUPPET_SECRECY_OPTIONS } from "../../Editor/scenarioPuppets.js";
 import { applyGmPuppetChange, gmPuppetRows } from "./puppetStatesTool.js";
 import { DIFFICULTY_LEVELS, normalizeDifficulty } from "../../runtime/difficulty.js";
-import { applyGameMasterPreview, previewGameMasterCommand, previewGameMasterRevision } from "../AI/gameplayLazy.js";
+import { applyGameMasterPreview, previewGameMasterCommand, previewGameMasterRevision, rollBackToSnapshot } from "../AI/gameplayLazy.js";
 import { HISTORY_CONSOLIDATION, countWords, describeHistoryConsolidation, seedHistoryDocumentText } from "../AI/historyConsolidation.js";
 import {
     POLITICAL_TRAIT_REGISTRY,
@@ -62,11 +63,13 @@ import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { tidyProse } from "./markdownText.js";
 import { useUnseenEventIds } from "./useUnseenEvents.js";
 import { compareGameDates, formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
-import { restorePointsFor } from "../../runtime/turnCommit.js";
+import { getLibraryState } from "../../runtime/library.js";
+import { logDebugEvent } from "../../runtime/debugLog.js";
+import { NO_RESTORE_POINT_NOTE, restorePointsFor, undoableTurns } from "../../runtime/turnCommit.js";
 import { eventImpactCounts } from "../../runtime/eventImpactKeys.js";
 import { syncManualEventTimelineHistory } from "../../runtime/manualEventTimeline.js";
 import { applyEventRowChange } from "../../runtime/eventEditorRows.js";
-import { isSimulationBusy } from "../AI/simulationStatus.js";
+import { assertNoTurnRunning, isSimulationBusy } from "../AI/simulationStatus.js";
 import { createSerialQueue } from "../../runtime/serialQueue.js";
 import { annexationImpacts, regionOwnerNow, regionsHeldBy } from "../../runtime/gmAnnex.js";
 import { polityNameInUse } from "../../runtime/gmPolityNames.js";
@@ -3190,6 +3193,14 @@ const PuppetStatesView = ({ meta, header, busy, status, game, polities, runBusy,
     );
 };
 
+const rollbackChoices = async () => {
+    const campaignId = getLibraryState()?.activeGameId;
+    const [list, current] = await Promise.all([loadRollbackSnapshotIndex(), readGameData({ force: true })]);
+    if (campaignId !== getLibraryState()?.activeGameId) throw new Error(NO_RESTORE_POINT_NOTE);
+    const round = Number(current.round) || 1;
+    return { campaignId, round, snapshots: restorePointsFor(list, { round }), undoable: undoableTurns(list, { round, campaignId }) };
+};
+
 const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy, beginClickMode, endClickMode, setStatus, navigateTool, closePanel }) => {
     const meta = TOOLS.find((entry) => entry.id === tool);
     const [text, setText] = useState("");
@@ -3326,17 +3337,28 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
         setFields({});
         setTarget("");
         if (tool === "roll-back-turn") {
-            // Not one saved for a turn whose write then failed: it is at the
-            // current round, and would be listed as the most recent turn.
-            Promise.all([
-                // The cached archive, shared (gameplay.js loadRollbackSnapshots):
-                // a forced read with a copy re-parsed and deep-copied all of it.
-                readJson(JSON_URLS.snapshots, { defaultValue: [], clone: false }),
-                // Unread, the round is unknown and every restore point is listed.
-                readJson(JSON_URLS.game, { force: true }).catch(() => null),
-            ])
-                .then(([list, game]) => setItems(restorePointsFor(Array.isArray(list) ? list : [], { round: game ? game.round || 1 : undefined })))
-                .catch(() => setItems([]));
+            // Only the labels are needed here. The same restore as in Events
+            // reads the selected world after the player confirms the choice.
+            let request = 0;
+            const load = async () => {
+                const own = ++request;
+                try {
+                    const choices = await rollbackChoices();
+                    if (own !== request) return;
+                    setEditingId(null);
+                    setItems(choices);
+                } catch {
+                    if (own === request) setItems({ snapshots: [] });
+                }
+            };
+            void load();
+            window.addEventListener("oh:restore-point-saved", load);
+            window.addEventListener("oh:rolled-back", load);
+            return () => {
+                request += 1;
+                window.removeEventListener("oh:restore-point-saved", load);
+                window.removeEventListener("oh:rolled-back", load);
+            };
         }
         if (tool === "edit-feature" || tool === "add-feature" || tool === "clear-features") {
             loadMapFeatureData().catch(() => setItems({ customCities: false, markers: [], cities: [] }));
@@ -4326,7 +4348,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
     }
 
     if (tool === "roll-back-turn") {
-        const snapshots = items ?? [];
+        const snapshots = items?.snapshots ?? [];
         return (
             <>
             {header(meta.title, meta.subtitle)}
@@ -4346,13 +4368,14 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
             {snapshots.map((snap, index) => {
                 const confirming = editingId === snap.id;
                 const dateLabel = snap.fromDate ? String(snap.fromDate) : "";
+                const available = snap.id && (!snap.campaignId || snap.campaignId === items.campaignId) && (snap.timeline || index < items.undoable);
                 return (
                     <div key={snap.id} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "0.5rem 0.6rem" }}>
                     <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "space-between" }}>
                     <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>Round {snap.round}{dateLabel ? ` · ${dateLabel}` : ""}</div>
                     <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)" }}>
-                    {index === 0 ? "undoes the most recent turn" : `undoes the last ${index + 1} turns`}
+                    {items.round - snap.round === 1 ? "undoes the most recent turn" : `undoes the last ${items.round - snap.round} turns`}
                     </div>
                     </div>
                     {confirming ? (
@@ -4360,26 +4383,24 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         <button
                         type="button"
                         className="oh-tap-row"
-                        disabled={busy}
+                        disabled={busy || !available}
                         style={{ ...primaryButtonStyle, padding: "0.25rem 0.55rem" }}
                         onClick={() => runBusy(async () => {
-                            const s = snap.state ?? {};
-                            await Promise.all([
-                                writeJson(JSON_URLS.game, s.game ?? {}, { pretty: true }),
-                                writeJson(JSON_URLS.world, s.world ?? {}, { pretty: true }),
-                                writeJson(JSON_URLS.events, s.events ?? [], { pretty: true }),
-                                writeJson(JSON_URLS.actions, s.actions ?? [], { pretty: true }),
-                                writeJson(JSON_URLS.chat, s.chat ?? [], { pretty: true }),
-                                writeJson(JSON_URLS.colors, s.colors ?? {}, { pretty: true }),
-                            ]);
-                            // Drop this restore point and every newer one — those turns no longer happened.
-                            const remaining = snapshots.slice(index + 1);
-                            await writeJson(JSON_URLS.snapshots, remaining);
-                            // Noted in the restored world, so the next skip hears it — along
-                            // with any change made in this round before the undone turn,
-                            // which it is now hearing for the first time again.
-                            await noteGmChange("rollback", `Rolled the world back to the start of round ${snap.round}${dateLabel ? ` (${dateLabel})` : ""}: the ${index === 0 ? "turn" : `${index + 1} turns`} after it never happened.`);
-                            setItems(remaining);
+                            assertNoTurnRunning();
+                            if (!available || items.campaignId !== getLibraryState()?.activeGameId) throw new Error(NO_RESTORE_POINT_NOTE);
+                            // Old saves can only undo a contiguous chain. Recheck
+                            // its position before using the legacy index-based undo.
+                            if (!snap.timeline) {
+                                const now = await rollbackChoices();
+                                if (now.campaignId !== items.campaignId || now.round !== items.round || index >= now.undoable
+                                    || now.snapshots[index]?.id !== snap.id) throw new Error(NO_RESTORE_POINT_NOTE);
+                                assertNoTurnRunning();
+                            }
+                            const restored = snap.timeline ? await rollBackToSnapshot(index, {
+                                expectedRound: Number(snap.round), expectedSnapshotId: snap.id, currentRound: items.round,
+                            }) : await rollBackToSnapshot(index);
+                            if (!restored || items.campaignId !== getLibraryState()?.activeGameId) throw new Error(NO_RESTORE_POINT_NOTE);
+                            logDebugEvent("turn", "Restored an earlier round from Cheats.", { round: restored.round, remaining: restored.remaining });
                             setEditingId(null);
                             await refresh();
                             return `Rolled back to Round ${snap.round}. The map, date and panels catch up within a few seconds.`;
@@ -4390,7 +4411,7 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
                         <button type="button" className="oh-tap-row" style={{ ...buttonStyle, padding: "0.25rem 0.55rem" }} onClick={() => setEditingId(null)}>Cancel</button>
                         </div>
                     ) : (
-                        <button type="button" className="oh-tap-row" disabled={busy} style={{ ...buttonStyle, flexShrink: 0, padding: "0.25rem 0.55rem" }} onClick={() => setEditingId(snap.id)}>Roll back</button>
+                        <button type="button" className="oh-tap-row" disabled={busy || !available} style={{ ...buttonStyle, flexShrink: 0, padding: "0.25rem 0.55rem" }} onClick={() => setEditingId(snap.id)}>Roll back</button>
                     )}
                     </div>
                     </div>

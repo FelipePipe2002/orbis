@@ -77,6 +77,15 @@ export const withTakenBack = (world, { page, line = -1 }) => {
 
 // ---- Days that end with one of their pages ----------------------------------------------------------
 //
+// A diary plan can be an old pursuit or a promise coming due. Even when it
+// came from the player it no longer has their directions in braces. Keep
+// their original words, in order, for just the plans this skip reached.
+export const submittedPlansFor = (written, lived) => {
+  const reached = new Set(list(lived?.plans).map((plan) => plan.id));
+  for (const page of list(lived?.story)) if (page.plan) reached.add(page.plan.id);
+  return list(written).filter((plan) => reached.has(plan.id)).map(({ id, text }) => ({ id, text }));
+};
+
 // `days`, what the last days brought as they were landed (AI/gameplay.js livePersonDays): { lived, ids: { plans, acts, news, others,
 // days }, points, posts, ... }, `ids` beside each of them the page it became. `pages`: those pages in their order.
 export const cutDays = (days, pages, { upTo }) => {
@@ -90,7 +99,9 @@ export const cutDays = (days, pages, { upTo }) => {
   const ids = {};
   const next = { ...lived };
   for (const key of ["plans", "acts", "news", "others", "between"]) {
-    const stays = list(lived[key]).map((one, index) => isIn(days.ids?.[key]?.[index], one.date));
+    // A plan played on a story page has no page of its own. On a day with
+    // several pages, the date alone can keep a plan the player just undid.
+    const stays = list(lived[key]).map((one, index) => isIn(key === "plans" && one.at ? `story-${one.at}` : days.ids?.[key]?.[index], one.date));
     next[key] = list(lived[key]).filter((_, index) => stays[index]);
     ids[key] = list(days.ids?.[key]).filter((_, index) => stays[index]);
   }
@@ -100,5 +111,7 @@ export const cutDays = (days, pages, { upTo }) => {
   if (gone.size) for (const key of ["ask", "bonds", "met"]) delete next[key];
   // (What stood at the end of it all is only true where all of it was done.)
   if (next.plans.length < list(lived.plans).length) next.after = { health: lived.after?.health, mood: lived.after?.mood };
-  return { date, kept, days: { ...days, to: date, lived: next, ids: { ...days.ids, ...ids }, points: list(days.points).filter((point) => isIn(`story-${point.id}`, point.date)), posts: list(days.posts).filter((post) => !post?.date || compareGameDates(post.date, date) <= 0), everyday: list(days.everyday).filter((scene) => isIn(`story-${scene.id}`, scene.date)) } };
+  const cut = { ...days, to: date, lived: next, ids: { ...days.ids, ...ids }, points: list(days.points).filter((point) => isIn(`story-${point.id}`, point.date)), posts: list(days.posts).filter((post) => !post?.date || compareGameDates(post.date, date) <= 0), everyday: list(days.everyday).filter((scene) => isIn(`story-${scene.id}`, scene.date)) };
+  if (Array.isArray(days.submittedPlans)) cut.submittedPlans = submittedPlansFor(days.submittedPlans, next);
+  return { date, kept, days: cut };
 };

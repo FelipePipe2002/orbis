@@ -60,9 +60,9 @@ const NEW_UPDATES = [
     banners: [{
       title: "Events by round",
       items: [
-        "While time passes, Events shows what is being written in the middle of a clear panel.",
-        "Your days, world events, headlines and long stories follow the same round.",
-        "Use the arrows or choose a date range to read an earlier round.",
+        "Events shows progress while time passes. When the round ends, it shows just that round.",
+        "In Tools → Events / Timeline, choose a round number for your actions or a smaller circle for the events between rounds.",
+        "Choose What changed to compare stats and chats. Return to this round shows what you would lose before you confirm.",
         "End a scene without writing another reply. A marker tells you when you reach the end of the round.",
         "Continuing your opening scene keeps the first day’s appointments. Check your stats to confirm a result the diary recorded but your sheet missed.",
         "People in a scene use the name you gave them. A narrator mentioning a private name no longer counts as you telling it.",

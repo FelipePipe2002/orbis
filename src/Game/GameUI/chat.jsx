@@ -25,6 +25,7 @@ import { describeChatCutIn, planChatReveal, randomChatRevealPauseMs } from "../A
 import { logForNextStep, startChatReveal } from "./chatReveal.js";
 import { campaignChanged } from "../../runtime/campaignGuard.js";
 import { assertNoTurnRunning, isChatGenerationLikely, subscribeChatGeneration } from "../AI/simulationStatus.js";
+import { guardConversation, holdRoundReturn } from "../AI/roundBarrier.js";
 import {
     COLLECTION_FOCI, MAX_ACTIVE_SPIES, OPERATION_INSTRUCTIONS_MAX, OPERATION_KINDS, activeSpies, cancelOperation, deploySpy, expelSpy,
     foreignSpies, intelligenceOf, normalizeIntercepts, normalizeSpies, operationCaptureChance, operationSuccessChance, orderOperation,
@@ -1487,6 +1488,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
         // The rest of a group turn, a line at a time (chatReveal.js): each
         // speaker is seen typing for a fresh 1-3 second pause, then says the line.
         const sayLater = (reveal, steps) => {
+            const release = holdRoundReturn();
             revealRef.current = reveal;
             reveal.controller = startChatReveal({
                 steps,
@@ -1499,7 +1501,10 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                     logDebugEvent("diplomacy", `Chat #${reveal.chatId}: the campaign changed while the table was still talking; the rest of the turn was not written.`, undefined, { problem: true });
                     return false;
                 },
-                onEnd: () => { if (revealRef.current === reveal) revealRef.current = null; },
+                onEnd: () => {
+                    release();
+                    if (revealRef.current === reveal) revealRef.current = null;
+                },
             });
         };
 
@@ -1535,7 +1540,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
 
         const isPlayerCountry = (country) => countryMatchesIdentity(country, playerCountry);
 
-        const fetchLeaderResponse = async (country, playerMessage) => {
+        const fetchLeaderResponse = guardConversation(async (country, playerMessage) => {
             if (isPlayerCountry(country)) {
                 return;
             }
@@ -1548,7 +1553,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             const repliedOn = asked?.time || gameDate;
             try {
                 const { reply, reaction, memorySummary, peace } = await sendDiplomaticMessage(playerMessage, country.name, countries, { chatId: chat.id, catchUp: asked?.catchUp || "" });
-                void noteTalk({ who: country.name, said: playerMessage, reply });
+                void noteTalk({ who: country.name, said: playerMessage, reply }).finally(holdRoundReturn());
                 // The thread's rolling durable memory rides on the reply that
                 // produced it, so a reopened thread, the advisor's one-off sends
                 // and the world director read the same continuity. Its id is set
@@ -1587,6 +1592,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         time: repliedOn,
                     })
                         .then((events) => appendThreadEvents(events))
+                        .finally(holdRoundReturn())
                         .catch((error) => logDebugEvent("diplomacy", `Demand check on ${country.name}'s reply failed; nothing recorded.`, error));
                 }
                 // What the leader decided of peace with the player, its reply's
@@ -1594,6 +1600,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 // this reply. No request: the line came with the reply.
                 if (peace && !isGroup) {
                     void answerPeaceInChat({ speaker: country.name, line: peace, chatId: chat.id, messageId: leaderMessage.id })
+                        .finally(holdRoundReturn())
                         .catch((error) => logDebugEvent("diplomacy", `${country.name}'s word on peace could not be carried out.`, error));
                 }
             } catch (err) {
@@ -1610,14 +1617,14 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 setIsLoading(false);
                 setSpeakingCountry(null);
             }
-        };
+        });
 
         // A GROUP turn in one request (AI/chatActions.js): every AI participant
         // acts in a single answer — who speaks, who only reacts, who brings
         // someone in, who calls a vote — instead of a separate speaker-selection
         // request followed by one request per leader. This is the only group-chat
         // response path; failure is surfaced rather than reviving the old sequence.
-        const runGroupTurn = async (text, nextMessages, { lifecycleResponseRequested = false, formalBusinessRequested = false, formalBusinessInteractive = false, institutionDebateRequested = false, institutionProposalId = "", chatOverride = null } = {}) => {
+        const runGroupTurn = guardConversation(async (text, nextMessages, { lifecycleResponseRequested = false, formalBusinessRequested = false, formalBusinessInteractive = false, institutionDebateRequested = false, institutionProposalId = "", chatOverride = null } = {}) => {
             setIsLoading(true);
             // The player's line, with the catch-up it carries and its moment.
             const asked = nextMessages.at(-1);
@@ -1763,7 +1770,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 setIsLoading(false);
                 setSpeakingCountry(null);
             }
-        };
+        });
 
         // A human-called vote in an ordinary group chat. The poll itself and the
         // line calling it are written into the SAME canonical chat event log as
@@ -1981,7 +1988,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
         // id — which is what a demand made by this line is attached to.
         // `id`: the message's own, when something already points at it (the
         // player's terms of peace, kept with the war, name it).
-        const submitPlayerText = async (text, { onSent = null, id = "" } = {}) => {
+        const submitPlayerText = guardConversation(async (text, { onSent = null, id = "" } = {}) => {
             if (!text || isLoading) return;
             // Speaking while the table is still talking cuts it off.
             cutIn();
@@ -2017,7 +2024,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 `Player sent in chat #${chat.id}; one-on-one counterpart: ${counterpart.name}.`,
                 undefined, { verbose: true });
             await fetchLeaderResponse(counterpart, text);
-        };
+        });
 
         const handleLifecycleContinue = async () => {
             if (!isLifecycleConversation || isLoading || playerLifecycleCase) return;
@@ -2025,7 +2032,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             await runGroupTurn("", messagesRef.current, { lifecycleResponseRequested: true });
         };
 
-        const handlePlayerLifecycleDecision = async (decision) => {
+        const handlePlayerLifecycleDecision = guardConversation(async (decision) => {
             if (!playerLifecycleCase || isLoading) return;
             setIsLoading(true);
             try {
@@ -2060,7 +2067,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             } finally {
                 setIsLoading(false);
             }
-        };
+        });
 
         // Re-sends the message that failed. The error bubble is dropped first so
         // a successful retry leaves the thread reading as if nothing went wrong;

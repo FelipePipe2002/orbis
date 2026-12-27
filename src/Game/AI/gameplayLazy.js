@@ -15,6 +15,8 @@
 // prefetchGameplay() warms the chunk after first world idle so the player's
 // first turn does not also pay the download.
 
+import { guardConversation } from "./roundBarrier.js";
+
 let modulePromise = null;
 
 const gameplay = () => {
@@ -36,14 +38,14 @@ export const warRoomRehearse = async (...args) => (await gameplay()).warRoomRehe
 export const prethinkFronts = async (...args) => (await gameplay()).prethinkFronts(...args);
 // Fills in who the player lives as (runtime/person.js).
 export const bringPersonToLife = async (...args) => (await gameplay()).bringPersonToLife(...args);
-export const talkWith = async (...args) => (await gameplay()).talkWith(...args);
-export const locatePerson = async (...args) => (await gameplay()).locatePerson(...args);
-export const stepIn = async (...args) => (await gameplay()).stepIn(...args);
-export const reactToPost = async (...args) => (await gameplay()).reactToPost(...args);
-export const findGifts = async (...args) => (await gameplay()).findGifts(...args);
-export const addLore = async (...args) => (await gameplay()).addLore(...args);
+export const talkWith = guardConversation(async (...args) => (await gameplay()).talkWith(...args));
+export const locatePerson = guardConversation(async (...args) => (await gameplay()).locatePerson(...args));
+export const stepIn = guardConversation(async (...args) => (await gameplay()).stepIn(...args));
+export const reactToPost = guardConversation(async (...args) => (await gameplay()).reactToPost(...args));
+export const findGifts = guardConversation(async (...args) => (await gameplay()).findGifts(...args));
+export const addLore = guardConversation(async (...args) => (await gameplay()).addLore(...args));
 export const takeBack = async (...args) => (await gameplay()).takeBack(...args);
-export const tellNext = async (...args) => (await gameplay()).tellNext(...args);
+export const tellNext = guardConversation(async (...args) => (await gameplay()).tellNext(...args));
 export const canGoBackInLastDays = async (...args) => (await gameplay()).canGoBackInLastDays(...args);
 export const goBackTo = async (...args) => (await gameplay()).goBackTo(...args);
 export const suggestDeeds = async (...args) => (await gameplay()).suggestDeeds(...args);

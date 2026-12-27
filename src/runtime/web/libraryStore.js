@@ -43,7 +43,7 @@ import {
 // as scripts/seed-web-defaults.mjs bundles them.
 import { migrateToCommonNames, needsCommonNames, scenarioPredatesCommonNames } from "../../../server/commonNames.js";
 import COMMON_NAME_RENAMES from "./generated/commonNames.js";
-import { planRestorePointSlots, publicRestorePointIndex } from "../../../server/restorePoints.js";
+import { changeRestorePointSlots, checkRestorePointChange, checkRoundRestore, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "../../../server/restorePoints.js";
 import { coverObjectUrl } from "./coverUrls.js";
 import { createCoarseRegionsCache } from "./coarseRegionsCache.js";
 import { onMemoryPressure } from "../memoryPressure.js";
@@ -137,7 +137,10 @@ const restorePointSlotFor = (gameId) => (id, attempt) => `${gameId}/${id || "res
 
 const storeRestorePointRows = async (tx, gameId, list, { reuse = true } = {}) => {
   const prior = (await tx.get(STORES.snapshotIndex, gameId))?.entries ?? [];
-  const { entries, writes, drops } = planRestorePointSlots(prior, list, { slotFor: restorePointSlotFor(gameId), reuse });
+  await writeRestorePointRows(tx, gameId, planRestorePointSlots(prior, list, { slotFor: restorePointSlotFor(gameId), reuse }));
+};
+
+const writeRestorePointRows = async (tx, gameId, { entries, writes, drops }) => {
   for (const { slot, snapshot } of writes) await tx.put(STORES.snapshots, { id: slot, snapshot });
   for (const slot of drops) await tx.delete(STORES.snapshots, slot);
   if (entries.length) await tx.put(STORES.snapshotIndex, { id: gameId, entries });
@@ -1099,6 +1102,8 @@ const writeRuntimeTurnState = (payload) => serializeWrite(async () => {
   let activeGame = await getActiveGameRecord();
   // Refused before a game is created for it (desktop: server/libraryStore.js).
   const expectedGameId = String(payload?.expectedGameId ?? "").trim();
+  const restoring = payload?.restoreRound !== undefined;
+  if (restoring && !expectedGameId) throw new Error("A restore requires the active game id.");
   if (expectedGameId && !activeGame) {
     throw new Error(`Turn commit belongs to game "${expectedGameId}", but no game is active.`);
   }
@@ -1125,13 +1130,17 @@ const writeRuntimeTurnState = (payload) => serializeWrite(async () => {
     game: canonicalizeGameCountry(payload.game, world),
     colors: canonicalizeColorKeys(payload.colors, world),
     world,
+    ...(restoring ? restoreRoundExtras(payload) : {}),
   };
 
   activeGame = {
     ...activeGame,
     colors: assets.colors,
+    ...(assets.flags ? { flags: assets.flags } : {}),
     json: {
       ...activeGame.json,
+      ...(assets.advisor ? { advisor: assets.advisor } : {}),
+      ...(assets.intercepts ? { intercepts: assets.intercepts } : {}),
       actions: assets.actions,
       chat: assets.chat,
       events: assets.events,
@@ -1140,7 +1149,26 @@ const writeRuntimeTurnState = (payload) => serializeWrite(async () => {
     },
   };
   writeGameMeta(activeGame, {});
-  await putGame(activeGame);
+  if (restoring) {
+    // The archive, restored game and menu row change together. Check the
+    // manifest and clock again inside the same transaction as the writes.
+    const { id } = activeGame;
+    await idbTransaction([STORES.kv, STORES.games, STORES.gameMeta, ...recordRowStores("game")], async (tx) => {
+      const selected = (await tx.get(STORES.kv, GAME_MANIFEST_KEY))?.value?.activeGameId;
+      const game = (await tx.get(STORES.games, id))?.json?.game;
+      // Migrate any inline points inside this transaction too. A refused
+      // restore must leave the original game and its archive together.
+      await putRecordRows(tx, "game", activeGame);
+      const prior = (await tx.get(STORES.snapshotIndex, id))?.entries ?? [];
+      const target = prior.find((entry) => entry.id === payload.restoreRound?.id);
+      const snapshot = target && (await tx.get(STORES.snapshots, target.slot))?.snapshot;
+      checkRoundRestore(payload, selected, game, snapshot);
+      const plan = changeRestorePointSlots(prior, { beforeRound: payload.restoreRound.round }, restorePointSlotFor(id));
+      await writeRestorePointRows(tx, id, plan);
+      await tx.put(STORES.games, activeGame);
+      await tx.put(STORES.gameMeta, projectGameMeta(activeGame));
+    });
+  } else await putGame(activeGame);
   return { transactionId: `web-turn-${Date.now()}`, assets };
 });
 
@@ -2693,10 +2721,30 @@ export const handleRuntimeJson = async ({ method, segments, body, prefer }) => {
   }
 };
 
-// GET /api/runtime/snapshots/:id — one of the active game's restore points (the
-// server twin: resolveRuntimeRestorePoint). The staged reveal needs the world one
-// turn started from, not the archive of twelve.
-export const handleRuntimeSnapshot = async ({ method, segments }) => {
+// Share the turn writer's queue. Only the index and the changed slots need
+// writing in a current save. Migrate an inline archive on its first write.
+const changeRuntimeRestorePoints = (change) => serializeWrite(async () => {
+  const game = await getActiveGameRecord();
+  checkRestorePointChange(change, game?.id, game?.json?.game);
+  await migrateOwnerSchema(game, "game");
+  if (gameSnapshots(game)) await putGame(game);
+  return idbTransaction([STORES.snapshots, STORES.snapshotIndex], async (tx) => {
+    const prior = (await tx.get(STORES.snapshotIndex, game.id))?.entries ?? [];
+    const plan = changeRestorePointSlots(prior, change, restorePointSlotFor(game.id));
+    await writeRestorePointRows(tx, game.id, plan);
+    return { ok: true, count: plan.entries.length };
+  });
+});
+
+// Server twins: changeRuntimeRestorePoints and resolveRuntimeRestorePoint.
+export const handleRuntimeSnapshot = async ({ method, segments, body }) => {
+  if (method === "POST" && segments[0] === "snapshots" && segments.length === 1) {
+    try {
+      return jsonResponse(await changeRuntimeRestorePoints(body));
+    } catch (error) {
+      return errorResponse(error.message, 400);
+    }
+  }
   if (method !== "GET" || segments[0] !== "snapshots" || !segments[1]) return null;
   const snapshotId = decodeURIComponent(segments[1]);
   try {

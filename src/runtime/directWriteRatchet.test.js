@@ -41,25 +41,22 @@ const ALLOWED = {
   },
   // The turn's commit and the rollback's restore replace the canonical state on
   // purpose, under the busy lock (the jump re-reads the chats); the rollback
-  // archive is written only by those two; flags are presentation data a rename
-  // or the GM changes beside the commit.
-  // alpha: a rollback puts back the flags an undone rename moved (a fourth).
+  // archive adds one point. Rollback restores flags and truncates the
+  // archive in the canonical commit.
   "Game/AI/gameplay.js": {
-    "writeCanonicalTurnState": 2, "writeJson(snapshots)": 2, "writeJson(flags)": 4,
+    "writeCanonicalTurnState": 2, "writeJson(snapshots)": 1, "writeJson(flags)": 3,
   },
   // The player's own panels. Phase 0 step 2 turns these into intents.
   // alpha: annexing by hand goes through annexByHand (one more world write).
   "Game/GameUI/cheats.jsx": {
-    "writeWorldState": 18, "writeGameData": 2, "writeEventsState": 1, "writeJson(actions)": 1,
-    "writeJson(chat)": 1, "writeJson(citiesGeojson)": 1, "writeJson(colors)": 3, "writeJson(events)": 1,
-    "writeJson(game)": 1, "writeJson(regionsGeojson)": 1, "writeJson(snapshots)": 1, "writeJson(world)": 1,
+    "writeWorldState": 18, "writeGameData": 2, "writeEventsState": 1,
+    "writeJson(citiesGeojson)": 1, "writeJson(colors)": 2, "writeJson(regionsGeojson)": 1,
   },
   // alpha: an order whose unit could not be saved is taken back out of the queue.
   "Game/Map/unitsController.js": { "writeWorldState": 3, "writeActionsState": 2 },
   // M3C removes both direct Advisor Actions and Projects whole-document writes.
   // Keep both forbidden; Project edits now use the canonical world write queue.
   "Game/GameUI/chat.jsx": { "writeChatsState": 1, "writeWorldState": 1 },
-  "Game/GameUI/stats.jsx": { "writeWorldState": 1 },
   "Game/GameUI/actions.jsx": { "writeActionsState": 1, "writeWorldState": 1 },
   "Game/GameUI/projects.jsx": { "writeWorldState": 1 },
   // alpha: starting a game as a group gives it its colour and flag, as a faction's does.

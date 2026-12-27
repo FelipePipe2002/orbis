@@ -5171,11 +5171,13 @@ const commitCanonicalTurnPayload = async (payload, {
     { url: JSON_URLS.events, value: committed.events },
     { url: JSON_URLS.game, value: committed.game },
     { url: JSON_URLS.colors, value: committed.colors },
-    { url: JSON_URLS.world, value: committed.world, cacheClone: false, normalized: true },
+    { url: JSON_URLS.world, value: committed.world, cacheClone: false, normalized: !payload.restoreRound },
+    ...["advisor", "flags", "intercepts"].filter(key => committed[key] !== undefined)
+      .map(key => ({ url: JSON_URLS[key], value: committed[key] })),
   ], { emitEvents });
 
   worldViewRaw = committed.world;
-  worldViewNormalized = committed.world;
+  worldViewNormalized = payload.restoreRound ? normalizeWorldState(committed.world) : committed.world;
 
   reportPerfOperation(
     "canonical turn commit",
@@ -5224,11 +5226,22 @@ export const mergeChatKnowledgeCursors = (cursors) => {
 
 export const writeCanonicalTurnState = (state = {}, {
   expectedGameId = "",
+  restoreRound = null,
   emitEvents = true,
   preserveApprovedEvents = false,
 } = {}) => {
   const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-  const payload = buildCanonicalTurnPayload(state, { expectedGameId, preserveApprovedEvents });
+  // A snapshot is already a published game. Reapplying a new turn's
+  // normalizers here could merge two events or strip stored fields.
+  const payload = restoreRound ? {
+    game: state.game, world: state.world, actions: state.actions, events: state.events,
+    chat: state.chats, colors: state.colors, expectedGameId, restoreRound,
+  } : buildCanonicalTurnPayload(state, { expectedGameId, preserveApprovedEvents });
+  if (restoreRound) {
+    for (const key of ["advisor", "flags", "intercepts"]) {
+      if (state[key] !== undefined) payload[key] = cloneValue(state[key]);
+    }
+  }
   return enqueueCanonicalGenerationWrite(() => commitCanonicalTurnPayload(payload, { emitEvents, startedAt }));
 };
 

@@ -1,5 +1,6 @@
 /*! Open Historia — portions (defensive date rendering) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Button, Field, Figure, Icon, Label, Meta, Paper, Prose, Row, Scale, Scroll, Section, Tab, Tabs, Tag } from "./orbis/parts.jsx";
+import { EventViewer } from "./EventViewer.jsx";
 import { eventRounds } from "./eventRounds.js";
 import { MapPanel } from "./orbis/MapPanel.jsx";
 import { DatePlate } from "./orbis/Frame.jsx";
@@ -16,7 +17,8 @@ import {
     loadRollbackSnapshot,
     loadRollbackSnapshotIndex,
 } from "../../runtime/assets.js";
-import { undoableTurns } from "../../runtime/turnCommit.js";
+import { restorePointsFor, undoableTurns } from "../../runtime/turnCommit.js";
+import { getLibraryState } from "../../runtime/library.js";
 import { BeforeThen } from "./lifeComing.jsx";
 import { SetOut, hoursOn, partTold } from "./lifeTime.jsx";
 import { keepPlanDraft } from "./planDraft.js";
@@ -92,7 +94,6 @@ import {
     resolveRegionName,
     resolveRevealCarry,
     revealNeedsStaging,
-    shownTurnIndex,
     turnRecordId,
 } from "./turnReveal.js";
 import { prehistoryHasContent } from "../../runtime/scenarioPrehistory.js";
@@ -1138,7 +1139,7 @@ const TimelineSkipPanel = ({
     );
 };
 
-// All views follow the same period, including when a player returns to a saved round.
+// The live reader always names one period. Only Tools browses saved history.
 const roundLabel = ({ round, fromDate, toDate, diaryRound }) => {
     const sameYear = isGameDate(fromDate) && isGameDate(toDate) && formatDate(fromDate, "YYYY") === formatDate(toDate, "YYYY");
     const dates = sameYear && fromDate !== toDate
@@ -1147,20 +1148,6 @@ const roundLabel = ({ round, fromDate, toDate, diaryRound }) => {
     if (diaryRound === 0) return `Opening · ${dates}`;
     return round ? `Round ${round} · ${dates}` : dates;
 };
-const TurnPicker = ({ index, rounds, onPick }) => (
-    <nav className="dispatch-turn" aria-label="Rounds">
-        <Button quiet disabled={index >= rounds.length - 1} onClick={() => onPick(index + 1)} aria-label="Previous round" title="Previous round">
-            <Icon name="back" /><span>Previous</span>
-        </Button>
-        <select className="orb-field" aria-label="Choose a round" value={index} onChange={event => onPick(Number(event.target.value))}>
-            {rounds.map((item, i) => <option key={i} value={i}>{roundLabel(item)}</option>)}
-        </select>
-        <Button quiet disabled={index <= 0} onClick={() => onPick(index - 1)} aria-label="Next round" title="Next round">
-            <span>Next</span><Icon name="next" />
-        </Button>
-    </nav>
-);
-
 const TimelineHistoryPanel = ({
     isOpen,
     onRevealNextEvent,
@@ -1189,8 +1176,6 @@ const TimelineHistoryPanel = ({
     // validated self (eventDisclosureKey).
     openMapChanges = null,
     onToggleMapChanges = null,
-    // Index zero is the period being written or the latest one saved.
-    turnPicker = null,
     // { eventId, seq }: a card another panel asked to be shown.
     focusRequest = null,
     // What the long stories are read from: { storylines, events, history, unseen }.
@@ -1201,8 +1186,6 @@ const TimelineHistoryPanel = ({
     restorePointMissing = false,
 }) => {
     const decision = useOpenDecision();
-    // An older turn, reread whole: it opens at its first event, not its last.
-    const pastTurn = Boolean(turnPicker && turnPicker.index > 0);
     const [view, setView] = useState(readEventsView);
     const turnKey = `${record?.id ?? ""}|${focusRequest?.seq ?? 0}|${progress?.startedAt ?? 0}`;
     const generating = live && (!record?.events.length || !preview);
@@ -1218,18 +1201,18 @@ const TimelineHistoryPanel = ({
     const [category, setCategory] = useState(null);
     const selectedTag = category?.key === turnKey ? category.tag : null;
     const { visible, filter, categories, revealed, remaining } = readableTurn(
-        record?.events, visibleEventCount, selectedTag, pastTurn || live ? null : longStories?.unseen,
+        record?.events, visibleEventCount, selectedTag, live ? null : longStories?.unseen,
     );
     const total = revealed + remaining;
     const last = record?.events[revealed - 1];
     const [selection, setSelection] = useState(null);
     const requested = focusRequest?.eventId;
     const requestHere = requested && visible.some(event => event.id === requested);
-    // Keep the player's place until a new event is revealed. Rereading a
-    // previous turn starts at its beginning. A link opens the exact event.
+    // Keep the player's place until a new event is revealed.
+    // A link opens the exact event.
     const pageKey = turnKey + "|" + revealed;
     const target = selection?.key === pageKey ? selection.id : null;
-    const current = visible.find(event => event.id === target) ?? (pastTurn ? visible[0] : visible.at(-1));
+    const current = visible.find(event => event.id === target) ?? visible.at(-1);
     const disclosure = current && eventDisclosureKey(current);
     const row = React.useRef(null);
     const handled = React.useRef(0);
@@ -1345,9 +1328,9 @@ const TimelineHistoryPanel = ({
     const tools = (
         <>
             {!generating && views}
-            {(turnPicker || record) && (
+            {record && (
                 <div className="dispatch-tools">
-                    {turnPicker ? <TurnPicker {...turnPicker} /> : <Meta>{record.rangeLabel}</Meta>}
+                    <Meta>{roundLabel(record)}</Meta>
                     {!generating && readingTurn && categories.length > 0 && <select className="orb-field" aria-label="Filter events by subject"
                         value={filter ?? ""} onChange={e => setCategory({ key: turnKey, tag: e.target.value })}>
                         <option value="">All subjects</option>
@@ -1372,12 +1355,11 @@ const TimelineHistoryPanel = ({
                     <SkipProgressRow {...progress} centered />
                     {record?.events.length > 0 && <Button quiet onClick={() => onPreview(true)}>Show live events</Button>}
                 </div>
-            ) : mine ? <LifeDays active={isOpen} round={record?.diaryRound} past={pastTurn} from={record?.fromDate} to={record?.toDate} /> : readingLong ? (
-                <StorylinesList {...longStories} formatDate={formatDate} roundEvents={record?.events ?? []} past={pastTurn} />
+            ) : mine ? <LifeDays active={isOpen} round={record?.diaryRound} from={record?.fromDate} to={record?.toDate} /> : readingLong ? (
+                <StorylinesList {...longStories} formatDate={formatDate} roundEvents={record?.events ?? []} />
             ) : (
                 <div className="dispatch">
                     <MarkdownStyleInjector />
-                    {pastTurn && <Meta>This is an earlier turn, shown in full. The map shows the world as it is now.</Meta>}
                     {restorePointMissing && (
                         <div className="dispatch-note">
                             This turn could not be saved as a restore point, so it cannot be rolled back. The turn itself is saved. If this keeps happening, the save may be too large or the storage full.
@@ -1439,7 +1421,7 @@ const TimelineHistoryPanel = ({
                                         onToggleMapChanges={onToggleMapChanges ? () => onToggleMapChanges(disclosure) : null}
                                         footer={offeredInteractiveId && current.id === offeredInteractiveId ? <InteractiveOfferStrip />
                                             : decision?.eventId === current.id ? <DecisionCard decision={decision} />
-                                            : canStepIn && !life && !pastTurn && !live && !remaining && canStepInto(current) ? <StepIntoEvent event={current} /> : null} />
+                                            : canStepIn && !life && !live && !remaining && canStepInto(current) ? <StepIntoEvent event={current} /> : null} />
                                     {endNotes}
                                 </Scroll>
                             )}
@@ -1454,6 +1436,7 @@ const TimelineHistoryPanel = ({
 };
 
 const DateWidget = ({
+    onOpenEvents,
     activePanel = null,
     mapRef,
     onSetPanel = null,
@@ -1603,6 +1586,11 @@ const DateWidget = ({
     const loadRollbackSnapshotCount = async () => undoableTurns(await loadRollbackSnapshotIndex(), { round: gameData?.round || 1 });
     const [undoCount, setUndoCount] = useRestorePointReading(loadRollbackSnapshotCount, 0, [gameData?.round]);
     const openPanel = typeof onSetPanel === "function" ? activePanel : localOpenPanel;
+    const campaignId = getLibraryState()?.activeGameId;
+    const [timelinePoints] = useRestorePointReading(
+        () => openPanel === "viewer" ? loadRollbackSnapshotIndex() : [],
+        [], [openPanel === "viewer", campaignId, gameData?.round],
+    );
     const isMobile = useIsMobile();
     const countryButton = isMobile && typeof onToggleCountry === "function";
     // The player's switch, or the system's reduced-motion setting.
@@ -1797,13 +1785,12 @@ const DateWidget = ({
         const asPerson = livesAsPerson(worldState);
         const live = !asPerson && getMapSettingDefaultOn(MAP_SETTING_KEYS.liveSkipEvents);
 
-        // Watched from the Events panel, which fills as the model writes and
-        // carries the spinner underneath. A failed or held turn goes back to the
-        // Timeline panel, where those notices live.
+        // Even when streaming is off, opening Events during the skip should
+        // show its progress. Only a live government skip sends preview cards.
         if (asPerson) window.dispatchEvent(new CustomEvent(LIFE_OPEN, { detail: { panel: "history" } }));
         setPanel(asPerson || live ? "history" : "skip");
         setIsLoading(true);
-        setSkipInFlight(asPerson || live);
+        setSkipInFlight(true);
         setLiveRange({ from: currentDate, to: landingDate, round: (gameData?.round || 1) + 1 });
         setJumpProgress(null);
         setStreamedEvents([]);
@@ -2238,6 +2225,33 @@ const DateWidget = ({
         setModeSuggestion(null);
     };
 
+    const showRestored = result => {
+        setGameData(result.bundle.game);
+        setEvents(result.bundle.events);
+        setWorldState(result.bundle.world);
+        setVisibleEventCount(1);
+        setUndoCount(result.remaining);
+        setPanel("history");
+    };
+    const returnToRound = async point => {
+        if (isLoading || jumpAbortRef.current || turnRunning || isRetryingHeld) throw new Error("Wait for the turn to finish before returning.");
+        if (!point || point.campaignId !== campaignId) throw new Error("The saved round changed. Reopen the timeline and try again.");
+        const currentRound = gameData.round;
+        const index = restorePointsFor(timelinePoints, { round: currentRound }).findIndex(entry => entry.id === point.id);
+        setIsLoading(true);
+        try {
+            const result = await rollBackToSnapshot(index, {
+                currentRound, expectedRound: point.round, expectedSnapshotId: point.id,
+            });
+            if (!result) throw new Error("The saved round changed. Reopen the timeline and try again.");
+            setError("");
+            setOpenMapChanges(new Set());
+            setFocusRequest({ eventId: "", seq: 0 });
+            showRestored(result);
+            logDebugEvent("turn", `Returned to round ${point.round}.`, { from: currentRound, round: point.round });
+        } finally { setIsLoading(false); }
+    };
+
     // stayOnHistory: called from the fallback warning's "Rollback turn" button,
     // which lives in the history panel — yanking that panel away mid-undo would
     // hide the very thing the player just acted on. The Timeline panel's own
@@ -2262,12 +2276,7 @@ const DateWidget = ({
                     round: result.bundle.game?.round ?? 0,
                     remaining: result.remaining,
                 });
-                setGameData(result.bundle.game);
-                setEvents(result.bundle.events);
-                setWorldState(result.bundle.world);
-                setVisibleEventCount(1);
-                setUndoCount(result.remaining);
-                setPanel("history");
+                showRestored(result);
                 return true;
             }
         } catch (undoError) {
@@ -2340,8 +2349,7 @@ const DateWidget = ({
     const eventLookup = useMemo(() => buildEventLookup(events), [events]);
     const lookups = useMemo(() => ({ polityLookup, regionLookup }), [polityLookup, regionLookup]);
 
-    // The newest turn alone: this runs on every world write, and an older turn
-    // is built only while the player has turned back to it (below).
+    // Only build the newest turn here. Tools reads older records on demand.
     const latestTurnRecord = useMemo(() => {
         const rawHistory = worldState?.simulationHistory ?? [];
         return buildTurnRecord({
@@ -2352,41 +2360,19 @@ const DateWidget = ({
             game: gameData,
         });
     }, [eventLookup, gameData, worldState]);
-    // The turn picker in the panel's header: which of the kept turns is shown,
-    // 0 for the newest (turnReveal.js shownTurnIndex). An older turn is shown
-    // whole and read only: no reveal, no staging, no camera, no undo.
-    const [turnChoice, setTurnChoice] = useState({ latestId: null, index: 0 });
-    const rounds = useMemo(() => eventRounds(worldState?.simulationHistory, worldState?.person?.diary,
-        progressStartedAt ? { round: liveRange.round, fromDate: liveRange.from, toDate: liveRange.to } : null),
+    const period = useMemo(() => eventRounds(worldState?.simulationHistory, worldState?.person?.diary,
+        progressStartedAt ? { round: liveRange.round, fromDate: liveRange.from, toDate: liveRange.to } : null)[0],
     [worldState?.simulationHistory, worldState?.person?.diary, liveRange, progressStartedAt]);
-    const latestId = progressStartedAt ? "writing-" + progressStartedAt : latestTurnRecord?.id ?? null;
-    const turnIndex = shownTurnIndex(turnChoice, latestId, rounds.length);
-    const period = rounds[turnIndex];
     const preview = Boolean(period?.pending && previewAt === progressStartedAt);
-    const olderTurnRecord = useMemo(() => {
-        if (!period || period.pending) return null;
-        if (period.index === null) return {
-            id: "diary-" + period.diaryRound, events: [], rangeLabel: roundLabel(period), ...period,
-        };
-        if (turnIndex === 0) return null;
-        const rawHistory = worldState?.simulationHistory ?? [];
-        return buildTurnRecord({
-            entry: rawHistory[period.index],
-            index: period.index,
-            history: rawHistory,
-            eventLookup,
-            game: gameData,
-        });
-    }, [eventLookup, gameData, period, turnIndex, worldState]);
-    const showTurn = (index) => setTurnChoice({ latestId, index });
-    // Closing the panel puts it back on the newest turn for next time.
-    useEffect(() => {
-        if (openPanel !== "history") setTurnChoice((choice) => (choice.index ? { latestId: null, index: 0 } : choice));
-    }, [openPanel]);
-    // Another panel asking for one event (SHOW_EVENT_ON_TIMELINE, turnReveal.js;
-    // the Stats panel's war cards): open on the kept turn that holds it, with
-    // the newest turn's reveal carried through it, and let the panel scroll to
-    // it and mark it. `seq` makes a second ask for the same event a new one.
+    // An opening or a diary with older world records missing has no world
+    // turn to stage, undo or intervene in.
+    const olderTurnRecord = useMemo(() => period?.index === null ? {
+        id: "diary-" + period.diaryRound, events: [], rangeLabel: roundLabel(period), ...period,
+    } : null, [period]);
+    // A link from Stats or a long story can open an older event directly.
+    // Discard the target on leaving so Tools opens on the latest period.
+    const [viewerTarget, setViewerTarget] = useState(null);
+    if (viewerTarget && openPanel !== "viewer") setViewerTarget(null);
     const [focusRequest, setFocusRequest] = useState({ eventId: "", seq: 0 });
     const showEventRef = React.useRef(null);
     useEffect(() => {
@@ -2395,10 +2381,13 @@ const DateWidget = ({
             if (isLoading && !skipInFlight) return;
             const index = findTurnIndexOfEvent(worldState?.simulationHistory, eventId);
             if (index < 0) return;
+            if (!skipInFlight && (index > 0 || olderTurnRecord)) {
+                setPanel("viewer");
+                setViewerTarget(previous => ({ eventId, seq: (previous?.seq ?? 0) + 1 }));
+                return;
+            }
             setPanel("history");
-            // Mid-skip the panel is the turn being written; it only opens.
             if (skipInFlight) return;
-            showTurn(rounds.findIndex((item) => item.index === index));
             if (index === 0) {
                 const ids = (latestTurnRecord?.events ?? []).map((event) => event?.id).filter(Boolean);
                 const through = ids.indexOf(eventId) + 1;
@@ -2749,7 +2738,7 @@ const DateWidget = ({
     //
     // Only while there is something left to reveal, and only once the snapshot
     // index says the archive holds this turn; then only that one restore point
-    // is read (loadRollbackSnapshot), not the archive of up to twelve whole
+    // is read (loadRollbackSnapshot), not the archive of all the previous
     // worlds, which was read (and on a miss read again on every open) for a
     // turn already seen whole, after a reload, or one no restore point spans.
     // The index is a few hundred bytes, so an index miss is simply asked again
@@ -2775,7 +2764,7 @@ const DateWidget = ({
         const record = latestTurnRecord;
         // Not mid-skip: the snapshot that would load belongs to the turn before.
         // Nor while an older turn is reread: it is not staged.
-        if (skipInFlight || openPanel !== "history" || !record || !needsStaging || turnIndex > 0) {
+        if (skipInFlight || openPanel !== "history" || !record || !needsStaging || olderTurnRecord) {
             return undefined;
         }
         if (stagedBase.recordId === record.id && stagedBase.world) {
@@ -2806,7 +2795,7 @@ const DateWidget = ({
         return () => {
             cancelled = true;
         };
-    }, [latestTurnRecord?.id, needsStaging, openPanel, skipInFlight, stagedBase.recordId, turnIndex]);
+    }, [latestTurnRecord?.id, needsStaging, openPanel, skipInFlight, stagedBase.recordId, olderTurnRecord]);
 
     useEffect(() => {
         // No snapshot needed while the skip writes: the world has not moved, so
@@ -2941,6 +2930,13 @@ const DateWidget = ({
         sceneInProgress={sceneInProgress}
         undoCount={undoCount}
         />
+        {openPanel === "viewer" && gameData && (
+            <EventViewer key={viewerTarget?.seq ?? 0} game={gameData} history={worldState?.simulationHistory}
+                snapshots={timelinePoints} campaignId={campaignId} onReturn={returnToRound} busy={isLoading || turnRunning || isRetryingHeld}
+                person={person} eventLookup={eventLookup} unseen={unseenEventIds} focusId={viewerTarget?.eventId}
+                renderEvent={event => <EventCard event={event} lookups={cardLookups} />}
+                onClose={() => setPanel(null)} onOpenEvents={onOpenEvents ?? (() => setPanel("history"))} />
+        )}
         <TimelineHistoryPanel
         isOpen={openPanel === "history"}
         onRevealNextEvent={revealNextEvent}
@@ -2969,7 +2965,6 @@ const DateWidget = ({
         progress={period?.pending ? { ...jumpProgress, onCancel: cancelJump, startedAt: progressStartedAt } : null}
         record={displayRecord && { ...displayRecord, diaryRound: period?.diaryRound }}
         visibleEventCount={olderTurnRecord ? totalVisibleEvents : visibleEventCount}
-        turnPicker={rounds.length ? { index: turnIndex, rounds, onPick: showTurn } : null}
         focusRequest={liveTurnRecord ? null : focusRequest}
         longStories={longStories}
         openMapChanges={openMapChanges}

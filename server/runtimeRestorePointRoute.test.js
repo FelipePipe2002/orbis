@@ -73,3 +73,42 @@ test("only rollback archive uploads accept JSON bodies larger than 64 MiB", asyn
   });
   assert.equal(ordinaryWrite.status, 413, "ordinary JSON assets must retain the 64 MiB limit");
 });
+
+test("one restore point per POST lasts beyond twelve rounds, with a private state and a small public index", async () => {
+  const send = (path, method, body) => fetch(`${base}/api/runtime/${path}`, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const get = async (key) => (await fetch(`${base}/api/runtime/${key}`)).json();
+  assert.equal((await send("json/game", "PUT", { round: 1 })).status, 200);
+  const { activeGameId: campaignId } = (await import("./libraryStore.js")).getGameCatalog();
+  const change = (body) => send("snapshots", "POST", { campaignId, ...body });
+  const point = (round) => ({
+    id: `snap-${round}`, round, campaignId,
+    state: { game: { round }, world: { secret: true }, events: [], actions: [], chat: [{ secret: true }], colors: {}, flags: {}, advisor: [], intercepts: {} },
+    turn: { secret: true },
+    timeline: { eventIds: [`e-${round}`], submittedPlans: [{ id: "a", text: "Visit", secret: true }], secret: true },
+  });
+  for (let round = 1; round <= 15; round += 1) {
+    const saved = await change({ beforeRound: round, snapshot: point(round) });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(await saved.json(), { ok: true, count: round });
+    assert.equal((await send("json/game", "PUT", { round: round + 1 })).status, 200);
+  }
+  const index = await get("json/snapshotsIndex");
+  assert.equal(index.entries[0].hasFlags, true);
+  assert.equal(index.entries[0].campaignId, campaignId);
+  assert.equal(index.entries.length, 15);
+  assert.deepEqual(index.entries[0].timeline, { eventIds: ["e-15"], submittedPlans: [{ id: "a", text: "Visit" }] });
+  assert.doesNotMatch(JSON.stringify(index), /secret|slot|state|chat/);
+  assert.deepEqual(await get("snapshots/snap-1"), point(1));
+  for (const invalid of [
+    { beforeRound: 2 }, { beforeRound: 16, campaignId: "another" }, { beforeRound: 16, snapshot: null },
+    { beforeRound: 16, snapshot: point(15) }, { beforeRound: 16, snapshot: { ...point(16), state: {} } },
+    { beforeRound: 16, snapshot: { ...point(16), campaignId: "another" } },
+    { beforeRound: 16, snapshot: { ...point(16), state: { ...point(16).state, advisor: undefined } } },
+  ]) assert.equal((await change(invalid)).status, 400);
+  assert.deepEqual(await get("json/snapshotsIndex"), index);
+  await send("json/game", "PUT", { round: 3 });
+  assert.deepEqual(await (await change({ beforeRound: 3 })).json(), { ok: true, count: 2 });
+  assert.deepEqual((await get("json/snapshotsIndex")).entries.map((entry) => entry.round), [2, 1]);
+});

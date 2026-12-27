@@ -3202,7 +3202,7 @@ const SettingsMenu = ({
     onToggleTerrain,
     onOpenCheats,
     onOpenDebugConsole,
-    onOpenEvents,
+    onOpenTimeline,
     onOpenGameManagement,
     onClose,
     discordUrl,
@@ -3421,8 +3421,8 @@ const SettingsMenu = ({
                     {typeof onOpenCheats === "function" && (
                         <QuickAction title="Cheats" description="Reveal hidden information and edit the world" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
                     )}
-                    {typeof onOpenEvents === "function" && (
-                        <QuickAction title="Events / Timeline" description="Review the current turn and world history" symbol="time" onClick={() => runAndClose(onOpenEvents)} />
+                    {typeof onOpenTimeline === "function" && (
+                        <QuickAction title="Events / Timeline" description="Review your actions and the events between rounds" symbol="time" onClick={() => runAndClose(onOpenTimeline)} />
                     )}
                     {/* This branch's own tool, in the same row: every AI call with its prompt,
                         answer and cost. Continuum has no counterpart. */}

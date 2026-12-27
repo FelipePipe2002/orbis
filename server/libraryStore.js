@@ -38,7 +38,7 @@ import {
   normalizeMissingBasemap,
   pickHubProvenance,
 } from "./hubProvenance.js";
-import { planRestorePointSlots, publicRestorePointIndex } from "./restorePoints.js";
+import { changeRestorePointSlots, checkRestorePointChange, checkRoundRestore, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
 import { scenarioMusicField } from "./scenarioMusic.js";
 import { scenarioLanguagePack, scenarioLanguagesField, withoutScenarioLanguages } from "./scenarioLanguages.js";
 import { musicTracksDropped, usedMusicTrackIds } from "./keptMusic.js";
@@ -3572,8 +3572,12 @@ const restorePointFileFor = (id, attempt) => {
   return attempt ? `${base}-${attempt}.json` : `${base}.json`;
 };
 
-const readRestorePointIndex = (gameId) => {
-  const index = readJsonFile(getGameJsonPath(gameId, "snapshotsIndex"), null);
+const readRestorePointIndex = (gameId, { strict = false } = {}) => {
+  const target = getGameJsonPath(gameId, "snapshotsIndex");
+  const index = readJsonFile(target, null);
+  if (strict && fs.existsSync(target) && (index?.version !== RESTORE_POINT_INDEX_VERSION || !Array.isArray(index.entries))) {
+    throw new Error("The restore point index could not be read.");
+  }
   // An index of the old kind (a stamp, no files) only described snapshots.json.
   return index?.version === RESTORE_POINT_INDEX_VERSION && Array.isArray(index.entries) ? index.entries : [];
 };
@@ -3581,8 +3585,12 @@ const readRestorePointIndex = (gameId) => {
 // Replaces the game's restore points with `list`, writing only those not
 // already stored (`reuse: false` writes them all, for a list from outside).
 const storeRestorePoints = (gameId, list, { reuse = true } = {}) => {
+  const plan = planRestorePointSlots(readRestorePointIndex(gameId), list, { slotFor: restorePointFileFor, reuse });
+  return writeRestorePointFiles(gameId, plan);
+};
+
+const writeRestorePointFiles = (gameId, { entries, writes }) => {
   const directory = restorePointDirectory(gameId);
-  const { entries, writes } = planRestorePointSlots(readRestorePointIndex(gameId), list, { slotFor: restorePointFileFor, reuse });
   // The files first, then the index that names them, then whatever it no longer
   // names (the restore point that fell off the end, or a file a crash left).
   for (const { slot, snapshot } of writes) writeJsonFileAtomic(path.join(directory, slot), snapshot);
@@ -3595,6 +3603,22 @@ const storeRestorePoints = (gameId, list, { reuse = true } = {}) => {
   }
   fs.rmSync(getGameJsonPath(gameId, "snapshots"), { force: true });
   return entries;
+};
+
+// A forward turn submits one restore point. Restoring a round discards
+// everything from that round onwards. The old bulk API remains for imports.
+const changeRuntimeRestorePoints = (change) => {
+  ensureGameStore();
+  const gameId = getActiveGameId();
+  if (!gameId || gameId !== change?.campaignId) throw new Error("This restore point belongs to another game.");
+  recoverPendingTurnCommit(gameId);
+  checkRestorePointChange(change, gameId, readJsonFile(getGameJsonPath(gameId, "game")));
+  ensureGameOwnerSchema(gameId);
+  moveLegacyRestorePoints(gameId);
+  const prior = readRestorePointIndex(gameId, { strict: true });
+  const plan = changeRestorePointSlots(prior, change, restorePointFileFor);
+  writeRestorePointFiles(gameId, plan);
+  return { ok: true, count: plan.entries.length };
 };
 
 const moveLegacyRestorePoints = (gameId) => {
@@ -3666,7 +3690,7 @@ const validateTurnCommitShape = (payload) => {
   }
 };
 
-const canonicalizeTurnCommit = (payload) => {
+const canonicalizeTurnCommit = (payload, restoring = false) => {
   validateTurnCommitShape(payload);
   const world = canonicalizeWorldCountryRefs(payload.world);
   return {
@@ -3676,6 +3700,7 @@ const canonicalizeTurnCommit = (payload) => {
     game: canonicalizeGameCountry(payload.game, world),
     colors: canonicalizeColorKeys(payload.colors, world),
     world,
+    ...(restoring ? restoreRoundExtras(payload) : {}),
   };
 };
 
@@ -3690,6 +3715,13 @@ const ensureRuntimeWriteGameId = () => {
   return activeGameId;
 };
 
+// Idempotent on recovery: the previous run may already have replaced the
+// index and removed the chosen point, or just written the game clock.
+const finishRoundRestore = (gameId, round) => {
+  const prior = readRestorePointIndex(gameId, { strict: true });
+  writeRestorePointFiles(gameId, changeRestorePointSlots(prior, { beforeRound: round }, restorePointFileFor));
+};
+
 // A journal means a complete generation was accepted, but the process stopped
 // between per-file atomic replacements. Recovery always rolls forward to that
 // exact generation so readers never stay on a permanently mixed save.
@@ -3701,8 +3733,13 @@ const recoverPendingTurnCommit = (gameId) => {
   if (!journal || journal.version !== 1 || !journal.assets) {
     throw new Error(`Invalid pending turn commit journal for ${gameId}.`);
   }
-  const assets = canonicalizeTurnCommit(journal.assets);
-  for (const key of TURN_COMMIT_ASSET_KEYS) writeJsonFileAtomic(getGameJsonPath(gameId, key), assets[key]);
+  const restoring = journal.restoreRound !== undefined;
+  const assets = canonicalizeTurnCommit(journal.assets, restoring);
+  if (restoring && (!Number.isSafeInteger(journal.restoreRound) || journal.restoreRound < 1 || journal.restoreRound !== assets.game.round)) {
+    throw new Error("Invalid round in the restore journal.");
+  }
+  for (const key of Object.keys(assets)) writeJsonFileAtomic(getGameJsonPath(gameId, key), assets[key]);
+  if (restoring) finishRoundRestore(gameId, journal.restoreRound);
   fs.rmSync(journalPath, { force: true });
   writeGameMeta(gameId, {});
   return true;
@@ -3719,6 +3756,8 @@ const writeRuntimeTurnState = (payload, { failAfterAssetIndex = -1 } = {}) => {
   // it ran must be refused, not first given a new "<scenario> Session" to land
   // beside.
   const expectedGameId = String(payload?.expectedGameId ?? "").trim();
+  const restoring = payload?.restoreRound !== undefined;
+  if (restoring && !expectedGameId) throw new Error("A restore requires the active game id.");
   if (expectedGameId) {
     const currentGameId = getActiveGameId();
     if (expectedGameId !== currentGameId) {
@@ -3729,16 +3768,22 @@ const writeRuntimeTurnState = (payload, { failAfterAssetIndex = -1 } = {}) => {
   }
   const activeGameId = ensureRuntimeWriteGameId();
   recoverPendingTurnCommit(activeGameId);
-  const assets = canonicalizeTurnCommit(payload);
+  const assets = canonicalizeTurnCommit(payload, restoring);
+  let plan;
+  if (restoring) {
+    const target = restorePointPath(activeGameId, payload.restoreRound?.id);
+    checkRoundRestore(payload, activeGameId, readJsonFile(getGameJsonPath(activeGameId, "game")), target && readJsonFile(target));
+    plan = changeRestorePointSlots(readRestorePointIndex(activeGameId, { strict: true }), { beforeRound: payload.restoreRound.round }, restorePointFileFor);
+  }
   const transactionId = `turn-${Date.now()}-${process.pid}-${Math.random().toString(16).slice(2)}`;
   const journalPath = turnCommitJournalPath(activeGameId);
-  writeJsonFileAtomic(journalPath, { version: 1, transactionId, createdAt: new Date().toISOString(), assets });
+  writeJsonFileAtomic(journalPath, { version: 1, transactionId, createdAt: new Date().toISOString(), assets, ...(restoring ? { restoreRound: payload.restoreRound.round } : {}) });
 
-  for (let index = 0; index < TURN_COMMIT_ASSET_KEYS.length; index += 1) {
-    const key = TURN_COMMIT_ASSET_KEYS[index];
+  for (const [index, key] of Object.keys(assets).entries()) {
     writeJsonFileAtomic(getGameJsonPath(activeGameId, key), assets[key]);
     if (index === failAfterAssetIndex) throw new Error(`Injected turn-commit failure after ${key}.`);
   }
+  if (restoring) writeRestorePointFiles(activeGameId, plan);
 
   fs.rmSync(journalPath, { force: true });
   writeGameMeta(activeGameId, {});
@@ -4907,6 +4952,7 @@ const resolveRuntimeRestorePoint = (snapshotId) => {
   ensureGameStore();
   const activeGame = getActiveGameSummary();
   if (!activeGame?.id) return null;
+  recoverPendingTurnCommit(activeGame.id);
   // The rename migration discards restore points that predate it.
   ensureGameOwnerSchema(activeGame.id);
   return restorePointPath(activeGame.id, String(snapshotId ?? ""));
@@ -4948,6 +4994,7 @@ const removeGameParkedTurn = (gameId) => {
 };
 
 export {
+  changeRuntimeRestorePoints,
   createGame,
   createScenario,
   deleteGame,

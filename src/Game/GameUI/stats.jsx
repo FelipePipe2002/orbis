@@ -6,12 +6,13 @@ import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrima
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import { createPortal } from "react-dom";
-import { JSON_URLS, getNationFlags, getNationTags, getPrimedScenarioRegionCatalog, readJson, reportPerfOperation } from "../../runtime/assets.js";
+import { JSON_URLS, getNationFlags, getNationTags, getPrimedScenarioRegionCatalog, loadRollbackSnapshot, loadRollbackSnapshotIndex, reportPerfOperation } from "../../runtime/assets.js";
+import { restorePointsFor } from "../../runtime/turnCommit.js";
 import { useActiveFeatures } from "../../runtime/gameFeatures.js";
 import { groupsOnTerritory } from "../../runtime/groups.js";
 import { extendBounds } from "./eventFocus.js";
 import { showEventOnTimeline, warTimelineEventId, warTimelineEventOpensWar } from "./turnReveal.js";
-import { isPolityLandless, readGameData, readWorldStateView, writeWorldState } from "../../runtime/gameState.js";
+import { isPolityLandless, mutateWorldState, readGameData, readWorldStateView } from "../../runtime/gameState.js";
 import { useLibraryState } from "../../runtime/library.js";
 import { useCountryDisplayName } from "../../runtime/polityNames.js";
 import { buildPolityIdentityIndex, resolvePolityIdentity } from "../../runtime/polityIdentity.js";
@@ -2255,23 +2256,19 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
         return () => window.removeEventListener("oh:world-updated", onWorldUpdated);
     }, [active, targetCountry, player.code, player.date, player.gameKey, statSheetDefinition]);
 
-    // Advanced Statistics loads lazily. Existing permanent history wins, the
-    // rolling rollback window is harvested as a migration/backfill source, and the
-    // current sheet is appended as the newest point. Backfill is persisted so old
-    // snapshots may expire without erasing the graph we already recovered from them.
+    // Permanent history wins. For older saves, recover at most the twelve
+    // recent turns the original chart used, reading only one world at a time.
     useEffect(() => {
         if (!active || !advancedOpen || !targetCountry) return undefined;
+        if (activeGameId && player.gameKey !== activeGameId) return undefined;
         let cancelled = false;
 
         const loadHistory = async () => {
             setHistoryState((current) => ({ ...current, status: "loading", error: "" }));
             try {
-                const [world, snapshots] = await Promise.all([
+                const [world, index] = await Promise.all([
                     readWorldStateView({ force: false }),
-                    readJson(JSON_URLS.snapshots, {
-                        defaultValue: [],
-                        clone: false,
-                    }).catch(() => []),
+                    loadRollbackSnapshotIndex(),
                 ]);
                 if (cancelled) return;
 
@@ -2279,8 +2276,12 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 const persistentCount = (persistent[targetCountry] || []).length;
                 let recoveredHistory = {};
 
-                for (const snapshot of Array.isArray(snapshots) ? snapshots : []) {
-                    const snapshotWorld = snapshot?.state?.world || {};
+                for (const entry of restorePointsFor(index, { round: player.round }).slice(0, 12)) {
+                    const snapshot = await loadRollbackSnapshot(entry.id).catch(() => null);
+                    if (cancelled) return;
+                    if (!snapshot?.state?.world || snapshot.id !== entry.id) continue;
+                    if (snapshot.campaignId && activeGameId && snapshot.campaignId !== activeGameId) continue;
+                    const snapshotWorld = snapshot.state.world;
                     const snapshotKey = canonicalPolityKey(targetCountry, snapshotWorld) || targetCountry;
                     const snapshotSheet = snapshotWorld?.countryStats?.[snapshotKey] || snapshotWorld?.countryStats?.[targetCountry];
                     const sample = buildCountryStatHistorySample(snapshotSheet, {
@@ -2317,21 +2318,16 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                         // opening a chart cannot put a stale pre-turn world object back
                         // over newer canonical state. Only the compact history field is
                         // merged onto this freshest copy.
-                        const latestWorld = await readWorldStateView({ force: false });
-                        let latestHistory = mergeCountryStatsHistory(
-                            latestWorld?.countryStatsHistory,
-                            recoveredHistory,
-                        );
-                        const latestKey = canonicalPolityKey(targetCountry, latestWorld) || targetCountry;
-                        latestHistory = appendCountryStatHistorySample(
-                            latestHistory,
-                            targetCountry,
-                            latestWorld?.countryStats?.[latestKey] || latestWorld?.countryStats?.[targetCountry] || currentSheet,
-                            { date: player.date, round: player.round },
-                        );
-                        await writeWorldState({
-                            ...latestWorld,
-                            countryStatsHistory: latestHistory,
+                        await mutateWorldState((latestWorld) => {
+                            if (cancelled || isSimulationBusy()) return null;
+                            const latestKey = canonicalPolityKey(targetCountry, latestWorld) || targetCountry;
+                            const latestHistory = appendCountryStatHistorySample(
+                                mergeCountryStatsHistory(latestWorld?.countryStatsHistory, recoveredHistory),
+                                targetCountry,
+                                latestWorld?.countryStats?.[latestKey] || latestWorld?.countryStats?.[targetCountry] || currentSheet,
+                                { date: player.date, round: player.round },
+                            );
+                            return { ...latestWorld, countryStatsHistory: latestHistory };
                         });
                     } catch (error) {
                         console.warn("[stats 8B.3] rollback history backfill could not be persisted; chart remains available this session.", error);
@@ -2346,7 +2342,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
 
         loadHistory();
         return () => { cancelled = true; };
-    }, [active, advancedOpen, targetCountry, player.date, player.round, state.sheet]);
+    }, [active, activeGameId, advancedOpen, targetCountry, player.gameKey, player.date, player.round, state.sheet]);
 
     const sheet = state.sheet;
     const refreshMenuStep = refreshMenu.target === targetCountry && statsView === "economy" && state.status !== "loading"
