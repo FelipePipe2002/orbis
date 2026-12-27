@@ -1,0 +1,104 @@
+/*! Orbis — scenario editor, people and scenes, AGPL-3.0-or-later (see LICENSE). */
+[data-life-builder] {
+    container: life-builder / inline-size;
+    color: var(--orb-text);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+[data-life-builder] p, [data-life-builder] small {
+    color: var(--orb-muted);
+    font-size: var(--orb-small);
+    margin: 0 0 .7rem;
+}
+[data-life-builder] [role="alert"] { margin: .6rem 0 0; color: var(--orb-brass-bright); }
+[data-life-builder] .oh-author-empty { margin: .75rem 0 0; }
+.oh-author-line, .oh-author-tabs, .oh-author-check {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+.oh-author-line { justify-content: space-between; }
+[data-life-builder] button {
+    cursor: pointer;
+    font: inherit;
+    color: var(--orb-text);
+    border: 1px solid var(--orb-line-soft);
+    border-radius: var(--orb-radius-in);
+    min-height: 2.25rem;
+    padding: .35rem .8rem;
+    background: var(--orb-raised);
+}
+[data-life-builder] button:hover, [data-life-builder] button[aria-pressed="true"] {
+    border-color: var(--orb-brass-bright);
+    color: var(--orb-brass-bright);
+}
+[data-life-builder] :is(input, textarea, button):focus-visible {
+    outline: 2px solid var(--orb-brass-bright);
+    outline-offset: 2px;
+}
+[data-life-builder] .oh-author-add {
+    background: var(--orb-act);
+    border-color: var(--orb-act-edge);
+    color: var(--orb-act-ink);
+    font-weight: 600;
+}
+.oh-author-tabs b { margin-inline-start: .45em; font-variant-numeric: tabular-nums; }
+.oh-author-pane {
+    display: grid;
+    grid-template-columns: minmax(13rem, 28%) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.35rem;
+    margin: 1rem 0;
+    border-top: 1px solid var(--orb-line-soft);
+    padding-top: 1rem;
+}
+.oh-author-list { display: grid; gap: .3rem; max-height: 31rem; overflow-y: auto; padding: 3px; }
+.oh-author-list button { display: grid; gap: .2rem; text-align: start; min-width: 0; }
+.oh-author-list small { margin: 0; }
+.oh-author-fields { display: grid; gap: .85rem; min-width: 0; }
+.oh-author-field { display: grid; gap: .3rem; min-width: 0; }
+.oh-author-field > span, .oh-author-fields legend {
+    font-size: var(--orb-small);
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.oh-author-field input, .oh-author-field textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    background: var(--orb-raised);
+    color: var(--orb-text);
+    border: 1px solid var(--orb-line-soft);
+    border-radius: var(--orb-radius-in);
+    padding: .55rem .7rem;
+    font: inherit;
+    resize: vertical;
+}
+.oh-author-field input[readonly] { color: var(--orb-muted); }
+.oh-author-pair, .oh-author-skill {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .8rem;
+}
+.oh-author-skill { grid-template-columns: minmax(0, 1fr) 6rem auto; align-items: end; }
+.oh-author-fields fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .4rem 1.1rem;
+    min-inline-size: 0;
+    margin: 0;
+    padding: .5rem .8rem;
+    border: 1px solid var(--orb-line-soft);
+}
+.oh-author-check { cursor: pointer; flex-wrap: nowrap; min-height: 2rem; }
+.oh-author-check input { accent-color: var(--orb-act); width: 1rem; height: 1rem; margin: 0; }
+.oh-author-delete { justify-self: start; }
+@container life-builder (width > 42rem) {
+    .oh-author-list { position: sticky; top: .5rem; max-height: min(31rem, 65vh); }
+}
+@container life-builder (max-width: 42rem) {
+    .oh-author-pane, .oh-author-pair { grid-template-columns: minmax(0, 1fr); }
+    .oh-author-list { max-height: 12rem; }
+}

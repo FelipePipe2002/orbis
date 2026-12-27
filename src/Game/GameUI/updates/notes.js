@@ -93,6 +93,7 @@ const NEW_UPDATES = [
           "Lessons and personal practice now count separately. Your diary shows how much each plan added.",
           "Practising a skill can unlock new abilities. Find them in Myself and try them in your next plan.",
           "A scenario can now keep score when you face a rival. Check the standings in Myself.",
+          "In the Scenario Editor, open World to create a cast, choose playable characters and plan story events.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

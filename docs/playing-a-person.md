@@ -340,6 +340,16 @@ The facts table reads that day's conversations. It asks for the exact words that
 
 ## A world to live in
 
+### Make a cast and a story
+
+In **Scenario Editor → World → Lives and stories**, choose **Add person**. Give each person a different name and a role. Add a wish and skills if you want to. Mark a person **Playable character** to let a player begin as them. Give them a starting town and age. A character with a birth date already gets their age from the calendar.
+
+Choose **Story events → Add event**. Set a date after the game begins and select the people involved. Put what is visible in **What the player sees**. Keep the explanation or a secret in **What happens behind the scenes**. For a playable person who should decide what to do, select them as a participant and choose **Pause for a choice**. Say where to stop. The normal calendar rules for nearby decisions still apply.
+
+For a newsroom story, the first event might put a shipping receipt in a reporter's hands. In a second event, let the clerk offer to show a ledger. Select the receipt event under **Earlier events** and put each necessary fact on its own line. A third date can bring the broadcast deadline. Save and reopen the scenario to review the cast and dates.
+
+The editor uses the existing cast and story records. Remove links before deleting a referenced entry. Annual dates, advanced school rules and character settings that the form does not expose are preserved. Leaving the form empty keeps a normal world unchanged. The writing guide remains under **Prompts**. Editing a scenario affects games made from it in the future.
+
 "I want to be able to play the complete story as a new character or one of them", with "points in history … hidden to the player, so that it does not happen that those things do not happen because the AI forgot" (a player, 2026-12-24). A scenario may carry `world.life` (`runtime/lifeWorld.js`, whose head lists every field): what holds there, its money, paper, school and people, and its story. Nothing in the app knows which world it is. A game with it is lived only: no country is simulated.
 
 - **The story is the author's, its days the game's.** A point has a date, what is behind it (`truth`), what can be seen (`seen`), where it stands when it is the player's to act (`opens`) and what is said after (`public`). `storyDue` finds what falls into a stretch of days; the days stop at the first that is theirs. Who only stands near is told what they see. What a year always brings is one point with `yearly`.

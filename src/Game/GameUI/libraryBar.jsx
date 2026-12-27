@@ -102,6 +102,8 @@ import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { worldWithPerson } from "../../runtime/person.js";
 import { normalizeLifeGuide } from "../../runtime/lifeGuide.js";
 import { LifeGuideEditor } from "./LifeGuideEditor.jsx";
+import { LifeWorldEditor } from "./LifeWorldEditor.jsx";
+import { lifePatch, lifeProblem } from "../../runtime/lifeEditor.js";
 import { buildScenarioCountryOptions, isOfferedCountry, seededWorldOf, worldWithFaction, worldWithPlayerGroup } from "../../runtime/newGameWorld.js";
 import { saveBlobToDisk } from "../../runtime/saveFile.js";
 import { acceptFor } from "../../runtime/fileAccept.js";
@@ -523,6 +525,7 @@ const buildScenarioEditorState = (details) => {
   const world = details?.data?.world ?? {};
 
   return {
+    lifeDraft: null,
     accentColor: scenario.accentColor ?? DEFAULT_ACCENT_COLOR,
     allowedUnitTypes: Array.isArray(world.allowedUnitTypes) ? world.allowedUnitTypes : [...UNIT_TYPES],
     country: game.country ?? "",
@@ -1712,6 +1715,8 @@ const EditorDrawer = ({
               </div>
             </div>
           </div>
+          {kind === "scenario" && <LifeWorldEditor original={details.data?.world?.life} start={formState.gameDate}
+            cardStyle={editorCardStyle} titleStyle={editorCardTitleStyle} value={formState.lifeDraft} onChange={draft => onChange("lifeDraft", draft)} />}
           {kind === "scenario" && (
             <div style={editorCardStyle}>
               <div style={editorCardTitleStyle}>Deployable Troop Types</div>
@@ -3123,6 +3128,10 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   };
 
   const handleEditorChange = (field, value) => {
+    if (editorError && editorKind === "scenario" && (field === "lifeDraft" || field === "gameDate")
+        && editorError === lifeProblem(editorDetails?.data?.world?.life, editorState?.lifeDraft, editorState?.gameDate)) {
+      setEditorError(null);
+    }
     setEditorState((current) => ({
       ...current,
       [field]: value,
@@ -3221,6 +3230,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           subtitle: editorState.subtitle,
           world: {
             ...currentWorld,
+            ...lifePatch(currentWorld.life, editorState.lifeDraft, editorState.gameDate),
             allowedUnitTypes: Array.isArray(editorState.allowedUnitTypes)
               ? editorState.allowedUnitTypes
               : [...UNIT_TYPES],
