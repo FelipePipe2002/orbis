@@ -39,6 +39,7 @@ const Plan = ({ secret, country, onOpen }) => (
             <span>{secret.found}</span>{secret.knownDate ? " · " : ""}<span>{onDay(secret.knownDate)}</span>{" · "}<span>{secret.status === "running" ? "Still going on" : "It has ended"}</span>
         </div>
         {secret.outcome && <p data-no-translate style={BODY}>{onDay(secret.outcome.date)} · {secret.outcome.title}</p>}
+        {secret.lastUse && <Line label="Last cited in an order">{`${onDay(secret.lastUse.date)} · ${secret.lastUse.title}`}</Line>}
     </div>
 );
 

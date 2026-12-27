@@ -9,8 +9,58 @@ import {
   resolveEspionage, setCoverStory, signalClarity, suspicionChance, turnChance, turnSpy,
 } from "./spycraft.js";
 import { isSeal, newSeal, openExchange, openText, sealExchange, sealText } from "./spySeal.js";
+import { normalizeWorldState } from "./gameState.js";
+import { courtForPlayer } from "./courts.js";
 
 const P = "France";
+
+const projectIntel = () => {
+  const agent = { id: "it", owner: "Italy", target: P, status: "active" };
+  const secret = { id: "s", ownerCode: P, secrecy: "covert", name: "Bluebird", status: "active",
+    summary: "The courier moves sealed boxes across the river under the old stone bridge." };
+  const world = { spies: [agent], projects: [secret], intelligence: { Italy: 85, France: 35 } };
+  const options = { playerPolity: P, date: "2030-02-01", days: 30 };
+  const resolve = (round, patch, extra) => resolveEspionage({ ...world, ...patch }, { ...options, round, ...extra });
+  const round = Array.from({ length: 60 }, (_, i) => i + 1).find((n) => resolve(n).spies[0].findings?.length);
+  assert.ok(round);
+  return { agent, secret, world, roll: (patch, extra) => resolve(round, patch, extra) };
+};
+
+test("a foreign service retains only its dated, redacted discovery after the project ends", () => {
+  const { roll, world, secret } = projectIntel();
+  const result = roll();
+  const [found] = result.spies[0].findings;
+  assert.equal(found.projectId, secret.id);
+  assert.equal(found.date, "2030-02-01");
+  assert.match(found.text, /█/);
+  assert.deepEqual(result, roll());
+  const saved = normalizeWorldState(JSON.parse(JSON.stringify({ ...world, projects: [], spies: result.spies })));
+  assert.deepEqual(saved.spies[0].findings, [found]);
+  const brief = (nation) => foreignAgentBrief(saved, nation, { playerPolity: P });
+  assert.ok(brief("Italy").includes(found.text));
+  assert.equal(brief("Spain"), "");
+  assert.ok(!JSON.stringify([result.events, result.notices, courtForPlayer(saved, "Italy")]).includes(found.text));
+  saved.spies[0].status = "exposed";
+  assert.ok(brief("Italy").includes(found.text));
+  saved.spies[0].status = "turned";
+  saved.spies[0].coverStory = "The harbour is closed.";
+  assert.match(brief("Italy"), /harbour/);
+  assert.ok(!brief("Italy").includes(found.text));
+});
+
+test("no discoveries from a cover story, another player's projects or a private life", () => {
+  const { agent, roll, secret } = projectIntel();
+  for (const row of [
+    { ...secret, status: "complete" }, { ...secret, ownerCode: "Spain" }, { ...secret, secrecy: "public" },
+  ]) assert.ok(!roll({ projects: [row] }).spies[0].findings);
+  for (const status of ["turned", "recalled", "discovered", "exposed"]) {
+    assert.ok(!roll({ spies: [{ ...agent, status }] }).spies[0].findings);
+  }
+  assert.ok(!roll({ person: { name: "A" } }).spies[0].findings);
+  assert.ok(!roll({}, { days: 0 }).spies[0].findings);
+  assert.ok(!roll({ projects: [{ ...secret, ownerCode: "" }] }, { playerPolities: [P, "Spain"] }).spies[0].findings);
+  assert.ok(!roll({}, { playerPolities: [P, "Italy"] }).spies[0].findings);
+});
 
 test("intelligence defaults to ordinary, clamps, and rounds", () => {
   assert.equal(intelligenceOf({}, P), DEFAULT_INTELLIGENCE);

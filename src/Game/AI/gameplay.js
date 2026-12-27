@@ -522,7 +522,7 @@ import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf,
 import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
-import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, publishedCourtTurn, runningPlans, withCourtsTurn } from "../../runtime/courts.js";
+import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { withOccupationCosts } from "../../runtime/occupation.js";
 import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
@@ -10577,6 +10577,7 @@ const applySimulationResult = async ({
     ? resolveEspionage(worldWithImpacts, {
       round: nextGame.round,
       date: nextGame.gameDate,
+      days: turnDays(baseGame, nextGame),
       playerPolity: normalizeString(baseGame.country),
       candidates: espionageCandidates,
       // Several people play: an agent caught in any of their countries waits
@@ -11016,6 +11017,11 @@ const applySimulationResult = async ({
   // The structures this turn built for a Project, linked to it now that both
   // the map and the board are final (nativeStructureDirector.js).
   worldWithImpacts = linkStructuresToProjects(worldWithImpacts, result.structureLinks);
+  if (result.clearActions && !livesAsPerson(baseWorld) && humanCountriesOf(baseGame).length <= 1) {
+    worldWithImpacts = withCitedPlans(worldWithImpacts, baseWorld, {
+      player: baseGame.country, actions: normalizeActions(baseActions), events: freshEvents, outcomes: result.orderOutcomes,
+    });
+  }
 
   // A milestone whose date this skip passed with nothing said about it is late,
   // not still pending (playerFocus.js): the Board says so, and the next skip is

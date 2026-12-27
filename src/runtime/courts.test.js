@@ -2,10 +2,24 @@
 // Run: node --test src/runtime/courts.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courtForPlayer, isCovertOrder, knownPlans, planCourts, runningPlans, withCourtsTurn } from "./courts.js";
+import { courtForPlayer, isCovertOrder, knownPlans, planCourts, runningPlans, withCitedPlans, withCourtsTurn } from "./courts.js";
 import { normalizeWorldState } from "./gameState.js";
 
 const relation = (b, score) => ({ id: `r-${b}`, a: "Argentina", b, score });
+
+test("only an answered order quoting an already known secret records a use", () => {
+  const world = normalizeWorldState({ courts: { South: { plans: [{ ...plan, known: "inquiry", id: "found" }] } } });
+  const event = { id: "front", title: "Border strengthened", date: "2017-01-05", impacts: { actionIds: ["a"] } };
+  const action = { id: "a", status: "planned", text: `Guard the pass. Our report says “${plan.text}”` };
+  const check = (changes, before = world) => withCitedPlans(world, before, { player: "North", actions: [action], events: [event], ...changes });
+  assert.equal(check({}, {}), world);
+  assert.equal(check({ outcomes: { a: "refused" } }), world);
+  assert.equal(check({ events: [] }), world);
+  assert.equal(check({ actions: [{ ...action, text: "Meet the South." }] }), world);
+  const [record] = knownPlans(normalizeWorldState(JSON.parse(JSON.stringify(check()))));
+  assert.deepEqual(record.secret.lastUse, { eventId: "front", orderId: "a", by: "North", title: event.title, date: event.date });
+  assert.equal(knownPlans(world)[0].secret.lastUse, undefined);
+});
 
 test("Intelligence pools only discovered plans across countries, newest discovery first", () => {
   const saved = normalizeWorldState({ courts: {

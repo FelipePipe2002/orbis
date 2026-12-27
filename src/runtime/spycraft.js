@@ -118,16 +118,27 @@ const normalizeOperationRecords = (list) => (Array.isArray(list) ? list : [])
   .filter(Boolean)
   .slice(-MAX_OPERATIONS_KEPT);
 
+// What a foreign service actually intercepted, frozen at the clarity and
+// project description of that day. Keep these fragments out of public news.
+const reportsOf = (entry) => (Array.isArray(entry?.findings) ? entry.findings : [])
+  .map((row) => ({
+    projectId: String(row?.projectId ?? "").trim().slice(0, 160),
+    date: String(row?.date ?? "").trim().slice(0, 20),
+    text: String(row?.text ?? "").trim().slice(0, 240),
+  })).filter((row) => row.projectId && row.date && row.text).slice(-4);
+
 export const spyTasking = (entry) => {
   const focus = COLLECTION_FOCI.includes(entry?.focus) ? entry.focus : "diplomacy";
   const mission = normalizeMission(entry?.mission);
   const assets = normalizeAssets(entry?.assets);
   const operations = normalizeOperationRecords(entry?.operations);
+  const findings = reportsOf(entry);
   return {
     ...(focus !== "diplomacy" ? { focus } : {}),
     ...(mission ? { mission } : {}),
     ...(assets.length ? { assets } : {}),
     ...(operations.length ? { operations } : {}),
+    ...(findings.length ? { findings } : {}),
     ...(entry?.identified === false ? { identified: false } : {}),
   };
 };
@@ -429,7 +440,8 @@ const EXPELLED_BY_TARGET = [
 ];
 const pickWording = (key, wordings) => wordings[Math.floor(draw(`${key}:wording`) * wordings.length)];
 
-export const resolveEspionage = (world, { round = 0, date = "", playerPolity = "", playerPolities = [], candidates = [], candidatesFor = null, operations = [] } = {}) => {
+export const AGENT_FINDS = 0.45;
+export const resolveEspionage = (world, { round = 0, date = "", days = 0, playerPolity = "", playerPolities = [], candidates = [], candidatesFor = null, operations = [] } = {}) => {
   const player = String(playerPolity ?? "").trim();
   const people = [...new Set([player, ...(Array.isArray(playerPolities) ? playerPolities : []).map((name) => String(name ?? "").trim())].filter(Boolean))];
   const shared = people.length > 1;
@@ -537,6 +549,27 @@ export const resolveEspionage = (world, { round = 0, date = "", playerPolity = "
     }
     return spy;
   });
+
+  // The service retains at most one new piece of intelligence from each
+  // surviving agent per turn. A new recruit starts reporting next turn.
+  if (days > 0 && date && !world?.person && Array.isArray(world?.projects)) {
+    const chance = AGENT_FINDS * Math.min(1.5, days / 30);
+    spies = spies.map((spy) => {
+      if (!spy.owner || isPerson(spy.owner) || !isPerson(spy.target) || spy.status !== "active") return spy;
+      const known = reportsOf(spy);
+      if (known.some((row) => row.date === date)) return spy;
+      const project = world.projects.find((row) => row?.id && row.name && row.secrecy === "covert"
+        && (row.ownerCode === spy.target || (!row.ownerCode && !shared && spy.target === player))
+        && ["active", "stalled", "proposed"].includes(row.status)
+        && !known.some((report) => report.projectId === row.id)
+        && roll(`${spy.id}:${row.id}:found`) < chance);
+      if (!project) return spy;
+      const source = [project.name, project.summary].filter(Boolean).join(". ").slice(0, 240);
+      const text = redactText(source, signalClarity(intel(spy.owner), intel(spy.target)), `${spy.id}:${project.id}`);
+      if (!/[\p{L}\p{N}]/u.test(text)) return spy;
+      return { ...spy, findings: [...known, { projectId: project.id, date, text }].slice(-4) };
+    });
+  }
 
   // Other polities plant spies in the player, and in every other person's
   // country. A person's own agents are that person's to place: no person is a
@@ -746,14 +779,20 @@ export const espionageBrief = (world, intercepts, { playerPolity = "", hiddenTar
 // i18n-ignore: the model's briefing, never shown.
 export const foreignAgentBrief = (world, polity, { playerPolity = "", material = "" } = {}) => {
   const player = String(playerPolity ?? "").trim();
-  const spy = normalizeSpies(world?.spies).find((s) => s.owner === polity && s.target === player && isLive(s));
-  if (!spy) return "";
+  const sources = normalizeSpies(world?.spies).filter((s) => s.owner === polity && s.target === player);
+  const spy = sources.find(isLive);
+  const earlier = sources.flatMap(reportsOf).slice(-4);
+  const record = earlier.length ? [
+    "Your service previously learned these fragments. They may be stale. Keep sources and undisclosed details private.",
+    ...earlier.map((report) => `${report.date} — ${report.text}`),
+  ].join("\n") : "";
+  if (!spy) return record;
   if (spy.status === "turned") {
     return spy.coverStory
       ? `Your agent inside ${player} reports: "${spy.coverStory}". You believe this.`
       : `Your agent inside ${player} has sent nothing of substance lately.`;
   }
-  if (!material) return `You have an agent inside ${player}, but they have reported nothing this period.`;
+  if (!material) return record || `You have an agent inside ${player}, but they have reported nothing this period.`;
   const clarity = signalClarity(intelligenceOf(world, polity), intelligenceOf(world, player));
-  return `Your agent inside ${player} has obtained the following (partial — some of it is illegible):\n${redactText(material, clarity, `${spy.id}:material`)}`;
+  return [record, `Your agent inside ${player} has obtained the following (partial — some of it is illegible):\n${redactText(material, clarity, `${spy.id}:material`)}`].filter(Boolean).join("\n");
 };

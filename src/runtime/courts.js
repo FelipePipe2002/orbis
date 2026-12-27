@@ -15,7 +15,7 @@
 // surprise. What the player may see of a mind is `courtForPlayer`: never a plan
 // that has not come out. Plain data, no React and no AI, so node can test it.
 import { gameDateDayNumber } from "./gameDates.js";
-import { draw } from "./spycraft.js";
+import { AGENT_FINDS, draw } from "./spycraft.js";
 
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
 const fold = (value) => clean(value, 1e4).toLowerCase();
@@ -42,6 +42,10 @@ const normalizePlan = (raw) => {
     id: clean(raw.id, 120), kind, text, against: clean(raw.against, 80), date: clean(raw.date, 20), endsBy: clean(raw.endsBy, 20),
     ...(raw.status === "done" && clean(raw.outcome?.title) ? { outcome: {
       title: clean(raw.outcome.title, 160), date: clean(raw.outcome.date, 20), eventId: clean(raw.outcome.eventId, 160),
+    } } : {}),
+    ...(Object.hasOwn(FOUND_BY, raw.known) && clean(raw.lastUse?.eventId) ? { lastUse: {
+      eventId: clean(raw.lastUse.eventId, 160), orderId: clean(raw.lastUse.orderId, 160), by: clean(raw.lastUse.by, 80),
+      title: clean(raw.lastUse.title, 160), date: clean(raw.lastUse.date, 20),
     } } : {}),
     status: raw.status === "done" ? "done" : "running", ...(Object.hasOwn(FOUND_BY, clean(raw.known)) ? { known: clean(raw.known), knownDate: clean(raw.knownDate, 20) } : {}),
   };
@@ -82,6 +86,29 @@ export const knownPlans = (world) => Object.keys(world?.courts ?? {})
   })
   .sort((a, b) => (gameDateDayNumber(b.secret.knownDate) ?? -Infinity) - (gameDateDayNumber(a.secret.knownDate) ?? -Infinity)
     || a.country.localeCompare(b.country));
+
+// Quoting a known report in an order ties it to the event that answered the
+// order. Neither mentioning a country nor learning a new secret proves use.
+const quoted = (value) => fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const withCitedPlans = (world, before, { player, actions, events, outcomes } = {}) => {
+  const orders = list(actions).filter((row) => row?.id && row.status === "planned" && row.kind !== "chat"
+    && outcomes?.[row.id] !== "refused" && (!row.ownerCode || same(row.ownerCode, player)));
+  if (!orders.length) return world;
+  const courts = { ...world.courts };
+  let changed = false;
+  for (const { country, secret } of knownPlans(before)) {
+    const words = quoted(secret.text);
+    if (!secret.id || words.length < 12 || !Object.hasOwn(courts, country)) continue;
+    const order = orders.find((row) => ` ${quoted(row.text)} `.includes(` ${words} `));
+    const event = order && list(events).find((row) => row.id && list(row.impacts?.actionIds).includes(order.id));
+    if (!event) continue;
+    const current = courts[country];
+    const lastUse = { eventId: event.id, orderId: order.id, by: player, title: event.title, date: event.date };
+    courts[country] = { ...current, plans: current.plans.map((plan) => plan.id === secret.id ? { ...plan, lastUse } : plan) };
+    changed = true;
+  }
+  return changed ? { ...world, courts } : world;
+};
 
 // A government can remember another country's dealings with it even after
 // their shared event has left the recent news. Only use the public record.
@@ -127,7 +154,6 @@ export const playersWar = (world, player) => activeWars(world).find((war) => sid
 const hasAgent = (world, player, country) => list(world?.spies).some((spy) => same(spy?.owner, player) && same(spy?.target, country) && fold(spy?.status) === "active");
 
 const TABLE_MOST = 15;
-const AGENT_FINDS = 0.45;
 const RUMOUR = 0.07;
 const INQUIRY_FINDS = { withAgent: 0.8, without: 0.45 };
 

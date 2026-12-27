@@ -100,6 +100,7 @@ const NEW_UPDATES = [
           "Projects can advance quietly. Their history only links to events that concern them.",
           "Governments weigh pressure at home and past dealings abroad. New leaders can rethink old grudges.",
           "Open Intelligence to see discovered plans across countries and how they ended.",
+          "Quote a discovered plan in an order to track the result. Foreign agents can also learn about your covert projects.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",
           "Eight more countries in the 2026 scenario start with political parties and parliamentary seats.",
           "Follow election pledges in Projects. Trade deals now record suspensions and cancellations.",
