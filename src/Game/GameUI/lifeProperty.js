@@ -1,5 +1,7 @@
 /*! Orbis — what the player knows they own or may do, AGPL-3.0-or-later (see LICENSE). */
 import { visibleRecord } from "./roundRows.js";
+import { abilityList } from "../../runtime/skills.js";
+import { translateNow } from "../../runtime/translator.js";
 
 // The same public values feed Myself and the round comparison. A loan does
 // not transfer title. Never display the narrator's notes or a private fact.
@@ -17,5 +19,6 @@ export function lifeProperty(person) {
     return [
         { label: "What you own", items: [...owned] },
         { label: "Permission from", items: [...allowed] },
+        { label: "What you can do", items: person?.ready ? abilityList(person.skills, translateNow).map(one => one.skill + " · " + one.title) : [] },
     ].filter(group => group.items.length);
 }

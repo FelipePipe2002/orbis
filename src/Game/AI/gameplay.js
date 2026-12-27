@@ -568,7 +568,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene, spokenByPlayer } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, withNewLeader, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20964,7 +20964,10 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       pages.push(...some.flatMap(({ nr }) => [...got, ...more].find((page) => page.nr === nr) ?? []));
     }
     if (pages.length < events.length / 2) throw new Error("Too few pages came.");
-    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, { ...there, residence: termAt(life, person, targetDate) }), signal }), writer, { last: pages.at(-1).text, pages });
+    // Ask for a name during the existing reading. The actual elapsed
+    // days below decide which steps were earned, including on a rewind.
+    const steps = practiceFor(person, judged, diffGameDays(from, targetDate) || 0, lessonDays(life, person, from, targetDate)).crossed.slice(0, 3);
+    const left = readLeft(await askLocalModel(PERSON_LEFT_TASK, { ...buildLeftRequest(writer, pages, { ...there, residence: termAt(life, person, targetDate), steps }), signal }), writer, { last: pages.at(-1).text, pages, steps });
     // Where each page is, for the map: a town it names, or else where they live in these days.
     try {
       const gazetteer = buildPlacementGazetteer(await lazyLookupContext({ world: bundle.world })(), bundle.world);
@@ -20984,6 +20987,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       acts: given.acts.map((act, index) => ({ ...act, ...page(told.a[index], {}), feels: act.idea ? act.feels : act.because || act.about === ABOUT.quarrel ? "colder" : [ABOUT.good, ABOUT.invites].includes(act.about) ? "closer" : "the same" })).filter((act) => act.story),
       news: given.news.map((piece, index) => ({ date: piece.date, does: piece.time?.does, mood: piece.time ? "worse" : undefined, ...page(told.n[index], {}) })).filter((piece) => piece.story),
       story: given.points.map((point, index) => ({ point: seen[index], ...(point.plan ? { plan: point.plan, ...(point.plan.hangs ? { hangs: true } : {}) } : {}), ...page(told.s[index], { title: point.title, story: point.sight, lines: [] }) })),
+      ...(left.abilities ? { abilities: left.abilities } : {}),
       between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...page(one, {}) })),
       letters: Object.fromEntries(letters.map((one, index) => [one.at, page(told.o[index], null)])),
       bonds: left.bonds, met: left.met, ...(asker && left.ask ? { ask: { who: asker, text: left.ask, date: pages.at(-1).date } } : {}),

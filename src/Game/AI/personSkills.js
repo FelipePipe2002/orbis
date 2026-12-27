@@ -7,7 +7,7 @@
 // words; runtime/skills.js knows what they are worth.
 
 import { seemsOf } from "../../runtime/lore.js";
-import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
+import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, abilityList, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
 import { canChooseApproach, hash, personNamed, splitWords, sumNamed } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
@@ -113,6 +113,7 @@ const amountAtStake = (person, plan) => !plan.pursuit && !plan.day && canChooseA
   && sumNamed(plan.text, person.money?.unit || "$");
 export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
   const names = person.skills.map((skill) => skill.name);
+  const abilities = abilityList(person.skills).map(one => one.skill + " · " + one.title);
   const named = [...new Set(plans.map((plan) => personNamed(person, plan.text)).filter((one) => one?.skills?.length))];
   return {
     tool: { name: "submit_needs", description: "What each plan asks for, and what it teaches.", schema: record(Object.fromEntries(plans.map((plan, index) => [`plan${index + 1}`, record({
@@ -122,6 +123,7 @@ export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
         expense: words(0, 160, "Copy the exact phrase where the player says they spend money to make the attempt, including the amount. Otherwise empty."),
       } : {}),
       uses: pick([NOTHING, ...names, NEW], "What it comes off or fails by. Nothing, for what anybody can simply do: a visit, a purchase, a journey."),
+      ...(abilities.length ? { technique: pick([NOTHING, ...abilities], "Only for a test or contest. Which earned technique does this plan directly use? Pick nothing if the subject alone matches.") } : {}),
       // (Named before it is looked for in the list; and of what everybody has, only what the body can be trained
       // in is offered below: a night school in German was "Intelligence".)
       subject: words(0, SKILL_NAME_MOST, "What is practised or tried out, as a school would name the whole subject and not a part of it, in one or two words. Empty where it is neither."),
@@ -153,6 +155,7 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
   const cost = tried && one?.spending === SPEND && amountAtStake(person, plan);
   const prepaid = cost && cost <= person.money?.inHand && plan.text.includes(expense) && sumNamed(expense, person.money.unit) === cost;
   const skill = named(one?.uses);
+  const technique = tried && skill && abilityList([skill]).find(option => one.technique === option.skill + " · " + option.title);
   // Against somebody they know, it goes by how good that one is at it.
   const rival = tried && skill ? [personNamed(person, plan.text)].find((other) => one.kind === KIND.contest && other?.skills?.length) : null;
   const theirs = rival ? rival.skills.find((other) => fold(other.name) === fold(skill.name))?.value ?? (skill.general ? 50 : 8) : null;
@@ -162,6 +165,7 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
     ...(one?.kind === KIND.neither ? { simple: true } : {}),
     ...(tried ? { tried: true } : {}),
     ...(prepaid ? { prepaid: true } : {}),
+    ...(technique && (rival || NEEDS[one.needs]) ? { technique: technique.title } : {}),
     ...(trains ? { trains } : {}),
     ...(rival ? { skill, rival: { name: rival.name, value: theirs } } : skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),
     // (What is tried out for the first time is not learned by it.)

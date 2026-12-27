@@ -626,7 +626,8 @@ export function planLuck(person, plan, round, difficulty) {
   const gap = plan.rival ? plan.skill.value - plan.rival.value : gapOf(plan.skill, plan.needs);
   if (gap !== null && gap <= FAR_BELOW) return "beyond";
   const lean = !atStake(plan) ? 0 : plan.approach === "careful" ? 0.12 : plan.approach === "bold" ? -0.12 : 0;
-  return luckOf(`${round}:${plan.id}`, difficulty, leanFor(person, plan.text) + leanOfGap(gap) + lean);
+  const advantage = plan.technique && atStake(plan) ? 0.1 : 0;
+  return luckOf(`${round}:${plan.id}`, difficulty, leanFor(person, plan.text) + leanOfGap(gap) + lean + advantage);
 }
 
 // A plan as the referee reads it: where it names a sum, whether they have it; what
@@ -636,6 +637,7 @@ export const planFor = (plan, money, name = "") => { const named = sumNamed(plan
   return [
     notes.length || parts.some(({ kind }) => kind === "does") ? parts.filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ") : plan.text,
     notes.length ? "" : skillTold(plan),
+    !notes.length && plan.technique ? `(Already knows how to do this: ${plan.technique}. That part is within reach. External obstacles and stronger opponents still count.)` : "",
     atStake(plan) && plan.approach === "careful" ? "(A careful attempt. A modest gain if it works, a small price if it goes wrong.)" : "",
     atStake(plan) && plan.approach === "bold" ? "(A bold attempt. A larger gain if it works, a bigger setback if it goes wrong. Respect the stated sums and limits.)" : "",
     named ? `(${named <= money.inHand ? "they have the money for it" : "they do not have that much"})` : "",
@@ -894,6 +896,11 @@ export const CALLED_UP = "the army calls them up";
 // after: { work, workNow, pay, home, homeNow, costs, health, mood, met } }
 // (AI/personRequest.js). Money first: what falls due, then what each plan took.
 // `inflation` of the country, for pay and costs in its own money.
+export const practiceFor = (person, lived, days, lessonDays) => withPractice(person.skills, {
+  days, lessonDays, abilities: lived?.abilities,
+  learned: list(lived?.plans).filter(plan => plan.learned && !["impossible", "turned down"].includes(plan.went)).map(plan => ({ ...plan.learned, id: plan.id })),
+  taught: name => Boolean(teacherOf(person, name)),
+});
 export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays } = {}) => {
   let money = paidThrough(person.money, from, to, { inflation });
   let { people, archive } = withOwnLives(person, lived?.others);
@@ -982,7 +989,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   // What they practised: by themselves, day by day, and by what they set out to do and were let do.
   const passed = Math.max(0, diffGameDays(from, to) ?? 0);
-  const { skills, grew } = withPractice(person.skills, { days: passed, lessonDays, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })), taught: (name) => Boolean(teacherOf(person, name)) });
+  const { skills, grew } = practiceFor(person, lived, passed, lessonDays);
   for (const one of grew) {
     const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
     if (at >= 0 && one.extra > 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.extra });
@@ -1002,7 +1009,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
     // (They go on with what is theirs, too; and what they feel goes back, with time, to what it is between them:
     // a father who had been asked for some free mornings could not stand his son a month later.)
-    ...(passed ? { people: people.map((other) => settled(other, passed)).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
+    ...(passed ? { people: people.map((other) => settled(other, passed)).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed, earn: false }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen, ...(person.born ? { age: ageOn(person.born, to) ?? person.age } : {}),
     ...(person.gauges ? { gauges: Object.fromEntries(Object.entries(person.gauges).map(([name, value]) => [name, mark(drift(value, 80) + (MOVES[after.gauges?.[name]] ?? 0), value)])) } : {}),
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),

@@ -15,7 +15,7 @@ import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity, seemsOf } from "../../runtime/lore.js";
 import { BOND_STEPS, feelingWord, heardJoke, inTheirWords, moneyText, planMoney, splitWords, wasThere } from "../../runtime/person.js";
-import { describeSkills } from "../../runtime/skills.js";
+import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { readCould } from "./personDeeds.js";
 import { publicPages } from "./personVariety.js";
@@ -400,10 +400,12 @@ const CLOSER = "closer";
 const COLDER = "colder";
 export const jokeReminder = ({ date, quote }) => ({ date, text: `A joke you both heard: “${quote}”. Give it a new twist that fits today. Do not repeat the line or say who first said it.` });
 // What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
-export const buildLeftRequest = (person, pages, { language = "", residence = null } = {}) => ({
+export const buildLeftRequest = (person, pages, { language = "", residence = null, steps = [] } = {}) => ({
   tool: { name: "submit_left", description: "What the last page leaves.", schema: record({
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
+    ...Object.fromEntries(steps.map(({ skill, at }, index) => [`ability${index + 1}`, words(0, 100,
+      `New ability in ${skill}, at this stage: ${SKILL_STEPS[at]}. Name one specific small technique that fits this person's practice. A short verb phrase, without a name, a number, a social privilege or a guaranteed result. Empty if unsure.`)])),
     ...(pages.length > 1 && person.people.some(one => !one.animal) ? { joke: record({
       who: pick(["", ...person.people.filter(one => !one.animal).map(one => one.name)], "One friend present and sharing the joke, or empty."),
       quote: words(0, 120, "The funniest short spoken joke you both enjoyed on these pages. Copy one whole line of dialogue exactly. Leave empty if none. No threats, personal secrets or promises."),
@@ -445,7 +447,8 @@ const jokeOf = (candidate, pages, person) => {
   const matches = pages.map((page, nth) => ({ nth, joke: heardJoke({ ...page, you: true }, candidate, person) })).filter(one => one.joke);
   return matches.length === 1 ? { callback: matches[0] } : {};
 };
-export const readLeft = (answer, person = null, { last = "", pages = [] } = {}) => ({
+export const readLeft = (answer, person = null, { last = "", pages = [], steps = [] } = {}) => ({
+  ...(steps.length ? { abilities: steps.map((step, index) => ({ ...step, what: asPublic(person, text(answer?.[`ability${index + 1}`], 100)) })) } : {}),
   ...jokeOf(answer?.joke, pages, person),
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150), ...momentOf(one, pages, person) })),
   met: list(answer?.met).map((one) => ({

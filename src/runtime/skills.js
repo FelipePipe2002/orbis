@@ -11,7 +11,7 @@
 // they have come: the first steps are quick, the last ones take years.
 //
 // Shared by runtime/person.js, AI/personSkills.js and the screen.
-import { privacyOf } from "./recordVisibility.js";
+import { privacyOf, visibleRecord } from "./recordVisibility.js";
 
 const clean = (value, max = 60) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value).toLowerCase();
@@ -71,6 +71,28 @@ export const practised = (skill, effort) => {
 
 // ---- The record --------------------------------------------------------------------------------
 
+// A step is earned by crossing it, never by a writer choosing a number.
+// The writer can suggest a particular technique for the person's craft.
+export const SKILL_STEPS = Object.freeze({
+  20: "Work without a guide",
+  35: "Correct a common mistake",
+  50: "Adapt a familiar technique",
+  65: "Teach a difficult technique",
+  80: "Develop an original technique",
+});
+const thresholds = Object.keys(SKILL_STEPS).map(Number);
+const abilityName = value => typeof value === "string" && value.length <= 100 && !/[\r\n{}<>]/u.test(value) && value.trim().length >= 4 ? clean(value, 100) : "";
+const learnedAbilities = (raw, value) => {
+  if (isGeneral(raw.name) || !visibleRecord(raw)) return {};
+  const abilities = thresholds.filter(at => at <= value).flatMap(at => {
+    const step = list(raw.abilities).find(one => visibleRecord(one) && one.at === at);
+    return step ? [{ at, what: abilityName(step.what) }] : [];
+  });
+  return abilities.length ? { abilities } : {};
+};
+export const abilityList = (skills, translate = title => title) => list(skills).filter(visibleRecord).flatMap(skill =>
+  list(learnedAbilities(skill, skill.value).abilities).map(one => ({ skill: skill.name, at: one.at, title: one.what || translate(SKILL_STEPS[one.at]) })));
+
 // `set`: the player's own figure, which the AI leaves alone. `was`: what it was before the last days.
 const normalizeSkill = (raw) => {
   const said = clean(raw?.name, SKILL_NAME_MOST);
@@ -78,7 +100,7 @@ const normalizeSkill = (raw) => {
   const value = Number(raw?.value);
   if (!name || !Number.isFinite(value)) return null;
   const kept = round2(within(value, 0, 100));
-  return { ...privacyOf(raw), name, value: kept, ...(raw.lesson === true && !isGeneral(name) ? { lesson: true } : {}), talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
+  return { ...privacyOf(raw), name, value: kept, ...learnedAbilities(raw, kept), ...(raw.lesson === true && !isGeneral(name) ? { lesson: true } : {}), talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
 };
 export const normalizeSkills = (raw) => {
   const seen = new Set();
@@ -115,13 +137,14 @@ export const leanOfGap = (gap) => (gap === null ? 0 : within(gap / 55, -0.42, 0.
 const TAUGHT = 1.4;
 // The ordinary timetable divides the day among several subjects.
 const LESSON = 0.12;
-export const withPractice = (skills, { days = 0, lessonDays = days, learned = [], taught = () => false } = {}) => {
+export const withPractice = (skills, { days = 0, lessonDays = days, learned = [], taught = () => false, abilities = [], earn = true } = {}) => {
   const all = [...list(skills)];
   for (const one of learned) {
     const name = clean(one.name, SKILL_NAME_MOST);
     if (name && !all.some((skill) => fold(skill.name) === fold(name)) && all.filter((skill) => !skill.general).length < CUSTOM_MOST) all.push({ name, value: 0, talent: TALENTS[one.talent] ? one.talent : "ordinary", practice: "" });
   }
   const grew = [];
+  const crossed = [];
   const next = all.map((skill) => {
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
@@ -137,7 +160,13 @@ export const withPractice = (skills, { days = 0, lessonDays = days, learned = []
       grew.push({ name: skill.name, by: round2(value - skill.value), value, word: after, rose: before !== after, ...(plan?.id ? { id: plan.id, extra: round2(value - gain(routine)) } : {}) });
     }
     const kept = plans.find((one) => one.keeps && HOURS[one.hours]);
-    return { ...now, value, was: skill.value, ...(kept && !skill.practice ? { practice: kept.hours === "now and then" ? "some" : "daily" } : {}) };
+    const steps = earn && !skill.general && visibleRecord(skill) ? thresholds.filter(at => skill.value < at && at <= value) : [];
+    const earned = steps.map(at => {
+      crossed.push({ skill: skill.name, at });
+      const title = list(abilities).find(one => visibleRecord(one) && one.skill === skill.name && one.at === at)?.what;
+      return { at, what: abilityName(title) };
+    });
+    return { ...now, value, was: skill.value, ...(earned.length ? { abilities: [...list(now.abilities), ...earned] } : {}), ...(kept && !skill.practice ? { practice: kept.hours === "now and then" ? "some" : "daily" } : {}) };
   });
-  return { skills: normalizeSkills(next), grew };
+  return { skills: normalizeSkills(next), grew, crossed };
 };

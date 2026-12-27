@@ -91,6 +91,7 @@ const NEW_UPDATES = [
           "Free hours draw on different activities, and you can see preparations for an upcoming appointment.",
           "A friend can bring back a shared joke from an earlier page.",
           "Lessons and personal practice now count separately. Your diary shows how much each plan added.",
+          "Practising a skill can unlock new abilities. Find them in Myself and try them in your next plan.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
