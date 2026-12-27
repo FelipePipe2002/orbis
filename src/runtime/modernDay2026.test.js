@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import * as data from "../../scripts/presets/modern-day-2026.data.mjs";
+import { scenarioPolitics } from "../../scripts/presets/enrich-scenario.mjs";
 import { compilePregameBootstrapCandidate, PREGAME_BOOTSTRAP_CONTRACT_VERSION } from "../Game/AI/pregameBootstrapCompiler.js";
 import { defendersOf } from "./alliances.js";
 import { compareGameDates, parseGameDate } from "./gameDates.js";
@@ -90,4 +91,31 @@ test("the parties of the countries that have them can govern, oppose and be vote
     const vote = countElection(politics, { player: name, round: 1, date: "2027-01-01" });
     assert.equal(vote.shares.reduce((sum, share) => sum + share.seats, 0), government.legislatureSeats, name);
   }
+});
+
+test("dated legislative rosters keep minority governments, supermajorities and unaligned members", () => {
+  const profiles = scenarioPolitics(data);
+  assert.equal(Object.keys(profiles).length, 13);
+  const byPolity = Object.fromEntries(Object.entries(profiles).map(([name, row]) => [name, { name, polityKey: name, ...row }]));
+  const politics = normalizeWorldState({ polityOverrides: seed.polityOverrides, politicalActors: { byPolity } });
+  const expected = {
+    France: [544, 163, 577], Italy: [378, 235, 400], Brazil: [512, 98, 513], India: [475, 280, 543],
+    Japan: [460, 352, 465], Mexico: [499, 364, 500], Canada: [338, 172, 343], Poland: [448, 239, 460],
+  };
+  for (const [name, [named, bloc, total]] of Object.entries(expected)) {
+    assert.ok(seed.polityOverrides[name], name);
+    const { government, parties } = politics.politicalActors.byPolity[name];
+    const allies = [...government.rulingPartyIds, ...government.coalitionPartyIds];
+    const seats = (rows) => rows.reduce((sum, party) => sum + party.seats, 0);
+    assert.equal(seats(parties), named, name);
+    assert.equal(seats(parties.filter((party) => allies.includes(party.id))), bloc, name);
+    assert.equal(government.legislatureSeats, total);
+    assert.ok(parties.reduce((sum, party) => sum + party.support.percent, 0) <= 100, name);
+    for (const party of parties) {
+      assert.ok(party.support.basis, name);
+      if (party.ideologyFamily) assert.ok(IDEOLOGIES.find(({ id }) => id === party.ideologyFamily)?.subideologies.includes(party.subideology), name);
+    }
+    assert.equal(seats(countElection(politics, { player: name, round: 1, date: "2027-01-01" }).shares), total, name);
+  }
+  assert.equal(politics.politicalActors.byPolity.Brazil.parties.filter((row) => !row.role).length, 16);
 });

@@ -13,6 +13,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+// Legislative snapshots may include parties whose position is unknown. Keep
+// their full support basis and leave their alignment unset.
+export const scenarioPolitics = (data) => ({ ...data.legislatures, ...data.politics });
+
 // The scenario's scripted events with what the data says of them: some left out, some
 // put right, what each needs (src/runtime/futureEvents.js), and more.
 export const plannedEvents = (events, data) => {
@@ -34,9 +38,10 @@ const { world, game } = bundle.data;
 if (game.startDate !== data.startDate) { console.error(`The data is of ${data.startDate}, the scenario begins on ${game.startDate}.`); process.exit(1); }
 
 const countries = new Set(Object.keys(world.polityOverrides ?? {}));
+const politics = scenarioPolitics(data);
 const unknown = new Set([
   ...data.institutions.flatMap((institution) => institution.members.map((member) => member.polity)), ...data.agreements.flatMap((agreement) => agreement.parties),
-  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(data.politics ?? {}), ...Object.keys(data.almanac ?? {}).filter((name) => !(data.lands ?? []).includes(name)),
+  ...data.relations.flatMap(({ a, b }) => [a, b]), ...data.wars.flatMap((war) => [...war.sideA, ...war.sideB]), ...data.crises.flatMap((crisis) => crisis.participants), ...Object.keys(politics), ...Object.keys(data.almanac ?? {}).filter((name) => !(data.lands ?? []).includes(name)),
 ].filter((name) => !countries.has(name)));
 if (unknown.size) { console.error(`Not in the scenario: ${[...unknown].join(", ")}`); process.exit(1); }
 
@@ -46,7 +51,7 @@ if (data.rotatingSeats?.length) world.rotatingSeats = data.rotatingSeats;
 world.agreements = data.agreements.map((agreement) => ({ id: `treaty-${slug(agreement.title)}`, lastUpdatedDate: agreement.startedDate, ...agreement }));
 world.scenarioFronts = data.fronts ?? [];
 if (data.almanac) world.almanac = Object.fromEntries(Object.entries(data.almanac).map(([name, entry]) => [name, { ...entry, date: data.startDate }]));
-world.politicalActors = { ...world.politicalActors, byPolity: { ...world.politicalActors?.byPolity, ...Object.fromEntries(Object.entries(data.politics ?? {}).map(([name, actor]) => [name, { polityKey: name, name, ...actor }])) } };
+world.politicalActors = { ...world.politicalActors, byPolity: { ...world.politicalActors?.byPolity, ...Object.fromEntries(Object.entries(politics).map(([name, actor]) => [name, { polityKey: name, name, ...actor }])) } };
 const from = (ref) => (data.sources[ref] ? { sourceEventRefs: data.sources[ref] } : {});
 world.prehistory = {
   version: 1, prompt: "", summary: data.summary, events: data.events,
