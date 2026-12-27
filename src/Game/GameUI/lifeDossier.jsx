@@ -11,7 +11,7 @@ import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
-import { forLife, hasLived, healthWord, moneyText, moodWord, whatTheyAre } from "../../runtime/person.js";
+import { forLife, hasLived, healthWord, moneyText, moodWord, sharedNews, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
@@ -194,6 +194,15 @@ const Life = ({ person, life, date, disabled }) => {
     );
 };
 
+const RecentNews = ({ one }) => {
+    const latest = one.own && one.own.findLast((entry) => entry.known && !entry.secret);
+    if (!latest) return null;
+    return sharedNews(one).map((entry, index) => <p key={index} style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>
+        {entry === latest && <span>Lately: </span>}
+        <span data-no-translate>{entry.date && <b style={{ color: "var(--orb-text)" }}>{formatGameDateReadable(entry.date, "D MMM YYYY")} · </b>}{entry.text}</span>
+    </p>);
+};
+
 // Someone waiting for a reply comes first. For each group, keep the
 // original order by feeling so a strained relationship stays visible.
 const People = ({ person, life, date }) => {
@@ -213,7 +222,7 @@ const People = ({ person, life, date }) => {
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
             {one.why?.text && !one.why.private && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true"><Icon name={one.why.up ? "up" : "down"} /></span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
-            {one.own?.some((entry) => entry.known && !entry.secret) && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known && !entry.secret).text}</span></p>}
+            <RecentNews one={one} />
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
             {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
             <Link data-guide-control="life-start-talk" onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : isFar(life, person, one, date) ? "Write to them" : "Talk"}</Link>

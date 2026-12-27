@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildMatterRequest, buildNewsOfRequest, needsWords, nextStep, postsOf, readLife, readMatter } from "./personOthers.js";
 import { buildStoriesRequest, readStories, sideOf } from "./personRequest.js";
 import { buildTalkRequest, readTalk } from "./personTalk.js";
-import { AREAS, OTHERS_EVERY, describePerson, normalizePerson, stoppedAt, toTell, whoMoves, withDaysLived, withOwnLives, withTalk } from "../../runtime/person.js";
+import { AREAS, OTHERS_EVERY, describePerson, normalizePerson, sharedNews, stoppedAt, toTell, whoMoves, withDaysLived, withOwnLives, withTalk, withTold } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 
 const from = "2026-07-20";
@@ -16,6 +16,34 @@ const carlos = (more = {}) => normalizePerson({
 const move = (more = {}) => ({ who: "Nico Paz", date: "2026-07-22", area: "craft", count: 1, well: true, tells: true, posts: true, ...more });
 const laid = { matter: "Nico rebuilds a pump for Dario Luna.", first: "Dario Luna hands Nico a cracked pump", second: "Two weeks later, the pump leaks and Dario refuses to pay.", third: "Dario's wife offers Nico a job.", well: "The van runs and Nico is paid.", ill: "Dario drives north and leaves the engine." };
 const matter = () => readMatter(laid, move());
+
+test("the five closest keep moving even with a full address book, inside the same request limits", () => {
+  const people = Array.from({ length: 16 }, (_, i) => ({ name: "Friend " + i, feels: 30 + i * 4, is: "a neighbour" }));
+  let person = carlos({ people });
+  const busy = [people.at(-1).name];
+  for (let round = 1; round <= 4; round++) {
+    const dates = { from: addGameDays(from, (round - 1) * 7), to: addGameDays(from, round * 7) };
+    const moves = whoMoves(person, { ...dates, round, busy });
+    assert.ok(moves.length <= 5 && moves.filter(m => m.area).length <= 3);
+    assert.ok(moves.filter(m => m.tells).length <= 1);
+    assert.ok(moves.every(m => !m.tells || !busy.includes(m.who)));
+    const lives = moves.map(m => readLife(null, { ...m, matter: m.area ? readMatter(laid, m) : person.people.find(p => p.name === m.who).matter }));
+    person = normalizePerson(withOwnLives(person, lives, dates));
+  }
+  assert.ok(person.people.slice(-5).every(p => p.own.length >= 2 && p.own[0].text !== p.own[1].text));
+  assert.ok(person.people.slice(0, -5).some(p => p.own?.length));
+});
+
+test("three dated updates in People, even when untold or private news was more recent", () => {
+  const own = Array.from({ length: 4 }, (_, i) => ({ date: addGameDays(from, i), known: true, text: "Step " + i }));
+  own.push({ date: to, text: "Untold" });
+  for (const flag of ["secret", "private", "hidden"]) own.push({ date: to, text: "Hidden", known: true, [flag]: true });
+  const [one] = carlos({ people: [{ name: "Ana", is: "a friend", own }] }).people;
+  const after = withTold(one, "Hidden");
+  assert.deepEqual(sharedNews(after), own.slice(1, 4).reverse());
+  assert.deepEqual(toTell(after), [own[4]]);
+  assert.deepEqual(sharedNews({}), []);
+});
 
 test("once a week some of them move, whatever the player does, and an animal never", () => {
   assert.deepEqual(whoMoves(carlos({ othersSince: "2026-07-24" }), { from, to }), [], "not before a week has passed");

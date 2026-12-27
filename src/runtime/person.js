@@ -21,7 +21,7 @@
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
 import { withRules } from "./kept.js";
-import { privacyOf } from "./recordVisibility.js";
+import { privacyOf, visibleRecord } from "./recordVisibility.js";
 import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
@@ -87,7 +87,12 @@ const LINES_MOST = 90;
 const PURSUITS_MOST = 6;
 const AGREED_MOST = 6;
 const FAME_MOST = 40;
-const OWN_MOST = 5;
+// Retain up to three shared updates alongside the last five steps.
+// A whole private matter should not erase what the player just learned.
+const keepNews = all => {
+  const shared = all.filter(entry => entry.known && visibleRecord(entry)).slice(-3);
+  return all.filter((entry, index) => index >= all.length - 5 || shared.includes(entry));
+};
 const TIMES_MOST = 4;
 const TALKED_MOST = 3;
 // What is only spoken of is spoken of for so long.
@@ -145,7 +150,7 @@ const normalizeKnown = (raw) => {
     // What has happened in their own life. `known`: the player's person has heard of it.
     // `matter`: what it is about, in which part of their life, the steps still ahead and its two ends; the `area` alone once that is over.
     ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
-    ...(list(raw.own).length ? { own: list(raw.own).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(entry?.known === true ? { known: true } : entry?.secret === true ? { secret: true } : {}) })).filter((entry) => entry.text).slice(-OWN_MOST) } : {}),
+    ...(list(raw.own).length ? { own: keepNews(raw.own.map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(!visibleRecord(entry) ? { secret: true } : entry.known === true ? { known: true } : {}) })).filter((entry) => entry.text)) } : {}),
     // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
     ...(["school", "elsewhere"].includes(raw.at) ? { at: raw.at } : {}),
     // Who lives somewhere else: they call or write (a mother in another town had handed over a plate of sweets).
@@ -638,8 +643,16 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
   // (Of a few days one of them writes, and nobody of hours: two letters stood between the boat and the castle.)
   let letters = days < 3 ? 0 : days <= 10 ? 1 : 2;
   const hard = Math.max(0, ...hardTimes(person).map((time) => time.level));
-  return person.people.filter((one) => !one.animal).map((one) => ({ one, at: roll(one, "moves") * (one.matter ? 1 : 0.6) })).sort((a, b) => a.at - b.at)
-    .filter(({ at }, index) => index === 0 || at < likely).filter(({ one }) => one.matter?.text || (begun += 1) <= BEGIN_MOST).slice(0, MOVES_MOST)
+  // Rotate the first few places among the closest five. The last date of
+  // actual progress doubles as the queue, including after a failed request.
+  const people = person.people.filter(one => !one.animal);
+  const recent = one => one.own?.at(-1)?.date || "";
+  const close = people.slice().sort((a, b) => b.feels - a.feels).slice(0, 5);
+  const firstUp = close.slice().sort((a, b) => recent(a).localeCompare(recent(b)) || roll(a, "moves") - roll(b, "moves"))
+    .slice(0, Math.min(BEGIN_MOST, Math.ceil(people.length / 2)));
+  const priority = one => firstUp.includes(one) ? firstUp.indexOf(one) - firstUp.length : roll(one, "moves") * (one.matter ? 1 : 0.6);
+  return people.map(one => ({ one, at: priority(one) })).sort((a, b) => a.at - b.at)
+    .filter(({ at }) => at < likely).filter(({ one }) => one.matter?.text || (begun += 1) <= BEGIN_MOST).slice(0, MOVES_MOST)
     .map(({ one }, index, all) => ({
       who: one.name, date: days < 1 ? to : addGameDays(from, 1 + Math.floor(((index + roll(one, "day")) / all.length) * days)) || to,
       ...(one.matter?.text ? {} : { area: open[(first + index) % open.length] ?? Object.keys(AREAS)[index] }), count: since > 20 ? 2 : 1,
@@ -647,20 +660,26 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
       well: roll(one, "well") < (one.memory.some((entry) => entry.text.startsWith(SPOKE) && (diffGameDays(entry.date, to) ?? 99) <= 30) ? 0.75 : 0.5),
       // (Who likes them writes at once, or has it for when they next talk; who does not, hardly ever.)
       hides: roll(one, "hides") < 0.18, touched: roll(one, "news") < (hard >= 3 ? 0.6 : hard ? 0.35 : index === 0 ? 0.25 : 0), tells: !taken.has(fold(one.name)) && roll(one, "tells") < (one.feels < 35 ? 0.05 : one.feels < 60 ? 0.3 : 0.6), posts: roll(one, "posts") < 0.3,
-    })).sort((a, b) => compareGameDates(a.date, b.date)).map((one) => (one.tells && (letters -= 1) < 0 ? { ...one, tells: false } : one));
+    })).sort((a, b) => compareGameDates(a.date, b.date)).map(move => {
+      if (!move.tells) return move;
+      const one = people.find(entry => entry.name === move.who);
+      const hidden = move.area ? move.hides : one.matter.secret;
+      return hidden || letters-- <= 0 ? { ...move, tells: false } : move;
+    });
 };
 // `lives`: what happened to them (AI/personOthers.js readLife).
 export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).length ? person : {
   ...person, othersSince: to || person.othersSince,
   people: person.people.map((one) => list(lives).filter((life) => fold(life.who) === fold(one.name)).reduce((now, life) => ({
     ...now, ...(life.matter ? { matter: life.matter } : {}),
-    own: [...list(now.own), { date: life.date, text: life.text, ...(clean(life.message) ? { known: true } : life.secret ? { secret: true } : {}) }].slice(-OWN_MOST),
-    ...(clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
+    own: keepNews([...list(now.own), { date: life.date, text: life.text, ...(!visibleRecord(life) ? { secret: true } : clean(life.message) ? { known: true } : {}) }]),
+    ...(visibleRecord(life) && clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
   }), one)),
 });
 // What they have not told yet and would, and that they have told it now.
-export const toTell = (one) => list(one?.own).filter((entry) => !entry.known && !entry.secret);
-export const withTold = (one, said) => (one.own ? { ...one, own: one.own.map((entry) => (clean(said) && entry.text === said ? { date: entry.date, text: entry.text, known: true } : entry)) } : one);
+export const sharedNews = one => list(one?.own).filter(entry => visibleRecord(entry) && entry.known).slice(-3).reverse();
+export const toTell = (one) => list(one?.own).filter((entry) => visibleRecord(entry) && !entry.known);
+export const withTold = (one, said) => (one.own ? { ...one, own: one.own.map((entry) => (visibleRecord(entry) && clean(said) && entry.text === said ? { date: entry.date, text: entry.text, known: true } : entry)) } : one);
 
 // ---- The times they live in -------------------------------------------------------------------------
 //

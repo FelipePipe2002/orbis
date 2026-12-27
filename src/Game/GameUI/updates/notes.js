@@ -81,6 +81,7 @@ const NEW_UPDATES = [
           "After the last page, review what changed, check deadlines and choose a plan for the next round.",
           "One good deed can no longer fulfil two wishes in a row for the same person.",
           "A missed deadline stays in the past unless someone sets a new date.",
+          "Open People in Myself to see the last three updates each person shared with you.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
