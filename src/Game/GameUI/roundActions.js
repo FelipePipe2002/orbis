@@ -88,12 +88,12 @@ function projectValue(project) {
 
 export function* playerOrders(actions, country) {
     if (!country) return;
-    for (const raw of list(actions)) {
+    for (const [index, raw] of list(actions).entries()) {
         if (!visible(raw)) continue;
         const order = normalizeActionEntry(raw);
         if (!order || order.status !== "planned" || order.source === "cabinet"
             || (order.ownerCode && order.ownerCode !== country)) continue;
-        yield { raw, order };
+        yield { raw, order, index };
     }
 }
 

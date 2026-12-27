@@ -3,7 +3,13 @@
 // Only controls with an order are on the short route. Everything else is
 // there for a player who stops to explore. Choose by control, never by a
 // party name, a translated label or the contents of a player's order.
+import { editGuide } from "./queuedEditGuide.js";
+
 export const governmentControlGuide = {
+    "gov-edit-queued": editGuide.edit,
+    "gov-queued-text": editGuide.text,
+    "gov-save-queued": editGuide.save,
+    "gov-cancel-queued": editGuide.cancel,
     "shared-myself": {
         label: "Myself",
         text: "Return to your own life. Check your health, money and friendships before making a plan.",

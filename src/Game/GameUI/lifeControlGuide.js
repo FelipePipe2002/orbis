@@ -1,7 +1,13 @@
 /*! Orbis — a guide to playing a person, AGPL-3.0-or-later (see LICENSE). */
 // Only the short guided path has an order. The other hints are available
 // when players want to explore an individual control.
+import { editGuide } from "./queuedEditGuide.js";
+
 export const lifeControlGuide = {
+    "life-edit-queued": editGuide.edit,
+    "life-queued-text": editGuide.text,
+    "life-save-queued": editGuide.save,
+    "life-cancel-queued": editGuide.cancel,
     // Your sheet
     "life-sheet-life": {
         label: "Life",

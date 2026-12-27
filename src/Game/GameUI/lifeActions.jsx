@@ -23,6 +23,7 @@ import { PART_TOLD, partTold } from "./lifeTime.jsx";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { underWay } from "./lifeChoices.js";
 import { keepPlanDraft, setPlanDraft, usePlanDraft } from "./planDraft.js";
+import { editQueued } from "./queuedEdit.js";
 import { LifeProgress } from "./lifeProgress.jsx";
 import { LifeRewrite, useFirstWriting } from "./lifeRewrite.jsx";
 import { ProjectsTabIcon } from "./projects.jsx";
@@ -104,7 +105,12 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
         <PanelHeading>What you set out to do</PanelHeading>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
         {person.plans.length === 0 && <PanelEmpty>Write a plan or pick an idea below. You can also let time pass without a plan.</PanelEmpty>}
-        {person.plans.map((plan) => <OrderRow key={plan.id} person locked={turnRunning} deleteTitle="Remove this plan" deleteLabel="Remove this plan" onDelete={() => onSave((now) => ({ ...now, plans: (now.plans ?? []).filter((one) => one.id !== plan.id) }))}><Words text={plan.text} /></OrderRow>)}
+        {person.plans.map(plan => <OrderRow key={plan.id} person entry={plan} locked={turnRunning}
+            onEdit={(original, text) => changePerson(now => ({ ...now, plans: editQueued(now.plans, original, text, { person: true }) }))}
+            deleteTitle="Remove this plan" deleteLabel="Remove this plan"
+            onDelete={() => onSave(now => ({ ...now, plans: (now.plans ?? []).filter(one => one.id !== plan.id) }))}>
+            <Words text={plan.text} />
+        </OrderRow>)}
         </div>
         </div>
         <DoNotForget person={person} date={date} disabled={turnRunning} onAll={onAll} />

@@ -87,6 +87,7 @@ const NEW_UPDATES = [
       sections: [
         { heading: "Read the record", icon: "book", items: [
           "New games with an empty event history can now save their first turn.",
+          "In Actions, edit a queued plan or order before the turn starts. It keeps its place in the list.",
           "What changed now includes plans, meetings, orders and projects alongside stats, chats and events.",
           "Use Current events to go back to the latest round.",
         ] },

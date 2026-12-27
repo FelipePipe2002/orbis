@@ -15,13 +15,16 @@ import { assessGoalProgress, generateActionSuggestions, refinePlayerAction } fro
 import { revertUnitOrder } from "../Map/unitsController.js";
 import {
     buildActionDisplayText,
+    mutateActionsState,
     normalizeActionEntry,
     readWorldState,
     writeActionsState,
     writeWorldState,
 } from "../../runtime/gameState.js";
 import { PLAYER_GOAL_MAX_CHARS, playerGoalEntryOf, playerGoalOf, withPlayerGoal } from "../../runtime/playerGoal.js";
-import { TURN_RUNNING_NOTE, isSimulationBusy } from "../AI/simulationStatus.js";
+import { TURN_RUNNING_NOTE, assertNoTurnRunning, isSimulationBusy } from "../AI/simulationStatus.js";
+import { editableOrder, editQueued } from "./queuedEdit.js";
+import { playerOrders } from "./roundActions.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { LET_TIME_PASS } from "./life.jsx";
 import { orderStep } from "./governmentOrders.js";
@@ -191,8 +194,48 @@ const movesUnit = (action) => Boolean(action?.unitRevert) && (action.status ?? "
 // world write would put the unit where it was. Other orders can: the turn reads
 // the queue again before it writes it.
 // One order, or one plan of a person's (lifeActions.jsx): what it is, in the words it was given, and the ✕.
-export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null, person = false }) => {
+export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null, person = false,
+    entry, onEdit, editLocked = locked }) => {
     const description = React.useId();
+    const [edit, setEdit] = React.useState(null);
+    const trigger = React.useRef(null);
+    const editor = React.useRef(null);
+    React.useLayoutEffect(() => {
+        if (edit?.original) editor.current?.scrollIntoView({ block: "nearest" });
+    }, [edit?.original]);
+    const cancel = () => {
+        setEdit(null);
+        requestAnimationFrame(() => trigger.current?.focus());
+    };
+    const save = async () => {
+        if (!edit || edit.saving || editLocked || !onEdit || !edit.text.trim() || edit.text.trim() === edit.original.text) return;
+        setEdit({ ...edit, saving: true });
+        try {
+            assertNoTurnRunning();
+            if (await onEdit(edit.original, edit.text) === null) throw new Error("Your edit was not saved. Check the queue or try again.");
+            cancel();
+        } catch (error) {
+            console.warn("[actions] edit could not be saved.", error);
+            setEdit({ ...edit, error: true, saving: false });
+        }
+    };
+    if (edit) return (
+        <div className="order-row order-edit" ref={editor}>
+            <Write autoFocus aria-label="Queued text" value={edit.text} rows={3} maxLength={person ? 300 : undefined}
+                disabled={edit.saving || editLocked || !onEdit} data-guide-control={person ? "life-queued-text" : "gov-queued-text"}
+                onChange={event => setEdit({ ...edit, text: event.target.value, error: false })}
+                onKeyDown={event => {
+                    if (event.key === "Escape" && !edit.saving) { event.stopPropagation(); cancel(); }
+                    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); void save(); }
+                }} />
+            {edit.error && <p role="alert">Your edit was not saved. Check the queue or try again.</p>}
+            <div>
+                <Button quiet disabled={edit.saving} onClick={cancel} data-guide-control={person ? "life-cancel-queued" : "gov-cancel-queued"}>Cancel</Button>
+                <Button primary disabled={edit.saving || editLocked || !onEdit || !edit.text.trim() || edit.text.trim() === edit.original.text}
+                    onClick={save} data-guide-control={person ? "life-save-queued" : "gov-save-queued"}>{edit.saving ? "Saving…" : "Save"}</Button>
+            </div>
+        </div>
+    );
     return (
         <div className="order-row">
             <div id={description}>
@@ -200,6 +243,9 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
                 <div data-no-translate>{children}</div>
                 {note && <Meta>{note}</Meta>}
             </div>
+            {onEdit && <Button quiet ref={trigger} aria-describedby={description} disabled={editLocked}
+                data-guide-control={person ? "life-edit-queued" : "gov-edit-queued"}
+                onClick={() => { if (!isSimulationBusy()) setEdit({ original: entry, text: entry.text }); }}>Edit</Button>}
             {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel} aria-describedby={description} data-guide-control={person ? "life-remove" : "gov-remove"}>
                 <Icon name="close" />
             </Button>}
@@ -207,7 +253,7 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
     );
 };
 
-const ActionItem = ({ action, onDelete, locked = false }) => {
+const ActionItem = ({ action, onDelete, country, turnRunning }) => {
     const normalized = normalizeActionEntry(action);
 
     if (!normalized) {
@@ -216,9 +262,13 @@ const ActionItem = ({ action, onDelete, locked = false }) => {
 
     const label = buildActionDisplayText(normalized);
     const showTitle = normalized.title && normalized.title !== label;
+    const locked = turnRunning && movesUnit(normalized);
 
     return (
-        <OrderRow title={showTitle ? normalized.title : ""} note={normalized.kind === "chat" ? "Diplomatic message" : ""} locked={locked} deleteTitle={locked ? TURN_RUNNING_NOTE : "Delete action"} deleteLabel="Delete action" onDelete={onDelete}>
+        <OrderRow title={showTitle ? normalized.title : ""} note={normalized.kind === "chat" ? "Diplomatic message" : ""} locked={locked}
+            entry={normalized} editLocked={turnRunning}
+            onEdit={editableOrder(normalized, country) ? (original, text) => mutateActionsState(queue => editQueued(queue, original, text, { country })) : null}
+            deleteTitle={locked ? TURN_RUNNING_NOTE : "Delete action"} deleteLabel="Delete action" onDelete={onDelete}>
         {label}
         </OrderRow>
     );
@@ -884,7 +934,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         // its own drawer) used to be invisible here until the panel was closed and
         // reopened. The store publishes those writes. Signature-gated so a
         // republish with no real change doesn't reset hover state on every row.
-        const actionsSignature = (list) => list.map((a) => `${a.id}:${a.title}:${a.text}:${a.status}`).join("|");
+        const actionsSignature = (list) => JSON.stringify(list);
         const unsubscribe = subscribeRuntime("actions", (saved) => {
             if (cancelled || !Array.isArray(saved)) return;
             setActions((prev) => (actionsSignature(saved) === actionsSignature(prev) ? prev : saved));
@@ -930,16 +980,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     // A card's order already in the queue shows as queued, restored cards too.
     const queuedSuggestionIds = React.useMemo(() => queuedActionIds(actions), [actions]);
 
-    const submittedActions = React.useMemo(
-        () =>
-        actions
-        .map((action, index) => ({
-            normalized: normalizeActionEntry(action, index),
-                                 originalIndex: index,
-        }))
-        .filter(({ normalized }) => normalized?.status === "planned"),
-                                           [actions],
-    );
+    const submittedActions = React.useMemo(() => [...playerOrders(actions, game.country)], [actions, game.country]);
 
     const handleSubmit = () => orderDraft.submit(async (trimmed, accept) => {
         if (!trimmed || isSubmitting || isImproving) {
@@ -1190,8 +1231,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                         See what came of your orders
                         </button>
                     )}
-                    {submittedActions.map(({ normalized, originalIndex }) => (
-                        <ActionItem key={normalized.id || originalIndex} action={normalized} locked={turnRunning && movesUnit(normalized)} onDelete={() => handleDelete(originalIndex)} />
+                    {submittedActions.map(({ order, index }) => (
+                        <ActionItem key={order.id || index} action={order} country={game.country} turnRunning={turnRunning} onDelete={() => handleDelete(index)} />
                     ))}
                     </div>
                 )}
