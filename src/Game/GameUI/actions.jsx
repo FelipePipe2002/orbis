@@ -29,6 +29,7 @@ import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { useOrderDraft } from "./orderDraft.js";
+import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { uiString } from "../../runtime/translator.js";
 import { useFailureReportButton } from "../../runtime/saveDebugLog.js";
 import { queuedActionIds, selectSavedSuggestions, suggestionsFellBack } from "./actionSuggestions.js";
@@ -821,7 +822,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     }, [tab]);
     const decision = useOpenDecision();
     const [actions, setActions] = React.useState([]);
-    const [inputValue, setInputValue] = useOrderDraft();
+    const [inputValue, setInputValue, orderDraft] = useOrderDraft();
     const game = useRuntimeState("game", selectGameHeader);
     const country = game.country || "your nation";
     // Full display name for the header, never the code.
@@ -857,6 +858,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     }, [layout.goalOpen]);
     const showSuggested = hasRequestedSuggestions || isSuggesting || suggestions.length > 0;
     const inputRef = React.useRef(null);
+    const { write, compare, prompt } = useDraftChoice(inputValue, setInputValue, inputRef);
     const lastRoundRef = React.useRef(null);
     const isMobile = useIsMobile();
     const isTouch = useTouchPrimary();
@@ -939,8 +941,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                                            [actions],
     );
 
-    const handleSubmit = async () => {
-        const trimmed = inputValue.trim();
+    const handleSubmit = () => orderDraft.submit(async (trimmed, accept) => {
         if (!trimmed || isSubmitting || isImproving) {
             return;
         }
@@ -963,12 +964,12 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             logDebugEvent("action", `Order queued: ${nextAction.title || nextAction.text || "(untitled)"}`, {
                 queued: actions.length + 1,
             });
-            setInputValue("");
+            accept();
             setImproveFailure(null);
         } finally {
             setIsSubmitting(false);
         }
-    };
+    });
 
     const handleImprove = async () => {
         const trimmed = inputValue.trim();
@@ -989,8 +990,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                 return;
             }
             const improvedText = refined?.action?.text || buildActionDisplayText(refined?.action) || trimmed;
-            setInputValue(improvedText);
-            inputRef.current?.focus();
+            if (!controller.signal.aborted) compare(orderDraft.read(), improvedText);
         } catch (error) {
             // Stopping on purpose is not a failure, and it must leave the text the
             // player typed exactly as it was.
@@ -1217,8 +1217,9 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             </div>
         )}
 
+        {prompt}
         <OrderComposer
-        boxRef={inputRef} value={inputValue} onChange={setInputValue} onKeyDown={handleKeyDown} isTouch={isTouch}
+        boxRef={inputRef} value={inputValue} onChange={write} onKeyDown={handleKeyDown} isTouch={isTouch}
         // A phone's keyboard has no Shift+Enter to speak of.
         placeholder={isTouch ? "Enter your action…" : "Enter your action…  (Shift+Enter for a new line)"}
         helping={isImproving} onHelp={isImproving ? handleStopImprove : step === "improve" ? handleImprove : null} helpTitle={isImproving ? "Stop generating" : "Improve action text"}

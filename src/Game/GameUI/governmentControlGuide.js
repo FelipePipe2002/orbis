@@ -209,7 +209,7 @@ export const governmentControlGuide = {
     },
     "gov-improve": {
         label: "Improve action text",
-        text: "Ask the AI to rewrite the draft in place. Check that it kept your limits before you queue the revised order.",
+        text: "Compare the suggested order with your draft. Choose Keep my draft or Replace draft before you queue it.",
     },
     "gov-stop": {
         label: "Stop generating",

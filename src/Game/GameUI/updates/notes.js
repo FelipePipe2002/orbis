@@ -75,6 +75,7 @@ const NEW_UPDATES = [
           "People use the name you gave them. Check Myself for a result your diary recorded but your sheet missed.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
+          "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
           "Edit an example order before queuing it. Start a project with a question for your advisor.",
           "The War Room asks before you send every formation on a battlefield home.",
         ] },

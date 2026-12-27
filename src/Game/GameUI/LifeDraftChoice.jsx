@@ -1,23 +1,29 @@
 /*! Orbis — a suggestion should never erase the player's writing, AGPL-3.0-or-later (see LICENSE). */
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Button, Meta } from "./orbis/parts.jsx";
 import "./lifeChoices.css";
 
 // A suggestion can come from another panel (Plan it or People) as well as
 // the ideas beside this field. Only an empty field can take it immediately.
-export function useDraftChoice(draft, setDraft, box) {
+export function useDraftChoice(draft, setDraft, box, onFill) {
     const [choice, setChoice] = useState(null);
-    const write = text => {
+    const write = useCallback(text => {
         setChoice(null);
         setDraft(text);
-    };
-    const fill = text => {
+    }, [setDraft]);
+    const fill = useCallback(text => {
         write(text);
-        window.requestAnimationFrame(() => box.current?.focus());
-    };
-    const offer = suggestion => {
+        if (onFill) onFill();
+        else window.requestAnimationFrame(() => box.current?.focus());
+    }, [box, onFill, write]);
+    const offer = useCallback(suggestion => {
         if (draft.trim() && draft !== suggestion) setChoice({ draft, suggestion });
         else fill(suggestion);
+    }, [draft, fill]);
+    // A delayed rewrite belongs beside the words in the box *now*. Even an
+    // empty box can be a newer edit that the player chose to make.
+    const compare = (current, suggestion) => {
+        if (current !== suggestion) setChoice({ draft: current, suggestion });
     };
     const prompt = choice && choice.draft === draft && (
         <div className="life-draft-choice" role="group" aria-label="Replace your draft?">
@@ -26,5 +32,5 @@ export function useDraftChoice(draft, setDraft, box) {
             <Button data-guide-control="life-replace-draft" risk onClick={() => fill(choice.suggestion)}>Replace draft</Button>
         </div>
     );
-    return { write, offer, prompt };
+    return { write, offer, compare, prompt };
 }

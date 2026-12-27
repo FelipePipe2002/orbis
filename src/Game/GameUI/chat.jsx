@@ -1,5 +1,7 @@
 /*! Open Historia — portions (era diplomacy + mobile panel sizing) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { GuidePreview } from "./GuideButton.jsx";
+import { threadDraft } from "./orderDraft.js";
+import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Report } from "./orbis/Report.jsx";
@@ -1113,12 +1115,8 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const [isLoading, setIsLoading]             = useState(false);
     // Going back unmounts this view. Keep unsent text with its thread, in
     // memory only, separate from the saved messages and the advisor's letters.
-    const [playerInput, setPlayerInput] = useState(() => draftsRef?.current.get(String(chat.id)) ?? "");
-    useEffect(() => {
-        if (!draftsRef) return;
-        if (playerInput) draftsRef.current.set(String(chat.id), playerInput);
-        else draftsRef.current.delete(String(chat.id));
-    }, [chat.id, draftsRef, playerInput]);
+    const [messageDraft] = useState(() => threadDraft(draftsRef.current, chat.id));
+    const playerInput = React.useSyncExternalStore(messageDraft.subscribe, messageDraft.read);
     const [pollComposerOpen, setPollComposerOpen] = useState(false);
     const [pollQuestion, setPollQuestion] = useState("");
     const [pollOptionsText, setPollOptionsText] = useState("Yes\nNo\nAbstain");
@@ -1320,10 +1318,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     // A letter the advisor drafted, arriving in the composer for the player to
     // read over and send. It is only ever text in a box: nothing is sent, and
     // nothing reaches the transcript, until they press the button themselves.
-    useEffect(() => {
-        if (!draft) return;
-        setPlayerInput(draft);
-        onDraftApplied?.();
+    const focusLetter = React.useCallback(() => {
         // After paint, so the textarea holds the new value: put the caret at the
         // end, ready to edit.
         requestAnimationFrame(() => {
@@ -1339,7 +1334,14 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             el.selectionStart = el.selectionEnd = el.value.length;
             el.scrollTop = 0;
         });
-    }, [draft, onDraftApplied]);
+    }, []);
+    const { write: setPlayerInput, offer: offerLetter, prompt: letterChoice } =
+        useDraftChoice(playerInput, messageDraft.write, composerRef, focusLetter);
+    useEffect(() => {
+        if (!draft) return;
+        offerLetter(draft);
+        onDraftApplied?.();
+    }, [draft, offerLetter, onDraftApplied]);
 
     // Covers the changes onInput never sees: a draft arriving, and the box being
     // emptied on send (which would otherwise leave it standing at letter height).
@@ -1958,20 +1960,19 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
             if (!isTouch) requestAnimationFrame(() => composerRef.current?.focus());
         };
 
-        const handlePlayerSubmit = async () => {
-            const text = playerInput.trim();
+        const handlePlayerSubmit = () => messageDraft.submit(async (text, accept) => {
             if (!text || isLoading) return;
-            setPlayerInput("");
             dropWording();
             // "Make this a demand" — only offered to an Overlord writing to its
             // own Puppet, and only for this one message.
             const asDemand = canDemand && makeDemand;
-            setMakeDemand(false);
             await submitPlayerText(text, {
                 // Rejecting an alternative from the card is demanding again; so is
                 // this. Either replaces whatever demand was still in play.
-                onSent: asDemand
-                    ? ({ messageId, time }) => appendThreadEvents([playerDemandEvent({
+                onSent: ({ messageId, time }) => {
+                    accept();
+                    setMakeDemand(false);
+                    if (asDemand) appendThreadEvents([playerDemandEvent({
                         player: playerCountry,
                         target: countries[0]?.name,
                         text,
@@ -1979,10 +1980,10 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         messageId,
                         time,
                         idFor: newThreadId,
-                    })].filter(Boolean))
-                    : null,
+                    })].filter(Boolean));
+                },
             });
-        };
+        });
 
         // Sends a line as the player and gets the table's answer: the composer's
         // path, and the demand card's, so a button press is answered exactly as a
@@ -2377,7 +2378,8 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                 className="oh-tap-row"
                                 onClick={() => {
                                     const tagText = `@${cp.name} `;
-                                    setPlayerInput((prev) => prev.includes(tagText.trim()) ? prev : (prev ? `${prev} ${tagText}` : tagText));
+                                    const prev = messageDraft.read();
+                                    if (!prev.includes(tagText.trim())) setPlayerInput(prev ? `${prev} ${tagText}` : tagText);
                                     if (composerRef.current) composerRef.current.focus();
                                 }}
                                 title={`Direct message to ${cp.name} in this group`}
@@ -2406,6 +2408,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         )}
                     </div>
                 )}
+                {letterChoice}
                 <div className="talk-writing">
                     {canProposePeace && (
                         <button type="button" className="oh-tap" onClick={() => setPeaceFormOpen((open) => !open)} aria-pressed={peaceFormOpen} title={`Propose peace to ${peaceCounterpart?.name}`} style={{ background: peaceFormOpen ? "var(--orb-hover)" : "var(--orb-raised)", border: `1px solid ${peaceFormOpen ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: peaceFormOpen ? "var(--orb-brass-lit)" : "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-meta)", fontWeight: 700, height: "2.5rem", padding: "0 .62rem" }}>Peace</button>
@@ -4411,8 +4414,8 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                                 onThreadUpdate={handleThreadUpdate}
                                 unread={unreadIds.has(String(channel.id))}
                                 onToggleRead={() => toggleActiveChatRead(channel)}
-                                draft={sameChatId(composerDraft?.chatId, channel.id) ? composerDraft.text : ""}
-                                onDraftApplied={() => setComposerDraft(null)}
+                                draftsRef={draftsRef} draft={sameChatId(composerDraft?.chatId, channel.id) ? composerDraft.text : ""}
+                                onDraftApplied={() => setComposerDraft(current => current === composerDraft ? null : current)}
                                 onInstitutionNavigate={(section) => navigateInstitution(channel.institutionId, section)}
                                 onLifecycleResult={adoptInstitutionalResult}
                                 onInstitutionBusinessOpened={runInstitutionCouncilTurn}
@@ -4452,7 +4455,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                 <ConversationView key={String(activeChat.id)} chat={activeChat} puppetMarkers={puppetMarkers} playerCountry={playerCountry} gameDate={gameDate} world={worldSnapshot} onDelete={() => handleDeleteChat(activeChat.id)} onBack={leaveActiveChat} onMessagesUpdate={handleMessagesUpdate} onThreadUpdate={handleThreadUpdate}
                 unread={unreadIds.has(String(activeChat.id))} onToggleRead={() => toggleActiveChatRead(activeChat)}
                 draftsRef={draftsRef} draft={sameChatId(composerDraft?.chatId, activeChat.id) ? composerDraft.text : ""}
-                onDraftApplied={() => setComposerDraft(null)}
+                onDraftApplied={() => setComposerDraft(current => current === composerDraft ? null : current)}
                 availableCountries={availableCountries}
                 onInstitutionNavigate={(section) => { const institutionId = activeChat.institutionId || activeChat.lifecycleInstitutionId; if (institutionId) navigateInstitution(institutionId, section); }} onLifecycleResult={adoptInstitutionalResult} onInstitutionBusinessOpened={runInstitutionCouncilTurn} />
                             </div>
