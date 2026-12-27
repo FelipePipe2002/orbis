@@ -117,6 +117,7 @@ export const buildLocalConsequencesRequest = (events, { player = "", agreements 
   const number = { type: "integer", description: "The event's number.", minimum: 1, maximum: count };
   const country = (description) => ({ type: "string", description, minLength: 2 });
   const active = list(agreements).filter((entry) => !["ended", "expired"].includes(fold(entry?.status)));
+  const hasTrade = active.slice(-20).some((entry) => entry?.type === "trade_economic");
   return {
     tool: {
       name: "submit_consequences",
@@ -133,7 +134,7 @@ export const buildLocalConsequencesRequest = (events, { player = "", agreements 
               type: "object",
               properties: {
                 event: number,
-                stage: { type: "string", enum: ["talks", "announced", "signed"], description: "talks: discussed, proposed, a visit or a meeting. announced: promised or being drafted. signed: signed, ratified, concluded or in force." },
+                stage: { type: "string", enum: ["talks", "announced", "signed", ...(hasTrade ? ["suspended", "terminated"] : [])], description: "talks: discussed, proposed, a visit or a meeting. announced: promised or being drafted. signed: signed, ratified, concluded or in force." },
                 kind: { type: "string", enum: AGREEMENT_KINDS, description: "trade_economic: trade, energy, water, mining, transport. mutual_defense: any defence pact or treaty. alliance: an alliance." },
                 parties: { type: "array", minItems: 2, maxItems: 8, items: country("A country that signed.") },
                 title: { type: "string", minLength: 3 },
@@ -176,6 +177,7 @@ export const buildLocalConsequencesRequest = (events, { player = "", agreements 
       "You keep the records of an alternate-history strategy game. You are given the events of one period, numbered. Record what they changed.",
       "Go through the events one by one, and record every treaty or deal, every change between two countries and every construction their own text tells of. Add nothing the text does not say. Write countries by their full names.",
       `The player governs ${text(player, 80) || "one of these countries"}.`,
+      hasTrade ? "For a recorded trade deal explicitly suspended or terminated in the event, copy its title and all parties exactly. Put the exact sentence announcing that action in terms. Ignore threats, requests, denials and ordinary expiry." : "",
       active.length
         ? `Already on record, so not to be recorded again:\n${active.slice(-20).map((entry) => `- ${text(entry.title || entry.type, 90)} (${list(entry.parties).map((party) => text(party, 40)).join(", ")})`).join("\n")}`
         : "",
@@ -237,6 +239,23 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
     const parties = [...new Set(list(entry?.parties).map(countryOf).filter(Boolean))];
     const kind = AGREEMENT_KINDS.includes(entry?.kind) ? entry.kind : "other";
     const key = `${kind}:${pairKey(parties)}`;
+    if (kind === "trade_economic" && ["suspended", "terminated"].includes(entry.stage)) {
+      if (!event || cameToNothing(event) || signedAt.has(Number(entry.event))) continue;
+      const matches = list(agreements).filter((deal) => deal?.id && deal.type === kind
+        && (deal.status === "active" || (entry.stage === "terminated" && deal.status === "suspended"))
+        && pairKey(list(deal.parties)) === pairKey(parties) && fold(deal.title) === fold(entry.title));
+      const deal = matches[0];
+      const report = text(`${event.title} ${event.description}`, 1200).toLowerCase();
+      const evidence = text(entry.terms, 400).toLowerCase();
+      if (matches.length !== 1 || !text(deal.title) || !report.includes(fold(deal.title))
+        || evidence.length < 12 || !report.includes(evidence)
+        || signed.some((line) => line.split("~")[0] === deal.id)) continue;
+      signed.push([deal.id, entry.stage === "terminated" ? "end" : "suspend", kind,
+        deal.parties.join(","), Number(entry.event), text(deal.title, 120), ""].join("~"));
+      signedAt.add(Number(entry.event));
+      added.agreements += 1;
+      continue;
+    }
     if (!event || entry.stage !== "signed" || parties.length < 2 || signedAt.has(Number(entry.event)) || known.has(key)
       || isTheBlocs(parties, { title: entry.title, terms: entry.terms, event: `${event.title} ${event.description}` }, kind)) continue;
     known.add(key);

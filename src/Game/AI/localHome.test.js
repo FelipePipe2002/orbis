@@ -5,6 +5,9 @@ import test from "node:test";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { validateGameplayPayload } from "./gameplaySchemas.js";
 import { buildLocalHomeRequest, readLocalHome } from "./localHome.js";
+import { normalizeHome } from "../../runtime/homePolitics.js";
+import { applyProjectOps, normalizeWorldState } from "../../runtime/gameState.js";
+import { buildLocalProjectsRequest, electionProject, readLocalProjects } from "./localProjects.js";
 
 const forces = [{ id: "partner:b", kind: "partner", name: "Party b", partyId: "b", patience: 30, warned: true, wants: "The ministry of works." }, { id: "street", kind: "street", name: "The streets", patience: 15 }, { id: "army", kind: "army", name: "The army", patience: 80 }];
 const share = (id, percent, extra) => ({ id, party: `Party ${id}`, percent, seats: percent, ...extra });
@@ -40,6 +43,48 @@ test("an act is an event at home, a quiet force is not, and an ultimatum waits f
   assert.equal(JSON.parse(fallen.impacts.politicalActorOps[0].argsJson).patch.nextElection, "2026-10-30");
   assert.deepEqual([ultimatum.force, ultimatum.title], ["partner:b", "Party b Wants the Ministry"]);
   valid(events);
+});
+
+test("a published pledge stays on the same board until a relevant result, even if overdue", () => {
+  const player = "Aland";
+  const pledge = "restore the ferry service";
+  const election = { title: "Party c wins", night: "The crowd waits. ".repeat(21), next: "We promise to restore the ferry service by 2027-03-01.", pledge };
+  const { events, turn: { vote } } = read({ election }, { vote: lost });
+  const home = normalizeHome({ country: player, lastElection: vote });
+  assert.equal(home.lastElection.pledge.due, "2027-03-01");
+  const create = electionProject({ events, vote, projects: [], player });
+  assert.equal(create.eventIndex, 0);
+  assert.equal(electionProject({ events: [], vote, projects: [], player }), null);
+  const projects = normalizeWorldState({ projects: applyProjectOps([], [create.op], { date: vote.date, eventId: "vote", round: 2 }) }).projects;
+  const [entry] = projects;
+  assert.equal(entry.ownerCode, player);
+  assert.deepEqual(entry.eventIds, ["vote"]);
+  assert.match(entry.name, /Party c/);
+  assert.equal(entry.targetDate, "2027-03-01");
+  assert.equal(electionProject({ events, vote, projects, player }).op.projectId, entry.id);
+  const enums = buildLocalProjectsRequest(events, { projects, player }).tool.schema.properties.projects.properties.project1.properties.went.enum;
+  const progress = (went, title = "Cabinet meets", description = "Funding remains uncertain.", note = description) =>
+    readLocalProjects({ projects: { project1: { went, event: 1, note } } },
+      { player, projects, events: [{ title, description }], date: "2030-01-01", days: 1000 });
+  assert.deepEqual(progress("not mentioned"), []);
+  assert.deepEqual(progress("was finished"), []);
+  assert.deepEqual(progress("was finished", "Ferry service", "The ferry service is under review.", "The boats are running."), []);
+  const complete = progress("was finished", "Ferry service reopens", "Aland has restored the ferry service.");
+  assert.equal(applyProjectOps(projects, [complete[0].op])[0].status, "complete");
+  assert.ok(enums.includes("the government broke the promise"));
+  const broken = progress("the government broke the promise", "Ferry service cancelled", "The ministry drops its plan to restore the ferry service.");
+  const failed = applyProjectOps(projects, [broken[0].op], { date: "2027-04-02", eventId: "cancel" })[0];
+  assert.equal(failed.status, "failed");
+  assert.deepEqual(failed.eventIds, ["cancel", "vote"]);
+  assert.equal(failed.lastUpdate, "Ferry service cancelled");
+});
+
+test("a pledge must appear in the accepted election story and carry its own deadline", () => {
+  const vote = (input) => read({ election: { title: "Party c wins", next: "We will rebuild the south pier.", ...input } }, { vote: lost }).turn.vote;
+  assert.equal(vote({ pledge: "build the railway" }).pledge, undefined);
+  assert.equal(vote({ pledge: "rebuild the south pier", title: "Party a wins" }).pledge, undefined);
+  assert.equal(vote({ pledge: "rebuild the south pier" }).pledge.due, undefined);
+  assert.equal(vote({ pledge: "open a clinic", next: "After 2000-04-12 we promise to open a clinic." }).pledge.due, undefined);
 });
 
 test("the story of an election carries the count, and what it changed", () => {

@@ -100,6 +100,7 @@ const NEW_UPDATES = [
           "Governments weigh pressure at home and past dealings abroad. New leaders can rethink old grudges.",
           "Open Intelligence to see discovered plans across countries and how they ended.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",
+          "Follow election pledges in Projects. Trade deals now record suspensions and cancellations.",
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
           "Edit an example order before queuing it. Start a project with a question for your advisor.",
           "The War Room asks before you send every formation on a battlefield home.",

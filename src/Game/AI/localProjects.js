@@ -33,6 +33,28 @@ const TAKES = Object.freeze({ "some months": 180, "about a year": 365, "several 
 // How a period went for it, as a share of what the time that passed would bring.
 const WENT = Object.freeze({ "not mentioned": 0.6, "went on": 1, "got well ahead": 1.7, "was held up": 0.2 });
 const FINISHED = "was finished";
+const BROKEN = "the government broke the promise";
+const PLEDGE = "campaign pledge";
+export const isPledge = (project) => list(project?.tags).includes(PLEDGE);
+
+// Attach only to the election story that survived editing. Reuse the same
+// project if the government repeats a promise while it is still outstanding.
+export const electionProject = ({ vote, events, projects, player }) => {
+  const pledge = vote?.pledge;
+  if (!pledge) return null;
+  const eventIndex = events.findIndex((event) => event.date === vote.date
+    && event.kind === "domestic" && text(event.description, 1600).toLowerCase().includes(fold(pledge.text)));
+  if (eventIndex < 0) return null;
+  const name = `${pledge.name} · ${vote.winner}`;
+  const prior = projects.find((project) => isPledge(project) && fold(project.ownerCode) === fold(player)
+    && fold(project.name).startsWith(fold(name) + " · ") && ["active", "stalled"].includes(project.status));
+  if (prior) return { eventIndex, op: { op: "update", projectId: prior.id, lastUpdate: pledge.text, ...(pledge.due ? { targetDate: pledge.due } : {}) } };
+  return { eventIndex, op: {
+    op: "create", kind: "project", status: "active", ownerCode: player, tags: [PLEDGE],
+    name: `${name} · ${vote.date}`, startedAt: vote.date, summary: pledge.text,
+    ...(pledge.due ? { targetDate: pledge.due } : {}),
+  } };
+};
 
 // The projects a skip moves: the player's own, open, with an end in sight. An
 // agent in place, or any standing effort, has none.
@@ -49,8 +71,10 @@ export const buildLocalProjectsRequest = (events, { player = "", projects = [], 
       name: "submit_projects",
       description: "The efforts that take time.",
       schema: every({
-        ...(projects.length ? { projects: every(Object.fromEntries(projects.map((_, index) => [`project${index + 1}`, every({
-          went: { type: "string", enum: [...Object.keys(WENT), FINISHED], description: "How this period went for it, by the events." },
+        ...(projects.length ? { projects: every(Object.fromEntries(projects.map((project, index) => [`project${index + 1}`, every({
+          went: isPledge(project)
+            ? { type: "string", enum: ["not mentioned", FINISHED, BROKEN], description: "Choose an outcome only if a numbered event explicitly delivers the promise or abandons it. An overdue pledge or another announcement is not enough. Copy the exact words proving the outcome into note." }
+            : { type: "string", enum: [...Object.keys(WENT), FINISHED], description: "How this period went for it, by the events." },
           event: cause, note: { type: "string", maxLength: 200, description: "Where it stands now, in one sentence." },
         })]))) } : {}),
         ...(asked.length ? { orders: every(Object.fromEntries(asked.map((_, index) => [`order${index + 1}`, every({
@@ -107,6 +131,18 @@ export const readLocalProjects = (answer, { events = [], projects = [], orders =
     const length = daysBetween(project.startedAt, project.targetDate) || DEFAULT_DAYS;
     const before = Number(project.progress) || 0;
     const at = Number(said?.event) - 1;
+    if (isPledge(project)) {
+      if (![FINISHED, BROKEN].includes(said?.went)) return;
+      const subject = text(project.name).split(" · ")[0];
+      const evidence = fold(said.note);
+      if (evidence.length < 10 || !text(events[at]?.description, 500).toLowerCase().includes(evidence)
+        || !tellsOfProject(events[at], { name: subject }, player, orders)) return;
+      found.push({ eventIndex: at, op: {
+        op: said.went === FINISHED ? "complete" : "fail", projectId: project.id, name: project.name,
+        note: text(events[at].title, 200),
+      } });
+      return;
+    }
     const mentioned = said?.went === FINISHED || (Object.hasOwn(WENT, said?.went) && said.went !== "not mentioned");
     const eventIndex = mentioned && tellsOfProject(events[at], project, player, orders) ? at : -1;
     // Only an event finishes a thing, or its own time.

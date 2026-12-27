@@ -10,6 +10,7 @@
 // other's. Who fell, who won and by how much is told to the model, never asked.
 
 import { ACTS, ELECTS, FEELINGS, describeVote, operationsOfAct, operationsOfVote } from "../../runtime/homePolitics.js";
+import { compareGameDates, normalizeGameDate } from "../../runtime/gameDates.js";
 
 const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max).trim();
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -89,7 +90,8 @@ export const buildLocalHomeRequest = (plan, { player = "", days = 30, from = "",
           why: words(60, 280, "What moved the voters most, out of what this government did. One sentence."),
           ...(vote.partners.length ? { partners: { type: "array", minItems: 0, maxItems: 3, items: { type: "string", enum: vote.partners }, description: "With which of these the winner forms its government: those that could bear each other. Empty where it governs alone." } } : {}),
           ...(vote.kept ? {} : { head: words(4, 80, `Who leads the new government, by name${vote.leader ? `: ${text(vote.leader, 80)}, unless there is a reason against it` : ""}.`) }),
-          next: words(50, 260, vote.kept ? "What the government that stays promises to do first. One sentence." : "What the new government does or undoes first. One sentence."),
+          next: words(50, 260, "What the winner publicly promises voters or does first. One sentence. Keep any announced deadline as YYYY-MM-DD. Invent no deadline."),
+          pledge: words(0, 70, "For an explicit promise of future action to voters, copy the exact phrase naming the promised action from next. Empty for a hope, request, refusal or action already taken."),
           years: { type: "integer", minimum: 1, maximum: 8, description: "In how many years the next national election is due, by the country's laws." },
           title: words(14, 110, `The headline of the morning after: that ${text(vote.winner, 60)} won${vote.kept ? " and stays in government" : " and takes over the government"}. Only people named here are named.`),
         }, "The election held in this period.") } : known ? {} : { next_election: record({
@@ -165,7 +167,12 @@ export const readLocalHome = (answer, plan, { world = {}, player = "", dateOf = 
     const told = fold(said.title);
     const loser = vote.shares.find((share) => share.party !== vote.winner && told.includes(fold(share.party)) && (!told.includes(fold(vote.winner)) || told.indexOf(fold(share.party)) < told.indexOf(fold(vote.winner))));
     event((!loser && text(said.title, 110)) || `${text(vote.winner, 80)} wins the election in ${text(player, 60)}`, [...(loser ? [] : [whole(said.night, 420), whole(said.why, 280), whole(said.next, 260)]), `${describeVote(vote)}.`].filter(Boolean).join(" "), vote.date, { operations, major: true });
-    turn.vote = vote;
+    const pledge = text(said.pledge, 70);
+    const promise = whole(said.next, 260);
+    const deadline = normalizeGameDate(promise.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0]);
+    const due = deadline && compareGameDates(deadline, vote.date) > 0 ? deadline : "";
+    turn.vote = !loser && vote.elects !== ELECTS.legislature && pledge.length >= 5 && fold(promise).includes(fold(pledge))
+      ? { ...vote, pledge: { name: pledge, text: promise, ...(due ? { due } : {}) } } : vote;
     turn.election = { date: next, elects: ELECTS.government };
   } else if (answer?.next_election) {
     // (A day that is on record is not the model's to say.)

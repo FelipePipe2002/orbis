@@ -4,12 +4,41 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localEventLimit, localSkipNote, mergeLocalConsequences, sameStory, withLimits, withoutRetold } from "./localConsequences.js";
 import { JUMP_FORWARD_TOOL, foldJumpTool } from "./gameplaySchemas.js";
+import { applyDiplomaticUpdates, validateDiplomaticLedgerPayload } from "./nativeDiplomaticDirector.js";
 
 const event = (title, extra = {}) => ({ date: "2016-03-08", title, description: `${title}.`, importance: "minor", ...extra });
 const story = { events: [event("Talks open"), event("A defence treaty is signed"), event("Ground broken in Bariloche")], summary: "s", agreementUpdates: "none" };
 const deal = (extra) => ({ event: 2, stage: "signed", kind: "mutual_defense", parties: ["Argentina", "Uruguay"], title: "River Plate Defence Treaty", terms: "Each defends the other.", ...extra });
 const site = (extra) => ({ event: 3, name: "Bariloche Research Centre", kind: "research centre", city: "Bariloche", country: "Argentina", status: "under_construction", ...extra });
 const countries = ["Argentina", "Uruguay", "Chile"];
+
+test("trade disruptions keep the deal, dates, parties and source event without signing it again", () => {
+  const record = { id: "river", type: "trade_economic", title: "River Grain Accord", parties: countries.slice(0, 2),
+    status: "active", terms: "Each accepts duty-free wheat.", startedDate: "2015-12-10", sourceEventIds: ["original"] };
+  const world = { agreements: [record], polityOverrides: Object.fromEntries(countries.map((name) => [name, { name }])) };
+  for (const [stage, status] of [["suspended", "suspended"], ["terminated", "ended"]]) {
+    const terms = `Argentina ${stage} the River Grain Accord with Uruguay.`;
+    const events = [event(record.title, { id: "news", description: terms })];
+    const entry = deal({ kind: record.type, stage, title: record.title, terms, event: 1 });
+    const run = (change, options) => mergeLocalConsequences({ events }, { agreements: [{ ...entry, ...change }] },
+      { countries, agreements: world.agreements, ...options }).payload;
+    const candidate = run();
+    assert.ok(candidate.agreementUpdates.startsWith("river~"));
+    assert.equal(validateDiplomaticLedgerPayload(candidate, { world, allowNativeBinding: true }), "");
+    const next = applyDiplomaticUpdates({ world, ...candidate, stopDate: "2016-03-30", round: 3 });
+    assert.equal(next.agreements.length, 1);
+    const [after] = next.agreements;
+    assert.equal(after.status, status);
+    assert.equal(after.terms, record.terms);
+    assert.deepEqual(after.sourceEventIds, ["original", "news"]);
+    assert.equal(after.lastUpdatedDate, events[0].date);
+    assert.equal(run({ stage: "announced" }).agreementUpdates, "");
+    assert.equal(run({ terms: "This sentence is not in the news." }).agreementUpdates, "");
+    assert.equal(run({ parties: ["Chile", "Argentina"] }).agreementUpdates, "");
+    assert.equal(run({}, { refused: [record.title] }).agreementUpdates, "");
+    assert.equal(run({}, { agreements: [record, { ...record, id: "second" }] }).agreementUpdates, "");
+  }
+});
 
 test("a signed treaty, a warmed relation and a building are written where the skip keeps them", () => {
   const { payload, added } = mergeLocalConsequences(story, {

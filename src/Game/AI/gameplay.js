@@ -512,7 +512,7 @@ import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
 import { LOCAL_COVERT_OPERATIONS_TASK, buildLocalCovertOperationsRequest, operationsToTell, readLocalCovertOperations } from "./localCovertOperations.js";
-import { LOCAL_PROJECTS_TASK, buildLocalProjectsRequest, projectsUnderWay, readLocalProjects } from "./localProjects.js";
+import { LOCAL_PROJECTS_TASK, buildLocalProjectsRequest, electionProject, projectsUnderWay, readLocalProjects } from "./localProjects.js";
 import { LOCAL_FRESH_EVENTS_TASK, buildLocalFreshEventsRequest, countriesUnseen, eventsWanted, freshEventsWanted, readLocalFreshEvents } from "./localFreshEvents.js";
 import { LOCAL_TROOPS_TASK, LOCAL_WAR_TASK, buildLocalTroopsRequest, buildLocalWarRequest, enemiesOf, isWarOrder, peaceNoteOf, placesOrdered, readLocalTroops, readLocalWar, warToAskOf } from "./localWar.js";
 import { withWarFallout } from "../../runtime/warFallout.js";
@@ -12374,6 +12374,15 @@ const tellLocalProjects = async ({ context, state, signal } = {}) => {
     // What was refused begins nothing.
     && state.orderOutcomes?.[action.id] !== "refused");
   const underWay = projectsUnderWay(projects, player);
+  const vote = state.home?.turn?.vote;
+  const election = electionProject({ vote, events, projects, player });
+  if (election) {
+    fileLocalProjects({ changes: [election], events, projects, player });
+    if (state.foldedPrep) { state.foldedPrep.board = true; state.foldedBoardCarried = true; }
+  } else if (vote?.pledge) {
+    const { pledge: _omitted, ...record } = vote;
+    state.home.turn.vote = record;
+  }
   if (!orders.length && !underWay.length) return;
   const from = normalizeString(originDate) || normalizeString(bundle?.game?.gameDate);
   const to = normalizeString(payloads.at(-1)?.stopDate) || targetDate;

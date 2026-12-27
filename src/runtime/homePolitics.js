@@ -64,7 +64,11 @@ const normalizeForce = (raw) => {
 const normalizeElection = (raw) => (parseGameDate(clean(raw?.date, 20)) ? { date: clean(raw.date, 20), elects: raw.elects === ELECTS.legislature ? ELECTS.legislature : ELECTS.government, ...(raw.early === true ? { early: true } : {}) } : null);
 const normalizeResult = (raw) => {
   const shares = list(raw?.shares).map((share) => ({ party: clean(share?.party, 80), percent: number(share?.percent) ?? 0, ...(number(share?.seats) === null ? {} : { seats: whole(share.seats) }), ...(share?.governed === true ? { governed: true } : {}) })).filter((share) => share.party).slice(0, 12);
-  return shares.length ? { date: clean(raw.date, 20), kept: raw.kept === true, winner: clean(raw.winner, 80), shares } : null;
+  const pledge = clean(raw?.pledge?.name, 70) && clean(raw?.pledge?.text, 260) ? {
+    name: clean(raw.pledge.name, 70), text: clean(raw.pledge.text, 260),
+    ...(parseGameDate(clean(raw.pledge.due, 20)) ? { due: clean(raw.pledge.due, 20) } : {}),
+  } : null;
+  return shares.length ? { date: clean(raw.date, 20), kept: raw.kept === true, winner: clean(raw.winner, 80), shares, ...(pledge ? { pledge } : {}) } : null;
 };
 
 // world.home, or null for a world that has none yet.
