@@ -280,8 +280,8 @@ const CopyNameBtn = ({ text, title }) => {
         setTimeout(() => setResult(""), 1500);
     };
     return (
-        <IconBtn title=<Icon name={result === "copied" ? "check" : result === "failed" ? "close" : "copy"} /> onClick={copy}>
-        {result === "copied" ? "\u2713" : result === "failed" ? "\u2715" : "\u29C9"}
+        <IconBtn title={result === "copied" ? "Copied" : result === "failed" ? "Copy failed" : title} onClick={copy}>
+            <Icon name={result === "copied" ? "check" : result === "failed" ? "close" : "copy"} />
         </IconBtn>
     );
 };
@@ -792,7 +792,7 @@ const RegionPopup = () => {
                 _dismiss?.();
             }}><Icon name="go" /></IconBtn>
             : !isUnclaimed && <IconBtn title="Open diplomatic chat" onClick={handleOpenChat}><Icon name="chat" /></IconBtn>}
-        <CopyNameBtn title="Copy name" text={displayCountry} />
+        <CopyNameBtn title="Copy country name" text={displayCountry} />
         {!isUnclaimed && <IconBtn title="Country intel (AI)" onClick={handleToggleStats}><Icon name="info" /></IconBtn>}
         </div>
         </div>

@@ -15,7 +15,7 @@ import { setOpenGameCountry, useLibraryState } from "../../runtime/library.js";
 import { livesAsPerson } from "../../runtime/person.js";
 import { playerAtWar } from "../../runtime/playerAtWar.js";
 import { enterGame, useGameEntered } from "../../runtime/gameEntry.js";
-import { useActiveFeatures, activeWars } from "../../runtime/gameFeatures.js";
+import { useActiveFeatures, activeWars, isFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { Tool } from "./orbis/Frame.jsx";
 import { fightingIn, playerFrontsKey } from "./warRoomData.js";
@@ -29,7 +29,9 @@ import { useCountryDisplayName } from "../../runtime/polityNames.js";
 import { DateWidget } from "./time";
 import { Other } from "./other";
 import { Toolbar } from "./chat";
-import { LIFE_OPEN } from "./life.jsx";
+import { LIFE_OPEN, openLife } from "./life.jsx";
+import { GuideContext } from "./GuideButton.jsx";
+import { PlayGuide } from "./PlayGuide.jsx";
 import { OPEN_PERSON } from "../Map/PersonMarker.jsx";
 import MapModeSelector from "./MapModeSelector.jsx";
 import { Search } from "./search";
@@ -37,7 +39,7 @@ import { ForcesPanel } from "./forces";
 import { ADVISOR_SLIDE } from "./advisorSlide.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
-import { NewsButton } from "./newspaper.jsx";
+import { NewsButton, OPEN_NEWS } from "./newspaper.jsx";
 import { MAP_CARD_OPENED, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT } from "../../runtime/mobileUi.js";
 import { DOCK_BOTTOM_REM, DOCK_HEIGHT_REM, DOCK_LEFT_REM, WAR_ROOM_BUTTON_REM, useDockGeometry } from "./hudDock.js";
 import { showEveryTroop } from "../Map/troopDetail.js";
@@ -232,6 +234,10 @@ const Main = ({
   const consumeCountryTarget = useCallback(() => setPendingCountryTarget(""), []);
   const [isForcesOpen, setIsForcesOpen] = useState(false);
   const [activeBottomPanel, setActiveBottomPanel] = useState(null);
+  const [guideTopic, setGuideTopic] = useState(null);
+  const [lesson, setLesson] = useState(null);
+  const openGuide = useCallback((topic = "") => setGuideTopic(topic), []);
+  const [showMyself, requestMyself] = useState(0);
   // Which tab the Actions panel is asked to show (actions.jsx): Projects &
   // Operations is its second tab, which the advisor's board card opens. A new
   // object each time, so asking twice for the same tab still switches to it.
@@ -558,13 +564,14 @@ const Main = ({
   // battlefield where a war is being fought or is frozen by a ceasefire, or
   // are built up on a border in peace (warRoomData.js), and fronts are
   // switched on for this game.
-  useActiveFeatures();
+  const features = useActiveFeatures();
   // Nobody is playing a game that has not been opened: no country, so no war.
   const playerCountry = gameEntered ? activeGame?.country || "" : "";
   const warFronts = useRuntimeState("world", (world) => playerFrontsKey(world?.battlefields, playerCountry, world?.wars), playerCountry);
   // Where the player is one person (runtime/person.js), what a government commands is out of sight: the
   // forces, the war room and the cabinet's advisor. Their life opens with the game.
   const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
+  const personName = useRuntimeState("world", world => world?.person?.name || "");
   // Their days open with the game; who has not said yet who they are says it under Actions (life.jsx).
   const born = useRuntimeState("world", (world) => world?.person?.ready === true) === true;
   // (Not over what is open already, or was when the page was left; and it is the game that opens them, which is no step to go back over.)
@@ -572,12 +579,25 @@ const Main = ({
   useEffect(() => { if (asPerson && !mainMenuOpen) setActiveBottomPanel((now) => { if (now || panelsWaitingFor(activeGame?.id)?.length) return now; openedByGame.current = true; return born ? "history" : "actions"; }); /* (Not again when they are born: they go on from there.) */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asPerson, mainMenuOpen]);
   useEffect(() => {
-    const showMe = () => { setIsAdvisorOpen(false); setIsCountryOpen(true); };
-    const go = (event) => { const panel = event?.detail?.panel; if (panel === "me") showMe(); else if (panel) setActiveBottomPanel(panel); };
+    const showMe = () => {
+      setIsAdvisorOpen(false);
+      setPendingCountryTarget("");
+      requestMyself(n => n + 1);
+      setIsCountryOpen(true);
+    };
+    const go = (event) => {
+      const panel = event?.detail?.panel;
+      if (panel === "me") showMe();
+      else if (panel) {
+        // The same panel can already be open underneath a phone drawer.
+        if (isMobile) setIsCountryOpen(false);
+        setActiveBottomPanel(panel);
+      }
+    };
     window.addEventListener(LIFE_OPEN, go);
     window.addEventListener(OPEN_PERSON, showMe);
     return () => { window.removeEventListener(LIFE_OPEN, go); window.removeEventListener(OPEN_PERSON, showMe); };
-  }, []);
+  }, [isMobile]);
   const hasFronts = Boolean(warFronts) && activeWars().battlefields && !asPerson;
   // (Forces built up in peace are no war: the music does not go to war for them.)
   const atWar = hasFronts && fightingIn(warFronts);
@@ -630,6 +650,39 @@ const Main = ({
     ));
   }, []);
 
+  // Help leaves the current panel and any draft in place until the player
+  // chooses a destination. Go through each panel's normal opening path.
+  const visit = (to) => {
+    setGuideTopic(null);
+    if (to === "news") { window.dispatchEvent(new Event(OPEN_NEWS)); return; }
+    if (to === "general" || to === "ai") {
+      setSettingsScope("game");
+      setSettingsInitialSection(to);
+      setIsSettingsOpen(true);
+      return;
+    }
+    setIsForcesOpen(to === "forces");
+    setIsAdvisorOpen(false);
+    setIsCountryOpen(false);
+    if (["map", "forces", "advisor", "country", "me", "war-room"].includes(to)) {
+      setActiveBottomPanel(null);
+      if (to === "me") openLife("me");
+      if (to === "country") {
+        setPendingCountryTarget(playerCountry);
+        setIsCountryOpen(true);
+      }
+      if (to === "advisor") openAdvisor();
+      if (to === "war-room" && hasFronts) toggleWarRoom();
+      return;
+    }
+    if (["actions", "results", "projects", "going"].includes(to)) {
+      if (asPerson) openLife("actions", { tab: to });
+      else { setActionsTab({ tab: to }); setActiveBottomPanel("actions"); }
+      return;
+    }
+    setActiveBottomPanel(to);
+  };
+
   // While the Events panel is open the map shows every troop of a battlefield
   // from far off, as the war room does (Map/troopDetail.js): what happened is
   // read in the panel, and where it happened is looked for on the map.
@@ -669,6 +722,7 @@ const Main = ({
     setIsAdvisorOpen(names.includes("advisor"));
     setIsCountryOpen(names.includes("country"));
     setIsForcesOpen(names.includes("forces"));
+    setGuideTopic(now => names.includes("guide") ? now ?? "" : null);
     setShouldLoadWarRoom((loadedOnce) => loadedOnce || names.includes("war-room"));
     setIsWarRoomOpen(names.includes("war-room"));
     if (names.includes("settings") !== isSettingsOpen) { setSettingsScope("game"); setSettingsInitialSection(null); setIsSettingsOpen(names.includes("settings")); }
@@ -685,7 +739,7 @@ const Main = ({
     menuOpen: mainMenuOpen,
     gameId: gameEntered ? activeGame?.id ?? "" : "",
     settled: gameOnScreen,
-    panels: [Object.keys(FOOT_PANELS).find((name) => FOOT_PANELS[name] === activeBottomPanel), isAdvisorOpen && "advisor", isCountryOpen && "country", isWarRoomOpen && "war-room", isForcesOpen && "forces", isSettingsOpen && "settings"].filter(Boolean),
+    panels: [Object.keys(FOOT_PANELS).find((name) => FOOT_PANELS[name] === activeBottomPanel), isAdvisorOpen && "advisor", isCountryOpen && "country", isWarRoomOpen && "war-room", isForcesOpen && "forces", isSettingsOpen && "settings", guideTopic !== null && "guide"].filter(Boolean),
     quietly: openedByGame,
     onMenu: (route) => { setIsSettingsOpen(false); return goToMenuPlace(route); },
     onGame: openGameFromAddress,
@@ -741,7 +795,7 @@ const Main = ({
   const hudStyle = warRoomShown ? HUD_OUT_OF_SIGHT : HUD_IN_SIGHT;
 
   return (
-    <>
+    <GuideContext.Provider value={openGuide}>
       {showWebGLWarning && <WebGLWarningPopup />}
       <div data-oh-hud="" style={hudStyle}>
         <LibraryTopBar settingsOpen={isSettingsOpen} onOpenSettings={() => {
@@ -775,6 +829,7 @@ const Main = ({
             />
             <MapModeSelector dockStyle={advisorDockStyle} />
             <Other
+              personName={asPerson ? personName : ""}
               dockStyle={advisorDockStyle}
               active={isCountryOpen}
               onToggle={toggleCountry}
@@ -840,6 +895,7 @@ const Main = ({
         {shouldLoadCountry && (
           <LazyCountryPanel
             open={isCountryOpen}
+            showMyself={showMyself}
             onClose={() => setIsCountryOpen(false)}
             requestedTarget={pendingCountryTarget}
             onConsumeTarget={consumeCountryTarget}
@@ -911,6 +967,7 @@ const Main = ({
           context={{
             gameName: activeGame?.name || "",
             scenarioName: runtimeScenario?.name || "",
+            personName: asPerson ? personName : "",
             countryName: activeCountryName || activeGame?.country || "",
             date: activeGame?.currentDate || "",
           }}
@@ -921,6 +978,7 @@ const Main = ({
             setIsSettingsOpen(false);
           }}
           onOpenGameManagement={() => openLibraryTab("games")}
+          onOpenGuide={gameEntered && !mainMenuOpen ? openGuide : null}
           onOpenTimeline={() => setActiveBottomPanel("viewer")}
           onOpenCheats={() => {
             setShouldLoadCheats(true);
@@ -958,7 +1016,13 @@ const Main = ({
       <PromptLimitNotice />
       <FallbackSwitchNotice />
       <AgentWaitingNotice />
-    </>
+      {guideTopic !== null && gameEntered && !mainMenuOpen && !isSettingsOpen && !warRoomShown &&
+        <PlayGuide key={activeGame?.id} topic={guideTopic} person={asPerson}
+          social={isFeatureEnabled(features, "socialMedia")} fronts={hasFronts} espionage={features.espionage?.enabled !== false}
+          lastStep={lesson?.gameId === activeGame?.id && lesson?.person === asPerson ? lesson.index : 0}
+          onStep={index => setLesson({ gameId: activeGame?.id, person: asPerson, index })}
+          onClose={() => setGuideTopic(null)} onGo={visit} />}
+    </GuideContext.Provider>
   );
 };
 

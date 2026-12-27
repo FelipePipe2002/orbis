@@ -1102,7 +1102,7 @@ const TimelineSkipPanel = ({
                 {person && <SetOut person={person} />}
                 {person && !busy && <BeforeThen person={person} date={currentDate} days={automatic ? 7 : Number(duration)} />}
                 <Section>
-                    <Label>How long?</Label>
+                    <Label>Choose how much time passes</Label>
                     <div className="time-choices" role="group" aria-label="How long?">
                         {jumpOptions.map(opt => (
                             <JumpNode key={opt.days} isLoading={blocked} opt={opt} selected={choice === opt.days} onChoose={setChoice} />
@@ -1117,7 +1117,7 @@ const TimelineSkipPanel = ({
                     </div>
                 </Section>
                 <Section className="time-custom">
-                    <Label as="label" htmlFor="oh-tl-amount">Another length of time</Label>
+                    <Label as="label" htmlFor="oh-tl-amount">Custom duration</Label>
                     <div>
                         <Field id="oh-tl-amount" type="number" min="1" step="any" value={customValue}
                             onFocus={() => setChoice("custom")}
@@ -1312,11 +1312,11 @@ const TimelineHistoryPanel = ({
                     {canStop && (
                         <Button quiet onClick={handleInterveneClick} disabled={intervening === "working"}
                             title="Stop the round here. The events you have seen stand. The rest never happen.">
-                            {intervening === "working" ? "Stopping the round…" : "Intervene here"}
+                            {intervening === "working" ? "Stopping the round…" : "End round here"}
                         </Button>
                     )}
                     <Button quiet disabled={intervening === "working"} onClick={() => advance(onRevealAll)}>
-                        Skip to end ({remaining} more)
+                        Show all events ({remaining} more)
                     </Button>
                     <Button disabled={intervening === "working"} onClick={() => advance(onRevealNextEvent)}>
                         Next event <Icon name="next" />
@@ -2975,6 +2975,7 @@ const DateWidget = ({
         />
 
         <DatePlate
+          personName={person?.name}
           style={{ ...dockStyle, top: topOffset }}
           country={playerCountry}
           date={displayDate}

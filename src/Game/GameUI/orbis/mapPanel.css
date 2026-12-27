@@ -12,6 +12,11 @@
 .orb-map-panel:not([hidden]) { display: flex; }
 .orb-map-panel > .orb-head { padding-right: 32px; cursor: move; user-select: none; touch-action: none; }
 .orb-map-panel > .orb-head .orb-button { padding: 0 var(--orb-1); }
+.orb-map-panel > .orb-head .orb-help { margin-inline-start: auto; }
+.orb-map-panel > .orb-head .orb-help + .orb-button { margin-inline-start: 0; }
+@media (pointer: coarse), (max-width: 767px) {
+  .orb-map-panel > .orb-head .orb-button { min-width: 44px; min-height: 44px; }
+}
 .orb-map-panel .oh-panel-corner { color: var(--orb-brass-lit); border-radius: var(--orb-radius-in); }
 .orb-map-panel .oh-panel-corner:hover { background: var(--orb-hover); }
 .orb-map-tools, .orb-map-subtitle { padding: var(--orb-2) var(--orb-4) 0; }

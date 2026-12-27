@@ -61,13 +61,23 @@
   .orb-modes .orb-button, .orb-search .orb-button { min-width: 44px; padding: 0; }
   .orb-modes .orb-tools { min-width: 90px; }
   .orb-calendar { min-height: 3.2rem; }
-  .orb-calendar .orb-button, button.orb-today { min-height: 46px; cursor: pointer; }
+  .orb-calendar .orb-button, button.orb-today { min-height: 46px; min-width: 44px; cursor: pointer; }
   .orb-tool.orb-right, .orb-tool.orb-menu, .orb-tool.orb-exit { min-height: 3.2rem; width: 3.2rem; }
 }
 @media (max-width: 700px) {
   .orb-calendar { width: min(24rem, calc(100vw - 4.5rem - env(safe-area-inset-left) - env(safe-area-inset-right))); max-width: none; }
   .orb-today { flex: 1; }
+  .orb-calendar .orb-button { flex-direction: column; padding: 2px var(--orb-1); gap: 2px; }
+  .orb-calendar .orb-button span { display: inline; font-size: var(--orb-meta); }
+  .orb-calendar .orb-button .orb-icon { order: -1; }
   .orb-legend { margin-bottom: var(--orb-3); }
+}
+@media (min-width: 360px) and (max-width: 767px), (min-width: 360px) and (pointer: coarse) {
+  .orb-dock .orb-launch { min-width: 0; }
+  .orb-dock .orb-launch-label {
+    display: block; max-width: 100%; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; font-size: var(--orb-meta);
+  }
 }
 @media (max-width: 379px) {
   .orb-dock { max-width: calc(100vw - 180px); }

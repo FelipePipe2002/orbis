@@ -66,19 +66,21 @@ export function ModeSwitch({ dockStyle, isMobile, isDiplo, setMode, showLegend, 
   );
 }
 
-export function DatePlate({ style, country, date, countryOpen, onCountry, openPanel, onEvents, onTime, busy }) {
+export function DatePlate({ style, country, personName, date, countryOpen, onCountry, openPanel, onEvents, onTime, busy }) {
   const Identity = onCountry ? "button" : "div";
   return (
     <Panel className="orb-calendar" style={style}>
       <Button quiet className="oh-tap" title="Events" aria-label="Events" aria-expanded={openPanel === "history"} onClick={onEvents}>
-        <Icon name="back" /><span>Events</span>
+        <Icon name="book" /><span>Events</span>
       </Button>
-      <Identity className="orb-today" {...(onCountry ? { type: "button", onClick: onCountry, "aria-expanded": countryOpen } : {})}>
-        {country && <Meta data-no-translate title={country}>{country}</Meta>}
+      <Identity className="orb-today" {...(onCountry ? { type: "button", onClick: onCountry, "aria-expanded": countryOpen,
+        title: personName ? "Myself" : "My country" } : {})}>
+        {(country || personName) && <Meta data-no-translate title={country}>{personName || country}</Meta>}
         <time>{date}</time>
       </Identity>
-      <Button quiet className="oh-tap" title="Timeline" aria-label="Timeline" aria-expanded={openPanel === "skip"} aria-busy={busy} onClick={onTime}>
-        <span>Timeline</span><Icon name={busy ? "time" : "next"} />
+      <Button quiet className="oh-tap" title={busy ? "Time is passing…" : "Choose how much time passes"}
+        aria-label={busy ? "Time is passing…" : "Choose how much time passes"} aria-expanded={openPanel === "skip"} onClick={onTime}>
+        <span>{busy ? "Progress" : "Time"}</span><Icon name="time" />
       </Button>
     </Panel>
   );

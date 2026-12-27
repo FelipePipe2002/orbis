@@ -55,17 +55,40 @@ import { RELEASES } from "./notesReleases.js";
 const NEW_UPDATES = [
   {
     id: "2027-01-events-by-round",
-    kind: "minor",
+    kind: "major",
     date: "2027-01-09",
     banners: [{
+      theme: "fieldGuide",
+      title: "Your first round",
+      lead: "Open How to play in the game menu. Follow a first day as a person or give your first orders as a government.",
+      sections: [
+        { heading: "Find your way", icon: "map", items: [
+          "Choose the question mark on a panel for help. Find a tool takes you straight to the screen you need.",
+          "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
+        ] },
+        { heading: "Playing a person", icon: "people", items: [
+          "Find someone by name, check weekly meetings in Actions and keep your draft when trying an idea.",
+          "End a scene when you are ready. Continuing your first scene keeps the day’s appointments.",
+          "People use the name you gave them. Check Myself for a result your diary recorded but your sheet missed.",
+        ] },
+        { heading: "Running a government", icon: "flag", items: [
+          "Edit an example order before queuing it. Start a project with a question for your advisor.",
+          "The War Room asks before you send every formation on a battlefield home.",
+        ] },
+      ],
+    }, {
+      theme: "fieldGuide",
       title: "Events by round",
-      items: [
-        "Events shows progress while time passes. When the round ends, it shows just that round.",
-        "In Tools → Events / Timeline, choose a round number for your actions or a smaller circle for the events between rounds.",
-        "Choose What changed to compare stats and chats. Return to this round shows what you would lose before you confirm.",
-        "End a scene without writing another reply. A marker tells you when you reach the end of the round.",
-        "Continuing your opening scene keeps the first day’s appointments. Check your stats to confirm a result the diary recorded but your sheet missed.",
-        "People in a scene use the name you gave them. A narrator mentioning a private name no longer counts as you telling it.",
+      lead: "In Tools → Events / Timeline, choose a round number for your actions or a smaller circle for the events between rounds.",
+      sections: [
+        { heading: "Read the record", icon: "book", items: [
+          "Choose What changed to compare your stats and chats across a round.",
+          "Use Current events to go back to the latest round.",
+        ] },
+        { heading: "Go back in time", icon: "flag", items: [
+          "Choose Return to this round to see what you would lose. Only rounds saved in full have this option.",
+          "Cancel keeps the present. Confirm return restores the earlier game and discards all later changes.",
+        ] },
       ],
     }],
   },

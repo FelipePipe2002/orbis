@@ -17,6 +17,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { setWarRoom } from "../Map/warRoomStore.js";
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP } from "../../runtime/mobileUi.js";
+import { useBackToClose } from "../../runtime/backToClose.js";
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Body, Button, Label } from "./orbis/parts.jsx";
+import { canConfirmWithdrawal, withdrawalScope } from "./warRoomWithdrawal.js";
 import { ADVISOR_SLIDE } from "./advisorSlide.js";
 import { BONE, BONE_FAINT, BONE_SOFT, BRASS, RED, RED_BRIGHT, STEEL, STENCIL, linkStyle, plateStyle, stencilStyle } from "./orbis/command.js";
 
@@ -113,6 +117,23 @@ const RailKey = ({ label, title, on, disabled = false, onClick, children }) => (
 
 const Rule = () => <div aria-hidden="true" style={{ background: STEEL.seam, boxShadow: `0 1px 0 ${STEEL.lip}`, flex: "0 0 auto", height: "1px", margin: "0.12rem 0.2rem" }} />;
 
+function WithdrawDialog({ scope, cancel, confirm }) {
+  useBackToClose(true, cancel);
+  return (
+    <Dialog title={scope.peace ? "Stand down all troops?" : "Withdraw all troops?"} icon="swords" onClose={cancel}>
+      <Body style={{ overflowY: "auto", overflowWrap: "anywhere" }}>
+        <Label>Battlefield</Label>
+        <strong data-no-translate>{scope.battlefield}</strong>
+        <p>{scope.count === 1 ? "Your only formation here will go home." : `All ${scope.count} of your formations here will go home.`}</p>
+        <div style={{ display: "flex", justifyContent: "end", gap: "var(--orb-2)", flexWrap: "wrap" }}>
+          <Button onClick={cancel} style={{ minHeight: 44 }}>Cancel</Button>
+          <Button risk onClick={confirm} style={{ minHeight: 44 }}>{scope.peace ? "Stand down all" : "Withdraw all"}</Button>
+        </div>
+      </Body>
+    </Dialog>
+  );
+}
+
 //   shown        the rail is out: the war room is open and the map is in sight
 //   top          where its top is, as a CSS length (under the frame's bar)
 //   tool         the tool in hand ("pan" for none)
@@ -146,7 +167,7 @@ const Rule = () => <div aria-hidden="true" style={{ background: STEEL.seam, boxS
 //                is Stand down
 //   home         it is a country's forces at home: there is no front to go forward or back from, nor an enemy to
 //                deceive, and the troops go where a route is drawn (into another country's land, the war beginning)
-const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning, notice, carriers = [], carrying = "", own = 0, away = false, onTool, onOrder, onRelease, onClear, onCarrier, onWithdraw, onReturn, canFortify = false, drafted = false, navies = true, fleets = 0, fleetsOut = false, onFleets = () => {}, station = "", deployForm = "front", onDeployForm = () => {}, aircraft = true, wings = 0, aircraftOut = false, onAircraft = () => {}, peace = false, home = false, supply = false, onSupply = () => {}, supplyAreas = null, foot = 0 }) => {
+const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning, notice, carriers = [], carrying = "", battlefield, day, formations, own = 0, away = false, onTool, onOrder, onRelease, onClear, onCarrier, onWithdraw: withdraw, onReturn, canFortify = false, drafted = false, navies = true, fleets = 0, fleetsOut = false, onFleets = () => {}, station = "", deployForm = "front", onDeployForm = () => {}, aircraft = true, wings = 0, aircraftOut = false, onAircraft = () => {}, peace = false, home = false, supply = false, onSupply = () => {}, supplyAreas = null, foot = 0 }) => {
   const none = selected.length === 0;
   const drawing = tool !== "pan";
   // The choice of carrier, open beside the rail.
@@ -161,6 +182,18 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
     if (!shown) setTucked(false);
   }
   const out = shown && !tucked;
+  const scope = withdrawalScope({ battlefield, day, peace, formations, selected });
+  const [asked, setAsked] = useState(null);
+  const confirming = out && !away && !locked && canConfirmWithdrawal(asked, scope);
+  if (asked && !confirming) setAsked(null);
+  const onWithdraw = () => {
+    if (scope.all) setAsked(scope);
+    else withdraw();
+  };
+  const withdrawIcon = <>
+    <WithdrawIcon />
+    <span style={{ order: 1, color: BRASS, lineHeight: 1.25, maxWidth: "100%", overflowWrap: "anywhere" }}>{scope.label}</span>
+  </>;
 
   // How far the rail covers the map from the left, so that a battlefield is
   // fitted into what is left of it (Map/WarRoomTools.jsx).
@@ -246,8 +279,8 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
         {away
           ? <RailKey label="Send back" title="Send your troops back onto this battlefield" disabled={locked} onClick={onReturn}><ReturnIcon /></RailKey>
           : peace
-            ? <RailKey label="Stand down" title="Stand down: these troops go home. With none picked out, all of yours do" disabled={locked || (none && own === 0)} onClick={onWithdraw}><WithdrawIcon /></RailKey>
-            : <RailKey label="Withdraw" title="Withdraw: these troops leave the battlefield and go home. With none picked out, all of yours do" disabled={locked || (none && own === 0)} onClick={onWithdraw}><WithdrawIcon /></RailKey>}
+            ? <RailKey label="Stand down" title="Stand down: these troops go home. With none picked out, all of yours do" disabled={locked || (none && own === 0)} onClick={onWithdraw}>{withdrawIcon}</RailKey>
+            : <RailKey label="Withdraw" title="Withdraw: these troops leave the battlefield and go home. With none picked out, all of yours do" disabled={locked || (none && own === 0)} onClick={onWithdraw}>{withdrawIcon}</RailKey>}
         <Rule />
         {/* Carried to where their side holds no land: by ship, rail or air, then a click on the map for where. (None
             when the game has every transport switched off.) */}
@@ -263,6 +296,13 @@ const WarRoomRail = ({ shown, top, isMobile, tool, selected, locked, turnRunning
         {/* How well supplied the ground is, shaded on the map. */}
         <RailKey label="Supply" title="Supply: shade how well supplied the ground is" on={supply} onClick={onSupply}><SupplyIcon /></RailKey>
       </div>
+
+      {confirming && (
+        <WithdrawDialog scope={scope} cancel={() => setAsked(null)} confirm={() => {
+          setAsked(null);
+          withdraw();
+        }} />
+      )}
 
       {/* The tab that tucks the rail against the edge and brings it out again. */}
       <button

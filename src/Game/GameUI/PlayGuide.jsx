@@ -1,0 +1,83 @@
+/*! Orbis — a walk through the first round, AGPL-3.0-or-later (see LICENSE). */
+import { useState } from "react";
+import { lookupLabel } from "../../runtime/translator.js";
+import { useBackToClose } from "../../runtime/backToClose.js";
+import { Dialog } from "./orbis/Dialog.jsx";
+import { Button, Field, Icon, Label, Meta, Paper, Row, Scroll, Tab, Tabs } from "./orbis/parts.jsx";
+import { findTools, firstRound, guidePage, guideTools } from "./playGuide.js";
+import "./playGuide.css";
+
+function Tools({ tools, topic, onGo }) {
+    const [query, setQuery] = useState("");
+    const matches = findTools(tools, query, lookupLabel);
+    const here = !query && matches.find(tool => tool.to === topic);
+    const ordered = here ? [here, ...matches.filter(tool => tool !== here)] : matches;
+    return <>
+        <div className="guide-search">
+            <Icon name="search" />
+            <Field type="search" aria-label="Find a tool" value={query} placeholder="Search by name or task"
+                onChange={event => setQuery(event.target.value)} />
+        </div>
+        <Scroll key={query} className="guide-list">
+            {!ordered.length && <div role="status">
+                <p>No tools match this search.</p>
+                <Button onClick={() => setQuery("")}>Show all tools</Button>
+            </div>}
+            {ordered.map(tool => (
+                <Row key={tool.to} onClick={() => onGo(tool.to)}>
+                    <Icon name={tool.icon} />
+                    <span><strong>{tool.label}</strong><Meta as="span">{tool.text}</Meta></span>
+                    <Icon name="next" />
+                </Row>
+            ))}
+        </Scroll>
+    </>;
+}
+
+// Keep the last lesson in the open game's UI. Nothing here goes into its
+// save, or calls the storyteller, or marks an event as read.
+export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, onStep, onClose, onGo }) {
+    const initial = guidePage(topic, person);
+    const [directory, setDirectory] = useState(initial.directory);
+    const [index, setIndex] = useState(topic ? initial.step : lastStep);
+    const lessons = firstRound(person);
+    const step = lessons[index];
+    const move = n => { setIndex(n); onStep(n); };
+    const go = to => {
+        if (!directory) onStep(index);
+        onGo(to);
+    };
+    useBackToClose(true, onClose);
+    return (
+        <Dialog title="How to play" icon="book" className="play-guide" onClose={onClose} closeLabel="Close guide">
+            <Tabs role="group" aria-label="How to play">
+                <Tab role="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>First round</Tab>
+                <Tab role="button" aria-pressed={directory} onClick={() => setDirectory(true)}>Find a tool</Tab>
+            </Tabs>
+            {directory ? <Tools tools={guideTools({ person, social, fronts, espionage })} topic={initial.topic} onGo={go} /> : <>
+                <nav className="guide-steps" aria-label="First round">
+                    {lessons.map(({ label, icon, to }, n) => (
+                        <button type="button" key={to} aria-current={n === index ? "step" : undefined}
+                            onClick={() => move(n)}>
+                            <Icon name={icon} /><span>{label}</span>
+                        </button>
+                    ))}
+                </nav>
+                <Scroll key={step.to} className="guide-lesson" aria-live="polite">
+                    <Label>{person ? "Playing as a person" : "Running a government"} · {index + 1} / {lessons.length}</Label>
+                    <h3>{step.title}</h3>
+                    <p>{step.text}</p>
+                    <Paper><Label as="div">Example</Label>{step.example}</Paper>
+                    <Button onClick={() => go(step.to)}><Icon name={step.icon} />{step.label}<Icon name="go" /></Button>
+                    <Meta as="p">Open the screen to try it. Return to this guide from the game menu.</Meta>
+                </Scroll>
+                <footer>
+                    <Button quiet disabled={!index} onClick={() => move(index - 1)}><Icon name="back" />Previous</Button>
+                    {index === lessons.length - 1
+                        ? <Button onClick={onClose}>Back to the game<Icon name="check" /></Button>
+                        : <Button onClick={() => move(index + 1)}>Next step<Icon name="next" /></Button>}
+                </footer>
+            </>}
+        </Dialog>
+    );
+}

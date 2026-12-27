@@ -5,6 +5,7 @@ import { useIsMobile } from "../../../runtime/useIsMobile.js";
 import { PanelCorner, usePanelSize } from "../panelResize.jsx";
 import { PANEL_CLEARANCE_REM, panelSizeCss } from "../panelSize.js";
 import { Button, Head, Icon, Meta, Panel, Scroll } from "./parts.jsx";
+import { GuideButton } from "../GuideButton.jsx";
 import "./mapPanel.css";
 
 // The stored size belongs to this device. A temporary move should never put
@@ -81,6 +82,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
       {!touch && !mobile && <PanelCorner panelRef={panel} size={size} onCommit={setSize} shown={isOpen} />}
       <Head title={title} icon={icon}
         {...(!mobile ? { ...move, tabIndex: 0, hint: "Drag to move. Use the arrow keys to move or Home to reset." } : {})}>
+        <GuideButton topic={sizeKey} />
         <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} onClick={onClose}>
           <Icon name="close" />
         </Button>

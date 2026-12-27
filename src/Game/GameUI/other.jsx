@@ -14,7 +14,7 @@ import { useLibraryState } from "../../runtime/library.js";
 // dockStyle places the standalone badge beside the advisor drawer (main.jsx).
 const DEFAULT_DOCK_STYLE = { right: "0.5rem" };
 
-const Other = memo(function Other({ dockStyle = DEFAULT_DOCK_STYLE, active = false, onToggle = null }) {
+const Other = memo(function Other({ dockStyle = DEFAULT_DOCK_STYLE, active = false, onToggle = null, personName = "" }) {
     const { activeGame } = useLibraryState();
     const activeGameId = String(activeGame?.id || "");
     const activeGameCountry = String(activeGame?.country || "").trim();
@@ -121,15 +121,15 @@ const Other = memo(function Other({ dockStyle = DEFAULT_DOCK_STYLE, active = fal
     return (
         <Tool
           className="orb-right orb-country"
-          title={`${displayName} · Open country panel`}
-          aria-label={`Open ${displayName} country panel`}
+          title={personName ? "Myself" : `${displayName} · Open country panel`}
+          aria-label={personName ? "Myself" : `Open ${displayName} country panel`}
           aria-expanded={active}
           data-oh-theme-hud=""
           onClick={onToggle}
           style={{ ...dockStyle, bottom: `calc(7.25rem + ${SAFE_BOTTOM})` }}
         >
-          <Letter name={displayName || country}>
-            {flagUrl && !imageFailed ? (
+          <Letter name={personName || displayName || country}>
+            {!personName && flagUrl && !imageFailed ? (
               <img src={bundledFlagUrl(flagUrl)} alt={displayName} onError={() => setImageFailed(true)} />
             ) : null}
           </Letter>

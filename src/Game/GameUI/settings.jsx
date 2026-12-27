@@ -3132,7 +3132,7 @@ const SettingsWorkspace = ({
                         <h2>Settings</h2>
                         <div className="orb-meta">
                             {forGame
-                                ? [context?.scenarioName, context?.countryName ? `Playing as ${context.countryName}` : "", context?.date].filter(Boolean).join(" · ") || "Game preferences"
+                                ? [context?.scenarioName, context?.personName || context?.countryName ? `Playing as ${context.personName || context.countryName}` : "", context?.date].filter(Boolean).join(" · ") || "Game preferences"
                                 : "Applies to every game. Open the game menu for settings specific to one game."}
                         </div>
                     </div>
@@ -3173,7 +3173,8 @@ const QuickMenuPanel = ({ title, children }) => (
 const ContextSummaryCard = ({ context }) => {
     const rows = [
         { label: "Scenario", value: context?.scenarioName || context?.gameName || "Orbis" },
-        { label: "Playing as", value: context?.countryName || "—" },
+        { label: "Playing as", value: context?.personName || context?.countryName || "—" },
+        ...(context?.personName && context?.countryName ? [{ label: "Country", value: context.countryName }] : []),
         { label: "Date", value: context?.date || "—" },
     ];
 
@@ -3203,6 +3204,7 @@ const SettingsMenu = ({
     onOpenCheats,
     onOpenDebugConsole,
     onOpenTimeline,
+    onOpenGuide,
     onOpenGameManagement,
     onClose,
     discordUrl,
@@ -3371,6 +3373,11 @@ const SettingsMenu = ({
     }
 
     const grid = { display: "grid" };
+    const guide = onOpenGuide && (
+        <QuickAction title="How to play" symbol="help"
+            description={context?.personName ? "Your first day, conversations and plans" : "Your first round, orders and diplomacy"}
+            onClick={() => runAndClose(onOpenGuide)} />
+    );
     let panelContent = null;
     if (activeQuickTab === "game") {
         panelContent = (
@@ -3397,6 +3404,7 @@ const SettingsMenu = ({
         panelContent = (
             <QuickMenuPanel title="Help">
                 <div style={grid}>
+                    {guide}
                     <QuickAction title="Wiki" description="How-to pages and setup help" symbol="book" href="/wiki/" />
                     <QuickAction
                         title={updateCheckResult.status === "checking" ? "Checking for updates…" : "Check for updates"}
@@ -3418,11 +3426,12 @@ const SettingsMenu = ({
         panelContent = (
             <QuickMenuPanel title="Tools">
                 <div style={grid}>
-                    {typeof onOpenCheats === "function" && (
-                        <QuickAction title="Cheats" description="Reveal hidden information and edit the world" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
-                    )}
+                    {guide}
                     {typeof onOpenTimeline === "function" && (
                         <QuickAction title="Events / Timeline" description="Review your actions and the events between rounds" symbol="time" onClick={() => runAndClose(onOpenTimeline)} />
+                    )}
+                    {typeof onOpenCheats === "function" && (
+                        <QuickAction title="Cheats" description="Reveal hidden information and edit the world" symbol="orders" onClick={() => runAndClose(onOpenCheats)} />
                     )}
                     {/* This branch's own tool, in the same row: every AI call with its prompt,
                         answer and cost. Continuum has no counterpart. */}
@@ -3474,7 +3483,7 @@ const SettingsMenu = ({
                         <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700 }}>{context?.scenarioName || context?.gameName || "Orbis"}</span>
                     </div>
                     <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {[context?.countryName ? `Playing as ${context.countryName}` : "", context?.date || ""].filter(Boolean).join(" · ") || "Game menu"}
+                        {[context?.personName || context?.countryName ? `Playing as ${context.personName || context.countryName}` : "", context?.date || ""].filter(Boolean).join(" · ") || "Game menu"}
                     </div>
                 </div>
                 <Button quiet onClick={() => onClose?.()} aria-label="Close game menu"><Icon name="close" /></Button>

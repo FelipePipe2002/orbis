@@ -2,7 +2,7 @@
 // "Myself", beside "My country" (countryPanel.jsx): the same head, tabs, cards
 // and ledgers as the country's (stats.jsx, homeFront.jsx, countryDossier.css),
 // about a person. What others are good at is not shown: one does not see it.
-import { Button, Icon } from "./orbis/parts.jsx";
+import { Button, Figure, Icon } from "./orbis/parts.jsx";
 import { useMemo, useState } from "react";
 import { confirmSheetResult, sheetResults } from "../../runtime/sheetResults.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
@@ -26,6 +26,7 @@ import { RANK_TOLD } from "./rostraProfile.jsx";
 import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
 import { Bar, cardStyle } from "./statParts.jsx";
 import { EconomyCard, statsSubtabStyle } from "./stats.jsx";
+import "./lifeChoices.css";
 
 const TABS = Object.freeze([["life", "Life"], ["skills", "Skills"], ["people", "People"], ["money", "Money"]]);
 const indexColor = (value) => (value < 25 ? "var(--orb-risk)" : value < 45 ? "var(--orb-watch)" : value < 65 ? "var(--orb-watch)" : "var(--orb-good)");
@@ -39,9 +40,9 @@ const Link = ({ children, ...rest }) => <button type="button" className="oh-tap-
 // As "National stability" stands over the country's economy.
 const Gauge = ({ label, word, value }) => (
     <div style={{ ...cardStyle, marginTop: "1rem" }}>
-    <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginBottom: "0.45rem" }}>
+    <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "var(--orb-1)", justifyContent: "space-between", marginBottom: "0.45rem" }}>
     <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{label}</span>
-    <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}>{word}</span>
+    <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}><span>{word}</span>{" "}<Figure data-no-translate>{Math.round(value)}/100</Figure></span>
     </div>
     <Bar value={value} color={indexColor(value)} />
     </div>
@@ -73,7 +74,10 @@ const Skills = ({ person, disabled }) => {
             </div>
         ) : (
             <>
-            {person.skillsOpen && <div style={{ ...cardStyle, marginTop: "1rem" }}><p style={textStyle}>Not who you had in mind? Until days have passed you can still change it.</p><Link disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Change it</Link></div>}
+            <div className="life-guidance">
+                <p>Choose a skill to set how much you practise it. To learn something new, add it under Custom skills.</p>
+                {person.skillsOpen && <Link disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
+            </div>
             <SkillList skills={person.skills} disabled={disabled} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
             </>
         )}
@@ -178,7 +182,8 @@ const Life = ({ person, life, date, disabled }) => {
     );
 };
 
-// The coldest first, as at home: that is where the next trouble comes from.
+// Someone waiting for a reply comes first. For each group, keep the
+// original order by feeling so a strained relationship stays visible.
 const People = ({ person, life, date }) => {
     const storyNow = useRuntimeState("world", selectStory);
     const waiting = new Set(person.asks.map((ask) => ask.who));
@@ -186,7 +191,13 @@ const People = ({ person, life, date }) => {
         <>
         <Section title="People you know">
         <div style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
-        {[...person.people].sort((one, other) => one.feels - other.feels).map((one) => (
+        {!person.people.length && !person.archive?.length && <div className="life-guidance">
+            <p>You haven’t met anyone yet. Step into a scene or make a plan to meet someone.</p>
+            <Button quiet onClick={() => openLife("actions")}>Write a plan</Button>
+        </div>}
+        {person.archive?.length > 0 && <Link onClick={() => openLife("chat")}>Find older contacts in Conversations</Link>}
+        {person.week?.hours.some(hour => hour.meeting) && <Link onClick={() => openLife("actions", { tab: "going" })}>See weekly meetings</Link>}
+        {[...person.people].sort((one, other) => Number(waiting.has(other.name)) - Number(waiting.has(one.name)) || one.feels - other.feels).map((one) => (
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
             {one.why?.text && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true"><Icon name={one.why.up ? "up" : "down"} /></span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
@@ -217,7 +228,7 @@ const Money = ({ person, date }) => {
         <Section title="Money">
         <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
         <EconomyCard label="In hand" value={moneyText(money.inHand, money.unit)} tone={money.inHand < 0 ? "var(--orb-risk)" : "var(--orb-good)"} />
-        <EconomyCard label="Left a month" value={moneyText(left, money.unit)} tone={left < 0 ? "var(--orb-risk)" : undefined} />
+        <EconomyCard label="Pay after bills" value={moneyText(left, money.unit)} sub="a month" tone={left < 0 ? "var(--orb-risk)" : undefined} />
         <EconomyCard label="Pay a month" value={moneyText(money.pay, money.unit)} />
         <EconomyCard label="Home, food and bills" value={moneyText(money.costs, money.unit)} sub="a month" />
         </div>

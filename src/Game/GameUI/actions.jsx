@@ -2,6 +2,7 @@
 import "./orders.css";
 import { Button, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
+import { GuideButton } from "./GuideButton.jsx";
 import React from "react";
 import { APP_HEIGHT, APP_HEIGHT_VAR, SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
@@ -22,6 +23,8 @@ import {
 import { PLAYER_GOAL_MAX_CHARS, playerGoalEntryOf, playerGoalOf, withPlayerGoal } from "../../runtime/playerGoal.js";
 import { TURN_RUNNING_NOTE, isSimulationBusy } from "../AI/simulationStatus.js";
 import { useTurnRunning } from "./useTurnRunning.js";
+import { LET_TIME_PASS } from "./life.jsx";
+import { orderStep } from "./governmentOrders.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
@@ -186,14 +189,15 @@ const movesUnit = (action) => Boolean(action?.unitRevert) && (action.status ?? "
 // the queue again before it writes it.
 // One order, or one plan of a person's (lifeActions.jsx): what it is, in the words it was given, and the ✕.
 export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null }) => {
+    const description = React.useId();
     return (
         <div className="order-row">
-            <div>
+            <div id={description}>
                 {title && <strong data-no-translate>{title}</strong>}
                 <div data-no-translate>{children}</div>
                 {note && <Meta>{note}</Meta>}
             </div>
-            {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel}>
+            {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel} aria-describedby={description}>
                 <Icon name="close" />
             </Button>}
         </div>
@@ -211,7 +215,7 @@ const ActionItem = ({ action, onDelete, locked = false }) => {
     const showTitle = normalized.title && normalized.title !== label;
 
     return (
-        <OrderRow title={showTitle ? normalized.title : ""} note={`${normalized.kind} • ${normalized.status}`} locked={locked} deleteTitle={locked ? TURN_RUNNING_NOTE : "Delete action"} deleteLabel="Delete action" onDelete={onDelete}>
+        <OrderRow title={showTitle ? normalized.title : ""} note={normalized.kind === "chat" ? "Diplomatic message" : ""} locked={locked} deleteTitle={locked ? TURN_RUNNING_NOTE : "Delete action"} deleteLabel="Delete action" onDelete={onDelete}>
         {label}
         </OrderRow>
     );
@@ -624,6 +628,7 @@ export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel }) => (
                 </Tab>
             ))}
         </Tabs>
+        <GuideButton topic={tab} />
         <Button quiet onClick={onClose} title={closeLabel} aria-label={closeLabel}><Icon name="close" /></Button>
     </header>
 );
@@ -1053,6 +1058,13 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 
     // One name whatever it is doing: the spinner beside it says it is working.
     const suggestionButtonLabel = "AI Suggestions";
+    const step = orderStep({ draft: inputValue, queued: submittedActions.length, busy: isSubmitting, improving: isImproving, turnRunning, saveError });
+    const tryExample = () => {
+        // An example only fills an empty draft. It must never spend a request
+        // or turn into an order until the player chooses to queue it.
+        setInputValue(uiString("Ask local leaders which road most needs repairs and what the work would cost."));
+        inputRef.current?.focus();
+    };
 
     return (
         <Panel as="section" engraved aria-label="Actions" className="orders-panel" ref={panelRef} style={panelStyle}>
@@ -1087,7 +1099,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             is the more direct route into the same plan-the-turn workflow the AI
             suggestions above offer. */}
         <PanelButton strong onClick={() => onOpenAdvisor(uiString("Let's brainstorm a plan of concrete actions for this round. Ask me what I'm trying to accomplish, then propose specific ones we can queue."))}>Brainstorm</PanelButton>
-        <PanelButton onClick={refreshSuggestions}>
+        <PanelButton onClick={refreshSuggestions} disabled={isSuggesting} aria-busy={isSuggesting}>
         {isSuggesting && <SpinnerRing size={14} />}
         <span>{suggestionButtonLabel}</span>
         </PanelButton>
@@ -1140,15 +1152,15 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 
                 <div style={sectionStyle(submittedOpen)}>
                 {showSuggested ? (
-                    <SectionHeader title="Your Submitted Actions" count={submittedActions.length} open={submittedOpen} onToggle={() => dispatchLayout({ type: "toggle", showSuggested })} />
+                    <SectionHeader title="Queued actions" count={submittedActions.length} open={submittedOpen} onToggle={() => dispatchLayout({ type: "toggle", showSuggested })} />
                 ) : (
-                    <PanelHeading>Your Submitted Actions</PanelHeading>
+                    <PanelHeading>Queued actions</PanelHeading>
                 )}
                 {submittedOpen && (
                     <div style={listStyle}>
                     {submittedActions.length === 0 && (
                         <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontStyle: "italic", margin: 0 }}>
-                        Write an action below. When time passes, check Results to see what happened.
+                        Write what your government should do and why. Queue the action, let time pass, then check Results.
                         </p>
                     )}
                     {submittedActions.length === 0 && actions.some((action) => action?.status === "resolved") && (
@@ -1187,8 +1199,17 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         boxRef={inputRef} value={inputValue} onChange={setInputValue} onKeyDown={handleKeyDown} isTouch={isTouch}
         // A phone's keyboard has no Shift+Enter to speak of.
         placeholder={isTouch ? "Enter your action…" : "Enter your action…  (Shift+Enter for a new line)"}
-        helping={isImproving} onHelp={isImproving ? handleStopImprove : handleImprove} helpTitle={isImproving ? "Stop generating" : "Improve action text"}
-        busy={isSubmitting} submitLabel="Submit action" onSubmit={handleSubmit}
+        helping={isImproving} onHelp={isImproving ? handleStopImprove : step === "improve" ? handleImprove : null} helpTitle={isImproving ? "Stop generating" : "Improve action text"}
+        busy={isSubmitting} submitLabel="Queue action" onSubmit={handleSubmit}
+        extraTool={step === "example" ? (
+            <Button quiet onClick={tryExample}><Icon name="orders" />Use an example</Button>
+        ) : null}
+        nextStep={step === "time" ? (
+            <>
+                <Meta role="status">Add another action or choose how much time passes.</Meta>
+                <Button primary onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}><Icon name="time" />Choose duration</Button>
+            </>
+        ) : null}
         />
         </>
         )}
@@ -1197,7 +1218,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 };
 
 // The box an order is written in, the AI's help in its corner where there is some, and the button that gives it.
-export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit }) => {
+export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit, extraTool = null, nextStep = null }) => {
     const ready = Boolean(value.trim()) && !busy && !helping && !disabled;
     return (
         <div className="order-editor">
@@ -1206,15 +1227,16 @@ export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = fa
                 enterKeyHint="enter" rows={isTouch ? 2 : 3}
                 onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} />
             <div className="order-send">
+                {extraTool}
                 {onHelp && (
                     <Button quiet onClick={onHelp} title={helpTitle} aria-label={helpTitle}>
                         {helping ? <StopIcon /> : <SparkleIcon />} {helpTitle}
                     </Button>
                 )}
                 {maxLength && <Meta><Figure>{value.length}/{maxLength}</Figure></Meta>}
-                <Button primary onClick={onSubmit} disabled={!ready} aria-label={submitLabel}>
+                {nextStep ?? <Button primary onClick={onSubmit} disabled={!ready} aria-label={submitLabel}>
                     {submitLabel} {busy ? <SpinnerRing size={14} /> : <SendIcon />}
-                </Button>
+                </Button>}
             </div>
         </div>
     );

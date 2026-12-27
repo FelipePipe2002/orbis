@@ -8,6 +8,14 @@ const geometry = fs.readFileSync(new URL("./mapCards.js", import.meta.url), "utf
 const country = fs.readFileSync(new URL("./CountryPanel.jsx", import.meta.url), "utf8");
 const stats = fs.readFileSync(new URL("../GameUI/stats.jsx", import.meta.url), "utf8");
 
+test("each copy button identifies what it copies and gives a text result beside the visual cue", () => {
+  assert.match(source, /<CopyNameBtn title="Copy region name" text=\{displayRegionName\}/);
+  assert.match(source, /<CopyNameBtn title="Copy country name" text=\{displayCountry\}/);
+  assert.match(source, /title=\{title\}\s+aria-label=\{title\}/);
+  assert.match(source, /<IconBtn title=\{result === "copied" \? "Copied" : result === "failed" \? "Copy failed" : title\} onClick=\{copy\}>\s+<Icon name=/);
+  assert.doesNotMatch(source, /title=<Icon/);
+});
+
 test("floating region card clamps its final visible top and never translates itself one full card height", () => {
   assert.match(source, /top: popupTop/);
   assert.match(source, /clampAnchoredCardTop\(screenPos\.y, popupBodyHeight \+ pointerHeight, window\.innerHeight\)/);

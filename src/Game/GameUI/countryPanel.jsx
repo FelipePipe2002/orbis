@@ -1,6 +1,7 @@
 /*! Open Historia — standalone country panel */
 import { Button, Icon, Panel, Tab, Tabs } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useState } from "react";
+import { GuideButton } from "./GuideButton.jsx";
 import StatsPane from "./stats.jsx";
 import { PersonDossier } from "./lifeDossier.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
@@ -12,13 +13,15 @@ import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../../runtime/mobi
 
 const COUNTRY_PANEL_WIDTH = "min(27rem, calc(100vw - 1rem))";
 
-const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, requestedTarget = "", onConsumeTarget }) => {
+const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, requestedTarget = "", onConsumeTarget, showMyself = 0 }) => {
   const [isResizing, setIsResizing] = useState(false);
 
   const isMobile = useIsMobile();
   // Where the player is one person the panel is theirs first, and their country's a tab away.
   const life = useRuntimeState("world", livesAsPerson) === true;
   const [about, setAbout] = useState("me");
+  const [lastSelf, setLastSelf] = useState(showMyself);
+  if (showMyself !== lastSelf) { setLastSelf(showMyself); setAbout("me"); }
   const shown = life && !requestedTarget ? about : "country";
   useEffect(() => { if (requestedTarget) setAbout("country"); }, [requestedTarget]);
 
@@ -88,7 +91,8 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
             ))}
           </Tabs>
         ) : <strong>Country</strong>}
-        <Button quiet onClick={onClose} title="Close country panel" aria-label="Close country panel"><Icon name="close" /></Button>
+        <GuideButton topic={life ? "me" : "country"} />
+        <Button quiet className="oh-tap" onClick={onClose} title="Close country panel" aria-label="Close country panel"><Icon name="close" /></Button>
       </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>

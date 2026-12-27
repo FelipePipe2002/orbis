@@ -70,6 +70,7 @@ import {
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { uiString } from "../../runtime/translator.js";
 import { TAG_SEARCH_FROM, searchTags, stepTagFocus, tickedFirst } from "./projectTagMenu.js";
+import { projectRecovery } from "./projectView.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 
 // The seed the empty state and the per-card button hand to the advisor. Both
@@ -366,7 +367,7 @@ const PrioritySwitch = ({ busy, onSelect, value }) => (
   </div>
 );
 
-const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, busy, playerCountry, playerLandless, ownerFlags, ownerNames, onToggleExpand, onAskAdvisor, onShowOnMap, onSetPriority, onAbandon }) => {
+const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, busy, error, playerCountry, playerLandless, ownerFlags, ownerNames, onToggleExpand, onAskAdvisor, onShowOnMap, onSetPriority, onAbandon }) => {
   // Derived here rather than passed in: a flags object built by the parent would
   // be a new reference every render and the memo above would never hold.
   const flags = deriveProjectFlags(project, gameDate, round);
@@ -683,6 +684,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
         </div>
       )}
 
+      {error && <p role="alert" className="project-error">{error}</p>}
       {expanded && (
         <div style={{ borderTop: "1px solid var(--orb-line-soft)", marginTop: "0.6rem", paddingTop: "0.5rem" }}>
           {activity.length === 0 ? (
@@ -1140,6 +1142,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   // The project a write is currently in flight for, so its own controls can be
   // disabled without freezing the rest of the board.
   const [pendingId, setPendingId] = useState("");
+  const [problem, setProblem] = useState(null);
 
   const isMobile = useIsMobile();
   const isTouch = useTouchPrimary();
@@ -1225,6 +1228,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   useEffect(() => {
     if (isOpen) return;
     setExpandedId(null);
+    setProblem(null);
     setShowClosed(false);
     setOwner("mine");
     setTagMenuOpen(false);
@@ -1336,7 +1340,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
     // normalizes, and so does the door, so the two sides compare exactly.
     if (refusedProjectIds.length > 0
       && JSON.stringify(nextWorld.projects) === JSON.stringify(world.projects)) {
-      return;
+      throw new Error("Project update refused");
     }
     // The write re-renders the board: it is canonical, so the store publishes
     // the saved projects to this panel and every other.
@@ -1344,13 +1348,13 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   }, [gameDate, playerCountry, round]);
 
   const setPriority = useCallback(async (project, priority) => {
+    setProblem(null);
     if (project.priority === priority) return;
     setPendingId(project.id);
     try {
       await writeOps([{ op: "update", projectId: project.id, name: project.name, priority }]);
     } catch {
-      // A failed write leaves the board as it was and the poll re-reads within
-      // five seconds — the same silence every other handler in this file keeps.
+      setProblem({ id: project.id, message: "The priority could not be saved. Check the project and try again." });
     } finally {
       setPendingId("");
     }
@@ -1361,6 +1365,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   // got that to 40% and then stopped" — rather than the work vanishing as if it
   // had never been opened.
   const abandonProject = useCallback(async (project) => {
+    setProblem(null);
     setPendingId(project.id);
     try {
       await writeOps([{
@@ -1370,7 +1375,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
         note: "Abandoned by the player.",
       }]);
     } catch {
-      // As above.
+      setProblem({ id: project.id, message: "The project could not be closed. Check its status and try again." });
     } finally {
       setPendingId("");
     }
@@ -1380,8 +1385,10 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
   // focus, then a linked structure, then a linked unit. Reads the live world so
   // a linked unit that has since moved flies to where it actually is.
   const showOnMap = useCallback(async (project) => {
+    setProblem(null);
+    const noTarget = () => setProblem({ id: project.id, message: "The map could not find this location. Reopen the project and try again." });
     const map = mapRef?.current;
-    if (!map?.flyTo) return;
+    if (!map?.flyTo) return noTarget();
 
     let target = project.focus;
     if (!target) {
@@ -1394,15 +1401,22 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
         const hit = marker || unit;
         if (hit) target = { lng: hit.lng, lat: hit.lat };
       } catch {
-        // No world read, no camera move. Silent: the button simply does nothing
-        // rather than throwing out of a click handler.
+        return noTarget();
       }
     }
-    if (!target || !Number.isFinite(target.lng) || !Number.isFinite(target.lat)) return;
+    if (!target || !Number.isFinite(target.lng) || !Number.isFinite(target.lat)) return noTarget();
     map.flyTo({ center: [target.lng, target.lat], zoom: 5 });
   }, [mapRef]);
 
   const isEmptyBoard = hasLoaded && projects.length === 0;
+  const recovery = hasLoaded && !visible.length && projectRecovery(projects, { owner, playerCountry, showClosed });
+  const recover = () => {
+    setQuery("");
+    clearTags();
+    setTagMenuOpen(false);
+    setOwner(recovery.owner);
+    setShowClosed(recovery.showClosed);
+  };
   // Warn with a little road left, not at the moment work starts disappearing.
   const nearLimit = projects.length >= PROJECT_BOARD_LIMIT - 10;
 
@@ -1433,6 +1447,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search projects…"
+              aria-label="Search projects"
               data-no-translate
               style={{
                 backgroundColor: "var(--orb-raised)",
@@ -1453,6 +1468,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
             <select
               className="oh-tap-row"
               value={sortKey}
+              aria-label="Sort projects"
               onChange={(event) => setSortKey(event.target.value)}
               style={selectStyle}
               data-no-translate
@@ -1528,85 +1544,26 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
           </div>
         )}
 
-        {/* The empty state is the backfill path, not a dead end: an existing
-            campaign has all of this in its history already, and the advisor's
-            prompt carries that history, so it can reconstruct the board. */}
         {isEmptyBoard && (
-          <div style={{
-            border: "1px dashed var(--orb-line-soft)",
-            borderRadius: "var(--orb-radius-in)",
-            padding: "1.1rem 1rem",
-            textAlign: "center",
-          }}
-          >
-            <div style={{ fontSize: "var(--orb-page)", marginBottom: "0.4rem" }}><Icon name="orders" size={26} /></div>
-            <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 600 }}>
-              Nothing on the board yet
+          <section className="projects-empty">
+            <h3>Plan your first project</h3>
+            <p>Your advisor and events add long-term work here. Choose a question to edit before sending it to your advisor.</p>
+            <div>
+              <Button onClick={() => askAdvisor(uiString("Help me plan a new project. Ask what I want to achieve, then suggest a first step and a milestone. Wait for my approval before adding it to the board."))}>
+                <Icon name="orders" />Plan a project
+              </Button>
+              <Button quiet onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}>
+                <Icon name="person" />Find existing projects
+              </Button>
             </div>
-            <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: "0.4rem 0 0.85rem" }}>
-              Projects and operations are opened by your advisor and by what happens in the world —
-              you don&apos;t add them by hand. If you already have efforts under way, ask your advisor
-              to put them on the board.
-            </p>
-            <button
-              type="button"
-              className="oh-tap-row"
-              onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}
-              style={{
-                background: "var(--orb-raised)",
-                border: "1px solid var(--orb-line)",
-                borderRadius: "var(--orb-radius-in)",
-                color: "var(--orb-text)",
-                cursor: "pointer",
-                fontFamily: "var(--orb-body)",
-                fontSize: "var(--orb-small)",
-                fontWeight: 600,
-                padding: "0.45rem 0.8rem",
-              }}
-            >
-              <Icon name="person" /> Ask your advisor to populate this
-            </button>
-          </div>
+          </section>
         )}
 
-        {hasLoaded && projects.length > 0 && visible.length === 0 && (
-          <div style={{
-            border: "1px dashed var(--orb-line-soft)",
-            borderRadius: "var(--orb-radius-in)",
-            color: "var(--orb-muted)",
-            fontSize: "var(--orb-small)",
-            fontStyle: "italic",
-            padding: "0.9rem",
-            textAlign: "center",
-          }}
-          >
-            {showClosed ? "No closed entries match those filters." : "Nothing matches those filters."}
-            {/* The one case where the empty board is the DEFAULT's doing rather
-                than the player's: they opened the panel, it opened on Mine, and
-                every entry they have is somebody else's. Point at the chip. */}
-            {!showClosed && owner === "mine" && foreignCount > 0 && (
-              <div style={{ fontStyle: "normal", marginTop: "0.4rem" }}>
-                {foreignCount === 1 ? "One entry belongs" : `${foreignCount} entries belong`} to another power —
-                {" "}
-                <button
-                  type="button"
-                  className="oh-tap-row"
-                  onClick={() => setOwner("foreign")}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "var(--orb-text)",
-                    cursor: "pointer",
-                    font: "inherit",
-                    padding: 0,
-                    textDecoration: "underline",
-                  }}
-                >
-                  show Foreign
-                </button>.
-              </div>
-            )}
-          </div>
+        {recovery && (
+          <section className="projects-empty">
+            <p>{showClosed ? "No closed projects in this view." : "No running projects in this view."}</p>
+            <Button onClick={recover}>{recovery.label}</Button>
+          </section>
         )}
 
         {visible.map((project) => (
@@ -1619,6 +1576,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
             expanded={expandedId === project.id}
             onToggleExpand={toggleExpand}
             busy={pendingId === project.id}
+            error={problem?.id === project.id ? problem.message : ""}
             playerCountry={playerCountry}
             playerLandless={playerLandless}
             ownerFlags={ownerFlags}

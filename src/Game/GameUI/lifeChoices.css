@@ -1,0 +1,26 @@
+/*! Orbis — choices on a person's sheets, AGPL-3.0-or-later (see LICENSE). */
+.life-draft-choice {
+    display: flex; gap: var(--orb-1); flex-wrap: wrap; align-items: center;
+    padding-block: var(--orb-1); min-width: 0; overflow-wrap: anywhere;
+}
+.orders-panel .life-draft-choice { padding-inline: var(--orb-4); }
+.life-draft-choice > p {
+    flex: 1 1 12rem; max-height: 5.5rem; overflow: auto; margin: 0;
+    line-height: 1.5; color: var(--orb-text);
+}
+.life-guidance { font: 400 var(--orb-small)/1.55 var(--orb-body); color: var(--orb-muted); margin: 0; }
+.life-guidance > summary { color: var(--orb-brass-lit); cursor: pointer; padding-block: var(--orb-1); }
+.life-guidance > p { margin: var(--orb-1) 0; }
+.life-contact-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--orb-1); }
+.life-contact-filter > .orb-field { flex: 1 1 12rem; min-width: 0; width: 100%; }
+.life-meeting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--orb-2); }
+.life-meeting > div { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.life-meeting p { margin: var(--orb-1) 0 0; }
+.orders-panel .life-meeting > .orders-tool { flex: 0 1 auto; max-width: 100%; }
+@media (max-width: 30rem) {
+    .life-draft-choice > p { flex-basis: 100%; }
+    .life-draft-choice > .orb-button { flex: 1; }
+}
+@media (pointer: coarse), (max-width: 30rem) {
+    .life-guidance > summary, .life-contact-filter > .orb-field { min-height: 44px; }
+}

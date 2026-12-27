@@ -853,6 +853,9 @@ const WarRoomPanel = ({ open, onClose, width, onResize, onResizeEnd }) => {
         onTool={takeTool}
         onOrder={orderPicked}
         onRelease={releasePicked}
+        battlefield={name}
+        day={game.gameDate}
+        formations={ownTroops}
         own={ownTroops.length}
         away={away}
         onWithdraw={withdrawPicked}

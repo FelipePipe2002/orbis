@@ -1,6 +1,6 @@
 /*! Open Historia — portions (mobile search layout) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Button, Field, Icon, Meta, Panel, Row, Tag } from "./orbis/parts.jsx";
-import React, { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { reduceMotionEnabled } from "../../runtime/mapSettings.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -18,9 +18,9 @@ import {
   geocodedPlaceKind,
   getWorldPlaceIndex,
   rankGeocodedPlaces,
-  searchLocalPlaces,
   subscribeWorldPlaceIndex,
 } from "../../runtime/placeSearch.js";
+import { createMapLookup, mapSearchHint, mapSearchRows } from "./mapSearch.js";
 import { DOCK_BOTTOM_REM, DOCK_BUTTON_BOTTOM, DOCK_HEIGHT_REM, DOCK_LEFT_REM, useDockGeometry } from "./hudDock.js";
 
 // A small magnifier beside the launcher dock, not a fifth launcher: smaller
@@ -77,8 +77,6 @@ const KIND_ICON = {
 
 // The world's own places outrank the geocoder's and are worth a closer camera.
 const FAMILY_ICON = { settlement: ICON_CITY, polity: ICON_GLOBE, group: ICON_REGION };
-const LOCAL_RESULT_LIMIT = 4;
-const SUGGESTION_LIMIT = 7;
 const LOCAL_ZOOM = 7;
 const POLITY_ZOOM = 4;
 const GROUP_ZOOM = 5;
@@ -124,7 +122,8 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   const [status, setStatus] = useState(null);
   const [remote, setRemote] = useState(NO_REMOTE_RESULTS);
   const [selectedIndex, setSelectedIndex] = useState(-1);
-  const { markers, cityRenames, polityOverrides, groups, fictionalWorld } = useWorldState();
+  const { markers, cityRenames, polityOverrides, groups, fictionalWorld, worldKnown } = useWorldState();
+  const localOnly = fictionalWorld || !worldKnown;
   const placeIndex = useSyncExternalStore(subscribeWorldPlaceIndex, getWorldPlaceIndex, getWorldPlaceIndex);
   // The units as the map shows them, a turn's unrevealed ones hidden (unitsController.js).
   const units = useSyncExternalStore(subscribeUnits, getUnits, getUnits);
@@ -132,7 +131,9 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   const toggleRef = useRef(null);
   const resultsRef = useRef(null);
   const debounceRef = useRef(null);
-  const searchAbortRef = useRef(null);
+  const resultsId = useId();
+  const [lookup] = useState(() => createMapLookup(async (name, signal) =>
+    (await fetchPlaces(name, REMOTE_FETCH_LIMIT, { signal })).map(remoteEntry)));
 
   useEffect(() => {
     if (expanded && inputRef.current) {
@@ -141,39 +142,19 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   }, [expanded]);
 
   useEffect(() => {
-    // A fictional world has no real places: asking the geocoder for "Valyria"
-    // only buries the world's own places under towns in Iowa and Ontario.
-    if (fictionalWorld || !query.trim() || query.length < 2) {
-      clearTimeout(debounceRef.current);
-      searchAbortRef.current?.abort();
-      setRemote(NO_REMOTE_RESULTS);
-      setSelectedIndex(-1);
-      return undefined;
-    }
-
-    clearTimeout(debounceRef.current);
-    searchAbortRef.current?.abort();
-
-    debounceRef.current = setTimeout(async () => {
-      const controller = new AbortController();
-      searchAbortRef.current = controller;
-
-      try {
-        const results = await fetchPlaces(query, REMOTE_FETCH_LIMIT, { signal: controller.signal });
-        if (searchAbortRef.current !== controller) return;
-        setRemote({ query: query.trim(), results });
-        setSelectedIndex(-1);
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setRemote({ query: query.trim(), results: [] });
-      }
+    const name = query.trim();
+    if (localOnly || name.length < 2) return;
+    debounceRef.current = setTimeout(() => {
+      void lookup.run(name,
+        results => setRemote({ query: name, results }),
+        () => setRemote({ query: name, results: [], offline: true }));
     }, SEARCH_DEBOUNCE_MS);
 
     return () => {
       clearTimeout(debounceRef.current);
-      searchAbortRef.current?.abort();
+      lookup.cancel();
     };
-  }, [query, fictionalWorld]);
+  }, [query, localOnly, lookup]);
 
   // All in memory already, so no network and no debounce, and only while the bar is open.
   const localPlaces = useMemo(
@@ -192,31 +173,17 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
     [expanded, placeIndex, markers, cityRenames, polityOverrides, groups, units],
   );
 
-  const suggestions = useMemo(() => {
-    const typed = query.trim();
-    // Same two-character floor the geocoder gets: one letter matches half a world.
-    const local = typed.length < 2
-      ? []
-      : searchLocalPlaces(localPlaces, query, LOCAL_RESULT_LIMIT).map(localEntry);
-    const named = new Set(local.map((entry) => entry.primary.toLowerCase()));
-
-    // A geocoder round trip lands well after the keystroke that asked for it. Results for a prefix of what is typed are on their way to being right and stay, dimmed; anything else answers a search that is no longer on screen.
-    const answered = remote.query.toLowerCase();
-    const stale = answered !== typed.toLowerCase();
-    const usable = answered && (!stale || typed.toLowerCase().startsWith(answered));
-
-    const geocoded = usable
-      ? remote.results
-        .map((suggestion) => ({ ...remoteEntry(suggestion), stale }))
-        .filter((entry) => !named.has(entry.primary.toLowerCase()))
-      : [];
-
-    return [...local, ...geocoded].slice(0, SUGGESTION_LIMIT);
-  }, [localPlaces, query, remote]);
+  const suggestions = useMemo(() => mapSearchRows(localPlaces, query, remote, localOnly, localEntry),
+    [localPlaces, query, remote, localOnly]);
+  const answered = !localOnly && remote.query === query.trim();
+  const offline = answered && remote.offline && !suggestions.length;
+  const hint = mapSearchHint({
+    query, localOnly, answered, count: suggestions.length, status: status || (offline ? "offline" : null),
+  });
 
   const close = () => {
     clearTimeout(debounceRef.current);
-    searchAbortRef.current?.abort();
+    lookup.cancel();
     setExpanded(false);
     toggleRef.current?.focus();
     setQuery("");
@@ -228,12 +195,12 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
   // On a phone, Back closes the open search rather than leaving the game.
   useBackToClose(expanded, close);
 
-  const flyToEntry = async (entry) => {
+  const flyToEntry = (entry) => {
     if (!entry) return;
 
     // A renamed stock place carries only its new name; the geocoder knows the old one.
     if (!Number.isFinite(entry.lng) || !Number.isFinite(entry.lat)) {
-      await flyToQuery(entry.lookup || entry.primary);
+      flyToQuery(entry.lookup || entry.primary);
       return;
     }
 
@@ -262,21 +229,14 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
     close();
   };
 
-  const flyToQuery = async (place) => {
+  const flyToQuery = (place) => {
+    if (localOnly || status === "loading") return;
+    clearTimeout(debounceRef.current);
     setStatus("loading");
-    setRemote(NO_REMOTE_RESULTS);
-
-    try {
-      const [result] = await fetchPlaces(place, REMOTE_FETCH_LIMIT);
-      if (!result) {
-        setStatus("error");
-        return;
-      }
-
-      await flyToEntry(remoteEntry(result));
-    } catch {
-      setStatus("error");
-    }
+    void lookup.run(place, ([result]) => {
+      if (result) flyToEntry(result);
+      else setStatus("missing");
+    }, () => setStatus("offline"));
   };
 
   const handleKeyDown = (event) => {
@@ -299,24 +259,24 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
     }
 
     if (event.key === "Enter") {
+      event.preventDefault();
       commit();
     }
   };
 
-  // Enter takes the highlighted row, else the top one, but never a row still answering an older query.
+  const canGo = query.trim().length >= 2 && status !== "loading"
+    && (suggestions.length > 0 || (!localOnly && status !== "missing" && (!answered || offline)));
+  const goLabel = offline || status === "offline" ? "Try again" : "Show on map";
   const commit = () => {
-    const highlighted = selectedIndex >= 0 ? suggestions[selectedIndex] : null;
-    const target = highlighted ?? (suggestions[0]?.stale ? null : suggestions[0]);
-    if (target) {
-      void flyToEntry(target);
-    } else if (query.trim()) {
-      void flyToQuery(query.trim());
-    }
+    if (!canGo) return;
+    const target = suggestions[selectedIndex] ?? suggestions[0];
+    if (target) flyToEntry(target);
+    else flyToQuery(query.trim());
   };
 
   const hasSuggestions = expanded && suggestions.length > 0;
   useEffect(() => {
-    if (selectedIndex >= 0) resultsRef.current?.children[selectedIndex]?.scrollIntoView({ block: "nearest" });
+    if (selectedIndex >= 0) resultsRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
 
   const phoneBar = expanded && isMobile;
@@ -348,39 +308,52 @@ const Search = memo(({ mapRef, besideWarRoom = false }) => {
 
       <Field ref={inputRef} className="oh-tap-row" value={query}
         tabIndex={expanded ? 0 : -1} aria-hidden={!expanded} aria-label="Search place"
-        aria-invalid={status === "error"} aria-busy={status === "loading"}
+        role="combobox" aria-autocomplete="list" aria-expanded={hasSuggestions} autoComplete="off"
+        aria-controls={hasSuggestions ? resultsId : undefined}
+        aria-activedescendant={suggestions[selectedIndex] ? resultsId + "-" + selectedIndex : undefined}
+        aria-describedby={expanded && hint ? resultsId + "-hint" : undefined}
+        aria-busy={status === "loading"} enterKeyHint="go"
         style={expanded ? undefined : { position: "absolute", width: 1, padding: 0, opacity: 0, pointerEvents: "none" }}
         onChange={event => {
+          clearTimeout(debounceRef.current);
+          lookup.cancel();
           setQuery(event.target.value);
           setStatus(null);
+          setRemote(NO_REMOTE_RESULTS);
           setSelectedIndex(-1);
         }}
         onKeyDown={handleKeyDown}
-        placeholder={status === "error" ? "Place not found..." : "Search place..."} />
+        placeholder="Search the map" />
 
       {expanded && (
-        <Button quiet className="oh-tap" onClick={commit} aria-label="Go" title="Go" disabled={!query.trim()}>
+        <Button quiet className="oh-tap" onClick={commit} aria-label={goLabel} title={goLabel} disabled={!canGo}>
           <Icon name={status === "loading" ? "time" : "go"} />
         </Button>
       )}
-      {hasSuggestions && (
+      {expanded && (
         <Panel ref={resultsRef} className="orb-results" style={{
           bottom: `calc(${size} + 6px)`,
           maxHeight: `calc(${APP_HEIGHT} - ${bottom} - ${size} - 1rem)`,
         }}>
-          {suggestions.map((suggestion, index) => (
-            <Row key={suggestion.key} current={index === selectedIndex} disabled={suggestion.stale}
-              onClick={() => void flyToEntry(suggestion)}
-              onMouseDown={event => event.preventDefault()}
-              onFocus={() => setSelectedIndex(index)}
-              onMouseEnter={() => setSelectedIndex(index)}>
-              {suggestion.icon}
-              <span data-no-translate>{suggestion.primary}
-                {suggestion.region && <Meta>{suggestion.region}</Meta>}
-              </span>
-              {suggestion.local && <Tag>In world</Tag>}
-            </Row>
-          ))}
+          {hint && <Meta role="status" id={resultsId + "-hint"} style={{ padding: "var(--orb-2)", lineHeight: 1.5 }}>{hint}</Meta>}
+          {hasSuggestions && (
+            <div role="listbox" id={resultsId} aria-label="Map results">
+              {suggestions.map((suggestion, index) => (
+                <Row key={suggestion.key} current={index === selectedIndex}
+                  role="option" aria-selected={index === selectedIndex} id={resultsId + "-" + index} tabIndex={-1}
+                  onClick={() => flyToEntry(suggestion)}
+                  onMouseDown={event => event.preventDefault()}
+                  onFocus={() => setSelectedIndex(index)}
+                  onMouseEnter={() => setSelectedIndex(index)}>
+                  {suggestion.icon}
+                  <span data-no-translate>{suggestion.primary}
+                    {suggestion.region && <Meta>{suggestion.region}</Meta>}
+                  </span>
+                  {!localOnly && <Tag>{suggestion.local ? "In world" : "Online"}</Tag>}
+                </Row>
+              ))}
+            </div>
+          )}
         </Panel>
       )}
     </Panel>

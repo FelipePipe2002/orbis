@@ -153,12 +153,18 @@ const Newspaper = ({ world, game, onClose, onSeen }) => {
 };
 
 // `dockStyle`: where the right-hand stack stands (main.jsx).
+export const OPEN_NEWS = "oh:open-news";
 export const NewsButton = ({ dockStyle }) => {
     const world = useRuntimeState("world", selectWorld);
     const game = useRuntimeState("game", selectGame) ?? { country: "", date: "", start: "" };
     const unseen = useUnseenEventIds();
     const isMobile = useIsMobile();
     const [open, setOpen] = useState(false);
+    useEffect(() => {
+        const show = () => setOpen(true);
+        window.addEventListener(OPEN_NEWS, show);
+        return () => window.removeEventListener(OPEN_NEWS, show);
+    }, []);
     const [seen, setSeen] = useState("");
     const key = seenKey(game);
     useEffect(() => { setSeen(readSeen(game)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key]);

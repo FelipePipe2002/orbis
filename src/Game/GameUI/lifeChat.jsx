@@ -2,15 +2,17 @@
 // Uses the same controls and record as diplomacy. Who is waiting, what a
 // speaker means to the player and what they have learnt come from the life.
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Label, Letter, Meta, Scroll } from "./orbis/parts.jsx";
+import { Button, Field, Label, Letter, Meta, Scroll } from "./orbis/parts.jsx";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
-import { isFar } from "../../runtime/lifeWorld.js";
+import { isFar, isLost } from "../../runtime/lifeWorld.js";
 import { normalizePerson, whatTheyAre, withTalkBegunAnew } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { learntOn } from "../../runtime/lore.js";
 import { suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { BarTool, ChatDateSeparator, ChatGroupHeader, Composer, ComposerNote, ConversationBar, FilterPill, MessageBubble, RetryIcon, ThreadRow, TypingBubble, WorkspaceHeader, formatChatDateLabel } from "./chat.jsx";
-import { Launcher, Words, changePerson, feelingTold, selectDate, selectLife, useGifts, useLife, useLifeOpened } from "./life.jsx";
+import { Launcher, Words, changePerson, feelingTold, openLife, selectDate, selectLife, selectStory, useGifts, useLife, useLifeOpened } from "./life.jsx";
+import { useDraftChoice } from "./LifeDraftChoice.jsx";
+import { contactList } from "./lifeChoices.js";
 
 const plainWords = (value) => String(value ?? "").replace(/[*{}]/g, "").replace(/\s+/g, " ").trim();
 
@@ -37,6 +39,9 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
     const end = useRef(null);
     const today = useRuntimeState("game", selectDate);
     const life = useRuntimeState("world", selectLife);
+    const story = useRuntimeState("world", selectStory);
+    const unreachable = life && isLost(life, person, one, today, story);
+    const { offer, write, prompt } = useDraftChoice(draft, setDraft, box);
     const talkedToday = one.talk.findLast((line) => line.me)?.date === today;
     const working = Boolean(said) || thinking;
     // (Asked in a scene, it was in no line of the talk: "ASKS YOU", and nothing to be seen.)
@@ -55,11 +60,11 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
         if (!words || working || disabled) return;
         setSending(true);
         setSaid(words);
-        setDraft("");
+        write("");
         setLines([]);
         setError("");
         try { await talkWith({ who: one.name, said: words }); } catch (failure) {
-            setDraft(words);
+            write(words);
             setError(failure?.message || "They did not answer. Try again.");
         } finally {
             setSending(false);
@@ -83,13 +88,13 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
         }
     };
     // (Somebody who is not where they are is written to: runtime/lifeWorld.js.)
-    const byLetter = life && isFar(life, person, one, today) ? life.letters : "";
+    const byLetter = !unreachable && life && isFar(life, person, one, today) ? life.letters : "";
     return (
         <div className="talk-detail">
             <ConversationBar onBack={onBack} face={<Letter name={one.name} />}
-                tools={talkedToday && <BarTool title="What was said and agreed today is forgotten" disabled={working || disabled}
+                tools={!unreachable && talkedToday && <BarTool title="What was said and agreed today is forgotten" disabled={working || disabled}
                     risk={sure} onBlur={() => setSure(false)} onClick={beginAnew}>
-                    <RetryIcon />{sure ? "Forget what was said today?" : "Start over"}
+                    <RetryIcon />{sure ? "Forget today’s messages and agreements?" : "Restart today’s talk"}
                 </BarTool>}>
                 <strong data-no-translate>{one.name}</strong>
                 <Meta><span data-no-translate>{whatTheyAre(one)}</span>{" · "}<span>{feelingTold(one.feels)}</span>
@@ -98,7 +103,7 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
             </ConversationBar>
             <Scroll role="log" aria-live="polite" data-life-talk={one.name} className="talk-log">
                 {one.talk.length === 0 && !said && !waits && (
-                    <p>You have not talked yet. What you say here is remembered, and what you agree on happens. What you put between *asterisks* you really do: *I show her my work*.</p>
+                    <p>{unreachable ? "You have not talked yet." : "Talk without advancing time. Put actions between asterisks, like *I show my work*. Check any plans you agree on in Actions → Under way."}</p>
                 )}
                 {one.talk.map((line, index) => {
                     const before = one.talk[index - 1];
@@ -124,21 +129,22 @@ const Talk = ({ person, one, disabled, isTouch, onBack, draft, setDraft, setSend
                 {said && <TypingBubble speaker={one.name} face={<Letter name={one.name} />} />}
                 <div ref={end} />
             </Scroll>
-            <div className="talk-foot">
+            {unreachable ? <p role="status" className="life-guidance">Nobody knows how to reach them now.</p> : <div className="talk-foot">
                 {error && <div role="alert">{error}</div>}
                 {(thinking || lines.length > 0) && !said && (
                     <Scroll role="status" className="talk-ideas">
                         <Label>{thinking ? "Thinking of what you could say…" : "What you could say"}</Label>
                         {!thinking && lines.map(line => (
-                            <Button quiet key={line} data-no-translate onClick={() => { setDraft(line); setLines([]); box.current?.focus(); }}>{line}</Button>
+                            <Button quiet key={line} data-no-translate onClick={() => { offer(line); setLines([]); }}>{line}</Button>
                         ))}
                     </Scroll>
                 )}
+                {!disabled && !working && prompt}
                 <Composer boxRef={box} value={draft} maxLength={600} isTouch={isTouch} disabled={working || disabled}
-                    placeholder={disabled ? "Time is passing…" : "Say something, or *do something*…"} onChange={setDraft} onSend={send}
+                    placeholder={disabled ? "Please wait…" : "Say something, or *do something*…"} onChange={write} onSend={send}
                     helping={thinking} helpDisabled={working || disabled} helpTitle="Suggest what to say" onHelp={suggest} />
                 {!isTouch && <ComposerNote />}
-            </div>
+            </div>}
         </div>
     );
 };
@@ -149,18 +155,14 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     const isTouch = useTouchPrimary();
     const [who, setWho] = useState("");
     const [waitingOnly, setWaitingOnly] = useState(false);
-    useLifeOpened("chat", (detail) => { if (detail.who) setWho(detail.who); });
-    const people = [...(person?.people ?? []), ...(person?.archive ?? [])];
-    const waiting = new Set((person?.asks ?? []).map((ask) => ask.who));
+    const [query, setQuery] = useState("");
+    const showEveryone = () => { setQuery(""); setWaitingOnly(false); };
+    useLifeOpened("chat", detail => {
+        setWho(detail.who ?? "");
+        showEveryone();
+    });
+    const { people, waiting, groups } = contactList(person, query, waitingOnly);
     const one = people.find((entry) => entry.name === who) ?? null;
-    const shown = waitingOnly && waiting.size ? people.filter((entry) => waiting.has(entry.name)) : people;
-    // By the day they last spoke, the latest first; those never spoken with come last.
-    const groups = [];
-    for (const entry of [...shown].sort((a, b) => String(b.talk.at(-1)?.date ?? "").localeCompare(String(a.talk.at(-1)?.date ?? "")))) {
-        const day = entry.talk.at(-1)?.date ?? "";
-        if (groups.at(-1)?.day !== day || !groups.length) groups.push({ day, people: [] });
-        groups.at(-1).people.push(entry);
-    }
     // Keep a draft under the person it addresses, even if another conversation
     // comes in. A message is still sent only by the player's explicit action.
     const [sending, setSending] = useState(false);
@@ -172,14 +174,25 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
                 <WorkspaceHeader title="Conversations" isOpen={isOpen} onClose={onToggle} onBack={one ? backToChats : null}>
                     <div className="talk-split" data-picked={Boolean(one)}>
                         <nav className="talk-contacts" aria-label="The people in your life">
-                            {people.length > 0 && (
-                                <FilterPill on={waitingOnly && waiting.size > 0} disabled={!waiting.size}
-                                    onToggle={() => setWaitingOnly(on => !on)}>
-                                    {waiting.size ? <><span>Waiting for you</span> <span data-no-translate>({waiting.size})</span></> : "Nobody waits for you"}
-                                </FilterPill>
+                            {people.length > 0 && (people.length > 1 || query || waiting.size > 0) && (
+                                <div className="life-contact-filter">
+                                    {(people.length > 1 || query) && <Field type="search" aria-label="Find a person"
+                                        placeholder="Search by name or relationship" value={query} onChange={event => setQuery(event.target.value)} />}
+                                    {waiting.size > 0 && <FilterPill on={waitingOnly} onToggle={() => setWaitingOnly(on => !on)}>
+                                        <span>Waiting for you</span> <span data-no-translate>({waiting.size})</span>
+                                    </FilterPill>}
+                                </div>
                             )}
                             <Scroll>
-                                {people.length === 0 && <p>First say who you are, under Actions.</p>}
+                                {!people.length && <div className="life-guidance">
+                                    <p>{!person.ready ? "Your life is being written. Check progress in Actions." : "You haven’t met anyone yet. Step into a scene or make a plan to meet someone."}</p>
+                                    {person.ready && person.diary.length > 0 && <Button quiet onClick={() => openLife("history")}>Read my days</Button>}
+                                    <Button quiet onClick={() => openLife("actions")}>Open Actions</Button>
+                                </div>}
+                                {people.length > 0 && !groups.length && <div className="life-guidance">
+                                    <p role="status">No one matches this search.</p>
+                                    <Button quiet onClick={showEveryone}>Show everyone</Button>
+                                </div>}
                                 {groups.map(group => (
                                     <React.Fragment key={group.day || "never"}>
                                         <ChatGroupHeader label={group.day ? formatChatDateLabel(group.day) : "Not talked yet"} />

@@ -21,6 +21,7 @@ import { canGoBackInLastDays, findGifts, locatePerson, stepIn, takeBack, tellNex
 import { useTurnRunning } from "./useTurnRunning.js";
 import { hasSkills } from "../../runtime/skills.js";
 import { LEVEL_TOLD } from "./skills.jsx";
+import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import "./life.css";
 import "./journal.css";
 
@@ -191,10 +192,11 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
     const [said, setSaid] = useState("");
     const [error, setError] = useState("");
     const box = useRef(null);
+    const { offer, write, prompt } = useDraftChoice(draft, setDraft, box);
     // (What could be done there, to be sent as it is or changed first: AI/personDeeds.js.)
     const could = said ? null : entry.could?.length > 0 && (
         <div className="journal-ideas">
-        {entry.could.map((deed) => <Button key={deed} data-no-translate disabled={disabled} onClick={() => { setOpen(true); setDraft(deed); window.setTimeout(() => box.current?.focus(), 0); }}>{deed}</Button>)}
+        {entry.could.map((deed) => <Button key={deed} data-no-translate disabled={disabled} onClick={() => { setOpen(true); offer(deed); }}>{deed}</Button>)}
         </div>
     );
     const send = async () => {
@@ -202,7 +204,7 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
         if (!words || said || disabled) return;
         onBusy(true);
         setSaid(words);
-        setDraft("");
+        write("");
         setError("");
         try {
             if (rewinds) { onBack?.(); if (!(await goBackFirst(entry.id))) throw new Error("There is no way back to that day any more."); }
@@ -237,8 +239,9 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
         {hangs}
         {rewinds && !said && <p className="journal-warning">What you do here changes what came after it: those pages are taken back, and time goes on from here.</p>}
         {could}
+        {!said && !disabled && prompt}
         <div className="journal-write">
-        <Write ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => setDraft(event.target.value)}
+        <Write ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => write(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
         <Button disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</Button>
         </div>

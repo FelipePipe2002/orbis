@@ -5,6 +5,14 @@ The in-game UI is a flat set of `position: fixed` React components layered over 
 - Shell & mount point: `src/App.jsx` (`GameApp`) renders `<UI>` = `src/Game/GameUI/main.jsx` once `isReady`, passing `mapRef`, `isGlobeEnabled`, `isTerrainEnabled`, and their setters.
 - Related pages: [World state](world-state.md) · [AI gameplay pipeline](ai-overview.md) · [Map rendering](game-map.md) · [Library & scenarios runtime](runtime-services.md) · [Diplomacy & chat](ai-overview.md)
 
+### How to play
+
+Open the game menu and choose **How to play** under **Tools** or **Help**. Panel question marks take you to the relevant lesson or tool. **First round** follows a character looking for work or a government reopening a road. Read the example, open the screen and make your own choice. The guide never sends a message, queues anything or starts the clock. Reopening it from the menu resumes the lesson during play.
+
+**Find a tool** accepts words from the tool name or its description, including translations already available on the device. Try *weekly* as a person or *projects* as a government. The list follows the current role and availability of Rostra and the War Room. **Time** opens the duration chooser, **Events** follows the active or latest round, and **Events / Timeline** reviews earlier rounds.
+
+The lessons and available destinations live in `playGuide.js`. `PlayGuide.jsx` displays them and `main.jsx` routes a selection through the normal panel controls. Keep entries in step with the controls. A lesson can point to a screen but must leave the action to the player.
+
 ### Desktop layout and what the player can see
 
 Use the components under `src/Game/GameUI/orbis/` and the colours and type in `src/styles.css`. The desk starts with permanent access to the map, the date, the current session and labelled controls. A list and its selected entry share space on wide screens. Reading surfaces, editable text, visible status and confirmations keep their own places when a list scrolls. On narrow screens keep the same actions within reach and allow vertical scrolling.
@@ -476,7 +484,7 @@ The resizable lower-left panel has three tabs. **Actions** holds the queue and c
 
 | Control | Effect | Connects to |
 |---|---|---|
-| Composer and Submit action | `createManualAction` → `writeActionsState` | `src/runtime/gameState.js` |
+| Composer and Queue action | `createManualAction` → `writeActionsState` | `src/runtime/gameState.js` |
 | Improve action text | `refinePlayerAction(text)` rewrites the draft in place (no persist). When the AI fails (an error, or the canned template) the draft stays as typed and an amber line under the list says why, with the report button | `src/Game/AI/gameplay.js` |
 | **Help brainstorm actions** | `onOpenAdvisor` (opens the advisor drawer) | `Main.openAdvisor` |
 | **Get/Refresh AI suggestions** | `generateActionSuggestions({force:true})`, which saves the topics on `world.actionSuggestions`; the `SuggestionCard`s read that list (`useRuntimeState("world", selectSavedSuggestions)`, `actionSuggestions.js`), so reopening the panel shows the saved list without a request until a time skip clears it. The button says *Refresh* while there is a list. A canned list (`source: "fallback"` on its topics) is labelled generic, with the report button while the failure is known; a press that fails shows the error instead of "No AI suggestions generated yet." | AI |
@@ -560,7 +568,7 @@ Ownership/name resolution is done in **one namespace** (country display name) �
 
 The desktop workspace builds its section index from headings that are present for this device and scope. Choosing a page returns the reader to the top. A single switch button owns the whole row. Connection summaries show whether an endpoint is configured. Keys are masked when focus leaves the input and eye control, and when changing connections.
 
-`SettingsButton` (the ☰ game-menu button) sits top-left (z 9999) and toggles `SettingsMenu`. The menu has four quick tabs (`QUICK_MENU_TABS`): **Game** (the session card and **Game Management**), **Tools** (**Cheats**, **Events / Timeline**, the **AI debug console**, and the Discord and Reddit tiles), **Settings** (one button per section below) and **Help** (**Guides**, which opens `/guides/` in a new window that the desktop app hands to the system browser, or the website's copy on Android, whose APK leaves the guides out; **Report a Bug**; the community links). Cheats and Guides are buttons inside the Tools and Help panels, not tabs of their own. A Settings button opens `SettingsWorkspace`, a full-screen portal with four sections (`SETTINGS_SECTIONS`): General, Map, AI and Advanced.
+Open the game menu with the top-left ☰ button. **Game** shows the session and opens **Game Management**. During play, **Tools** lists **How to play**, **Events / Timeline**, **Cheats** and the **AI debug console**. **Settings** opens General, Sound, Map, AI or Advanced in a full-screen workspace. **Help** provides **How to play**, the Wiki, update checks, bug reporting, privacy information and community links.
 
 | Section | Group | Controls | Persists to / calls |
 |---|---|---|---|
@@ -693,7 +701,7 @@ The standalone `ScenarioTopBar` (`scenarios.jsx`) and its `runtime/scenarios.js`
 | 5 | Advisor resize handle | `advisor.jsx` | drag | pointer capture | — | `onResize`→`localStorage["oh-advisor-width"]` |
 | 6 | Stats tab | `stats.jsx` | panel | advisor tab state | game/world, stat cache | `generateCountryStatSheet`, `world.countryStats`, `localStorage["oh-stat-sheets-v2"]` |
 | 7 | Date pill `«` / `»` | `time.jsx` | buttons | `Main.activeBottomPanel` | game/events/world | opens skip/history panels |
-| 8 | Timeline skip panel | `time.jsx` | panel | `activeBottomPanel==="skip"` | game date, snapshots | `simulateTimelineJump`/`simulateAutoJump`/`rollBackToSnapshot` |
+| 8 | Time (duration chooser) | `time.jsx` | panel | `activeBottomPanel==="skip"` | game date, snapshots | `simulateTimelineJump`/`simulateAutoJump`/`rollBackToSnapshot` |
 | 9 | Event history panel | `time.jsx` | panel | `activeBottomPanel==="history"` | `simulationHistory`, events | `setWorldStateOverride`/`setUnitsOverride`, `fitBounds` |
 | 10 | 💬 Chat button (+ unread badge) | `chat.jsx` | button | `activeBottomPanel==="chat"` | chats store | opens `ChatPanel` |
 | 11 | Chat panel / conversation | `chat.jsx` | panel | `isOpen` | chats, country names, game | `sendDiplomaticMessage`, `runChatActionBatch`, `writeChatsState` |
