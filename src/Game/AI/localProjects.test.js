@@ -51,6 +51,53 @@ test("a finished project brings what it was for, on the event that tells of it",
   for (const [figure, goes] of Object.values(PROJECT_BRINGS).filter(Boolean)) assert.ok(FIGURE_NAMES.includes(figure) && /^(up|down) a (lot|little)$/.test(goes));
 });
 
+test("the answering order ID decides where a new project starts", () => {
+  const orders = [order("a1", "Expand the navy")];
+  const answer = { orders: { order1: { takes: "about a year", name: "Patrol Fleet", event: 2 } } };
+  const open = (stories) => read(answer, { orders, projects: [], events: stories })[0];
+  assert.equal(open([events[0], { impacts: { actionIds: ["a2"] } }]).eventIndex, 0);
+  assert.equal(open([events[0], { impacts: { actionIds: ["a1"] } }]).eventIndex, 1, "either event answered this order");
+  const unattached = open([events[1]]);
+  assert.deepEqual([unattached.eventIndex, unattached.op.op], [-1, "create"]);
+});
+
+test("an unrelated report cannot take credit for a delay or finish an effort", () => {
+  const stories = [
+    { title: "Shipyard falls behind on the new patrol fleet", playerRelated: true },
+    { title: "Central bank revises interest rates", description: "Borrowing is cheaper.", playerRelated: true, impacts: { actionIds: ["a2"] } },
+    { title: "A neighbour completes its patrol fleet", playerRelated: false },
+  ];
+  const change = (event, went, note) => read({ projects: { project1: { event, went, note } } }, {
+    events: stories, projects: [project({ name: "Coastal Patrol Fleet", tags: ["navy"] })],
+  })[0];
+  assert.equal(change(1, "was held up").eventIndex, 0);
+  for (const event of [2, 3, 0, 99, undefined]) {
+    const delayed = change(event, "was held up", "The yard needs more steel.");
+    assert.deepEqual([delayed.eventIndex, delayed.op.progress, delayed.op.lastUpdate], [-1, 24, "The yard needs more steel."]);
+    const claimed = change(event, "was finished", "The fleet is complete.");
+    assert.deepEqual([claimed.eventIndex, claimed.op.op, claimed.op.progress], [-1, "update", 32]);
+    assert.equal(claimed.op.lastUpdate, undefined);
+    assert.equal(claimed.brings, undefined);
+  }
+});
+
+test("time alone can finish an effort and deliver its reward without a story", () => {
+  const projects = [project({ progress: 95, tags: ["navy"] })];
+  for (const stories of [[], [{ title: "Naval Expansion", playerRelated: true }]]) {
+    const [done] = read({ projects: { project1: { went: "not mentioned", event: 1 } } }, { projects, events: stories });
+    assert.deepEqual([done.eventIndex, done.op.op, done.op.progress, done.brings], [-1, "complete", 100, ["navy", "up a lot"]]);
+  }
+});
+
+test("a short project name needs a whole word in the story or the order behind a headline", () => {
+  const carrier = (event, orders = []) => read({ projects: { project1: { went: "went on", event: 1 } } }, {
+    events: [event], orders, projects: [project({ name: "Rail" })],
+  })[0].eventIndex;
+  assert.equal(carrier({ title: "Work starts on the trail" }), -1);
+  assert.equal(carrier({ title: "Work starts", description: "The first crews arrive for RAIL." }), 0);
+  assert.equal(carrier(events[0], [order("a1", "Expand the navy")]), -1);
+});
+
 test("the question is bounded", () => {
   const { schema } = buildLocalProjectsRequest(events, { player: "Argentina", projects: [project()], orders: [order("a1", "Expand the navy")] }).tool;
   assert.deepEqual(schema.required, ["projects", "orders"]);

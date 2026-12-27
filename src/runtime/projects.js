@@ -793,10 +793,12 @@ export const boardPassCarriers = ({ ops, visibleEvents = [], hiddenEvents = [] }
     else if (index >= 0) carrierFor(true, index).ops.push(withoutAddress(op));
     else if (visible.length) carrierFor(true, visible.length - 1, true).ops.push(withoutAddress(op));
     else if (hidden.length) carrierFor(false, hidden.length - 1, true).ops.push(withoutAddress(op));
+    else carrierFor(false, -1, true).ops.push(withoutAddress(op));
   }
 
   return [...carriers.values()].sort((a, b) =>
-    (a.date && b.date ? compareGameDates(a.date, b.date) : 0) || a.sequence - b.sequence);
+    Number(a.fallback) - Number(b.fallback)
+    || (a.date && b.date ? compareGameDates(a.date, b.date) : 0) || a.sequence - b.sequence);
 };
 
 // Which Board entries changed MATERIALLY between two states of the Board: opened,

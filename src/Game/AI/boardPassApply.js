@@ -22,6 +22,36 @@
 
 import { applyEventImpactsToWorld } from "../../runtime/gameState.js";
 import { materiallyChangedEntryIds } from "../../runtime/projects.js";
+import { moveFigure } from "./localHomeAffairs.js";
+
+// Attach only changes the news supports. Time alone can advance a project, even
+// on a turn with no published news. In both cases the board releases a reward
+// once, when the project actually completes, and respects authored effects.
+export const fileLocalProjects = ({ changes, events, projects, player, sheet }) => {
+  const byTime = [];
+  for (const { eventIndex, op, brings } of changes) {
+    let entry = op;
+    if (brings && sheet && op.op === "complete") {
+      const project = projects.find((row) => op.projectId ? row.id === op.projectId : row.name === op.name);
+      const reward = {};
+      if (project && !project.onComplete && moveFigure(reward, player, sheet, ...brings)) {
+        entry = { ...op, op: "update", status: "complete", onComplete: reward.impacts };
+      }
+    }
+    const event = events[eventIndex];
+    if (!event) {
+      byTime.push(entry);
+      continue;
+    }
+    const prior = event.impacts?.projectOps;
+    event.impacts = { ...event.impacts, projectOps: [...(Array.isArray(prior) ? prior : []), entry] };
+  }
+  return byTime;
+};
+
+export const timelineProjectOps = (carriers) => carriers
+  .filter((carrier) => carrier.onTimeline && !carrier.fallback)
+  .flatMap((carrier) => carrier.ops.map((op) => ({ ...op, eventIndex: carrier.eventIndex })));
 
 export const applyBoardCarriers = ({
   world,
@@ -54,7 +84,9 @@ export const applyBoardCarriers = ({
     boardOnlyEventIds: stamped ? [] : [event.id],
   });
   for (const carrier of carriers) {
-    const event = carrier.onTimeline ? visibleEvents[carrier.eventIndex] : hiddenEvents[carrier.hiddenIndex];
+    const event = carrier.fallback
+      ? { id: "board-only", title: "board-only", date: date || carrier.date }
+      : carrier.onTimeline ? visibleEvents[carrier.eventIndex] : hiddenEvents[carrier.hiddenIndex];
     if (!event) continue;
     const before = nextWorld;
     const stamped = carrier.stampsActivity && !unbackedIds.has(event.id);
@@ -64,7 +96,7 @@ export const applyBoardCarriers = ({
       unbackedIds.add(event.id);
       after = applyCarrier(before, carrier, event, { stamped: false });
     }
-    if (!carrier.onTimeline && changed.length) {
+    if (!carrier.onTimeline && !carrier.fallback && changed.length) {
       hiddenEventsThatMoved += 1;
       changed.forEach((id) => movedByHidden.add(id));
     }

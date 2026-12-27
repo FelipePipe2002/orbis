@@ -4,7 +4,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { applyBoardCarriers } from "./boardPassApply.js";
+import { applyBoardCarriers, fileLocalProjects, timelineProjectOps } from "./boardPassApply.js";
+import { normalizeGameplayPayload, validateGameplayPayload } from "./gameplaySchemas.js";
+import { remapBoardOps } from "./turnReview.js";
+import { boardPassCarriers } from "../../runtime/projects.js";
 import { applyProjectOps, normalizeWorldState } from "../../runtime/gameState.js";
 
 const project = (onComplete) => ({
@@ -31,6 +34,53 @@ const completing = (over = {}) => ({
 });
 
 const events = [{ id: "event-1", date: "1871-01-18", title: "The empire is proclaimed" }];
+
+for (const timing of ["linked", "unrelated news", "no news"]) {
+  test(`local completion with ${timing} grants the benefit once and credits only its cause`, () => {
+    const player = "Coast";
+    const date = "1871-02-01";
+    const sheet = { military: { sea: 48 } };
+    const projects = [{ id: "p1", name: "Patrol boats", ownerCode: player, eventIds: ["prior"], status: "active", progress: 99 }];
+    const linked = timing === "linked";
+    const visibleEvents = timing === "no news" ? [] : [{ ...events[0], impacts: { actionIds: ["order"] } }];
+    const changes = [{
+      eventIndex: linked ? 0 : -1, brings: ["navy", "up a lot"],
+      op: { op: "complete", progress: 100, projectId: "p1", name: "Patrol boats", note: "Ready for sea." },
+    }];
+    const free = fileLocalProjects({ changes, events: visibleEvents, projects, player, sheet });
+    const attached = visibleEvents.flatMap((event, eventIndex) =>
+      (event.impacts.projectOps || []).map((op) => ({ ...op, eventIndex })));
+    assert.equal(free.length, linked ? 0 : 1);
+    assert.equal(attached.length, linked ? 1 : 0);
+    if (visibleEvents.length) {
+      assert.deepEqual(visibleEvents[0].impacts.actionIds, ["order"]);
+      assert.equal(visibleEvents[0].impacts.polityChanges, undefined);
+    }
+    const data = normalizeGameplayPayload("projects", { projectOps: [...attached, ...free] });
+    assert.equal(validateGameplayPayload("projects", data).valid, true);
+    const { ops } = remapBoardOps({ ops: data.projectOps, shownEvents: visibleEvents, visibleEvents });
+    const carriers = boardPassCarriers({ ops, visibleEvents });
+    assert.equal(timelineProjectOps(carriers).length, linked ? 1 : 0);
+    const apply = (world) => applyBoardCarriers({ world, carriers, visibleEvents, date, round: 2 });
+    const result = apply(normalizeWorldState({ projects, countryStats: { [player]: sheet } }));
+    const after = result.world.projects[0];
+    assert.equal(after.onCompleteAppliedAt, linked ? events[0].date : date);
+    assert.deepEqual(after.eventIds, linked ? ["event-1", "prior"] : ["prior"]);
+    assert.equal(result.hiddenEventsThatMoved, 0);
+    assert.equal(result.world.countryStats[player].military.sea, 52);
+    const restored = normalizeWorldState(JSON.parse(JSON.stringify(result.world)));
+    assert.equal(apply(restored).world.countryStats[player].military.sea, 52);
+  });
+}
+
+test("a tag never replaces an existing completion effect", () => {
+  const op = { op: "complete", projectId: "p" };
+  const projects = [{ id: "p", onComplete: { polityChanges: [{ code: "Coast", name: "Ports" }] } }];
+  const changes = [{ eventIndex: -1, op, brings: ["navy", "up a lot"] }];
+  assert.deepEqual(fileLocalProjects({
+    changes, projects, player: "Coast", sheet: { military: { sea: 48 } }, events: [],
+  }), [op]);
+});
 
 test("a completion's rename comes back with the world, for the caller to re-key", () => {
   const pass = applyBoardCarriers({

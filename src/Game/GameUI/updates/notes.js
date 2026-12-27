@@ -96,6 +96,7 @@ const NEW_UPDATES = [
           "In the Scenario Editor, open World to create a cast, choose playable characters and plan story events.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
+          "Projects can advance quietly. Their history only links to events that concern them.",
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
           "Edit an example order before queuing it. Start a project with a question for your advisor.",
           "The War Room asks before you send every formation on a battlefield home.",

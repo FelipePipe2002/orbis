@@ -8,7 +8,9 @@
 // answered by a local model is followed by a question about them: of each order,
 // whether it is a thing that takes time, and of each project under way, how it
 // went. How far that brings it is worked out here, by the time that passed, so
-// that a project nobody mentions still moves. Import-free, so it is tested.
+// that a project nobody mentions still moves.
+
+import { headlinesOrder } from "./localPlayerEvents.js";
 
 const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -71,30 +73,52 @@ export const buildLocalProjectsRequest = (events, { player = "", projects = [], 
   };
 };
 
-// The answer as operations of the board: [{ eventIndex, op, brings? }], `brings`
+// A number can point at another story, even one about the same government.
+// Look for the project's name or two of its distinguishing words in what the
+// model actually read. For a bare headline use the order it answered, when
+// available. With neither text nor the order itself, only its tag survives.
+const phrase = (value) => value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+const tellsOfProject = (event, project, player, orders) => {
+  if (!event || event.playerRelated === false) return false;
+  const title = text(event.title, 200);
+  let description = text(event.description, 500);
+  const ids = list(event.impacts?.actionIds);
+  if (!description && ids.length) {
+    const answered = orders.filter((order) => ids.includes(order.id));
+    if (!answered.length) return true;
+    description = answered.map((order) => text(order.text || order.title)).join(" ");
+  }
+  const story = `${title} ${description}`;
+  const name = phrase(text(project.name));
+  return Boolean(name && ` ${phrase(story)} `.includes(` ${name} `))
+    || headlinesOrder({ title: story }, { title: project.name }, { leaveOut: [player] });
+};
+
+// The answer as operations of the board: [{ eventIndex, op, brings? }].
+// eventIndex -1 means the board still moves without crediting an event. `brings` is
 // the figure a finished one moves and which way. `days`: how long
 // the period was; `daysBetween(from, to)` and `addDays(date, days)`: the game's own
 // calendar; `sameName(one, other)`: whether two names are one effort's.
 export const readLocalProjects = (answer, { events = [], projects = [], orders = [], player = "", days = 30, date = "", daysBetween = () => null, addDays = () => "", sameName = (one, other) => fold(one) === fold(other) } = {}) => {
   const found = [];
-  const at = (number) => (events[Number(number) - 1] ? Number(number) - 1 : -1);
-  const last = events.length - 1;
   const going = projectsUnderWay(projects, player);
   going.forEach((project, index) => {
     const said = answer?.projects?.[`project${index + 1}`];
     const length = daysBetween(project.startedAt, project.targetDate) || DEFAULT_DAYS;
     const before = Number(project.progress) || 0;
-    const event = at(said?.event);
+    const at = Number(said?.event) - 1;
+    const mentioned = said?.went === FINISHED || (Object.hasOwn(WENT, said?.went) && said.went !== "not mentioned");
+    const eventIndex = mentioned && tellsOfProject(events[at], project, player, orders) ? at : -1;
     // Only an event finishes a thing, or its own time.
-    const done = said?.went === FINISHED && event >= 0;
+    const done = said?.went === FINISHED && eventIndex >= 0;
     const progress = Math.min(100, Math.round(before + (days / Math.max(30, length)) * 100 * (WENT[said?.went] ?? (done ? 1 : WENT["not mentioned"]))));
-    const note = text(said?.note, 200);
+    const note = said?.went === FINISHED && !done && progress < 100 ? "" : text(said?.note, 200);
     const base = { name: text(project.name, 200), ...(text(project.id) ? { projectId: text(project.id) } : {}) };
     if (done || progress >= 100) {
       const brings = list(project.tags).map((tag) => PROJECT_BRINGS[fold(tag)]).find(Boolean);
-      found.push({ eventIndex: event >= 0 ? event : last, op: { op: "complete", ...base, progress: 100, ...(note ? { note } : {}) }, ...(brings ? { brings } : {}) });
+      found.push({ eventIndex, op: { op: "complete", ...base, progress: 100, ...(note ? { note } : {}) }, ...(brings ? { brings } : {}) });
     }
-    else if (progress !== before || note) found.push({ eventIndex: event >= 0 ? event : last, op: { op: "update", ...base, progress, ...(note ? { lastUpdate: note } : {}) } });
+    else if (progress !== before || note) found.push({ eventIndex, op: { op: "update", ...base, progress, ...(note ? { lastUpdate: note } : {}) } });
   });
   let open = list(projects).filter((project) => ["", "active", "planned"].includes(fold(project?.status))).length;
   const names = list(projects).map((project) => text(project?.name));
@@ -104,9 +128,11 @@ export const readLocalProjects = (answer, { events = [], projects = [], orders =
     if (!TAKES[said?.takes] || name.length < 4 || open >= OPEN_PROJECTS_MOST || names.some((known) => sameName(known, name))) return;
     open += 1;
     names.push(name);
-    const told = events.findIndex((event) => list(event?.impacts?.actionIds).includes(order.id));
+    // Where several events answer one order, prefer the one the model meant.
+    const answers = (event) => list(event?.impacts?.actionIds).includes(order.id);
+    const at = Number(said.event) - 1;
     found.push({
-      eventIndex: at(said.event) >= 0 ? at(said.event) : told >= 0 ? told : last,
+      eventIndex: answers(events[at]) ? at : events.findIndex(answers),
       op: {
         op: "create", name, kind: "project", status: "active", ownerCode: text(player, 80), summary: text(said.goal, 220) || text(order.text || order.title, 220),
         ...(PROJECT_BRINGS[said.brings] ? { tags: [said.brings] } : {}),
@@ -114,5 +140,5 @@ export const readLocalProjects = (answer, { events = [], projects = [], orders =
       },
     });
   });
-  return found.filter(({ eventIndex }) => eventIndex >= 0);
+  return found;
 };

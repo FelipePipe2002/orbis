@@ -191,7 +191,7 @@ import {
 import { filterBoundLedgerUpdatesToKeptEvents } from "./ledgerEventBinding.js";
 import { createTurnReplay, replayAnswer } from "./heldTurnReplay.js";
 import { parkedTurnRecord, restoreParkedTurn } from "./parkedTurn.js";
-import { applyBoardCarriers } from "./boardPassApply.js";
+import { applyBoardCarriers, fileLocalProjects, timelineProjectOps } from "./boardPassApply.js";
 import { eventReactionAfterFailure } from "./eventReactionRetry.js";
 import { formalAgendaProposals } from "./formalAgenda.js";
 import { abandonWorkerJob, createWorkerFailureStreak } from "./statsWorkerJobs.js";
@@ -10952,9 +10952,7 @@ const applySimulationResult = async ({
         hiddenEvents: boardHiddenEvents,
       });
       // Recorded on the visible events that caused them, as always.
-      const attached = attachProjectOpsToEvents(freshEvents, carriers
-        .filter((carrier) => carrier.onTimeline)
-        .flatMap((carrier) => carrier.ops.map((op) => ({ ...op, eventIndex: carrier.eventIndex }))));
+      const attached = attachProjectOpsToEvents(freshEvents, timelineProjectOps(carriers));
 
       // Applied one event at a time, provisional events judged on the Board
       // itself (boardPassApply.js says how).
@@ -12367,26 +12365,21 @@ const tellLocalProjects = async ({ context, state, signal } = {}) => {
     // What was refused begins nothing.
     && state.orderOutcomes?.[action.id] !== "refused");
   const underWay = projectsUnderWay(projects, player);
-  if (!events.length || (!orders.length && !underWay.length)) return;
+  if (!orders.length && !underWay.length) return;
   const from = normalizeString(originDate) || normalizeString(bundle?.game?.gameDate);
   const to = normalizeString(payloads.at(-1)?.stopDate) || targetDate;
   state.phases?.enter("board");
   try {
-    const answer = await askLocalModel(LOCAL_PROJECTS_TASK, {
+    const answer = events.length ? await askLocalModel(LOCAL_PROJECTS_TASK, {
       ...buildLocalProjectsRequest(events, { player, projects: underWay, orders, language: context.variables?.language || bundle?.game?.language }), signal,
-    });
+    }) : {};
     const changes = readLocalProjects(answer, {
       events, projects, orders, player, days: Math.max(1, diffGameDays(from, to) ?? 1), date: to, daysBetween: (one, other) => diffGameDays(one, other), addDays: addGameDays, sameName: (one, other) => normalizeString(one).toLowerCase() === normalizeString(other).toLowerCase() || sameStory(one, other),
     });
     const sheet = bundle?.world?.countryStats?.[player];
-    for (const { eventIndex, op, brings } of changes) {
-      const event = events[eventIndex];
-      // Finished, it brings what it was for.
-      if (brings && isCompleteCountryStatSheet(sheet)) moveFigure(event, player, sheet, ...brings);
-      event.impacts = { ...(event.impacts ?? {}), projectOps: [...normalizeArray(event.impacts?.projectOps), op] };
-    }
-    // The board is read from the events only where the skip carried it, and an
-    // empty one is not shown to a skip.
+    state.projectsByTime = fileLocalProjects({
+      changes, events, projects, player, sheet: isCompleteCountryStatSheet(sheet) ? sheet : null,
+    });
     if (changes.length && state.foldedPrep) { state.foldedPrep.board = true; state.foldedBoardCarried = true; }
     logDebugEvent("turn", "The player's long efforts, asked on their own of a local model.", changes.map(({ op }) => `${op.op}: ${op.name} ${op.progress ?? ""}%`));
   } catch (error) {
@@ -18187,6 +18180,7 @@ const foldedTurnReview = ({ context, merged, state }) => {
   // judged by whether it moved it (applySimulationResult provisionalIndexes).
   if (state.foldedPrep?.board && state.foldedBoardCarried) {
     const lifted = liftBoardOps(shown, (event) => written.get(event));
+    lifted.push(...normalizeArray(state.projectsByTime));
     const salvaged = salvageBySchema(
       normalizeGameplayPayload("projects", { projectOps: lifted }),
       (candidate) => validateGameplayPayload("projects", candidate),
