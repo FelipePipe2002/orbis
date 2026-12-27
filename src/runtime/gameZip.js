@@ -65,15 +65,28 @@ const scenarioFitsInZip = (scenarioRef) =>
 // big file should not have paid for it first. It is handed the map's name and what
 // it weighs as a bundle, both of which the game bundle already knows. Returning
 // false aborts and this resolves to null.
-export const buildGameZipBlob = async (gameId, { confirmCarryingScenario } = {}) => {
-  const bundle = await exportGameBundle(gameId);
+export const buildGameZipBlob = async (gameId, { confirmCarryingScenario, onHistoryError } = {}) => {
+  // Restore points are their own entry and move as TEXT. A full snapshots file
+  // is ~21 MB and JSON.parse on it costs ~80 MB of heap. Retry the whole
+  // read in case a turn finished while the player was choosing.
+  let bundle, snapshotsText;
+  for (;;) {
+    bundle = await exportGameBundle(gameId);
+    try {
+      snapshotsText = (await readGameSnapshotsText(gameId)).trim();
+      if (!snapshotsText) throw new Error("The round history could not be read.");
+      break;
+    } catch (error) {
+      if (!onHistoryError) throw error;
+      const choice = await onHistoryError(error);
+      if (choice === "retry") continue;
+      if (choice !== "omit") return null;
+      snapshotsText = "[]";
+      break;
+    }
+  }
   const scenarioRef = bundle.scenarioRef ?? {};
   const files = {};
-
-  // Restore points are their own entry and move as TEXT. A full snapshots file
-  // is ~21 MB and JSON.parse on it costs ~80 MB of heap; nothing on this side
-  // ever looks inside it, and the browser is where that would hurt.
-  const snapshotsText = await readGameSnapshotsText(gameId).catch(() => "");
   const settingsText = await buildSettingsReport().catch(() => "");
 
   let carriesScenario = false;
@@ -112,10 +125,11 @@ export const buildGameZipBlob = async (gameId, { confirmCarryingScenario } = {})
   }
 
   bundle.scenarioRef = { ...scenarioRef, embedded: carriesScenario };
-  files[GAME_ZIP_BUNDLE] = JSON.stringify(bundle);
-  if (snapshotsText && snapshotsText.trim() && snapshotsText.trim() !== "[]") {
+  if (snapshotsText !== "[]") {
+    bundle.sourceCampaignId = gameId;
     files[GAME_ZIP_SNAPSHOTS] = snapshotsText;
   }
+  files[GAME_ZIP_BUNDLE] = JSON.stringify(bundle);
   if (settingsText) files[GAME_ZIP_SETTINGS] = settingsText;
 
   return { blob: await zipBundle(files), carriesScenario, oversizeScenario };
@@ -128,6 +142,11 @@ export const readGameZip = async (buffer) => {
   const zip = await unzipBundle(buffer);
   const bundleText = await zip.text(GAME_ZIP_BUNDLE);
   if (!bundleText) throw new Error("That .zip is missing game.json — is it a scenario export?");
+  const bundle = JSON.parse(bundleText);
+  const snapshotsText = await zip.text(GAME_ZIP_SNAPSHOTS);
+  if (bundle.sourceCampaignId !== undefined && !snapshotsText?.trim()) {
+    throw new Error("The game export is missing its round history.");
+  }
 
   const scenarioText = await zip.text(GAME_ZIP_SCENARIO);
   let scenarioBundle = null;
@@ -147,10 +166,10 @@ export const readGameZip = async (buffer) => {
   }
 
   return {
-    bundle: JSON.parse(bundleText),
+    bundle,
     scenarioBundle,
     // Text, not parsed: handed straight back to the store the same way it came.
-    snapshotsText: await zip.text(GAME_ZIP_SNAPSHOTS),
+    snapshotsText,
   };
 };
 

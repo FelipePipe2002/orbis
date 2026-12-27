@@ -494,11 +494,8 @@ export const importGameBundle = async (bundle) => {
   return details;
 };
 
-// Restore points move as TEXT, never through requestJson, and that is the whole
-// point of them having their own endpoint. A full snapshots file is ~21 MB;
-// JSON.parse on it costs ~80 MB of heap, and requestJson would parse it coming
-// in and stringify it going back out — twice, for a payload this side only ever
-// moves from one place to another. Straight to and from the zip instead.
+// Keep the large snapshots entry as text all the way to the importing
+// store. Only that store needs to parse it and assign its new game ID.
 export const readGameSnapshotsText = async (gameId) => {
   const response = await fetch(
     `${GAMES_API_ROOT}/${encodeURIComponent(gameId)}/snapshots`,
@@ -506,18 +503,6 @@ export const readGameSnapshotsText = async (gameId) => {
   );
   if (!response.ok) throw new Error(`Could not read this game's restore points (HTTP ${response.status}).`);
   return response.text();
-};
-
-export const writeGameSnapshotsText = async (gameId, snapshotsText) => {
-  const response = await fetch(
-    `${GAMES_API_ROOT}/${encodeURIComponent(gameId)}/snapshots`,
-    {
-      body: snapshotsText,
-      headers: { "Content-Type": "application/json" },
-      method: "PUT",
-    },
-  );
-  if (!response.ok) throw new Error(`Could not restore this game's restore points (HTTP ${response.status}).`);
 };
 
 // A time skip that finished while another game was open, kept for its own game

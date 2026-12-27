@@ -60,6 +60,60 @@ export const checkRestorePointChange = (change, gameId, game) => {
   }
 };
 
+// Check the whole archive before publishing a copy. Older game.json files
+// did not name the source, so their full points must agree on a single ID.
+// Never upgrade pre-timeline saves or give an index entry a missing state.
+const checkArchive = (points, source, currentRound) => {
+  if (!Array.isArray(points)) throw new Error("The round history could not be read.");
+  const ids = new Set();
+  let previous = Infinity;
+  for (const point of points) {
+    if (!record(point) || (point.id && ids.has(point.id))) throw new Error("The round history is damaged.");
+    ids.add(point.id);
+    if (point.timeline == null) continue;
+    source ??= point.campaignId;
+    if (typeof source !== "string" || !source.trim() || point.campaignId !== source) {
+      throw new Error("The round history belongs to another game.");
+    }
+    const { round, state, fromDate } = point;
+    if (!record(point.timeline) || !completeRoundState(state) || typeof point.id !== "string" || !point.id.trim()
+        || !Number.isSafeInteger(round) || round < 1 || round >= previous || round > currentRound
+        || Number(state.game.round) !== round || (fromDate && fromDate !== (state.game.gameDate || state.game.startDate))) {
+      throw new Error("The round history contains an incomplete or mismatched restore point.");
+    }
+    previous = round;
+  }
+};
+
+// A regular runtime read can skip a missing slot. A backup must account for
+// every indexed point or give the player a chance to retry.
+export const checkedExportHistory = (gameId, points, entries) => {
+  if (entries && (entries.length !== points.length || entries.some((entry, i) =>
+    !points[i] || entry.id !== (points[i].id ?? "") || entry.round !== (points[i].round ?? null)
+      || (entry.timeline && !points[i].timeline)))) {
+    throw new Error("A saved restore point could not be read.");
+  }
+  checkArchive(points, gameId, Infinity);
+  return points;
+};
+
+// Only the import path, with a freshly allocated destination ID, can change
+// ownership. The original index, live writes and restore guards stay local.
+export const importRestorePoints = ({ sourceCampaignId, snapshotsText, data }, gameId) => {
+  if (snapshotsText == null && sourceCampaignId === undefined) return [];
+  let points;
+  try {
+    points = JSON.parse(snapshotsText);
+  } catch {
+    throw new Error("The round history could not be read.");
+  }
+  if (sourceCampaignId !== undefined && (typeof sourceCampaignId !== "string" || !sourceCampaignId.trim() || !points?.length)) {
+    throw new Error("The game export is missing its round history or source.");
+  }
+  checkArchive(points, sourceCampaignId, Number(data?.game?.round ?? 1));
+  return points.map(point => point.timeline ? { ...point, campaignId: gameId } : point);
+};
+
 // Only a restore can replace these files along with the regular turn. A
 // desktop journal replays this same whitelist if it was interrupted.
 export const restoreRoundExtras = (payload) => {

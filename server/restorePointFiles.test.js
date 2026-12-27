@@ -21,8 +21,11 @@ import os from "node:os";
 import path from "node:path";
 import url from "node:url";
 import { after, test } from "node:test";
+import { COMMON_NAMES_SCHEMA } from "./commonNames.js";
 import { OWNER_SCHEMA } from "./ownerMigration.js";
 import { planRestorePointSlots } from "./restorePoints.js";
+import { checkedRound, roundPoint } from "../src/runtime/roundRestore.js";
+import { undoableTurns } from "../src/runtime/turnCommit.js";
 
 const SERVER_DIR = path.dirname(url.fileURLToPath(import.meta.url));
 const STORE_URL = url.pathToFileURL(path.join(SERVER_DIR, "libraryStore.js")).href;
@@ -176,8 +179,139 @@ test("an export and an import carry every restore point, into files of the new g
   `);
   assert.deepEqual(result.sent, legacy);
   assert.deepEqual(result.received, legacy);
+  assert.deepEqual(readJson(path.join(storageOf(root), "snapshots.json")), legacy, "export leaves the old game as it was");
+  assert.deepEqual(filesOf(root), [], "export alone does not migrate a save");
   const dir = path.join(root, "games", result.id, "storage", "snapshots");
   assert.deepEqual(readdirSync(dir).sort(), ["snap-1-1000.json", "snap-2-1000.json"]);
+});
+
+// Every mutable document differs between the current round and the target.
+// A partial restore cannot pass by leaving a document at its current value.
+const stateAt = (round) => ({
+  game: { round, gameDate: snap(round).fromDate, country: "Testland" },
+  world: {
+    ownerSchema: OWNER_SCHEMA, commonNames: COMMON_NAMES_SCHEMA, customRegions: true,
+    ownerCodes: ["Testland", "North"],
+    regionOwnershipOverrides: { coast: round < 3 ? "Testland" : "North" },
+    countryStats: { Testland: { treasury: 500 * round } },
+    person: { name: "Alex", people: [{ name: "Pat", trust: round }] },
+  },
+  colors: { Testland: [round, 20, 40] },
+  flags: { Testland: `flag-${round}` },
+  chat: [{ id: "thread", messages: [{ text: `Reply ${round}` }] }],
+  actions: [{ id: `order-${round}`, text: `Order ${round}`, status: "planned" }],
+  events: [{ id: `event-${round - 1}`, title: `Report ${round - 1}` }],
+  advisor: [{ id: `advice-${round}` }],
+  intercepts: { North: [{ text: `Dispatch ${round}` }] },
+});
+const history = [3, 2, 1].map((round) => {
+  const state = stateAt(round);
+  const plannedActions = state.actions.map(({ id, text }) => ({ id, text }));
+  const timeline = { mode: "jump", eventIds: [`event-${round}`], plannedActions };
+  return snap(round, { campaignId: GAME, state, timeline });
+});
+
+const gameWithHistory = () => {
+  const root = buildDataDir();
+  runStore(root, `
+    for (const [key, value] of Object.entries(${JSON.stringify(stateAt(4))})) store.writeRuntimeJsonAsset(key, value);
+    store.writeRuntimeJsonAsset("snapshots", ${JSON.stringify(history)});
+  `);
+  return root;
+};
+
+test("two imports can undo all three turns and returning in one leaves the other and the source intact", () => {
+  const root = gameWithHistory();
+  const files = (id) => {
+    const dir = path.join(root, "games", id);
+    return Object.fromEntries(readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile()).map((entry) => {
+        const file = path.join(entry.parentPath, entry.name);
+        return [path.relative(dir, file), readFileSync(file)];
+      }));
+  };
+  const inspect = (id, round) => {
+    const expected = stateAt(round);
+    const { activeGame, state, index, snapshots } = runStore(root, `
+      const read = (key) => store.readRuntimeJsonAsset(key).data;
+      const state = Object.fromEntries(${JSON.stringify(Object.keys(expected))}.map(key => [key, read(key)]));
+      const { activeGame } = store.getLibraryCatalog();
+      ${report('{ activeGame, state, index: read("snapshotsIndex").entries, snapshots: read("snapshots") }')}
+    `);
+    assert.equal(activeGame.id, id);
+    assert.equal(activeGame.currentDate, expected.game.gameDate);
+    assert.deepEqual(state, expected);
+    const points = history.filter((point) => point.round < round).map((point) => ({ ...point, campaignId: id }));
+    assert.deepEqual(snapshots, points);
+    assert.equal(index.length, points.length);
+    assert.equal(undoableTurns(index, { round, campaignId: id }), points.length);
+    for (const point of points) {
+      const entry = roundPoint(index, point.round, round, id);
+      assert.equal(entry?.id, point.id);
+      assert.deepEqual(entry.timeline, point.timeline);
+    }
+    return { index, game: state.game };
+  };
+  inspect(GAME, 4);
+  const original = files(GAME);
+  const [copy, sibling] = runStore(root, `
+    const bundle = store.exportGameBundle("${GAME}");
+    const snapshotsText = JSON.stringify(store.readGameSnapshots("${GAME}"));
+    const duplicate = () => store.importGameBundle({ ...bundle, sourceCampaignId: "${GAME}", snapshotsText }).game.id;
+    ${report("[duplicate(), duplicate()]")}
+  `);
+  assert.equal(new Set([GAME, copy, sibling]).size, 3);
+  runStore(root, `store.setActiveGame("${sibling}");`);
+  inspect(sibling, 4);
+  const untouched = files(sibling);
+  runStore(root, `store.setActiveGame("${copy}");`);
+  const { index, game } = inspect(copy, 4);
+  const target = roundPoint(index, 2, game.round, copy);
+  const point = readJson(runStore(root, report(`store.resolveRuntimeRestorePoint("${target.id}")`)));
+  const selection = { currentRound: game.round, expectedRound: 2, expectedSnapshotId: target.id };
+  assert.throws(() => checkedRound(history[1], selection, game, copy), /saved round changed/);
+  const restoreRound = checkedRound(point, selection, game, copy);
+  const payload = { ...point.state, expectedGameId: copy, restoreRound };
+  runStore(root, `store.writeRuntimeTurnState(${JSON.stringify(payload)});`);
+
+  // Reopen in a fresh process. The target and future are gone in this copy only.
+  inspect(copy, 2);
+  assert.deepEqual(files(GAME), original);
+  assert.deepEqual(files(sibling), untouched);
+});
+
+test("an archive with one foreign restore point is rejected before a new game is created", () => {
+  const root = gameWithHistory();
+  const error = runStore(root, `
+    const bundle = store.exportGameBundle("${GAME}");
+    const snapshots = store.readGameSnapshots("${GAME}");
+    snapshots[1].campaignId = "unrelated";
+    let message = "";
+    try {
+      store.importGameBundle({ ...bundle, sourceCampaignId: "${GAME}", snapshotsText: JSON.stringify(snapshots) });
+    } catch (error) { message = error.message; }
+    ${report("message")}
+  `);
+  assert.match(error, /another game/i);
+  assert.deepEqual(readdirSync(path.join(root, "games")), [GAME]);
+  assert.deepEqual(readJson(path.join(root, "game-manifest.json")).order, [GAME]);
+  assert.deepEqual(runStore(root, report(`store.readGameSnapshots("${GAME}")`)), history);
+});
+
+test("a missing indexed file prevents exporting a partial history", () => {
+  const root = gameWithHistory();
+  assert.deepEqual(runStore(root, report(`store.readGameSnapshots("${GAME}")`)), history);
+  rmSync(path.join(storageOf(root), "snapshots", "snap-2-1000.json"));
+  const exportError = () => runStore(root, `
+    let message = "";
+    try { store.readGameSnapshots("${GAME}"); } catch (error) { message = error.message; }
+    ${report("message")}
+  `);
+  assert.match(exportError(), /restore point|history|ENOENT|snapshot/i);
+  assert.deepEqual(filesOf(root), ["snap-1-1000.json", "snap-3-1000.json"]);
+  assert.equal(readJson(path.join(storageOf(root), "snapshots-index.json")).entries.length, 3);
+  rmSync(path.join(storageOf(root), "snapshots-index.json"));
+  assert.match(exportError(), /restore point index/);
 });
 
 test("the owner-rename migration discards every restore-point file", () => {

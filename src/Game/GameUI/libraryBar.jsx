@@ -48,7 +48,6 @@ import {
   uploadScenarioAsset,
   useLibraryState,
   withSingleLibraryRefresh,
-  writeGameSnapshotsText,
 } from "../../runtime/library.js";
 import { enterGame, hasEnteredGame, leaveGame, useGameEntered } from "../../runtime/gameEntry.js";
 import { gameInAddress } from "../../runtime/appRoute.js";
@@ -90,6 +89,7 @@ import { formatGameDateShort } from "../../runtime/gameDates.js";
 import { getStoredLanguage } from "../../runtime/i18n.js";
 import { splitBundleFiles } from "../../runtime/bundleFiles.js";
 import { buildGameZipBlob, formatZipSize, readGameZip, saveGameZipToDisk } from "../../runtime/gameZip.js";
+import { useGameHistoryChoice } from "./GameHistoryChoice.jsx";
 import { findScenarioCopyOfBundle } from "../../runtime/importedScenarioCopy.js";
 import { createLatestRequest } from "../../runtime/latestRequest.js";
 import { changedFields, followSavedFields, formDiffers } from "../../runtime/editorForm.js";
@@ -2180,6 +2180,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   // The open scenario's Stats sheet failed to download: Save leaves it alone.
   const [editorStatsFailed, setEditorStatsFailed] = useState(false);
   const [editorError, setEditorError] = useState(null);
+  const { onHistoryError, historyDialog } = useGameHistoryChoice();
   // What delete moved to the trash (GET /api/trash), for the Recently deleted
   // shelves and the delete confirmation. null until it loads, and where the
   // store will not serve it: the shelves then stay hidden.
@@ -2982,6 +2983,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
       // first. Refusing outright is not an option either: it would leave them with
       // a game nobody else can ever open.
       const result = await buildGameZipBlob(game.id, {
+        onHistoryError,
         confirmCarryingScenario: ({ bytes, name }) =>
           window.confirm(
             `“${name}” isn't a scenario the other machine can download, so the map has to travel ` +
@@ -3042,15 +3044,12 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           ?? (await importScenarioBundle(scenarioBundle)).scenario.id;
       }
 
-      const details = await importGameBundle({
+      // Validate and save the game's history before its card appears.
+      await importGameBundle({
         ...bundle,
+        snapshotsText,
         scenarioRef: { ...(bundle.scenarioRef ?? {}), scenarioId },
       });
-      // Restore points go back as the text they arrived as, so neither side ever
-      // parses ~21 MB of them.
-      if (snapshotsText) await writeGameSnapshotsText(details.game.id, snapshotsText);
-
-      await refreshLibraryCatalog({ force: true });
       setActiveTab("games");
       setMenuOpen(true);
     } catch (nextError) {
@@ -4207,6 +4206,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
 
   return (
     <>
+      {historyDialog}
       {/* Leave space for the date on the right. On phones the country
           stays in the date plate and only the way out remains here. */}
       {!menuOpen && !isMobile && (

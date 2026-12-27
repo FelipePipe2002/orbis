@@ -38,7 +38,7 @@ import {
   normalizeMissingBasemap,
   pickHubProvenance,
 } from "./hubProvenance.js";
-import { changeRestorePointSlots, checkRestorePointChange, checkRoundRestore, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
+import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "./restorePoints.js";
 import { scenarioMusicField } from "./scenarioMusic.js";
 import { scenarioLanguagePack, scenarioLanguagesField, withoutScenarioLanguages } from "./scenarioLanguages.js";
 import { musicTracksDropped, usedMusicTrackIds } from "./keptMusic.js";
@@ -4878,10 +4878,31 @@ const importGameBundle = (bundle) => {
   const scenarioId = importedGameScenarioId({ ...ref, scenarioId: requestedScenarioId }, getScenarioCatalog().scenarios);
 
   const gameId = ensureUniqueId(meta.name || requestedScenarioId || "game", "game");
+  const points = importRestorePoints(bundle, gameId);
   const gameDir = getGameDirectory(gameId);
-  ensureDirectory(gameDir);
-  ensureDirectory(path.join(gameDir, "storage"));
+  // Reserve a new directory exclusively. Never publish a game with only
+  // part of its history, even when a write runs out of disk space.
+  fs.mkdirSync(gameDir);
+  try {
+    ensureDirectory(path.join(gameDir, "storage"));
+    if (points.length) storeRestorePoints(gameId, points, { reuse: false });
+    writeImportedGame(gameId, meta, data, ref, scenarioId);
+  } catch (error) {
+    fs.rmSync(gameDir, { recursive: true, force: true });
+    throw error;
+  }
 
+  const manifest = getGameManifest();
+  manifest.order = resolveOrderedIds(manifest.order, GAMES_DIR, DEFAULT_GAME_ID).filter(
+    (entry) => entry !== gameId,
+  );
+  manifest.order.unshift(gameId);
+  saveGameManifest(manifest);
+
+  return getGameDetails(gameId);
+};
+
+const writeImportedGame = (gameId, meta, data, ref, scenarioId) => {
   const arrivedAt = new Date().toISOString();
   // The sender's dates where it sent them, so the card reads as the campaign it
   // is rather than one begun on import. importedAt below is the arrival.
@@ -4918,25 +4939,23 @@ const importGameBundle = (bundle) => {
     );
   }
   invalidateOwnerSchemaCache("game", gameId);
-
-  const manifest = getGameManifest();
-  manifest.order = resolveOrderedIds(manifest.order, GAMES_DIR, DEFAULT_GAME_ID).filter(
-    (entry) => entry !== gameId,
-  );
-  manifest.order.unshift(gameId);
-  saveGameManifest(manifest);
-
-  return getGameDetails(gameId);
 };
 
-// Restore points move as text on the CLIENT side, so the browser never parses
-// them. The server is not the memory-constrained end, so here they are ordinary
-// JSON: the route parses the body, this writes it (one file each, as a turn
-// does; every one is written, since they come from another game).
+// Export is a read, even on an old game. Do not migrate or rename its files,
+// and do not silently omit a damaged slot as the runtime reader can.
 const readGameSnapshots = (gameId) => {
   ensureGameStore();
   getGameSummary(gameId);
-  return readRestorePoints(gameId);
+  const legacy = getGameJsonPath(gameId, "snapshots");
+  if (fs.existsSync(legacy)) return checkedExportHistory(gameId, readJsonFile(legacy, null));
+  const entries = readRestorePointIndex(gameId, { strict: true });
+  const directory = restorePointDirectory(gameId);
+  if (!fs.existsSync(getGameJsonPath(gameId, "snapshotsIndex")) && fs.existsSync(directory)
+      && fs.readdirSync(directory).some(name => name.endsWith(".json"))) {
+    throw new Error("The restore point index could not be read.");
+  }
+  const points = entries.map(entry => readJsonFile(path.join(directory, entry.slot), null));
+  return checkedExportHistory(gameId, points, entries);
 };
 
 const writeGameSnapshots = (gameId, snapshots) => {

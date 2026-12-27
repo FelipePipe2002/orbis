@@ -90,6 +90,7 @@ const NEW_UPDATES = [
         { heading: "Go back in time", icon: "flag", items: [
           "Choose Return to this round to see what you would lose. Only rounds saved in full have this option.",
           "Cancel keeps the present. Confirm return restores the earlier game and discards all later changes.",
+          "Imported games keep their saved rounds. You can undo a turn in a copy without changing the original.",
         ] },
       ],
     }],

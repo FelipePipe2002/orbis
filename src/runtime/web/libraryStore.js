@@ -43,7 +43,7 @@ import {
 // as scripts/seed-web-defaults.mjs bundles them.
 import { migrateToCommonNames, needsCommonNames, scenarioPredatesCommonNames } from "../../../server/commonNames.js";
 import COMMON_NAME_RENAMES from "./generated/commonNames.js";
-import { changeRestorePointSlots, checkRestorePointChange, checkRoundRestore, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "../../../server/restorePoints.js";
+import { changeRestorePointSlots, checkedExportHistory, checkRestorePointChange, checkRoundRestore, importRestorePoints, planRestorePointSlots, publicRestorePointIndex, restoreRoundExtras } from "../../../server/restorePoints.js";
 import { coverObjectUrl } from "./coverUrls.js";
 import { createCoarseRegionsCache } from "./coarseRegionsCache.js";
 import { onMemoryPressure } from "../memoryPressure.js";
@@ -188,6 +188,9 @@ const putRecord = (kind, record, options) => {
     : [STORES.scenarios, STORES.scenarioMeta, projectScenarioMeta];
   const stores = [recordStore, metaStore, ...recordRowStores(kind)];
   return idbTransaction(stores, async (tx) => {
+    if (options?.createOnly && await tx.get(recordStore, record.id)) {
+      throw new Error("Another game was created during import. Please retry.");
+    }
     await putRecordRows(tx, kind, record, options);
     await tx.put(recordStore, record);
     await tx.put(metaStore, project(record));
@@ -2515,6 +2518,7 @@ const importGameBundle = async (bundle) => {
   const scenarioId = importedGameScenarioId({ ...ref, scenarioId: requestedScenarioId }, (await getScenarioCatalog()).scenarios);
 
   const id = await ensureUniqueId(metaIn.name || requestedScenarioId || "game", "game");
+  const points = importRestorePoints(bundle, id);
   const record = emptyGameRecord(id);
   record.json = {};
   for (const key of GAME_BUNDLE_DATA_KEYS) {
@@ -2547,7 +2551,9 @@ const importGameBundle = async (bundle) => {
     updatedAt: trimmed(metaIn.updatedAt) || arrivedAt,
   };
 
-  await putGame(record);
+  // Store the game, its own slots and the new index in one transaction.
+  setGameSnapshots(record, points);
+  await putGame(record, { createOnly: true, reuseRestorePoints: false });
   const manifest = await getGameManifest();
   const order = resolveOrderedIds(manifest.order, await listGameIds(), DEFAULT_GAME_ID).filter((e) => e !== id);
   order.unshift(id);
@@ -2555,13 +2561,21 @@ const importGameBundle = async (bundle) => {
   return getGameDetails(id);
 };
 
-// The same store the running game uses (readRestorePoints), so a zip carries the
-// restore points Roll back and Intervene see, and an imported zip's reach them.
-// Every one is written, since they come from another game.
+// A backup must not silently skip a slot that the runtime cannot read.
 const readGameSnapshots = async (id) => {
   const record = await getGame(id);
   if (!record) throw new Error(`Game not found: ${id}`);
-  return readRestorePoints(record);
+  const inline = gameSnapshots(record);
+  if (inline) return checkedExportHistory(id, inline);
+  const index = await idbGet(STORES.snapshotIndex, id);
+  if (!index) {
+    if ((await idbGetAllKeys(STORES.snapshots)).some(key => key.startsWith(`${id}/`))) {
+      throw new Error("The restore point index could not be read.");
+    }
+    return [];
+  }
+  const rows = await idbGetMany(STORES.snapshots, index.entries.map(entry => entry.slot));
+  return checkedExportHistory(id, rows.map(row => row?.snapshot), index.entries);
 };
 
 const writeGameSnapshots = async (id, snapshots) => {

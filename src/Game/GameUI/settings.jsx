@@ -111,6 +111,7 @@ import {
 } from "../../runtime/debugLog.js";
 import { saveDebugLogFile } from "../../runtime/saveDebugLog.js";
 import { buildGameZipBlob, formatZipSize, saveGameZipToDisk } from "../../runtime/gameZip.js";
+import { useGameHistoryChoice } from "./GameHistoryChoice.jsx";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { usePresenceLeaving } from "./presence.jsx";
 import { aiTranslationAvailable, switchLanguage, uiString } from "../../runtime/translator.js";
@@ -2082,6 +2083,7 @@ const DiagnosticsPanel = () => {
     const [cleared, setCleared] = useState(false);
     const [viewing, setViewing] = useState(false);
     const [attachState, setAttachState] = useState(IDLE_ATTACH);
+    const { onHistoryError, historyDialog } = useGameHistoryChoice();
     // Read at render rather than subscribed: this panel is remounted every time the
     // settings menu opens, and the name only has to be right when it is on screen.
     const activeGameName = String(getLibraryState().activeGame?.name ?? "").trim();
@@ -2163,8 +2165,13 @@ const DiagnosticsPanel = () => {
             // be a file that says nothing, and the button above already says the
             // same thing by being dimmed. Just the game, and the label says so.
             if (enabled) await saveDebugLogFile();
-            const { blob } = await buildGameZipBlob(gameId);
-            saveGameZipToDisk(blob, `${gameId}-game.zip`);
+            const result = await buildGameZipBlob(gameId, { onHistoryError });
+            if (!result) {
+                setAttachState(IDLE_ATTACH);
+                return;
+            }
+            const { blob } = result;
+            await saveGameZipToDisk(blob, `${gameId}-game.zip`);
             setAttachState({ kind: "saved", name, size: formatZipSize(blob.size) });
         } catch (error) {
             logDebugEvent("diagnostics", "Saving the game failed.", { error: error?.message || String(error) });
@@ -2181,6 +2188,7 @@ const DiagnosticsPanel = () => {
 
     return (
         <div>
+        {historyDialog}
         <div style={{ marginBottom: "0.55rem", fontSize: "var(--orb-small)", color: "var(--orb-muted)", lineHeight: 1.35 }}>
         The game keeps a running log of what you did — saves opened, orders queued, turns taken, and anything that went wrong. Send it with a bug report and it says what happened, in order. Saving it with the game attaches the campaign it happened in, which is what lets a fix be tested against it.
         </div>

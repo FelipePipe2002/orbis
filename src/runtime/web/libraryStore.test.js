@@ -13,6 +13,8 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
+import { checkedRound, readRoundState, roundPoint } from "../roundRestore.js";
+import { undoableTurns } from "../turnCommit.js";
 
 const db = new Map();
 const getAllLog = [];
@@ -806,6 +808,109 @@ test("restore points travel out of a game and into another", async () => {
     { id: "snap-1", round: 1, fromDate: "2016-01-01", toDate: "2016-02-01", capturedAt: "2026-09-28T00:00:00.000Z" },
   ]);
   assert.equal("snapshots" in db.get("games").get(target).json, false, "nothing left in the old slot");
+});
+
+const readState = () => readRoundState(async (key) => ok(await runtime("GET", key)));
+const riverHistory = async () => {
+  const source = await newGame("River crossing");
+  const date = (round) => `2016-01-0${round}`;
+  const states = {};
+  for (let round = 1; round <= 4; round += 1) {
+    ok(await turnCommit(date(round), {
+      game: { country: "Testland", round, gameDate: date(round), startDate: date(1) },
+      world: {
+        ...SEED_WORLD, regionOwnershipOverrides: { [`bank-${round}`]: "Testland" },
+        countryStats: { Testland: { budget: 100 - round } },
+      },
+      colors: { Testland: [round, 2, 3] },
+      actions: [{ id: `order-${round}`, status: "pending", text: `Guard bank ${round}` }],
+      chat: [{ id: "council", messages: [{ text: `Bank ${round} secured` }] }],
+    }));
+    ok(await runtime("PUT", "flags", { Testland: `flag-${round}.png` }));
+    ok(await runtime("PUT", "advisor", [{ text: `Report ${round}` }]));
+    ok(await runtime("PUT", "intercepts", { Testland: [`Dispatch ${round}`] }));
+    states[round] = await readState();
+    if (round < 4) {
+      const { id, text } = states[round].actions[0];
+      const snapshot = {
+        id: `river-${round}`, campaignId: source, round, fromDate: date(round), toDate: date(round + 1),
+        state: states[round], timeline: { mode: "jump", eventIds: [`e-${date(round + 1)}`], plannedActions: [{ id, text }] },
+      };
+      ok(await call(store.handleRuntimeSnapshot, "POST", "snapshots", { campaignId: source, beforeRound: round, snapshot }));
+    }
+  }
+
+  const bundle = ok(await games("GET", `${source}/export`));
+  const points = ok(await games("GET", `${source}/snapshots`));
+  return { source, states, points, bundle: { ...bundle, sourceCampaignId: source, snapshotsText: JSON.stringify(points) } };
+};
+
+test("returning to a round in one imported game leaves the original and the other import intact", async () => {
+  await reset();
+  const { source, states, points, bundle } = await riverHistory();
+  for (const key of ["game", "world", "colors", "flags", "events", "actions", "chat", "advisor", "intercepts"]) {
+    assert.notDeepEqual(states[2][key], states[4][key], `the two rounds must differ in ${key}`);
+  }
+  const stored = (id) => structuredClone(["games", "gameMeta", "snapshotIndex"].map((store) => db.get(store).get(id)));
+  const original = stored(source);
+  const copy = async () => ok(await games("POST", "import", structuredClone(bundle))).game.id;
+  const first = await copy();
+  const second = await copy();
+  const sibling = stored(second);
+  assert.equal(new Set([source, first, second]).size, 3);
+  const activate = async (gameId) => ok(await games("PUT", "active", { gameId }));
+  const index = async () => ok(await runtime("GET", "snapshotsIndex")).entries;
+  const reopen = async (campaignId, round) => {
+    await activate(campaignId);
+    assert.deepEqual(await readState(), states[round]);
+    assert.equal((await library()).activeGame.currentDate, states[round].game.gameDate);
+    const entries = await index();
+    const expected = points.filter((point) => point.round < round).map((point) => ({ ...point, campaignId }));
+    assert.equal(entries.length, round - 1);
+    assert.equal(undoableTurns(entries, { round, campaignId }), round - 1);
+    assert.deepEqual(ok(await runtime("GET", "snapshots")), expected);
+    for (const point of expected) {
+      const entry = roundPoint(entries, point.round, round, campaignId);
+      assert.equal(entry?.id, point.id);
+      assert.deepEqual(entry.timeline, point.timeline);
+    }
+  };
+
+  await reopen(first, 4);
+  const point = roundPoint(await index(), 2, 4, first);
+  const snapshot = ok(await call(store.handleRuntimeSnapshot, "GET", `snapshots/${point.id}`));
+  const target = { expectedRound: 2, expectedSnapshotId: point.id, currentRound: 4 };
+  const game = ok(await runtime("GET", "game"));
+  assert.throws(() => checkedRound(points[1], target, game, first), /saved round changed/);
+  const restoreRound = checkedRound(snapshot, target, game, first);
+  ok(await turnCommit(snapshot.fromDate, { ...snapshot.state, restoreRound, expectedGameId: first }));
+
+  // Check the stored records before reopening updates their last-played dates.
+  assert.deepEqual(stored(source), original);
+  assert.deepEqual(stored(second), sibling);
+  await reopen(source, 4);
+  await reopen(second, 4);
+  await reopen(first, 2);
+});
+
+test("a foreign round in an import is refused before a game or any restore points are created", async () => {
+  await reset();
+  const { bundle, points } = await riverHistory();
+  const before = structuredClone(db);
+  points[1].campaignId = "another-game";
+  const reply = await games("POST", "import", { ...bundle, snapshotsText: JSON.stringify(points) });
+  assert.equal(reply.status, 400);
+  assert.deepEqual(db, before);
+});
+
+test("exporting restore points fails if an indexed round is missing", async () => {
+  await reset();
+  const { source } = await riverHistory();
+  const { slot } = db.get("snapshotIndex").get(source).entries[1];
+  assert.equal(db.get("snapshots").delete(slot), true);
+  assert.ok((await games("GET", `${source}/snapshots`)).status >= 400, "do not export just the remaining two points");
+  db.get("snapshotIndex").delete(source);
+  assert.ok((await games("GET", `${source}/snapshots`)).status >= 400, "a missing index is not an empty history");
 });
 
 test("restore points an earlier import stranded in record.json are found, and moved on the next write", async () => {
