@@ -2,10 +2,33 @@
 // Run: node --test src/runtime/courts.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { courtForPlayer, isCovertOrder, knownPlans, planCourts, runningPlans, withCitedPlans, withCourtsTurn } from "./courts.js";
+import { courtForPlayer, isCovertOrder, knownPlans, planCourts, pressRumour, runningPlans, withCitedPlans, withCourtsTurn } from "./courts.js";
+import { withTalkOf } from "./socialFeed.js";
 import { normalizeWorldState } from "./gameState.js";
 
 const relation = (b, score) => ({ id: `r-${b}`, a: "Argentina", b, score });
+
+test("an unconfirmed report reveals only the activity and country, once and before discovery", () => {
+  const period = { from: "2000-01-01", to: "2000-02-01", player: "West" };
+  const plan = { date: period.from, endsBy: "2000-06-01", status: "running", kind: "pressure", against: "North", text: "The secret price is 88." };
+  const world = (id, extra = {}) => ({ courts: { East: { name: "East", plans: [{ ...plan, id, ...extra }] } } });
+  const trials = Array.from({ length: 100 }, (_, n) => "s" + n);
+  const id = trials.find((key) => pressRumour(world(key), period));
+  assert.ok(id && trials.some((key) => !pressRumour(world(key), period)));
+  const state = world(id);
+  const hint = pressRumour(state, period);
+  assert.deepEqual(hint, { country: "East", activity: "Preparing economic pressure" });
+  const feed = withTalkOf([], [{ author: "Desk", text: hint.activity }], { country: hint.country, date: period.to, round: 3 });
+  assert.equal(feed.length, 1);
+  assert.doesNotMatch(JSON.stringify(feed), /88|North|secret price/);
+  assert.deepEqual(knownPlans(state), []);
+  const middle = "2000-01-15";
+  assert.equal([pressRumour(state, { ...period, to: middle }), pressRumour(state, { ...period, from: middle })].filter(Boolean).length, 1);
+  assert.equal(pressRumour(world(id, { known: "agent" }), period), null);
+  assert.equal(pressRumour(world(id, { status: "done" }), period), null);
+  assert.equal(pressRumour(world(id, { endsBy: period.to }), period), null);
+  assert.equal(pressRumour(state, { ...period, player: "East" }), null);
+});
 
 test("only an answered order quoting an already known secret records a use", () => {
   const world = normalizeWorldState({ courts: { South: { plans: [{ ...plan, known: "inquiry", id: "found" }] } } });

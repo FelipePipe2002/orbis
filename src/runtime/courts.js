@@ -155,6 +155,24 @@ const hasAgent = (world, player, country) => list(world?.spies).some((spy) => sa
 
 const TABLE_MOST = 15;
 const RUMOUR = 0.07;
+
+// A public hint may precede a discovery. Only a category leaves the court,
+// never the text, target, source or date. Crossing a fixed day makes repeated
+// short skips no more fruitful than a long one. No extra saved roll is needed.
+export const pressRumour = (world, { from, to, player } = {}) => {
+  const start = gameDateDayNumber(from);
+  const end = gameDateDayNumber(to);
+  if (start === null || end === null || end <= start || !player) return null;
+  for (const { country, plan } of runningPlans(world)) {
+    if (!country || same(country, player) || !plan.id || plan.known || !Object.hasOwn(PLAN_KINDS, plan.kind)) continue;
+    const begun = gameDateDayNumber(plan.date);
+    const due = gameDateDayNumber(plan.endsBy);
+    if (begun === null || due === null || due <= end || draw(`${plan.id}:${plan.date}:press`) >= 0.25) continue;
+    const day = begun + 7 + Math.floor(22 * draw(`${plan.id}:${plan.date}:publication`));
+    if (start < day && day <= end) return { country, activity: PLAN_KINDS[plan.kind] };
+  }
+  return null;
+};
 const INQUIRY_FINDS = { withAgent: 0.8, without: 0.45 };
 
 // { guests, finished, found, inquiries }:

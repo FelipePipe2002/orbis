@@ -109,6 +109,7 @@ const NEW_UPDATES = [
           "When offering peace, name a region to demand or give a percentage and number of years for reparations.",
           "Open the newspaper for letters, war reports, foreign coverage and news from your town.",
           "The newspaper follows up on public promises after their due date.",
+          "Rostra can carry an unconfirmed report before your agents discover a foreign plan.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",
           "Eight more countries in the 2026 scenario start with political parties and parliamentary seats.",
           "Follow election pledges in Projects. Trade deals now record suspensions and cancellations.",

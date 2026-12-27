@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+In a single-player game with Rostra enabled, a quarter of foreign plans are eligible for an early public rumour. A deterministic date 7 to 28 days after the plan begins can produce one unconfirmed post per turn if the plan remains active, undiscovered and short of its deadline. The post uses the country and general activity alone. It reveals no target, details or source and does not mark the plan discovered.
+
 The newspaper follows public campaign promises in **On the record**. A dated pledge has to match the published election story. Only a later published outcome can mark it kept or broken. The first edition after its deadline can mark it overdue, and the outcome can appear in a later issue. At most two follow-ups run per issue. The twelve retained editions prevent repeat coverage.
 
 In an order for peace a local model can ask the opposing leader to pay reparations and cede a named region. The reader checks the quoted request against the order. Specify the percentage and the duration in years as figures. Named regions must appear in the request. The offer follows the normal peace ledger and an unrelated simultaneous offer cannot consent to extra terms.

@@ -523,7 +523,7 @@ import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf,
 import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
-import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
+import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, pressRumour, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
 import { occupationDispatch, withOccupationCosts } from "../../runtime/occupation.js";
 import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readStanding, readTouched } from "./futureEventsRequest.js";
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
@@ -11113,6 +11113,18 @@ const applySimulationResult = async ({
     worldWithImpacts = { ...worldWithImpacts, socialFeed: withSkipPosts(worldWithImpacts.socialFeed, posts) };
     if (posts.length < normalizeArray(result.socialPosts).length) {
       logDebugEvent("turn", `Social posts: ${posts.length} of ${normalizeArray(result.socialPosts).length} kept; the rest named no person, quoted nothing there is or repeated a post.`, undefined, { verbose: true });
+    }
+  }
+  if (isActiveFeatureEnabled("socialMedia") && humanCountriesOf(nextGame).length <= 1) {
+    const hint = pressRumour(worldWithImpacts, { from: baseGame.gameDate, to: nextGame.gameDate, player: nextGame.country });
+    if (hint) {
+      const post = {
+        author: uiString("Rumour desk"),
+        text: uiString("Unconfirmed report from {{country}} — {{activity}}.", { country: hint.country, activity: uiString(hint.activity) }),
+      };
+      worldWithImpacts = { ...worldWithImpacts, socialFeed: withTalkOf(worldWithImpacts.socialFeed, [post], {
+        country: hint.country, date: nextGame.gameDate, round: nextGame.round,
+      }) };
     }
   }
   // And what the public answered to the player's open polls: the share each
