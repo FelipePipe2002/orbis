@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { TREATY_BROKEN_REPUTATION } from "../../runtime/alliances.js";
 import { normalizeWorldState } from "../../runtime/gameState.js";
+import { readLocalWar } from "./localWar.js";
 import { TERRITORY_AS_HELD, TERRITORY_RESTORED, readTermsLine } from "../../runtime/peaceTerms.js";
 import { WEARINESS_A_YEAR, wearinessOf } from "../../runtime/warWeariness.js";
 import { playerFronts } from "../GameUI/warRoomData.js";
@@ -153,6 +154,28 @@ test("a person puts terms of their own, and they wait, open, for the enemy's lea
 });
 
 const turn = (state, extra = {}) => turnWarAndPeace({ world: state, baseWorld: state, days: 30, date: "1915-02-01", round: 9, players: ["Aland"], fronts: null, ...extra });
+
+test("the player's demand becomes a proposal and only its later acceptance transfers land and starts payments", () => {
+  const state = world();
+  const text = "Offer peace if Borduria cedes Klow to Aland and pays us 3% for 5 years.";
+  const offer = { command: "offer the enemy peace, back to the old borders", against: "Borduria", region: "Klow", percent: 3, years: 5, demand: text };
+  const read = (extra = {}) => readLocalWar({
+    order1: [{ ...offer, ...extra }],
+    enemy1: { peace: "asks for peace", land: "the old borders", letter: "Let us end this terrible war." },
+  }, [], { player: "Aland", orders: [{ text }], wars: state.wars, enemies: [{ name: "Borduria" }] });
+  assert.equal(read().peaceTreaties, "");
+  for (const invalid of [{ region: "Lower" }, { percent: 5 }, { years: 3 }, { demand: "pay us 3% for 5 years" }]) {
+    assert.deepEqual(read(invalid).proposals, []);
+  }
+  assert.equal(read({ percent: 0, years: 0, demand: "cede Klow to Aland" }).proposals[0].terms.cessions[0].region, "Klow");
+  const pending = turn(state, { proposals: read().proposals });
+  assert.equal(holder(pending, "b1"), "Borduria");
+  assert.equal(pending.peaceOffers[0].status, "open");
+  const accepted = turn(pending, { date: "1915-03-01", round: 10, treaties: [{ from: "Aland", to: "Borduria", terms: {} }], regions: [{ id: "b1", name: "Klow", country: "Borduria" }] });
+  assert.equal(holder(accepted, "b1"), "Aland");
+  assert.equal(accepted.peaceOffers[0].status, "accepted");
+  assert.deepEqual(accepted.reparations.map((row) => [row.payer, row.receiver, row.share, row.days]), [["Borduria", "Aland", 0.03, 1825]]);
+});
 
 test("only harmful city raids and completed prisoner releases by the sides affect standing, once per turn", () => {
   const state = world();

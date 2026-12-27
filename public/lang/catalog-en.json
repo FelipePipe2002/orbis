@@ -14678,6 +14678,7 @@
  "When an event says an army took a region, the region changes hands on that date if enough of that army's troops are nearby (more for a larger region): its nearest troops move in, and the other side's troops there fall back.",
  "When governing, Events opens while time passes. Choose Show live events to read new events as they arrive. Your place is saved when the round ends. With this off, follow progress in Timeline instead. Some models send all events at once.",
  "When it begins",
+ "When offering peace, name a region to demand or give a percentage and number of years for reparations.",
  "When part of a request cannot be made, such as a war with a country that does not exist, the preview says so plainly and shows the rest.",
  "When polities leave a chat",
  "When several outcomes are equally plausible, the less punishing one is preferred.",

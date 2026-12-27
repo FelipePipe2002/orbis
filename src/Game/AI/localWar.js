@@ -58,6 +58,12 @@ const commandsSchema = (where, description, talks = false) => ({
     stretch: { type: "string", enum: STRETCHES, description: "The part of the line it is about; all when it names none." },
     place: { type: "string", maxLength: 60, description: "The city or town it names to be taken, surrounded or landed at. Empty when it names none." },
     formations: { type: "integer", minimum: 0, maximum: 40, description: "For a landing, the number of divisions ordered aboard, or 0 if unspecified. For reinforcements, how many divisions. A call-up of reservists is 6 to 12." },
+    ...(talks ? {
+      demand: { type: "string", description: "Only the player's demand in a peace offer, quoted exactly from this order. Empty for other orders, concessions by the player or no demands." },
+      region: { type: "string", description: "One region the enemy must cede to the player, copied from demand. Otherwise empty." },
+      percent: { type: "number", minimum: 0, maximum: 10, description: "Annual reparations the enemy must pay the player, in percent. Zero unless explicit." },
+      years: { type: "integer", minimum: 0, maximum: 20, description: "Years of these payments. Zero unless explicit." },
+    } : {}),
   }),
 });
 
@@ -68,6 +74,31 @@ const commandsOf = (answer) => list(answer).flatMap((entry) => {
   return [{ order, against: text(entry.against, 90), sector: STRETCHES.includes(entry.stretch) ? entry.stretch : "all", place, count: Math.max(0, Math.round(Number(entry.formations) || 0)) }];
 });
 const objectiveOf = (command) => (command.order === "reinforce" ? String(command.count || 8) : command.place ? `city: ${command.place}` : "");
+
+// Only keep additional terms copied from the actual order. A simultaneous
+// request for peace cannot stand in for consent to a transfer or payment.
+const demandedTerms = (said, order, player, war) => {
+  const source = fold(text(order.text || order.rawInput || order.title, 700));
+  const quote = fold(said.demand);
+  const enemy = sidesOf(war)[1 - sideOf(war, player)][0];
+  if (!said.region && !said.percent && !said.years) return quote && !source.includes(quote) ? null : {};
+  if (!quote || !same(enemy, said.against)) return null;
+  const terms = {};
+  const region = text(said.region, 120);
+  // The name must be in both texts. Surrounding verbs may differ in tense.
+  const words = (value) => " " + fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  if (region && words(quote).includes(words(region)) && words(source).includes(words(region))
+      && !same(region, player) && !same(region, enemy)) terms.cessions = [{ region, to: player }];
+  const { percent, years } = said;
+  const rate = quote.match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*(?:%|percent\b|per cent\b|por ciento\b)/u);
+  const duration = quote.match(/(?:^|[^\d.,])(\d+)\s*(?:years?|años?|ans?|anni|jahre[ns]?)\b/u);
+  if (source.includes(quote) && percent >= 0.5 && percent <= 10 && years >= 1 && years <= 20 && Number.isInteger(years)
+      && rate && Number(rate[1].replace(",", ".")) === percent && Number(duration?.[1]) === years) {
+    terms.reparations = { payer: enemy, receiver: player, share: percent / 100, years };
+  }
+  if ((region && !terms.cessions) || ((percent || years) && !terms.reparations)) return null;
+  return terms.cessions || terms.reparations ? terms : null;
+};
 
 // Orders to troops already on a battlefield, asked before the period is fought.
 export const buildLocalTroopsRequest = (orders, { player = "", battlefields = [] } = {}) => {
@@ -291,7 +322,10 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
       const war = talk ? warBetween(wars, player, said.against) : null;
       if (!war) continue;
       if (talk === "accept") accepts.push(text(said.against, 80));
-      else if (!proposals.some((entry) => entry.warId === war.id)) proposals.push({ warId: war.id, from: player, terms: { territory: talk } });
+      else if (!proposals.some((entry) => entry.warId === war.id)) {
+        const extras = demandedTerms(said, order, player, war);
+        if (extras) proposals.push({ warId: war.id, from: player, terms: { territory: talk, ...extras } });
+      }
     }
     if (at < 0) return;
     for (const command of commandsOf(answer?.[`order${orderIndex + 1}`])) {
@@ -330,7 +364,7 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
     }
     if (said?.peace !== ASKS || text(said.letter).length < 20) return [];
     // Both ask for peace at once, the player by an order: the enemy takes the player's terms.
-    if (proposals.some((entry) => entry.warId === warBetween(wars, player, enemy.name)?.id)) {
+    if (proposals.some((entry) => entry.warId === warBetween(wars, player, enemy.name)?.id && !entry.terms.cessions && !entry.terms.reparations)) {
       treaties.push(`${player} | ${enemy.name} | ${territory}; none`);
       return [{ title: `${text(enemy.name, 60)} answers the peace offer`, countries: [enemy.name], speaker: enemy.name, openingMessage: text(said.letter, 600), to: "", linkedEventId: "" }];
     }

@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+In an order for peace a local model can ask the opposing leader to pay reparations and cede a named region. The reader checks the quoted request against the order. Specify the percentage and the duration in years as figures. Named regions must appear in the request. The offer follows the normal peace ledger and an unrelated simultaneous offer cannot consent to extra terms.
+
 City strikes that the engine records as fatal cost the attacker four reputation points per turn. A war-linked public report of a completed prisoner release or exchange earns two per releasing country per turn. The reader recognises direct English statements naming the sides and skips ambiguous wording. Both sides gain two on signing peace after a ceasefire held beyond the day of its last update. All three effects use the same reputation and country sheet as alliances.
 
 When a turn crosses a month boundary, a region held by the same enemy at both ends of the turn can produce a public report of refugees or partisan activity. At most one report appears per turn, once per subject, region, occupier and active war. Its event ID prevents repetition. The report describes the existing cost of occupation without applying another penalty.
