@@ -6,6 +6,18 @@ Core files: `src/runtime/gameState.js` (state shape, normalizers, impact applica
 
 Related pages: [Country tags](world-state.md) · [Map rendering & Nations layer](game-map.md) · [Units & combat](world-state.md) · [AI turn / time jump](ai-overview.md) · [Scenario library](runtime-services.md).
 
+## Dated seats and presidencies
+
+Scenario authors can put a list of confirmed handovers in `world.rotatingSeats`. Each entry needs an institution id, date, kind, outgoing country and incoming country.
+
+```json
+{ "institutionId": "river-council", "date": "2030-01-01", "kind": "seat", "from": "North", "to": "South" }
+```
+
+Use `seat` for replacing an ordinary member. Use `chair` to pass the single `leader` role to an ordinary member. Founders with `leading-member` roles retain them. The game applies appointments after the previous date through the end of the turn. It respects earlier departures, pending decisions and vetoes. An open ballot keeps its original voters. A later ballot uses the new membership. The timeline groups successful changes by date, institution and kind. A skipped appointment does not select an alternative.
+
+The July 2026 scenario uses the [UN membership record](https://research.un.org/en/unmembers/scmembers) for the five seats changing in January 2027. The two Western European replacements are paired alphabetically for bookkeeping. It follows the [EU Council presidency order](https://www.consilium.europa.eu/en/council-eu/presidency-council-eu/list-of-presidencies-of-the-council-of-the-european-union/) through 2030. It models the [UK handover](https://www.gov.uk/government/news/prime-minister-putting-british-values-back-on-the-world-stage-as-he-heads-to-g20-in-miami) on the [last day of the G20 summit](https://www.consilium.europa.eu/en/meetings/international-summit/2026/12/14-15/). Future elections beyond the authored schedule remain open.
+
 ## Bilateral relation summary integrity (Beta bugfix sweep, 2026-11-06)
 
 Canonical `world.relations[]` stores a bilateral pair, its absolute numeric score, derived status band, a plain-language `summary`, and event provenance. The compact world-generation transport reserves `~` as a field separator; a decoded summary containing that delimiter is malformed transport data, not a narrative explanation. Such updates must not be accepted as one relationship or used as evidence for a causal event. The native diplomatic validator rejects them, ordinary-turn salvage drops the malformed row with a player receipt while leaving independent valid rows intact, and direct application and Round-Zero construction enforce the same boundary (`src/Game/AI/nativeDiplomaticDirector.js`, `src/runtime/relationSummary.js`).

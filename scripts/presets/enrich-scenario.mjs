@@ -42,6 +42,7 @@ if (unknown.size) { console.error(`Not in the scenario: ${[...unknown].join(", "
 
 const slug = (value) => value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 world.institutions = { schemaVersion: 1, ledgerVersion: 1, byId: Object.fromEntries(data.institutions.map((institution) => [institution.id, { status: "active", ...institution }])) };
+if (data.rotatingSeats?.length) world.rotatingSeats = data.rotatingSeats;
 world.agreements = data.agreements.map((agreement) => ({ id: `treaty-${slug(agreement.title)}`, lastUpdatedDate: agreement.startedDate, ...agreement }));
 world.scenarioFronts = data.fronts ?? [];
 if (data.almanac) world.almanac = Object.fromEntries(Object.entries(data.almanac).map(([name, entry]) => [name, { ...entry, date: data.startDate }]));

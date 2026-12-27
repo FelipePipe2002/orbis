@@ -18,13 +18,30 @@ const rule = (type, threshold, extra = {}) => ({ votingRule: { type, threshold, 
 const consensus = rule("consensus", 1);
 const majority = rule("simple-majority", 0.5);
 
+// The five seats change as a cohort. The two outgoing and incoming Western
+// European members are paired alphabetically for the game's membership ledger.
+// https://research.un.org/en/unmembers/scmembers
+// https://www.consilium.europa.eu/en/council-eu/presidency-council-eu/list-of-presidencies-of-the-council-of-the-european-union/
+// https://www.gov.uk/government/news/prime-minister-putting-british-values-back-on-the-world-stage-as-he-heads-to-g20-in-miami
+// https://www.consilium.europa.eu/en/meetings/international-summit/2026/12/14-15/
+const presidency = ["Ireland", "Lithuania", "Greece", "Italy", "Latvia", "Luxembourg", "Netherlands", "Slovakia", "Malta"];
+export const rotatingSeats = [
+  { institutionId: "group-of-twenty", date: "2026-12-15", kind: "chair", from: "United States", to: "United Kingdom" },
+  ...[["Denmark", "Austria"], ["Greece", "Portugal"], ["Pakistan", "Kyrgyzstan"], ["Panama", "Trinidad and Tobago"], ["Somalia", "Zimbabwe"]]
+    .map(([from, to]) => ({ institutionId: "united-nations-security-council", date: "2027-01-01", kind: "seat", from, to })),
+  ...presidency.slice(1).map((to, i) => ({
+    institutionId: "european-union", kind: "chair", from: presidency[i], to,
+    date: `${2027 + Math.floor(i / 2)}-${i % 2 ? "07" : "01"}-01`,
+  })),
+];
+
 export const institutions = [
   { id: "nato", name: "North Atlantic Treaty Organization", shortName: "NATO", aliases: ["OTAN", "North Atlantic Alliance"], kind: "security_alliance", badgeKey: "nato", priority: 100, foundedDate: "1949-04-04", charter: consensus,
     note: "An attack on one is an attack on all. The July 2026 summit in Ankara reaffirmed it and promised Ukraine 70 billion euros for the year, without an American share.",
     members: [...since("1949-04-04", "Belgium, Canada, Denmark, France, Iceland, Italy, Luxembourg, Netherlands, Norway, Portugal, United Kingdom, United States"), ...since("1952-02-18", "Greece, Turkey"), ...since("1955-05-06", "Germany"), ...since("1982-05-30", "Spain"), ...since("1999-03-12", "Czech Republic, Hungary, Poland"),
       ...since("2004-03-29", "Bulgaria, Estonia, Latvia, Lithuania, Romania, Slovakia, Slovenia"), ...since("2009-04-01", "Albania, Croatia"), ...since("2017-06-05", "Montenegro"), ...since("2020-03-27", "Macedonia"), ...since("2023-04-04", "Finland"), ...since("2024-03-07", "Sweden")], leaders: ["United States"] },
   { id: "european-union", name: "European Union", shortName: "EU", kind: "political_union", badgeKey: "eu", priority: 95, foundedDate: "1993-11-01", charter: rule("qualified-majority", 0.55),
-    members: [...since("1993-11-01", "Belgium, Denmark, France, Germany, Greece, Ireland, Italy, Luxembourg, Netherlands, Portugal, Spain"), ...since("1995-01-01", "Austria, Finland, Sweden"), ...since("2004-05-01", "Cyprus, Czech Republic, Estonia, Hungary, Latvia, Lithuania, Malta, Poland, Slovakia, Slovenia"), ...since("2007-01-01", "Bulgaria, Romania"), ...since("2013-07-01", "Croatia"),
+    members: [...since("1993-11-01", "Belgium, Denmark, France, Germany, Greece, Italy, Luxembourg, Netherlands, Portugal, Spain"), ...seats("Ireland", { role: "leader", sinceDate: "1993-11-01" }), ...since("1995-01-01", "Austria, Finland, Sweden"), ...since("2004-05-01", "Cyprus, Czech Republic, Estonia, Hungary, Latvia, Lithuania, Malta, Poland, Slovakia, Slovenia"), ...since("2007-01-01", "Bulgaria, Romania"), ...since("2013-07-01", "Croatia"),
       ...seats("Albania, Bosnia and Herzegovina, Georgia, Macedonia, Moldova, Montenegro, Serbia, Turkey, Ukraine", { status: "candidate" })], leaders: ["Germany", "France"] },
   { id: "united-nations-security-council", name: "United Nations Security Council", shortName: "UNSC", aliases: ["UN", "United Nations"], kind: "international_organization", badgeKey: "un", priority: 90, foundedDate: "1945-10-24",
     charter: rule("qualified-majority", 0.6, { vetoPolities: ["China", "France", "Russia", "United Kingdom", "United States"], negativeVoteIsVeto: true }), note: "The Council of 2026: five permanent seats with a veto, ten elected ones.",
@@ -40,7 +57,7 @@ export const institutions = [
     members: [...since("2009-06-16", "Brazil, China, India, Russia"), ...since("2010-12-24", "South Africa"), ...since("2024-01-01", "Egypt, Ethiopia, Iran, United Arab Emirates"), ...since("2025-01-06", "Indonesia"), ...seats("Saudi Arabia", { status: "participant" })], leaders: ["China", "India"] },
   { id: "group-of-seven", name: "Group of Seven", shortName: "G7", kind: "consultative_group", priority: 82, foundedDate: "1975-11-15", charter: consensus, members: since("1976-06-27", "Canada, France, Germany, Italy, Japan, United Kingdom, United States") },
   { id: "group-of-twenty", name: "Group of Twenty", shortName: "G20", kind: "consultative_group", priority: 72, foundedDate: "1999-09-26", charter: consensus, note: "The United States holds the chair in 2026.",
-    members: since("1999-09-26", "Argentina, Australia, Brazil, Canada, China, France, Germany, India, Indonesia, Italy, Japan, Mexico, Russia, Saudi Arabia, South Africa, South Korea, Turkey, United Kingdom, United States") },
+    members: since("1999-09-26", "Argentina, Australia, Brazil, Canada, China, France, Germany, India, Indonesia, Italy, Japan, Mexico, Russia, Saudi Arabia, South Africa, South Korea, Turkey, United Kingdom, United States").map((seat) => seat.polity === "United States" ? { ...seat, role: "leader" } : seat) },
   { id: "aukus", name: "AUKUS", shortName: "AUKUS", kind: "consultative_group", priority: 64, foundedDate: "2021-09-15", charter: consensus, members: since("2021-09-15", "Australia, United Kingdom, United States"), note: "Nuclear submarines for Australia, and shared military technology." },
   { id: "quad", name: "Quadrilateral Security Dialogue", shortName: "Quad", kind: "consultative_group", priority: 58, foundedDate: "2007-05-25", charter: consensus, members: since("2017-11-12", "Australia, India, Japan, United States") },
   { id: "association-of-southeast-asian-nations", name: "Association of Southeast Asian Nations", shortName: "ASEAN", kind: "regional_bloc", badgeKey: "asean", priority: 76, foundedDate: "1967-08-08", charter: consensus,

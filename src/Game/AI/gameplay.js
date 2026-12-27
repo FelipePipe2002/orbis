@@ -25,6 +25,7 @@ import { PLAYER_GROUP_JUMP_RULE, describeGroupsForPrompt, describePlayerGroupFor
 import { effectiveCityPopulation } from "../../runtime/cityPopulation.js";
 import { humanCountriesOf } from "../../runtime/humanPolities.js";
 import { uiString } from "../../runtime/translator.js";
+import { advanceRotatingSeats, seatEvents } from "../../runtime/rotatingSeats.js";
 import { withTurnSeaBattles } from "../../runtime/naval/record.js";
 import { withFrontFortifications } from "../../runtime/warGeography.js";
 import { zoneWeatherFor } from "../../runtime/zoneWeather.js";
@@ -11277,12 +11278,18 @@ const applySimulationResult = async ({
       date: nextGame.gameDate || nextGame.startDate || "",
       playerCountry: baseGame.country || "",
     });
-    nextWorld = lifecycle.world;
+    const seats = advanceRotatingSeats({
+      world: lifecycle.world, fromDate: baseGame.gameDate || baseGame.startDate,
+      toDate: nextGame.gameDate || nextGame.startDate,
+    });
+    nextWorld = seats.world;
+    if (seats.skipped.length) logDebugEvent("turn", "Scheduled seats left unchanged.", seats.skipped, { verbose: true });
+    const handovers = seatEvents(seats.applied, { chair: uiString("Chair"), members: uiString("Members") });
     // A departure that took effect this turn is on the timeline like any other,
     // and like espionage's events is kept off the Intervene journal: the clock
     // runs again when a round is replayed.
     const known = new Set(nextEvents.map((event) => event?.id));
-    for (const event of lifecycle.events) {
+    for (const event of [...lifecycle.events, ...handovers]) {
       const entry = normalizeEventEntry(event, freshEvents.length);
       if (!entry || known.has(entry.id)) continue;
       known.add(entry.id);

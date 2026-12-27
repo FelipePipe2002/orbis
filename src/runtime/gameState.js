@@ -39,6 +39,7 @@ import { normalizeInteractiveOffer } from "./interactiveOffer.js";
 import { normalizeDecision, normalizeDecisions } from "./decisions.js";
 import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
+import { normalizeRotatingSeats } from "./rotatingSeats.js";
 import { normalizeAlmanac } from "./almanac.js";
 import { normalizeWorldFigures } from "./worldFigures.js";
 import { normalizeLeaders } from "./leaders.js";
@@ -4566,6 +4567,7 @@ export const normalizeWorldState = (world) => {
     decision: normalizeDecision(nextWorld.decision),
     decisions: normalizeDecisions(nextWorld.decisions),
     courts: normalizeCourts(nextWorld.courts),
+    ...(Array.isArray(nextWorld.rotatingSeats) ? { rotatingSeats: normalizeRotatingSeats(nextWorld.rotatingSeats) } : {}),
     home: normalizeHome(nextWorld.home),
     almanac: normalizeAlmanac(nextWorld.almanac),
     worldFigures: normalizeWorldFigures(nextWorld.worldFigures),

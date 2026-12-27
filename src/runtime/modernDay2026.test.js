@@ -9,6 +9,7 @@ import { defendersOf } from "./alliances.js";
 import { compareGameDates, parseGameDate } from "./gameDates.js";
 import { scenarioFrontWars } from "./fronts/scenarioFronts.js";
 import { normalizeWorldState } from "./gameState.js";
+import { advanceRotatingSeats, seatEvents } from "./rotatingSeats.js";
 import { countElection, governmentStanding } from "./homePolitics.js";
 import { INSTITUTION_KINDS } from "./institutions.js";
 import { IDEOLOGIES } from "./politics.js";
@@ -18,6 +19,29 @@ const seed = JSON.parse(fs.readFileSync(new URL("../../server/seed/default/world
 const world = normalizeWorldState({
   polityOverrides: seed.polityOverrides, relations: data.relations.map((relation, index) => ({ id: `r${index}`, ...relation })),
   institutions: { byId: Object.fromEntries(data.institutions.map((institution) => [institution.id, { status: "active", ...institution }])) }, agreements: data.agreements.map((agreement, index) => ({ id: `t${index}`, ...agreement })),
+});
+
+test("the dated presidencies and council seats survive the scenario and a saved game", () => {
+  const starting = normalizeWorldState({ ...world, rotatingSeats: data.rotatingSeats });
+  const next = advanceRotatingSeats({ world: starting, fromDate: data.startDate, toDate: "2027-01-01" });
+  assert.deepEqual(next.skipped, []);
+  assert.equal(next.applied.length, 7);
+  const events = seatEvents(next.applied, { chair: "Chair", members: "Members" });
+  assert.equal(events.length, 3);
+  assert.match(events[1].description, /Panama → Trinidad and Tobago/);
+  const restored = normalizeWorldState(JSON.parse(JSON.stringify(next.world)));
+  const byId = restored.institutions.byId;
+  const un = byId["united-nations-security-council"];
+  assert.equal(un.members.filter((member) => member.status === "member").length, 15);
+  assert.deepEqual(un.charter.votingRule.vetoPolities, starting.institutions.byId[un.id].charter.votingRule.vetoPolities);
+  const chair = (institution) => institution.members.filter((member) => member.role === "leader").map((member) => member.polity);
+  assert.deepEqual(chair(byId["group-of-twenty"]), ["United Kingdom"]);
+  assert.deepEqual(chair(byId["european-union"]), ["Lithuania"]);
+  const later = advanceRotatingSeats({ world: restored, fromDate: "2027-01-01", toDate: "2031-12-31" });
+  assert.deepEqual(later.skipped, []);
+  assert.equal(later.applied.length, 7);
+  assert.deepEqual(chair(later.world.institutions.byId["european-union"]), ["Malta"]);
+  assert.deepEqual(chair(starting.institutions.byId["european-union"]), ["Ireland"]);
 });
 
 test("everybody named is on the Modern Day map, and no pair is told twice", () => {
