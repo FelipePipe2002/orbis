@@ -532,6 +532,7 @@ import {
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
+import { publicPages, varietyHint } from "./personVariety.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
@@ -20907,7 +20908,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     // The last day alone cannot say who was nearby across a change of term.
     const nearby = life ? (one, date) => !isFar(life, person, one, date, storyNow) && !isLost(life, person, one, date, storyNow) : undefined;
     const laid = layDays(writer, beats, { partial: isHours, nearby, count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: since, days: Math.max(1, diffGameDays(since, targetDate) ?? 1), others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
-    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: person.diary.filter((entry) => ["plan", "people", "story", "opening", "days", "next"].includes(entry.kind)).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
+    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: publicPages(person).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
+    there.variety = varietyHint(writer, laid, there);
     const asked = buildIdeasRequest(writer, laid, there);
     let events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...asked, signal }), laid, person);
     // (The plot is read by an editor before a page is written: personBest.js.)
@@ -20976,7 +20978,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       acts: given.acts.map((act, index) => ({ ...act, ...page(told.a[index], {}), feels: act.idea ? act.feels : act.because || act.about === ABOUT.quarrel ? "colder" : [ABOUT.good, ABOUT.invites].includes(act.about) ? "closer" : "the same" })).filter((act) => act.story),
       news: given.news.map((piece, index) => ({ date: piece.date, does: piece.time?.does, mood: piece.time ? "worse" : undefined, ...page(told.n[index], {}) })).filter((piece) => piece.story),
       story: given.points.map((point, index) => ({ point: seen[index], ...(point.plan ? { plan: point.plan, ...(point.plan.hangs ? { hangs: true } : {}) } : {}), ...page(told.s[index], { title: point.title, story: point.sight, lines: [] }) })),
-      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...page(one, {}) })),
+      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...page(one, {}) })),
       letters: Object.fromEntries(letters.map((one, index) => [one.at, page(told.o[index], null)])),
       bonds: left.bonds, met: left.met, ...(asker && left.ask ? { ask: { who: asker, text: left.ask, date: pages.at(-1).date } } : {}),
     };

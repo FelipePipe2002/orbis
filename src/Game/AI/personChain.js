@@ -12,11 +12,13 @@
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
 import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
+import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity, seemsOf } from "../../runtime/lore.js";
 import { BOND_STEPS, feelingWord, inTheirWords, moneyText, planMoney, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { readCould } from "./personDeeds.js";
+import { publicPages } from "./personVariety.js";
 import { rightDays } from "./personSlips.js";
 import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -115,6 +117,10 @@ const GOES_IN = Object.freeze({
   heard: ({ talk, roll }) => (talk.length ? `You hear people speak of this, half of it wrong, and in the middle of something else: ${text(nth(talk, roll), 200)}` : "You overhear the end of something that is not meant for you, and do not understand it."),
   strong: ({ person, roll }) => { const all = list(person.skills).filter((skill) => skill.value >= 25).sort((a, b) => b.value - a.value).slice(0, 3); return all.length ? `Something turns out to be easy for you, because of ${nth(all, roll).name}, or of what you know from home. Somebody notices.` : ""; },
   wrong: () => "Something ordinary goes wrong in it: a meal, a door, a shoe, a timetable, a sum of money.",
+  outing: ({ hour, late }) => hour || late ? "" : "A short outing somewhere within reach takes you off your usual path. Somebody there shows you something they know how to do.",
+  celebrate: ({ hour }) => hour ? "" : "A small celebration for someone nearby. What was meant as a surprise does not quite come off, but the guest of honour enjoys it.",
+  contest: ({ late }) => late ? "" : "Someone makes a friendly contest out of what you are doing. Give the rules and the small stakes. Either of you could lose.",
+  quiet: ({ late, person, roll }) => { const one = late && near(person, roll); return one ? `A quiet talk late in the day with ${one.name}. They bring up something that felt too awkward to say earlier, when other people could hear.` : ""; },
   // (Told only that "somebody of your family is in it", a boy at a school far from home sat at his mother's kitchen table.)
   home: ({ person }) => { const family = list(person.people).filter((one) => /mother|father|brother|sister|wife|husband|son|daughter|aunt|uncle|grand/i.test(one.is)); return !family.length ? "" : family.every((one) => one.far || one.away) ? "A word of somebody of your family comes to your mind in it at the wrong moment, or lies in the post. They are far away, and so are you: nobody of them is there, and you are not at home." : "Somebody of your family is in it, or a word of theirs that you remember at the wrong moment."; },
   // (In a flat in Rosario it was a hum in the wall and the owner of a workshop in the corridor at night.)
@@ -172,17 +178,36 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const stop = end ? laid.findIndex((one) => one.of === end) : -1;
   if (stop >= 0) { const [holds] = laid.splice(stop, 1); laid.push({ ...holds, hour: laid.slice(stop).filter((one) => one.date === holds.date).at(-1)?.hour ?? holds.hour }); }
   const kinds = Object.keys(GOES_IN).map((kind) => [kind, roll(`goes:${kind}`)]).sort((a, b) => a[1] - b[1]).map(([kind]) => kind);
-  let next = 0;
+  // Carry the last few choices across round boundaries. A rare suitable
+  // hour can still use an older idea if none of the fresh ones fit.
+  const recent = publicPages(person).map(page => page.dayKind).filter(Boolean).slice(-4);
   const first = laid.findIndex((one) => !one.of);
   const hours = hoursIn(person, laid, { had: had + meetings.length, roll });
+  const upcoming = comingUp(person, { date: from }).filter(one => one.kind === "agreed" && one.left > 1);
+  let prepared = recent.includes("prepare");
   return laid.map((one, index) => {
     if (one.of) return one;
-    let goes = "";
-    for (let tries = 0; !goes && tries < kinds.length; tries += 1) { goes = GOES_IN[kinds[next % kinds.length]]({ person, others, talk, roll: roll(`what:${index}:${tries}`) }); next += 1; }
-    // (What makes them a chain is asked for: left to itself, every page began anew.)
     const hour = hours.get(index);
-    if (hour) return { ...one, week: hour.id, ordinary: ordinary(hour), goes: hourTold(hour, goes) };
-    return { ...one, goes: `${goes}${index > 1 && index !== first ? " Somebody or something of an earlier page is in it again, and has moved on since: a boast that has grown, a thing that has been missed, a favour that is asked back." : ""}` };
+    // Only an appointment the player already knows. Leave its actual
+    // date, any scene and its outcome to the ordinary plan machinery.
+    if (!prepared && !hour) {
+      const soon = upcoming.find(item => compareGameDates(one.date, item.day) < 0 && compareGameDates(item.day, addGameDays(one.date, 14)) <= 0);
+      if (soon) {
+        prepared = true;
+        recent.push("prepare");
+        return { ...one, dayKind: "prepare", goes: `A small preparation for ${dayName(soon.day)}${soon.who ? ` with ${soon.who}` : ""}: ${text(soon.what, 180)}. The appointment itself is still ahead. Leave the outcome open.` };
+      }
+    }
+    const late = HOURS.indexOf(one.hour) >= 3;
+    const order = [...kinds].sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b));
+    let goes = "";
+    const dayKind = order.find((kind, tries) => {
+      goes = GOES_IN[kind]({ person, others, talk, hour, late, roll: roll(`what:${index}:${tries}`) });
+      return goes;
+    });
+    recent.push(dayKind);
+    if (hour) return { ...one, dayKind, week: hour.id, ordinary: ordinary(hour), goes: hourTold(hour, goes) };
+    return { ...one, dayKind, goes: `${goes}${index > 1 && index !== first ? " Somebody of an earlier page is in it again. Something between you has moved on since." : ""}` };
   });
 };
 
@@ -221,11 +246,11 @@ const ideasAsked = (count) => `What happens in each of these ${count} events? ${
 const publicRequest = (person, request) => !person.trueName ? request : {
   ...request, systemPrompt: asPublic(person, request.systemPrompt), userMessage: asPublic(person, request.userMessage),
 };
-export const buildIdeasRequest = (person, events, { settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
+export const buildIdeasRequest = (person, events, { variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
   systemPrompt: [
     `You plan the days of one person, who is "you", in a life game that is played for the people in it. What happens is what truly could, to these people, in this place, on this day: they come with a wish, a plan, a question or a bit of news; they help, tease, invite, borrow, ${person.age >= 18 ? "flirt, " : ""}sulk, tell on each other, make up. ${styleOf(person) ? "No harm or danger unless a note already says so." : "It is funny because of how people are, never by slapstick; nobody is hurt or in danger, and nothing is a riddle, unless a note says so."} Most days have something good in them. By the end of each, something between two people is a little different from before. They hang together: what somebody asked for, promised or let slip in one is taken up in a later one, by name. Nobody is reduced to a habit or a saying.`,
     worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before),
-    styleDirection(person),
+    styleDirection(person), variety,
     `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most, and a room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it. Animals do not speak. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
@@ -262,10 +287,10 @@ export const isChoppy = (told) => { const all = sentencesOf(told.replace(/["“�
 const pagesAsked = (at, count) => `Write ${count > 1 ? `the pages ${at + 1} to ${at + count}` : `page ${at + 1}`} and nothing else, each following on the one before. None of them says again what has been told, and none has a sentence, a picture or a gesture of an earlier one. Each begins with a line "# number. Headline", the headline about what happens on it, with some wit, in the manner of a newspaper of a small town, and no two of them built alike, and then its paragraph. The last sentence of a page is a deed or a line of speech, and is no comment on it; it does not begin by saying again what a note says. Somebody speaks four times on a page at most. The player is “you” in every sentence, and “I” only where somebody speaks.`;
 // `events`: those to be told now, `at` the first of them (0 for the first of these days); `soFar`: the pages before them. `last`: with
 // them the days are over; `holds`: the moment they stop in, where they do; else `cliff`: "asks", or "happens".
-export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = false, holds = "", cliff = "asks", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
+export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = false, holds = "", cliff = "asks", variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words" + (styleOf(person) ? "" : ", with a dry sense of humour") + "; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”. Animals do not speak. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
-    ELSEWHERE, worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before), sideways, styleDirection(person), inLanguage(language),
+    ELSEWHERE, worldLine({ country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before), sideways, styleDirection(person), events.some(one => one.dayKind) ? variety : "", inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: [
     // (Not the pages themselves: with seven of them in view, a bus driver's week was from its fifth page on the first four, sentence by
@@ -422,7 +447,7 @@ export const readLeft = (answer, person = null, { last = "", pages = [] } = {}) 
 export const chainTold = (pages) => pages.reduce((all, page, nth) => {
   const [, kind, index, step] = /^([spnao])(\d+)(\+?)$/.exec(page.of) ?? [];
   const told = { title: page.title, text: page.text, date: page.date, nth, ...(page.week ? { week: page.week } : {}), ...(page.at ? { at: page.at } : {}) };
-  if (!kind || step) return { ...all, between: [...all.between, told] };
+  if (!kind || step) return { ...all, between: [...all.between, { ...told, ...(!page.of && page.dayKind ? { dayKind: page.dayKind } : {}) }] };
   return { ...all, [kind]: { ...all[kind], [index]: told } };
 }, { s: {}, p: {}, a: {}, n: {}, o: {}, between: [] });
 
