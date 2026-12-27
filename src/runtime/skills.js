@@ -78,7 +78,7 @@ const normalizeSkill = (raw) => {
   const value = Number(raw?.value);
   if (!name || !Number.isFinite(value)) return null;
   const kept = round2(within(value, 0, 100));
-  return { ...privacyOf(raw), name, value: kept, talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
+  return { ...privacyOf(raw), name, value: kept, ...(raw.lesson === true && !isGeneral(name) ? { lesson: true } : {}), talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
 };
 export const normalizeSkills = (raw) => {
   const seen = new Set();
@@ -106,13 +106,16 @@ export const gapOf = (skill, needs) => { const asked = NEEDS[needs]; return aske
 export const FAR_BELOW = -28;
 export const leanOfGap = (gap) => (gap === null ? 0 : within(gap / 55, -0.42, 0.3));
 
-// The skills after the days that passed: { skills, grew: [{ name, by, value, word, rose }] }. `learned`:
+// The skills after the days that passed: by is the entire gain, extra is
+// the part due to a plan beyond lessons and the player's normal routine.
 // [{ name, hours, talent, id }], what their plans had them practise. The most of a thing counts, not the
 // sum: who trains every day anyway has not trained twice by planning to. `keeps`: training they mean to go
 // on with, which is their practice from then on, until the player says otherwise.
 // `taught(name)`: whether somebody shows them how.
 const TAUGHT = 1.4;
-export const withPractice = (skills, { days = 0, learned = [], taught = () => false } = {}) => {
+// The ordinary timetable divides the day among several subjects.
+const LESSON = 0.12;
+export const withPractice = (skills, { days = 0, lessonDays = days, learned = [], taught = () => false } = {}) => {
   const all = [...list(skills)];
   for (const one of learned) {
     const name = clean(one.name, SKILL_NAME_MOST);
@@ -123,10 +126,15 @@ export const withPractice = (skills, { days = 0, learned = [], taught = () => fa
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
     const now = found ? { ...skill, talent: talentFor(skill.value, found.talent) } : skill;
-    const value = practised(now, Math.max(PRACTICE[skill.practice] * days, ...plans.map((one) => daysOfPractice(one.hours, days))) * (taught(skill.name) ? TAUGHT : 1));
+    const lessons = skill.lesson ? LESSON * within(lessonDays, 0, days) : 0;
+    const routine = (PRACTICE[skill.practice] ?? 0) * days;
+    const guidance = taught(skill.name) ? TAUGHT : 1;
+    const gain = effort => practised(now, (lessons + effort) * guidance);
+    const [plan] = plans.sort((a, b) => daysOfPractice(b.hours, days) - daysOfPractice(a.hours, days));
+    const value = gain(Math.max(routine, daysOfPractice(plan?.hours, days)));
     if (value > skill.value) {
       const [before, after] = [levelOf(skill.value, skill.general).word, levelOf(value, skill.general).word];
-      grew.push({ name: skill.name, by: round2(value - skill.value), value, word: after, rose: before !== after, ...(plans[0]?.id ? { id: plans[0].id } : {}) });
+      grew.push({ name: skill.name, by: round2(value - skill.value), value, word: after, rose: before !== after, ...(plan?.id ? { id: plan.id, extra: round2(value - gain(routine)) } : {}) });
     }
     const kept = plans.find((one) => one.keeps && HOURS[one.hours]);
     return { ...now, value, was: skill.value, ...(kept && !skill.practice ? { practice: kept.hours === "now and then" ? "some" : "daily" } : {}) };

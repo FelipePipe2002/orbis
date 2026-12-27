@@ -543,7 +543,7 @@ import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequ
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, matterPeers, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
 import { STORY_INSTEAD_TASK, STORY_PAPER_TASK, STORY_SETTLES_TASK, STORY_TOUCHED_TASK, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest as buildStoryTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf as reportOfPages, settledOn } from "./personStory.js";
-import { asKnown, belongsTo, openingAt, asTaught, atSchool, capAt, castNamed, castNow, castOf, leavesSchool, pointOf, restless, placeInWorld, settles, stageAt, isFar, isLost, isUnsettled, isNamedIn, isPupil, livesAmong, metIn, peersOf, busyOn, schoolWork, scenesFor, termAt, thereIn, tagsOn, withLeft, withSheet, factsAhead, factsAt, fallenOf, isAlive, livesInWorld, normalizeStoryNow, stageTold, storyDue, storyThroughHold, withStory } from "../../runtime/lifeWorld.js";
+import { asKnown, belongsTo, openingAt, asTaught, lessonDays, atSchool, capAt, castNamed, castNow, castOf, leavesSchool, pointOf, restless, placeInWorld, settles, stageAt, isFar, isLost, isUnsettled, isNamedIn, isPupil, livesAmong, metIn, peersOf, busyOn, schoolWork, scenesFor, termAt, thereIn, tagsOn, withLeft, withSheet, factsAhead, factsAt, fallenOf, isAlive, livesInWorld, normalizeStoryNow, stageTold, storyDue, storyThroughHold, withStory } from "../../runtime/lifeWorld.js";
 import { PERSON_AFAR_TASK, PERSON_SIGNS_TASK, PERSON_TIMES_TASK, buildAfarRequest, buildSignsRequest, buildTimesRequest, farAway, hasChanged, mattersOf, needsSigns, readAfar, readSigns, readTimes } from "./personTimes.js";
 import { PERSON_NEXT_WANTS_TASK, PERSON_WANTS_TASK, buildNextWantsRequest, buildWantsRequest, readWants, wishersNow, withNextWants } from "./personWants.js";
 import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
@@ -21029,7 +21029,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (pupil && lived.after?.work) lived.after = { ...lived.after, work: "same" };
   // (Nothing follows yet from what is still open.)
   if (normalizeArray(lived.plans).some((plan) => plan.hangs)) lived.after = { health: lived.after?.health, mood: lived.after?.mood };
-  let after = withDaysLived(stop ? before : person, lived, { ...landing, to });
+  const participant = stop ? before : person;
+  let after = withDaysLived(participant, lived, { ...landing, to, lessonDays: lessonDays(life, participant, from, to) });
   // (Who came to them and was a stranger is one no longer.)
   for (const act of normalizeArray(lived.acts).filter((one) => one.idea && one.story)) {
     const own = life ? castOf(life, act.who) : null;
@@ -21340,7 +21341,7 @@ const withDaysCut = async (now, cut, page, { life, world, country }) => {
   const stays = (told) => normalizeArray(told).filter((one) => !one.date || compareGameDates(one.date, date) <= 0);
   const earlier = now.diary.filter((entry) => entry.round !== days.round || kept.has(entry.id));
   const before = normalizePerson({ ...days.before, diary: now.diary.filter((entry) => entry.round < days.round), chapters: now.chapters.filter((chapter) => earlier.some((entry) => entry.id === chapter.through)), ...(now.loreText ? { loreText: now.loreText } : {}), ...(now.lore ? { lore: now.lore.map((passage) => (passage.told ? { ...passage, told: stays(passage.told) } : passage)) } : {}), ...(now.nameTo ? { nameTo: stays(now.nameTo) } : {}) });
-  let after = withDaysLived(before, days.lived, days);
+  let after = withDaysLived(before, days.lived, { ...days, lessonDays: lessonDays(life, before, days.from, days.to) });
   let storyNow = null;
   if (life) {
     const open = days.points.find((point) => `story-${point.id}` === page.id && point.near === "mine" && point.opens)?.id ?? "";

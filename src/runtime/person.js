@@ -232,7 +232,7 @@ const normalizeEntry = (raw) => {
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
-    ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 10) / 10 } : {}),
+    ...(clean(raw.skill, 40) && Number(raw.grew) > 0 ? { skill: clean(raw.skill, 40), grew: Math.round(Number(raw.grew) * 100) / 100 } : {}),
     ...(normalizeLines(raw.lines).length ? { lines: normalizeLines(raw.lines) } : {}),
     // What the player could do there (AI/personDeeds.js), for as long as they have not.
     ...(list(raw.could).length && !closed ? { could: list(raw.could).map((one) => clean(one, 220)).filter(Boolean).slice(0, 3) } : {}),
@@ -894,7 +894,7 @@ export const CALLED_UP = "the army calls them up";
 // after: { work, workNow, pay, home, homeNow, costs, health, mood, met } }
 // (AI/personRequest.js). Money first: what falls due, then what each plan took.
 // `inflation` of the country, for pay and costs in its own money.
-export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "" } = {}) => {
+export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays } = {}) => {
   let money = paidThrough(person.money, from, to, { inflation });
   let { people, archive } = withOwnLives(person, lived?.others);
   const after = lived?.after ?? {};
@@ -982,10 +982,10 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   // What they practised: by themselves, day by day, and by what they set out to do and were let do.
   const passed = Math.max(0, diffGameDays(from, to) ?? 0);
-  const { skills, grew } = withPractice(person.skills, { days: passed, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })), taught: (name) => Boolean(teacherOf(person, name)) });
+  const { skills, grew } = withPractice(person.skills, { days: passed, lessonDays, learned: list(lived?.plans).filter((plan) => plan.learned && !["impossible", "turned down"].includes(plan.went)).map((plan) => ({ ...plan.learned, id: plan.id })), taught: (name) => Boolean(teacherOf(person, name)) });
   for (const one of grew) {
     const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
-    if (at >= 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.by });
+    if (at >= 0 && one.extra > 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.extra });
     if (one.rose) entries.push({ id: `life-${round}-s${entries.length}`, date: to, round, kind: "skill", title: one.name, what: one.word });
   }
   // (Who does nothing else day and night pays for it.)

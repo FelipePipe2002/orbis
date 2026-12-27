@@ -90,6 +90,13 @@ test("a new date can change the visible stage without a change to the stored she
     assert.deepEqual(roundStatChanges(before, after), [{ label: "School", before: "First", after: "Second" }]);
 });
 
+test("the timetable remains visible when the player stops extra practice", () => {
+    const current = practice => life({ skills: [{ name: "Music", value: 33, lesson: true, practice }] });
+    assert.deepEqual(roundStatChanges(current("daily"), current("")), [
+        { label: "Skills · Music", before: "33/100 · School lessons · Every day", after: "33/100 · School lessons" },
+    ]);
+});
+
 test("practice schedules and visible conditions change without exposing concealed entries", () => {
     const make = practice => life({
         skills: [{ name: "Sailing", value: 42, practice }, { name: "Private", value: 33, hidden: true }],

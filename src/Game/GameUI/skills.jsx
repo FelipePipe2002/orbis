@@ -86,13 +86,13 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
     const { word } = levelOf(skill.value, skill.general);
     const shown = open === skill.name;
     const talent = skill.general ? "" : TALENT_TOLD[skill.talent];
-    const more = skill.was !== undefined && skill.value - skill.was >= 0.05 ? Math.round((skill.value - skill.was) * 10) / 10 : 0;
+    const more = skill.was !== undefined ? Math.round((skill.value - skill.was) * 100) / 100 : 0;
     return (
       <div key={skill.name} data-life-skill={skill.name} style={{ ...cardStyle, padding: 0 }}>
         <button data-guide-control="life-skill-detail" type="button" className="oh-skill" aria-expanded={shown} onClick={() => setOpen(shown ? "" : skill.name)}>
           <span className="oh-skill-head"><SkillName skill={skill} /><span><small>{LEVEL_TOLD[word]}</small><output data-no-translate>{Math.floor(skill.value)}<i>/100</i></output></span></span>
           <Bar value={Math.max(1, skill.value)} color={LEVEL_COLOR[word]} />
-          {(skill.practice || talent || more > 0) && <em>{[talent && <span key="talent">{talent}</span>, skill.practice && <span key="practice">{PRACTICE_TOLD[skill.practice]}</span>, more > 0 && <span key="more"><span data-no-translate>+{more}</span>{" "}<span>lately</span></span>].filter(Boolean).flatMap((part, index) => (index ? [" · ", part] : [part]))}</em>}
+          {(skill.practice || skill.lesson || talent || more > 0) && <em>{[skill.lesson && <span key="lesson">School lessons</span>, talent && <span key="talent">{talent}</span>, skill.practice && <span key="practice">{PRACTICE_TOLD[skill.practice]}</span>, more > 0 && <span key="more"><span data-no-translate>+{more}</span>{" "}<span>lately</span></span>].filter(Boolean).flatMap((part, index) => (index ? [" · ", part] : [part]))}</em>}
         </button>
         {shown && (
           <div className="oh-skill-more">
@@ -100,7 +100,7 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
             <div role="group" aria-label="How much you practise it">
               {Object.entries(PRACTICE_TOLD).map(([key, label]) => <button key={key} data-guide-control={`life-practice-${key || "none"}`} type="button" aria-pressed={skill.practice === key} disabled={disabled} onClick={() => onPractice(skill.name, key)}>{label}</button>)}
             </div>
-            <p>{skill.practice === "all" ? "Nothing else exists: you learn fastest, and your health and mood pay for it." : "You practise it by yourself while time passes. What you set out to do teaches you too."}</p>
+            <p>{skill.practice === "all" ? "Nothing else exists: you learn fastest, and your health and mood pay for it." : skill.lesson ? "Lessons follow the school calendar. Choose how much extra practice to do on your own." : "You practise it by yourself while time passes. What you set out to do teaches you too."}</p>
           </div>
         )}
       </div>

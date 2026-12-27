@@ -112,6 +112,10 @@ Ten days of a player's own (Carlos Rivera, a system engineer looking for work, 2
 
 Asked for by the same player: general abilities everybody has, custom skills from 0 to 100, words for the AI and numbers for the game.
 
+In a new school life, **School lessons** and practice you choose are separate. Lessons contribute 0.12 days of effort per day in term. The scenario's school dates stop that credit during holidays and after the last year. A school without a calendar counts all elapsed days. You can choose no extra practice and still learn in class. An existing save keeps its current routines because older records do not distinguish the school's choice from yours.
+
+Skills shows the whole increase, to hundredths. A plan in the diary shows only what it added beyond lessons and your chosen routine. The strongest practice plan in a subject gets that credit once. For example, two pupils starting at 30 and practising different subjects every day for 60 days reached 34.13 in their chosen subject and 30.53 from lessons alone in an ordinary-talent test. Either can learn faster with a good teacher.
+
 - **Two scales** (`runtime/skills.js`): in the six general abilities 50 is an ordinary person; in a custom skill 0 is never done, 70 could live from it and 100 is the best there has ever been. The AI reads and answers in level words only.
 - **Growth is one curve** by talent and real days of practice: `most · kt / (most + kt)`. An ordinary person who practises every day is at 14 after three months, 36 after a year and never passes 72; a prodigy is at 63 after a year. Seven single days are worth what a week is. The AI decides talent (from the player's words) and how much a plan has them practise; the player's daily practice is theirs. The two are not added up.
 - **What a plan comes down to is asked before it is judged** (`buildNeedsRequest`, some 5 s for four plans): training, a trial, or neither; by which skill; how good one has to be. The gap moves the dice, and too far below (`FAR_BELOW`) only a refusal or a failure can be answered. Left in the judge's own question it was ignored.

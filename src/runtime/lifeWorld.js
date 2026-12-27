@@ -189,9 +189,26 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
   };
 };
 export const gaugesOf = (life) => Object.fromEntries(list(life?.gauges).map((one) => [one.name, one.usual ?? 80]));
-const LEARNS = "some";
-// What a pupil is taught is practised by itself.
-export const asTaught = (life, skills, tags) => { const taught = new Set(list(life?.subjects).map((one) => fold(one.name))); const pupil = list(life?.roles).some((role) => role.stage && list(role.tags).every((tag) => list(tags).includes(tag))); return pupil ? skills.map((skill) => (taught.has(fold(skill.name)) && !skill.practice ? { ...skill, practice: LEARNS } : skill)) : skills; };
+// Lesson time is independent of a routine the player can start or stop.
+export const asTaught = (life, skills, tags) => {
+  const taught = new Set(list(life?.subjects).map(one => fold(one.name)));
+  const pupil = list(life?.roles).some(role => role.stage && list(role.tags).every(tag => list(tags).includes(tag)));
+  return pupil ? skills.map(skill => taught.has(fold(skill.name)) ? { ...skill, lesson: true } : skill) : skills;
+};
+export const lessonDays = (life, person, from, to) => {
+  if (!list(person.skills).some(skill => skill.lesson)) return 0;
+  const count = Math.max(0, diffGameDays(from, to) ?? 0);
+  const stages = life?.stages;
+  if (!stages?.day || !list(stages.names).length || !isGameDate(person.entered)) return count;
+  let days = 0;
+  for (let offset = 1; offset <= count; offset++) {
+    const date = addGameDays(from, offset);
+    const stage = stageAt(life, person.entered, date);
+    if (stage > stages.names.length) break;
+    if (stage > 0 && (!stages.place || within(stages.place, date))) days++;
+  }
+  return days;
+};
 
 // What the author has thought of for somebody to do in these days ([{ from, to, for, stages, text }]), and where a life begins on such a
 // day if the player has not said (`openings`, the same).
