@@ -120,6 +120,8 @@ Asked for by the same player: general abilities everybody has, custom skills fro
 
 ## A talk that went in circles
 
+For a one-off visit, the reader checks whose words proposed the time. Asking when you could visit leaves you free to decline. You can propose a date yourself or accept a time from the other person's preceding reply. This check uses the existing interpretation request. When the proposed date has no supporting offer, the game keeps the transcript and skips the reader's new summary and wish. The previous memory remains intact.
+
 Recent memories and older diary search use the same witness check. A letter or a conversation with named participants belongs to those people. Mentioning a third party does not give them the exchange. Witnesses see the resulting scene without the player's original instructions. Private pages, lines, notes, dates and agreements stay out of the speaker's evidence. An older scene with no participant list can still be found by a name in the narration outside quoted speech. A shared first name is insufficient. This fallback cannot prove attendance from prose alone.
 
 A landlord had come to offer a neighbourhood delivery job. Asked about it, he spoke of "the very delivery route you need to take to pay your rent" and a Chinese blockade, five times over (2026-12-24). Every cause was ours:

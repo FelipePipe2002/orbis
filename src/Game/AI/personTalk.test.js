@@ -199,6 +199,27 @@ test("a weekly meeting survives a new timetable and can move, end or be taken ba
   assert.equal(layDays({ ...moved, people: [] }, [], { from: date, days: 50 }).some((one) => one.of), false);
 });
 
+test("a visitor asking for information does not accept a date offered in the answer", () => {
+  const who = "Lucho Benitez";
+  const person = carlos();
+  const [none, proposed, accepted] = buildTalkRequest(person, who, "When can I come?", { date }).tool.schema.properties.commitment.enum;
+  const says = "Come by Saturday if you like.";
+  const reply = (state, said, commitment, whenOffered = "Saturday") =>
+    readTalk(answer({ commitment, whenOffered, says }), state, who, said, { date });
+  const asked = "When can I come?";
+  assert.ok(!reply(person, asked, none).agreed);
+  assert.ok(!reply(person, asked, proposed).agreed);
+  assert.ok(!reply(person, asked, accepted).agreed);
+  assert.ok(!reply(person, asked, proposed, "").agreed);
+  assert.ok(!reply(person, "Could you do Friday?", proposed, "Friday").agreed, "Saturday was not proposed");
+  const after = withTalk(person, { who, said: asked, reply: reply(person, asked, none), id: "a" }, { date });
+  assert.equal(after.agreed.length, 0);
+  assert.deepEqual(after.people[1].memory, person.people[1].memory);
+  assert.equal(after.people[1].talk.at(-1).text, says);
+  assert.equal(reply(after, "Yes, I'll be there.", accepted).agreed.day, "2026-07-25");
+  assert.equal(reply(person, "How about Saturday?", proposed).agreed.day, "2026-07-25");
+});
+
 test("what both agreed on is kept with its day, and comes to pass on it", () => {
   const reply = readTalk(answer(), carlos(), "Lucho Benitez", "Saturday?", { date });
   assert.deepEqual([reply.says, reply.agreed.day], ["Saturday it is.", "2026-07-25"]);

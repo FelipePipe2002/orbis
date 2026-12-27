@@ -12,7 +12,7 @@
 
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { pagesTouched } from "./personMemory.js";
-import { meetingKey, meetingTold, meetingsWith, WEEKDAYS } from "../../runtime/week.js";
+import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { asCalled, asPublic, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
@@ -28,6 +28,11 @@ export const PERSON_LINES_TASK = "personLines";
 const LINES_READ = 10;
 const DAYS_AHEAD = 10;
 const NO_DAY = "no day was named";
+const OFFER = Object.freeze({
+  none: "no definite proposal or acceptance from the player",
+  proposed: "the player proposed a specific time",
+  accepted: "the player accepted a time offered earlier",
+});
 const ANSWERS = Object.freeze(["was not asked for anything", "says yes", "says yes on a condition", "will think about it", "says no"]);
 // What a talk has settled, asked by itself: "Saturday is fine" was a yes with a
 // condition to the 9B, and the meeting was lost (2026-12-23).
@@ -131,6 +136,8 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         // (Written anew after every line, a landlord's wish became that he stop asking.)
         still: pick(Object.values(WANTS), `What ${one.name} wants of ${person.name} in life, apart from how this talk goes.`),
         wants: words(0, 160, `Only if it is something else now: what ${one.name} wants of ${person.name} from now on, in one line. Else empty.`),
+        commitment: pick(Object.values(OFFER), `Read ${person.name}'s own last words. Asking when, expressing interest or receiving an invitation in the reply is no agreement to meet.`),
+        whenOffered: words(0, 90, `For a one-off date, quote the proposed timing from ${person.name}'s last words or from the earlier offer they now accept. Never from ${one.name}'s new reply. Otherwise empty.`),
         settled: pick(Object.values(SETTLED), "What both agree to NOW. A day is once only. Every week takes precedence over a single day or deed. A clear new weekly day accepted with a qualification still counts. A definite cancellation ends the named meeting. A question, reminder, refusal or undecided proposal alone changes nothing."),
         ...(meetings.length ? { which: pick(["none", ...meetings.map((one) => one.meeting)], "Which existing weekly agreement changes or ends? None for a new one.") } : {}),
         meeting: words(0, 80, "For a weekly meeting, its exact name or a short activity if unnamed. Otherwise empty."),
@@ -335,6 +342,20 @@ export const freshAnswers = (person, who, said, drafts) => {
   });
 };
 
+// The reply cannot accept an invitation on the player's behalf. A time
+// first offered in this reply can be accepted on the following exchange.
+const timeOffered = (answer, one, said, date) => {
+  const words = value => text(value, 800).toLowerCase().replace(/’/g, "'").replace(/[“”"]/g, "");
+  const quote = words(answer.whenOffered);
+  if (!quote) return false;
+  const named = WEEKDAYS.filter(day => quote.split(/[^\p{L}]+/u).includes(day.toLowerCase()));
+  const chosen = daysAhead(date).get(answer.day);
+  if (named.length && (!chosen || !named.includes(WEEKDAYS[weekdayAt(chosen)]))) return false;
+  if (answer.commitment === OFFER.proposed) return words(said).includes(quote);
+  const prior = one.talk.at(-1);
+  return answer.commitment === OFFER.accepted && prior && !prior.me && !prior.declined && words(prior.text).includes(quote);
+};
+
 export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
@@ -342,7 +363,12 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
   const refused = answer.answer === "says no" || answer.answer === "will think about it";
-  const settled = (answer.settled === SETTLED.day && !refused) || (answer.settled === SETTLED.deed && answer.answer === "says yes");
+  const legacy = answer.commitment === undefined && answer.whenOffered === undefined;
+  const settled = (answer.settled === SETTLED.day && !refused && (legacy || timeOffered(answer, one, said, date)))
+    || (answer.settled === SETTLED.deed && answer.answer === "says yes");
+  // A rejected date can also be asserted in the reader's summary. Keep
+  // the actual conversation and the old memory instead in that case.
+  const unsupported = answer.settled === SETTLED.day && !refused && !settled;
   const yes = answer.answer === "says yes";
   const conditional = answer.answer === "says yes on a condition";
   // A reminder is not a change. Resolve names against this speaker's own
@@ -359,7 +385,7 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
     ...(toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
     ...(refused ? { declined: true } : {}),
-    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: text(answer.remembers, 180), wants: answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
+    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported ? "" : text(answer.remembers, 180), wants: unsupported || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(weekly ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
     ...(ending ? { meeting: { which: stopped || which, end: true } } : {}),

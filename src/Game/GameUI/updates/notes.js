@@ -84,6 +84,7 @@ const NEW_UPDATES = [
           "Open People in Myself to see the last three updates each person shared with you.",
           "Mentioning someone in a private conversation no longer gives them the whole conversation.",
           "People remember the scene where you became friends, fell out or made up.",
+          "An invitation only goes on your calendar once you agree on a time.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",
