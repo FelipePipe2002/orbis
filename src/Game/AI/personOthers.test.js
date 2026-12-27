@@ -1,7 +1,8 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMatterRequest, buildNewsOfRequest, needsWords, nextStep, postsOf, readLife, readMatter } from "./personOthers.js";
+import { buildMatterRequest, buildNewsOfRequest, matterPeers, needsWords, nextStep, postsOf, readLife, readMatter } from "./personOthers.js";
+import { buildInitiativeRequest } from "./personInitiative.js";
 import { buildStoriesRequest, readStories, sideOf } from "./personRequest.js";
 import { buildTalkRequest, readTalk } from "./personTalk.js";
 import { AREAS, OTHERS_EVERY, describePerson, normalizePerson, sharedNews, stoppedAt, toTell, whoMoves, withDaysLived, withOwnLives, withTalk, withTold } from "../../runtime/person.js";
@@ -130,6 +131,34 @@ test("days without a plan are lived all the same", () => {
 test("what had not happened yet when the days stopped is left out", () => {
   const { lived } = stoppedAt({ acts: [{ who: "Ana Ruiz", date: "2026-07-22", waits: true, ask: "Are you coming?" }], others: [{ who: "Nico Paz", date: "2026-07-21" }, { who: "Sergio Diaz", date: "2026-07-25" }] }, { from, to });
   assert.deepEqual(lived.others.map((one) => one.who), ["Nico Paz"]);
+});
+
+test("a companion can tell their side of a shared step but cannot read ahead or learn the rest of the month", () => {
+  const together = carlos({ diary: [{ id: "race", date: from, title: "The race", kind: "days",
+    lines: [{ who: "Ana Ruiz", says: "My turn." }, { who: "Nico Paz", says: "Go on." }] }] });
+  const change = move({ area: "quarrel", count: 2 });
+  const peers = matterPeers(together, change);
+  assert.deepEqual(peers, ["Ana Ruiz"]);
+  assert.deepEqual(matterPeers(together, { ...change, hides: true }), []);
+  assert.deepEqual(matterPeers(together, change, { stays: true, around: [] }), []);
+  assert.deepEqual(buildMatterRequest(together, change).tool.schema.properties.partner.enum, ["none", "Ana Ruiz"]);
+  const first = "Ana Ruiz and Nico Paz fall out over a bent wheel.";
+  const second = "Nico Paz quietly buys a new rim.";
+  const outline = { ...laid, partner: "Ana Ruiz", first, second, third: "Ana Ruiz wins the next race." };
+  const planned = readMatter(outline, change, peers);
+  assert.ok(!readMatter({ ...outline, partner: "Sergio Diaz" }, change, peers).partner);
+  const state = message => normalizePerson(withOwnLives(together, [readLife({ message }, { ...change, matter: planned })], { to }));
+  const after = state("Ana Ruiz and I fell out over a bent wheel.");
+  const ask = name => buildTalkRequest(after, name, "What happened?", { date: to }).systemPrompt;
+  assert.ok(ask("Ana Ruiz").includes(first));
+  assert.doesNotMatch(ask("Ana Ruiz"), /new rim|wins the next race|Dario Luna/);
+  assert.doesNotMatch(ask("Sergio Diaz"), /bent wheel|new rim/);
+  assert.ok(ask("Nico Paz").includes(second));
+  assert.ok(buildInitiativeRequest(after, { date: to }).systemPrompt.includes(first));
+  assert.doesNotMatch(buildInitiativeRequest(state(""), { date: to }).systemPrompt, /bent wheel/);
+  const hidden = readLife({}, { ...change, matter: { ...planned, secret: true } });
+  assert.ok(!hidden.together);
+  assert.deepEqual(normalizePerson(after), after);
 });
 
 test("what begins for one of the scenario's own people has those in it who are there, and nobody new", () => {

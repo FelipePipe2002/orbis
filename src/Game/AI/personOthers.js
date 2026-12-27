@@ -18,9 +18,10 @@
 
 import { diffGameDays } from "../../runtime/gameDates.js";
 import { countsOf, followersOfRole } from "../../runtime/fame.js";
-import { AREAS, YOUNG_AREAS, hash, voiceTold, whatTheyAre } from "../../runtime/person.js";
+import { AREAS, YOUNG_AREAS, hash, voiceTold, wasThere, whatTheyAre } from "../../runtime/person.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { describeSkills } from "../../runtime/skills.js";
-import { dayName, inLanguage, record, text, whole, words, worldLine } from "./personRequest.js";
+import { dayName, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_MATTER_TASK = "personMatter";
 export const PERSON_NEWSOF_TASK = "personNewsOf";
@@ -28,11 +29,29 @@ export const PERSON_NEWSOF_TASK = "personNewsOf";
 const list = (value) => (Array.isArray(value) ? value : []);
 const oneOf = (person, name) => person.people.find((other) => other.name === name);
 
-// The next steps of a matter, `count` of them, and its end after the last: { told, ends, ahead }.
-export const nextStep = (matter, { count = 1, well = true } = {}) => {
+// A joint matter is still planned and advanced once. A cast member can
+// meet only people present in the scenario. Elsewhere use a prior scene
+// together, so two strangers are not paired just for knowing the player.
+export const matterPeers = (person, move, { stays = false, around = [] } = {}) => {
+  if (move.hides || !["circle", "quarrel"].includes(move.area)) return [];
+  const owner = oneOf(person, move.who);
+  if (!visibleRecord(owner) || owner.far) return [];
+  const together = stays ? [] : list(person.diary).slice(-40).filter(page => wasThere(page, move.who, person));
+  return person.people.filter(other => visibleRecord(other) && other.name !== move.who && !other.far && !other.animal
+    && (stays ? around.some(candidate => candidate.name === other.name) : together.some(page => wasThere(page, other.name, person))))
+    .slice(0, 4).map(other => other.name);
+};
+
+const names = value => " " + value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+// Share just the steps both took part in. A monthly skip can include
+// another step only the owner saw, even in the same matter.
+export const nextStep = (matter, { count = 1, well = true, who } = {}) => {
   const all = [...matter.ahead, well ? matter.well : matter.ill];
   const taken = all.slice(0, Math.max(1, count));
-  return { told: taken.join(" "), ends: taken.length === all.length, ahead: matter.ahead.slice(taken.length) };
+  const shared = who && matter.partner && !matter.secret && taken.filter(step =>
+    names(step).includes(names(who)) && names(step).includes(names(matter.partner))).join(" ");
+  return { told: taken.join(" "), ends: taken.length === all.length, ahead: matter.ahead.slice(taken.length),
+    ...(shared ? { together: { with: matter.partner, text: shared } } : {}) };
 };
 
 // ---- What begins in a life ----------------------------------------------------------------------------
@@ -49,13 +68,16 @@ export const buildMatterRequest = (person, move, { country = "", facts = "", rul
   const { name } = one;
   // (`around`: where the scenario has its own people, those who are there: { name, is }. A boy with two friends the world knows was made
   // jealous of a Tobias Eaves nobody had heard of, who called on him in the player's own town. `stays`: one of those people themselves.)
-  const known = stays && around.length > 0;
+  const peers = matterPeers(person, move, { stays, around });
+  if (!stays && peers.length) around = peers.map(name => oneOf(person, name));
+  const known = (stays || peers.length > 0) && around.length > 0;
   const lives = stays ? place : person.town;
   const good = describeSkills(list(one.skills).filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 40 }).slice(0, 2).map((line) => line.replace(/^-\s*/, "")).join("; ");
   return {
     tool: {
       name: "submit_matter", description: `What goes on in the life of ${name}.`,
       schema: record({
+        ...(peers.length ? { partner: pick(["none", ...peers], `Who takes part alongside or against ${name}? Only a direct participant, never someone merely mentioned. Use both full names in every step they live through together.`) } : {}),
         matter: words(30, 210, `What it is about, in one plain sentence: who else is in it, ${known ? "one or two of those who are there" : "by a name of their own"}, where it is, and what hangs on it for ${name}.`),
         first: step("What sets it going, on one day."), second: step("What comes of that some weeks later and makes it harder: somebody does something about it."), third: step("What nobody had reckoned with, some weeks after that."),
         well: step(`Then the good end for ${name}: what is there afterwards that was not there before.`), ill: step(`Or the bad end instead: what is gone, and what ${name} does then. ${name} does not die.`),
@@ -76,9 +98,10 @@ export const buildMatterRequest = (person, move, { country = "", facts = "", rul
 
 const LATER = /^(?:(?:about|some|a few|several|many|a|one|two|three|four|five|six) )?(?:days?|weeks?|months?) (?:later|after(?: that)?|afterwards)\s*,?\s*/i;
 const sentence = (value) => { const said = whole(value, 210, 240).replace(LATER, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()); return !said || /[.!?…"”]$/.test(said) ? said : `${said}.`; };
-export const readMatter = (answer, move) => {
+export const readMatter = (answer, move, peers = []) => {
   const laid = Object.fromEntries(["matter", "first", "second", "third", "well", "ill"].map((key) => [key, sentence(answer?.[key])]));
-  return Object.values(laid).every(Boolean) ? { area: move.area, text: laid.matter, ahead: [laid.first, laid.second, laid.third], well: laid.well, ill: laid.ill, steps: 0, ...(move.hides ? { secret: true } : {}) } : null;
+  const partner = !move.hides && peers.includes(answer?.partner) ? answer.partner : "";
+  return Object.values(laid).every(Boolean) ? { area: move.area, text: laid.matter, ahead: [laid.first, laid.second, laid.third], well: laid.well, ill: laid.ill, steps: 0, ...(move.hides ? { secret: true } : {}), ...(partner ? { partner } : {}) } : null;
 };
 
 // ---- What they say of it -------------------------------------------------------------------------------
@@ -117,6 +140,7 @@ export const readLife = (answer, move) => {
   return {
     who: move.who, date: move.date, matter: next.ends ? { area: move.matter.area } : { ...move.matter, ahead: next.ahead, steps: move.matter.steps + 1 }, text: next.told, title: text(answer?.title, 90).replace(/[.\s]+$/, ""),
     secret: move.matter.secret === true, message: tells ? quoted("message", 300) : "", post: posts ? quoted("post", 200) : "",
+    ...(next.together ? { together: next.together } : {}),
   };
 };
 

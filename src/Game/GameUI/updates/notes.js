@@ -85,6 +85,7 @@ const NEW_UPDATES = [
           "Mentioning someone in a private conversation no longer gives them the whole conversation.",
           "People remember the scene where you became friends, fell out or made up.",
           "An invitation only goes on your calendar once you agree on a time.",
+          "Two people you know can tell you their sides of the same story.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

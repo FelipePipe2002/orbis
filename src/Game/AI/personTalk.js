@@ -99,10 +99,14 @@ const WANTS = Object.freeze({ same: "it is still what they wanted before", other
 // price still gave away both the supplier and an approximate amount.
 const ownLife = (person, one) => {
   const news = (one.own ?? []).filter(visibleRecord).slice(-3);
-  if (!news.length) return "";
+  const shared = [...person.people, ...list(person.archive)].filter(visibleRecord).flatMap(other =>
+    list(other.own).filter(entry => visibleRecord(entry) && entry.together?.with === one.name))
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(-3);
+  if (!news.length && !shared.length) return "";
   return [
     `[Your own life, apart from ${person.name}]`, visibleRecord(one.matter) && one.matter.text ? `What it is about: ${one.matter.text}` : "",
     ...news.map(entry => `- ${entry.date}: ${entry.text} (${entry.known ? `${person.name} knows` : `${person.name} does not know yet: tell it when there is room for it`})`),
+    ...shared.map(entry => `- ${entry.date}: ${entry.together.text} (you took part in this, tell your side when asked)`),
   ].filter(Boolean).join("\n");
 };
 const TOLD_NOTHING = "nothing of it";

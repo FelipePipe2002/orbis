@@ -111,6 +111,9 @@ const keepNews = all => {
   const shared = all.filter(entry => entry.known && visibleRecord(entry)).slice(-3);
   return all.filter((entry, index) => index >= all.length - 5 || shared.includes(entry));
 };
+const together = entry => visibleRecord(entry) && visibleRecord(entry.together) && clean(entry.together.with)
+  && clean(entry.together.text) && entry.text?.includes(entry.together.text)
+  ? { together: { with: clean(entry.together.with, 60), text: clean(entry.together.text, 500) } } : {};
 const TIMES_MOST = 4;
 const TALKED_MOST = 3;
 // What is only spoken of is spoken of for so long.
@@ -168,8 +171,8 @@ const normalizeKnown = (raw) => {
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
     // What has happened in their own life. `known`: the player's person has heard of it.
     // `matter`: what it is about, in which part of their life, the steps still ahead and its two ends; the `area` alone once that is over.
-    ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
-    ...(list(raw.own).length ? { own: keepNews(raw.own.map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...(!visibleRecord(entry) ? { secret: true } : entry.known === true ? { known: true } : {}) })).filter((entry) => entry.text)) } : {}),
+    ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), ...(clean(raw.matter.partner) && !raw.matter.secret ? { partner: clean(raw.matter.partner, 60) } : {}), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
+    ...(list(raw.own).length ? { own: keepNews(raw.own.map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...together(entry), ...(!visibleRecord(entry) ? { secret: true } : entry.known === true ? { known: true } : {}) })).filter((entry) => entry.text)) } : {}),
     // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
     ...(["school", "elsewhere"].includes(raw.at) ? { at: raw.at } : {}),
     // Who lives somewhere else: they call or write (a mother in another town had handed over a plate of sweets).
@@ -703,7 +706,7 @@ export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).l
   ...person, othersSince: to || person.othersSince,
   people: person.people.map((one) => list(lives).filter((life) => fold(life.who) === fold(one.name)).reduce((now, life) => ({
     ...now, ...(life.matter ? { matter: life.matter } : {}),
-    own: keepNews([...list(now.own), { date: life.date, text: life.text, ...(!visibleRecord(life) ? { secret: true } : clean(life.message) ? { known: true } : {}) }]),
+    own: keepNews([...list(now.own), { date: life.date, text: life.text, ...together(life), ...(!visibleRecord(life) ? { secret: true } : clean(life.message) ? { known: true } : {}) }]),
     ...(visibleRecord(life) && clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
   }), one)),
 });
