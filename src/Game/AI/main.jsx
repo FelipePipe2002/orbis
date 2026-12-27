@@ -3016,7 +3016,7 @@ export async function callAI(systemPrompt, history, opts = {}) {
 
     const { entries, preferredEntryId } = resolveTaskFallbackEntries(providerOpts.taskKey);
     // The settings may have changed while the game and world were read.
-    if (providerOpts.taskKey === "personStakes" && (savingRequests() || !allLocalModels(entries))) return null;
+    if (["personStakes", "personRecap"].includes(providerOpts.taskKey) && (savingRequests() || !allLocalModels(entries))) return null;
     // Named for where the call STARTS; the answer names who actually answered.
     const firstChoice = entries.find((entry) => entry.id === preferredEntryId) ?? entries[0];
     const provider = firstChoice?.provider ?? "(none)";

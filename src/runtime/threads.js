@@ -6,6 +6,7 @@
 // never on it (a school year played by hand, 2026-12-25). So each thing that is open is a record of its own, and is held against the pages
 // by itself (AI/personThreads.js); what has a day comes on that day, done or not; and what nobody speaks of comes up once more, and ends.
 import { addGameDays, compareGameDates, diffGameDays } from "./gameDates.js";
+import { privacyOf } from "./recordVisibility.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => String(value ?? "").toLowerCase();
@@ -33,6 +34,7 @@ export const normalizeThreads = (raw, was = []) => {
   return all.map((one, index) => ({
     id: clean(one?.id, 40) || `t-${index + 1}`, what: clean(one?.what, 200), who: clean(one?.who, 60), due: clean(one?.due, 20), else: clean(one?.else, 240), stands: clean(one?.stands, 220),
     opened: clean(one?.opened, 20), touched: clean(one?.touched, 20),
+    ...privacyOf(one),
     ...(one?.pastDue && !one.due ? { pastDue: clean(one.pastDue, 20) } : {}),
   })).filter((one) => one.what && !ids.has(one.id) && ids.add(one.id)).slice(0, THREADS_MOST);
 };

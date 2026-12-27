@@ -377,6 +377,10 @@ Measured on 2026-12-24 with windows of 131,072 tokens (Qwen3.5-9B MTP and Qwen3.
 
 ## Something to do
 
+At the end of **My days**, review the changes since the start of this round, including belongings and what brought contacts closer or drove them away. Check **Do not forget** for dates. Under **The days ahead**, choose an idea to add it to Actions without touching your draft. **Let time pass** opens the usual preview. If your game does not have a previous snapshot, the comparison is omitted.
+
+With only local models and no request limit, Orbis can prepare three ideas while you read. Otherwise, use **Ask the AI for ideas** when you want them. These are plans for the coming days. The choices on a story page still belong to that scene.
+
 After **Add plan**, choose **Careful** for a safer attempt with a smaller reward or **Bold** for a bigger possible gain and a greater risk of a setback. **Normal** keeps the usual odds. Drafts that go straight from the box to a turn use Normal. Time shows the choice before you go, and Tools → Events / Timeline keeps it with the plan.
 
 The choice moves the existing luck thresholds by twelve percentage points on a contest or test of skill, subject to their usual limits. Practice, ordinary actions, directions in braces and attempts far beyond your ability keep their rules. The referee describes the gain or loss and a possible next step. Payments, relationships and possessions use the ordinary records of the turn.

@@ -78,6 +78,7 @@ const NEW_UPDATES = [
           "Myself now lists what you own and the permissions you have. What changed shows when you gain or lose them.",
           "Lending an item keeps it on your list of possessions.",
           "In Actions, choose Careful, Normal or Bold for each plan before you let time pass.",
+          "After the last page, review what changed, check deadlines and choose a plan for the next round.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

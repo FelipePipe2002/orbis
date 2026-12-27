@@ -47,6 +47,8 @@ export const addLore = guardConversation(async (...args) => (await gameplay()).a
 export const takeBack = async (...args) => (await gameplay()).takeBack(...args);
 export const tellNext = guardConversation(async (...args) => (await gameplay()).tellNext(...args));
 export const canGoBackInLastDays = async (...args) => (await gameplay()).canGoBackInLastDays(...args);
+export const lastLifeRound = async (...args) => (await gameplay()).lastLifeRound(...args);
+export const suggestNextPlans = async (...args) => (await gameplay()).suggestNextPlans(...args);
 export const goBackTo = async (...args) => (await gameplay()).goBackTo(...args);
 export const suggestDeeds = async (...args) => (await gameplay()).suggestDeeds(...args);
 export const suggestStakes = async (...args) => (await gameplay()).suggestStakes(...args);

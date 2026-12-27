@@ -183,6 +183,7 @@ const chat = {
 };
 
 const history = {
+    "life-recap-plan": { label: "Add a plan from the recap", text: "Queue this suggestion for the next round. Your draft stays in place." },
     // Scenes and pages
     "life-step-in": {
         label: "Step in",

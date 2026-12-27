@@ -6,10 +6,13 @@
 // Here is what the player's person knows of it, in one row: what is agreed, what is open, who waits for an answer.
 // What comes of it if nothing is done (`else`) is not among it: that is for the days to tell.
 import { addGameDays, compareGameDates, diffGameDays, formatGameDateReadable } from "./gameDates.js";
-import { alsoPlanned } from "./person.js";
+import { alsoPlanned, PLANS_MOST } from "./person.js";
 import { weekdayAt } from "./week.js";
 
+import { visibleRecord } from "./recordVisibility.js";
+
 const list = (value) => (Array.isArray(value) ? value : []);
+const visible = value => list(value).filter(visibleRecord);
 const fold = (value) => String(value ?? "").toLowerCase();
 const firstOf = (name) => fold(name).split(" ")[0];
 const wordsOf = (told) => new Set(fold(told).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3).map((word) => word.slice(0, 6)));
@@ -26,13 +29,14 @@ const isOne = (one, other) => {
 // comes first stands first, and what has no day last.
 export const comingUp = (person, { date = "" } = {}) => {
   const all = [
-    ...list(person?.agreed).filter((one) => !one.broken).map((one) => ({ id: one.id, kind: "agreed", what: one.text, who: one.who, day: one.day || "", so: "" })),
-    ...list(person?.threads).map((one) => ({ id: one.id, kind: "open", what: one.what, who: one.who, day: one.due || "", so: one.stands || "" })),
-    ...list(person?.asks).map((one, index) => ({ id: `ask-${index}-${one.date}`, kind: "asked", what: one.text, who: one.who, day: "", so: "" })),
+    ...visible(person?.agreed).filter((one) => !one.broken).map((one) => ({ id: one.id, kind: "agreed", what: one.text, who: one.who, day: one.day || "", so: "" })),
+    ...visible(person?.threads).map((one) => ({ id: one.id, kind: "open", what: one.what, who: one.who, day: one.due || "", so: one.stands || "" })),
+    ...visible(person?.asks).map((one, index) => ({ id: `ask-${index}-${one.date}`, kind: "asked", what: one.text, who: one.who, day: "", so: "" })),
   ];
   const kept = all.filter((one, index) => !all.slice(0, index).some((other) => isOne(other, one)));
   return kept.map((one) => ({
     ...one, left: one.day && date ? diffGameDays(date, one.day) ?? null : null,
+    ...(one.kind === "open" && list(person.plans).length >= PLANS_MOST ? { planListFull: true } : {}),
     planned: one.kind === "agreed" || list(person?.plans).length > 0 && one.kind === "open" && alsoPlanned(person, { text: one.what, who: one.who }),
   })).sort((a, b) => Number(!a.day) - Number(!b.day) || (a.day && b.day ? compareGameDates(a.day, b.day) : 0));
 };

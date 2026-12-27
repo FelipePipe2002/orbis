@@ -10,7 +10,8 @@
 // week of practice is worth is worked out here, by talent, effort and how far
 // they have come: the first steps are quick, the last ones take years.
 //
-// Import-free: runtime/person.js, AI/personSkills.js and the screen read it.
+// Shared by runtime/person.js, AI/personSkills.js and the screen.
+import { privacyOf } from "./recordVisibility.js";
 
 const clean = (value, max = 60) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value).toLowerCase();
@@ -77,7 +78,7 @@ const normalizeSkill = (raw) => {
   const value = Number(raw?.value);
   if (!name || !Number.isFinite(value)) return null;
   const kept = round2(within(value, 0, 100));
-  return { name, value: kept, talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
+  return { ...privacyOf(raw), name, value: kept, talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
 };
 export const normalizeSkills = (raw) => {
   const seen = new Set();

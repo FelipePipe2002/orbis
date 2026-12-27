@@ -33,7 +33,7 @@ export const ComingList = ({ items, disabled = false }) => (
                 {one.kind === "weekly" ? <Meta className="coming-kept">{one.part}</Meta>
                     : one.kind === "asked" ? <Button data-guide-control="life-answer" quiet disabled={disabled} onClick={() => openLife("chat", { who: one.who })}>Answer</Button>
                     : one.planned ? <Meta className="coming-kept">{one.kind === "agreed" ? "You will be there" : "Planned"}</Meta>
-                        : <Button data-guide-control="life-plan-reminder" quiet disabled={disabled} onClick={() => planIt(one)}>Plan it</Button>}
+                        : <Button data-guide-control="life-plan-reminder" quiet disabled={disabled || one.planListFull} onClick={() => planIt(one)}>Plan it</Button>}
             </li>
         ))}
     </ul>

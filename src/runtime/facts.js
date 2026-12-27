@@ -6,6 +6,7 @@
 // nothing for certain. So what is settled is written down, a line each, and held against the pages after them (AI/personFacts.js): who has
 // what and where it is, what is broken, sold or lost, what somebody is going through, who knows what.
 import { compareGameDates } from "./gameDates.js";
+import { privacyOf } from "./recordVisibility.js";
 import { meetingKey, meetingTold, WEEKDAYS } from "./week.js";
 
 // Kept, and shown at once to whoever writes. (With fourteen in all, a key given in September was forgotten by November.)
@@ -20,7 +21,7 @@ export const normalizeFacts = (raw) => {
   const facts = list(raw).map((one, index) => ({
     id: clean(one?.id, 30) || `f-${index + 1}`, of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
     ...(["name", "promise", "owner", "permission"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
-    ...(one?.hidden || one?.secret || one?.private || one?.visible === false || one?.revealed === false || one?.unrevealed ? { private: true } : {}),
+    ...privacyOf(one),
     ...(one?.kind === "promise" && one.saidOn ? { saidOn: clean(one.saidOn, 20) } : {}),
     ...(one?.kind === "permission" && one.revoked === true ? { revoked: true } : {}),
   })).filter((one) => one.of && one.is && !seen.has(one.id) && seen.add(one.id));

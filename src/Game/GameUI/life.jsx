@@ -18,7 +18,9 @@ import { FLY_TO } from "../../runtime/flyTo.js";
 import { keepReading, markOf, newPages, pagesForRound, readingAt } from "../../runtime/lifeReading.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
-import { canGoBackInLastDays, findGifts, locatePerson, stepIn, takeBack, tellNext } from "../AI/gameplayLazy.js";
+import { findGifts, lastLifeRound, locatePerson, stepIn, takeBack, tellNext } from "../AI/gameplayLazy.js";
+import { LifeRecap } from "./lifeRecap.jsx";
+import { getLibraryState } from "../../runtime/library.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { hasSkills } from "../../runtime/skills.js";
 import { LEVEL_TOLD } from "./skills.jsx";
@@ -321,15 +323,23 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     const top = useRef(null);
     // (Held here, and not read from storage while drawing: what is read there is kept from the first time.)
     const [turned, setTurned] = useState(null);
-    const [canGoBack, setCanGoBack] = useState(false);
+    const [last, setLast] = useState(null);
+    const campaign = getLibraryState()?.activeGameId;
+    const currentTurn = last?.round === round && last?.campaign === campaign ? last : null;
+    const canGoBack = Boolean(currentTurn);
     useEffect(() => {
-        if (!readingNow) return undefined;
+        if (!readingNow || turnRunning) return undefined;
         let current = true;
-        const look = () => { canGoBackInLastDays().then((can) => { if (current) setCanGoBack(can); }).catch(() => { if (current) setCanGoBack(false); }); };
-        if (!turnRunning) look();
+        let revision = 0;
+        const look = async () => {
+            const at = ++revision;
+            const info = await lastLifeRound().catch(() => null);
+            if (current && at === revision) setLast(info ? { ...info, campaign } : null);
+        };
+        void look();
         window.addEventListener("oh:restore-point-saved", look);
         return () => { current = false; window.removeEventListener("oh:restore-point-saved", look); };
-    }, [readingNow, round, turnRunning]);
+    }, [readingNow, round, turnRunning, campaign]);
     // The map goes where the page is: to another town than the page before, and not before the days are read.
     const pages = person ? pagesForRound(person.diary, round) : [];
     const picked = pages.findIndex((page) => markOf(page) === turned);
@@ -345,6 +355,7 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     }, [place]);
     if (!person) return null;
     const reading = at < pages.length - 1;
+    const recap = !past && !turnRunning && person.ready && current && round > 0;
     const turnTo = (next, among = pages) => {
         if (!among[next]) return;
         if (!past) keepReading(browserStorage(), person, among[next]);
@@ -376,14 +387,16 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
             {!reading && updates.map(told)}
             {!reading && current && round > 0 && <div className="journal-finished"><Icon name="book" /> End of round</div>}
             {!past && !reading && <>
-                {!turnRunning && person.asks.filter((ask) => from && to && compareGameDates(ask.date, from) >= 0 && compareGameDates(ask.date, to) <= 0).map(ask => (
+                {!turnRunning && person.asks.filter((ask) => !ask.private && from && to && compareGameDates(ask.date, from) >= 0 && compareGameDates(ask.date, to) <= 0).map(ask => (
                     <div key={`${ask.who}-${ask.date}`} className="journal-request">
                         <div data-no-translate><strong>{ask.who}</strong><p>{ask.text}</p></div>
                         <Button data-guide-control="life-answer" onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
                     </div>
                 ))}
-                {!turnRunning && <Button data-guide-control="life-next-plan" onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
+                {!turnRunning && !recap && <Button data-guide-control="life-next-plan" onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
             </>}
+            {recap && <LifeRecap key={campaign + "/" + round} last={currentTurn} saved={saved} person={person}
+                round={round} date={date} active={readingNow} show={!reading} />}
         </div>
     );
 };

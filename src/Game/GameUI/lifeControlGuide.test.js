@@ -9,7 +9,7 @@ const read = file => readFileSync(new URL(file, import.meta.url), "utf8");
 
 test("the controls and the person's explanations agree, including alternate states", () => {
     const keys = new Set();
-    const files = ["life", "lifeActions", "lifeChat", "lifeComing", "lifeDossier", "LifeDraftChoice",
+    const files = ["life", "lifeActions", "lifeChat", "lifeComing", "lifeDossier", "lifeRecap", "LifeDraftChoice",
         "lifeLore", "lifeRewrite", "lifeTime", "skills", "keptRules", "actions", "chat"];
     const collect = node => {
         if (node.type === "StringLiteral" && node.value.startsWith("life-")) keys.add(node.value);

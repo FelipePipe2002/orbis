@@ -9,8 +9,7 @@ export const withApproach = (plan, text) => {
     return text && choice ? join(text, translateNow(choice)) : text;
 };
 
-export const visibleRecord = item => item && !item.hidden && !item.secret && !item.private
-    && item.visible !== false && item.revealed !== false && !item.unrevealed;
+export { visibleRecord } from "../../runtime/recordVisibility.js";
 
 // Internal IDs match records across rounds. A signature can tell us a
 // redacted value changed without including it in the displayed comparison.

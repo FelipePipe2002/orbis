@@ -63,7 +63,11 @@ const Skills = ({ person, disabled }) => {
     };
     const settle = async () => {
         const chosen = editedSkills(draft);
-        if (await save((now) => [...chosen, ...normalizeSkills(now).filter((one) => one.general && !chosen.some((other) => other.name === one.name))])) setDraft(null);
+        if (await save(now => {
+            const skills = normalizeSkills(now);
+            return [...skills.filter(one => one.private), ...chosen,
+                ...skills.filter(one => !one.private && one.general && !chosen.some(other => other.name === one.name))];
+        })) setDraft(null);
     };
     if (!hasSkills(person.skills)) return <p role="status" style={{ ...textStyle, marginTop: "1rem" }}>Finding out what you are good at…</p>;
     return (
@@ -208,7 +212,7 @@ const People = ({ person, life, date }) => {
         {[...person.people].sort((one, other) => Number(waiting.has(other.name)) - Number(waiting.has(one.name)) || one.feels - other.feels).map((one) => (
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
-            {one.why?.text && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true"><Icon name={one.why.up ? "up" : "down"} /></span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
+            {one.why?.text && !one.why.private && <p style={{ ...textStyle, color: one.why.up ? "var(--orb-good)" : "var(--orb-risk)", fontSize: "var(--orb-small)" }}><span aria-hidden="true"><Icon name={one.why.up ? "up" : "down"} /></span>{" "}<span>{one.why.up ? "Closer:" : "Colder:"}</span>{" "}<span data-no-translate>{one.why.text}</span></p>}
             {one.own?.some((entry) => entry.known && !entry.secret) && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known && !entry.secret).text}</span></p>}
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
             {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
@@ -267,6 +271,8 @@ export const PersonDossier = ({ active }) => {
     const touch = useTouchPrimary();
     const [view, setView] = useState("life");
     if (!person) return null;
+    const shown = { ...person, ...Object.fromEntries(["skills", "people", "archive", "sheet", "lost", "asks", "times"]
+        .map(key => [key, person[key]?.filter(one => !one.private)])) };
     return (
         <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }} data-life-dossier="">
         <div className="oh-country-dossier-scroll" style={{ flex: 1, overflowY: "auto", padding: "0 1rem 1.25rem", scrollbarWidth: "thin", textAlign: "start" }}>
@@ -293,7 +299,7 @@ export const PersonDossier = ({ active }) => {
             {TABS.map(([key, label]) => <button key={key} data-guide-control={`life-sheet-${key}`} type="button" aria-pressed={view === key} onClick={() => setView(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
             </div>
             <div className="oh-country-content" data-view={view}>
-            {view === "skills" ? <Skills person={person} disabled={turnRunning} /> : view === "people" ? <People person={person} life={life} date={date} /> : view === "money" ? <Money person={person} date={date} /> : <Life person={person} life={life} date={date} disabled={turnRunning} />}
+            {view === "skills" ? <Skills person={shown} disabled={turnRunning} /> : view === "people" ? <People person={shown} life={life} date={date} /> : view === "money" ? <Money person={shown} date={date} /> : <Life person={shown} life={life} date={date} disabled={turnRunning} />}
             </div>
             </>
         )}

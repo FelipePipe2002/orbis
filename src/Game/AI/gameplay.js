@@ -554,7 +554,7 @@ import { isFamily, isShortLore, knowTrueName, knowsOf, knowsTrueName, loreKnownT
 import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping, readSort } from "./keptRequest.js";
 import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
-import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, PERSON_STAKES_TASK, buildDeedsRequest, buildNotesRequest, buildStakesRequest, hasNotes, readDeeds, readNotes, readStakes } from "./personDeeds.js";
+import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, PERSON_STAKES_TASK, buildDeedsRequest, buildNextPlansRequest, buildNotesRequest, buildStakesRequest, hasNotes, readDeeds, readNextPlans, readNotes, readStakes } from "./personDeeds.js";
 import { PARTS, hasCome, isPart, partAfter } from "../../runtime/lifeClock.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, readComes, readOpening } from "./personOpening.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
@@ -21311,10 +21311,13 @@ export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
 
 // The days that have just passed end with one of their pages, and time stands still there: what came after it never was
 // (runtime/lifeBack.js cutDays). The world goes back to before these days and has them again up to then. Asks nobody.
-export const canGoBackInLastDays = async () => {
+export const lastLifeRound = async () => {
   const game = await readJson(JSON_URLS.game, { force: true }).catch(() => null);
-  return Boolean((await latestRollback(game?.round || 1))?.turn?.lifeDays);
+  const snap = await latestRollback(game?.round || 1);
+  if (!snap?.turn?.lifeDays) return null;
+  return { round: snap.round, from: snap.fromDate, before: snap.state?.world?.person ?? snap.turn.lifeDays.before };
 };
+export const canGoBackInLastDays = async () => !!(await lastLifeRound());
 export const goBackTo = async ({ entryId } = {}) => {
   if (isSimulationBusy()) throw new Error("Time is passing. Go back when it stands still.");
   const { world } = await readGameStateBundle({ force: true });
@@ -21362,6 +21365,20 @@ export const suggestStakes = async (action, signal) => {
   if (!allLocalModels(getResolvedFallbackList())) return "";
   const request = buildStakesRequest(action);
   return request ? readStakes(await askLocalModel(PERSON_STAKES_TASK, { ...request, signal })) : "";
+};
+
+export const suggestNextPlans = async ({ person, date, automatic, signal }) => {
+  if (signal.aborted || isSimulationBusy()) return [];
+  if (automatic && (savingRequests() || !isAnsweredLocally() || !allLocalModels(getResolvedFallbackList()))) return [];
+  const campaign = activeCampaignId();
+  const { game, world } = await readGameStateBundle();
+  if (signal.aborted || game?.gameDate !== date || campaign !== activeCampaignId()
+      || world?.person?.name !== person?.name || isSimulationBusy()) return [];
+  const language = normalizeString(world?.language || game?.language);
+  const answer = await askLocalModel(automatic ? "personRecap" : "personNextPlans", {
+    ...buildNextPlansRequest(person, { date, language }), signal,
+  });
+  return readNextPlans(answer);
 };
 
 // Three things the player's person could set out to do.

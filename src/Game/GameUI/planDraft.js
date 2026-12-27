@@ -13,7 +13,7 @@ const read = () => written;
 export const setPlanDraft = (text) => { written = String(text ?? ""); for (const tell of heard) tell(); };
 export const usePlanDraft = () => useSyncExternalStore(listen, read);
 
-const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+export const planId = () => `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 // Throws where it could not be saved; then it stays in its box.
 export const keepPlanDraft = async () => {
     const text = written.trim();

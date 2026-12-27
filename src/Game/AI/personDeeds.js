@@ -8,6 +8,7 @@
 
 import { canChooseApproach, splitWords, describePerson } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
+import { comingUp } from "../../runtime/comingUp.js";
 import { PARTS, isPart } from "../../runtime/lifeClock.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
@@ -96,3 +97,26 @@ export const buildDeedsRequest = (person, { ideas = [], country = "", date = "",
   userMessage: `It is ${dayName(date)}. What could ${person.name} set out to do?${ideas.length ? `\n\n[Known already: something else than these]\n${ideas.map((one) => `- ${text(one, 160)}`).join("\n")}` : ""}`,
 });
 export const readDeeds = (answer) => readCould(answer?.could);
+
+// A recap is visible to the player. Do not send the narrator's account
+// of hidden intentions, or ask for dialogue in the scene that just ended.
+export const buildNextPlansRequest = (person, { date, language } = {}) => {
+  const open = comingUp(person, { date }).filter(item => !item.planned).slice(0, 6)
+    .map(item => [item.day, text(item.who, 60), text(item.what, 160)].filter(Boolean).join(" · "));
+  // Concrete example actions can end up as the player's actual options.
+  const idea = description => isEnglish(language)
+    ? record({ i: words(12, 200, description + ' Complete "I ..." with a present tense verb. Omit the initial I.') })
+    : words(12, 200, description + " Write in the first person as the player.");
+  return {
+    tool: { name: "submit_next_plans", description: "Three plans the player could choose.", schema: record({
+      practical: idea("A straightforward step on one open matter."),
+      bold: idea("A bigger step that involves an actual risk."),
+      playful: idea("An unexpected, funny gesture using a detail of the situation."),
+    }) },
+    systemPrompt: ["Offer three different things the player could try over the next few days. Tie each to a particular detail of the open matters, if any. Respect deadlines that have passed. Give concrete first steps, never outcomes, dialogue or directions to the narrator. Do not invent people or disclose hidden information.", inLanguage(language)].filter(Boolean).join(" "),
+    userMessage: [dayName(date), text(person.name, 60), text(person.work, 130), text(person.town, 80), ...open].filter(Boolean).join("\n"),
+  };
+};
+
+export const readNextPlans = answer => readCould(answer?.could ?? [answer?.practical, answer?.bold, answer?.playful])
+  .filter(line => canChooseApproach(line) && line.length <= 300);

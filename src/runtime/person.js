@@ -21,6 +21,7 @@
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
 import { withRules } from "./kept.js";
+import { privacyOf } from "./recordVisibility.js";
 import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
@@ -127,13 +128,14 @@ const normalizeKnown = (raw) => {
   return {
     name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     ...remembered(raw),
+    ...privacyOf(raw),
     talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
     ...(clean(raw.portrait, 520) ? { portrait: clean(raw.portrait, 520) } : {}), ...(clean(raw.hides, 230) ? { hides: clean(raw.hides, 230) } : {}),
     // What last brought them closer or further away: what a player reads beside how they feel.
-    ...(clean(raw.why?.text, 160) ? { why: { text: clean(raw.why.text, 160), date: clean(raw.why.date, 20), up: raw.why.up === true } } : {}),
+    ...(clean(raw.why?.text, 160) ? { why: { ...privacyOf(raw.why), text: clean(raw.why.text, 160), date: clean(raw.why.date, 20), up: raw.why.up === true } } : {}),
     // How much closer they have come on the last day they did (grownBy).
     ...(clean(raw.risen?.date, 20) ? { risen: { date: clean(raw.risen.date, 20), by: Math.max(0, sum(raw.risen.by)) } } : {}),
     // How they write and talk, and what they call the player's person.
@@ -166,6 +168,7 @@ const normalizeChapter = (raw) => (clean(raw?.title) && list(raw?.lines).length 
 // What goes on in the country and the world as it is lived with there (AI/personTimes.js). `level`: 1, people speak of it; 2, it
 // has changed ordinary days; 3, it has turned them upside down. `signs`: what one sees of it, as of `signed`; `them`: what it is to this person.
 const normalizeTime = (raw) => (clean(raw?.id) && clean(raw?.name) ? {
+  ...privacyOf(raw),
   id: clean(raw.id, 120), name: clean(raw.name, 60), title: clean(raw.title, 200), since: clean(raw.since, 20), level: Math.max(1, Math.min(3, sum(raw.level))), seen: clean(raw.seen, 200),
   signs: list(raw.signs).map((sign) => clean(sign, 200)).filter(Boolean).slice(0, 4), ...(clean(raw.signed, 20) ? { signed: clean(raw.signed, 20) } : {}), ...(clean(raw.them) ? { them: clean(raw.them, 260) } : {}),
 } : null);
@@ -226,7 +229,7 @@ export const normalizePerson = (raw) => {
     // `born`: they grow older. `tags`, `entered`, `sheet`, `gauges`, `castId`: what a scenario's own world sets down of them (lifeWorld.js).
     // (By the player's own words first: "born on 17 February 1980" had his birthday in October, and was twelve in his first term.)
     ...(bornIn(raw.about) || clean(raw.born, 20) ? { born: bornIn(raw.about) || clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.term?.town, 60) ? { term: { town: clean(raw.term.town, 60), lives: clean(raw.term.lives, 160) } } : {}), ...(list(raw.company?.with).length ? { company: { with: list(raw.company.with).map((name) => clean(name, 60)).filter(Boolean).slice(0, 8), home: clean(raw.company.home, 200) } } : {}), ...(raw.meant && typeof raw.meant === "object" && Object.keys(raw.meant).length ? { meant: Object.fromEntries(Object.entries(raw.meant).slice(0, 5).map(([key, value]) => [clean(key, 30), clean(value, 80)])) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
-    ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
+    ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ ...privacyOf(line), key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),
     health: mark(raw.health, 80), mood: mark(raw.mood, 60), money: normalizeMoney(raw.money),
@@ -234,11 +237,11 @@ export const normalizePerson = (raw) => {
     ...(archive.length ? { archive } : {}),
     plans: list(raw.plans).map((plan) => ({ id: clean(plan?.id, 60), text: clean(plan?.text, 300), ...planChoice(plan) })).filter((plan) => plan.id && plan.text).slice(0, PLANS_MOST),
     // (What somebody asks in the scene it begins with is answered there, and is no letter to be answered.)
-    asks: list(raw.asks).map((ask) => ({ who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20), ...(ask?.now === true ? { now: true } : {}) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
+    asks: list(raw.asks).map((ask) => ({ ...privacyOf(ask), who: clean(ask?.who, 60), text: clean(ask?.text, 240), date: clean(ask?.date, 20), ...(ask?.now === true ? { now: true } : {}) })).filter((ask) => ask.who && ask.text && !list(raw.diary).some((entry) => entry?.kind === "opening" && !entry.over && entry.date === ask.date && entry.who === ask.who)).slice(-ASKS_MOST),
     // The moment the player had time stop at, to act in it: the next days begin there.
     ...(isPart(raw.clock) ? { clock: raw.clock } : {}),
     ...(clean(raw.stopped?.until) ? { stopped: { date: clean(raw.stopped.date, 20), until: clean(raw.stopped.until, 240) } } : {}),
-    agreed: list(raw.agreed).map((one) => ({ id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
+    agreed: list(raw.agreed).map((one) => ({ ...privacyOf(one), id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
     // What they have begun and wait to hear of: it comes back by itself (pursuitsDue).
     pursuits: list(raw.pursuits).map((one) => ({ id: clean(one?.id, 60), text: clean(one?.text, 300), so: clean(one?.so, 400), who: clean(one?.who, 60), since: clean(one?.since, 20), next: clean(one?.next, 20) })).filter((one) => one.id && one.text).slice(-PURSUITS_MOST),
     place: normalizePlace(raw.place),
@@ -264,7 +267,7 @@ export const normalizePerson = (raw) => {
     threads: normalizeThreads(raw.threads, raw.loose),
     ...(raw.threadsRead && Number.isFinite(Number(raw.threadsRead.round)) ? { threadsRead: { round: Number(raw.threadsRead.round), date: clean(raw.threadsRead.date, 20), ...(raw.threadsRead.played === true ? { played: true } : {}) } } : {}),
     // Those they have lost.
-    ...(list(raw.lost).length ? { lost: list(raw.lost).map((one) => ({ name: clean(one?.name, 60), is: clean(one?.is, 80), date: clean(one?.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
+    ...(list(raw.lost).length ? { lost: list(raw.lost).map((one) => ({ ...privacyOf(one), name: clean(one?.name, 60), is: clean(one?.is, 80), date: clean(one?.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
     times: list(raw.times).map(normalizeTime).filter(Boolean), timesSince: clean(raw.timesSince, 20),
   };
 };
@@ -1023,7 +1026,7 @@ export const agreedDue = (person, to) => person.agreed.filter((one) => one.day &
 // well was bought on Friday and again on Sunday.)
 const matterOf = (value, but) => new Set(fold(value).split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3 && !but.has(word)).map((word) => word.slice(0, 5)));
 export const alsoPlanned = (person, one) => {
-  const but = new Set([person.name, ...person.people.map((other) => other.name)].flatMap((name) => fold(name).split(" ")).concat("with", "that", "will", "have", "agreed", "today", "tomorrow", "from", "them", "this"));
+  const but = new Set([person.name, ...list(person.people).map((other) => other.name)].flatMap((name) => fold(name).split(" ")).concat("with", "that", "will", "have", "agreed", "today", "tomorrow", "from", "them", "this"));
   const agreed = matterOf(one.text, but);
   return person.plans.some((plan) => [...matterOf(plan.text, but)].filter((word) => agreed.has(word)).length >= 2);
 };
