@@ -15321,7 +15321,9 @@ export const printNewspaper = async ({ hidden = [], special = false, asked = tru
   const player = normalizeString(game?.country);
   const paper = world.newspaper;
   const person = normalizePerson(world.person);
-  const news = newsSince([...normalizeEvents(bundle.events), ...inThePapers(person)], paper, { player, hidden: new Set(hidden) });
+  const withheld = new Set(hidden);
+  const published = normalizeEvents(bundle.events).filter((event) => !withheld.has(event.id));
+  const news = newsSince([...published, ...inThePapers(person)], paper, { player, hidden: withheld });
   if (!player || !news.length || activeCampaignId() !== campaign) return null;
   const date = normalizeString(game?.gameDate);
   const sheet = world.countryStats?.[player];
@@ -15345,7 +15347,7 @@ export const printNewspaper = async ({ hidden = [], special = false, asked = tru
   let edition = null;
   await mutateWorldState((latest) => {
     const own = normalizeWorldState(latest).newspaper;
-    edition = editionFrom(written, news, { world: latest, paper: own, player, date, startDate: normalizeString(game?.startDate), round: Number(game?.round) || 0, special, asked });
+    edition = editionFrom(written, news, { world: latest, paper: own, player, date, startDate: normalizeString(game?.startDate), round: Number(game?.round) || 0, special, asked, published });
     return edition ? { ...latest, newspaper: withEdition(own, edition, { name: written?.name, motto: written?.motto }) } : null;
   });
   return edition;

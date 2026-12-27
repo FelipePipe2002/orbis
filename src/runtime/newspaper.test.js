@@ -13,6 +13,30 @@ const events = [
 ];
 const player = "Aland";
 
+test("a journalist follows a published pledge past its due date, then reports a published result", () => {
+  const start = event("vote", "2026-04-03", { kind: "domestic", description: "The winning party will repair the ferry." });
+  const result = event("result", "2026-06-30", { title: "Ferry reopens" });
+  const project = { ownerCode: player, summary: "repair the ferry", targetDate: "2026-06-01", tags: ["campaign pledge"], status: "active", eventIds: ["vote"] };
+  const issue = (changes = {}, options = {}) => editionFrom(null, [event("news", "2026-06-15")], {
+    player, date: "2026-06-15", world: { projects: [{ ...project, ...changes }] }, published: [start], ...options,
+  });
+  const late = issue();
+  assert.equal(late.supplements[0].headline, "Promise overdue");
+  assert.deepEqual(late.eventIds, ["news", "vote"]);
+  assert.equal(issue({}, { date: "2026-06-01" }).supplements, undefined);
+  assert.equal(issue({ ownerCode: "Bland" }).supplements, undefined);
+  assert.equal(issue({ summary: "an unpublished promise" }).supplements, undefined);
+  assert.equal(issue({}, { published: [] }).supplements, undefined);
+  const paper = withEdition(null, late);
+  assert.equal(issue({}, { paper }).supplements, undefined);
+  const done = { status: "complete", eventIds: ["result", "vote"], lastUpdate: result.title };
+  assert.equal(issue(done, { paper }).supplements, undefined);
+  const after = { published: [start, result], paper, date: "2026-07-01" };
+  assert.equal(issue(done, after).supplements[0].headline, "Promise kept");
+  assert.equal(issue({ ...done, lastUpdate: "no proof" }, after).supplements, undefined);
+  assert.equal(issue({ ...done, status: "failed", lastUpdate: "The crossing is cancelled" }, { ...after, published: [start, { ...result, title: "The crossing is cancelled" }] }).supplements[0].headline, "Promise broken");
+});
+
 test("inside pages keep a snapshot of public news and carry only their own edition's sources", () => {
   const front = event("shore", "2026-06-01", { warId: "war", places: [{ kind: "country", name: "Bland" }] });
   const sealed = event("sealed", "2026-06-01", { warId: "war", description: "Confidential." });

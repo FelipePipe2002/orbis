@@ -42,7 +42,7 @@ export const normalizeEdition = (raw) => {
   const eventIds = list(raw.eventIds).map((id) => clean(id, 120)).filter(Boolean).slice(0, 40);
   const supplements = list(raw.supplements).flatMap((part) => {
     const row = article(part, 1200);
-    if (!row?.text || !eventIds.includes(row.eventId) || !["letters", "abroad", "town", "war"].includes(part.kind)) return [];
+    if (!row?.text || !eventIds.includes(row.eventId) || !["letters", "abroad", "town", "war", "record"].includes(part.kind)) return [];
     return [{ ...row, kind: part.kind }];
   }).slice(0, 10);
   return {
@@ -118,7 +118,34 @@ export const setEdition = (news) => {
 
 // The edition as it is kept: what was written, over what the events say where
 // something is missing, with the figures of the day.
-export const editionFrom = (written, news, { world = {}, paper = null, player = "", date = "", startDate = "", round = 0, special = false, asked = false } = {}) => {
+// A promise is public only if its own words appeared in a published election
+// story. The result also needs its own source. At most two follow-ups per issue.
+const followUps = (world, published, paper, player, date) => {
+  const pledges = list(world.projects).filter((row) => list(row.tags).includes("campaign pledge") && fold(row.ownerCode) === fold(player));
+  if (!pledges.length || !parseGameDate(date)) return [];
+  const sources = new Map(published.filter((event) => parseGameDate(event.date) && compareGameDates(event.date, date) <= 0).map((event) => [event.id, event]));
+  const printed = new Set(list(paper?.editions).flatMap((edition) => list(edition.supplements).filter((entry) => entry.kind === "record").map((entry) => entry.eventId)));
+  const records = [];
+  for (const pledge of pledges) {
+    const due = clean(pledge.targetDate, 20);
+    if (!parseGameDate(due) || compareGameDates(date, due) <= 0 || !clean(pledge.summary)) continue;
+    const ids = list(pledge.eventIds);
+    if (!ids.length || ids.some((id) => !sources.has(id))) continue;
+    const first = sources.get(ids.at(-1));
+    if (first.kind !== "domestic" || !fold(first.description).includes(fold(pledge.summary))) continue;
+    const outcome = ["complete", "failed"].includes(pledge.status);
+    if (!outcome && !["active", "stalled"].includes(pledge.status)) continue;
+    const result = outcome ? sources.get(ids[0]) : first;
+    if (printed.has(result.id) || (outcome && (result === first || fold(result.title) !== fold(pledge.lastUpdate)))) continue;
+    const headline = !outcome ? "Promise overdue" : pledge.status === "complete" ? "Promise kept" : "Promise broken";
+    const text = [pledge.summary, outcome ? result.title : ""].filter(Boolean).join(" — ");
+    records.push({ kind: "record", headline, standfirst: due, text, countries: [], eventId: result.id, origin: first.id });
+    if (records.length === 2) break;
+  }
+  return records;
+};
+
+export const editionFrom = (written, news, { world = {}, paper = null, player = "", date = "", startDate = "", round = 0, special = false, asked = false, published = news } = {}) => {
   const set = setEdition(news);
   const last = paper?.editions?.at(-1) ?? null;
   const number = (last?.number ?? 0) + 1;
@@ -146,10 +173,12 @@ export const editionFrom = (written, news, { world = {}, paper = null, player = 
       standfirst: kind === "town" ? town : kind === "abroad" ? local?.headline || source.title : source.title,
     });
   }
+  const record = followUps(world, published, paper, player, date);
   return normalizeEdition({
     ...written, id: `edition-${number}-${date}`, number, round, date, from: last?.date || startDate, special, asked, lead, stories, briefs: others(written?.briefs, [...set.briefs, ...set.stories.map((story) => ({ text: story.headline, eventId: story.eventId }))]).slice(0, BRIEFS),
-    figures: figuresFor(world, player, last), ...(voters === null ? {} : { voters }), eventIds: news.map((event) => event.id),
-    supplements,
+    figures: figuresFor(world, player, last), ...(voters === null ? {} : { voters }),
+    eventIds: [...new Set([...news.map((event) => event.id), ...record.flatMap((part) => [part.eventId, part.origin])])],
+    supplements: [...supplements, ...record],
   });
 };
 

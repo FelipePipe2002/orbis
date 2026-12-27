@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+The newspaper follows public campaign promises in **On the record**. A dated pledge has to match the published election story. Only a later published outcome can mark it kept or broken. The first edition after its deadline can mark it overdue, and the outcome can appear in a later issue. At most two follow-ups run per issue. The twelve retained editions prevent repeat coverage.
+
 In an order for peace a local model can ask the opposing leader to pay reparations and cede a named region. The reader checks the quoted request against the order. Specify the percentage and the duration in years as figures. Named regions must appear in the request. The offer follows the normal peace ledger and an unrelated simultaneous offer cannot consent to extra terms.
 
 City strikes that the engine records as fatal cost the attacker four reputation points per turn. A war-linked public report of a completed prisoner release or exchange earns two per releasing country per turn. The reader recognises direct English statements naming the sides and skips ambiguous wording. Both sides gain two on signing peace after a ceasefire held beyond the day of its last update. All three effects use the same reputation and country sheet as alliances.

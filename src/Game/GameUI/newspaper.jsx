@@ -66,6 +66,7 @@ const Figures = ({ edition }) => (edition.figures.length || edition.voters !== u
 const sections = [
     ["front", "Front page"], ["town", "Town news"], ["war", "War reports"],
     ["letters", "Letters to the editor"], ["abroad", "Foreign press"],
+    ["record", "On the record"],
 ];
 
 const PressComparison = ({ country, edition, story }) => {
@@ -113,8 +114,8 @@ const Page = ({ paper, edition, country, world, flags }) => {
         ) : (
             <section key={i}>
             <Flags countries={story.countries} world={world} flags={flags} />
-            <h3 data-no-translate>{story.headline}</h3>
-            {story.standfirst && <p className="oh-paper-standfirst" data-no-translate>{story.kind === "war" ? onDay(story.standfirst) : story.standfirst}</p>}
+            {story.kind === "record" ? <h3>{story.headline}</h3> : <h3 data-no-translate>{story.headline}</h3>}
+            {story.standfirst && <p className="oh-paper-standfirst" data-no-translate>{["war", "record"].includes(story.kind) ? onDay(story.standfirst) : story.standfirst}</p>}
             <p data-no-translate>{story.text}</p>
             </section>
         ))}
