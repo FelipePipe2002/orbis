@@ -7,6 +7,7 @@
 // words; runtime/skills.js knows what they are worth.
 
 import { seemsOf } from "../../runtime/lore.js";
+import { competitionFor } from "../../runtime/standings.js";
 import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, abilityList, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
 import { canChooseApproach, hash, personNamed, splitWords, sumNamed } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -140,7 +141,7 @@ export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
 // For each plan { skill, needs, learned }: the skill it comes down to (one never learned is at 0), what it
 // asks for, and what it teaches.
 // `days`: of more than a week, what is done again and again trains as often as it is done.
-export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map((plan, index) => {
+export const readNeeds = (answer, person, plans, { days = 1, from = "", to = "" } = {}) => plans.map((plan, index) => {
   const one = answer?.[`plan${index + 1}`];
   const fresh = text(one?.subject, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
   const named = (value) => person.skills.find((skill) => skill.name === value) ?? (value === NEW && fresh ? person.skills.find((skill) => fold(skill.name) === fold(fresh)) ?? { name: fresh, value: 0, talent: "ordinary" } : null);
@@ -158,6 +159,8 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
   const technique = tried && skill && abilityList([skill]).find(option => one.technique === option.skill + " · " + option.title);
   // Against somebody they know, it goes by how good that one is at it.
   const rival = tried && skill ? [personNamed(person, plan.text)].find((other) => one.kind === KIND.contest && other?.skills?.length) : null;
+  const cup = rival && !plan.pursuit && !plan.day && !splitWords(plan.text).some(part => part.kind === "note")
+    && competitionFor(person, skill, rival, from, to);
   const theirs = rival ? rival.skills.find((other) => fold(other.name) === fold(skill.name))?.value ?? (skill.general ? 50 : 8) : null;
   const learns = tried && skill ? skill : trains ? bodily(one.practises) ?? alike(fresh) ?? shown ?? named(one.practises) ?? named(NEW) : named(one?.practises);
   return {
@@ -165,6 +168,7 @@ export const readNeeds = (answer, person, plans, { days = 1 } = {}) => plans.map
     ...(one?.kind === KIND.neither ? { simple: true } : {}),
     ...(tried ? { tried: true } : {}),
     ...(prepaid ? { prepaid: true } : {}),
+    ...(cup ? { cup } : {}),
     ...(technique && (rival || NEEDS[one.needs]) ? { technique: technique.title } : {}),
     ...(trains ? { trains } : {}),
     ...(rival ? { skill, rival: { name: rival.name, value: theirs } } : skill && tried && NEEDS[one.needs] ? { skill, needs: one.needs } : {}),

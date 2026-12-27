@@ -92,6 +92,7 @@ const NEW_UPDATES = [
           "A friend can bring back a shared joke from an earlier page.",
           "Lessons and personal practice now count separately. Your diary shows how much each plan added.",
           "Practising a skill can unlock new abilities. Find them in Myself and try them in your next plan.",
+          "A scenario can now keep score when you face a rival. Check the standings in Myself.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

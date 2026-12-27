@@ -286,13 +286,14 @@ export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, re
     {entry.lines ? <Scene lines={entry.lines} disabled={disabled || busy} onTakeBack={after ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="journal-outcome">{entry.turned}</p>}
     </Prose>
-    {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what) && (
+    {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what || entry.match?.team) && (
         <div className="journal-notes">
         {!entry.hangs && entry.went && <Tag data-went={entry.went}>{WENT_TOLD[entry.went]}</Tag>}
         {entry.what && TOUCH_TOLD[entry.what] && <Tag data-touch={entry.what}>{TOUCH_TOLD[entry.what]}</Tag>}
         {entry.money ? <span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span> : null}
         {entry.followers ? <span><span data-no-translate>{entry.followers > 0 ? "+" : "−"}{Math.abs(entry.followers).toLocaleString("en-US")}</span>{" "}<span>followers</span></span> : null}
         {entry.skill ? <span data-no-translate>{entry.skill} +{entry.grew}</span> : null}
+        {entry.match?.team && !entry.hangs ? <span><span>Point for</span>{" "}<b data-no-translate>{entry.match.team}</b></span> : null}
         {entry.feels && entry.who ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}
         </div>
     )}

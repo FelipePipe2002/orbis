@@ -532,6 +532,7 @@ import {
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
+import { afterMatches } from "../../runtime/standings.js";
 import { publicPages, varietyHint } from "./personVariety.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, placesIn, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
@@ -20746,7 +20747,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   let asks = [];
   if (own.length && hasSkills(person.skills)) {
     try {
-      asks = readNeeds(await askLocalModel(PERSON_NEEDS_TASK, { ...buildNeedsRequest(person, own, { days }), signal }), person, own, { days });
+      asks = readNeeds(await askLocalModel(PERSON_NEEDS_TASK, { ...buildNeedsRequest(person, own, { days }), signal }), person, own, { days, from, to: targetDate });
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "What the plans ask for could not be asked; they are judged without it.", error, { problem: true });
@@ -21364,7 +21365,7 @@ const withDaysCut = async (now, cut, page, { life, world, country }) => {
   }
   const { stopped: _, clock: __, ...rest } = after;
   const part = days.points.find((point) => `story-${point.id}` === page.id)?.part;
-  return { person: normalizePerson({ ...rest, people, money, diary: earlier, plans: [...rest.plans, ...now.plans.filter((plan) => !rest.plans.some((other) => other.id === plan.id))], ...(now.odd ? { odd: now.odd } : {}), stopped: { date, until: `"${page.title}" has just happened.` }, ...(isPart(part) ? { clock: part } : {}) }), storyNow };
+  return { person: normalizePerson({ ...rest, ...afterMatches(before, played, date), people, money, diary: earlier, plans: [...rest.plans, ...now.plans.filter((plan) => !rest.plans.some((other) => other.id === plan.id))], ...(now.odd ? { odd: now.odd } : {}), stopped: { date, until: `"${page.title}" has just happened.` }, ...(isPart(part) ? { clock: part } : {}) }), storyNow };
 };
 
 // A character written down as text, read into the form of a new life (personText.js). There is no game yet: only the AI is asked.

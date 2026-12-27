@@ -13,7 +13,10 @@ import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
-import { inLanguage, linesOf, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
+import { inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
+
+const contest = (person, entry) => entry?.hangs && entry.match && person.standings?.find(cup => cup.id === entry.match.id);
+const result = answer => ["side", "other"].includes(answer?.winner) ? { winner: answer.winner } : {};
 
 export const PERSON_SCENE_TASK = "personScene";
 // After so many turns of the player's a scene comes to its end.
@@ -86,6 +89,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       // (She had gone, and shut the door behind her, and the player was still asked what they say: "how do I stop it?", 2026-12-24.)
       ...(entry.hangs ? { stand: words(4, 140, `How it stands after that, so that anybody can see it: the score, the lead, who has the better of it, how much time is left. It has moved by what ${name} did, for better or worse.`) } : {}),
       left: pick([STAYS, ALONE], `Whether anybody at all, with a name or without one, is still there with ${name} after the last of these lines.`),
+      ...matchWinner(contest(person, entry)),
       stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" || (last && entry.hangs && luck !== "with") ? [ENDS.ill] : [])], `How it stands after that for ${name}. It ends when what it is about is settled, or somebody leaves.`),
       // (Thrown from her broom through a greenhouse, she walked to the post the next morning.)
       hurt: pick(Object.keys(HURTS), `What has happened to the body of ${name} in these very lines.`),
@@ -160,6 +164,7 @@ export const readPlay = (answer, person, entry, { said = "", near = [], absent =
 export const PERSON_END_TASK = "personEnd";
 export const buildEndRequest = (person, entry, { played = true, hidden = false, country = "", facts = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
+    ...matchWinner(contest(person, entry)),
     did: words(4, 220, `What ${person.name} did in it that counted, by the page.`),
     stands: pick([ENDS.well, ENDS.part, ENDS.ill], "How it ended, by how it stood last and by what they did."),
     told: words(20, 260, `That end in one or two sentences, as people there would tell it the next day: the result, and what ${person.name} had to do with it.`),
@@ -169,7 +174,7 @@ export const buildEndRequest = (person, entry, { played = true, hidden = false, 
   systemPrompt: [`You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `${publicPage(person, entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\nHow did it end?`,
 });
-export const readEnd = (answer, person = null) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { went, told: asPublic(person, text(answer.told, 300)), ...(text(answer.page).length > 60 ? { page: asPublic(person, whole(answer.page, 480, 520)) } : {}) } : null; };
+export const readEnd = (answer, person = null) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { ...result(answer), went, told: asPublic(person, text(answer.told, 300)), ...(text(answer.page).length > 60 ? { page: asPublic(person, whole(answer.page, 480, 520)) } : {}) } : null; };
 
 // Those a page has: who it is about, who has spoken on it, and whom the player calls in.
 const whoIsHere = (person, entry, said) => {
@@ -258,7 +263,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
     learnt: heard(answer.learnt) === answer.learnt ? answer.learnt : "",
   };
   return {
-    ...(introduced ? { introduced } : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(answer.changed, 260), ...(HURTS[answer.hurt] ? { hurt: answer.hurt } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(answer.changed, 260), ...(HURTS[answer.hurt] ? { hurt: answer.hurt } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
   };

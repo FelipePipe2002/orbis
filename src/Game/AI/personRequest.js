@@ -89,6 +89,9 @@ export const words = (minLength, maxLength, description) => ({ type: "string", m
 const ONE_GO = "one go";
 const OVER_DAYS = "goes on for days";
 export const pick = (values, description) => ({ type: "string", enum: [...values], ...(description ? { description } : {}) });
+export const matchWinner = cup => cup ? {
+  winner: pick(["neither", "side", "other"], `For ${cup.name}, ${cup.skill} against ${cup.rival}. Only if the contest actually finished, who won? side = player (${cup.side}), other = rival (${cup.other}). Neither for a tie, refusal, delay or no clear result. Do not add up standings.`),
+} : {};
 export const inLanguage = (language) => (language && fold(language) !== "english" ? `Write every text in ${text(language, 40)}.` : "");
 
 export const PERSON_BORN_TASK = "personBorn";
@@ -267,6 +270,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
           ...(!notesOf(plan) && !stop ? { grave: pick([NOT_GRAVE, GRAVE], "Whether somebody dies, is about to die or is maimed in this very deed, on that day. A danger that may come of it one day is none.") } : {}),
           ...(!notesOf(plan) && !stop ? { turns: pick([ITSELF, TURNS], `A match, a race, a duel, an exam, a trial, a speech, a vote, a chase, a rescue, a performance before others: decided in one moment by what ${name} does. Everything else goes by itself: a talk, a visit, a walk, a letter, a lesson, work, shopping, looking for something.`) } : {}),
+          ...matchWinner(plan.cup),
           went: pick(endsFor(plan), atStake(plan)
             ? "Judge the goal, not the attempt. A rejection or loss is turned down. A partial gain is done in part."
             : `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
@@ -342,6 +346,9 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     return {
       id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
+      ...(plan.cup && one.others !== "refuse" && !["impossible", "under way"].includes(went) && !(Number(one.times) > 1) ? {
+        match: { id: plan.cup.id, point: one.winner === "side" && went === "done" ? "side" : one.winner === "other" && went !== "done" ? "other" : "" },
+      } : {}),
       times: Math.max(1, Math.min(Math.round(days) || 1, Number(one.times) || 1)), earned: went === "done" || went === "under way" ? unpriced(one.earned) : "nothing", takes: one.takes, ...(plan.learned ? { learned: plan.learned } : {}),
     };
   });

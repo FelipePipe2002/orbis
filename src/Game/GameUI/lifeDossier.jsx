@@ -188,6 +188,19 @@ const Life = ({ person, life, date, disabled }) => {
         <MissedResults person={person} life={life} date={date} disabled={disabled} />
         </Section>
     )}
+    {person.standings?.length > 0 && <Section title="Standings">
+        {person.standings.map(cup => (
+            <div key={cup.id} data-life-standing={cup.id} style={{ marginBlockEnd: "0.6rem", overflowWrap: "anywhere" }}>
+                <strong data-no-translate>{cup.name}</strong>
+                <div data-no-translate>{cup.side} <b>{cup.won} – {cup.lost}</b> {cup.other}</div>
+                <small>
+                    <span data-no-translate>{cup.skill} · {cup.rival} · </span>
+                    {cup.final ? <><span>Final</span>{" · "}{cup.won === cup.lost ? <span>Tied</span> : <b data-no-translate>{cup.won > cup.lost ? cup.side : cup.other}</b>}</>
+                        : <><span>Until</span>{" "}<span data-no-translate>{formatGameDateReadable(cup.until, "D MMM YYYY")}</span></>}
+                </small>
+            </div>
+        ))}
+    </Section>}
     {lifeProperty(person).map(({ label, items }) => (
         <Section key={label} title={label}>
             <ul data-no-translate style={{ margin: 0, paddingInlineStart: "1.6rem", lineHeight: 1.6, overflowWrap: "anywhere" }}>

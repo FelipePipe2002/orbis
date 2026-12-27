@@ -49,6 +49,7 @@
 // player has changed what it needs, otherwise or not at all.
 
 import { isFamily } from "./lore.js";
+import { standingsOf } from "./standings.js";
 import { addGameDays, compareGameDates, diffGameDays, isGameDate, parseGameDate } from "./gameDates.js";
 
 // So many of the everyday moments are remembered, so that others come first.
@@ -58,7 +59,7 @@ const fold = (value) => clean(value, 4000).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast)) ? world.life : null);
+export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast) || standingsOf(world.life.standings).standings?.length) ? world.life : null);
 
 // ---- Facts and stages ----------------------------------------------------------------------------------
 

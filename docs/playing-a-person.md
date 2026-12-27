@@ -120,6 +120,20 @@ Skills shows the whole increase, to hundredths. A plan in the diary shows only w
 
 When a later plan directly uses a technique in a test of the same skill, the referee is told that part is within reach and gives a small advantage on a risky attempt. This can still fail against a stronger opponent or outside obstacle. No ability grants access to a place or overrides a decision the player made.
 
+**Myself → Life → Standings** appears when the scenario defines a head-to-head competition. The event names the side that earned a point. Score changes appear in the recap and the comparison before returning to an earlier round. A scene still in progress has no public result until it ends. A tie, a delay or an unclear result earns neither side a point.
+
+Scenario authors can add up to eight public competitions to `life.standings`. Use a unique id and the exact skill and contact names. For example, a rowing series could use this entry.
+
+```json
+{
+  "id": "series", "name": "River Cup", "skill": "Rowing",
+  "rival": "Jo Park", "side": "Swifts", "other": "Kites",
+  "from": "2026-06-01", "until": "2026-07-15"
+}
+```
+
+A player can race Jo Park on either boundary date. The referee has to identify the contest, the rival and the relevant skill, then report an actual win. A plan that dictates its own result, a bulk action, a refusal to compete or two indistinguishable series does not qualify. On the closing day the higher score wins. This rule covers two sides facing each other, without simulating a league of off-screen teams.
+
 - **Two scales** (`runtime/skills.js`): in the six general abilities 50 is an ordinary person; in a custom skill 0 is never done, 70 could live from it and 100 is the best there has ever been. The AI reads and answers in level words only.
 - **Growth is one curve** by talent and real days of practice: `most · kt / (most + kt)`. An ordinary person who practises every day is at 14 after three months, 36 after a year and never passes 72; a prodigy is at 63 after a year. Seven single days are worth what a week is. The AI decides talent (from the player's words) and how much a plan has them practise; the player's daily practice is theirs. The two are not added up.
 - **What a plan comes down to is asked before it is judged** (`buildNeedsRequest`, some 5 s for four plans): training, a trial, or neither; by which skill; how good one has to be. The gap moves the dice, and too far below (`FAR_BELOW`) only a refusal or a failure can be answered. Left in the judge's own question it was ignored.

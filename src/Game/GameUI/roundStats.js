@@ -47,6 +47,9 @@ function personal({ game, world }, add) {
         for (const value of items) add(label, value, "property/" + label + "/" + value);
     }
     for (const [name, value] of Object.entries(person.gauges ?? {})) add(name, score(value), "gauge/" + name);
+    for (const cup of person.standings ?? []) {
+        add(cup.name, `${cup.side} ${cup.won} – ${cup.lost} ${cup.other}${cup.final ? " · Final" : ""}`, "standing/" + cup.id);
+    }
     const practice = { some: "Now and then", daily: "Every day", all: "Day and night" };
     for (const skill of person.skills) {
         add(`Skills · ${skill.name}`, [score(Math.floor(skill.value)), skill.lesson && "School lessons", practice[skill.practice]].filter(Boolean).join(" · "));
