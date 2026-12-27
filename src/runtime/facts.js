@@ -55,7 +55,12 @@ const sameItem = (a, b) => {
 // of a borrowed object. Its present holder can change without either changing.
 export const sameFact = (a, b) => {
   if (a.kind !== b.kind) return false;
-  if (!a.kind) return sameOf(a.of, b.of);
+  // A note on a person must not overwrite one about their belongings
+  // just because their full name occurs in both.
+  if (!a.kind) {
+    const left = itemOf(a.of), right = itemOf(b.of);
+    return left.whose || right.whose ? sameItem(a.of, b.of) : sameOf(a.of, b.of);
+  }
   if (a.kind === "owner") return sameItem(a.of, b.of);
   if ((a.kind === "promise" || a.kind === "permission") && (a.by !== b.by || a.to !== b.to)) return false;
   return a.of.toLowerCase() === b.of.toLowerCase();
@@ -83,7 +88,13 @@ export const withFacts = (person, found, { round, date }) => {
   });
   // Older saves can lack dates. A new transfer still takes precedence.
   const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
-  return { ...person, facts: normalizeFacts(all) };
+  // An older save may describe the same object both as property and
+  // as an ordinary note. If both updates now say exactly the same
+  // thing keep the ownership, without losing a distinct condition.
+  const facts = normalizeFacts(all);
+  const owners = facts.filter(one => one.kind === "owner");
+  return { ...person, facts: facts.filter(one => one.kind || !owners.some(owner =>
+    owner.private === one.private && owner.is === one.is && sameItem(owner.of, one.of))) };
 };
 // In a line each, for whoever writes. `about`: only those that name one of these people, for somebody who can know no others. `to`: what it is
 // about just now (plans, what comes up): what has a word in common with that comes first, and then what was settled last.

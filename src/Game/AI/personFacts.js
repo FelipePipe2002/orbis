@@ -17,6 +17,7 @@ const LIVES_ASKED = 2;
 const NOW = Object.freeze({ so: "it is still so", other: "it is otherwise now", gone: "it is used up, over, or matters to nobody any more" });
 const nothing = (said) => /^\W*(?:nothing|none|nobody|no thing|n\/a|no more|no change)\b/i.test(said) || !said.trim();
 const LASTS = "still worth knowing next month";
+const ownership = ["bought or won", "permanent gift", "known owner", "loan to be returned"];
 const duration = pick(["passing or empty", LASTS], "A pose, a mood, an ordinary bodily state, or what someone is doing this moment passes. Only record lasting changes.");
 
 // Talks have no diary page. Keep the two sides on each line so an “I”
@@ -37,6 +38,10 @@ const lasting = (one) => one?.duration === undefined || one.duration === LASTS;
 // the person undertaking it. Check the whole sentence, so a question
 // cannot become an undertaking by quoting only a few words of it.
 const quoteText = (value) => text(value, 2600).normalize("NFKC").replace(/’/g, "'").toLowerCase();
+// A short speech tag can interrupt one sentence. For an item's evidence
+// accept that continuous spoken sentence as well as the literal passage.
+// Leave questions and complete sentences (often different speakers) apart.
+const speechOf = value => value.replace(/([,，])(?:”|")\s+[\p{L}\p{M} '’-]{1,48}[,，]\s+(?:“|")/gu, "$1 ");
 const committed = /\b(?:i|we)(?:'ll| (?:will|shall)| (?:promise|swear|undertake|pledge|agree)(?: you)? to)\s+/;
 const narrated = /\b(?:promised|promises|agreed|agrees|undertook) to\s+/;
 const declined = /\b(?:will not|shall not|won't|can't|cannot|don't|do not|never|refus(?:e|ed|es)|declin(?:e|ed|es)|if|unless)\b/i;
@@ -109,28 +114,34 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
       is: words(4, 150, "How it is at the end of them: who has it, where it is, in what state. Or, of somebody, what is so of them."),
     })]))),
     ...(only === "old" ? {} : {
-      lasting: { type: "array", minItems: 0, maxItems: 5, description: "New or changed lasting facts only, in page order. No guesses or passing states. Keep exact names given to objects, groups, clubs and places. A request is not a promise or permission. Borrowing does not transfer ownership. Report the final holder only.", items: record({
-        kind: pick(["name", "promise", "owner", "permission"], "Permission means lasting access explicitly granted, still valid at the end. Mark a withdrawn permission as over in its old record."),
+      lasting: { type: "array", minItems: 0, maxItems: 5, description: "New or changed names, promises and permissions only. Skip calendar entries, ordinary payments and passing states. Put belongings in the thing fields.", items: record({
+        kind: pick(["name", "promise", "permission"], "Permission means lasting access explicitly granted, still valid at the end. Mark a withdrawn permission as over in its old record."),
         source: pick([narrative, ...speakerAt(talks)], "Where established. For a promise in a talk, choose the line where the speaker personally commits."),
-        intent: pick(["other", "request, refusal or invitation", "the speaker commits", "permission granted"], "Classify the source line itself. Only a definite undertaking by the speaker can be a promise."),
-        evidence: words(0, 180, "For a promise or permission quote the exact clause where the speaker undertakes the action or grants access, including the subject, in the original language. Empty for other facts."),
-        owner: words(0, 60, "For owner only, whose property is it at the end? For a gift or prize, the recipient. For a loan, the lender. Full name or empty."),
-        by: words(0, 60, "Who gave the name, made the promise or granted access? Use their full name. Empty for owner."),
-        to: words(0, 60, "Who received permission or the promise, or shares the name? For owner, only a current borrower. Never put the item's owner here. Full name or empty."),
-        of: words(1, 70, "The exact given name, promised action beginning with the speaker's verb, permitted action starting with a verb including its limits, or item owned. No private notes."),
-        is: words(1, 160, "What bears the name, when the promise is due, where permission was granted, or who has the item now. Use full names. Leave out temporary details."),
+        intent: pick(["other", "request, refusal or invitation", "the speaker commits", "permission granted"], "Classify the evidence."),
+        evidence: words(0, 180, "For a promise or permission quote the speaker's commitment or grant. Use one exact clause in the original language."),
+        by: words(0, 60, "Who gave the name, made the promise or granted access? Use their full name."),
+        to: words(0, 60, "Who received permission or the promise, or shares the name? Full name or empty."),
+        of: words(1, 70, "The exact name given to an object, group or place, the promised action beginning with the speaker's verb, or the permitted action starting with a verb including its limits. No private notes."),
+        is: words(1, 160, "What bears the name, when the promise is due or where permission was granted. Use full names. Leave out temporary details."),
       }) },
       ...Object.fromEntries(Array.from({ length: THINGS_ASKED }, (_, index) => [`thing${index + 1}`, record({
-        thing: words(3, 60, `${index ? "Another" : "A"} particular thing of these pages that was given, lent, taken, found, lost, broken, mended or made, and that somebody could speak of next month. First what ${person.name} has, hides or set out to do something with. The thing alone, in two to six words, with whose it is. "Nothing" where there is ${index ? "no more" : "none"}. No food that was eaten, no paper of the day.`),
-        duration, is: words(4, 150, "At the very end of the pages: who has it or where it is, and in what state."),
+        thing: words(3, 60, `${index ? "Another lasting object" : "First, a durable item " + person.name + " bought, won, received or lent"}. A particular item somebody could speak of next month. Item alone, two to six words, no person's name. "Nothing" if none. Skip coins, food eaten and paper of the day.`),
+        duration,
+        intent: pick(["possession only", ...ownership], "How was ownership established? A later loan leaves this unchanged. Possession only if unknown."),
+        evidence: words(0, 150, "Copy one short continuous phrase showing the purchase, prize, gift, ownership or loan from any page or talk. Empty if unknown."),
+        owner: words(0, 60, "Who bought, won or owns it? For an item due back give the lender. Full name or empty."),
+        borrower: words(0, 60, "Who has it on loan and still owes it back? Full name or empty."),
+        is: words(4, 150, "At the very end of the pages: who has it or where it is, and in what state."),
       })])),
       ...Object.fromEntries(Array.from({ length: LIVES_ASKED }, (_, index) => [`life${index + 1}`, record({
         who: pick([NOBODY, ...person.people.filter((one) => !one.animal).map((one) => one.name), person.name], "Of whom something is so since these pages that was not so before, and that will last: an illness, a debt and to whom, work or a home that is lost or found, a falling out, something they have found out. Mostly nobody."),
-        duration, is: words(4, 150, "What is so of them now, in one plain sentence. No plan, no promise, no mood."),
+        duration, is: words(4, 150, "What is so of them now, in one plain sentence. No plans, promises, moods or lists of things they carry."),
       })])),
     }),
   }) },
-  systemPrompt: [`You keep the facts of a life game, so that nobody tells them wrongly later. In narration "you" is ${person.name}. In dialogue "I" is the speaker and "you" the listener. Write full names, including ${person.name}, instead of pronouns. Never turn a request, refusal, declined invitation or passing state into a fact. Appointments already have a calendar. Leave them out of promises. A loan changes who holds a thing, never its owner. It is ${dayName(date)}.`, person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", COMPACT_FORM, inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You keep the facts of a life game, so that nobody tells them wrongly later. In narration "you" is ${person.name}. In dialogue "I" is the speaker and "you" the listener. Write full names, including ${person.name}, instead of pronouns. Never turn a request, refusal, declined invitation or passing state into a fact. Appointments already have a calendar. Leave them out of promises. It is ${dayName(date)}.`,
+    "Follow each item from the first page to the last. Use one thing field per item. If A buys it and B takes it away to return later, owner = A, borrower = B. Quote the purchase. Once returned, owner = A, borrower is empty. A handoff alone never changes ownership.",
+    person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", COMPACT_FORM, inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: (only === "new" ? previousGrants(touched) : touched.length ? `[So it was]\n${touched.map((one, index) => `${index + 1}. ${factText(asAgreed(person, one))}`).join("\n")}\n\n` : "")
     + (talks.length ? `[Talk before these pages]\n${speakerAt(talks).map((label, i) => `${label}: ${talks[i].text}${talks[i].declined ? " [Declined or undecided. No promise.]" : ""}`).join("\n")}\n\n` : "")
     + `[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 2400)}`).join("\n\n")}\n\n`
@@ -177,10 +188,16 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     if (row.source !== narrative && !line) continue;
     const promise = row.kind === "promise";
     const permission = row.kind === "permission";
-    if (permission) {
+    const title = row.kind === "owner" && ownership.includes(row.intent);
+    if (row.kind === "owner" && row.intent && !title) continue;
+    if (permission || title) {
       const quote = quoteText(row.evidence);
-      if (row.intent !== "permission granted" || line?.declined || !quote || /[?？]/.test(quote)) continue;
-      if (line ? !quoteText(line.text).includes(quote) : !pages.some(page => quoteText(pageTold(page, 2400)).includes(quote))) continue;
+      if ((permission && row.intent !== "permission granted") || line?.declined || !quote || /[?？]/.test(quote)) continue;
+      // A narrator's quotation can be attributed to the same character
+      // in an earlier talk. For property only, check the pages too. A
+      // permission still needs its exact speaker and listener.
+      const onPage = () => pages.some(page => quoteText(pageTold(page, 2400)).includes(quote));
+      if (line ? !quoteText(line.text).includes(quote) && !(title && onPage()) : !onPage()) continue;
     }
     const source = promise && promiseSource(row, line, pages, language);
     if (promise && !source) continue;
@@ -197,9 +214,33 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     const action = permission ? of.replace(/^(?:permission\s+)?to\s+/i, "") : of;
     add(action, text(row.is, 160), { kind: row.kind, by, to, ...(source?.date ? { saidOn: source.date } : {}) });
   }
+  // Read an item's acquisition and whereabouts together. When both were
+  // separate answers a full list of promises left no room for ownership,
+  // and a second note often named the borrower as the owner.
+  const records = [...pages.map(page => pageTold(page, 2400)), ...talks.filter(line => !line.declined).map(line => line.text)].map(quoteText);
   for (let index = 1; index <= THINGS_ASKED; index += 1) {
     const one = answer[`thing${index}`];
-    if (one && lasting(one)) add(toPlayer(text(one.thing, 60)).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), toPlayer(whole(one.is ?? "", 150)));
+    if (!one || !lasting(one)) continue;
+    const item = text(one.thing, 60);
+    const is = text(one.is, 150);
+    const by = text(one.owner, 60);
+    const quote = quoteText(one.evidence);
+    const names = wordsOf(item);
+    // The reader sometimes uses the definite article when quoting an
+    // introduction. Keep the entire rest of the clause in its original order.
+    const passage = quote.replace(/^(?:an?|the)\s+(?=\S+\s+\S+\s+\S+)/, "");
+    const supports = record => (record.includes(passage) || speechOf(record).includes(passage))
+      && (!names.length || wordsOf(record).some(word => names.includes(word)));
+    if (ownership.includes(one.intent) && !nothing(by) && quote && !/[?？]/.test(quote) && records.some(supports)) {
+      const borrower = text(one.borrower, 60);
+      const to = nothing(borrower) || borrower === by ? "" : borrower;
+      add(item, is, { kind: "owner", by, to });
+      continue;
+    }
+    const duplicate = fact => fact?.kind === "owner" && typeof fact.of === "string"
+      && sameFact(fact, { kind: "owner", of: item }) && quoteText(is) === quoteText(fact.is);
+    if ([...fresh, ...list(person.facts), ...list(answer.lasting)].some(duplicate)) continue;
+    add(toPlayer(item).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), toPlayer(whole(one.is ?? "", 150)));
   }
   for (let index = 1; index <= LIVES_ASKED; index += 1) {
     const one = answer[`life${index}`];

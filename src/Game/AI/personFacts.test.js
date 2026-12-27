@@ -231,6 +231,67 @@ test("a prize belongs to the recipient even when the giver is named as the actor
   assert.deepEqual(read(""), []);
 });
 
+test("ownership needs evidence from the acquisition, not a later loan or a duplicate holder note", () => {
+  const evidence = "Mara bought the blue suitcase for the journey.";
+  const pages = [{ date: "2001-04-02", title: "Market day", text: evidence + " She lends it to Pim. He packs it." }];
+  const row = { kind: "owner", intent: "bought or won", evidence, source: "on the pages",
+    owner: mara.name, to: "Pim Holt", of: "blue suitcase", is: "On loan to Pim Holt." };
+  const read = replace => readFacts({ lasting: [{ ...row, ...replace }] }, mara, { pages }).fresh;
+  assert.equal(read({})[0].by, mara.name);
+  assert.deepEqual(read({ evidence: "Pim bought the suitcase." }), []);
+  assert.deepEqual(read({ intent: "possession only", evidence: "He packs it.", owner: "Pim Holt" }), []);
+  const talks = [{ speaker: "Pim Holt", listener: mara.name, text: "Good morning." }];
+  const cited = { ...row, source: "T1 (Pim Holt to Mara Lund)" };
+  const across = evidence => readFacts({ lasting: [{ ...cited, evidence }] }, mara, { pages, talks }).fresh;
+  assert.deepEqual(across(evidence), read({}));
+  assert.deepEqual(across("Nobody bought it."), []);
+  const later = { ...row, intent: "possession only", evidence: "He packs it.", is: "Pim packs it.", owner: "Pim Holt" };
+  assert.deepEqual(readFacts({ lasting: [row, later], thing1: { thing: "Pim's blue suitcase", is: later.is },
+    thing2: { thing: "blue suitcase", is: "One buckle is broken." } }, mara, { pages }).fresh.map(fact => fact.is),
+  [row.is, "One buckle is broken."]);
+  const previous = normalizePerson({ ...mara, facts: [{ of: "Pim Holt’s sketches", is: "Framed in the hall." }] });
+  const result = readFacts({ lasting: [row],
+    thing1: { thing: "Pim Holt's blue suitcase", is: row.is },
+    life1: { who: "Pim Holt", is: "Away for a month." } }, previous, { pages });
+  const next = withFacts(previous, result, { round: 2, date: pages[0].date });
+  assert.deepEqual(next.facts.map(one => [one.of, one.is]), [
+    ["Pim Holt’s sketches", "Framed in the hall."], ["blue suitcase", row.is], ["Pim Holt", "Away for a month."],
+  ]);
+});
+
+test("an item's purchase survives a full list of promises and its later loan has no second owner note", () => {
+  const evidence = "You bought the bicycle on credit.";
+  const pages = [{ date: "2001-03-01", text: evidence }, { date: "2001-03-02", text: "Pim borrows the bicycle." }];
+  const thing1 = { thing: "bicycle", intent: "bought or won", evidence, owner: mara.name, borrower: "Pim Holt", is: "Pim Holt has it." };
+  const read = one => readFacts({ thing1: { ...thing1, ...one },
+    lasting: Array.from({ length: 5 }, (_, i) => ({ kind: "name", of: "Club " + i, source: "on the pages", is: "A group." })),
+  }, mara, { pages }).fresh;
+  assert.equal(read({}).length, 6);
+  assert.deepEqual(read({}).at(-1), { kind: "owner", by: mara.name, of: "bicycle", to: "Pim Holt", is: "Pim Holt has it." });
+  for (const bad of [{ thing: "violin" }, { intent: "possession only" }, { evidence: "Pim wins the bicycle." }, { owner: "" }]) {
+    assert.ok(!read(bad).some(fact => fact.kind === "owner"));
+  }
+});
+
+test("property evidence can omit a speech tag but cannot join two sentences or invent a sale", () => {
+  const pages = [{ date: "2009-05-01", text: "“This is,” she says, “my bicycle.” “Tomorrow!” he calls. “No hurry.” A bicycle she bought yesterday stands outside." }];
+  const owner = evidence => readFacts({ thing1: { thing: "bicycle", owner: mara.name, intent: "known owner",
+    evidence, is: "In the shed." } }, mara, { pages }).fresh.some(row => row.kind === "owner");
+  assert.ok(owner("This is, my bicycle."));
+  assert.ok(owner("the bicycle she bought yesterday"));
+  assert.ok(!owner("Tomorrow! No hurry."));
+  assert.ok(!owner("This is, my purchase."));
+});
+
+test("a return can make an old location note redundant without dropping news of damage", () => {
+  const owner = { kind: "owner", of: "coat", by: mara.name, is: "At home" };
+  const person = normalizePerson({ ...mara, facts: [owner, { of: "the coat", is: "In storage" }, { of: "coat", is: "Stained" }] });
+  const old = Object.fromEntries(person.facts.slice(0, 2).map(one => [one.id, { is: "At the cleaners" }]));
+  const next = withFacts(person, { old }, { round: 2, date: "2001-06-09" });
+  assert.deepEqual(next.facts.map(one => one.is).sort(), ["At the cleaners", "Stained"]);
+  assert.ok(next.facts.some(one => one.kind === "owner" && one.by === mara.name));
+});
+
 test("the last holder is the one remembered when a loan is returned in the same round", () => {
   const row = { kind: "owner", source: "on the pages", of: "silver pen", by: "Pim Holt", to: mara.name, is: mara.name };
   const found = readFacts({ lasting: [row, { ...row, is: "Pim Holt" }] }, mara);

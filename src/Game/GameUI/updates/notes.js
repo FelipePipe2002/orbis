@@ -76,6 +76,7 @@ const NEW_UPDATES = [
           "End a scene when you are ready. Continuing your first scene keeps the day’s appointments.",
           "People use the name you gave them. Check Myself for a result your diary recorded but your sheet missed.",
           "Myself now lists what you own and the permissions you have. What changed shows when you gain or lose them.",
+          "Lending an item keeps it on your list of possessions.",
           "In Actions, choose Careful, Normal or Bold for each plan before you let time pass.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
