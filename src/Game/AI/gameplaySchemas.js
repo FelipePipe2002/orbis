@@ -1449,6 +1449,7 @@ export const JUMP_FORWARD_SCHEMA = {
       type: "string",
       description: "Spies; format in prompt. Empty if none.",
     },
+    governments: { type: "array", items: { type: "object" } },
     [AGENT_REPORTS_FIELD]: {
       type: "array",
       description: "The player's agents' reports: one per agent listed under [Agents' Reports], and only when that block is present.",
@@ -1508,6 +1509,7 @@ const JUMP_ANSWER_CHECKED_SCHEMA = {
 // board, the agents' reports and the history, and with the social posts' shape.
 const JUMP_FORWARD_LEAN_SCHEMA = (() => {
   const {
+    governments: _governments,
     [AGENT_REPORTS_FIELD]: _agentReports,
     [HISTORY_FIELD]: _history,
     [FRONT_ORDERS_FIELD]: _frontOrders,
@@ -3942,10 +3944,10 @@ const FOLDED_HISTORY_SCHEMA = {
 // history last of all: it is the longest thing in the answer and the one an
 // answer cut short can best do without. Anything that is not a skip's tool, and
 // a skip with none of the three, comes back as it was.
-export const foldJumpTool = (tool, { board = true, agentReports = false, history = false } = {}) => {
+export const foldJumpTool = (tool, { board = true, agentReports = false, history = false, courts = false } = {}) => {
   const events = tool?.schema?.properties?.events;
   const impacts = events?.items?.properties?.impacts;
-  if (!impacts?.properties || (!board && !agentReports && !history)) return tool;
+  if (!impacts?.properties || (!board && !agentReports && !history && !courts)) return tool;
   return {
     ...tool,
     schema: {
@@ -3962,6 +3964,17 @@ export const foldJumpTool = (tool, { board = true, agentReports = false, history
             },
           },
         } : events,
+        ...(courts ? { governments: {
+          type: "array", items: {
+            type: "object", required: ["country"], additionalProperties: false,
+            properties: {
+              country: { type: "string" }, wants: { type: "string" }, fears: { type: "string" }, sees: { type: "string" },
+              remembers: { type: "string" }, feels: { type: "string", enum: ["warmer", "the same", "colder"] },
+              kind: { type: "string", enum: ["arming", "treaty", "meddling", "weapons", "pressure", "claim"] },
+              secret: { type: "string" }, outcome: { type: "string" },
+            },
+          },
+        } } : {}),
         ...(agentReports ? { [AGENT_REPORTS_FIELD]: FOLDED_AGENT_REPORTS_SCHEMA } : {}),
         ...(history ? { [HISTORY_FIELD]: FOLDED_HISTORY_SCHEMA } : {}),
       },

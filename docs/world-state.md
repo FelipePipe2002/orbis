@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+In a single-government game a hosted skip can carry up to two foreign governments in its final request. The board, due agent reports and history take priority. The game picks who can act and discover secrets using `planCourts`. A new private plan lasts 90 days. Its eventual outcome must refer to a dated event that survives publication. An early stop, a provider refusing the larger request or too little room leaves that work for another turn. Local games keep their own government request.
+
 Open Historia keeps a running game in five plain-JSON documents served from a per-scenario/per-game runtime endpoint. The largest and most important is **`world.json`** — the political map plus everything the AI has changed since the scenario began (region ownership, polities, colors, tags, reputation, units, structures, interactive events, history). The **turn loop** is a "time jump": the AI returns a batch of `events`, each carrying machine-readable `impacts`, and `applyEventImpactsToWorld` folds those impacts into world state before it is persisted; the map re-renders because the write announces itself and `useWorldState` is listening.
 
 Core files: `src/runtime/gameState.js` (state shape, normalizers, impact application), `src/Game/Map/useWorldState.js` (the map store), `src/runtime/runtimeStore.js` (the HUD store), `src/Game/Map/unitsController.js` (the units store), `src/runtime/countryTags.js` (tag rules), `src/runtime/assets.js` (read/write/cache plumbing), `src/Game/AI/gameplay.js` (`applySimulationResult`, the turn writer).

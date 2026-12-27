@@ -327,6 +327,7 @@ import {
   withoutBoardOps,
 } from "./foldedSkip.js";
 import { geminiDeclaredChars } from "./geminiAnswer.js";
+import { hostedCourts, readHostedCourts } from "./hostedCourts.js";
 import { renderOpenChatsForPrompt } from "../../runtime/chatEcho.js";
 import { isSeal, newSeal, newSpyReportId, openExchange, openPoliticalAssessment, sealExchange, sealPoliticalAssessment, spySealingWorks } from "../../runtime/spySeal.js";
 import {
@@ -3835,6 +3836,7 @@ ${brief}`);
   // And the agents whose reports are due ride on it (prepareFoldedSkip).
   const agentReports = foldedSkip ? normalizeString(variables.foldedAgentReports) : "";
   if (agentReports) blocks.push(agentReports);
+  if (foldedSkip && variables.foldedCourts) blocks.push(variables.foldedCourts);
   // The history document's fold, when one is due, is a job of its own inside
   // its fences (historyConsolidation.js buildSkipHistoryJob). It goes at the
   // very end of the prompt, below, where nothing of the skip's follows it.
@@ -18602,6 +18604,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // agents' reports only where agents are due. The last segment's choice is
       // the one remembered for the next skip.
       let riders = { board: false, agentReports: false, history: false };
+      let courtJob = null;
       if (state.folded) {
         const skipTaskKey = mode === "auto" ? "autoJumpForward" : "jumpForward";
         const baseTool = await jumpToolSent(skipTaskKey, segmentVariables);
@@ -18622,6 +18625,21 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         });
         riders = fit.riders;
         state.foldedChars = fit.chars;
+        // This is an optional addition to a hosted history request. Never
+        // re-expand a contract that already had to drop any of its work.
+        if (isFinalSegment && riders.history && !fit.leftOut.length && !context.amend && !livesAsPerson(ledgerWorld) && humanCountriesOf(bundle.game).length <= 1) {
+          const candidate = { ...riders, courts: true };
+          const chars = skipDeclaredChars(foldJumpTool(baseTool, candidate), declaredBeside);
+          courtJob = hostedCourts(ledgerWorld, {
+            player: normalizeString(bundle.game?.country), round: Number(bundle.game?.round) || 0,
+            orders: localPlan.orders, events: segmentBundle.events.slice(-24), days: spanDays, to: segmentTarget,
+            room: chars <= foldedSkipCeiling,
+          });
+          if (courtJob) {
+            riders = candidate;
+            state.foldedChars = chars;
+          }
+        }
         if (isFinalSegment) {
           skipRidersWaiting = ridersThatWaited(fit.leftOut, { historyDue: Boolean(dueHistoryJob) });
           state.foldedLeftOut = fit.leftOut;
@@ -18644,6 +18662,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         foldedBoard: riders.board,
         foldedBoardDoubts: riders.board ? normalizeString(state.foldedPrep?.boardDoubts) : "",
         foldedAgentReports: buildFoldedAgentReportsBlock(agentJobs, focusContext.playerName),
+        foldedCourts: courtJob?.block,
         foldedRegionTypeRules: normalizeString(state.foldedPrep?.regionTypeRules),
         foldedHistoryJob: historyJob,
         // Whether the function offers the history field at all, so the prompt
@@ -18962,6 +18981,10 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       if (state.folded && riders.board) state.foldedBoardCarried = true;
       if (isFinalSegment) state.foldedHistoryCarried = state.folded && Boolean(historyJob);
       const { generation: segmentGeneration, payload, removed: removedFromSegment } = answer;
+      if (state.folded && courtJob && segmentGeneration?.source !== "fallback") {
+        state.courts = readHostedCourts(courtJob, payload, addGameDays);
+      }
+      if (payload && typeof payload === "object") delete payload.governments;
       // The agents' reports leave the payload here (foldedTurnReview files
       // them); nothing between this and the write reads the field.
       if (payload && typeof payload === "object" && AGENT_REPORTS_FIELD in payload) {
