@@ -275,6 +275,7 @@ const skills = {
     },
     "life-add-story": { label: "Add this passage", text: "Ask the storyteller to read and save these details. Check the passage afterwards to see who knows it." },
     "life-close-story": { label: "Cancel new passage", text: "Close the writing box without adding a passage to your background." },
+    "life-style": { label: "Story style", text: "Choose the tone of future pages for this life. Your plans, appointments and past events stay the same." },
     "life-open-rule": { label: "Add a rule", text: "Open a box for instructions you want the storyteller to follow throughout this game." },
     "life-new-rule": {
         label: "Write a rule",

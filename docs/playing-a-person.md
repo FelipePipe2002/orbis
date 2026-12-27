@@ -204,6 +204,8 @@ A talk allows twenty seconds for the older pages and the question together. A pl
 
 ## The days as one chain
 
+**Myself → Life → Your rules for this game → Story style** changes the tone of future pages. Choose comedy, mystery, adventure or everyday life. Romance appears for adult players and calls for established adult characters, mutual consent and a fade to black. Scenario default clears the preference. Each life and each saved round keeps its own choice. The planner, editor, writer and fallback story request receive it alongside the author’s guidance. This leaves appointments, decisions and the rules for judging plans alone.
+
 The scenario’s page guidance goes to the planner, editor and page writer, including the local requests. Before trimming individual sentences the reader checks whether the last fourteen words repeat a recent ending, even across several short lines. It asks for a fresh draft within the existing retry limit. A brief callback or wording required by the event can stay.
 
 "Check another game … that has really good events so you can compare to ours" (a player, 2026-12-25). Its pages were one story: whom one had met on the train sat beside one at dinner. Ours were asked for one by one, and knew nothing of each other. `AI/personChain.js`; `tellAsChain` in `gameplay.js`.

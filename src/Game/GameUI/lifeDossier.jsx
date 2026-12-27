@@ -11,6 +11,7 @@ import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { STORY_STYLES, styleOf } from "../../runtime/storyStyle.js";
 import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
 import { forLife, hasLived, healthWord, moneyText, moodWord, sharedNews, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
@@ -108,6 +109,39 @@ const Words = ({ person, disabled }) => {
         </>
     );
 };
+const StoryStyle = ({ person, disabled }) => {
+    const [saving, setSaving] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const choose = async event => {
+        const style = event.target.value;
+        setSaving(true);
+        setFailed(false);
+        try {
+            await changePerson(now => {
+                const { storyStyle: _previous, ...rest } = now;
+                return style ? { ...rest, storyStyle: style } : rest;
+            });
+        } catch (error) {
+            console.warn("[life] the story style could not be saved.", error);
+            setFailed(true);
+        } finally { setSaving(false); }
+    };
+    return (
+        <div style={{ ...cardStyle, marginTop: "0.6rem" }}>
+        <label htmlFor="oh-story-style" style={{ display: "block", fontWeight: 700 }}>Story style</label>
+        <select data-guide-control="life-style" id="oh-story-style" aria-describedby="oh-story-style-help"
+            className="oh-life-style"
+            value={styleOf(person)} onChange={choose} disabled={disabled || saving}>
+            <option value="">Scenario default</option>
+            {Object.entries(STORY_STYLES).filter(([key]) => key !== "romance" || person.age >= 18)
+                .map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+        </select>
+        <p id="oh-story-style-help" style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Choose the tone of future pages for this life. Your plans, appointments and past events stay the same.</p>
+        {failed && <p role="alert">That could not be saved. Try again.</p>}
+        </div>
+    );
+};
+
 const MissedResults = ({ person, life, date, disabled }) => {
     const story = useRuntimeState("world", selectStory);
     const results = useMemo(() => sheetResults(life, person, story, date), [life, person, story, date]);
@@ -190,7 +224,10 @@ const Life = ({ person, life, date, disabled }) => {
     {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
     {person.about && <Section title="In your words"><Words person={person} disabled={disabled} /></Section>}
     <Section title="The story behind you"><LifeLore person={person} disabled={disabled} /></Section>
-    <Section title="Your rules for this game"><KeptRules disabled={disabled} /></Section>
+    <Section title="Your rules for this game">
+        <StoryStyle person={person} disabled={disabled} />
+        <KeptRules disabled={disabled} />
+    </Section>
     </>
     );
 };

@@ -25,10 +25,12 @@
 .oh-life-begin .oh-life-glimpse { font-style: italic; }
 .oh-life-begin summary { color: var(--orb-brass-lit); cursor: pointer; font-size: var(--orb-small); min-height: 2rem; }
 .oh-life-ballot { border: 1px solid var(--life-line); border-radius: var(--orb-radius-in); display: grid; gap: var(--orb-1); margin: 0; min-width: 0; padding: var(--orb-2); }
-.oh-life-ballot select { background: var(--orb-field); border: 1px solid var(--orb-line); border-radius: var(--orb-radius-in); color: var(--orb-text); font: inherit; width: 100%; min-height: 34px; }
+.oh-life-ballot select, .oh-life-style { background: var(--orb-field); border: 1px solid var(--orb-line); border-radius: var(--orb-radius-in); color: var(--orb-text); font: inherit; width: 100%; min-height: 34px; }
+.oh-life-style { display: block; margin-block: .45rem; padding-inline: .55rem; border-color: var(--orb-line-chosen); min-height: 38px; cursor: pointer; }
+.oh-life-style:disabled { cursor: default; opacity: .65; }
 .oh-life-on { align-items: center; border-top: 1px solid var(--orb-line-soft); display: flex; flex-shrink: 0; flex-wrap: wrap; gap: var(--orb-2); justify-content: space-between; padding: var(--orb-2) var(--orb-4); }
 .oh-life-on > p { color: var(--orb-text); font-size: var(--orb-small); line-height: 1.4; margin: 0; }
 .oh-life-rewrite { display: grid; gap: var(--orb-2); justify-items: start; margin-top: var(--orb-1); }
 .oh-life-rewrite textarea { background: var(--orb-paper); border: 1px solid var(--orb-paper-edge); border-radius: var(--orb-radius-in); box-sizing: border-box; color: var(--orb-ink); font: 400 var(--orb-read)/1.5 var(--orb-body); padding: var(--orb-2); resize: vertical; width: 100%; }
 :is(.oh-life-tabs, .oh-life-begin, .oh-life-ballot) :focus-visible, .oh-life-main:focus-visible { outline: 2px solid var(--orb-brass-lit); outline-offset: 2px; }
-@media (pointer: coarse) { .oh-life-main, .oh-life-line, .oh-life-tabs button, .oh-life-ballot select { min-height: 44px; } }
+@media (pointer: coarse) { .oh-life-main, .oh-life-line, .oh-life-tabs button, .oh-life-ballot select, .oh-life-style { min-height: 44px; } }

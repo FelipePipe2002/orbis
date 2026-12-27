@@ -14,6 +14,7 @@
 
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
+import { styleDirection } from "../../runtime/storyStyle.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -526,7 +527,7 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
       `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
-      justTold(justNow), elsewhereTold(elsewhere),
+      justTold(justNow), elsewhereTold(elsewhere), styleDirection(person),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",
       `Of ${name} tell only what they set out to do. Never what ${name} feels, thinks, answers, accepts, refuses or resolves: that is the player's. Others say and do what the facts give them. Stop where ${name} would have to choose. In each scene are only those it is about, in the place where it happens: an office has clerks, a street has strangers. No sums of money. Each story stands on its own and on its own day: what is told of a later day has not happened yet, and nobody speaks of it. Nobody knows of a plan they had no part in, nobody asks again for what they remember being shown or given, and who wanted something that has come about knows it and comes with something else.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),

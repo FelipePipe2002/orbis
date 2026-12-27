@@ -9,6 +9,7 @@
 // For a model on the player's own computer (gameplay.js isAnsweredLocally): elsewhere every try is a request that is paid for.
 import { feelingWord } from "../../runtime/person.js";
 import { PARTS } from "../../runtime/lifeClock.js";
+import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { factsTold } from "./personChain.js";
 import { thereWrongly } from "./personSlips.js";
@@ -147,7 +148,8 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
   systemPrompt: [
     "You are the story editor of a life game that is told in pages, and have the plot of its next days on your desk. You are strict and practical, and know what makes somebody turn a page: people who want something of each other.",
     // (He asked for a blood oath behind a door, and for a letter from a small sister that foretold something dreadful.)
-    "The story stays what it is, as light and as dark as its world. An ordinary life has no conspiracies, no curses and no signs; its suspense is whether somebody comes, says it, pays it back, finds out. In a world with secrets there may be one, and it stays small. At least half of it is warm or funny.",
+    "The story stays what it is, as light and as dark as its world. An ordinary life has no conspiracies, no curses and no signs; its suspense is whether somebody comes, says it, pays it back, finds out. In a world with secrets there may be one, and it stays small." + (styleOf(person) ? "" : " At least half of it is warm or funny."),
+    styleDirection(person),
     worldLine({ country, date: from, facts, rules }),
     person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 200)}` : ""}`).join("\n")}` : "",
     list(before).length ? `[What was before]\n${before.map((page) => `- ${page.date}, ${page.title}: ${text(page.text, 480)}`).join("\n")}` : "",
@@ -155,7 +157,7 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
     list(loose).length ? `[Still open]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "",
     inLanguage(language),
   ].filter(Boolean).join("\n\n"),
-  userMessage: `[The plot of the next days. "You" is the player, ${person.name}]\n${events.map((event, index) => `${index + 1}. ${event.date}, ${event.hour}.${event.of ? ` (Certain, and it stays as it is: ${text(event.told, 420)})` : event.ordinary ? ` (An hour of their ordinary week, and it stays that hour: ${text(event.ordinary, 300)})` : ""} ${event.happens}`).join("\n\n")}\n\nGo through it. For each: is somebody where they cannot be, does somebody know what they were not told, is it a thing that has been already, would these people do it, does anybody really want anything, is it only a repetition, is it the first thing one would think of? Then as a whole: does what was open move on, does one thing lead to the next, is there one moment to laugh and one that matters? Return only one numbered line per event, at most 30 words each. Give one specific fix to what is weak, saying who does what with the people and things already there. Keep what is certain. For a good event simply write “Good”. No introduction or recap.`,
+  userMessage: `[The plot of the next days. "You" is the player, ${person.name}]\n${events.map((event, index) => `${index + 1}. ${event.date}, ${event.hour}.${event.of ? ` (Certain, and it stays as it is: ${text(event.told, 420)})` : event.ordinary ? ` (An hour of their ordinary week, and it stays that hour: ${text(event.ordinary, 300)})` : ""} ${event.happens}`).join("\n\n")}\n\nGo through it. For each: is somebody where they cannot be, does somebody know what they were not told, is it a thing that has been already, would these people do it, does anybody really want anything, is it only a repetition, is it the first thing one would think of? Then as a whole: does what was open move on, does one thing lead to the next, ${styleOf(person) ? "does it carry the chosen tone and leave a moment that matters?" : "is there one moment to laugh and one that matters?"} Return only one numbered line per event, at most 30 words each. Give one specific fix to what is weak, saying who does what with the people and things already there. Keep what is certain. For a good event simply write “Good”. No introduction or recap.`,
 });
 // What he says, in his own words; "" where it is about nothing. (Given a form, "Weak: … Instead: …", he wrote one sentence six times over:
 // "forcing you to trade the knight", "forcing you to trade a laugh".)

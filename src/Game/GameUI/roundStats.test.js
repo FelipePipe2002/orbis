@@ -14,6 +14,12 @@ const country = (sheet, world = {}) => ({
     world: { countryStats: { West: sheet }, ...world },
 });
 
+test("the story style is a visible change when returning or switching to the scenario default", () => {
+    const now = life({ storyStyle: "mystery" });
+    const then = life({});
+    assert.deepEqual(roundStatChanges(now, then), [{ label: "Story style", before: "Mystery", after: "Scenario default" }]);
+});
+
 test("returning shows the shared news and the remembered scene, even at the same warmth", () => {
     const contact = { name: "Lei", is: "a neighbour", feels: 64 };
     const earlier = life({ people: [contact] });

@@ -8,6 +8,7 @@ import { DEFAULT_STAT_INDEX_ROWS, flattenStatSheetRows, readCustomStatNumber } f
 import { formatCustomStatValue } from "./customStatFormatting.js";
 import { visibleRecord } from "./roundRows.js";
 import { lifeProperty } from "./lifeProperty.js";
+import { styleLabel } from "../../runtime/storyStyle.js";
 
 const score = value => `${Math.max(0, Math.min(100, Math.round(value)))}/100`;
 const percent = value => `${Math.round(value * 10) / 10}%`;
@@ -35,6 +36,7 @@ function personal({ game, world }, add) {
     add("Home, food and bills", moneyText(money.costs, money.unit));
     add("Health", score(person.health));
     add("Mood", score(person.mood));
+    add("Story style", styleLabel(person));
     add("Know your name", amount(person.followers));
     add("School", stageTold(livesInWorld(world), person.entered, game.gameDate));
     add("Where you live now", person.term?.lives || person.term?.town);

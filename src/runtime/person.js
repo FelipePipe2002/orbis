@@ -22,6 +22,7 @@
 
 import { withRules } from "./kept.js";
 import { privacyOf, visibleRecord } from "./recordVisibility.js";
+import { styleOf } from "./storyStyle.js";
 import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
@@ -245,6 +246,7 @@ export const normalizePerson = (raw) => {
   const archive = [...contacts.slice(PEOPLE_MOST), ...list(raw.archive).map(normalizeKnown).filter(unique)];
   return {
     name, about: clean(raw.about, ABOUT_MOST), town: clean(raw.town, 80), ready: raw.ready === true,
+    ...(styleOf(raw) ? { storyStyle: styleOf(raw) } : {}),
     // How far north they live, for the season (null: not known).
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
     // The story behind them, in the player's words, and who may know it (runtime/lore.js). `loreText`: as it was typed, until it
