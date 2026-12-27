@@ -86,6 +86,7 @@ const NEW_UPDATES = [
           "People remember the scene where you became friends, fell out or made up.",
           "An invitation only goes on your calendar once you agree on a time.",
           "Two people you know can tell you their sides of the same story.",
+          "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Compare a rewritten order or an advisor’s letter with your draft before replacing it. You can keep typing while an order saves.",

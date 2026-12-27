@@ -243,6 +243,22 @@ test("on a page the player is you, too, except where somebody calls them by name
   assert.match(page.text, /“Elliot, hold it higher,” she says, and you hold it higher/);
 });
 
+test("long endings across short sentences are checked before cleanup on the first and recovery reads", () => {
+  const last = "Is it yours? Is it mine? Go on. Who gets the boat? You choose.";
+  const earlier = ["Rain soaks the deck. " + last];
+  const before = "A paper boat goes past the theatre steps. The children look up from the puddle as a man nudges it with his cane and sends it along the gutter. ";
+  const read = (end, again, event = {}) => readPages("# 1. The boat\n" + before + end, [{ date: "2026-08-03", ...event }], { earlier, again });
+  for (const again of [false, true]) {
+    assert.deepEqual(read(last, again), []);
+    assert.deepEqual(read(last.toUpperCase().replaceAll("?", "!"), again), []);
+    assert.equal(read("Who gets the boat? You choose.", again).length, 1);
+    assert.equal(read(last, again, { of: "s1", told: last }).length, 1);
+    assert.equal(read("The children climb down. You choose.", again).length, 1);
+  }
+  const chinese = "街道旁边的孩子们穿过公园来到河边，他们看着船长慢慢打开那个木头箱子。";
+  assert.deepEqual(readPages("# 1. The river\n" + before + chinese, [{ date: "2026-08-03" }], { earlier: ["窗外。 " + chinese] }), []);
+});
+
 test("a sentence of the days before does not come again", () => {
   const line = "“You are making a mess,” Vera says, and takes a sip of the hot, bitter mate.";
   const answer = `# 1. The Bank\nYou hold the phone with your shoulder and count the notes on the table a third time, and one is missing. ${line} Nahuel has it in his shoe, for luck, and gives it back without a word.`;

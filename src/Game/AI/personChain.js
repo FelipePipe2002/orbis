@@ -278,6 +278,24 @@ export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = f
 // (Not cut after "Mr." and the like: of a news page "Gable Claims Mr. Mrs." was left.)
 const sentencesOf = (told) => (told.match(/[^.!?…]+(?:[.!?…]+[”"’')]*|$)\s*/g) ?? []).reduce((all, one) => { if (/(?:^|[^\p{L}])(?:Mr|Mrs|Ms|Dr|St|Prof|Sr|Sra|Jr|[A-Z])\.\s*$/u.test(all.at(-1) ?? "")) all[all.length - 1] += one; else all.push(one); return all; }, []);
 const bare = (sentence) => sentence.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// A paragraph of short lines can duplicate the end of another round
+// even if no single sentence triggers the sentence check. Compare the
+// last fourteen words, leaving brief callbacks and required wording alone.
+const END_WORDS = 14;
+const wordBreaks = new Intl.Segmenter(undefined, { granularity: "word" });
+const ending = value => {
+  const clean = bare(String(value || "").normalize("NFKC"));
+  const tokens = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(clean)
+    ? [...wordBreaks.segment(clean)].filter(part => part.isWordLike).map(part => part.segment) : clean.split(" ");
+  return tokens.length < END_WORDS ? "" : tokens.slice(-END_WORDS).join(" ");
+};
+const endingRepeated = (body, others, event) => {
+  if (!others.length) return false;
+  const last = ending(body);
+  if (!last || !others.some(other => ending(other) === last)) return false;
+  return ![event.told, event.happens].some(required =>
+    required && bare(required).replaceAll(" ", "").includes(last.replaceAll(" ", "")));
+};
 // Stuck in a turn of phrase, a page is no page: "a letter, which is a thing that happens every Sunday, which is a thing you …"
 export const isStuck = (told) => {
   const words = bare(told).split(" ");
@@ -335,6 +353,9 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
     const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;
     if (meeting && entersMeetingName(rest.join(" "), meeting)) return [];
+    // Reject the draft as a whole, before removing sentences could leave
+    // the player with half a conversation or a missing last question.
+    if (endingRepeated(rest.join(" "), [...earlier, ...soFar.map(page => page.text), ...read], event)) return [];
     // (And on one page nothing twice, however short: a flatmate looked for his key and said forty times “I lost it,” he says.)
     const here = new Set();
     const own = event.of === "opening";

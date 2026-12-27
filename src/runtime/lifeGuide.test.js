@@ -17,6 +17,18 @@ test("each passage goes to those who do that thing, and to nobody else", () => {
   assert.equal(withLifeGuide("Write.", null, "personTalk"), "Write.");
 });
 
+test("the local planner, editor and page writer get the author's page guidance exactly once", () => {
+  for (const task of ["personIdeas", "personEditor", "personPages"]) {
+    const prompt = withLifeGuide("Keep the appointment.", world, task);
+    assert.equal(prompt.split("Rain on every page.").length, 2);
+    assert.match(prompt, /^Keep the appointment\./);
+    assert.doesNotMatch(prompt, /aye|Boats sink|great flood/);
+  }
+  for (const task of ["personLeft", "personTalk", "personBest", "personWants", "personFacts"]) {
+    assert.doesNotMatch(withLifeGuide("Check.", world, task), /Rain on every page/);
+  }
+});
+
 test("a life that begins on another day has another time behind it", () => {
   const life = { cast: {}, story: [], starts: [{ date: "1991-08-31", behind: "Then." }, { date: "1992-08-15", behind: "Later." }, { date: "1938-08-31", behind: "Long ago." }] };
   const begun = (date) => worldWithPerson({ life, startingTimelineText: "As its author wrote it." }, { name: "Mara" }, { date }).startingTimelineText;

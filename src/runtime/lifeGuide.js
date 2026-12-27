@@ -8,7 +8,7 @@
 export const GUIDE_PARTS = Object.freeze(["pages", "talk", "judge", "people", "paper"]);
 export const GUIDE_MOST = 1600;
 const FOR = Object.freeze({
-  pages: ["personStories", "personOpening", "personScene"],
+  pages: ["personStories", "personOpening", "personScene", "personIdeas", "personEditor", "personPages"],
   talk: ["personTalk", "personScene", "personLines"],
   judge: ["personPlans", "personScene"],
   people: ["personBorn", "personOthers", "personMatter", "personNewsOf", "personNextWants"],
