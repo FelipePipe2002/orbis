@@ -120,6 +120,7 @@ const PartyDonut = ({ slices, selectedId, hoveredId, onSelect, onHover, centerLa
               aria-label={`${party.name}, ${party.displayValue || formatSupport(party.support)}`}
               onMouseEnter={() => onHover(party.id)}
               onMouseLeave={() => onHover("")}
+              data-guide-control="gov-party"
               onClick={() => onSelect(party.id)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -238,6 +239,7 @@ const PartyRow = ({ party, open, onToggle, legislatureSeats = 0, onHover = () =>
       <button
         type="button"
         aria-expanded={open}
+        data-guide-control="gov-party"
         onClick={onToggle}
         onMouseEnter={() => onHover(party.id)}
         onMouseLeave={() => onHover("")}
@@ -304,7 +306,7 @@ const PowerBlocDetail = ({ bloc, onClose }) => {
             {bloc.influenceApproximate && <span style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", marginLeft: "0.35rem", textTransform: "uppercase" }}>Approximate</span>}
           </div>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close power bloc details" style={{ background: "none", border: 0, color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", padding: 0 }}>×</button>
+        <button type="button" data-guide-control="shared-close" onClick={onClose} aria-label="Close power bloc details" style={{ background: "none", border: 0, color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)", padding: 0 }}>×</button>
       </div>
 
       {bloc.publicDescription && <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.46, marginTop: "0.55rem" }}>{bloc.publicDescription}</div>}
@@ -340,6 +342,7 @@ const PowerBlocLedger = ({ entries, selectedId, onSelect, onHover }) => (
             type="button"
             className="oh-country-bloc-button"
             aria-expanded={selectedId === bloc.id}
+            data-guide-control="gov-bloc"
             onClick={() => onSelect(bloc.id)}
             onMouseEnter={() => onHover(bloc.id)}
             onMouseLeave={() => onHover("")}
@@ -451,6 +454,7 @@ const PartiesCompile = ({ profile, onCompile, compiling = false, error = "" }) =
         <button
           type="button"
           className="oh-tap-row"
+          data-guide-control={detailed ? "gov-recompile" : "gov-compile"}
           onClick={onCompile}
           style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: detailed ? 0 : "0.4rem", padding: 0 }}
         >{detailed ? "Compile the government and parties again" : "Compile parties"}</button>
@@ -521,7 +525,7 @@ const InstitutionPortfolio = ({ rows = [] }) => {
         })}
       </div>
       {items.length > INSTITUTIONS_SHOWN && (
-        <button onClick={() => setShowAll((open) => !open)} className="oh-country-institution-more" type="button">
+        <button data-guide-control="gov-institutions" onClick={() => setShowAll((open) => !open)} className="oh-country-institution-more" type="button">
           {showAll ? "Show fewer" : `Show all (${items.length})`}
         </button>
       )}
@@ -550,7 +554,7 @@ const IntelligenceAssessment = ({ intelligence }) => {
             </div>
           ))}
           {allFindings.length > FINDINGS_SHOWN && (
-            <button onClick={() => setShowAllFindings((open) => !open)} style={moreToggleStyle} type="button">
+            <button data-guide-control="gov-findings" onClick={() => setShowAllFindings((open) => !open)} style={moreToggleStyle} type="button">
               {showAllFindings ? "Show fewer" : `Show all findings (${allFindings.length})`}
             </button>
           )}
@@ -645,8 +649,8 @@ export default function PoliticalOverview({ profile, fallbackGovernment = "", fa
 
           {views.canSwitch && (
             <div className="oh-country-landscape-switch" role="group" aria-label="Political structure view">
-              <button type="button" aria-pressed={activeView === "parties"} onClick={() => chooseView("parties")}>Political parties</button>
-              <button type="button" aria-pressed={activeView === "blocs"} onClick={() => chooseView("blocs")}>Power blocs</button>
+              <button type="button" data-guide-control="gov-parties" aria-pressed={activeView === "parties"} onClick={() => chooseView("parties")}>Political parties</button>
+              <button type="button" data-guide-control="gov-blocs" aria-pressed={activeView === "blocs"} onClick={() => chooseView("blocs")}>Power blocs</button>
             </div>
           )}
 

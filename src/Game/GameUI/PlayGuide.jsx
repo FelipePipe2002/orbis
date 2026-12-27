@@ -40,7 +40,14 @@ function Tools({ tools, topic, onGo }) {
 // save, or calls the storyteller, or marks an event as read.
 export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, onStep, onClose, onGo, onPreview }) {
     const initial = guidePage(topic, person);
-    const [directory, setDirectory] = useState(initial.directory);
+    const mobile = useIsMobile();
+    const tools = guideTools({ person, social, fronts, espionage });
+    // The help button on a secondary tab describes exactly the open tab.
+    // It must not navigate away, clear a selection or reopen an inbox.
+    const contextual = initial.directory && ["going", "projects", "results", "chat", "viewer", "social", "advisor", "forces"].includes(initial.topic)
+        ? tools.find(tool => tool.to === initial.topic) : null;
+    const [detail, setDetail] = useState(Boolean(contextual && !mobile));
+    const [directory, setDirectory] = useState(initial.directory && !detail);
     const [index, setIndex] = useState(topic ? initial.step : lastStep);
     const lessons = firstRound(person);
     const step = lessons[index];
@@ -49,16 +56,19 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
         if (!directory) onStep(index);
         onGo(to);
     };
-    const mobile = useIsMobile();
-    const preview = mobile || directory ? null : step.to;
+    const inspect = detail || (topic && !initial.directory && index === initial.step);
+    const preview = mobile || directory ? null : inspect ? "inspect" : step.to;
     useLayoutEffect(() => {
         onPreview(preview);
         return () => onPreview(null);
     }, [preview, onPreview]);
     useBackToClose(true, onClose);
     if (preview) {
-        return <GuideTour person={person} lessons={lessons} index={index} onMove={move}
-            onClose={onClose} onTools={() => setDirectory(true)} onTry={() => go(step.to)} />;
+        return <GuideTour key={detail ? "context" : "round"} lessons={detail ? [contextual] : lessons}
+            index={detail ? 0 : index} onMove={move} onClose={onClose}
+            onFirst={detail ? () => setDetail(false) : null}
+            onTools={() => { setDetail(false); setDirectory(true); }}
+            onTry={inspect ? onClose : () => go(step.to)} />;
     }
     return (
         <Dialog title="How to play" icon="book" className="play-guide" onClose={onClose} closeLabel="Close guide">
@@ -66,7 +76,7 @@ export function PlayGuide({ person, social, fronts, espionage, topic, lastStep, 
                 <Tab role="button" aria-pressed={!directory} onClick={() => setDirectory(false)}>First round</Tab>
                 <Tab role="button" aria-pressed={directory} onClick={() => setDirectory(true)}>Find a tool</Tab>
             </Tabs>
-            {directory ? <Tools tools={guideTools({ person, social, fronts, espionage })} topic={initial.topic} onGo={go} /> : <>
+            {directory ? <Tools tools={tools} topic={initial.topic} onGo={go} /> : <>
                 <nav className="guide-steps" aria-label="First round">
                     {lessons.map(({ label, icon, to }, n) => (
                         <button type="button" key={to} aria-current={n === index ? "step" : undefined}

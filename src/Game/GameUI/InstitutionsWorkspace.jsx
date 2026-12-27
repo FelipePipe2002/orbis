@@ -737,13 +737,13 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
       {!foundingOpen && <>
         <div className="council-tools">
           <Tabs role="group" aria-label="Institutions">
-            <Tab role="button" aria-pressed={!showAll} onClick={() => setShowAll(false)}>Your institutions ({personalRows.length})</Tab>
-            <Tab role="button" aria-pressed={showAll} onClick={() => setShowAll(true)}>View all ({allRows.length})</Tab>
+            <Tab role="button" aria-pressed={!showAll} data-guide-control="org-yours" onClick={() => setShowAll(false)}>Your institutions ({personalRows.length})</Tab>
+            <Tab role="button" aria-pressed={showAll} data-guide-control="org-all" onClick={() => setShowAll(true)}>View all ({allRows.length})</Tab>
           </Tabs>
           {pending > 0 && <SmallPill tone="live">{pending} awaiting you</SmallPill>}
-          <Button onClick={() => { setFoundingOpen(true); setError(""); }}>＋ Found institution</Button>
+          <Button data-guide-control="org-found" onClick={() => { setFoundingOpen(true); setError(""); }}>＋ Found institution</Button>
         </div>
-        {rows.length > 0 && <Field type="search" value={query} aria-label="Search institutions" placeholder="Search institutions" onChange={event => setQuery(event.target.value)} />}
+        {rows.length > 0 && <Field type="search" value={query} aria-label="Search institutions" data-guide-control="org-search" placeholder="Search institutions" onChange={event => setQuery(event.target.value)} />}
       </>}
       {error && <div style={{ margin: ".5rem 1rem 0", padding: ".45rem .6rem", borderRadius: "var(--orb-radius-in)", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", color: "var(--orb-brass-bright)", fontSize: "var(--orb-meta)", flexShrink: 0 }}>{error}</div>}
       {foundingOpen ? <FoundInstitutionForm value={founding} onChange={setFounding} onCancel={() => setFoundingOpen(false)} onSubmit={foundInstitution} busy={busy === "found"} polities={allPolities} /> : <div style={{ flex: 1, overflowY: "auto", padding: ".75rem 1rem", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(15rem,1fr))", alignContent: "start", gap: ".55rem" }}>
@@ -774,7 +774,7 @@ export default function InstitutionsWorkspace({ panelOpen = true, world = {}, pl
     <div data-institution-facts="persistent"><Facts view={selectedView} compact={compact} /></div>
     <Tabs role="group" aria-label="Institution" data-institution-tabs="persistent">
       {tabs.map(([key, label]) => (
-        <Tab role="button" aria-pressed={section === key} key={key} onClick={() => key === "council" && selectedRow.member ? openCouncil() : setSection(key)}
+        <Tab role="button" aria-pressed={section === key} key={key} data-guide-control={"org-" + key} onClick={() => key === "council" && selectedRow.member ? openCouncil() : setSection(key)}
           disabled={key === "council" && Boolean(busy)}>
           {key === "council" && busy === "council" ? "Opening…" : label}
         </Tab>

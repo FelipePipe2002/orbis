@@ -173,8 +173,8 @@ const AdvisorMic = ({ disabled, hidden = false, input, onInput, onSend, threadKe
           ) : null}
           <p>Speech is recognised on this device. It needs a one-time download of the {modelName} model ({size}).</p>
           <div className="oh-advisor-mic-actions">
-            <button type="button" className="oh-advisor-mic-button" onClick={() => setPhase("idle")}>Cancel</button>
-            <button type="button" className="oh-advisor-mic-button oh-advisor-mic-button-primary" onClick={download}>Download</button>
+            <button type="button" className="oh-advisor-mic-button" data-guide-control="advisor-mic-cancel" onClick={() => setPhase("idle")}>Cancel</button>
+            <button type="button" className="oh-advisor-mic-button oh-advisor-mic-button-primary" data-guide-control="advisor-download" onClick={download}>Download</button>
           </div>
         </div>
       )}
@@ -213,6 +213,7 @@ const AdvisorMic = ({ disabled, hidden = false, input, onInput, onSend, threadKe
         aria-pressed={active}
         aria-label={label}
         title={label}
+        data-guide-control={active ? "advisor-stop" : phase === "asking" ? "advisor-mic-cancel" : "advisor-mic"}
         onClick={press}
         disabled={!active && phase !== "asking" && (disabled || phase === "downloading")}
       >

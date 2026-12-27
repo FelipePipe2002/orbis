@@ -8,13 +8,14 @@ body:has(.guide-tour[open]) :is(.orb-map-panel, .orders-panel, .oh-country-dossi
     visibility: hidden;
 }
 .orb-dock:has([data-guide-subject]) { z-index: 11000; }
+[data-guide-subject] .talk-entry .talk-copy { opacity: 1; }
 dialog.guide-tour {
     position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
     overflow: hidden; margin: 0; border: 0; padding: 0; background: transparent;
 }
 dialog.guide-tour::backdrop { background: transparent; }
 .guide-opening {
-    position: absolute; pointer-events: none; border-radius: var(--orb-radius);
+    position: absolute; overflow: hidden; border-radius: var(--orb-radius);
     box-shadow: 0 0 0 2px var(--orb-brass-bright), 0 0 0 200vmax rgb(3 9 8 / 78%);
 }
 .guide-tour[data-waiting] .guide-opening { box-shadow: 0 0 0 200vmax rgb(3 9 8 / 78%); }
@@ -38,7 +39,7 @@ dialog.guide-tour::backdrop { background: transparent; }
     font: 600 var(--orb-title)/1.25 var(--orb-display);
 }
 .guide-bar .orb-button { padding-inline: var(--orb-1); }
-.guide-bar .orb-button:first-of-type { margin-inline-start: auto; font-size: var(--orb-small); }
+.guide-bar .orb-button:nth-last-child(2) { margin-inline-start: auto; font-size: var(--orb-small); }
 .guide-stops { display: flex; align-items: center; padding: var(--orb-3) var(--orb-4) 0; }
 .guide-stops button {
     position: relative; display: grid; place-items: center; padding: 0;
@@ -61,9 +62,9 @@ dialog.guide-tour::backdrop { background: transparent; }
 .guide-card .guide-lesson .orb-paper { font-size: var(--orb-base); line-height: 1.45; }
 .guide-card .guide-lesson h3 { font-size: var(--orb-title); }
 .guide-try { justify-content: space-between; }
-.guide-try > span { display: none; }
+.guide-card .guide-try { padding: 0 var(--orb-3) var(--orb-1); }
 .guide-tour[data-waiting] .guide-try > span { display: inline; }
-.guide-tour[data-waiting] .guide-try .orb-button { display: none; }
+.guide-tour[data-waiting] .guide-try .orb-button { visibility: hidden; }
 .guide-card footer { gap: var(--orb-1); }
 .guide-card footer .orb-act {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--orb-2);
@@ -77,4 +78,47 @@ dialog.guide-tour::backdrop { background: transparent; }
 @media (max-height: 450px) {
     .guide-tour .guide-card { overflow-y: auto; }
     .guide-card .guide-lesson { flex: none; overflow: visible; }
+}
+
+/* The hole lights the panel. A second, softer shade isolates one control.
+   Only the transparent tutorial buttons on top receive pointer events. */
+.guide-ring, .guide-hit { position: absolute; box-sizing: border-box; border-radius: var(--orb-radius-in); }
+.guide-ring {
+    pointer-events: none; outline: 2px solid var(--orb-brass-bright); outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--orb-panel), 0 0 0 160vmax rgb(3 7 7 / 45%);
+}
+.guide-hit {
+    cursor: help; padding: 0; margin: 0; background: transparent; border: 0;
+    outline: 1px dashed transparent; outline-offset: -1px;
+}
+.guide-opening:hover .guide-hit { outline-color: rgb(224 189 120 / 40%); }
+.guide-opening .guide-hit:is(:hover,:focus-visible) { outline: 2px solid var(--orb-brass-bright); }
+.guide-card .guide-lesson .orb-meta { color: var(--orb-muted); font-size: var(--orb-small); }
+.guide-card .guide-lesson .orb-paper { margin-block: var(--orb-2); padding: var(--orb-2) var(--orb-3); }
+.guide-lesson .guide-solved { color: var(--orb-good); }
+.guide-options, .guide-picker, .guide-progress { display: flex; align-items: center; gap: var(--orb-2); }
+.guide-picker {
+    flex: 1; min-width: 0; padding-inline-start: var(--orb-2); border: 1px solid var(--orb-line);
+    border-radius: var(--orb-radius-in); background: var(--orb-raised);
+}
+.guide-picker select {
+    min-width: 0; flex: 1; background: var(--orb-raised); color: var(--orb-text);
+    border: 0; padding-block: var(--orb-1); font: 400 var(--orb-small)/1.4 var(--orb-body);
+    cursor: pointer; min-height: 36px;
+}
+.guide-picker select:focus-visible { outline: 2px solid var(--orb-brass-bright); }
+.guide-options .orb-button { padding-inline: var(--orb-1); }
+.guide-progress button {
+    border: 1px solid var(--orb-line); min-width: 1.9rem; height: 1.9rem; border-radius: var(--orb-radius-in);
+    background: var(--orb-panel); color: var(--orb-text); font: 600 var(--orb-base)/1 var(--orb-body);
+    cursor: pointer;
+}
+.guide-progress button[aria-current] { background: var(--orb-brass-bright); color: var(--orb-ink); }
+.guide-progress button:is(:hover, :focus-visible) { outline: 1px solid var(--orb-brass-bright); }
+.guide-card .guide-bar, .guide-card .guide-stops, .guide-card .guide-try, .guide-card footer { flex: none; }
+.guide-card footer .orb-act:only-child { width: 100%; }
+@media (max-width: 900px) {
+    .guide-progress { gap: 3px; }
+    .guide-card .guide-try { padding-inline: var(--orb-2); }
+    .guide-card .guide-try .orb-button { padding-inline: var(--orb-1); }
 }

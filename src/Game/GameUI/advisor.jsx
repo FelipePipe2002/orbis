@@ -1,4 +1,5 @@
 /*! Open Historia — portions (drawer close/slide + mobile layout) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { GuideButton } from "./GuideButton.jsx";
 import { Button, Icon, Panel } from "./orbis/parts.jsx";
 import React, { useState, useRef, useEffect } from "react";
 import { useUiTheme } from "../../runtime/uiTheme.js";
@@ -76,6 +77,7 @@ const ReportButton = ({ buildIncident, tone = "var(--orb-line)", color = "var(--
         <button
         type="button"
         disabled={busy}
+        data-guide-control="advisor-report"
         onClick={onClick}
         title={loggingOn
             ? "Saves the diagnostics log as a file, with this error's details at the top. Attach the file to your bug report."
@@ -125,7 +127,7 @@ const AdvisorErrorDetails = ({ message, diagnostics, onRetry, retrying }) => {
         <div style={{ marginTop: "0.5rem" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
         {onRetry && (
-            <button type="button" onClick={onRetry} disabled={retrying}
+            <button type="button" data-guide-control="advisor-retry" onClick={onRetry} disabled={retrying}
             style={{ alignItems: "center", background: "var(--orb-risk-bg)", border: "1px solid var(--orb-risk-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: retrying ? "default" : "pointer", display: "flex", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", opacity: retrying ? 0.6 : 1, padding: "0.2rem 0.55rem" }}>
             <RetryIcon /> {retrying ? "Retrying…" : "Retry"}
             </button>
@@ -136,7 +138,7 @@ const AdvisorErrorDetails = ({ message, diagnostics, onRetry, retrying }) => {
         color="var(--orb-brass-bright)"
         />
         {hasDetail && (
-            <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" data-guide-control="advisor-details" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             {open ? "Hide details" : "Show details"}
             </button>
         )}
@@ -177,7 +179,7 @@ const AdvisorProjectsCard = ({ items, onOpenProjects }) => {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
         <span style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-brass-lit)" }}>Projects {summary}</span>
         {onOpenProjects && (
-            <button type="button" onClick={onOpenProjects} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" data-guide-control="advisor-projects" onClick={onOpenProjects} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Open Projects
             </button>
         )}
@@ -228,12 +230,12 @@ const AdvisorProjectsProblem = ({ kind, detail, excerpt, onRetry }) => {
         )}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.5rem" }}>
         {onRetry && (
-            <button type="button" onClick={onRetry} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" data-guide-control="advisor-retry-projects" onClick={onRetry} style={{ background: "none", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Retry missing entries
             </button>
         )}
         {excerpt && (
-            <button type="button" onClick={() => setShowExcerpt((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" data-guide-control="advisor-excerpt" onClick={() => setShowExcerpt((value) => !value)} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             {showExcerpt ? "Hide" : "Show"} what broke
             </button>
         )}
@@ -275,7 +277,7 @@ const AdvisorActionsCard = ({ items, onOpenActions }) => {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
         <span style={{ fontSize: "var(--orb-small)", fontWeight: 700, color: "var(--orb-text)" }}>Actions {summary}</span>
         {onOpenActions && (
-            <button type="button" onClick={onOpenActions} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
+            <button type="button" data-guide-control="advisor-actions" onClick={onOpenActions} style={{ background: "none", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "0.2rem 0.5rem" }}>
             Open Actions
             </button>
         )}
@@ -376,16 +378,16 @@ const AdvisorActionProposalCard = ({ proposal, receipt, queueAction, targetActio
         )}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.4rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
             {canDiscuss && (
-                <button type="button" disabled={busy || disabled} onClick={discuss} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>Discuss</button>
+                <button type="button" disabled={busy || disabled} data-guide-control="advisor-discuss" onClick={discuss} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>Discuss</button>
             )}
             {queued && (
-                <button type="button" disabled={busy || disabled} onClick={() => doAction(onCancel, "The Action could not be removed from the queue.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", color: "var(--orb-brass-bright)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Cancelling…" : "Cancel"}</button>
+                <button type="button" disabled={busy || disabled} data-guide-control="advisor-cancel" onClick={() => doAction(onCancel, "The Action could not be removed from the queue.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-watch-bg)", color: "var(--orb-brass-bright)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Cancelling…" : "Cancel"}</button>
             )}
             {canProceed && (
-                <button type="button" disabled={busy || disabled} onClick={() => doAction(onProceed, "The Action was not queued.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", color: "var(--orb-brass-lit)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Queueing…" : proposal.operation === "remove" ? "Proceed / Remove" : "Proceed / Queue"}</button>
+                <button type="button" disabled={busy || disabled} data-guide-control={proposal.operation === "remove" ? "advisor-remove" : proposal.operation === "edit" ? "advisor-update" : "advisor-proceed"} onClick={() => doAction(onProceed, "The Action was not queued.")} style={{ border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", background: "var(--orb-hover)", color: "var(--orb-brass-lit)", padding: "0.3rem 0.55rem", cursor: busy || disabled ? "default" : "pointer" }}>{busy ? "Queueing…" : proposal.operation === "remove" ? "Proceed / Remove" : "Proceed / Queue"}</button>
             )}
             {["resolved", "updated", "removed", "conflict", "no-longer-queued", "target-unavailable", "target-resolved"].includes(state) && onOpenActions && (
-                <button type="button" onClick={onOpenActions} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: "pointer" }}>Open Actions</button>
+                <button type="button" data-guide-control="advisor-actions" onClick={onOpenActions} style={{ border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", background: "transparent", color: "var(--orb-text)", padding: "0.3rem 0.55rem", cursor: "pointer" }}>Open Actions</button>
             )}
         </div>
         {queued && <div style={{ fontSize: "var(--orb-meta)", marginTop: "0.35rem", color: "var(--orb-muted)" }}>Queued on the Actions board. It will resolve when game time advances.</div>}
@@ -425,7 +427,7 @@ const AdvisorDraftSend = ({ draft, onDraft }) => {
 
     return (
         <div>
-        <button type="button" onClick={handleClick} style={{
+        <button type="button" data-guide-control="advisor-draft" onClick={handleClick} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
             background: handedOff ? "var(--orb-good-bg)" : "var(--orb-hover)",
             border: `1px solid ${handedOff ? "var(--orb-line-chosen)" : "var(--orb-line-chosen)"}`,
@@ -468,7 +470,7 @@ const AdvisorDeployPlace = ({ deployment, placed, onPlace }) => {
     const busy = status !== "idle";
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-        <button type="button" onClick={handleClick} disabled={busy} style={{
+        <button type="button" data-guide-control="advisor-place" onClick={handleClick} disabled={busy} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
             background: status === "placed" ? "var(--orb-good-bg)" : "var(--orb-raised)",
             border: `1px solid ${status === "placed" ? "var(--orb-line-chosen)" : "var(--orb-line)"}`,
@@ -522,7 +524,7 @@ const AdvisorInstitutionDraftAction = ({ draft, completed, onExecute }) => {
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-        <button type="button" onClick={handleClick} disabled={busy} title={detail} style={{
+        <button type="button" data-guide-control="advisor-institution" onClick={handleClick} disabled={busy} title={detail} style={{
             display: "flex", alignItems: "center", gap: "0.4rem",
             background: status === "completed" ? "var(--orb-good-bg)" : "var(--orb-watch-bg)",
             border: `1px solid ${status === "completed" ? "var(--orb-line-chosen)" : "var(--orb-line-chosen)"}`,
@@ -621,7 +623,7 @@ const AdvisorChart = ({ config }) => {
                 <canvas ref={canvasRef} aria-hidden="true" />
             </div>
             <details>
-                <summary>Chart values</summary>
+                <summary data-guide-control="advisor-chart">Chart values</summary>
                 <div className="oh-md-table-wrap" data-no-translate="">
                     <table>
                         <thead><tr><th />{datasets.map((ds, i) => <th scope="col" key={i}>{String(ds.label || i + 1)}</th>)}</tr></thead>
@@ -934,7 +936,7 @@ const AdvisorDocumentNotice = ({ notice }) => {
                 <div>
                     A new paper on your desk: <span data-no-translate style={{ fontWeight: 700 }}>{report.title}</span>, {noticeHow(notice)}.
                 </div>
-                <button type="button" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "none", color: "var(--orb-brass-bright)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.3rem", padding: 0 }}>
+                <button type="button" data-guide-control="advisor-paper" onClick={() => setOpen((value) => !value)} style={{ background: "none", border: "none", color: "var(--orb-brass-bright)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.3rem", padding: 0 }}>
                     {open ? "Put it away" : "Read it"}
                 </button>
                 {open && (
@@ -992,6 +994,7 @@ const AdvisorMessageList = React.memo(({ messages, visibleLimit, onShowEarlier, 
         <button
             type="button"
             className="oh-tap-row oh-advisor-message-history"
+            data-guide-control="advisor-earlier"
             onClick={onShowEarlier}
         >
             {Math.min(messages.length - visibleLimit, ADVISOR_RENDER_WINDOW_STEP) === 1
@@ -1938,7 +1941,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         {/* Drag the left edge to resize the drawer (main.jsx clamps + persists).
             Not on a phone, where it is the whole screen. */}
         {typeof onResize === "function" && !isMobile && (
-            <div className="dossier-resize" onPointerDown={handleResizeStart}
+            <div className="dossier-resize" data-guide-control="advisor-resize" onPointerDown={handleResizeStart}
           data-dragging={isResizing} title="Drag to resize" role="separator" tabIndex={0}
           aria-label="Resize advisor panel" aria-orientation="vertical"
           onKeyDown={event => {
@@ -1955,6 +1958,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         <Icon name="person" />
         <h2>Advisor</h2>
         <Button quiet={!confirmingClear} risk={confirmingClear}
+        data-guide-control={confirmingClear ? "advisor-confirm-clear" : "advisor-clear"}
         onClick={async () => {
             if (!hasBootstrapped || contactBusy()) return;
             if (!confirmingClear) { setConfirmingClear(true); return; }
@@ -1973,8 +1977,9 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         title={confirmingClear ? "Tap again to clear the chat" : "Clear chat"}
         aria-label={confirmingClear ? "Confirm clearing the chat" : "Clear chat"}
         >{confirmingClear ? "Clear?" : <Icon name="trash" />}</Button>
+        <GuideButton topic="advisor" />
         {onClose && (
-            <Button quiet onClick={onClose} title="Close advisor" aria-label="Close advisor">
+            <Button quiet data-guide-control="shared-close" onClick={onClose} title="Close advisor" aria-label="Close advisor">
                 <Icon name="close" />
             </Button>
         )}
@@ -2046,6 +2051,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         rows={1} value={input}
         disabled={recipientLocked}
         enterKeyHint="enter"
+        data-guide-control="advisor-write"
         onChange={e => {
             setInput(e.target.value);
             setTyped(Boolean(e.target.value.trim()));
@@ -2068,6 +2074,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
         className="oh-advisor-send"
         aria-label="Send message"
         title="Send message"
+        data-guide-control="advisor-send"
         onClick={handleSend}
         disabled={isLoading || recipientLocked || !hasBootstrapped || loadFailed || saveFailed || !input.trim()}
         >

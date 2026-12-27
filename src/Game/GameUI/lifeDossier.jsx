@@ -70,13 +70,13 @@ const Skills = ({ person, disabled }) => {
         {draft ? (
             <div style={{ marginTop: "1rem" }}>
             <SkillEditor life skills={draft} disabled={disabled} onChange={setDraft} />
-            <div style={{ display: "flex", gap: "1rem", marginTop: "0.8rem" }}><button type="button" className="oh-tap-row oh-life-main" disabled={disabled} onClick={settle}>Keep these</button><Link onClick={() => setDraft(null)}>Cancel</Link></div>
+            <div style={{ display: "flex", gap: "1rem", marginTop: "0.8rem" }}><button data-guide-control="life-save-skills" type="button" className="oh-tap-row oh-life-main" disabled={disabled} onClick={settle}>Keep these</button><Link data-guide-control="life-cancel-skills" onClick={() => setDraft(null)}>Cancel</Link></div>
             </div>
         ) : (
             <>
             <div className="life-guidance">
                 <p>Choose a skill to set how much you practise it. To learn something new, add it under Custom skills.</p>
-                {person.skillsOpen && <Link disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
+                {person.skillsOpen && <Link data-guide-control="life-edit-skills" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
             </div>
             <SkillList skills={person.skills} disabled={disabled} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
             </>
@@ -98,7 +98,7 @@ const Words = ({ person, disabled }) => {
     return (
         <>
         <p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0", whiteSpace: "pre-line" }}>{person.about}</p>
-        {!hasLived(person) && !person.castId && <div style={{ padding: "0 0.48rem" }}><Link disabled={disabled} onClick={() => setOpen(true)}>Change it and have your life written again</Link></div>}
+        {!hasLived(person) && !person.castId && <div style={{ padding: "0 0.48rem" }}><Link data-guide-control="life-edit-character" disabled={disabled} onClick={() => setOpen(true)}>Change it and have your life written again</Link></div>}
         </>
     );
 };
@@ -120,7 +120,7 @@ const MissedResults = ({ person, life, date, disabled }) => {
                 <strong>Check a result from your diary</strong>
                 <p data-no-translate>“{result.title}” · {result.key}: {result.value}</p>
             </div>
-            <Button disabled={disabled || saving} onClick={() => confirm(result)}>Confirm result</Button>
+            <Button data-guide-control="life-confirm-result" disabled={disabled || saving} onClick={() => confirm(result)}>Confirm result</Button>
             {error && <p role="alert">That could not be saved. Try again.</p>}
         </div>
     ));
@@ -154,8 +154,8 @@ const Life = ({ person, life, date, disabled }) => {
     <EconomyCard label="Where you are" value={person.place?.name || person.town} />
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem", padding: "0.3rem 0.48rem 0" }}>
-    {isActiveFeatureEnabled("socialMedia") && <Link onClick={openRostraProfile}>See your profile</Link>}
-    {person.place && <Link onClick={() => window.dispatchEvent(new CustomEvent(FIND_PERSON))}>Show on the map</Link>}
+    {isActiveFeatureEnabled("socialMedia") && <Link data-guide-control="life-profile" onClick={openRostraProfile}>See your profile</Link>}
+    {person.place && <Link data-guide-control="life-location" onClick={() => window.dispatchEvent(new CustomEvent(FIND_PERSON))}>Show on the map</Link>}
     </div>
     </Section>
     {person.times.length > 0 && (
@@ -193,10 +193,10 @@ const People = ({ person, life, date }) => {
         <div style={{ display: "grid", gap: "0.6rem", padding: "0.6rem 0.25rem" }}>
         {!person.people.length && !person.archive?.length && <div className="life-guidance">
             <p>You haven’t met anyone yet. Step into a scene or make a plan to meet someone.</p>
-            <Button quiet onClick={() => openLife("actions")}>Write a plan</Button>
+            <Button data-guide-control="life-plan-link" quiet onClick={() => openLife("actions")}>Write a plan</Button>
         </div>}
-        {person.archive?.length > 0 && <Link onClick={() => openLife("chat")}>Find older contacts in Conversations</Link>}
-        {person.week?.hours.some(hour => hour.meeting) && <Link onClick={() => openLife("actions", { tab: "going" })}>See weekly meetings</Link>}
+        {person.archive?.length > 0 && <Link data-guide-control="life-older-contacts" onClick={() => openLife("chat")}>Find older contacts in Conversations</Link>}
+        {person.week?.hours.some(hour => hour.meeting) && <Link data-guide-control="life-weekly" onClick={() => openLife("actions", { tab: "going" })}>See weekly meetings</Link>}
         {[...person.people].sort((one, other) => Number(waiting.has(other.name)) - Number(waiting.has(one.name)) || one.feels - other.feels).map((one) => (
             <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
@@ -204,8 +204,8 @@ const People = ({ person, life, date }) => {
             {one.own?.some((entry) => entry.known && !entry.secret) && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Lately:</span>{" "}<span data-no-translate>{one.own.findLast((entry) => entry.known && !entry.secret).text}</span></p>}
             {forLife(one).length > 0 && <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}><span style={{ color: "var(--orb-muted)" }}>Does not forget:</span>{" "}<span data-no-translate>{forLife(one).at(-1).text}</span></p>}
             {life && isLost(life, person, one, date, storyNow) ? <p style={{ ...textStyle, color: "var(--orb-muted)", fontSize: "var(--orb-small)" }}>Nobody knows how to reach them now.</p> : <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem" }}>
-            <Link onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : isFar(life, person, one, date) ? "Write to them" : "Talk"}</Link>
-            {!isFar(life, person, one, date) && <Link onClick={() => openLife("actions", { draft: `Go with ${one.name} to ` })}>Do something with them</Link>}
+            <Link data-guide-control="life-start-talk" onClick={() => openLife("chat", { who: one.name })}>{waiting.has(one.name) ? "Answer them" : isFar(life, person, one, date) ? "Write to them" : "Talk"}</Link>
+            {!isFar(life, person, one, date) && <Link data-guide-control="life-outing" onClick={() => openLife("actions", { draft: `Go with ${one.name} to ` })}>Do something with them</Link>}
             </div>}
             </StandingCard>
         ))}
@@ -282,7 +282,7 @@ export const PersonDossier = ({ active }) => {
         {person.ready && (
             <>
             <div className="oh-country-dossier-tabs" role="navigation" aria-label="Myself" style={{ display: "flex", gap: 0, marginTop: 0 }}>
-            {TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
+            {TABS.map(([key, label]) => <button key={key} data-guide-control={`life-sheet-${key}`} type="button" aria-pressed={view === key} onClick={() => setView(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
             </div>
             <div className="oh-country-content" data-view={view}>
             {view === "skills" ? <Skills person={person} disabled={turnRunning} /> : view === "people" ? <People person={person} life={life} date={date} /> : view === "money" ? <Money person={person} date={date} /> : <Life person={person} life={life} date={date} disabled={turnRunning} />}

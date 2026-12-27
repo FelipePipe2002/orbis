@@ -21,7 +21,7 @@ export const SetOut = ({ person }) => {
         {plans.length > 0
             ? <ul data-no-translate>{plans.map((text, index) => <li key={person?.plans?.[index]?.id ?? "draft"}><Words text={text} /></li>)}</ul>
             : <Meta>Nothing yet. The days will bring what they bring.</Meta>}
-        <Button quiet onClick={() => openLife("actions")}>{plans.length ? "Change it" : "Write what you do"}</Button>
+        <Button data-guide-control="life-adjust-plans" quiet onClick={() => openLife("actions")}>{plans.length ? "Change it" : "Write what you do"}</Button>
         </Section>
     );
 };

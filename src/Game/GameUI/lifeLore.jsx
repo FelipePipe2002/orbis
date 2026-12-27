@@ -31,18 +31,18 @@ const Passage = ({ one, disabled, onChange }) => {
             </div>
             <p data-no-translate style={TEXT}>{one.text}</p>
             {parts.map((entry) => <p key={entry.who} style={{ ...TEXT, color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}><span data-no-translate>{entry.who}</span>{" "}<span>knows only this:</span>{" "}<span data-no-translate>{entry.part}</span></p>)}
-            <button type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(one.text)}>Change it</button>
+            <button data-guide-control="life-edit-story" type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(one.text)}>Change it</button>
             </article>
         );
     }
     const keep = async (text) => { if (await onChange({ id: one.id, text })) setDraft(null); };
     return (
         <article style={{ ...cardStyle, marginTop: "0.6rem" }}>
-        <label><span style={{ ...LABEL, marginTop: 0 }}>In your words. Who knows a secret stands in it too.</span><textarea value={draft} rows={5} maxLength={1200} disabled={disabled} style={{ ...FIELD, resize: "vertical" }} onChange={(event) => setDraft(event.target.value)} /></label>
+        <label><span style={{ ...LABEL, marginTop: 0 }}>In your words. Who knows a secret stands in it too.</span><textarea data-guide-control="life-story-text" value={draft} rows={5} maxLength={1200} disabled={disabled} style={{ ...FIELD, resize: "vertical" }} onChange={(event) => setDraft(event.target.value)} /></label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.2rem 1.1rem", marginTop: "0.7rem" }}>
-        <button type="button" className="oh-tap-row oh-life-main" disabled={disabled || !draft.trim()} onClick={() => (draft.trim() === one.text ? setDraft(null) : keep(draft))}>{disabled ? "Reading it…" : "Keep it"}</button>
-        <button type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(null)}>Cancel</button>
-        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => keep("")}>Take it out</button>
+        <button data-guide-control="life-save-story" type="button" className="oh-tap-row oh-life-main" disabled={disabled || !draft.trim()} onClick={() => (draft.trim() === one.text ? setDraft(null) : keep(draft))}>{disabled ? "Reading it…" : "Keep it"}</button>
+        <button data-guide-control="life-cancel-story" type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(null)}>Cancel</button>
+        <button data-guide-control="life-remove-story" type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => keep("")}>Take it out</button>
         </div>
         </article>
     );
@@ -79,13 +79,13 @@ export const LifeLore = ({ person, disabled }) => {
         {lore.map((one) => <Passage key={one.id} one={one} disabled={disabled || busy} onChange={change} />)}
         {writing ? (
             <div style={{ marginTop: "0.8rem" }}>
-            <label><span style={LABEL}>Your family, your past, your secrets. Say who knows a secret.</span><textarea value={more} rows={7} maxLength={LORE_MOST} disabled={busy} style={{ ...FIELD, resize: "vertical" }} onChange={(event) => setMore(event.target.value)} /></label>
+            <label><span style={LABEL}>Your family, your past, your secrets. Say who knows a secret.</span><textarea data-guide-control="life-new-story" value={more} rows={7} maxLength={LORE_MOST} disabled={busy} style={{ ...FIELD, resize: "vertical" }} onChange={(event) => setMore(event.target.value)} /></label>
             <div style={{ display: "flex", gap: "1.1rem", marginTop: "0.5rem" }}>
-            <button type="button" className="oh-tap-row oh-life-main" disabled={busy || disabled || !more.trim()} onClick={add}>{busy ? "Reading it…" : "Add it"}</button>
-            <button type="button" className="oh-tap-row" style={LINK} disabled={busy} onClick={() => setWriting(false)}>Cancel</button>
+            <button data-guide-control="life-add-story" type="button" className="oh-tap-row oh-life-main" disabled={busy || disabled || !more.trim()} onClick={add}>{busy ? "Reading it…" : "Add it"}</button>
+            <button data-guide-control="life-close-story" type="button" className="oh-tap-row" style={LINK} disabled={busy} onClick={() => setWriting(false)}>Cancel</button>
             </div>
             </div>
-        ) : <button type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>{lore.length ? "Write more of it" : "Write the story behind you"}</button>}
+        ) : <button data-guide-control="life-open-story" type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>{lore.length ? "Write more of it" : "Write the story behind you"}</button>}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </div>
     );

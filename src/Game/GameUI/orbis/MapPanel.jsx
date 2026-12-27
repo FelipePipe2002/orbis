@@ -83,7 +83,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
       <Head title={title} icon={icon}
         {...(!mobile ? { ...move, tabIndex: 0, hint: "Drag to move. Use the arrow keys to move or Home to reset." } : {})}>
         <GuideButton topic={sizeKey} />
-        <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} onClick={onClose}>
+        <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} data-guide-control="shared-close" onClick={onClose}>
           <Icon name="close" />
         </Button>
       </Head>

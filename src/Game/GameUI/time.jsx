@@ -315,7 +315,7 @@ const focusMapOnBounds = (mapRef, bounds) => {
 // An event that tells of missiles or a bombing run (runtime/strikes.js): the
 // map plays them again from here, the camera turned to where they fly.
 const StrikePill = ({ onWatch }) => (
-    <Button title="Play this on the map again" onClick={onWatch}>
+    <Button title="Play this on the map again" data-guide-control="time-replay" onClick={onWatch}>
         <Icon name="map" />Watch it on the map
     </Button>
 );
@@ -388,7 +388,7 @@ const EventDocument = ({ report }) => {
     const [open, setOpen] = useState(false);
     return (
         <section className="dispatch-document">
-            <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Button quiet data-guide-control="time-document" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon name="news" />
                 <span data-no-translate>{report.title}</span>
                 <Meta>{report.visibleTo === null ? "Published" : "Our government's"}{report.dateline ? ` · ${report.dateline}` : ""}</Meta>
@@ -425,7 +425,7 @@ const FiledEventsSection = ({ events }) => {
     if (!events.length) return null;
     return (
         <Section>
-            <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Button quiet data-guide-control="time-filed" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon name={open ? "up" : "down"} />
                 <span>{events.length} event{events.length === 1 ? "" : "s"} kept off the timeline</span>
             </Button>
@@ -480,7 +480,7 @@ const EventCard = ({ event, footer, lookups, openMapChanges, onToggleMapChanges 
             {(mapChanges.length > 0 || struck || tags.length > 0 || links.length > 0) && (
                 <div className="dispatch-line">
                     {mapChanges.length > 0 && (
-                        <Button aria-expanded={showMapChanges} onClick={onToggleMapChanges ?? (() => setOwnMapChanges(!ownMapChanges))}>
+                        <Button aria-expanded={showMapChanges} data-guide-control="time-map-changes" onClick={onToggleMapChanges ?? (() => setOwnMapChanges(!ownMapChanges))}>
                             <Icon name="map" />
                             {mapChanges.length} map change{mapChanges.length === 1 ? "" : "s"}
                             <Icon name={showMapChanges ? "up" : "down"} />
@@ -488,7 +488,7 @@ const EventCard = ({ event, footer, lookups, openMapChanges, onToggleMapChanges 
                     )}
                     {struck && <StrikePill onWatch={() => lookups?.watchStrikes?.(event)} />}
                     {links.map(link => (
-                        <Button key={link.kind + link.label} title={`Show ${link.label} on the map`} onClick={() => lookups?.focusLink?.(link.bounds)}>
+                        <Button key={link.kind + link.label} data-guide-control="time-map-link" title={`Show ${link.label} on the map`} onClick={() => lookups?.focusLink?.(link.bounds)}>
                             <Icon name="pin" />{link.label}
                         </Button>
                     ))}
@@ -520,7 +520,7 @@ const StepIntoEvent = ({ event }) => {
     };
     return (
         <div className="dispatch-line">
-            <Button onClick={go} title={isStillOpen(event) ? "Be there while it happens: what you do decides how it ends" : "Be there as its consequences reach you"}>Step into this moment</Button>
+            <Button onClick={go} data-guide-control="time-enter-moment" title={isStillOpen(event) ? "Be there while it happens: what you do decides how it ends" : "Be there as its consequences reach you"}>Step into this moment</Button>
             {error && <span role="alert">{error}</span>}
         </div>
     );
@@ -547,8 +547,8 @@ const InteractiveOfferStrip = () => {
             <Label>Interactive event</Label>
             <p>Play this moment out as a scene. What you do will go into the record.</p>
             <div className="dispatch-line">
-                <Button onClick={openInteractiveEvent} disabled={passing}>Play it out</Button>
-                <Button quiet onClick={letPass} disabled={passing} title="Let the moment pass as it happened — free">
+                <Button onClick={openInteractiveEvent} disabled={passing} data-guide-control="time-play">Play it out</Button>
+                <Button quiet onClick={letPass} data-guide-control="time-pass" disabled={passing} title="Let the moment pass as it happened — free">
                     {passing ? "Letting it pass…" : "Let it pass"}
                 </Button>
             </div>
@@ -571,7 +571,7 @@ const EngineChangesNote = ({ receipt }) => {
     return (
         <Section>
             <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}
-                title="Why something an event describes may be missing from the map or the timeline">
+                data-guide-control="time-receipt" title="Why something an event describes may be missing from the map or the timeline">
                 <Icon name={open ? "up" : "down"} />
                 {summary.count === 1 ? "What the engine changed: 1 note" : `What the engine changed: ${summary.count} notes`}
             </Button>
@@ -603,8 +603,13 @@ const readEventsView = () => {
 // ("mine": the days of the person the player is, where they are one: life.jsx LifeDays.)
 const EventsViewSwitch = ({ view, onChange, life = false, live = false }) => (
     <Tabs role="group" aria-label="How events are shown">
-      {[...(life ? [["mine", "My days"]] : []), ["stories", life ? "The world" : "Stories"], ["headlines", "Headlines"], ...(live ? [] : [["long", "Long stories"]])].map(([key, label]) => (
-        <Tab key={key} role="button" selected={view === key} aria-pressed={view === key}
+      {[
+        ...(life ? [["mine", "My days", "time-mine"]] : []),
+        ["stories", life ? "The world" : "Stories", life ? "time-world" : "time-stories"],
+        ["headlines", "Headlines", "time-headlines"],
+        ...(live ? [] : [["long", "Long stories", "time-long"]]),
+      ].map(([key, label, control]) => (
+        <Tab key={key} role="button" selected={view === key} aria-pressed={view === key} data-guide-control={control}
           onClick={() => onChange(key)}>{label}</Tab>
       ))}
     </Tabs>
@@ -668,7 +673,7 @@ const RequestsTodayCaption = ({ person = false }) => {
 
 // A stop on the line: how long, and the day it is then. `opt.more`: a word more, "in the evening".
 const JumpNode = ({ isLoading, opt, selected, onChoose }) => (
-    <Row aria-pressed={selected} disabled={isLoading} data-days={opt.days}
+    <Row aria-pressed={selected} disabled={isLoading} data-days={opt.days} data-guide-control={opt.control}
         onClick={() => onChoose(opt.days)}>
         <b>{opt.label}</b>
         <Meta><span data-no-translate>{opt.sublabel}</span>{opt.more && <>{", "}<span>{opt.more}</span></>}</Meta>
@@ -733,7 +738,7 @@ const SkipProgressRow = ({ label, phase, onCancel, startedAt = 0, centered = fal
                 {!centered && <Icon name="time" />}
                 <span role="status">{label || "Simulating…"}</span>
                 {progress.elapsed && <Figure data-no-translate>{progress.elapsed}</Figure>}
-                {onCancel && <Button risk onClick={onCancel}>Cancel</Button>}
+                {onCancel && <Button risk onClick={onCancel} data-guide-control="time-cancel">Cancel</Button>}
             </div>
             {activity && (
                 <Meta as="div">
@@ -741,8 +746,8 @@ const SkipProgressRow = ({ label, phase, onCancel, startedAt = 0, centered = fal
                     {progress.request.stillWorking && <> <span>{REQUEST_STILL_OPEN_TEXT}</span></>}
                     {progress.request.state === REQUEST_AGENT && (
                         <div className="dispatch-line">
-                            <Button onClick={() => { void openAgentFolder(); }}>Open the Agent folder</Button>
-                            {agentHasEntryBelow() && <Button onClick={() => agentClient.passOn(["skip"])}>Use API key</Button>}
+                            <Button onClick={() => { void openAgentFolder(); }} data-guide-control="time-agent">Open the Agent folder</Button>
+                            {agentHasEntryBelow() && <Button onClick={() => agentClient.passOn(["skip"])} data-guide-control="time-pass-on">Use API key</Button>}
                         </div>
                     )}
                 </Meta>
@@ -853,20 +858,20 @@ const HeldTurnNotice = ({ held, isRetrying, progressLabel, onRetry, onDiscard, o
             </div>
         )}
         <div className="time-actions">
-            <Button disabled={isRetrying} onClick={() => onRetry()}>
+            <Button disabled={isRetrying} onClick={() => onRetry()} data-guide-control="time-retry">
             {isRetrying ? ((notice.showProgress && progressLabel) || notice.retrying) : notice.retry}
             </Button>
             {notice.canContinue && (
-                <Button disabled={isRetrying} onClick={() => onRetry({ withoutFailedChecks: true })}>
+                <Button disabled={isRetrying} onClick={() => onRetry({ withoutFailedChecks: true })} data-guide-control="time-unchecked">
                 Continue without them
                 </Button>
             )}
             {notice.playerEvents && (
                 <>
-                <Button disabled={isRetrying || typeof onRetryWholeSkip !== "function"} onClick={() => onRetryWholeSkip?.()}>
+                <Button disabled={isRetrying || typeof onRetryWholeSkip !== "function"} data-guide-control="time-retry-all" onClick={() => onRetryWholeSkip?.()}>
                 Retry the whole skip
                 </Button>
-                <Button disabled={isRetrying} onClick={() => onRetry({ keep: true })}>
+                <Button disabled={isRetrying} onClick={() => onRetry({ keep: true })} data-guide-control="time-keep">
                 Keep it and move on
                 </Button>
                 </>
@@ -875,11 +880,11 @@ const HeldTurnNotice = ({ held, isRetrying, progressLabel, onRetry, onDiscard, o
                 slow model can take minutes, and a cancelled one leaves the turn
                 held (simulationStatus.js attemptHeldTurn). */}
             {isRetrying && typeof onCancel === "function" ? (
-                <Button onClick={onCancel}>
+                <Button onClick={onCancel} data-guide-control="time-cancel-retry">
                 Cancel
                 </Button>
             ) : notice.playerEvents ? null : (
-                <Button disabled={isRetrying} risk onClick={onDiscard}>
+                <Button disabled={isRetrying} risk onClick={onDiscard} data-guide-control="time-discard">
                 Discard the turn
                 </Button>
             )}
@@ -982,19 +987,19 @@ const TimelineSkipPanel = ({
         return undefined;
     }, [choice, customDays, customLanding, blocked]);
     const jumpOptions = [
-        { label: "6 hours", sublabel: jumpLandingLabel(currentDate, 0.25), days: 0.25 },
-        { label: "1 day", sublabel: jumpLandingLabel(currentDate, 1), days: 1 },
-        { label: "3 days", sublabel: jumpLandingLabel(currentDate, 3), days: 3 },
-        { label: "1 week", sublabel: jumpLandingLabel(currentDate, 7), days: 7 },
-        { label: "1 month", sublabel: jumpLandingLabel(currentDate, 30), days: 30 },
-        { label: "3 months", sublabel: jumpLandingLabel(currentDate, 90), days: 90 },
-        { label: "6 months", sublabel: jumpLandingLabel(currentDate, 180), days: 180 },
-        { label: "1 year", sublabel: jumpLandingLabel(currentDate, 365), days: 365 },
+        { label: "6 hours", sublabel: jumpLandingLabel(currentDate, 0.25), days: 0.25, control: "time-six-hours" },
+        { label: "1 day", sublabel: jumpLandingLabel(currentDate, 1), days: 1, control: "time-day" },
+        { label: "3 days", sublabel: jumpLandingLabel(currentDate, 3), days: 3, control: "time-three-days" },
+        { label: "1 week", sublabel: jumpLandingLabel(currentDate, 7), days: 7, control: "time-week" },
+        { label: "1 month", sublabel: jumpLandingLabel(currentDate, 30), days: 30, control: "time-month" },
+        { label: "3 months", sublabel: jumpLandingLabel(currentDate, 90), days: 90, control: "time-three-months" },
+        { label: "6 months", sublabel: jumpLandingLabel(currentDate, 180), days: 180, control: "time-six-months" },
+        { label: "1 year", sublabel: jumpLandingLabel(currentDate, 365), days: 365, control: "time-year" },
     ];
     // Some hours of somebody's own day end in its next part, and not on another date (runtime/lifeClock.js).
     if (person) {
         const { days, told } = hoursOn(person);
-        jumpOptions[0] = { label: "A few hours", sublabel: jumpLandingLabel(currentDate, days), more: told, days: 0.25 };
+        jumpOptions[0] = { label: "A few hours", sublabel: jumpLandingLabel(currentDate, days), more: told, days: 0.25, control: "time-few-hours" };
     }
 
     const preset = jumpOptions.find(opt => opt.days === choice);
@@ -1028,7 +1033,8 @@ const TimelineSkipPanel = ({
                             {marks > 0 && <Scale count={marks} current={marks - 1}>
                                 <span>Today</span><span data-no-translate>{landing}</span>
                             </Scale>}
-                            <Button primary onClick={start} disabled={blocked || (custom && !customLanding)}>
+                            <Button primary onClick={start} disabled={blocked || (custom && !customLanding)}
+                                data-guide-control={person ? "time-start-life" : "time-start-country"}>
                                 Let time pass
                                 <small>{automatic ? (person ? "Until something needs me" : "The AI chooses where to stop")
                                     : custom ? (customLanding ? "Custom duration" : "Choose a length of time")
@@ -1053,10 +1059,10 @@ const TimelineSkipPanel = ({
                         <div>A time skip finished while another campaign was open, so nothing from it has been saved yet.</div>
                         <div>Apply it to write it into this campaign without asking the model again, or discard it.</div>
                         <div className="time-actions">
-                            <Button disabled={isApplyingParked} onClick={onApplyParked}>
+                            <Button disabled={isApplyingParked} onClick={onApplyParked} data-guide-control="time-apply-parked">
                                 {isApplyingParked ? "Applying the time skip…" : "Apply the time skip"}
                             </Button>
-                            <Button risk disabled={isApplyingParked} onClick={onDiscardParked}>Discard the time skip</Button>
+                            <Button risk disabled={isApplyingParked} onClick={onDiscardParked} data-guide-control="time-discard-parked">Discard the time skip</Button>
                         </div>
                     </div>
                 )}
@@ -1069,22 +1075,22 @@ const TimelineSkipPanel = ({
                         <strong>Turns could be faster.</strong>
                         <span>Your AI model{modeSuggestion.label ? <> (<span data-no-translate>{modeSuggestion.label}</span>)</> : null} can use a faster way to answer. You can change this back in Settings under AI, then How the AI answers.</span>
                         <div className="time-actions">
-                            <Button onClick={onAcceptModeSuggestion}>Yes, speed up turns</Button>
-                            <Button quiet onClick={onDeclineModeSuggestion}>No thanks</Button>
+                            <Button onClick={onAcceptModeSuggestion} data-guide-control="time-speed">Yes, speed up turns</Button>
+                            <Button quiet onClick={onDeclineModeSuggestion} data-guide-control="time-no-speed">No thanks</Button>
                         </div>
                     </div>
                 )}
                 {sceneInProgress && (
                     <div className="time-warning">
                         <div>A scene is in progress. Time stands still until it ends or is set aside.</div>
-                        <Button onClick={openInteractiveEvent}>Return to the scene</Button>
+                        <Button onClick={openInteractiveEvent} data-guide-control="time-resume">Return to the scene</Button>
                     </div>
                 )}
                 {!sceneInProgress && offeredInteractive && (
                     <div className="time-warning">
                         <strong data-no-translate>{offeredInteractive.title}</strong>
                         <div>You can still play this scene. The next time skip lets it pass.</div>
-                        <Button onClick={openInteractiveEvent}>Play it out</Button>
+                        <Button onClick={openInteractiveEvent} data-guide-control="time-play">Play it out</Button>
                     </div>
                 )}
                 <div className="time-today">
@@ -1093,7 +1099,7 @@ const TimelineSkipPanel = ({
                         <h3 data-no-translate>{formatGameDateReadable(currentDate, "D MMMM YYYY") || dayjs(currentDate).format("D MMMM YYYY")}</h3>
                     </div>
                     {canUndo && (
-                        <Button quiet title={undoCount === 1 ? "1 turn can be undone" : `${undoCount} turns can be undone`}
+                        <Button quiet data-guide-control="time-undo" title={undoCount === 1 ? "1 turn can be undone" : `${undoCount} turns can be undone`}
                             disabled={busy}
                             onClick={() => { if (!busy) onUndo(); }}>
                             <Icon name="undo" />Undo last turn
@@ -1110,7 +1116,7 @@ const TimelineSkipPanel = ({
                         ))}
                         {(onAutoJump || onUntil) && (
                             <Row data-until={person ? "needed" : "auto"} aria-pressed={automatic} disabled={blocked}
-                                onClick={() => setChoice("auto")}>
+                                data-guide-control={person ? "time-needed" : "time-auto"} onClick={() => setChoice("auto")}>
                                 <b>{person ? "Until something needs me" : "Auto-jump"}</b>
                                 <Meta>{person ? "Week by week, for a month at most, until somebody waits for you or something is yours to decide" : "The AI chooses where to stop"}</Meta>
                             </Row>
@@ -1120,12 +1126,12 @@ const TimelineSkipPanel = ({
                 <Section className="time-custom">
                     <Label as="label" htmlFor="oh-tl-amount">Custom duration</Label>
                     <div>
-                        <Field id="oh-tl-amount" type="number" min="1" step="any" value={customValue}
+                        <Field id="oh-tl-amount" data-guide-control="time-amount" type="number" min="1" step="any" value={customValue}
                             onFocus={() => setChoice("custom")}
                             onChange={event => { setChoice("custom"); setCustomValue(event.target.value); }}
                             onKeyDown={event => { if (event.key === "Enter") runCustomJump(); }}
                             disabled={blocked} />
-                        <select className="orb-field" aria-label="Days, weeks, months or years" value={customUnit}
+                        <select className="orb-field" aria-label="Days, weeks, months or years" data-guide-control="time-unit" value={customUnit}
                             onChange={event => { setChoice("custom"); setCustomUnit(event.target.value); }} disabled={blocked}>
                             {!person && <option value="hours">hours</option>}
                             <option value="days">days</option>
@@ -1305,23 +1311,23 @@ const TimelineHistoryPanel = ({
                         : `Stop the round after "${last.title}"? The ${remaining} events not yet revealed will be discarded — they never happen — and the date becomes ${formatDate(last.date)}. You can still undo the round afterwards.`}
                     </p>
                     <div className="dispatch-line">
-                        <Button risk onClick={handleInterveneClick}>Stop here</Button>
-                        <Button onClick={() => setInterveneState({ recordId: record.id, state: "idle" })}>Keep going</Button>
+                        <Button risk onClick={handleInterveneClick} data-guide-control="time-stop">Stop here</Button>
+                        <Button onClick={() => setInterveneState({ recordId: record.id, state: "idle" })} data-guide-control="time-keep-going">Keep going</Button>
                     </div>
                 </div>
             ) : (
                 <div className="dispatch-line">
                     <Figure aria-live="polite">{revealed} / {total}</Figure>
                     {canStop && (
-                        <Button quiet onClick={handleInterveneClick} disabled={intervening === "working"}
+                        <Button quiet onClick={handleInterveneClick} data-guide-control="time-intervene" disabled={intervening === "working"}
                             title="Stop the round here. The events you have seen stand. The rest never happen.">
                             {intervening === "working" ? "Stopping the round…" : "End round here"}
                         </Button>
                     )}
-                    <Button quiet disabled={intervening === "working"} onClick={() => advance(onRevealAll)}>
+                    <Button quiet disabled={intervening === "working"} onClick={() => advance(onRevealAll)} data-guide-control="time-reveal">
                         Show all events ({remaining} more)
                     </Button>
-                    <Button disabled={intervening === "working"} onClick={() => advance(onRevealNextEvent)}>
+                    <Button disabled={intervening === "working"} onClick={() => advance(onRevealNextEvent)} data-guide-control="time-next">
                         Next event <Icon name="next" />
                     </Button>
                 </div>
@@ -1334,7 +1340,7 @@ const TimelineHistoryPanel = ({
             {record && (
                 <div className="dispatch-tools">
                     <Meta>{roundLabel(record)}</Meta>
-                    {!generating && readingTurn && categories.length > 0 && <select className="orb-field" aria-label="Filter events by subject"
+                    {!generating && readingTurn && categories.length > 0 && <select className="orb-field" aria-label="Filter events by subject" data-guide-control="time-filter"
                         value={filter ?? ""} onChange={e => setCategory({ key: turnKey, tag: e.target.value })}>
                         <option value="">All subjects</option>
                         {categories.map(tag => <option key={tag} value={tag}>{tag}</option>)}
@@ -1356,7 +1362,7 @@ const TimelineHistoryPanel = ({
             {generating ? (
                 <div className="dispatch-wait">
                     <SkipProgressRow {...progress} centered />
-                    {record?.events.length > 0 && <Button quiet onClick={() => onPreview(true)}>Show live events</Button>}
+                    {record?.events.length > 0 && <Button quiet onClick={() => onPreview(true)} data-guide-control="time-live">Show live events</Button>}
                 </div>
             ) : mine ? <LifeDays active={isOpen} round={record?.diaryRound} from={record?.fromDate} to={record?.toDate} /> : readingLong ? (
                 <StorylinesList {...longStories} formatDate={formatDate} roundEvents={record?.events ?? []} />
@@ -1373,7 +1379,7 @@ const TimelineHistoryPanel = ({
                             {warning}
                             <div className="dispatch-line">
                                 {typeof buildDebugIncident === "function" && (
-                                    <Button onClick={report.onClick} disabled={report.busy}
+                                    <Button onClick={report.onClick} disabled={report.busy} data-guide-control="time-log"
                                         title={report.loggingOn
                                             ? "Saves the diagnostics log as a file, with this turn's details — what was attempted and the raw model response — at the top. Attach the file to your bug report. No API key is included; the model's response may quote your campaign."
                                             : "Copies this turn's details — what was attempted, game/provider context, and the raw model response. Diagnostics logging is off — turn it on in Settings → Diagnostics to save the full log instead."}>
@@ -1381,7 +1387,7 @@ const TimelineHistoryPanel = ({
                                     </Button>
                                 )}
                                 {typeof onRollbackTurn === "function" && (canRollbackTurn || rollbackState === "working") && (
-                                    <Button risk onClick={handleRollbackClick} disabled={rollbackState === "working"}
+                                    <Button risk onClick={handleRollbackClick} data-guide-control="time-rollback" disabled={rollbackState === "working"}
                                         title="Undoes this turn and restores the world to how it was before the jump, so you can fix the provider settings and try again.">
                                         <Icon name="undo" />{rollbackState === "working" ? "Rolling back…" : "Rollback turn"}
                                     </Button>
@@ -1391,14 +1397,14 @@ const TimelineHistoryPanel = ({
                     )}
                     {!current ? (
                         <>
-                            {!live && <p>{record ? "No world events were recorded for this time skip." : "Let time pass to read the first events."}</p>}
+                            {!live && <p data-guide-control={record ? "time-empty" : "time-first"}>{record ? "No world events were recorded for this time skip." : "Let time pass to read the first events."}</p>}
                             {endNotes}
                         </>
                     ) : (
                         <div className="dispatch-pages" data-view={view} data-single={visible.length === 1 || undefined}>
                             <Scroll className="dispatch-index" as="nav" aria-label="Events this turn">
                                 {visible.map((event, i) => (
-                                    <Row key={event.id} current={event === current} ref={event === current ? row : null}
+                                    <Row key={event.id} current={event === current} data-guide-control="time-read" ref={event === current ? row : null}
                                         onClick={() => pick(event)}
                                         onKeyDown={e => {
                                             const delta = { ArrowUp: -1, ArrowDown: 1 }[e.key];
@@ -1431,7 +1437,7 @@ const TimelineHistoryPanel = ({
                         </div>
                     )}
                     {progress && <SkipProgressRow {...progress} />}
-                    {live && <Button quiet onClick={() => onPreview(false)}>Show progress</Button>}
+                    {live && <Button quiet onClick={() => onPreview(false)} data-guide-control="time-progress">Show progress</Button>}
                 </div>
             )}
         </MapPanel>

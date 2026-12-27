@@ -135,10 +135,10 @@ export const Launcher = ({ isOpen, title, icon, count = 0, onToggle }) => (
 // ---- Events: their own days ----------------------------------------------------------------
 
 // Pressed twice: what it takes away does not come back.
-const Twice = ({ children, sure, disabled, onDo, className }) => {
+const Twice = ({ guide, children, sure, disabled, onDo, className }) => {
     const [asked, setAsked] = useState(false);
     return (
-        <Button quiet={!asked} risk={asked} className={className} disabled={disabled}
+        <Button data-guide-control={guide} quiet={!asked} risk={asked} className={className} disabled={disabled}
             onBlur={() => setAsked(false)} onClick={() => {
                 if (asked) onDo();
                 setAsked(!asked);
@@ -157,7 +157,7 @@ const Scene = ({ lines, disabled = false, onTakeBack = null }) => (
         ? (
             <React.Fragment key={index}>
             <p data-no-translate className={line.me ? "is-mine" : ""}><b>{line.who}</b> <Words text={line.says} /></p>
-            {line.me && onTakeBack && <Twice className="journal-retract" disabled={disabled} sure="Take back this and all that followed?" onDo={() => onTakeBack(index)}>Take back</Twice>}
+            {line.me && onTakeBack && <Twice guide="life-retract-line" className="journal-retract" disabled={disabled} sure="Take back this and all that followed?" onDo={() => onTakeBack(index)}>Take back</Twice>}
             </React.Fragment>
         )
         : <p key={index} data-no-translate className={line.says.length > PROSE_FROM ? "is-told is-prose" : "is-told"}>{line.says}</p>))}
@@ -175,12 +175,12 @@ const After = ({ entry, disabled, isLast, canGoBack, onPage, onBusy }) => {
     return (
         <div className="journal-actions" data-life-after={entry.id}>
         {!sceneClosed(entry) && <>
-        {saying && !working && <Write as="input" autoFocus disabled={disabled} aria-label="What do you want to see?" placeholder="Somebody has seen it, and tells the others…" maxLength={300} value={wish} onChange={(event) => setWish(event.target.value)} onKeyDown={(event) => { if (!disabled && event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void next(); } }} />}
-        <Button disabled={disabled || working} onClick={next}>{working ? "Writing what happens next…" : "See what happens next"}</Button>
-        {!saying && !working && <Button quiet disabled={disabled} onClick={() => setSaying(true)}>Say what you want to see</Button>}
+        {saying && !working && <Write data-guide-control="life-wish" as="input" autoFocus disabled={disabled} aria-label="What do you want to see?" placeholder="Somebody has seen it, and tells the others…" maxLength={300} value={wish} onChange={(event) => setWish(event.target.value)} onKeyDown={(event) => { if (!disabled && event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void next(); } }} />}
+        <Button data-guide-control="life-continue-page" disabled={disabled || working} onClick={next}>{working ? "Writing what happens next…" : "See what happens next"}</Button>
+        {!saying && !working && <Button data-guide-control="life-ask-to-see" quiet disabled={disabled} onClick={() => setSaying(true)}>Say what you want to see</Button>}
         </>}
-        {!working && entry.kind === "next" && <Twice disabled={disabled} sure="Take this event back?" onDo={() => attempt(async () => { await takeBack({ entryId: entry.id }); })}>Take this event back</Twice>}
-        {!working && !isLast && canGoBack && <Twice disabled={disabled} sure="What came after this never happened. Go back?" onDo={() => { onPage(null, entry.id); window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entry.id } })); }}>Go back to this moment</Twice>}
+        {!working && entry.kind === "next" && <Twice guide="life-retract-page" disabled={disabled} sure="Take this event back?" onDo={() => attempt(async () => { await takeBack({ entryId: entry.id }); })}>Take this event back</Twice>}
+        {!working && !isLast && canGoBack && <Twice guide="life-rewind-page" disabled={disabled} sure="What came after this never happened. Go back?" onDo={() => { onPage(null, entry.id); window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entry.id } })); }}>Go back to this moment</Twice>}
         {error && <div role="alert" className="journal-error">{error}</div>}
         </div>
     );
@@ -199,7 +199,7 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
     // (What could be done there, to be sent as it is or changed first: AI/personDeeds.js.)
     const could = said ? null : entry.could?.length > 0 && (
         <div className="journal-ideas">
-        {entry.could.map((deed) => <Button key={deed} data-no-translate disabled={disabled} onClick={() => { setOpen(true); offer(deed); }}>{deed}</Button>)}
+        {entry.could.map((deed) => <Button data-guide-control="life-scene-idea" key={deed} data-no-translate disabled={disabled} onClick={() => { setOpen(true); offer(deed); }}>{deed}</Button>)}
         </div>
     );
     const send = async () => {
@@ -225,13 +225,13 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
         catch { setError("That could not be saved. Try again."); }
         finally { onBusy(false); }
     };
-    const finish = <Button quiet disabled={disabled} onClick={end}>End scene</Button>;
+    const finish = <Button data-guide-control="life-end-scene" quiet disabled={disabled} onClick={end}>End scene</Button>;
     // (A match, an exam, a duel: it can still go either way, and what they do now decides it.)
     const hangs = entry.hangs && !said ? <p className="journal-warning">{(entry.lines ?? []).some((line) => line.me) ? "It is not decided yet. What do you do now?" : "It can still go either way, and it is up to you. What do you do?"}</p> : null;
     if (!open) return <>
         {hangs}{could}
         <div className="journal-end">
-            <Button disabled={disabled} onClick={() => { setOpen(true); window.setTimeout(() => box.current?.focus(), 0); }}>Step in</Button>
+            <Button data-guide-control="life-step-in" disabled={disabled} onClick={() => { setOpen(true); window.setTimeout(() => box.current?.focus(), 0); }}>Step in</Button>
             {finish}
         </div>
         {error && <div role="alert" className="journal-error">{error}</div>}
@@ -244,9 +244,9 @@ const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, o
         {could}
         {!said && !disabled && prompt}
         <div className="journal-write">
-        <Write ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => write(event.target.value)}
+        <Write data-guide-control="life-scene-draft" ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => write(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <Button disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</Button>
+        <Button data-guide-control="life-go-on" disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</Button>
         </div>
         {!said && <div className="journal-end">
             {entry.alone && <p>Nobody is with you any more. You can still do something here, or go on with your day.</p>}
@@ -298,7 +298,7 @@ export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, re
     </Day>
     </Paper>
     {sceneClosed(entry) && <Meta role="status">{entry.hangs ? "Scene ended. The outcome will appear when time passes." : "Scene ended"}</Meta>}
-    {!past && entry.kind === "heard" && <Button disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</Button>}
+    {!past && entry.kind === "heard" && <Button data-guide-control="life-write-back" disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</Button>}
     {error && <div role="alert" className="journal-error">{error}</div>}
     {open && <StepIn key={again.count} entry={entry} disabled={disabled || busy} onBusy={setBusy} again={again.said} rewinds={rewinds} onBack={onBack} />}
     {after && after(busy, setBusy)}
@@ -366,10 +366,10 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
                 <nav className="journal-turner orb-nav" aria-label="Your new days" data-life-page={at + 1}>
                     <Scale count={pages.length} current={at} />
                     <div>
-                        <Button disabled={at === 0} onClick={() => turnTo(at - 1)}><Icon name="back" /> Back</Button>
+                        <Button data-guide-control="life-previous-page" disabled={at === 0} onClick={() => turnTo(at - 1)}><Icon name="back" /> Back</Button>
                         <Figure aria-live="polite" data-no-translate>{at + 1} / {pages.length}</Figure>
-                        {reading && <Button quiet onClick={() => turnTo(pages.length - 1)}>Skip to the end</Button>}
-                        {reading && <Button onClick={() => turnTo(at + 1)}>Next page <Icon name="next" /></Button>}
+                        {reading && <Button data-guide-control="life-last-page" quiet onClick={() => turnTo(pages.length - 1)}>Skip to the end</Button>}
+                        {reading && <Button data-guide-control="life-next-page" onClick={() => turnTo(at + 1)}>Next page <Icon name="next" /></Button>}
                     </div>
                 </nav>
             )}
@@ -379,10 +379,10 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
                 {!turnRunning && person.asks.filter((ask) => from && to && compareGameDates(ask.date, from) >= 0 && compareGameDates(ask.date, to) <= 0).map(ask => (
                     <div key={`${ask.who}-${ask.date}`} className="journal-request">
                         <div data-no-translate><strong>{ask.who}</strong><p>{ask.text}</p></div>
-                        <Button onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
+                        <Button data-guide-control="life-answer" onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
                     </div>
                 ))}
-                {!turnRunning && <Button onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
+                {!turnRunning && <Button data-guide-control="life-next-plan" onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
             </>}
         </div>
     );

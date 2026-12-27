@@ -239,12 +239,12 @@ const Pill = ({ children, color, bg, title }) => (
   </span>
 );
 
-const Chip = ({ active, children, onClick, title }) => (
+const Chip = ({ active, children, onClick, title, guide }) => (
   <button
     type="button"
     className="oh-tap-row"
     title={title}
-    aria-pressed={active}
+    aria-pressed={active} data-guide-control={guide}
     onClick={onClick}
     style={{
       ...chipBase,
@@ -355,12 +355,13 @@ const PRIORITY_PILL = {
 // A three-segment control rather than a <select>: there are exactly three values,
 // the current one has to be readable at a glance on a card the player is scanning,
 // and a dropdown would hide the setting behind a click on every card.
+const priorityControls = { high: "gov-high", normal: "gov-normal", low: "gov-low" };
 const PrioritySwitch = ({ busy, onSelect, value }) => (
   <div className="project-priority" role="group" aria-label="Priority">
     <Meta>Priority</Meta>
     {PRIORITY_OPTIONS.map(option => (
       <Button key={option.key} quiet disabled={busy} title={option.label} aria-label={option.label}
-        aria-pressed={value === option.key} onClick={() => onSelect(option.key)}>
+        aria-pressed={value === option.key} data-guide-control={priorityControls[option.key]} onClick={() => onSelect(option.key)}>
         {option.short}
       </Button>
     ))}
@@ -570,6 +571,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
           type="button"
           className="oh-tap-row"
           style={ghostButtonStyle}
+          data-guide-control={mine ? "gov-brief" : "gov-foreign-brief"}
           onClick={() => onAskAdvisor(mine
             ? buildBriefPrompt(project)
             : buildForeignBriefPrompt(project, ownerLabel))}
@@ -587,6 +589,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             type="button"
             className="oh-tap-row"
             style={ghostButtonStyle}
+            data-guide-control="gov-counter"
             onClick={() => onAskAdvisor(buildCounterPrompt(project, ownerLabel))}
             onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-risk-bg)"; }}
             onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
@@ -599,6 +602,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             type="button"
             className="oh-tap-row"
             style={ghostButtonStyle}
+            data-guide-control="gov-project-map"
             onClick={() => onShowOnMap(project)}
             onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-hover)"; }}
             onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
@@ -612,6 +616,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             aria-expanded={expanded}
             className="oh-tap-row"
             style={ghostButtonStyle}
+            data-guide-control="gov-activity"
             onClick={() => onToggleExpand(project.id)}
             onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-hover)"; }}
             onMouseLeave={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}
@@ -664,6 +669,7 @@ const ProjectCard = memo(({ project, gameDate, round, eventTitles, expanded, bus
             className="oh-tap-row"
             disabled={busy}
             title="Close this out. It stays on the board under Closed, keeping the progress it reached."
+            data-guide-control={confirmingAbandon ? "gov-confirm-abandon" : "gov-abandon"}
             onClick={() => {
               if (!confirmingAbandon) { setConfirmingAbandon(true); return; }
               setConfirmingAbandon(false);
@@ -873,6 +879,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
             ref={searchRef}
             className="oh-tap-row"
             value={needle}
+            data-guide-control="gov-tag-search"
             onChange={(event) => setNeedle(event.target.value)}
             onKeyDown={(event) => {
               // Not while an input method is composing: Down picks a candidate there.
@@ -907,6 +914,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
           type="button"
           className="oh-tap-row"
           aria-disabled={noneTicked}
+          data-guide-control="gov-tags-clear"
           onClick={() => { if (!noneTicked) onClear(); }}
           style={{
             ...ghostButtonStyle,
@@ -952,6 +960,7 @@ const TagMenuBody = ({ id, maxHeight, onClear, onToggle, selected, tags }) => {
                 role="menuitemcheckbox"
                 aria-checked={checked}
                 className="oh-tap-row"
+                data-guide-control="gov-tag"
                 onClick={() => onToggle(tag)}
                 onMouseEnter={canHover ? lightTagRow : undefined}
                 onMouseLeave={canHover ? dimTagRow : undefined}
@@ -1048,6 +1057,7 @@ const TagMenu = ({ maxHeight, onClear, onOpenChange, onToggle, open, selected, t
         aria-controls={open ? menuId : undefined}
         aria-label={selected.length > 0 ? `Tags, ${selected.length} selected` : undefined}
         title="Show only the entries that carry any of the tags you tick"
+        data-guide-control="gov-tags"
         onClick={() => onOpenChange(!open)}
         style={{
           ...chipBase,
@@ -1445,6 +1455,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
             </span>
             <input
               value={query}
+              data-guide-control="gov-project-search"
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search projects…"
               aria-label="Search projects"
@@ -1469,6 +1480,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
               className="oh-tap-row"
               value={sortKey}
               aria-label="Sort projects"
+              data-guide-control="gov-sort"
               onChange={(event) => setSortKey(event.target.value)}
               style={selectStyle}
               data-no-translate
@@ -1479,23 +1491,23 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
                 </option>
               ))}
             </select>
-            <Chip active={owner === "all"} onClick={() => setOwner("all")} title={`Everything on the board (${projects.length})`}>
+            <Chip active={owner === "all"} guide="gov-owners" onClick={() => setOwner("all")} title={`Everything on the board (${projects.length})`}>
               All
             </Chip>
-            <Chip active={owner === "mine"} onClick={() => setOwner("mine")} title="Your own projects and operations — the ones you can set a priority on or call off">
+            <Chip active={owner === "mine"} guide="gov-mine" onClick={() => setOwner("mine")} title="Your own projects and operations — the ones you can set a priority on or call off">
               Mine{mineCount > 0 ? ` (${mineCount})` : ""}
             </Chip>
             {/* Only when there is something to show. A chip reading "Foreign (0)"
                 on a board with no rival programmes on it is a dead control that
                 tells the player the filter is broken. */}
             {foreignCount > 0 && (
-              <Chip active={owner === "foreign"} onClick={() => setOwner("foreign")} title="Other powers' efforts your services have learned of. You track these; you do not run them.">
+              <Chip active={owner === "foreign"} guide="gov-foreign" onClick={() => setOwner("foreign")} title="Other powers' efforts your services have learned of. You track these; you do not run them.">
                 Foreign ({foreignCount})
               </Chip>
             )}
             {closedCount > 0 && (
               <Chip
-                active={showClosed}
+                active={showClosed} guide={showClosed ? "gov-running" : "gov-closed"}
                 onClick={() => setShowClosed((value) => !value)}
                 title={showClosed
                   ? `Showing closed entries only — switch back to the ${openCount} still running`
@@ -1549,10 +1561,10 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
             <h3>Plan your first project</h3>
             <p>Your advisor and events add long-term work here. Choose a question to edit before sending it to your advisor.</p>
             <div>
-              <Button onClick={() => askAdvisor(uiString("Help me plan a new project. Ask what I want to achieve, then suggest a first step and a milestone. Wait for my approval before adding it to the board."))}>
+              <Button data-guide-control="gov-plan" onClick={() => askAdvisor(uiString("Help me plan a new project. Ask what I want to achieve, then suggest a first step and a milestone. Wait for my approval before adding it to the board."))}>
                 <Icon name="orders" />Plan a project
               </Button>
-              <Button quiet onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}>
+              <Button quiet data-guide-control="gov-backfill" onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}>
                 <Icon name="person" />Find existing projects
               </Button>
             </div>
@@ -1562,7 +1574,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
         {recovery && (
           <section className="projects-empty">
             <p>{showClosed ? "No closed projects in this view." : "No running projects in this view."}</p>
-            <Button onClick={recover}>{recovery.label}</Button>
+            <Button data-guide-control="gov-recover" onClick={recover}>{recovery.label}</Button>
           </section>
         )}
 
@@ -1596,6 +1608,7 @@ const ProjectsBoard = ({ projects, isOpen, onOpenAdvisor, mapRef }) => {
           <button
             type="button"
             className="oh-tap-row"
+            data-guide-control="gov-backfill"
             onClick={() => askAdvisor(uiString(PROJECTS_BACKFILL_PROMPT))}
             style={{ ...ghostButtonStyle, marginTop: "0.2rem", padding: "0.45rem" }}
             onMouseEnter={(event) => { event.currentTarget.style.background = "var(--orb-raised)"; }}

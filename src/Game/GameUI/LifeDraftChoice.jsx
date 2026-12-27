@@ -22,8 +22,8 @@ export function useDraftChoice(draft, setDraft, box) {
     const prompt = choice && choice.draft === draft && (
         <div className="life-draft-choice" role="group" aria-label="Replace your draft?">
             <Meta as="p" role="status"><span>Replace your draft?</span>{" "}<span data-no-translate>{choice.suggestion}</span></Meta>
-            <Button onClick={() => fill(draft)}>Keep my draft</Button>
-            <Button risk onClick={() => fill(choice.suggestion)}>Replace draft</Button>
+            <Button data-guide-control="life-keep-draft" onClick={() => fill(draft)}>Keep my draft</Button>
+            <Button data-guide-control="life-replace-draft" risk onClick={() => fill(choice.suggestion)}>Replace draft</Button>
         </div>
     );
     return { write, offer, prompt };

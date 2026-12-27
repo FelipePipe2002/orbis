@@ -584,6 +584,7 @@ const DiplomaticRelationRow = ({ relation, expanded, onToggle, onPick }) => {
             <button
                 type="button"
                 className="oh-tap-row"
+                data-guide-control="gov-relation"
                 onClick={onToggle}
                 aria-expanded={expanded}
                 aria-label={`Details for ${relation.counterpartName}`}
@@ -601,7 +602,7 @@ const DiplomaticRelationRow = ({ relation, expanded, onToggle, onPick }) => {
                 <div className="oh-country-relation-detail" style={{ background: "var(--orb-sunken)", padding: "0.55rem 0.7rem 0.65rem" }}>
                     <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", lineHeight: 1.5, overflowWrap: "anywhere" }}>{relation.summary || "Tracked bilateral relationship."}</div>
                     {onPick && relation.counterpart && (
-                        <button type="button" className="oh-tap-row" onClick={() => onPick(relation.counterpart)} style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.5rem", padding: 0, textAlign: "start" }}>Inspect country ›</button>
+                        <button type="button" className="oh-tap-row" data-guide-control="gov-counterpart" onClick={() => onPick(relation.counterpart)} style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.5rem", padding: 0, textAlign: "start" }}>Inspect country ›</button>
                     )}
                 </div>
             )}
@@ -664,6 +665,7 @@ const GroupsOnTerritory = ({ world, targetCountry, isPlayer, mapRef }) => {
                 type="button"
                 className="oh-tap-row"
                 disabled={!canShow}
+                data-guide-control="gov-group"
                 onClick={() => show(row.bounds)}
                 title={canShow ? "Show on the map" : undefined}
                 style={{ alignItems: "flex-start", background: "none", border: "none", borderTop: index ? "1px solid var(--orb-line-soft)" : "none", color: "inherit", cursor: canShow ? "pointer" : "default", display: "flex", gap: "0.55rem", padding: "0.55rem 0.65rem", textAlign: "start", width: "100%" }}
@@ -842,6 +844,7 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                         <button
                             type="button"
                             className="oh-tap-row"
+                            data-guide-control="gov-subject"
                             onClick={() => onPick(row.puppetKey)}
                             aria-label={`Inspect ${row.puppetName}`}
                             style={{ background: "none", border: 0, color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, maxWidth: "100%", overflow: "hidden", padding: 0, textAlign: "start", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
@@ -881,12 +884,14 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     aria-label="Search bilateral relations"
                     placeholder="Find country or relation…"
                     value={relationSearch}
+                    data-guide-control="gov-relation-search"
                     onChange={(event) => setRelationSearch(event.target.value)}
                     style={{ background: "var(--orb-sunken)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", flex: 1, fontSize: "var(--orb-meta)", minHeight: "2rem", minWidth: 0, padding: "0.35rem 0.55rem" }}
                 />
                 <select
                     aria-label="Sort bilateral relations"
                     value={relationSort}
+                    data-guide-control="gov-sort-relations"
                     onChange={(event) => setRelationSort(event.target.value)}
                     style={{ background: "var(--orb-panel)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontSize: "var(--orb-meta)", minHeight: "2rem", maxWidth: "8.2rem", padding: "0.3rem" }}
                 >
@@ -982,6 +987,7 @@ const DiplomacySection = ({ world, identity, targetCountry, viewerPolity, onPick
                     <button
                     type="button"
                     className="oh-tap-row"
+                    data-guide-control="gov-war-history"
                     onClick={() => showEventOnTimeline(war.timelineEventId)}
                     style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", font: "inherit", fontSize: "var(--orb-meta)", fontWeight: 700, marginTop: "0.22rem", padding: 0, textAlign: "start" }}
                     >
@@ -1392,7 +1398,7 @@ const AdvancedStatsModal = ({
                         </div>
                         <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", marginTop: "0.15rem" }}>{sampleSpan} · {visibleSamples.length} snapshot{visibleSamples.length === 1 ? "" : "s"}</div>
                     </div>
-                    <Button quiet onClick={onClose} aria-label="Close advanced statistics"><Icon name="close" /></Button>
+                    <Button quiet data-guide-control="shared-close" onClick={onClose} aria-label="Close advanced statistics"><Icon name="close" /></Button>
                 </header>
             }>
             <div className="country-chart-body" style={isMobile ? phoneSheetStyle : undefined}>
@@ -1456,7 +1462,7 @@ const AdvancedStatsModal = ({
                     <aside style={{ backgroundColor: "var(--orb-sunken)", borderLeft: "1px solid var(--orb-line-soft)", minHeight: 0, overflowY: "auto", padding: "0.9rem 0.85rem 1rem", ...(isMobile ? { borderLeft: "none", borderTop: "1px solid var(--orb-line-soft)", overflowY: "visible" } : null) }}>
                         <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>Time range</div>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginTop: "0.5rem" }}>
-                            {[['all', 'All'], ['1y', '1 year'], ['5y', '5 years'], ['10y', '10 years']].map(([key, label]) => <button key={key} type="button" className="oh-tap-row" aria-pressed={range === key} onClick={() => setRange(key)} style={advancedRangeStyle(range === key)}>{label}</button>)}
+                            {[['all', 'All'], ['1y', '1 year'], ['5y', '5 years'], ['10y', '10 years']].map(([key, label]) => <button key={key} type="button" className="oh-tap-row" data-guide-control="gov-range" aria-pressed={range === key} onClick={() => setRange(key)} style={advancedRangeStyle(range === key)}>{label}</button>)}
                         </div>
 
                         <div style={{ alignItems: "center", display: "flex", justifyContent: "space-between", marginTop: "1rem" }}>
@@ -1473,7 +1479,7 @@ const AdvancedStatsModal = ({
                                         const checked = metricKeys.includes(metric.key);
                                         const compatible = !selectedMetrics.length || selectedUnit === metric.unit || checked;
                                         return (
-                                            <button key={metric.key} type="button" className="oh-tap-row" aria-pressed={checked} onClick={() => toggleMetric(metric)} style={{ alignItems: "center", backgroundColor: checked ? `color-mix(in srgb, ${metric.color} 10%, transparent)` : "transparent", border: `1px solid ${checked ? `color-mix(in srgb, ${metric.color} 36%, transparent)` : "transparent"}`, borderRadius: "var(--orb-radius-in)", color: checked ? "var(--orb-text)" : compatible ? "var(--orb-muted)" : "var(--orb-muted)", cursor: "pointer", display: "flex", fontSize: "var(--orb-meta)", fontWeight: checked ? 700 : 650, gap: "0.45rem", padding: "0.38rem 0.45rem", textAlign: "start", width: "100%" }}>
+                                            <button key={metric.key} type="button" className="oh-tap-row" data-guide-control="gov-series" aria-pressed={checked} onClick={() => toggleMetric(metric)} style={{ alignItems: "center", backgroundColor: checked ? `color-mix(in srgb, ${metric.color} 10%, transparent)` : "transparent", border: `1px solid ${checked ? `color-mix(in srgb, ${metric.color} 36%, transparent)` : "transparent"}`, borderRadius: "var(--orb-radius-in)", color: checked ? "var(--orb-text)" : compatible ? "var(--orb-muted)" : "var(--orb-muted)", cursor: "pointer", display: "flex", fontSize: "var(--orb-meta)", fontWeight: checked ? 700 : 650, gap: "0.45rem", padding: "0.38rem 0.45rem", textAlign: "start", width: "100%" }}>
                                                 <span aria-hidden="true" style={{ alignItems: "center", backgroundColor: checked ? metric.color : "var(--orb-raised)", border: `1px solid ${checked ? metric.color : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", display: "inline-flex", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, height: "14px", justifyContent: "center", width: "14px" }}>{checked ? "✓" : ""}</span>
                                                 <span style={{ flex: 1, minWidth: 0 }}>{metric.label}</span>
                                             </button>
@@ -1550,10 +1556,10 @@ const WorldFiguresNote = ({ world, gameDate = "", startDate = "", touch }) => {
                 {every > 0 ? "A war, a blockade or another great event also updates the countries it reaches." : ""}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-                <select aria-label="How often every country is updated" className="oh-country-ranking-select" disabled={busy} value={String(every)} onChange={(event) => { const months = Number(event.target.value); void run(() => setWorldFiguresEvery(months)); }} style={{ flex: "1 1 10.5rem", fontSize: "var(--orb-small)", minHeight: touch ? "2.75rem" : "2.3rem", width: "auto" }}>
+                <select data-guide-control="gov-frequency" aria-label="How often every country is updated" className="oh-country-ranking-select" disabled={busy} value={String(every)} onChange={(event) => { const months = Number(event.target.value); void run(() => setWorldFiguresEvery(months)); }} style={{ flex: "1 1 10.5rem", fontSize: "var(--orb-small)", minHeight: touch ? "2.75rem" : "2.3rem", width: "auto" }}>
                     {REVIEW_MONTHS.map((months) => <option key={months} value={String(months)}>{EVERY_LABELS[months]}</option>)}
                 </select>
-                <button type="button" className="oh-tap" disabled={busy || current} onClick={update} style={{ ...refreshMenuButtonStyle, flex: "1 1 5.5rem", minHeight: "2.3rem", opacity: busy || current ? 0.5 : 1, textAlign: "center" }}>{busy ? "Updating…" : "Update now"}</button>
+                <button type="button" className="oh-tap" disabled={busy || current} data-guide-control="gov-update-world" onClick={update} style={{ ...refreshMenuButtonStyle, flex: "1 1 5.5rem", minHeight: "2.3rem", opacity: busy || current ? 0.5 : 1, textAlign: "center" }}>{busy ? "Updating…" : "Update now"}</button>
             </div>
             {error && <p role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{`The figures were left as they are. ${error}`}</p>}
             {said && <p role="status" style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, margin: "0.55rem 0 0" }}>{said}</p>}
@@ -1658,6 +1664,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
                     className="oh-country-ranking-select"
                     aria-label="Ranked by"
                     value={metric.key}
+                    data-guide-control="gov-compare"
                     onChange={(event) => { setMetricKey(event.target.value); setShowAll(false); }}
                     style={{ minHeight: touch ? "3rem" : "2.65rem" }}
                 >
@@ -1698,6 +1705,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
                             data-estimate={row.estimate ? "true" : undefined}
                             aria-current={open ? "true" : undefined}
                             title={mine ? "Your country" : undefined}
+                            data-guide-control="gov-country-row"
                             onClick={() => onPick(row.key)}
                         >
                             <span data-no-translate className="oh-country-ranking-rank">{String(row.rank).padStart(2, "0")}</span>
@@ -1711,7 +1719,7 @@ const RankingSection = ({ world, definition, index, playerCode, targetCountry, g
                 })}
             </div>
             {ranking.rows.length > shown.length && (
-                <button type="button" className="oh-tap-row" onClick={() => setShowAll(true)} style={{ ...refreshMenuButtonStyle, marginTop: "0.6rem", width: "100%" }}>Show every country</button>
+                <button type="button" className="oh-tap-row" data-guide-control="gov-rank-all" onClick={() => setShowAll(true)} style={{ ...refreshMenuButtonStyle, marginTop: "0.6rem", width: "100%" }}>Show every country</button>
             )}
             {ranking.rows.length === 0 && (
                 <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.8rem" }}>No country has this figure yet.</p>
@@ -2500,6 +2508,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 <button
                 type="button"
                 className="oh-tap"
+                data-guide-control="gov-refresh-menu"
                 onClick={() => setRefreshMenu(refreshMenuStep ? { target: "", step: "" } : { target: targetCountry, step: "open" })}
                 title="Refresh options"
                 aria-label="Refresh options"
@@ -2517,6 +2526,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 <button
                 type="button"
                 className="oh-tap-row"
+                data-guide-control={statSheetDefinition.custom ? "gov-custom-refresh" : "gov-refresh"}
                 onClick={() => {
                     setRefreshMenu({ target: "", step: "" });
                     loadSheet({ force: true });
@@ -2534,6 +2544,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     <button
                     type="button"
                     className="oh-tap-row"
+                    data-guide-control="gov-rebuild-question"
                     onClick={() => setRefreshMenu({ target: targetCountry, step: "confirm" })}
                     style={refreshMenuButtonStyle}
                     >Rebuild baseline from scratch</button>
@@ -2551,6 +2562,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     <button
                     type="button"
                     className="oh-tap-row"
+                    data-guide-control="gov-rebuild"
                     onClick={() => {
                         setRefreshMenu({ target: "", step: "" });
                         loadSheet({ force: true, forceReassess: true });
@@ -2560,6 +2572,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                     <button
                     type="button"
                     className="oh-tap-row"
+                    data-guide-control="gov-cancel-rebuild"
                     onClick={() => setRefreshMenu({ target: targetCountry, step: "open" })}
                     style={refreshMenuButtonStyle}
                     >Cancel</button>
@@ -2573,24 +2586,28 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
             <button
             type="button"
             aria-pressed={statsView === "politics"}
+            data-guide-control="gov-politics"
             onClick={() => setStatsView("politics")}
             style={statsSubtabStyle(statsView === "politics", touch)}
             >Politics</button>
             <button
             type="button"
             aria-pressed={statsView === "diplomacy"}
+            data-guide-control="gov-diplomacy"
             onClick={() => setStatsView("diplomacy")}
             style={statsSubtabStyle(statsView === "diplomacy", touch)}
             >Diplomacy</button>
             <button
             type="button"
             aria-pressed={statsView === "economy"}
+            data-guide-control={statSheetDefinition.custom ? "gov-national" : "gov-economy"}
             onClick={() => setStatsView("economy")}
             style={statsSubtabStyle(statsView === "economy", touch)}
             >{statSheetDefinition.custom ? "National" : "Economy"}</button>
             <button
             type="button"
             aria-pressed={statsView === "ranking"}
+            data-guide-control="gov-ranking"
             onClick={() => setStatsView("ranking")}
             style={statsSubtabStyle(statsView === "ranking", touch)}
             >Ranking</button>
@@ -2637,6 +2654,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
                 {state.error}
                 <button
                 className="oh-tap-row"
+                data-guide-control="gov-retry"
                 onClick={() => loadSheet({ force: true })}
                 style={{ background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.4rem", padding: 0 }}
                 >Try again</button>
@@ -2785,6 +2803,7 @@ const StatsPaneBody = ({ active, mapRef, requestedTarget = "", onConsumeTarget }
 
                 <button
                 type="button"
+                data-guide-control="gov-chart"
                 onClick={() => setAdvancedOpen(true)}
                 style={{ alignItems: "center", background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", cursor: "pointer", display: "flex", gap: "0.65rem", justifyContent: "space-between", marginTop: "0.9rem", padding: "0.72rem 0.8rem", textAlign: "start", width: "100%" }}
                 >

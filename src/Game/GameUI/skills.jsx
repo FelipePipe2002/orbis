@@ -33,7 +33,7 @@ const PRACTICE_TOLD = Object.freeze({ "": "Not now", some: "Now and then", daily
 
 const SkillName = ({ skill }) => (skill.general ? <b>{NAME_TOLD[skill.name]}</b> : <b data-no-translate>{skill.name}</b>);
 
-const Slider = ({ skill, label, disabled, onValue }) => <input type="range" min={0} max={100} step={1} aria-label={label} disabled={disabled} value={Math.round(skill?.value ?? 50)} onChange={(event) => onValue(Number(event.target.value))} />;
+const Slider = ({ skill, label, disabled, onValue }) => <input data-guide-control="life-skill-level" type="range" min={0} max={100} step={1} aria-label={label} disabled={disabled} value={Math.round(skill?.value ?? 50)} onChange={(event) => onValue(Number(event.target.value))} />;
 
 // `skills`: those that are settled; what everybody has and is not among them, the AI decides.
 // `life`: a life that is being lived already: nothing is left to the AI any more.
@@ -63,15 +63,15 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
       <div className="oh-skills-edit">
       {custom.map(({ skill, index }) => (
         <div key={index} className="oh-skill is-edited">
-          <input type="text" aria-label="Name of the skill" placeholder="Swimming" maxLength={SKILL_NAME_MOST} disabled={disabled} value={skill.name} onChange={(event) => put(index, { name: event.target.value, custom: true })} />
+          <input data-guide-control="life-skill-name" type="text" aria-label="Name of the skill" placeholder="Swimming" maxLength={SKILL_NAME_MOST} disabled={disabled} value={skill.name} onChange={(event) => put(index, { name: event.target.value, custom: true })} />
           <Slider skill={skill} label={skill.name || "Value of the skill"} disabled={disabled} onValue={(value) => put(index, { value })} />
           <output data-no-translate>{Math.round(skill.value)}</output>
           <small>{LEVEL_TOLD[levelOf(skill.value).word]}</small>
-          <button type="button" className="oh-skill-x" aria-label="Remove this skill" disabled={disabled} onClick={() => onChange(skills.filter((_, at) => at !== index))}><Icon name="close" /></button>
+          <button data-guide-control="life-remove-skill" type="button" className="oh-skill-x" aria-label="Remove this skill" disabled={disabled} onClick={() => onChange(skills.filter((_, at) => at !== index))}><Icon name="close" /></button>
         </div>
       ))}
       </div>
-      {custom.length < CUSTOM_MOST && <button type="button" className="oh-skills-add" disabled={disabled} onClick={() => onChange([...skills, { name: "", value: 25, set: true, custom: true }])}>+ Add a skill</button>}
+      {custom.length < CUSTOM_MOST && <button data-guide-control="life-add-skill" type="button" className="oh-skills-add" disabled={disabled} onClick={() => onChange([...skills, { name: "", value: 25, set: true, custom: true }])}>+ Add a skill</button>}
       <p className="oh-skills-hint"><span>0 has never done it, 70 could live from it, 100 is the best there has ever been.</span>{!life && <>{" "}<span>Name none and the AI finds them in what you write about yourself.</span></>}</p>
     </div>
   );
@@ -89,7 +89,7 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
     const more = skill.was !== undefined && skill.value - skill.was >= 0.05 ? Math.round((skill.value - skill.was) * 10) / 10 : 0;
     return (
       <div key={skill.name} data-life-skill={skill.name} style={{ ...cardStyle, padding: 0 }}>
-        <button type="button" className="oh-skill" aria-expanded={shown} onClick={() => setOpen(shown ? "" : skill.name)}>
+        <button data-guide-control="life-skill-detail" type="button" className="oh-skill" aria-expanded={shown} onClick={() => setOpen(shown ? "" : skill.name)}>
           <span className="oh-skill-head"><SkillName skill={skill} /><span><small>{LEVEL_TOLD[word]}</small><output data-no-translate>{Math.floor(skill.value)}<i>/100</i></output></span></span>
           <Bar value={Math.max(1, skill.value)} color={LEVEL_COLOR[word]} />
           {(skill.practice || talent || more > 0) && <em>{[talent && <span key="talent">{talent}</span>, skill.practice && <span key="practice">{PRACTICE_TOLD[skill.practice]}</span>, more > 0 && <span key="more"><span data-no-translate>+{more}</span>{" "}<span>lately</span></span>].filter(Boolean).flatMap((part, index) => (index ? [" · ", part] : [part]))}</em>}
@@ -98,7 +98,7 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
           <div className="oh-skill-more">
             <p>{skill.general && <>{GENERAL_TOLD[skill.name]}{" "}</>}<span>{MEANS_TOLD[word]}</span></p>
             <div role="group" aria-label="How much you practise it">
-              {Object.entries(PRACTICE_TOLD).map(([key, label]) => <button key={key} type="button" aria-pressed={skill.practice === key} disabled={disabled} onClick={() => onPractice(skill.name, key)}>{label}</button>)}
+              {Object.entries(PRACTICE_TOLD).map(([key, label]) => <button key={key} data-guide-control={`life-practice-${key || "none"}`} type="button" aria-pressed={skill.practice === key} disabled={disabled} onClick={() => onPractice(skill.name, key)}>{label}</button>)}
             </div>
             <p>{skill.practice === "all" ? "Nothing else exists: you learn fastest, and your health and mood pay for it." : "You practise it by yourself while time passes. What you set out to do teaches you too."}</p>
           </div>
@@ -119,8 +119,8 @@ export const SkillList = ({ skills, disabled = false, onPractice, onLearn }) => 
       <div className="oh-skills-list">{custom.sort((one, other) => other.value - one.value).map(row)}</div>
       {custom.length < CUSTOM_MOST && (
         <div className="oh-skills-new">
-          <input aria-label="Begin to learn" placeholder="Begin to learn…" value={fresh} maxLength={SKILL_NAME_MOST} disabled={disabled} onChange={(event) => setFresh(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); learn(); } }} />
-          <button type="button" className="oh-skills-add" aria-label="Add this skill" disabled={disabled || !fresh.trim()} onClick={learn}>+</button>
+          <input data-guide-control="life-learn-name" aria-label="Begin to learn" placeholder="Begin to learn…" value={fresh} maxLength={SKILL_NAME_MOST} disabled={disabled} onChange={(event) => setFresh(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); learn(); } }} />
+          <button data-guide-control="life-learn" type="button" className="oh-skills-add" aria-label="Add this skill" disabled={disabled || !fresh.trim()} onClick={learn}>+</button>
         </div>
       )}
       </section>

@@ -13,7 +13,7 @@ export function GuideButton({ topic = "actions" }) {
     const open = useContext(GuideContext);
     return open && (
         <Button quiet className="oh-tap orb-help" title="How to play" aria-label="How to play"
-            aria-haspopup="dialog" onClick={() => open(topic)}>
+            data-guide-control="shared-help" aria-haspopup="dialog" onClick={() => open(topic)}>
             <Icon name="help" />
         </Button>
     );

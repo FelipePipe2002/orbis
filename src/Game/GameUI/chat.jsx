@@ -839,7 +839,7 @@ export const MessageBubble = ({ msg, onRetry, compact = false, showTime = true, 
                 {isPlayer && msg.catchUpLabel && <Meta title={msg.catchUp || ""}>{msg.catchUpLabel}</Meta>}
                 {!isPlayer && showTime && msg.time && <Meta>{formatGameDateReadable(msg.time, "MMM D, YYYY") || msg.time}</Meta>}
                 {!isError && (
-                    <Button quiet className="talk-copy" onClick={copyMessage} title={copied ? "Copied" : "Copy message"} aria-label="Copy message">
+                    <Button quiet className="talk-copy" data-guide-control="shared-copy" onClick={copyMessage} title={copied ? "Copied" : "Copy message"} aria-label="Copy message">
                         {copied ? <Icon name="check" /> : <CopyIcon />}
                     </Button>
                 )}
@@ -2165,7 +2165,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                             {String(institution?.kind || "institution").replace(/[-_]/g, " ")}{institution?.shortName ? ` · ${institution.shortName}` : ""}{institution?.foundedDate ? ` · founded ${institution.foundedDate}` : ""}
                         </div>
                     </div>
-                    <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)" }}><EnvelopeIcon filled={unread} /></button>
+                    <button className="oh-tap" onClick={() => onToggleRead?.()} data-guide-control="talk-read" title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)" }}><EnvelopeIcon filled={unread} /></button>
                 </div>
                 {institutionView && <div style={{ padding: ".55rem 1rem", flexShrink: 0 }}><InstitutionFacts view={institutionView} /></div>}
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".15rem", padding: "0 .7rem", borderBottom: "1px solid var(--orb-line-soft)", flexShrink: 0 }}>
@@ -2197,10 +2197,10 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                 tools={(
                 <>
                 {!isInstitutional && !isLifecycleConversation && availableCountries.length > 0 && (
-                    <BarTool title="Add country to conversation" onClick={() => setShowAddMemberModal(true)}><PlusIcon /> Add Country</BarTool>
+                    <BarTool title="Add country to conversation" data-guide-control="talk-add" onClick={() => setShowAddMemberModal(true)}><PlusIcon /> Add Country</BarTool>
                 )}
-                <button className="oh-tap" onClick={() => onToggleRead?.()} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}><EnvelopeIcon filled={unread} /></button>
-                <button className="oh-tap" title={confirmingDelete ? "Click again to delete this chat" : "Delete chat"} aria-label={confirmingDelete ? "Confirm deleting this chat" : "Delete chat"} onClick={() => { if (confirmingDelete) { onDelete?.(); } else { setConfirmingDelete(true); } }} onBlur={() => setConfirmingDelete(false)} style={{ display: "flex", alignItems: "center", gap: ".3rem", background: confirmingDelete ? "var(--orb-risk-bg)" : "none", border: `1px solid ${confirmingDelete ? "var(--orb-risk-line)" : "transparent"}`, cursor: "pointer", color: confirmingDelete ? "var(--orb-risk)" : "var(--orb-risk)", fontSize: "var(--orb-small)", fontWeight: 600, fontFamily: "var(--orb-body)", padding: confirmingDelete ? ".25rem .5rem" : ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}>{confirmingDelete ? "Delete?" : <TrashIcon />}</button>
+                <button className="oh-tap" onClick={() => onToggleRead?.()} data-guide-control="talk-read" title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"} style={{ display: "flex", alignItems: "center", background: "none", border: "1px solid transparent", cursor: "pointer", color: "var(--orb-brass-lit)", padding: ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}><EnvelopeIcon filled={unread} /></button>
+                <button className="oh-tap" title={confirmingDelete ? "Click again to delete this chat" : "Delete chat"} data-guide-control="talk-delete" aria-label={confirmingDelete ? "Confirm deleting this chat" : "Delete chat"} onClick={() => { if (confirmingDelete) { onDelete?.(); } else { setConfirmingDelete(true); } }} onBlur={() => setConfirmingDelete(false)} style={{ display: "flex", alignItems: "center", gap: ".3rem", background: confirmingDelete ? "var(--orb-risk-bg)" : "none", border: `1px solid ${confirmingDelete ? "var(--orb-risk-line)" : "transparent"}`, cursor: "pointer", color: confirmingDelete ? "var(--orb-risk)" : "var(--orb-risk)", fontSize: "var(--orb-small)", fontWeight: 600, fontFamily: "var(--orb-body)", padding: confirmingDelete ? ".25rem .5rem" : ".3rem", borderRadius: "var(--orb-radius-in)", lineHeight: 1 }}>{confirmingDelete ? "Delete?" : <TrashIcon />}</button>
                 </>
                 )}>
                     {isEditingTitle ? (
@@ -2416,7 +2416,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                         <button
                         type="button"
                         className="oh-tap"
-                        onClick={() => setMakeDemand((on) => !on)}
+                        data-guide-control="talk-demand" onClick={() => setMakeDemand((on) => !on)}
                         aria-pressed={makeDemand}
                         title={makeDemand ? "This message is a demand. Click to send it as an ordinary message." : `Make this message a demand of ${countries[0]?.name}`}
                         style={{ background: makeDemand ? "var(--orb-watch-bg)" : "var(--orb-raised)", border: `1px solid ${makeDemand ? "var(--orb-line-chosen)" : "var(--orb-line-soft)"}`, borderRadius: "var(--orb-radius-in)", color: makeDemand ? "var(--orb-brass-bright)" : "var(--orb-text)", cursor: "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 700, height: "2.5rem", padding: "0 0.6rem" }}
@@ -2808,8 +2808,8 @@ const puppetMarkersFor = (world, player) => {
 };
 
 // One conversation of the list: who, what it is about, the last words.
-export const ThreadRow = ({ unread = false, onClick, face, title, meta = "", marked = false, preview = "", plain = false, current = false, ...props }) => (
-    <Row data-diplomacy-thread-row="modern" className="talk-person" current={current} onClick={onClick}
+export const ThreadRow = ({ guidePrefix, unread = false, onClick, face, title, meta = "", marked = false, preview = "", plain = false, current = false, ...props }) => (
+    <Row data-diplomacy-thread-row="modern" data-guide-control={guidePrefix === "life" ? "life-contact" : "talk-contact"} className="talk-person" current={current} onClick={onClick}
         data-unread={unread || undefined} onKeyDown={props.onKeyDown}>
         {face}
         <span className="talk-person-content">
@@ -2852,12 +2852,12 @@ const ChatListItem = ({ chat, playerCountry, onClick, onDelete, onToggleRead, un
             )}
         />
         <div className="talk-manage">
-            <Button quiet onClick={onToggleRead} title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"}>
+            <Button quiet onClick={onToggleRead} data-guide-control="talk-read" title={unread ? "Mark as read" : "Mark as unread"} aria-label={unread ? "Mark as read" : "Mark as unread"}>
                 <EnvelopeIcon filled={unread} />
             </Button>
             <Button quiet={!confirming} risk={confirming} onBlur={() => setConfirming(false)}
                 onClick={() => { if (confirming) onDelete(); else setConfirming(true); }}
-                title={confirming ? "Click again to delete this chat" : "Delete chat"}
+                data-guide-control="talk-delete" title={confirming ? "Click again to delete this chat" : "Delete chat"}
                 aria-label={confirming ? "Confirm deleting this chat" : "Delete chat"}>
                 {confirming ? "Delete?" : <TrashIcon />}
             </Button>
@@ -2903,13 +2903,13 @@ export const WorkspaceHeader = ({ title, closeLabel, onClose, isOpen, tools, onB
     );
 };
 
-export const FilterPill = ({ on, onToggle, disabled, children }) => (
-    <Button quiet={!on} aria-pressed={on} onClick={onToggle} disabled={disabled}>{children}</Button>
+export const FilterPill = ({ guidePrefix, on, onToggle, disabled, children }) => (
+    <Button quiet={!on} aria-pressed={on} onClick={onToggle} disabled={disabled} data-guide-control={guidePrefix === "life" ? "life-waiting" : "talk-unread"}>{children}</Button>
 );
 
-export const ConversationBar = ({ backLabel = "Back to chats", onBack, face, children, tools = null }) => (
+export const ConversationBar = ({ guidePrefix, backLabel = "Back to chats", onBack, face, children, tools = null }) => (
     <header data-diplomacy-header="modern" className="talk-bar">
-        <Button className="talk-back" onClick={onBack}><Icon name="back" /><span>{backLabel}</span></Button>
+        <Button className="talk-back" onClick={onBack} data-guide-control={guidePrefix === "life" ? "life-back-to-chats" : "talk-back"}><Icon name="back" /><span>{backLabel}</span></Button>
         {face}
         <div className="talk-heading">{children}</div>
         <div className="talk-controls">{tools}</div>
@@ -2922,11 +2922,11 @@ export const BarTool = ({ title, onClick, disabled = false, children, ...rest })
 
 export const ComposerNote = () => <Meta as="div" className="talk-tip">Enter to send · Shift+Enter for a new line</Meta>;
 
-export const Composer = ({ boxRef, placeholder, value, onChange, onSend, onInput, isTouch = false, council = false, helping = false, onHelp, helpTitle, helpDisabled = false, disabled = false, maxLength }) => {
+export const Composer = ({ guidePrefix, boxRef, placeholder, value, onChange, onSend, onInput, isTouch = false, council = false, helping = false, onHelp, helpTitle, helpDisabled = false, disabled = false, maxLength }) => {
     const ready = Boolean(value.trim()) && !disabled;
     return (
         <div className="talk-compose">
-            <Write ref={boxRef} placeholder={placeholder} aria-label={placeholder}
+            <Write ref={boxRef} data-guide-control={guidePrefix === "life" ? "life-message" : "talk-message"} placeholder={placeholder} aria-label={placeholder}
                 rows={1} value={value} maxLength={maxLength} disabled={disabled} enterKeyHint="enter"
                 onChange={e => onChange(e.target.value)}
                 onKeyDown={e => {
@@ -2937,10 +2937,10 @@ export const Composer = ({ boxRef, placeholder, value, onChange, onSend, onInput
                 }}
                 onInput={onInput} />
             <div className="talk-send">
-                <Button quiet onClick={onHelp} disabled={helpDisabled} title={helpTitle} aria-label={helpTitle}>
+                <Button quiet onClick={onHelp} disabled={helpDisabled} title={helpTitle} aria-label={helpTitle} data-guide-control={guidePrefix === "life" ? "life-suggest-message" : helping ? "shared-stop" : "talk-suggest"}>
                     {helping ? <StopIcon /> : <SparkleIcon />}
                 </Button>
-                <Button aria-label="Send message" title="Send message" onClick={onSend} disabled={!ready}>
+                <Button aria-label="Send message" title="Send message" onClick={onSend} disabled={!ready} data-guide-control={guidePrefix === "life" ? "life-send" : "talk-send"}>
                     {council && "Send"}<SendIcon />
                 </Button>
             </div>
@@ -3243,7 +3243,7 @@ const NetworkOrders = ({ spy, myIntel, targetIntel, draft, onDraft, onFocus, onO
                         <strong style={{ color: "var(--orb-brass-bright)" }}>{OPERATION_LABELS[spy.mission.kind]}</strong>{" — "}<span data-no-translate>{spy.mission.instructions}</span>
                         <div style={{ color: "var(--orb-muted)" }}>Carried out during the next time skip.</div>
                     </div>
-                    <button className="oh-tap-row" onClick={onCancel} style={spyBtn(false)}>Cancel order</button>
+                    <button className="oh-tap-row" data-guide-control="intel-cancel" onClick={onCancel} style={spyBtn(false)}>Cancel order</button>
                 </div>
             ) : (
                 <>
@@ -3259,7 +3259,7 @@ const NetworkOrders = ({ spy, myIntel, targetIntel, draft, onDraft, onFocus, onO
                             placeholder={OPERATION_PLACEHOLDERS[kind]}
                             style={{ ...inputStyle, flex: "1 1 10rem", width: "auto", minWidth: 0 }}
                         />
-                        <button className="oh-tap-row" onClick={onOrder} disabled={!text.trim()} style={{ ...spyBtn(true), ...(text.trim() ? {} : { opacity: .45, cursor: "default" }) }}>Give the order</button>
+                        <button className="oh-tap-row" data-guide-control="intel-order" onClick={onOrder} disabled={!text.trim()} style={{ ...spyBtn(true), ...(text.trim() ? {} : { opacity: .45, cursor: "default" }) }}>Give the order</button>
                     </div>
                     <div style={{ display: "flex", gap: ".3rem", flexWrap: "wrap", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>
                         <span>Odds of success:</span><strong style={{ color: "var(--orb-muted)" }}>{successLabel(success)}</strong>
@@ -3475,8 +3475,8 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                         {spy.status === "discovered" ? "agent in custody — decide what to do" : `double agent since ${spy.turnedAt || "capture"} — ${spy.owner} still trusts them`}
                     </div>
                 </div>
-                {spy.status === "discovered" && <button className="oh-tap-row" onClick={() => handleExpel(spy)} style={spyBtn(false)}>Expel</button>}
-                {spy.status === "discovered" && <button className="oh-tap-row" onClick={() => handleTurn(spy)} style={spyBtn(true)}>{storyOf(spy) ? "Turn & plant story" : "Turn"}</button>}
+                {spy.status === "discovered" && <button className="oh-tap-row" data-guide-control="intel-expel" onClick={() => handleExpel(spy)} style={spyBtn(false)}>Expel</button>}
+                {spy.status === "discovered" && <button className="oh-tap-row" data-guide-control="intel-turn" onClick={() => handleTurn(spy)} style={spyBtn(true)}>{storyOf(spy) ? "Turn & plant story" : "Turn"}</button>}
             </div>
             {spy.status !== "exposed" && (
                 <div style={{ marginTop: ".5rem", display: "flex", gap: ".4rem", alignItems: "center" }}>
@@ -3499,7 +3499,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
         <div data-intelligence-workspace="restored" style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
             <Tabs role="group" aria-label="Intelligence">
                 {navItems.map(([key, label]) => (
-                    <Tab role="button" key={key} selected={section === key} aria-pressed={section === key} onClick={() => setSection(key)}>{label}</Tab>
+                    <Tab role="button" key={key} selected={section === key} aria-pressed={section === key} data-guide-control={"intel-" + key} onClick={() => setSection(key)}>{label}</Tab>
                 ))}
             </Tabs>
 
@@ -3601,7 +3601,7 @@ const SpyView = ({ playerCountry, gameDate, countries, loadingCountries, panelOp
                             <div style={{ display: "flex", alignItems: "center", gap: ".5rem" }}>
                                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>{spy.target}</div><div style={{ marginTop: ".12rem", fontSize: "var(--orb-meta)", color: "var(--orb-muted)" }}>since {spy.deployedAt || "an earlier date"} · network {networkQualityLabel(signalClarity(myIntel, intelligenceOf(world, spy.target)), true).toLowerCase()}{spy.suspected ? " · source integrity concern" : ""}</div></div>
                                 <button className="oh-tap-row" onClick={() => { setSelectedCountry(spy.target); setSection("countries"); }} style={spyBtn(false)}>Dossier</button>
-                                <button className="oh-tap-row" onClick={() => handleRecall(spy)} style={spyBtn(false)}>Recall</button>
+                                <button className="oh-tap-row" data-guide-control="intel-recall" onClick={() => handleRecall(spy)} style={spyBtn(false)}>Recall</button>
                             </div>
                             <NetworkOrders
                                 spy={spy}
@@ -4387,7 +4387,7 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
     const tools = !inThread && (
         <Tabs role="group" aria-label="Diplomacy">
             {sections.map(([key, iconType, label, count]) => (
-                <Tab role="button" key={key} selected={currentView === key} aria-pressed={currentView === key} onClick={() => setView(key)}>
+                <Tab role="button" key={key} selected={currentView === key} aria-pressed={currentView === key} data-guide-control={"talk-" + key} onClick={() => setView(key)}>
                     <span className="talk-tab-icon" aria-hidden="true"><WorkspaceTabIcon type={iconType} size={15} /></span>
                     <span>{label}</span>
                     {count > 0 && <span>{count}</span>}
@@ -4450,13 +4450,13 @@ const ChatPanel = ({ isOpen, onClose, requestedCountry, requestedDraft = "", onC
                     <div className="talk-split" data-picked={Boolean(inThread)}>
                         <nav className="talk-contacts" aria-label="Contacts">
                             <div className="talk-actions">
-                                <Button onClick={() => setShowSelector(true)}><PlusIcon />Start New Chat</Button>
+                                <span data-guide-control="talk-new"><Button onClick={() => setShowSelector(true)}><PlusIcon />Start New Chat</Button></span>
                                 {openChats.length > 0 && (
                                     <FilterPill on={showUnreadOnly} onToggle={() => setShowUnreadOnly(v => !v)}>
                                         Unread{unreadIds.size > 0 ? ` (${unreadIds.size})` : ""}
                                     </FilterPill>
                                 )}
-                                {unreadIds.size > 0 && <Button quiet onClick={markAllRead}>Mark all read</Button>}
+                                {unreadIds.size > 0 && <Button quiet data-guide-control="talk-all-read" onClick={markAllRead}>Mark all read</Button>}
                             </div>
                             <Scroll>
                                 {isGenerating && <GeneratingBanner />}

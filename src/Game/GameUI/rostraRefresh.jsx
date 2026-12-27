@@ -28,7 +28,7 @@ export const RefreshIcon = ({ size = 15 }) => (
 // The one filled button an empty screen has: Refresh, with the cost under it.
 export const RefreshButton = ({ busy = false, disabled = false, onClick }) => (
   <>
-    <button
+    <button data-guide-control="social-refresh"
       type="button"
       className="oh-tap-row"
       onClick={onClick}

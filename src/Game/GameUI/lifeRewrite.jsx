@@ -48,8 +48,8 @@ export const LifeRewrite = ({ about, writing, label = "Write it again", onDone }
     const { working, error, write } = writing;
     return (
         <div className="oh-life-rewrite">
-        <textarea aria-label="Who you are" value={words} maxLength={ABOUT_MOST} rows={7} disabled={working} onChange={(event) => setWords(event.target.value)} />
-        {working ? <LifeProgress /> : <button type="button" className="oh-tap-row oh-life-main" onClick={async () => { if (await write(words)) onDone?.(); }}>{label}</button>}
+        <textarea data-guide-control="life-starting-story" aria-label="Who you are" value={words} maxLength={ABOUT_MOST} rows={7} disabled={working} onChange={(event) => setWords(event.target.value)} />
+        {working ? <LifeProgress /> : <button data-guide-control="life-rewrite" type="button" className="oh-tap-row oh-life-main" onClick={async () => { if (await write(words)) onDone?.(); }}>{label}</button>}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
         </div>
     );

@@ -29,7 +29,7 @@ const Rule = ({ one, disabled, attempt }) => {
                 </div>
             )}
             {!one.sorted && <p role="status" style={{ ...SOFT, marginTop: "0.35rem" }}>The AI is going through it. It already counts.</p>}
-            <button type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft({ what: one.what, now: one.now })}>Change it</button>
+            <button data-guide-control="life-edit-rule" type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft({ what: one.what, now: one.now })}>Change it</button>
             </article>
         );
     }
@@ -40,12 +40,12 @@ const Rule = ({ one, disabled, attempt }) => {
     };
     return (
         <form onSubmit={keep} style={{ ...cardStyle, marginTop: "0.6rem" }}>
-        <label><span style={{ ...LABEL, marginTop: 0 }}>Your rule</span><textarea value={draft.what} rows={2} maxLength={RULE_MOST} style={FIELD} onChange={(event) => setDraft({ ...draft, what: event.target.value })} /></label>
-        {one.record && <label><span style={LABEL}>What is written down</span><textarea value={draft.now} rows={5} maxLength={RECORD_MOST} style={FIELD} onChange={(event) => setDraft({ ...draft, now: event.target.value })} /></label>}
+        <label><span style={{ ...LABEL, marginTop: 0 }}>Your rule</span><textarea data-guide-control="life-rule-text" value={draft.what} rows={2} maxLength={RULE_MOST} style={FIELD} onChange={(event) => setDraft({ ...draft, what: event.target.value })} /></label>
+        {one.record && <label><span style={LABEL}>What is written down</span><textarea data-guide-control="life-rule-record" value={draft.now} rows={5} maxLength={RECORD_MOST} style={FIELD} onChange={(event) => setDraft({ ...draft, now: event.target.value })} /></label>}
         <div style={ROW}>
-        <button type="submit" className="oh-tap-row oh-life-main" disabled={disabled || !draft.what.trim()}>Keep it</button>
-        <button type="button" className="oh-tap-row" style={LINK} onClick={() => setDraft(null)}>Cancel</button>
-        <button type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => attempt(() => changeRule({ id: one.id, what: "" }))}>Take it out</button>
+        <button data-guide-control="life-save-rule" type="submit" className="oh-tap-row oh-life-main" disabled={disabled || !draft.what.trim()}>Keep it</button>
+        <button data-guide-control="life-cancel-rule" type="button" className="oh-tap-row" style={LINK} onClick={() => setDraft(null)}>Cancel</button>
+        <button data-guide-control="life-remove-rule" type="button" className="oh-tap-row" style={{ ...LINK, color: "var(--orb-brass-bright)", marginLeft: "auto" }} disabled={disabled} onClick={() => attempt(() => changeRule({ id: one.id, what: "" }))}>Take it out</button>
         </div>
         </form>
     );
@@ -74,13 +74,13 @@ export const KeptRules = ({ disabled }) => {
         {rules.map((one) => <Rule key={one.id} one={one} disabled={disabled} attempt={attempt} />)}
         {open ? (
             <div style={{ marginTop: "0.6rem" }}>
-            <textarea aria-label="Your rules for this game" value={more} rows={3} maxLength={4000} placeholder={RULES_EXAMPLE} style={FIELD} onChange={(event) => setMore(event.target.value)} />
+            <textarea data-guide-control="life-new-rule" aria-label="Your rules for this game" value={more} rows={3} maxLength={4000} placeholder={RULES_EXAMPLE} style={FIELD} onChange={(event) => setMore(event.target.value)} />
             <div style={ROW}>
-            <button type="button" className="oh-tap-row oh-life-main" disabled={disabled || !more.trim()} onClick={async () => { if (await attempt(() => addRules({ text: more }))) { setMore(""); setWriting(false); } }}>Add it</button>
-            {rules.length > 0 && <button type="button" className="oh-tap-row" style={LINK} onClick={() => setWriting(false)}>Cancel</button>}
+            <button data-guide-control="life-add-rule" type="button" className="oh-tap-row oh-life-main" disabled={disabled || !more.trim()} onClick={async () => { if (await attempt(() => addRules({ text: more }))) { setMore(""); setWriting(false); } }}>Add it</button>
+            {rules.length > 0 && <button data-guide-control="life-close-rule" type="button" className="oh-tap-row" style={LINK} onClick={() => setWriting(false)}>Cancel</button>}
             </div>
             </div>
-        ) : rules.length < RULES_MOST && <button type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>Add a rule</button>}
+        ) : rules.length < RULES_MOST && <button data-guide-control="life-open-rule" type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>Add a rule</button>}
         {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
         </div>
     );

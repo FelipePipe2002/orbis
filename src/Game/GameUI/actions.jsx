@@ -130,6 +130,7 @@ const FailureReportButton = ({ buildIncident }) => {
         type="button"
         className="oh-tap-row"
         disabled={busy}
+        data-guide-control="gov-report"
         onClick={onClick}
         title={loggingOn
             ? "Saves the diagnostics log as a file, with this error's details at the top. Attach the file to your bug report."
@@ -188,7 +189,7 @@ const movesUnit = (action) => Boolean(action?.unitRevert) && (action.status ?? "
 // world write would put the unit where it was. Other orders can: the turn reads
 // the queue again before it writes it.
 // One order, or one plan of a person's (lifeActions.jsx): what it is, in the words it was given, and the ✕.
-export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null }) => {
+export const OrderRow = ({ title = "", note = "", children, locked = false, deleteTitle, deleteLabel, onDelete = null, person = false }) => {
     const description = React.useId();
     return (
         <div className="order-row">
@@ -197,7 +198,7 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
                 <div data-no-translate>{children}</div>
                 {note && <Meta>{note}</Meta>}
             </div>
-            {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel} aria-describedby={description}>
+            {onDelete && <Button quiet risk onClick={onDelete} disabled={locked} title={deleteTitle} aria-label={deleteLabel} aria-describedby={description} data-guide-control={person ? "life-remove" : "gov-remove"}>
                 <Icon name="close" />
             </Button>}
         </div>
@@ -233,6 +234,7 @@ const SectionHeader = ({ title, count, open, onToggle }) => (
     type="button"
     className="oh-tap-row"
     aria-expanded={open}
+    data-guide-control="gov-fold"
     onClick={onToggle}
     style={{
         alignItems: "center",
@@ -281,6 +283,7 @@ const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
             type="button"
             className="oh-tap-row"
             disabled={isQueued}
+            data-guide-control="gov-pick"
             onClick={() => onQueue(action)}
             style={{
                 background: isQueued ? "var(--orb-good-bg)" : "var(--orb-raised)",
@@ -347,7 +350,7 @@ const GoalProgress = ({ country, round, turnRunning }) => {
         return (
             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
             <span style={muted}>{error || "How far has it come?"}</span>
-            <button type="button" className="oh-tap-row" disabled={busy || turnRunning} onClick={() => void assess()} style={goalButtonStyle(!busy && !turnRunning)}>
+            <button type="button" className="oh-tap-row" disabled={busy || turnRunning} data-guide-control="gov-assess" onClick={() => void assess()} style={goalButtonStyle(!busy && !turnRunning)}>
             {busy ? "Assessing…" : "Assess progress"}
             </button>
             </div>
@@ -373,13 +376,13 @@ const GoalProgress = ({ country, round, turnRunning }) => {
         </div>
         <span style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{progress.progress}%</span>
         {change !== 0 && <span style={{ color: change > 0 ? "var(--orb-good)" : "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{change > 0 ? `+${change}` : change}</span>}
-        <button type="button" className="oh-tap" disabled={busy || turnRunning} onClick={() => void assess()}
+        <button type="button" className="oh-tap" disabled={busy || turnRunning} data-guide-control="gov-assess" onClick={() => void assess()}
         title={turnRunning ? "A turn is running." : "Assess again"} aria-label="Assess progress again"
         style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: busy || turnRunning ? "not-allowed" : "pointer", fontSize: "var(--orb-small)", padding: 0 }}>
         {busy ? "…" : "↻"}
         </button>
         </div>
-        <button type="button" className="oh-tap" onClick={() => setOpen((value) => !value)} aria-expanded={open}
+        <button type="button" className="oh-tap" data-guide-control="gov-progress" onClick={() => setOpen((value) => !value)} aria-expanded={open}
         style={{ background: "none", border: "none", color: "var(--orb-text)", cursor: "pointer", fontSize: "var(--orb-small)", lineHeight: "1.45", padding: 0, textAlign: "start" }}>
         {progress.summary}
         </button>
@@ -489,6 +492,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.6rem 0.75rem" }}>
             {label}
             <Write ref={draftRef} className="actions-composer orders-goal"
+            data-guide-control="gov-goal-text"
             aria-label="Standing goal"
             maxLength={PLAYER_GOAL_MAX_CHARS}
             placeholder="What is your government steering toward? e.g. Keep out of the war and grow the economy"
@@ -500,14 +504,14 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             />
             <div style={{ alignItems: "center", display: "flex", gap: "0.4rem", justifyContent: "flex-end" }}>
             {goal && (
-                <button type="button" className="oh-tap-row" disabled={saving || turnRunning} onClick={() => void save("")} style={{ ...goalButtonStyle(!saving && !turnRunning), marginRight: "auto" }}>
+                <button type="button" className="oh-tap-row" disabled={saving || turnRunning} data-guide-control="gov-clear-goal" onClick={() => void save("")} style={{ ...goalButtonStyle(!saving && !turnRunning), marginRight: "auto" }}>
                 Clear goal
                 </button>
             )}
-            <button type="button" className="oh-tap-row" onClick={() => { setEditing(false); setError(""); }} style={goalButtonStyle(true)}>
+            <button type="button" className="oh-tap-row" data-guide-control="gov-cancel-goal" onClick={() => { setEditing(false); setError(""); }} style={goalButtonStyle(true)}>
             Cancel
             </button>
-            <button type="button" className="oh-tap-row" disabled={!canSave} onClick={() => void save(draft)} style={goalButtonStyle(canSave, "primary")}>
+            <button type="button" className="oh-tap-row" disabled={!canSave} data-guide-control="gov-save-goal" onClick={() => void save(draft)} style={goalButtonStyle(canSave, "primary")}>
             {saving ? "Saving…" : "Save"}
             </button>
             </div>
@@ -524,6 +528,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             type="button"
             className="orb-button orders-set-goal"
             disabled={turnRunning}
+            data-guide-control="gov-set-goal"
             onClick={startEditing}
             title={turnRunning ? lockedNote : "Your advisor, the time skip and the AI suggestions steer by it. Foreign leaders never see it."}
             >
@@ -540,6 +545,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         type="button"
         className="oh-tap-row"
         aria-expanded={open}
+        data-guide-control="gov-show-goal"
         onClick={onToggle}
         title={open ? undefined : goal}
         style={{ alignItems: "center", background: "none", border: "none", color: "var(--orb-text)", cursor: "pointer", display: "flex", flex: 1, fontFamily: "var(--orb-body)", gap: "0.5rem", minWidth: 0, padding: "0.15rem 0", textAlign: "start" }}
@@ -557,6 +563,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         type="button"
         className="oh-tap"
         disabled={turnRunning}
+        data-guide-control="gov-edit-goal"
         onClick={startEditing}
         title={turnRunning ? lockedNote : "Change or clear the goal"}
         style={{ background: "none", border: "none", color: turnRunning ? "var(--orb-muted)" : "var(--orb-muted)", cursor: turnRunning ? "not-allowed" : "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", padding: 0 }}
@@ -617,11 +624,23 @@ const actionsPanelStyle = ({ isOpen, panelHeight = null, width = panelSizeCss("a
 });
 
 // Keep the top-edge resize control available in both modes.
-export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel }) => (
+// The same tab bar serves two roles. Use its stable keys, independent of
+// translated labels and badges. An empty Results tab still explains when
+// the player can expect to see an outcome.
+const planTabs = { actions: "life-actions", results: "life-results", going: "life-going" };
+const orderTabs = { actions: "gov-actions", results: "gov-results", projects: "gov-projects" };
+const tabControl = (person, key, tab) => {
+    if (person) return planTabs[key];
+    if (key === "results" && key === tab) return "gov-check-results";
+    if (key === "projects" && tab === "results") return "gov-ongoing";
+    return orderTabs[key];
+};
+
+export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel, person = false }) => (
     <header className="orders-head">
         <Tabs role="group" aria-label="Orders">
             {tabs.map(([key, label, icon, count]) => (
-                <Tab role="button" key={key} aria-pressed={tab === key} onClick={() => onTab(key)}>
+                <Tab role="button" key={key} aria-pressed={tab === key} onClick={() => onTab(key)} data-guide-control={tabControl(person, key, tab)}>
                     <span aria-hidden="true">{icon}</span>
                     {label}
                     {count > 0 && <Figure>{count}</Figure>}
@@ -629,7 +648,7 @@ export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel }) => (
             ))}
         </Tabs>
         <GuideButton topic={tab} />
-        <Button quiet onClick={onClose} title={closeLabel} aria-label={closeLabel}><Icon name="close" /></Button>
+        <Button quiet onClick={onClose} title={closeLabel} aria-label={closeLabel} data-guide-control="shared-close"><Icon name="close" /></Button>
     </header>
 );
 
@@ -1100,8 +1119,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             queued actions right from that conversation (see advisor.jsx), so this
             is the more direct route into the same plan-the-turn workflow the AI
             suggestions above offer. */}
-        <PanelButton strong onClick={() => onOpenAdvisor(uiString("Let's brainstorm a plan of concrete actions for this round. Ask me what I'm trying to accomplish, then propose specific ones we can queue."))}>Brainstorm</PanelButton>
-        <PanelButton onClick={refreshSuggestions} disabled={isSuggesting} aria-busy={isSuggesting}>
+        <PanelButton strong data-guide-control="gov-brainstorm" onClick={() => onOpenAdvisor(uiString("Let's brainstorm a plan of concrete actions for this round. Ask me what I'm trying to accomplish, then propose specific ones we can queue."))}>Brainstorm</PanelButton>
+        <PanelButton data-guide-control="gov-suggest" onClick={refreshSuggestions} disabled={isSuggesting} aria-busy={isSuggesting}>
         {isSuggesting && <SpinnerRing size={14} />}
         <span>{suggestionButtonLabel}</span>
         </PanelButton>
@@ -1166,7 +1185,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                         </p>
                     )}
                     {submittedActions.length === 0 && actions.some((action) => action?.status === "resolved") && (
-                        <button type="button" className="oh-tap-row" onClick={() => setTab("results")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "var(--oh-ui-accent)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.15rem 0" }}>
+                        <button type="button" className="oh-tap-row" data-guide-control="gov-open-results" onClick={() => setTab("results")} style={{ alignSelf: "flex-start", background: "none", border: "none", color: "var(--oh-ui-accent)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.15rem 0" }}>
                         See what came of your orders
                         </button>
                     )}
@@ -1204,12 +1223,12 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         helping={isImproving} onHelp={isImproving ? handleStopImprove : step === "improve" ? handleImprove : null} helpTitle={isImproving ? "Stop generating" : "Improve action text"}
         busy={isSubmitting} submitLabel="Queue action" onSubmit={handleSubmit}
         extraTool={step === "example" ? (
-            <Button quiet onClick={tryExample}><Icon name="orders" />Use an example</Button>
+            <Button quiet data-guide-control="gov-example" onClick={tryExample}><Icon name="orders" />Use an example</Button>
         ) : null}
         nextStep={step === "time" ? (
             <>
                 <Meta role="status">Add another action or choose how much time passes.</Meta>
-                <Button primary onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}><Icon name="time" />Choose duration</Button>
+                <Button primary data-guide-control="gov-duration" onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}><Icon name="time" />Choose duration</Button>
             </>
         ) : null}
         />
@@ -1220,23 +1239,23 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 };
 
 // The box an order is written in, the AI's help in its corner where there is some, and the button that gives it.
-export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit, extraTool = null, nextStep = null }) => {
+export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit, extraTool = null, nextStep = null, person = false }) => {
     const ready = Boolean(value.trim()) && !busy && !helping && !disabled;
     return (
         <div className="order-editor">
             <Write ref={boxRef} className="actions-composer" value={value} placeholder={placeholder}
-                aria-label={submitLabel} maxLength={maxLength} disabled={disabled}
+                aria-label={submitLabel} data-guide-control={person ? "life-write" : "gov-write"} maxLength={maxLength} disabled={disabled}
                 enterKeyHint="enter" rows={isTouch ? 2 : 3}
                 onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} />
             <div className="order-send">
                 {extraTool}
                 {onHelp && (
-                    <Button quiet onClick={onHelp} title={helpTitle} aria-label={helpTitle}>
+                    <Button quiet onClick={onHelp} title={helpTitle} aria-label={helpTitle} data-guide-control={helping ? "gov-stop" : "gov-improve"}>
                         {helping ? <StopIcon /> : <SparkleIcon />} {helpTitle}
                     </Button>
                 )}
                 {maxLength && <Meta><Figure>{value.length}/{maxLength}</Figure></Meta>}
-                {nextStep ?? <Button primary onClick={onSubmit} disabled={!ready} aria-label={submitLabel}>
+                {nextStep ?? <Button primary onClick={onSubmit} disabled={!ready} aria-label={submitLabel} data-guide-control={person ? "life-submit" : "gov-submit"}>
                     {submitLabel} {busy ? <SpinnerRing size={14} /> : <SendIcon />}
                 </Button>}
             </div>

@@ -37,7 +37,7 @@ const Ballot = ({ parties, day, vote, disabled, onChange }) => (
     <fieldset className="oh-life-ballot" disabled={disabled} data-life-ballot={day}>
     <legend><span>Election on</span>{" "}<span data-no-translate>{formatGameDateReadable(day, "D MMMM") || day}</span></legend>
     <label htmlFor="oh-life-vote">Whom do you vote for?</label>
-    <select id="oh-life-vote" value={vote?.date === day ? vote.party : ""} onChange={(event) => onChange({ date: day, party: event.target.value })}>
+    <select data-guide-control="life-vote" id="oh-life-vote" value={vote?.date === day ? vote.party : ""} onChange={(event) => onChange({ date: day, party: event.target.value })}>
     <option value="">Nobody: I stay at home</option>
     {parties.map((party) => <option key={party.id} value={party.name} data-no-translate>{party.leader ? `${party.name} (${party.leader})` : party.name}</option>)}
     </select>
@@ -65,14 +65,14 @@ const Beginning = ({ person }) => {
             <>
             <h4 data-no-translate>{opening.title}</h4>
             <p data-no-translate className="oh-life-glimpse">{opening.lines?.[0]?.says}</p>
-            <button type="button" className="oh-tap-row oh-life-main" onClick={() => openLife("history")}>Step into your first scene</button>
+            <button data-guide-control="life-open-scene" type="button" className="oh-tap-row oh-life-main" onClick={() => openLife("history")}>Step into your first scene</button>
             <p>Or write below what you set out to do, and let time pass.</p>
             </>
         ) : <p>{person.castId ? "It is all there: your home, the people you know, what you can do. Write what you set out to do, and let the first day pass." : "Write what you set out to do, and let the first day pass."}</p>}
-        {person.castId && <PanelButton onClick={() => openLife("me")}>Who you are</PanelButton>}
+        {person.castId && <PanelButton data-guide-control="life-identity" onClick={() => openLife("me")}>Who you are</PanelButton>}
         {!person.castId && !person.about && (
             <details>
-            <summary>Who the AI made you</summary>
+            <summary data-guide-control="life-show-identity">Who the AI made you</summary>
             <p data-no-translate>{[person.name, person.age, person.work, person.town].filter(Boolean).join(" · ")}</p>
             <p data-no-translate>{person.trouble}</p>
             <LifeRewrite about="" writing={writing} />
@@ -88,9 +88,9 @@ const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
     <div data-life-ideas={ideas.length}>
     <PanelHeading>You could…</PanelHeading>
     <div style={{ display: "grid", gap: "0.35rem" }}>
-    {ideas.map((idea) => <button key={idea} type="button" className="oh-tap-row oh-life-line" data-no-translate disabled={disabled} onClick={() => onPick(idea)}>{idea}</button>)}
+    {ideas.map((idea) => <button data-guide-control="life-choose-plan" key={idea} type="button" className="oh-tap-row oh-life-line" data-no-translate disabled={disabled} onClick={() => onPick(idea)}>{idea}</button>)}
     </div>
-    <button type="button" className="oh-tap-row" style={{ ...linkStyle, marginTop: "0.35rem" }} disabled={disabled || thinking} onClick={onAsk}>{thinking ? "Thinking of what you could do…" : ideas.length ? "Other ideas" : "Ask the AI for ideas"}</button>
+    <button data-guide-control="life-plan-ideas" type="button" className="oh-tap-row" style={{ ...linkStyle, marginTop: "0.35rem" }} disabled={disabled || thinking} onClick={onAsk}>{thinking ? "Thinking of what you could do…" : ideas.length ? "Other ideas" : "Ask the AI for ideas"}</button>
     </div>
 );
 
@@ -104,13 +104,13 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
         <PanelHeading>What you set out to do</PanelHeading>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
         {person.plans.length === 0 && <PanelEmpty>Write a plan or pick an idea below. You can also let time pass without a plan.</PanelEmpty>}
-        {person.plans.map((plan) => <OrderRow key={plan.id} locked={turnRunning} deleteTitle="Remove this plan" deleteLabel="Remove this plan" onDelete={() => onSave((now) => ({ ...now, plans: (now.plans ?? []).filter((one) => one.id !== plan.id) }))}><Words text={plan.text} /></OrderRow>)}
+        {person.plans.map((plan) => <OrderRow key={plan.id} person locked={turnRunning} deleteTitle="Remove this plan" deleteLabel="Remove this plan" onDelete={() => onSave((now) => ({ ...now, plans: (now.plans ?? []).filter((one) => one.id !== plan.id) }))}><Words text={plan.text} /></OrderRow>)}
         </div>
         </div>
         <DoNotForget person={person} date={date} disabled={turnRunning} onAll={onAll} />
         {ideas}
         <details className="life-guidance">
-            <summary>How to write a plan</summary>
+            <summary data-guide-control="life-plan-help">How to write a plan</summary>
             <p>Describe what you try to do. Choose Add plan to queue it, then Let time pass to choose how long. A draft still in the box counts too.</p>
             <p>{"Put directions for the storyteller in braces. For example, write {stop when I arrive} to play the next scene yourself."}</p>
         </details>
@@ -123,7 +123,7 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
 const TimeOn = ({ person, date, turnRunning }) => (
     <div className="oh-life-on">
     <p><span data-no-translate>{formatGameDateReadable(date, "D MMMM YYYY") || date}</span>{", "}<span>{partTold(person)}</span></p>
-    <button type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
+    <button data-guide-control="life-plan-time" type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
     </div>
 );
 
@@ -162,7 +162,7 @@ const Results = ({ person, onPlan }) => {
         <div style={resultsStyle}>
         {!pages.length && <div className="life-guidance">
             <p>After time passes, open a plan here to read what happened.</p>
-            <PanelButton onClick={onPlan}>{person.plans.length ? "Review plans" : "Write a plan"}</PanelButton>
+            <PanelButton data-guide-control="life-plan-link" onClick={onPlan}>{person.plans.length ? "Review plans" : "Write a plan"}</PanelButton>
         </div>}
         {months.map(({ month, pages: own }) => (
             <section key={month}>
@@ -192,7 +192,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
         )}
         {!count && <div className="life-guidance">
             <p>Plans in progress and promises appear here. To arrange a weekly meeting, agree on a name, a day and a place in a conversation.</p>
-            <PanelButton onClick={() => openLife(contacts.size ? "chat" : "actions")}>{contacts.size ? "Open conversations" : "Write a plan"}</PanelButton>
+            <PanelButton data-guide-control={contacts.size ? "life-open-talk" : "life-plan-link"} onClick={() => openLife(contacts.size ? "chat" : "actions")}>{contacts.size ? "Open conversations" : "Write a plan"}</PanelButton>
         </div>}
         {weekly.length > 0 && (
             <section>
@@ -210,7 +210,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
                                 {hour.what !== hour.meeting && <p className="life-guidance" data-no-translate>{hour.what}</p>}
                             </div>
                             {contacts.has(hour.with) && !isLost(world?.life, person, { name: hour.with }, date, world?.storyNow) &&
-                                <PanelButton onClick={() => openLife("chat", { who: hour.with })}>Discuss meeting</PanelButton>}
+                                <PanelButton data-guide-control="life-discuss-meeting" onClick={() => openLife("chat", { who: hour.with })}>Discuss meeting</PanelButton>}
                         </li>
                     ))}
                 </ul>
@@ -225,8 +225,8 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
                 <div data-no-translate style={{ ...words, ...(one.broken ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>{one.text}</div>
                 <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[one.day ? formatGameDateReadable(one.day, "D MMMM") || one.day : "", one.who].filter(Boolean).join(" · ")}</div>
                 {one.day
-                    ? <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
-                    : <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, null)}>Let it drop</button>}
+                    ? <button data-guide-control={one.broken ? "life-restore-promise" : "life-break-promise"} type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
+                    : <button data-guide-control="life-drop-agreement" type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, null)}>Let it drop</button>}
                 </li>
             ))}
             </ul>
@@ -240,7 +240,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
                 <li key={one.id} data-life-pursuit={one.id} style={item}>
                 <div data-no-translate style={words}>{one.text}</div>
                 {one.so && <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", lineHeight: 1.45, marginTop: "0.15rem" }}>{one.so}</div>}
-                <button type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => onSave((now) => ({ ...now, pursuits: (now.pursuits ?? []).filter((entry) => entry.id !== one.id) }))}>Give it up</button>
+                <button data-guide-control="life-abandon" type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => onSave((now) => ({ ...now, pursuits: (now.pursuits ?? []).filter((entry) => entry.id !== one.id) }))}>Give it up</button>
                 </li>
             ))}
             </ul>
@@ -306,13 +306,13 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         {person && (
             <Panel as="section" engraved className="orders-panel" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
             {grips}
-            <PanelTabs tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, tasks.count]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
+            <PanelTabs person tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, tasks.count]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
             {error && <div role="alert" className="oh-life-error" style={{ padding: "var(--orb-2) var(--orb-4)" }}>{error}</div>}
             {tab === "results" ? <Results person={person} onPlan={() => setTab("actions")} /> : tab === "going" ? <Going person={person} date={date} world={world} tasks={tasks} disabled={turnRunning} onSave={save} /> : (
                 <>
                 <Plans person={person} date={date} onAll={() => setTab("going")} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={offer} onAsk={think} />} />
                 {person.ready && !turnRunning && !full && prompt}
-                {person.ready && <OrderComposer boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
+                {person.ready && <OrderComposer person boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
                 {person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} />}

@@ -1,4 +1,5 @@
 /*! Open Historia — Forces panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+import { GuideButton } from "./GuideButton.jsx";
 import { Icon } from "./orbis/parts.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -89,6 +90,7 @@ const unitActivity = (unit) => POSTURE_LABEL[unit.posture] || unit.posture || un
 const UnitRow = ({ unit, dimmed, onClick }) => (
   <button
     className="oh-tap-row"
+    data-guide-control="forces-locate"
     onClick={onClick}
     style={{
       display: "flex",
@@ -178,9 +180,9 @@ const UnitEditor = ({ unit, onPlace, onClose }) => {
 
   return (
     <div style={{ background: "var(--orb-raised)", borderRadius: "var(--orb-radius-in)", padding: "8px", margin: "-2px 0 7px", display: "flex", flexDirection: "column", gap: "5px" }}>
-      <input className="oh-tap-row" type="text" value={name} aria-label="Unit name" onChange={(e) => setName(e.target.value)} style={fieldStyle} />
+      <input className="oh-tap-row" type="text" value={name} aria-label="Unit name" data-guide-control="forces-edit-name" onChange={(e) => setName(e.target.value)} style={fieldStyle} />
       <div style={{ display: "flex", gap: "5px" }}>
-        <select className="oh-tap-row" value={type} aria-label="Unit type" onChange={(e) => setType(e.target.value)} style={{ ...fieldStyle, flex: 1 }}>
+        <select className="oh-tap-row" value={type} aria-label="Unit type" data-guide-control="forces-edit-type" onChange={(e) => setType(e.target.value)} style={{ ...fieldStyle, flex: 1 }}>
           {UNIT_TYPES.map((entry) => (
             <option key={entry} value={entry} style={{ color: "var(--orb-text)" }}>{TYPE_LABEL[entry] ?? entry}</option>
           ))}
@@ -191,25 +193,25 @@ const UnitEditor = ({ unit, onPlace, onClose }) => {
           min={1}
           max={100}
           value={strength}
-          aria-label="Strength"
+          aria-label="Strength" data-guide-control="forces-edit-strength"
           title="Strength, as a percentage of the formation's established strength"
           onChange={(e) => setStrength(e.target.value)}
           style={{ ...fieldStyle, width: "4rem" }}
         />
       </div>
-      <select className="oh-tap-row" value={status} aria-label="Unit status" onChange={(e) => setStatus(e.target.value)} style={fieldStyle}>
+      <select className="oh-tap-row" value={status} aria-label="Unit status" data-guide-control="forces-edit-status" onChange={(e) => setStatus(e.target.value)} style={fieldStyle}>
         {UNIT_STATUSES.map((entry) => (
           <option key={entry} value={entry} style={{ color: "var(--orb-text)" }}>{STATUS_LABEL[entry] ?? entry}</option>
         ))}
       </select>
-      <input className="oh-tap-row" type="text" value={note} placeholder="Note (optional)" aria-label="Note" onChange={(e) => setNote(e.target.value)} style={fieldStyle} />
+      <input className="oh-tap-row" type="text" value={note} placeholder="Note (optional)" aria-label="Note" data-guide-control="forces-note" onChange={(e) => setNote(e.target.value)} style={fieldStyle} />
       {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
       <div style={{ display: "flex", gap: "5px" }}>
-        <button className="oh-tap-row" onClick={save} disabled={saving} style={{ ...smallButtonStyle, flex: 1, background: "var(--orb-hover)", fontWeight: 600 }}>
+        <button className="oh-tap-row" onClick={save} data-guide-control="forces-save" disabled={saving} style={{ ...smallButtonStyle, flex: 1, background: "var(--orb-hover)", fontWeight: 600 }}>
           {saving ? "Saving…" : "Save"}
         </button>
-        <button className="oh-tap-row" onClick={onPlace} style={{ ...smallButtonStyle, flex: 1 }}>Move on map</button>
-        <button className="oh-tap-row" onClick={onClose} style={smallButtonStyle}>Cancel</button>
+        <button className="oh-tap-row" onClick={onPlace} data-guide-control="forces-move" style={{ ...smallButtonStyle, flex: 1 }}>Move on map</button>
+        <button className="oh-tap-row" onClick={onClose} data-guide-control="forces-cancel-edit" style={smallButtonStyle}>Cancel</button>
       </div>
     </div>
   );
@@ -312,7 +314,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
         <UnitRow unit={u} dimmed={dimmed} onClick={() => flyTo(u)} />
         <button
           className="oh-tap"
-          aria-label="Edit this unit"
+          aria-label="Edit this unit" data-guide-control="forces-edit"
           title="Edit this unit"
           aria-expanded={editingId === u.id}
           onClick={() => setEditingId((current) => (current === u.id ? "" : u.id))}
@@ -366,7 +368,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
           </span>
           <button
             className="oh-tap-row"
-            onClick={() => clearInteractionMode()}
+            onClick={() => clearInteractionMode()} data-guide-control="forces-cancel-place"
             style={{
               background: "var(--orb-risk-bg)",
               border: "1px solid var(--orb-line-soft)",
@@ -383,7 +385,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
       )}
 
       {open && (
-        <div
+        <div data-guide-panel="forces" role="region" aria-label="Forces"
           style={{
             ...surface,
             position: "fixed",
@@ -400,11 +402,12 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <strong style={{ fontSize: "var(--orb-base)" }}>Forces</strong>
+            <strong style={{ fontSize: "var(--orb-base)", marginInlineEnd: "auto" }}>Forces</strong>
+            <GuideButton topic="forces" />
             <button
               className="oh-tap"
               onClick={() => setOpen(false)}
-              aria-label="Close forces"
+              aria-label="Close forces" data-guide-control="shared-close"
               style={{ background: "none", border: "none", color: "var(--orb-muted)", cursor: "pointer", fontSize: "var(--orb-base)" }}
             >
               <Icon name="close" />
@@ -421,7 +424,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
             <div style={{ display: "flex", gap: "5px", marginBottom: "6px" }}>
               <select
                 className="oh-tap-row"
-                value={deployType}
+                value={deployType} aria-label="Unit type" data-guide-control="forces-type"
                 onChange={(e) => setDeployType(e.target.value)}
                 style={{ flex: 1, background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)" }}
               >
@@ -436,7 +439,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
                 className="oh-tap-row"
                 min={1}
                 max={100}
-                value={deployStrength}
+                value={deployStrength} aria-label="Strength" data-guide-control="forces-strength"
                 onChange={(e) => setDeployStrength(e.target.value)}
                 title="Strength, as a percentage of the formation's established strength"
                 style={{ width: "4rem", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)" }}
@@ -445,7 +448,7 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
             <input
               type="text"
               className="oh-tap-row"
-              value={deployName}
+              value={deployName} aria-label="Unit name (optional)" data-guide-control="forces-name"
               placeholder="Unit name (optional)"
               onChange={(e) => setDeployName(e.target.value)}
               style={{ width: "100%", boxSizing: "border-box", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)", marginBottom: "6px" }}
@@ -455,14 +458,14 @@ export const ForcesPanel = ({ mapRef, topOffset = "0px", open = false, onToggle 
             <input
               type="text"
               className="oh-tap-row"
-              value={deployComposition}
+              value={deployComposition} aria-label="Composition" data-guide-control="forces-composition"
               placeholder="Composition, e.g. 2 frigates (optional)"
               onChange={(e) => setDeployComposition(e.target.value)}
               style={{ width: "100%", boxSizing: "border-box", background: "var(--orb-sunken)", color: "var(--orb-text)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", padding: "4px", fontSize: "var(--orb-small)", marginBottom: "6px" }}
             />
             <button
               className="oh-tap-row"
-              onClick={startDeploy}
+              onClick={startDeploy} data-guide-control="forces-place"
               disabled={turnRunning}
               style={{ width: "100%", background: "var(--orb-hover)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", color: turnRunning ? "var(--orb-muted)" : "var(--orb-text)", cursor: turnRunning ? "not-allowed" : "pointer", fontSize: "var(--orb-small)", fontWeight: 600, padding: "6px 0" }}
             >

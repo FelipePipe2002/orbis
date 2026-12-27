@@ -1,114 +1,165 @@
-/*! Orbis — walk through the real game panels, AGPL-3.0-or-later (see LICENSE). */
-import { useLayoutEffect, useRef } from "react";
-import { Button, Icon, Label, Panel, Paper, Scroll } from "./orbis/parts.jsx";
-import { guideLayout } from "./guideLayout.js";
+/*! Orbis — walk through the real game controls, AGPL-3.0-or-later (see LICENSE). */
+import { useLayoutEffect, useRef, useState } from "react";
+import { Button, Icon, Label, Meta, Panel, Paper, Scroll } from "./orbis/parts.jsx";
+import { challengeFor, controlGuide, controlPath } from "./guideControls.js";
+import { watchPanel } from "./guideTargets.js";
 import "./guideTour.css";
 
-// Use structural selectors. The translated name, saved size and current
-// position of a panel can all differ between players.
-const subjects = {
-    me: ".oh-country-dossier", country: ".oh-country-dossier",
-    actions: ".orders-panel", results: ".orders-panel",
-    skip: '[data-panel="timeline"]', history: '[data-panel="events"]', chat: '[data-panel="chat"]',
-};
-
-function focusPanel(dialog, topic) {
-    const card = dialog.querySelector(".guide-card");
-    const opening = dialog.querySelector(".guide-opening");
-    let subject;
-    const place = () => {
-        const layout = guideLayout(dialog.getBoundingClientRect(), subject?.getBoundingClientRect(), card.getBoundingClientRect());
-        const { hole } = layout;
-        opening.style.left = hole.left + "px";
-        opening.style.top = hole.top + "px";
-        opening.style.width = hole.width + "px";
-        opening.style.height = hole.height + "px";
-        card.style.left = layout.card.left + "px";
-        card.style.top = layout.card.top + "px";
-        dialog.toggleAttribute("data-waiting", !hole.width);
-    };
-    const size = new ResizeObserver(place);
-    size.observe(dialog);
-    size.observe(card);
-    const clear = () => {
-        if (!subject) return;
-        size.unobserve(subject);
-        subject.removeAttribute("data-guide-subject");
-    };
-    // Country and Actions can be lazy. Find the mounted panel again after
-    // a replacement, without polling the map each frame.
-    const locate = () => {
-        if (subject?.isConnected) return;
-        clear();
-        subject = document.querySelector(subjects[topic]);
-        if (subject) {
-            subject.setAttribute("data-guide-subject", topic);
-            size.observe(subject);
-        }
-        place();
-    };
-    const changes = new MutationObserver(locate);
-    changes.observe(document.body, { childList: true, subtree: true });
-    locate();
-    return () => {
-        changes.disconnect();
-        clear();
-        size.disconnect();
-    };
+// These targets belong to the modal. They can select an explanation even
+// for a disabled button, but never dispatch a click to the actual game.
+function Spotlight({ entries, current, onPick, practicing }) {
+    return (
+        <div className="guide-opening" aria-hidden="true">
+            {current?.area && !practicing && <div className="guide-ring" style={current.area} />}
+            {entries.map(({ key, node, area }, n) => area && (
+                <button key={n} type="button" className="guide-hit" style={area} tabIndex={-1}
+                    data-pick={key} onMouseDown={e => e.preventDefault()} title={controlGuide[key].label} onClick={() => onPick(key, node)} />
+            ))}
+        </div>
+    );
 }
 
-export function GuideTour({ person, lessons, index, onMove, onClose, onTools, onTry }) {
+function ButtonList({ options, onPick, practicing }) {
+    return (
+        <div className="guide-picker">
+            <Icon name="search" />
+            <select aria-label="Choose a control" value="" onChange={e => onPick(e.target.value)}>
+                <option value="" disabled>{practicing ? "Choose an answer" : "All controls"} ({options.length})</option>
+                {options.map(id => <option value={id} key={id}>{controlGuide[id].label}</option>)}
+            </select>
+        </div>
+    );
+}
+
+export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onFirst }) {
     const dialog = useRef(null);
+    const watcher = useRef(null);
     const step = lessons[index];
-    const last = index === lessons.length - 1;
+    const [panel, setPanel] = useState(null);
+    const [choice, setChoice] = useState({});
+    const [quiz, setQuiz] = useState(null);
+    const here = panel?.topic === step.to && panel.ready;
+    const entries = here ? panel.entries : [];
+    const { all, stops } = controlPath(entries.map(entry => entry.key));
+    const cursor = choice.position === -1 ? stops.length - 1 : Math.min(choice.position ?? 0, stops.length - 1);
+    const id = all.includes(choice.id) ? choice.id : stops[cursor];
+    const candidates = entries.filter(entry => entry.key === id);
+    const current = candidates.find(entry => entry.node === choice.node) ??
+        candidates.find(entry => entry.area) ?? candidates[0];
+    const item = controlGuide[id];
+    const extra = item && !stops.includes(id);
+    const challenge = challengeFor(entries.filter(e => e.area).map(e => e.key), id);
+    const practicing = Boolean(quiz && all.includes(quiz.id));
+    const nextPanel = index + 1 < lessons.length;
+    const last = !nextPanel && cursor + 1 >= stops.length;
+
     useLayoutEffect(() => {
         const node = dialog.current;
         node.showModal();
         return () => node.close();
     }, []);
-    useLayoutEffect(() => focusPanel(dialog.current, step.to), [step.to]);
-    const keyDown = event => {
-        // The panel below is a preview. Do not pass its shortcuts through.
-        event.stopPropagation();
-        if (event.metaKey || event.ctrlKey || event.altKey) return;
-        if (event.key === "ArrowRight" && !last) onMove(index + 1);
-        if (event.key === "ArrowLeft" && index) onMove(index - 1);
+    useLayoutEffect(() => {
+        watcher.current = watchPanel(dialog.current, step.to, setPanel);
+        return watcher.current.stop;
+    }, [step.to]);
+
+    // The selected control may be below the fold in a short or resized
+    // panel. Repeated controls prefer a row already visible to the player.
+    const selected = current?.node;
+    useLayoutEffect(() => {
+        if (selected) watcher.current.reveal(selected);
+    }, [selected]);
+
+    const chapter = (n, position = 0) => {
+        setQuiz(null);
+        setChoice({ position });
+        onMove(n);
     };
+    const choose = (key, node, solved = false) => {
+        const position = stops.indexOf(key);
+        setChoice({ id: key, node, position: position < 0 ? cursor : position, solved });
+        setQuiz(null);
+    };
+    const pick = (key, node) => {
+        if (practicing && key !== quiz.id) setQuiz({ ...quiz, missed: key });
+        else choose(key, node, Boolean(practicing));
+    };
+    const advance = delta => {
+        if (practicing) { setQuiz(null); return; }
+        if (extra) { setChoice({ position: cursor }); return; }
+        const dest = cursor + delta;
+        if (dest >= 0 && dest < stops.length) setChoice({ position: dest });
+        else if (delta > 0 && last) onClose();
+        else if (delta > 0 || index) chapter(index + delta, delta < 0 ? -1 : 0);
+    };
+    const keyDown = event => {
+        event.stopPropagation();
+        if (event.metaKey || event.ctrlKey || event.altKey || event.target.tagName === "SELECT") return;
+        if (event.key === "ArrowRight" && !last && !practicing) advance(1);
+        if (event.key === "ArrowLeft" && !practicing) advance(-1);
+    };
+    const title = item?.label ?? step.title;
     return (
         <dialog className="guide-tour" ref={dialog} aria-label="How to play"
             onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={keyDown}>
-            <div className="guide-opening" aria-hidden="true" />
+            <Spotlight entries={entries} current={current} onPick={pick} practicing={practicing} />
             <Panel engraved className="play-guide guide-card">
                 <header className="guide-bar">
                     <Icon name="book" />
-                    <strong>First round</strong>
+                    {onFirst ? <Button quiet onClick={onFirst}>First round</Button> : <strong>First round</strong>}
                     <Button quiet onClick={onTools}><Icon name="search" />Find a tool</Button>
                     <Button quiet onClick={onClose} aria-label="Close guide" title="Close guide"><Icon name="close" /></Button>
                 </header>
-                <nav className="guide-stops" aria-label="First round">
+                {!onFirst && <nav className="guide-stops" aria-label="First round">
                     {lessons.map(({ to, icon, label }, n) => (
                         <button type="button" key={to} title={label} aria-label={label}
-                            aria-current={n === index ? "step" : undefined} onClick={() => onMove(n)}>
+                            aria-current={n === index ? "step" : undefined} onClick={() => chapter(n)}>
                             <Icon name={icon} />
                         </button>
                     ))}
-                </nav>
-                <Scroll key={step.to} className="guide-lesson" aria-live="polite" aria-atomic="true">
-                    <Label as="div">{person ? "Playing as a person" : "Running a government"} · {index + 1} / {lessons.length}</Label>
-                    <h3>{step.title}</h3>
-                    <p>{step.text}</p>
-                    <Paper><Label as="div">Example</Label>{step.example}</Paper>
-                    <div className="guide-try">
-                        <strong><Icon name={step.icon} />{step.label}</strong>
-                        <span role="status">Opening panel…</span>
-                        <Button quiet onClick={onTry}>Try it<Icon name="go" /></Button>
-                    </div>
+                </nav>}
+                <Scroll key={step.to + id + Boolean(practicing)} className="guide-lesson" aria-live="polite" aria-atomic="true">
+                    <Label as="div">{step.label}{!onFirst && <> · {index + 1} / {lessons.length}</>}</Label>
+                    {practicing ? <>
+                        <h3>Find it</h3>
+                        <Paper>{controlGuide[quiz.id].challenge}</Paper>
+                        {quiz.missed
+                            ? <p><strong>{controlGuide[quiz.missed].label}</strong> · {controlGuide[quiz.missed].text} <span>Try another control.</span></p>
+                            : <p>Pick a control in the panel or choose an answer below. Nothing you pick here takes effect.</p>}
+                    </> : <>
+                        <h3>{choice.solved && <Icon name="check" />}{title}</h3>
+                        {choice.solved && <strong className="guide-solved">You found it!</strong>}
+                        <p>{item?.text ?? step.text}</p>
+                        {(item?.example || !item && step.example) && <Paper>{item?.example ?? step.example}</Paper>}
+                        {current?.disabled && <Meta as="p">Unavailable right now.</Meta>}
+                        {item && <Meta as="p">Pick a control in the preview to see what it does.</Meta>}
+                    </>}
+                    {all.length > 0 && <div className="guide-options">
+                        <ButtonList options={all} onPick={pick} practicing={practicing} />
+                        {challenge && !practicing && <Button quiet title="Practice finding a control" onClick={() => setQuiz({ id: challenge })}>
+                            <Icon name="search" />Find it
+                        </Button>}
+                    </div>}
                 </Scroll>
+                <div className="guide-try">
+                    {practicing ? <Button quiet onClick={() => setQuiz(null)}>Leave challenge</Button> :
+                        <Button quiet onClick={onTry}><Icon name={step.icon} />Try it<Icon name="go" /></Button>}
+                    {!here && <span role="status">Opening panel…</span>}
+                    {here && !practicing && !extra && stops.length > 1 &&
+                        <nav aria-label="Controls in this panel" className="guide-progress">
+                            {stops.map((key, n) => <button key={key} type="button"
+                                aria-current={n === cursor ? "step" : undefined} onClick={() => choose(key)}
+                                title={controlGuide[key].label} aria-label={controlGuide[key].label}>{n + 1}</button>)}
+                        </nav>}
+                </div>
                 <footer>
-                    <Button quiet disabled={!index} onClick={() => onMove(index - 1)}><Icon name="back" />Previous</Button>
-                    <Button primary onClick={() => last ? onClose() : onMove(index + 1)}>
-                        {last ? "Finish tour" : "Next step"}<Icon name={last ? "check" : "next"} />
-                    </Button>
+                    {practicing ? <Button primary onClick={() => choose(quiz.id)}>Show me<Icon name="go" /></Button> :
+                        extra ? <Button primary onClick={() => advance(1)}>Resume tour<Icon name="next" /></Button> : <>
+                            <Button quiet disabled={!index && cursor <= 0} onClick={() => advance(-1)}><Icon name="back" />Previous</Button>
+                            <Button primary onClick={() => advance(1)}>
+                                {last ? "Finish tour" : cursor + 1 >= stops.length ? "Next panel" : "Next step"}<Icon name={last ? "check" : "next"} />
+                            </Button>
+                        </>}
                 </footer>
             </Panel>
         </dialog>

@@ -122,7 +122,7 @@ const PersonPost = ({ post, language, liked, onLike }) => (
           // The one that answers a tap: finger-sized on a touch screen.
           className="oh-tap-row"
           aria-pressed={liked}
-          aria-label="Like"
+          aria-label="Like" data-guide-control="social-like"
           onClick={onLike}
           style={{ ...actionStyle, color: liked ? LIKED : INK_FAINT, cursor: "pointer" }}
         >
@@ -398,7 +398,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
               }
             }}
             placeholder="Search countries and regions"
-            aria-label="Search countries and regions"
+            aria-label="Search countries and regions" data-guide-control="social-place"
             enterKeyHint="search"
             style={{ background: "transparent", border: "none", color: INK, flex: 1, fontFamily: "inherit", fontSize: "var(--orb-base)", minWidth: 0, outline: "none", padding: 0 }}
           />
@@ -450,7 +450,7 @@ const RostraSearch = ({ shown, opened = null, country, feed, renderPost }) => {
             <button
               type="button"
               className="oh-tap"
-              aria-label="Load new posts"
+              aria-label="Load new posts" data-guide-control="social-refresh"
               title="Load new posts (one AI request)"
               disabled={!canAsk}
               onClick={ask}

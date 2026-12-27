@@ -72,7 +72,7 @@ export const ResultRow = ({ open, onToggle, title, outcome = null, line = "", ch
             </>
         )}
         {long && (
-            <Button quiet aria-expanded={open} onClick={onToggle}>
+            <Button quiet aria-expanded={open} data-guide-control="shared-outcome" onClick={onToggle}>
             {open ? "Show less" : story ? "Read the story" : "Read the whole order"}
             </Button>
         )}

@@ -102,12 +102,12 @@ export default function AdvisorRecipients({
   return (
     <section className="oh-advisor-recipients" aria-label="Advisor conversations">
       <div className="oh-advisor-recipient-top">
-        <button type="button" className="oh-advisor-recipient-trigger" aria-expanded={expanded} onClick={() => setExpanded((old) => !old)}>
+        <button type="button" className="oh-advisor-recipient-trigger" aria-expanded={expanded} data-guide-control="advisor-recipient" onClick={() => setExpanded((old) => !old)}>
           <span className="oh-advisor-recipient-trigger-name">{selected ? selected.name : chiefName}</span>
           {selected?.archived && <span style={subtle}>(retired)</span>}
           <span className="oh-advisor-recipient-chevron" aria-hidden="true"><Icon name={expanded ? "up" : "down"} /></span>
         </button>
-        <button type="button" className="oh-advisor-add-contact" disabled={busy || saving} onClick={() => openEditor()} title="Add an official or advisor" aria-label="Add advisor recipient">+ Contact</button>
+        <button type="button" className="oh-advisor-add-contact" disabled={busy || saving} data-guide-control="advisor-add" onClick={() => openEditor()} title="Add an official or advisor" aria-label="Add advisor recipient">+ Contact</button>
       </div>
       {(selected || chiefProfile) && <div className="oh-advisor-recipient-title">{selected ? selected.title : chiefTitle}{selected?.binding ? " · Political World" : ""}</div>}
       {selected && advisorRecipientType(selected) !== ADVISOR_RECIPIENT_TYPES.MINISTER && (
@@ -118,23 +118,23 @@ export default function AdvisorRecipients({
       {expanded && (
         <div className="oh-advisor-contact-list">
           <div className="oh-advisor-contact-row">
-            <button type="button" className="oh-advisor-contact-select" aria-current={activeId === CHIEF_ADVISOR_THREAD ? "true" : undefined} disabled={busy || saving} onClick={() => { onSelect(CHIEF_ADVISOR_THREAD); setEditor(null); setConfirmArchive(""); setExpanded(false); }}>
+            <button type="button" className="oh-advisor-contact-select" aria-current={activeId === CHIEF_ADVISOR_THREAD ? "true" : undefined} disabled={busy || saving} data-guide-control="advisor-chief" onClick={() => { onSelect(CHIEF_ADVISOR_THREAD); setEditor(null); setConfirmArchive(""); setExpanded(false); }}>
               <span className="oh-advisor-contact-name">{chiefName} <span style={subtle}>· Original conversation</span></span>
               {chiefProfile && <span className="oh-advisor-contact-detail">{chiefTitle}</span>}
             </button>
-            <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} title="Edit chief advisor" onClick={openChiefEditor}>Edit</button>
+            <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} data-guide-control="advisor-edit-chief" title="Edit chief advisor" onClick={openChiefEditor}>Edit</button>
           </div>
           {visible.map((contact) => {
             const officeStatus = statusOf(contact);
             return (
               <div key={contact.id}>
                 <div className="oh-advisor-contact-row">
-                  <button type="button" className="oh-advisor-contact-select" aria-current={activeId === contact.id ? "true" : undefined} disabled={busy || saving} onClick={() => { onSelect(contact.id); setEditor(null); setConfirmArchive(""); setExpanded(false); }}>
+                  <button type="button" className="oh-advisor-contact-select" aria-current={activeId === contact.id ? "true" : undefined} disabled={busy || saving} data-guide-control="advisor-contact" onClick={() => { onSelect(contact.id); setEditor(null); setConfirmArchive(""); setExpanded(false); }}>
                     <span className="oh-advisor-contact-name">{contact.name} {contact.archived ? "· Retired" : ""}</span>
                     <span className="oh-advisor-contact-detail">{contact.title} · {ADVISOR_RECIPIENT_TYPE_LABELS[advisorRecipientType(contact)] || "Unsupported recipient type"}{["changed", "vacant"].includes(officeStatus) ? " · No longer in office" : ""}</span>
                   </button>
-                  <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} title={"Edit " + contact.name} onClick={() => openEditor(contact)}>Edit</button>
-                  <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} title={contact.archived ? "Restore contact" : "Retire contact"} onClick={() => contact.archived ? retire(contact, false) : (setConfirmArchive(contact.id), setError(""))}>
+                  <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} data-guide-control="advisor-edit" title={"Edit " + contact.name} onClick={() => openEditor(contact)}>Edit</button>
+                  <button type="button" className="oh-advisor-contact-action" disabled={busy || saving} data-guide-control={contact.archived ? "advisor-restore" : "advisor-retire"} title={contact.archived ? "Restore contact" : "Retire contact"} onClick={() => contact.archived ? retire(contact, false) : (setConfirmArchive(contact.id), setError(""))}>
                     {contact.archived ? "Restore" : "Retire"}
                   </button>
                 </div>
@@ -143,8 +143,8 @@ export default function AdvisorRecipients({
                     <strong style={{ fontSize: "var(--orb-small)" }}>Retire {contact.name}?</strong>
                     <div style={subtle}>The conversation and personality will be preserved. You can restore this contact later.</div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
-                      <button type="button" disabled={busy || saving} onClick={() => { setConfirmArchive(""); setError(""); }} style={button}>Cancel</button>
-                      <button type="button" disabled={busy || saving} onClick={() => retire(contact, true)} style={{ ...button, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)" }}>Retire contact</button>
+                      <button type="button" disabled={busy || saving} data-guide-control="advisor-retire-cancel" onClick={() => { setConfirmArchive(""); setError(""); }} style={button}>Cancel</button>
+                      <button type="button" disabled={busy || saving} data-guide-control="advisor-retire-confirm" onClick={() => retire(contact, true)} style={{ ...button, borderColor: "var(--orb-risk-line)", color: "var(--orb-brass-bright)" }}>Retire contact</button>
                     </div>
                   </div>
                 )}
@@ -152,7 +152,7 @@ export default function AdvisorRecipients({
             );
           })}
           {contacts.some((contact) => contact.archived) && (
-            <button type="button" onClick={() => setShowArchived((old) => !old)} style={{ ...button, alignSelf: "flex-start" }}>
+            <button type="button" data-guide-control="advisor-archived" onClick={() => setShowArchived((old) => !old)} style={{ ...button, alignSelf: "flex-start" }}>
               {showArchived ? "Hide retired contacts" : "Show retired contacts"}
             </button>
           )}
@@ -161,7 +161,7 @@ export default function AdvisorRecipients({
               <strong style={{ fontSize: "var(--orb-small)" }}>{editor === "new" ? "Add recipient" : editor === "chief" ? "Edit chief advisor" : "Edit recipient"}</strong>
               {editor !== "chief" && (
                 <label style={subtle}>Recipient type
-                  <select style={field} value={draft.recipientType} disabled={busy || saving || Boolean(draft.binding)} onChange={(event) => setDraft((old) => ({
+                  <select style={field} value={draft.recipientType} disabled={busy || saving || Boolean(draft.binding)} data-guide-control="advisor-type" onChange={(event) => setDraft((old) => ({
                     ...old, recipientType: event.target.value, binding: null, officeKey: "",
                   }))}>
                     {!ADVISOR_RECIPIENT_TYPE_LABELS[draft.recipientType] && <option value="">Unsupported recipient type</option>}
@@ -174,20 +174,20 @@ export default function AdvisorRecipients({
               )}
               {editor === "new" && draft.recipientType === ADVISOR_RECIPIENT_TYPES.MINISTER && (
                 <label style={subtle}>Link to Political World (optional)
-                  <select style={field} value={draft.officeKey || ""} disabled={busy || saving} onChange={(event) => chooseOffice(event.target.value)}>
+                  <select style={field} value={draft.officeKey || ""} disabled={busy || saving} data-guide-control="advisor-office" onChange={(event) => chooseOffice(event.target.value)}>
                     <option value="">Independent / custom official</option>
                     {offices.map((office) => <option key={office.binding.office} value={office.binding.office}>{office.title}: {office.name}</option>)}
                   </select>
                 </label>
               )}
               <label style={subtle}>Name
-                <input autoFocus style={field} maxLength={100} readOnly={Boolean(draft.binding)} title={draft.binding ? "Linked officeholder identity is fixed" : undefined} value={draft.name} onChange={(event) => setDraft((old) => ({ ...old, name: event.target.value }))} />
+                <input autoFocus style={field} maxLength={100} readOnly={Boolean(draft.binding)} data-guide-control="advisor-name" title={draft.binding ? "Linked officeholder identity is fixed" : undefined} value={draft.name} onChange={(event) => setDraft((old) => ({ ...old, name: event.target.value }))} />
               </label>
               <label style={subtle}>{editor === "chief" ? "Position / title" : draft.recipientType === ADVISOR_RECIPIENT_TYPES.MINISTER ? "Government position" : "Position / role"}
-                <input style={field} maxLength={120} value={draft.title} onChange={(event) => setDraft((old) => ({ ...old, title: event.target.value }))} />
+                <input style={field} maxLength={120} value={draft.title} data-guide-control="advisor-title" onChange={(event) => setDraft((old) => ({ ...old, title: event.target.value }))} />
               </label>
               <label style={subtle}>Personality and principles
-                <textarea style={{ ...field, minHeight: 64, resize: "vertical" }} maxLength={ADVISOR_PERSONALITY_MAX_CHARS} value={draft.personality} onChange={(event) => setDraft((old) => ({ ...old, personality: event.target.value }))} placeholder="e.g. meticulous, cautious with public spending, willing to disagree" />
+                <textarea style={{ ...field, minHeight: 64, resize: "vertical" }} maxLength={ADVISOR_PERSONALITY_MAX_CHARS} value={draft.personality} data-guide-control="advisor-personality" onChange={(event) => setDraft((old) => ({ ...old, personality: event.target.value }))} placeholder="e.g. meticulous, cautious with public spending, willing to disagree" />
                 <div data-no-translate style={{ color: draft.personality.length >= ADVISOR_PERSONALITY_MAX_CHARS ? "var(--orb-risk)" : "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.25rem", textAlign: "end" }}>
                   {draft.personality.length}/{ADVISOR_PERSONALITY_MAX_CHARS}
                 </div>
@@ -198,10 +198,10 @@ export default function AdvisorRecipients({
               )}
               {error && <div role="alert" style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)" }}>{error}</div>}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
-                <button type="button" disabled={busy || saving || !draft.name.trim() || !draft.title.trim()} onClick={submit} style={button}>{saving ? "Saving…" : editor === "chief" ? "Save chief advisor" : "Save recipient"}</button>
-                <button type="button" disabled={saving} onClick={() => { setEditor(null); setError(""); }} style={button}>Cancel</button>
+                <button type="button" disabled={busy || saving || !draft.name.trim() || !draft.title.trim()} data-guide-control="advisor-save" onClick={submit} style={button}>{saving ? "Saving…" : editor === "chief" ? "Save chief advisor" : "Save recipient"}</button>
+                <button type="button" disabled={saving} data-guide-control="advisor-cancel-contact" onClick={() => { setEditor(null); setError(""); }} style={button}>Cancel</button>
                 {editor === "chief" && chiefProfile && (
-                  <button type="button" disabled={busy || saving} onClick={resetChief} style={button}>Restore scenario defaults</button>
+                  <button type="button" disabled={busy || saving} data-guide-control="advisor-reset" onClick={resetChief} style={button}>Restore scenario defaults</button>
                 )}
               </div>
             </div>

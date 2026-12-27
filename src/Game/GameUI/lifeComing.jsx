@@ -30,9 +30,9 @@ export const ComingList = ({ items, disabled = false }) => (
                     <p data-no-translate><Words text={one.what} /></p>
                     {one.who && <Meta data-no-translate>{one.who}</Meta>}
                 </div>
-                {one.kind === "asked" ? <Button quiet disabled={disabled} onClick={() => openLife("chat", { who: one.who })}>Answer</Button>
+                {one.kind === "asked" ? <Button data-guide-control="life-answer" quiet disabled={disabled} onClick={() => openLife("chat", { who: one.who })}>Answer</Button>
                     : one.planned ? <Meta className="coming-kept">{one.kind === "agreed" ? "You will be there" : "Planned"}</Meta>
-                        : <Button quiet disabled={disabled} onClick={() => planIt(one)}>Plan it</Button>}
+                        : <Button data-guide-control="life-plan-reminder" quiet disabled={disabled} onClick={() => planIt(one)}>Plan it</Button>}
             </li>
         ))}
     </ul>
@@ -46,7 +46,7 @@ export const DoNotForget = ({ person, date, most = 4, within = 0, asked = true, 
         <Section className="coming" data-life-do-not-forget={all.length}>
             <Label>Do not forget</Label>
             <ComingList items={all.slice(0, most)} disabled={disabled} />
-            {onAll && all.length > most && <Button quiet onClick={onAll}><span>Show everything that is open</span>{" "}<span data-no-translate>({all.length})</span></Button>}
+            {onAll && all.length > most && <Button data-guide-control="life-all-reminders" quiet onClick={onAll}><span>Show everything that is open</span>{" "}<span data-no-translate>({all.length})</span></Button>}
         </Section>
     );
 };
@@ -61,7 +61,7 @@ export const BeforeThen = ({ person, date, days }) => {
             <Label>Not planned yet</Label>
             <Meta as="p">This falls into the days you are about to let pass. If you do nothing about it, they will show what comes of that.</Meta>
             <ComingList items={all.slice(0, BEFORE_MOST)} />
-            {all.length > BEFORE_MOST && <Button quiet onClick={() => openLife("actions")}><span>Show everything that is open</span>{" "}<span data-no-translate>({all.length})</span></Button>}
+            {all.length > BEFORE_MOST && <Button data-guide-control="life-review-reminders" quiet onClick={() => openLife("actions")}><span>Show everything that is open</span>{" "}<span data-no-translate>({all.length})</span></Button>}
         </Section>
     );
 };

@@ -59,7 +59,7 @@ export const DecisionCard = ({ decision }) => {
             <strong data-no-translate>{decision.title}</strong>
             <div data-no-translate>{decision.text}</div>
             {decision.options.map(option => (
-                <Row key={option.id} disabled={Boolean(choosing) || turnRunning}
+                <Row key={option.id} data-guide-control="time-decide" disabled={Boolean(choosing) || turnRunning}
                     title={turnRunning ? TURN_RUNNING_NOTE : undefined} onClick={() => choose(option.id)}>
                     <strong data-no-translate>{option.label}</strong>
                     <span data-no-translate>{option.text}</span>

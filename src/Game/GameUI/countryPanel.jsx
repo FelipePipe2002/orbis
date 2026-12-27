@@ -88,12 +88,12 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
         {life ? (
           <Tabs role="group" aria-label="What the panel shows">
             {[["me", "Myself"], ["country", "My country"]].map(([key, label]) => (
-              <Tab role="button" key={key} aria-pressed={shown === key} onClick={() => setAbout(key)}>{label}</Tab>
+              <Tab role="button" key={key} aria-pressed={shown === key} data-guide-control={key === "me" ? "shared-myself" : "shared-country"} onClick={() => setAbout(key)}>{label}</Tab>
             ))}
           </Tabs>
         ) : <strong>Country</strong>}
         <GuideButton topic={life ? "me" : "country"} />
-        <Button quiet className="oh-tap" onClick={onClose} title="Close country panel" aria-label="Close country panel"><Icon name="close" /></Button>
+        <Button quiet className="oh-tap" onClick={onClose} title="Close country panel" aria-label="Close country panel" data-guide-control="shared-close"><Icon name="close" /></Button>
       </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>

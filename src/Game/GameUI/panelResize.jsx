@@ -64,7 +64,7 @@ export const PanelCorner = ({ panelRef, size, onCommit, axis = "both", top = tru
         <button
         type="button"
         className={axis === "height" ? "oh-panel-corner is-top" : "oh-panel-corner"}
-        aria-label="Resize this panel"
+        aria-label="Resize this panel" data-guide-control="shared-resize"
         title="Drag to resize. Double-click for the usual size."
         tabIndex={shown ? 0 : -1}
         onPointerDown={begin(axis)}

@@ -321,7 +321,7 @@ const PostCard = memo(({ post, feed, round, flags, mine, life = false, followers
       <Avatar name={post.author} flagUrl={flagFor(post.country, flags.custom, flags.polities)} mine={mine} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ alignItems: "baseline", display: "flex", gap: "0.4rem", minWidth: 0 }}>
-          <button type="button" className="oh-author" data-no-translate onClick={() => onAuthor(post)} style={{ color: INK, fontSize: "var(--orb-base)", fontWeight: 700 }}>{post.author}</button>
+          <button type="button" className="oh-author" data-no-translate data-guide-control="social-profile" onClick={() => onAuthor(post)} style={{ color: INK, fontSize: "var(--orb-base)", fontWeight: 700 }}>{post.author}</button>
           {mine && (
             <span style={{ background: ACCENT_SOFT, border: `1px solid ${ACCENT_EDGE}`, borderRadius: "var(--orb-radius-in)", color: ACCENT, flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.06em", padding: "0.05rem 0.4rem", textTransform: "uppercase" }}>
               You
@@ -361,7 +361,7 @@ const PostCard = memo(({ post, feed, round, flags, mine, life = false, followers
             className="oh-tap rostra-action"
             disabled={!canPost}
             onClick={() => onQuote(post)}
-            aria-label="Quote this post"
+            data-guide-control="social-quote" aria-label="Quote this post"
             title={canPost ? "Quote this post" : "You can post again once the time skip has ended."}
             style={{ alignItems: "center", background: "none", border: "none", color: INK_FAINT, cursor: canPost ? "pointer" : "default", display: "inline-flex", fontFamily: "inherit", fontSize: "var(--orb-small)", gap: "0.3rem", opacity: canPost ? 1 : 0.5, padding: 0 }}
           >
@@ -632,13 +632,13 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
       <div className="rostra-date">
         <span>{postDate(game.gameDate)}</span>
         <Button aria-label={composing ? "Put the post away" : "Write a post"}
-          aria-pressed={composing} disabled={!country} onClick={composing ? closeComposer : openComposer}>
+          data-guide-control={composing ? "social-hide" : "social-write"} aria-pressed={composing} disabled={!country} onClick={composing ? closeComposer : openComposer}>
           <PenIcon />{composing ? "Put the post away" : "Write a post"}
         </Button>
       </div>
       <Tabs className="rostra-tabs" role="group" aria-label="Rostra">
         {TABS.map(([key, label, Icon]) => (
-          <Tab role="button" key={key} aria-pressed={tab === key} onClick={() => {
+          <Tab role="button" key={key} aria-pressed={tab === key} data-guide-control={"social-" + key} onClick={() => {
             setViewing(null);
             setTab(key);
             scrollRef.current?.scrollTo?.({ top: 0 });
@@ -667,7 +667,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
               </div>
               <textarea
                 ref={boxRef}
-                className="rostra-composer"
+                className="rostra-composer" data-guide-control="social-draft"
                 value={draft}
                 disabled={!canPost}
                 onChange={(event) => { setDraft(event.target.value); setPosted(false); }}
@@ -735,7 +735,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                     type="button"
                     className="oh-tap"
                     onClick={() => setQuoting(null)}
-                    aria-label="Remove the quote"
+                    data-guide-control="social-unquote" aria-label="Remove the quote"
                     title="Remove the quote"
                     style={{ alignItems: "center", background: "var(--orb-panel)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", color: INK_SOFT, cursor: "pointer", display: "flex", height: "1.4rem", justifyContent: "center", padding: 0, position: "absolute", right: "-0.35rem", top: "0.2rem", width: "1.4rem" }}
                   >
@@ -754,7 +754,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                   onClick={() => setChoices((all) => (all ? null : [...NEW_CHOICES]))}
                   disabled={!canPost}
                   aria-pressed={Boolean(choices)}
-                  aria-label={choices ? "Remove the poll" : "Add a poll"}
+                  data-guide-control="social-poll" aria-label={choices ? "Remove the poll" : "Add a poll"}
                   title={choices ? "Remove the poll" : "Add a poll"}
                   style={{ alignItems: "center", background: choices ? ACCENT_SOFT : "none", border: "none", borderRadius: "var(--orb-radius-in)", color: choices ? ACCENT : INK_SOFT, cursor: canPost ? "pointer" : "default", display: "inline-flex", fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", fontWeight: 700, gap: "0.3rem", marginRight: life ? 0 : "auto", padding: "0.3rem 0.55rem" }}
                 >
@@ -766,7 +766,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                   <button
                     type="button"
                     className="oh-tap"
-                    onClick={addPicture}
+                    data-guide-control="social-image" onClick={addPicture}
                     disabled={!canPost}
                     title="Add a picture: say what it shows between the asterisks"
                     aria-label="Add a picture: say what it shows between the asterisks"
@@ -782,7 +782,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                 <button
                   type="button"
                   className="oh-tap-row"
-                  onClick={() => void submit()}
+                  data-guide-control="social-submit" onClick={() => void submit()}
                   disabled={!ready || posting}
                   style={{
                     background: ready ? "var(--orb-act)" : "var(--orb-hover)",

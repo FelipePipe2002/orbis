@@ -40,13 +40,14 @@ function RoundStrip({ nodes, index, select }) {
     };
     return (
         <nav className="viewer-strip" aria-label="Rounds and events">
-            <Button quiet aria-label="Earlier in the timeline" disabled={!index} onClick={() => select(nodes[index - 1].id)}><Icon name="back" /></Button>
+            <Button quiet aria-label="Earlier in the timeline" data-guide-control="time-earlier" disabled={!index} onClick={() => select(nodes[index - 1].id)}><Icon name="back" /></Button>
             <div className="viewer-track orb-scroll" ref={track} onKeyDown={move}>
                 {nodes.map((node, i) => {
                     const round = node.kind === "round";
                     const title = round ? `Round ${node.round} · ${date(node.date)}` : `${eventCount(node.count)} · ${date(node.from)} – ${date(node.to)}`;
                     return (
                         <button type="button" key={node.id} data-node={node.id} data-kind={node.kind}
+                            data-guide-control={round ? "time-round" : "time-interval"}
                             aria-pressed={i === index} tabIndex={i === index ? 0 : -1}
                             title={title} aria-label={title} onClick={() => select(node.id)}>
                             <Figure data-no-translate>{round ? node.round : node.count}</Figure>
@@ -55,7 +56,7 @@ function RoundStrip({ nodes, index, select }) {
                     );
                 })}
             </div>
-            <Button quiet aria-label="Later in the timeline" disabled={index === nodes.length - 1} onClick={() => select(nodes[index + 1].id)}><Icon name="next" /></Button>
+            <Button quiet aria-label="Later in the timeline" data-guide-control="time-later" disabled={index === nodes.length - 1} onClick={() => select(nodes[index + 1].id)}><Icon name="next" /></Button>
         </nav>
     );
 }
@@ -170,14 +171,14 @@ export function EventViewer({ game, history, person, eventLookup, unseen, render
             bodyKey={node.id + (reviewing ? "-changes" : "")}
             footer={<>
                 {reviewing ? <>
-                    <Button onClick={dismiss} disabled={busy}>{isRound ? "Cancel" : "Back to events"}</Button>
-                    {isRound && review.data && <Button risk disabled={busy || review.checking}
+                    <Button onClick={dismiss} data-guide-control={isRound ? "time-stay" : "time-back"} disabled={busy}>{isRound ? "Cancel" : "Back to events"}</Button>
+                    {isRound && review.data && <Button risk disabled={busy || review.checking} data-guide-control="time-confirm"
                         onClick={() => compare(true)}>{busy ? "Restoring…" : "Confirm return"}</Button>}
-                    {review.error && !review.data && <Button disabled={busy} onClick={() => compare()}>Try again</Button>}
-                </> : pair && <Button disabled={busy} onClick={() => compare()}>
+                    {review.error && !review.data && <Button disabled={busy} onClick={() => compare()} data-guide-control="time-recompare">Try again</Button>}
+                </> : pair && <Button disabled={busy} onClick={() => compare()} data-guide-control={isRound ? "time-return" : "time-compare"}>
                     <Icon name={isRound ? "undo" : "book"} />{isRound ? "Return to this round" : "What changed"}
                 </Button>}
-                {!reviewing && <Button quiet onClick={onOpenEvents}><Icon name="book" /> Current events <Icon name="next" /></Button>}
+                {!reviewing && <Button quiet onClick={onOpenEvents} data-guide-control="time-current"><Icon name="book" /> Current events <Icon name="next" /></Button>}
             </>}>
             <MarkdownStyleInjector />
             <div className="viewer-content journal">

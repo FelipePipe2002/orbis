@@ -45,14 +45,14 @@ const Storyline = ({ story, history, formatDate }) => {
                     return (
                         <li key={step.id}>
                             {findTurnIndexOfEvent(history, step.id) >= 0
-                                ? <Row onClick={() => showEvent(step.id)} title="Read this event">{row}<Icon name="next" /></Row>
+                                ? <Row onClick={() => showEvent(step.id)} data-guide-control="time-thread-event" title="Read this event">{row}<Icon name="next" /></Row>
                                 : <div>{row}</div>}
                         </li>
                     );
                 })}
             </ol>
             {story.steps.length > STEPS_SHOWN && (
-                <Button quiet aria-expanded={all} onClick={() => setAll(!all)}>
+                <Button quiet aria-expanded={all} data-guide-control="time-thread-expand" onClick={() => setAll(!all)}>
                     {all ? "Show fewer events" : `Show ${rest} earlier`}
                 </Button>
             )}
