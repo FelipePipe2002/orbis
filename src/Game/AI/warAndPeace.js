@@ -64,6 +64,7 @@ import { landWeightsOf } from "../../runtime/militaryPower.js";
 import { populationFigureOf } from "../../runtime/populationFigure.js";
 import { normalizeWarWeariness, wearinessGoingIn, wearinessOf, withTurnWeariness } from "../../runtime/warWeariness.js";
 import { wearinessFromStrikes } from "../../runtime/fronts/airStrike.js";
+import { gameDateDayNumber } from "../../runtime/gameDates.js";
 import { economyRate, withTurnResources } from "../../runtime/warResources.js";
 import { withTurnAttrition } from "../../runtime/attrition.js";
 import { middleFundingPerHead } from "../../runtime/militaryFunding.js";
@@ -178,6 +179,44 @@ export const withReputation = (world, name, value) => {
     next.countryStats = { ...world.countryStats };
     applyCountryStatPatchToWorld(next, sheetKey, { indices: { internationalReputation: next.internationalReputation[key] } });
   }
+  return next;
+};
+
+const standingAfter = (world, name, change) => {
+  const map = record(world?.internationalReputation);
+  const key = Object.keys(map).find((entry) => fold(entry) === fold(name));
+  const was = key ? map[key] : world?.countryStats?.[sheetKeyOf(world, name)]?.indices?.internationalReputation;
+  return withReputation(world, name, Number(was ?? 50) + change);
+};
+
+// A reported act must have happened. Keep statements of intention, attributed
+// claims and negations out. Limit each effect to once per country per turn.
+const conductOfWar = (world, strikes, events) => {
+  let next = world;
+  const bombed = new Map();
+  const released = new Map();
+  for (const strike of list(strikes)) {
+    if (strike?.kind === "city" && strike.dead > 0 && clean(strike.owner) && clean(strike.country)
+        && fold(strike.owner) !== fold(strike.country)) bombed.set(fold(strike.owner), strike.owner);
+  }
+  for (const event of list(events)) {
+    if (!event?.warId) continue;
+    const war = list(world.wars).find((entry) => entry.id === event.warId);
+    if (!war) continue;
+    const lines = [event.title, ...clean(event.description, 5000).split(/[.!?]\s+/)].map((line) => clean(line, 5000).toLowerCase());
+    const [one, other] = sidesOf(war);
+    for (const country of [...one, ...other]) {
+      for (const partner of ["", ...(one.includes(country) ? other : one)]) {
+        const prefix = partner ? fold(country) + " and " + fold(partner) + " " : fold(country) + " ";
+        const release = /^(?:(?:has|have) )?(?:released|returned|exchanged|repatriated) (?:(?:all|the|their) )*(?:[1-9][\d,]* )?(?:prisoners of war|pows)[.!]?$/;
+        if (!lines.some((line) => line.startsWith(prefix) && release.test(line.slice(prefix.length)))) continue;
+        released.set(fold(country), country);
+        if (partner) released.set(fold(partner), partner);
+      }
+    }
+  }
+  for (const name of bombed.values()) next = standingAfter(next, name, -4);
+  for (const name of released.values()) next = standingAfter(next, name, 2);
   return next;
 };
 
@@ -370,6 +409,11 @@ export const makePeace = (world, { warId = "", from = "", to = "", terms = null,
   }).world;
   const [sideA, sideB] = sidesOf(war);
   const treaty = { id: `treaty:${clean(warId)}:${clean(date)}`, warId: clean(warId), title: clean(war.title) || clean(warId), date: clean(date), round: turn, from: clean(from), to: clean(to), sides: [sideA, sideB], terms: read, by: ["offer", "proposal", "settled"].includes(by) ? by : "offer" };
+  const since = gameDateDayNumber(war.lastUpdatedDate);
+  const day = gameDateDayNumber(date);
+  if (war.status === "ceasefire" && since !== null && day !== null && day > since) {
+    for (const name of new Set([...sideA, ...sideB])) next = standingAfter(next, name, 2);
+  }
   return {
     ...next,
     reparations: normalizeReparations([...list(next.reparations), ...reparationsOf(read, { warId, date })]),
@@ -427,10 +471,10 @@ const withReparationsPaid = (world, days) => {
 //               [{ from, to, terms }] (peaceTerms.js readTreatyLines), each
 //               checked before it is made
 //   onRefused   (treaty with its `reason`) => anything, for each one refused
-export const turnWarAndPeace = ({ world = {}, baseWorld = {}, days = 0, date = "", round = 0, players = [], fronts = null, held = null, treaties = [], onRefused = null, proposals = [], onProposed = null, regions = [] } = {}) => {
+export const turnWarAndPeace = ({ world = {}, baseWorld = {}, days = 0, date = "", round = 0, players = [], fronts = null, events = [], held = null, treaties = [], onRefused = null, proposals = [], onProposed = null, regions = [] } = {}) => {
   const holdings = held instanceof Map ? held : regionHoldingsFromWorld(world);
   const turn = Math.max(0, Math.round(figure(round)));
-  let next = withReparationsPaid(world, days);
+  let next = conductOfWar(withReparationsPaid(world, days), fronts?.airStrikes, events);
 
   // ---- alliances come due ----
   const fought = new Set(list(baseWorld?.wars).filter(active).map((war) => clean(war.id)));

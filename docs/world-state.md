@@ -1,5 +1,7 @@
 # World State & Turn Model
 
+City strikes that the engine records as fatal cost the attacker four reputation points per turn. A war-linked public report of a completed prisoner release or exchange earns two per releasing country per turn. The reader recognises direct English statements naming the sides and skips ambiguous wording. Both sides gain two on signing peace after a ceasefire held beyond the day of its last update. All three effects use the same reputation and country sheet as alliances.
+
 When a turn crosses a month boundary, a region held by the same enemy at both ends of the turn can produce a public report of refugees or partisan activity. At most one report appears per turn, once per subject, region, occupier and active war. Its event ID prevents repetition. The report describes the existing cost of occupation without applying another penalty.
 
 A foreign territorial claim can lead to a land offensive during local play. This requires an explicit crossing in the plan's public result and a new war with the same attacker and defender in that same dated event. The front engine resolves the border and the fighting. The plan itself transfers no land.

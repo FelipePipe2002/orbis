@@ -154,6 +154,34 @@ test("a person puts terms of their own, and they wait, open, for the enemy's lea
 
 const turn = (state, extra = {}) => turnWarAndPeace({ world: state, baseWorld: state, days: 30, date: "1915-02-01", round: 9, players: ["Aland"], fronts: null, ...extra });
 
+test("only harmful city raids and completed prisoner releases by the sides affect standing, once per turn", () => {
+  const state = world();
+  const raid = { kind: "city", owner: "Aland", country: "Borduria", dead: 3 };
+  const hit = turn(state, { fronts: { airStrikes: [raid, raid] } });
+  assert.equal(hit.internationalReputation.Aland, 56);
+  assert.equal(hit.countryStats.Aland.indices.internationalReputation, 56);
+  const exchange = { warId: WAR.id, description: "Aland and Borduria have exchanged 20 prisoners of war." };
+  const released = turn(hit, { events: [exchange, exchange] });
+  assert.equal(released.internationalReputation.Aland, 58);
+  assert.equal(released.internationalReputation.Borduria, 52);
+  const no = turn(state, {
+    fronts: { airStrikes: [{ ...raid, dead: 0 }, { ...raid, kind: "troops" }] },
+    events: [{ ...exchange, warId: "unknown" }, { ...exchange, description: "Aland will release prisoners of war. Borduria has not released prisoners of war. Cisland released prisoners of war." }],
+  });
+  assert.deepEqual(no.internationalReputation, state.internationalReputation);
+  assert.equal(state.countryStats.Aland.indices.internationalReputation, 60);
+});
+
+test("a ceasefire kept until a later peace earns standing only once", () => {
+  const state = world({ wars: [{ ...WAR, status: "ceasefire" }] });
+  const terms = { warId: WAR.id, from: "Aland", to: "Borduria", date: "1915-02-01" };
+  const signed = makePeace(state, terms);
+  assert.equal(signed.internationalReputation.Aland, 62);
+  assert.equal(signed.internationalReputation.Borduria, 52);
+  assert.equal(makePeace(signed, terms), signed);
+  assert.deepEqual(makePeace(state, { ...terms, date: WAR.lastUpdatedDate }).internationalReputation, state.internationalReputation);
+});
+
 test("a turn moves weariness, and nobody offers peace or settles a war unless the skip says so", () => {
   const quiet = turn(world());
   assert.ok(wearinessOf(quiet.warWeariness, "Aland") > 0 && wearinessOf(quiet.warWeariness, "Borduria") > 0, "a month at war");

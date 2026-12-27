@@ -10727,6 +10727,7 @@ const applySimulationResult = async ({
     round: nextGame.round,
     players: humanCountriesOf(nextGame),
     fronts: turnFronts,
+    events: freshEvents,
     held: await regionHoldingsOf(worldWithImpacts, nextGame, campaignId),
     // (With a player's offer of peace the skip ended the war over: that offer accepted, on its own terms, playersWarsHold.js.)
     treaties: turnTreaties,
