@@ -8036,6 +8036,7 @@
  "New draft",
  "New games offer a tutorial. You can turn off the invitation separately for character and government games.",
  "New games on Gemini no longer fail while writing the pre-game history.",
+ "New games with an empty event history can now save their first turn.",
  "New government",
  "New group",
  "New group: {{key}}",

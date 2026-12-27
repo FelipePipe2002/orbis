@@ -34,6 +34,21 @@ test("a missing optional file can be empty, a missing world cannot", async () =>
     await assert.rejects(readRoundState(k => k === "world" ? absent() : state[k]), /not found/);
 });
 
+test("an empty legacy event map can start a round without discarding unknown history", async () => {
+    const initial = Object.freeze({});
+    const read = events => readRoundState(key => key === "events" ? events : state[key]);
+    const collected = await read(initial);
+    assert.deepEqual(collected.events, []);
+    assert.deepEqual(initial, {});
+    assert.deepEqual((await read([{ id: "event-a" }])).events, [{ id: "event-a" }]);
+    for (const damaged of [{ old: [{ id: "event-a" }] }, null, "{}", false]) {
+        await assert.rejects(read(damaged), /could not be saved in full/);
+    }
+    for (const key of ["actions", "chat", "advisor"]) {
+        await assert.rejects(readRoundState(k => k === key ? {} : state[k]), /could not be saved in full/);
+    }
+});
+
 test("a missing, old, foreign or superseded point never silently selects another turn", () => {
     for (const change of [{ id: "branch-b" }, { timeline: undefined }, { round: 4 }, { campaignId: "other" }, { fromDate: "1950-03-03" }]) {
         assert.throws(() => verify({ ...point, ...change }));

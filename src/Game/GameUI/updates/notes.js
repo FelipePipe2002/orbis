@@ -86,6 +86,7 @@ const NEW_UPDATES = [
       lead: "In Tools → Events / Timeline, choose a round number for your actions or a smaller circle for the events between rounds.",
       sections: [
         { heading: "Read the record", icon: "book", items: [
+          "New games with an empty event history can now save their first turn.",
           "What changed now includes plans, meetings, orders and projects alongside stats, chats and events.",
           "Use Current events to go back to the latest round.",
         ] },

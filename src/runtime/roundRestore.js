@@ -45,6 +45,11 @@ export async function readRoundState(read) {
         }
     }));
     const state = Object.fromEntries(entries);
+    // The shipped Modern Day seed and games made from it can start with
+    // {} for an empty event list. Only that empty form is lossless to read
+    // as []. Never discard an object containing unrecognized event data.
+    const events = state.events;
+    if (events && typeof events === "object" && !Array.isArray(events) && !Object.keys(events).length) state.events = [];
     if (!completeRoundState(state)) throw new Error("The game could not be saved in full.");
     // An initial game may still rely on the runtime's round-one default.
     if (state.game.round == null) state.game = { ...state.game, round: 1 };
