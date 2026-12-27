@@ -9,6 +9,32 @@ import { Button, Field, Icon, Label, Meta, Paper, Row, Scroll, Tab, Tabs } from 
 import { findTools, firstRound, guidePage, guideTools } from "./playGuide.js";
 import "./playGuide.css";
 
+export function GuideInvitation({ person, onAnswer }) {
+    const [skip, setSkip] = useState(false);
+    const dismiss = () => onAnswer(false, skip);
+    useBackToClose(true, dismiss);
+    return (
+        <Dialog className="guide-invitation" icon={person ? "person" : "flag"}
+            title={person ? "Character tutorial" : "Government tutorial"} onClose={dismiss} closeLabel="Not now">
+            <Scroll>
+                <h3>Take a tour of your first round?</h3>
+                <p>{person
+                    ? "Learn how to meet people, make plans and step into a scene."
+                    : "Learn how to give orders, advance time and check the results."}</p>
+                <Meta as="p">You can always open How to play from the game menu.</Meta>
+                <label>
+                    <input type="checkbox" checked={skip} onChange={event => setSkip(event.target.checked)} />
+                    {person ? "Don’t ask again for character games" : "Don’t ask again for government games"}
+                </label>
+            </Scroll>
+            <footer>
+                <Button quiet onClick={dismiss}>Not now</Button>
+                <Button primary onClick={() => onAnswer(true, skip)}>Start tutorial</Button>
+            </footer>
+        </Dialog>
+    );
+}
+
 function Tools({ tools, topic, onGo }) {
     const [query, setQuery] = useState("");
     const matches = findTools(tools, query, lookupLabel);

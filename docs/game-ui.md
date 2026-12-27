@@ -7,6 +7,8 @@ The in-game UI is a flat set of `position: fixed` React components layered over 
 
 ### How to play
 
+A new game offers a tutorial once setup is complete. Choose **Start tutorial** to begin or **Not now** to skip it for this game. Check **Don’t ask again** with either choice to stop invitations for that mode on this device. Character and government games remember separate choices. Resuming, importing or copying a game skips the invitation.
+
 Open the game menu and choose **How to play** under **Tools** or **Help**. Panel question marks take you to the relevant lesson or tool. **First round** follows a character looking for work or a government reopening a road. On desktop each lesson opens a read-only view of the real panel. The map darkens, the current control gets a gold outline and the explanation moves to a clear corner. Follow the numbered controls with **Next step** or the arrow keys. Choose any of the five icons to jump straight to that panel.
 
 Pick a control in the preview or choose it under **All controls** to read a short explanation. Some controls only appear when there is a plan, a request or a result to read. **Resume tour** returns from a side question. **Find it** offers a short practice question where a matching control is visible. Try an answer on the panel or from the list. Choosing a control in the tutorial never clicks the underlying game button. **Show me** reveals the answer.

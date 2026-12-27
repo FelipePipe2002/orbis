@@ -93,6 +93,7 @@ import { buildGameZipBlob, formatZipSize, readGameZip, saveGameZipToDisk } from 
 import { findScenarioCopyOfBundle } from "../../runtime/importedScenarioCopy.js";
 import { createLatestRequest } from "../../runtime/latestRequest.js";
 import { changedFields, followSavedFields, formDiffers } from "../../runtime/editorForm.js";
+import { offerTutorial } from "./guideInvitation.js";
 import { createActivationHandOff } from "../../runtime/afterActivation.js";
 import { createWorkInProgress } from "../../runtime/workInProgress.js";
 import PersonCreator from "./PersonCreator.jsx";
@@ -2320,12 +2321,13 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
       // the game, the opening cover and the HUD named the scenario's default
       // country until it landed.
       const gamePatch = { ...(countryCode ? { country: countryCode } : null), ...(difficulty ? { difficulty } : null) };
-      await createGame({
+      const details = await createGame({
         name: `${scenario.name} Session`,
         scenarioId: scenario.id,
         ...(Object.keys(gamePatch).length ? { gamePatch } : null),
         setActive: true,
       });
+      offerTutorial(details.game.id, "government");
       // The UI remounts around the new game, menu closed, and play begins. Its
       // editor is not opened: the call that did so ran in the instance being
       // unmounted and never showed, and players start straight into the game.
@@ -2390,6 +2392,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           await writeJson(JSON_URLS.flags, { ...flags, [name]: faction.flag }, { pretty: true });
         } catch { /* flag is cosmetic */ }
       }
+      offerTutorial(gameId, "government");
     } catch (nextError) {
       if (gameId) {
         // Activated already: the remounted UI opens the game and says why.
@@ -2423,6 +2426,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
       const date = person.date || String(seeded?.data?.game?.gameDate || seeded?.data?.game?.startDate || "");
       await saveGame(gameId, { world: worldWithPerson(seededWorldOf(seeded, person.name), person, { date }), gamePatch: { country: person.country, ...begins, ...(difficulty ? { difficulty } : null) } });
       await activateGame(gameId);
+      offerTutorial(gameId, "person");
     } catch (nextError) {
       setMenuOpen(true);
       setEditorError(nextError.message);
@@ -2476,6 +2480,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           await writeJson(JSON_URLS.flags, { ...flags, [key]: group.flag }, { pretty: true });
         } catch { /* flag is cosmetic */ }
       }
+      offerTutorial(gameId, "government");
     } catch (nextError) {
       if (gameId) {
         handOffAfterActivation({ gameId, editor: true, error: nextError.message });
@@ -3635,6 +3640,8 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   const [pickerRequest] = useState(createLatestRequest);
 
   const closeCountryPicker = () => {
+    // Done keeps the country the Workshop chose for this fresh game.
+    if (playGameId) offerTutorial(playGameId, "government");
     pickerRequest.cancel();
     setCountryPicker(null);
     setPlayGameId(null);
@@ -4023,6 +4030,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
         await saveGame(gid, { gamePatch });
       }
       await activateGame(gid);
+      offerTutorial(gid, "government");
     } catch (nextError) {
       setEditorError(nextError.message);
     }

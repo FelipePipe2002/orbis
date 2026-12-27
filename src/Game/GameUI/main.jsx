@@ -1,7 +1,7 @@
 /*! Open Historia — portions (mobile HUD wiring + advisor/forces launchers) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Dialog } from "./orbis/Dialog.jsx";
 import { Button, Head, Scroll } from "./orbis/parts.jsx";
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { GenerationRatingToast } from "./generationRatingToast.jsx";
 import { SettingsButton, SettingsMenu } from "./settings";
 import { Presence } from "./presence.jsx";
@@ -31,7 +31,8 @@ import { Other } from "./other";
 import { Toolbar } from "./chat";
 import { LIFE_OPEN, openLife } from "./life.jsx";
 import { GuideContext, GuidePreview } from "./GuideButton.jsx";
-import { PlayGuide } from "./PlayGuide.jsx";
+import { GuideInvitation, PlayGuide } from "./PlayGuide.jsx";
+import { guidePreferences, guideReady, invitations } from "./guideInvitation.js";
 import { OPEN_PERSON } from "../Map/PersonMarker.jsx";
 import MapModeSelector from "./MapModeSelector.jsx";
 import { Search } from "./search";
@@ -237,7 +238,6 @@ const Main = ({
   const [guideTopic, setGuideTopic] = useState(null);
   const [preview, setPreview] = useState(null);
   const [lesson, setLesson] = useState(null);
-  const openGuide = useCallback((topic = "") => setGuideTopic(topic), []);
   const [showMyself, requestMyself] = useState(0);
   // Which tab the Actions panel is asked to show (actions.jsx): Projects &
   // Operations is its second tab, which the advisor's board card opens. A new
@@ -268,6 +268,12 @@ const Main = ({
   // played: none of the game's own controls is mounted, and nothing here reads
   // it, reports it or runs anything for it.
   const gameEntered = useGameEntered();
+  const offer = useSyncExternalStore(invitations.subscribe, invitations.get, invitations.get);
+  const invitation = offer && offer.gameId === activeGame?.id ? offer.mode : null;
+  const openGuide = useCallback((topic = "") => {
+    invitations.take(activeGame?.id);
+    setGuideTopic(topic);
+  }, [activeGame?.id]);
   // Which country the open game is played as, from the game's own record: the
   // library's list has it as it stood when the list was last read, and it
   // changes in play (the Play As Country cheat first of all). Told to the
@@ -289,6 +295,9 @@ const Main = ({
   // per session, offering the AI settings. It goes away the moment a key is
   // typed into the settings, because every edit announces itself.
   const mainMenuOpen = useMainMenuOpen();
+  useEffect(() => {
+    if (mainMenuOpen && invitation) invitations.take(activeGame.id);
+  }, [mainMenuOpen, invitation, activeGame]);
   // The menu was closed to open the page's first game, and that game has not
   // landed yet (the library enters it when it has; a flow that fails opens the
   // menu again). There is no game to show under the closed menu, so the cover
@@ -799,6 +808,11 @@ const Main = ({
   // Only the rendered panels follow the lesson. History, the map, and the
   // user's open panels keep their place until the user chooses Try it.
   const touring = guideTopic !== null && gameEntered && !mainMenuOpen && !isSettingsOpen && !warRoomShown;
+  // The new game's mode comes from the picker. The world can arrive later,
+  // and a new character needs a finished life before the lessons make sense.
+  const askAboutGuide = guideReady(invitation, asPerson, born) && loaded && gameOnScreen
+    && !showGameLoading && !showApiPrompt && !showWebGLWarning && !isSettingsOpen
+    && !warRoomShown && !isCheatsOpen && !isDebugConsoleOpen && guideTopic === null;
   const focus = touring ? preview : null;
   const dossier = focus === "me" || focus === "country";
   return (
@@ -1024,6 +1038,12 @@ const Main = ({
       <PromptLimitNotice />
       <FallbackSwitchNotice />
       <AgentWaitingNotice />
+      {askAboutGuide &&
+        <GuideInvitation person={asPerson} onAnswer={(start, skip) => {
+          if (skip) guidePreferences.stopAsking(invitation);
+          if (start) openGuide();
+          else invitations.take(activeGame.id);
+        }} />}
       {touring &&
         <PlayGuide key={activeGame?.id} topic={guideTopic} person={asPerson}
           social={isFeatureEnabled(features, "socialMedia")} fronts={hasFronts} espionage={features.espionage?.enabled !== false}

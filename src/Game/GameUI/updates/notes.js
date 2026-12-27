@@ -63,6 +63,7 @@ const NEW_UPDATES = [
       lead: "Open How to play in the game menu. Follow a first day as a person or give your first orders as a government.",
       sections: [
         { heading: "Find your way", icon: "map", items: [
+          "New games offer a tutorial. You can turn off the invitation separately for character and government games.",
           "On desktop, pick a button to see what it does. Try a Find it challenge without sending messages or spending a turn.",
           "Open the question mark for help with the current panel. Choose Try it to play or press Escape to go back.",
           "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
