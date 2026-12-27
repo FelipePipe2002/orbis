@@ -52,7 +52,7 @@ const DEEDS = Object.freeze({
   meddling: "What those it paid do against their own government that day, and which paper or witness shows who paid them.",
   weapons: "Which weapons are seen in use, by whom and where, and what shows who sent them.",
   pressure: "Which measure comes into force that day, how hard it is, and which trade it hits.",
-  claim: "Which land it lays claim to, by name, on what grounds, and what it moves to the border to show that it means it.",
+  claim: "Which land it claims, on what grounds and what its forces do. Name both countries. A claim alone is not an invasion.",
 });
 
 // `guests`: [{ name, move, first, war?, wants, fears, sees, memory, relation,
@@ -89,6 +89,9 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
           ...moveOf(guest),
         }, text(guest.name, 80))])),
         ...Object.fromEntries(finished.map(({ country, plan }, index) => [`outcome${index + 1}`, record({
+          ...(plan.kind === "claim" && plan.against && !same(plan.against, player) ? {
+            crossing: { type: "boolean", description: "True only for an actual invasion across a shared land border, never a threat, mobilisation or dispute. The deed must say it happens." },
+          } : {}),
           day: story(country).day, deed: words(80, 340, `${DEEDS[plan.kind]} It is done, not prepared. Two sentences.`),
           answer: words(50, 240, `What ${plan.against && !same(plan.against, player) ? `${text(plan.against, 60)} does` : "the neighbours, the markets or the streets do"} about it the same week. One sentence.`),
           changed: words(40, 220, "What is different from now on, for whom. One sentence."),
@@ -100,6 +103,7 @@ export const buildLocalCourtsRequest = (guests, { player = "", finished = [], co
       "You are the governments of other countries in an alternate-history strategy game. Each looks after itself: it has aims of its own, bargains, remembers slights and favours, and is as ready to be a nuisance as a friend. None exists to please the player.",
       `The player governs ${text(player, 80)}. Decide nothing for ${text(player, 80)}. What a government does, it can do itself, today; it fits its size and its means, and it serves what it wants. It also fits how the two stand: a close friend bargains hard or disappoints, and does not send its fleet; an enemy does no favours; and one who turns has a reason that is written here. Not a statement, a summit or a call for dialogue.`,
       "People by their office unless a name is given. A secret is something it would deny. Each government's private pressures guide only its own decisions. Keep them and all undiscovered plans out of public news and letters. Weigh other countries' past dealings separately from relations with the player.",
+      finished.length ? "Use only existing treaties and allies named in these notes. Respect start and expiry dates in both the headline and the account." : "",
       war ? `[The war]\n${text(war, 600)}` : "",
       `The period runs from ${text(from, 20)} to ${text(to, 20)}.`,
       text(rules, 500) ? `This world: ${text(rules, 500)}` : "",
@@ -177,7 +181,10 @@ export const readLocalCourts = (answer, guests, { player = "", finished = [], fr
     const first = events.length;
     news({ ...said, description: [whole(said?.deed, 340), whole(said?.answer, 240), whole(said?.changed, 220)].filter(Boolean).join(" ") }, country, { importance: "major" });
     const event = events[first];
-    if (event) outcomes.push({ country, plan, title: event.title, date: event.date });
+    if (event) {
+      const crossing = plan.kind === "claim" && said.crossing === true && plan.against && !same(plan.against, player);
+      outcomes.push({ country, plan, title: event.title, date: event.date, ...(crossing ? { crossing: true } : {}) });
+    }
   });
   return { events, outreach, minds, outcomes };
 };

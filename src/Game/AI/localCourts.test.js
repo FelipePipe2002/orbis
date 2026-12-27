@@ -6,6 +6,29 @@ import { buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } fro
 import { validateGameplayPayload } from "./gameplaySchemas.js";
 import { courtForPlayer, dealingsWithOthers, publishedCourtTurn, withCourtsTurn } from "../../runtime/courts.js";
 import { courtPressure } from "./politicalDecisionContext.js";
+import { readLocalWar } from "./localWar.js";
+import { decodeFrontOrders } from "./nativeFrontLedger.js";
+
+test("a foreign territorial claim needs an invasion and an independent declaration in the same public event", () => {
+  const player = "South";
+  const finished = [{ country: "East", plan: { kind: "claim", against: "West", text: "Claim the valley in West." } }];
+  const options = { player, finished, dateOf: () => "1997-06-15" };
+  assert.ok(buildLocalCourtsRequest([], options).tool.schema.properties.outcome1.properties.crossing);
+  const news = (crossing, opts = options) => readLocalCourts({ outcome1: {
+    crossing, title: "East invades West", deed: "The army of East crossed into West on Tuesday.",
+  } }, [], opts);
+  const { outcomes, events } = news(true);
+  const war = { war: "a war begins", one_side: ["East"], other_side: ["West"] };
+  const fronts = (crossings, event1 = war, articles = events) => decodeFrontOrders(readLocalWar({ event1 }, articles, { player, crossings }).frontOrders);
+  const [order] = fronts(outcomes);
+  assert.deepEqual([order.battlefield, order.side, order.order, order.effort, order.eventIndexes], ["border: East / West", "East", "advance", "major", [0]]);
+  assert.deepEqual(fronts(news(false).outcomes), []);
+  assert.deepEqual(fronts(outcomes, { war: "no war in it" }), []);
+  assert.deepEqual(fronts(outcomes, { ...war, one_side: war.other_side, other_side: war.one_side }), []);
+  assert.deepEqual(fronts(outcomes, war, [{ ...events[0], date: "1997-06-16" }]), []);
+  assert.deepEqual(fronts(outcomes, war, []), []);
+  assert.deepEqual(fronts(news(true, { ...options, player: "West" }).outcomes), []);
+});
 
 const guest = (name, move, extra) => ({ name, move, first: false, relation: 10, ...extra });
 const war = { id: "w", sideA: ["Argentina"], sideB: ["Paraguay"] };

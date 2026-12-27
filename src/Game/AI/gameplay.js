@@ -3122,7 +3122,8 @@ const withLocalWar = async (payload, { plan, period, world, game, colors, signal
   const wars = normalizeArray(world?.wars);
   // An order whose troops were fighting already has been given to them (tellLocalTroops).
   const orders = normalizeArray(plan?.orders).filter((order) => !plan?.troopOrders?.includes(order.id) && events.some((event) => normalizeArray(event?.impacts?.actionIds).includes(order.id)));
-  if (!warToAskOf({ events, orders, wars, language: game?.language })) return payload;
+  const crossings = normalizeArray(plan?.crossings);
+  if (!crossings.length && !warToAskOf({ events, orders, wars, language: game?.language })) return payload;
   const told = `${events.map((event) => `${event?.title} ${event?.description}`).join(" ")} ${orders.map((order) => `${order.title} ${order.text}`).join(" ")}`.toLowerCase();
   const fighting = wars.filter((war) => normalizeString(war?.status || "active") === "active").flatMap((war) => [...normalizeArray(war.sideA), ...normalizeArray(war.sideB)]);
   const countries = [...new Set([player, ...fighting, ...Object.keys(colors ?? {}).filter((name) => told.includes(name.toLowerCase().slice(0, Math.max(4, name.length - 2))))])].slice(0, 40);
@@ -3135,7 +3136,7 @@ const withLocalWar = async (payload, { plan, period, world, game, colors, signal
   });
   try {
     const answer = await askLocalModel(LOCAL_WAR_TASK, { ...buildLocalWarRequest(events, { player, orders, countries, wars, enemies, language: game?.language }), signal });
-    const read = readLocalWar(answer, events, { player, orders, wars, enemies, battlefields: normalizeArray(world?.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true), date: period.to, language: game?.language });
+    const read = readLocalWar(answer, events, { player, orders, wars, enemies, crossings, battlefields: normalizeArray(world?.battlefields).filter((field) => field?.status !== "closed" && field?.home !== true), date: period.to, language: game?.language });
     logDebugEvent("turn", "The period's wars, asked on their own of a local model.", read);
     const marks = new Map(read.marks.map((mark) => [mark.index, mark]));
     // A member of an institution that is attacked by another asks the rest to suspend it: the council votes.
@@ -3314,6 +3315,7 @@ const localCourtEvents = async ({ plan, courts, countries, period, before, world
       player, finished, from: period.from, dateOf: dated, addDays: addGameDays, toldBefore: (title) => before.some((event) => sameStory(event?.title, title)),
     });
     plan.letters = read.outreach;
+    plan.crossings = read.outcomes.filter((entry) => entry.crossing);
     state.courts = { minds: read.minds, finished: read.outcomes, found };
     // (Of what they do in secret the log says nothing but that there is something.)
     logDebugEvent("turn", `${read.minds.length} other government(s) had their turn: ${read.events.length} public act(s), ${read.outreach.length} letter(s), ${read.minds.filter((mind) => mind.plan).length} matter(s) kept from the player.`, read.events.map((event) => event.title));

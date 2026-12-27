@@ -211,7 +211,7 @@ const CHEAP = 2;
 // frontOrders, peaceTreaties, outreach, marks }. `marks`: for each event that
 // tells of a war, { index, warId, combatants }. `battlefields`: those open, whose
 // names an order against the same enemy uses. The events are numbered as given.
-export const readLocalWar = (answer, events, { player = "", orders = [], wars = [], enemies = [], battlefields = [], date = "", language = "" } = {}) => {
+export const readLocalWar = (answer, events, { player = "", orders = [], wars = [], enemies = [], crossings = [], battlefields = [], date = "", language = "" } = {}) => {
   const ledger = list(wars).filter(active).map((war) => ({ ...war, sideA: [...list(war.sideA)], sideB: [...list(war.sideB)] }));
   const updates = [];
   const treaties = [];
@@ -269,6 +269,18 @@ export const readLocalWar = (answer, events, { player = "", orders = [], wars = 
   });
 
   const front = [];
+  // A claim can end in a real invasion. Require the independent war ledger
+  // to start the same war at the same public event, in the same direction.
+  for (const { index, sideA, sideB } of starts) {
+    const [attacker] = sideA;
+    const [defender] = sideB;
+    const event = events[index];
+    if ([...sideA, ...sideB].some((name) => same(name, player))) continue;
+    if (!isNamed(event, attacker) || !isNamed(event, defender)) continue;
+    if (!crossings.some((entry) => entry.crossing && entry.plan?.kind === "claim" && same(entry.country, attacker)
+        && same(entry.plan.against, defender) && same(entry.title, event.title) && entry.date === event.date)) continue;
+    front.push([`border: ${attacker} / ${defender}`, attacker, "advance", "all", String(index + 1), "", "", "major"].join("~"));
+  }
   // Peace the player's orders offer an enemy, or take: { warId, from, terms } and the enemy's name.
   const proposals = [];
   const accepts = [];
