@@ -10,8 +10,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createDateLocalizer } from "./localDates.js";
+import { createCalendarLabels, createDateLocalizer } from "./localDates.js";
 import { createPhraseBook } from "./phraseBook.js";
+import { weekdayAt } from "./week.js";
 
 const de = createDateLocalizer("de");
 
@@ -62,4 +63,37 @@ test("the phrase book writes dates alone and inside patterns", () => {
   assert.equal(book.translate("Round 3 · Jan 8, 2016"), "Runde 3 · 8. Jan. 2016");
   assert.equal(book.has("Jan 8, 2016"), false, "a date is not an entry: content checks do not count it");
   assert.equal(book.translate("Nothing known"), null);
+});
+
+test("Actions can show a short date and weekday without treating names and titles as dates", () => {
+  const labels = createCalendarLabels("es");
+  assert.equal(labels.date("2016-01-02"), "2 de enero");
+  assert.equal(labels.weekday(weekdayAt("2016-01-09")), "sábado");
+  assert.equal(labels.weekday(0), "domingo");
+  assert.equal(labels.date("2016-01-04", "D MMMM YYYY"), "4 de enero de 2016");
+  assert.equal(labels.date("2016-01-04", "MMMM YYYY"), "enero de 2016");
+  for (const text of ["Saturday", "2 January", "Meet May on 2 January", "2016-02-31"]) {
+    assert.equal(createDateLocalizer("es")(text), null);
+    assert.equal(labels.date(text), text);
+  }
+  assert.equal(labels.weekday(-1), "");
+});
+
+test("calendar labels keep Gregorian leap days, BC, small years and the original English format", () => {
+  const german = createCalendarLabels("de");
+  assert.equal(german.date("-0001-02-29", "D MMMM YYYY"), "29. Februar 1 v. Chr.");
+  assert.equal(german.date("-0001-02-29"), "29. Februar");
+  assert.equal(german.date("0001-01-01", "D MMMM YYYY"), "1. Januar 1");
+  assert.equal(german.weekday(weekdayAt("0001-01-01")), "Montag");
+  for (const code of ["fa", "th", "ar", "bn"]) {
+    const day = createCalendarLabels(code).date("2024-02-29", "D MMMM YYYY");
+    assert.ok(day.includes("29") && day.includes("2024"), code + " " + day);
+  }
+  for (const code of ["en", "", "not a locale"]) {
+    const labels = createCalendarLabels(code);
+    assert.equal(labels.weekday(6), "Saturday");
+    assert.equal(labels.date("2016-01-02"), "2 January");
+    assert.equal(labels.date("2016-01-04", "D MMMM YYYY"), "4 January 2016");
+    assert.equal(labels.date("-0218-03-01", "MMMM YYYY"), "March 218 BC");
+  }
 });

@@ -13,7 +13,7 @@ import { setScenarioLanguagePack } from "./translator.js";
 import { fetchScenarioLanguagePack } from "./scenarioLanguagePacks.js";
 
 // The interface language, following a switch made where the player is.
-const useInterfaceLanguage = () => {
+export const useInterfaceLanguage = () => {
   const [language, setLanguage] = useState(getStoredLanguage);
   useEffect(() => {
     const changed = (event) => setLanguage(event?.detail?.language || getStoredLanguage());

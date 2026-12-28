@@ -3,32 +3,41 @@
 // agreed, open or asked, with its day and who waits (runtime/comingUp.js), in three places: under Actions, where one writes what to do; in
 // the Timeline, before the days pass in which it falls; and after the last page of the days. A press puts it into the box of the plans, to
 // be changed or kept.
+import { useMemo } from "react";
 import { Button, Label, Meta, Section } from "./orbis/parts.jsx";
-import { formatGameDateReadable } from "../../runtime/gameDates.js";
-import { asPlan, comingUp, dayInWords, weekdayName } from "../../runtime/comingUp.js";
+import { createCalendarLabels } from "../../runtime/localDates.js";
+import { useInterfaceLanguage } from "../../runtime/useScenarioLanguagePack.js";
+import { weekdayAt } from "../../runtime/week.js";
+import { asPlan, comingUp, dayInWords } from "../../runtime/comingUp.js";
 import { Words, openLife } from "./life.jsx";
 import "./lifeComing.css";
 
 const SOON_DAYS = 1;
-const When = ({ one }) => {
+export const useLifeCalendar = () => {
+    const code = useInterfaceLanguage();
+    return useMemo(() => createCalendarLabels(code), [code]);
+};
+const When = ({ one, calendar }) => {
     if (one.pastDue) return <span className="coming-when">
-        <b>Was due</b>{" "}<span data-no-translate>{formatGameDateReadable(one.pastDue, "D MMMM YYYY") || one.pastDue}</span>
+        <b>Was due</b>{" "}<span data-no-translate>{calendar.date(one.pastDue, "D MMMM YYYY")}</span>
     </span>;
     if (!one.day) return <span className="coming-when">No day named</span>;
-    const date = formatGameDateReadable(one.day, "D MMMM") || one.day;
+    const relative = one.left < 0 ? "Was due" : one.left === 0 ? "Today" : one.left === 1 ? "Tomorrow" : "";
     return (
         <span className="coming-when" data-soon={one.left <= SOON_DAYS || undefined}>
-            <b>{one.left < 0 ? "Was due" : one.left === 0 ? "Today" : one.left === 1 ? "Tomorrow" : weekdayName(one.day)}</b>{" "}<span data-no-translate>{date}</span>
+            {relative ? <b>{relative}</b> : <b data-no-translate>{calendar.weekday(weekdayAt(one.day))}</b>}{" "}
+            <span data-no-translate>{calendar.date(one.day)}</span>
         </span>
     );
 };
 const planIt = (one) => openLife("actions", { draft: asPlan(one, one.day ? dayInWords(one.day) : "") });
 
-export const ComingList = ({ items, disabled = false }) => (
-    <ul className="coming-list">
+export const ComingList = ({ items, disabled = false }) => {
+    const calendar = useLifeCalendar();
+    return <ul className="coming-list">
         {items.map((one) => (
             <li key={`${one.kind}-${one.id}`} data-life-coming={one.kind}>
-                <When one={one} />
+                <When one={one} calendar={calendar} />
                 <div className="coming-what">
                     <p data-no-translate><Words text={one.what} /></p>
                     {one.who && <Meta data-no-translate>{one.who}</Meta>}
@@ -39,8 +48,8 @@ export const ComingList = ({ items, disabled = false }) => (
                         : <Button data-guide-control="life-plan-reminder" quiet disabled={disabled || one.planListFull} onClick={() => planIt(one)}>Plan it</Button>}
             </li>
         ))}
-    </ul>
-);
+    </ul>;
+};
 
 // What is open just now: the first `most` of it, and the rest at a press. `within`: only what falls into so many days.
 export const DoNotForget = ({ person, date, most = 4, within = 0, asked = true, disabled = false, onAll = null }) => {

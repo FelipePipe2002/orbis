@@ -7,19 +7,17 @@ import { Panel } from "./orbis/parts.jsx";
 import { GuidePreview } from "./GuideButton.jsx";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
-import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
 import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { getLibraryState } from "../../runtime/library.js";
-import { WEEKDAYS } from "../../runtime/week.js";
 import { suggestDeeds, suggestStakes } from "../AI/gameplayLazy.js";
 import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
-import { ComingList, DoNotForget } from "./lifeComing.jsx";
+import { ComingList, DoNotForget, useLifeCalendar } from "./lifeComing.jsx";
 import { PART_TOLD, partTold } from "./lifeTime.jsx";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { underWay } from "./lifeChoices.js";
@@ -34,10 +32,15 @@ const linkStyle = { background: "none", border: "none", color: "var(--orb-brass-
 const asSetOut = (plan) => splitWords(plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" ");
 const WENT_COLOR = Object.freeze({ done: RESULT_COLORS.better, part: RESULT_COLORS.part, going: RESULT_COLORS.begun, refused: RESULT_COLORS.worse, impossible: RESULT_COLORS.worse });
 
+const CalendarDay = ({ day, pattern }) => {
+    const calendar = useLifeCalendar();
+    return <span data-no-translate>{calendar.date(day, pattern)}</span>;
+};
+
 // Their vote in an election that is near. One among millions: it is told, and does not decide.
 const Ballot = ({ parties, day, vote, disabled, onChange }) => (
     <fieldset className="oh-life-ballot" disabled={disabled} data-life-ballot={day}>
-    <legend><span>Election on</span>{" "}<span data-no-translate>{formatGameDateReadable(day, "D MMMM") || day}</span></legend>
+    <legend><span>Election on</span>{" "}<CalendarDay day={day} /></legend>
     <label htmlFor="oh-life-vote">Whom do you vote for?</label>
     <select data-guide-control="life-vote" id="oh-life-vote" value={vote?.date === day ? vote.party : ""} onChange={(event) => onChange({ date: day, party: event.target.value })}>
     <option value="">Nobody: I stay at home</option>
@@ -206,7 +209,7 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
 // The way on, under the box the plans are written in: time passes from the Timeline (time.jsx).
 const TimeOn = ({ person, date, turnRunning }) => (
     <div className="oh-life-on">
-    <p><span data-no-translate>{formatGameDateReadable(date, "D MMMM YYYY") || date}</span>{", "}<span>{partTold(person)}</span></p>
+    <p><CalendarDay day={date} pattern="D MMMM YYYY" />{", "}<span>{partTold(person)}</span></p>
     <button data-guide-control="life-plan-time" type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
     </div>
 );
@@ -235,10 +238,11 @@ const Changes = ({ entry, unit }) => {
 
 const Results = ({ person, onPlan }) => {
     const [reading, setReading] = useState(null);
+    const calendar = useLifeCalendar();
     const pages = [...person.diary].reverse().filter((entry) => entry.kind === "plan");
     const months = [];
     for (const entry of pages) {
-        const month = formatGameDateReadable(entry.date, "MMMM YYYY") || entry.date;
+        const month = calendar.date(entry.date, "MMMM YYYY");
         if (months.at(-1)?.month !== month) months.push({ month, pages: [] });
         months.at(-1).pages.push(entry);
     }
@@ -262,6 +266,7 @@ const Results = ({ person, onPlan }) => {
 
 const Going = ({ person, date, world, tasks, disabled, onSave }) => {
     const { open, weekly, count } = tasks;
+    const calendar = useLifeCalendar();
     const contacts = new Set([...person.people, ...(person.archive ?? [])].map(one => one.name));
     const change = (one, next) => onSave((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
     const item = { borderTop: "1px solid var(--orb-line-soft)", listStyle: "none", padding: "0.65rem 0" };
@@ -288,7 +293,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
                             <div>
                                 <strong data-no-translate style={words}>{hour.meeting}</strong>
                                 <p style={{ ...words, color: RESULT_COLORS.part }}>
-                                    <span>{WEEKDAYS[hour.days[0]]}</span>{" "}<span>{PART_TOLD[hour.part]}</span>
+                                    <span data-no-translate>{calendar.weekday(hour.days[0])}</span>{" "}<span>{PART_TOLD[hour.part]}</span>
                                 </p>
                                 <p data-no-translate className="life-guidance">{[hour.with, hour.others, hour.where].filter(Boolean).join(" · ")}</p>
                                 {hour.what !== hour.meeting && <p className="life-guidance" data-no-translate>{hour.what}</p>}
@@ -307,7 +312,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
             {person.agreed.map((one) => (
                 <li key={one.id} data-life-agreed={one.day || "open"} style={item}>
                 <div data-no-translate style={{ ...words, ...(one.broken ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>{one.text}</div>
-                <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[one.day ? formatGameDateReadable(one.day, "D MMMM") || one.day : "", one.who].filter(Boolean).join(" · ")}</div>
+                <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[calendar.date(one.day), one.who].filter(Boolean).join(" · ")}</div>
                 {one.day
                     ? <button data-guide-control={one.broken ? "life-restore-promise" : "life-break-promise"} type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
                     : <button data-guide-control="life-drop-agreement" type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, null)}>Let it drop</button>}

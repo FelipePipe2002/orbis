@@ -11,6 +11,8 @@
 //
 // Pure: no DOM, no storage. Always the Gregorian calendar the game runs on,
 // and Latin digits, like every other number the game shows.
+import { astronomicalYear, formatGameDateReadable, parseGameDate } from "./gameDates.js";
+import { WEEKDAYS } from "./week.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -38,6 +40,8 @@ const SHAPES = [
 ];
 
 const OPTIONS = {
+  weekday: { weekday: "long" },
+  dayMonth: { day: "numeric", month: "long" },
   long: { day: "numeric", month: "long", year: "numeric" },
   medium: { day: "numeric", month: "short", year: "numeric" },
   monthLong: { month: "long", year: "numeric" },
@@ -56,10 +60,8 @@ const daysInMonth = (astronomicalYear, monthZero) => {
   return date.getUTCDate();
 };
 
-// A localizer for one language: text → the same date in that language, or null
-// when the text is not exactly one of the game's dates.
-export const createDateLocalizer = (code) => {
-  if (!code || code === "en" || typeof Intl === "undefined") return () => null;
+const dateFormatter = (code) => {
+  if (!code || code === "en" || typeof Intl === "undefined") return null;
   let locale;
   try {
     // The game's calendar is the Gregorian one in every language (Persian
@@ -68,16 +70,47 @@ export const createDateLocalizer = (code) => {
   } catch {
     locale = null;
   }
-  if (!locale) return () => null;
+  if (!locale) return null;
   const formatters = new Map();
-  const formatter = (style, era) => {
+  return (style, era, date) => {
     const key = `${style}|${era ? 1 : 0}`;
-    if (!formatters.has(key)) {
-      formatters.set(key, new Intl.DateTimeFormat(locale, { ...OPTIONS[style], ...(era ? { era: "short" } : {}), timeZone: "UTC" }));
+    try {
+      if (!formatters.has(key)) {
+        formatters.set(key, new Intl.DateTimeFormat(locale, { ...OPTIONS[style], ...(era ? { era: "short" } : {}), timeZone: "UTC" }));
+      }
+      return formatters.get(key).format(date);
+    } catch {
+      return null;
     }
-    return formatters.get(key);
   };
+};
 
+// Use only for calendar fields. A bare weekday or "2 January" could also
+// be a name or a title, so neither belongs in the text recognizer below.
+export const createCalendarLabels = code => {
+  const format = dateFormatter(code);
+  return {
+    date(value, pattern = "D MMMM") {
+      const parts = parseGameDate(value);
+      if (!parts) return value;
+      const style = pattern === "D MMMM" ? "dayMonth" : pattern === "MMMM YYYY" ? "monthLong" : "long";
+      const date = new Date(0);
+      date.setUTCFullYear(astronomicalYear(parts.year), parts.month - 1, parts.day);
+      return format?.(style, parts.year < 0 && style !== "dayMonth", date) || formatGameDateReadable(value, pattern);
+    },
+    weekday(index) {
+      if (!Number.isInteger(index) || !WEEKDAYS[index]) return "";
+      // The timetable counts from Sunday. Use a known Sunday in UTC.
+      return format?.("weekday", false, Date.UTC(2023, 0, 1 + index)) || WEEKDAYS[index];
+    },
+  };
+};
+
+// A localizer for one language: text → the same date in that language, or null
+// when the text is not exactly one of the game's dates.
+export const createDateLocalizer = (code) => {
+  const format = dateFormatter(code);
+  if (!format) return () => null;
   return (text) => {
     if (typeof text !== "string" || text.length > 40) return null;
     const value = text.trim();
@@ -97,11 +130,7 @@ export const createDateLocalizer = (code) => {
       if (day < 1 || day > daysInMonth(astronomical, monthZero)) return null;
       const date = new Date(0);
       date.setUTCFullYear(astronomical, monthZero, day);
-      try {
-        return formatter(shape.style, bc).format(date);
-      } catch {
-        return null;
-      }
+      return format(shape.style, bc, date);
     }
     return null;
   };
