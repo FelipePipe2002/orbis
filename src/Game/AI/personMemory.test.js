@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
-import { buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene } from "./personTalk.js";
+import { buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene, withSceneReminder } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -117,6 +117,12 @@ test("the judge gets the last visible shared scene with the same names as the sp
   assert.equal(systemPrompt.split("falling tile").length, 2);
   assert.match(systemPrompt, /shutters rattled[\s\S]*falling tile[\s\S]*personally saw/);
   assert.doesNotMatch(systemPrompt, /Morgan|sparrow|supper/);
+  const request = buildSaidRequest(person, one.name, "And last time?", { date });
+  const variant = withSceneReminder(request, last);
+  assert.equal(withSceneReminder(request, ""), request);
+  assert.match(variant.turns.at(-1).text, /falling tile[\s\S]*Carlos Rivera: And last time\?$/);
+  assert.doesNotMatch(variant.turns.at(-1).text, /Morgan|sparrow|supper/);
+  assert.doesNotMatch(request.turns.at(-1).text, /falling tile/);
   assert.equal(recentScenes(person, { ...one, animal: true }, date), "");
 });
 

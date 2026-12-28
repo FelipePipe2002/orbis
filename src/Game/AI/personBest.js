@@ -29,6 +29,12 @@ const MARKS = Object.freeze({
     between_them: "something passes between the two, tender, funny or sharp",
     gives: "it brings something particular the other did not have before: a memory, a thing, news, a question, an offer. Weather, traffic and being busy give nothing",
   },
+  recall: {
+    supported: "the past matches the dated record or the speaker admits uncertainty. A claim to have seen an incident missing from the record earns 1 in every field, however vivid",
+    answers: "it addresses each part of the latest question and gets current details right",
+    perspective: "each deed, object, remark or promise belongs to the right person. The speaker distinguishes what they witnessed from what they heard",
+    own_voice: "it sounds like this person speaking naturally to this listener",
+  },
   page: {
     holds: "nothing in it goes against its note or what was before, nobody is where they cannot be or knows what they were not told",
     wants: "somebody wants something of somebody, and one sees it by what they do and say",
@@ -37,7 +43,7 @@ const MARKS = Object.freeze({
   },
 });
 const numbered = (count, flip) => { const all = Array.from({ length: count }, (_, index) => index); return flip ? all.reverse() : all; };
-// `kind`: "talk" (a scene, too) or "page"; `about`: what one has to know; `flip`: the last first. (Whatever comes first gets better marks: it is
+// `kind`: "talk" (a scene, too), "recall" with evidence or "page"; `about`: what one has to know; `flip`: the last first. (Whatever comes first gets better marks: it is
 // asked both ways round.)
 export const buildMarksRequest = (kind, all, { about = "", flip = false } = {}) => {
   const marks = MARKS[kind], names = Object.keys(marks);

@@ -573,7 +573,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene, spokenByPlayer } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, withSceneReminder, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNextLeader } from "../../runtime/leaders.js";
@@ -21256,11 +21256,17 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const first = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal });
   const again = !other?.animal && isNovel(first) ? await askLocalTalk(PERSON_TALK_TASK, { ...asked, systemPrompt: `${asked.systemPrompt}\n\n${PLAY}`, signal }) : "";
   const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who)];
+  const scenes = [recentScenes(person, other, context.date, 1), sharedScene(person, other, recalled)].filter(Boolean).join("\n");
   // (They have an answer more than once, and give the best: personBest.js.)
   if (isAnsweredLocally() && !other?.animal) {
     // Old lines can sound convincing to a judge because they are familiar.
     // Keep them out of the vote, even when every new draft repeats one.
-    for (let nth = 1; nth < TRIES.talk; nth += 1) { const other = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal }); const said = isNovel(other) ? "" : readSaid(other, person, who); if (said) drafts.push(said); }
+    for (let nth = 1; nth < TRIES.talk; nth += 1) {
+      const draft = nth === 1 ? withSceneReminder(asked, scenes) : asked;
+      const answer = await askLocalTalk(PERSON_TALK_TASK, { ...draft, signal });
+      const said = isNovel(answer) ? "" : readSaid(answer, person, who);
+      if (said) drafts.push(said);
+    }
   }
   let all = freshAnswers(person, who, words, drafts, context);
   if (!all.length) {
@@ -21270,9 +21276,9 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   }
   let replied = all[0];
   if (all.length > 1) {
-    const evidence = [recentScenes(person, other, context.date, 1), sharedScene(person, other, recalled), todayForTalk(person, other, context)].filter(Boolean).join("\n");
+    const evidence = [scenes, todayForTalk(person, other, context)].filter(Boolean).join("\n");
     const reference = evidence ? `${evidence}\nPrefer complete, accurate answers to the question. Mark down outdated ages or stages, swapped speakers, promises or objects, missing details and invented memories. If asked for a last sighting, prefer a detail from the latest relevant scene or honest uncertainty to an unsupported incident.\n\n` : "";
-    replied = all[await bestTry("talk", all, `${reference}[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
+    replied = all[await bestTry(scenes ? "recall" : "talk", all, `${reference}[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
   }
   if (!replied) throw new Error("They did not answer. Try again.");
   const request = buildTalkRequest(person, who, words, { ...about, replied });

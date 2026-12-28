@@ -107,6 +107,15 @@ export const recentScenes = (person, one, date, most = PAGES_LATELY) => {
   ].join("\n");
 };
 
+// One alternative gets the dated evidence beside the latest question.
+// The player's own words and the saved conversation stay unchanged.
+export const withSceneReminder = (request, scene) => {
+  if (!scene || !request.turns.at(-1)?.me) return request;
+  const last = request.turns.at(-1);
+  const reminder = `${scene}\n[Only if asked about the past, answer from the relevant scene above. State what actually happened there. If the detail is missing, say you do not know. Do not invent another incident.]\n`;
+  return { ...request, turns: [...request.turns.slice(0, -1), { ...last, text: reminder + last.text }] };
+};
+
 const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),

@@ -5,6 +5,24 @@ import { bestOf, copied, firstGoodPage, forOnePage, plainness, buildEditorReques
 import { buildPagesRequest } from "./personChain.js";
 import { readChanges } from "./personRequest.js";
 
+test("a conversation with shared evidence rewards supported memories in both orders", async () => {
+  const tries = ["I saw the chase.", "We shared a pear."];
+  const about = "On Tuesday the two ate a pear by the back door.";
+  const seen = [];
+  const winner = await bestOf("recall", tries, { about, ask: ({ userMessage, systemPrompt, tool }) => {
+    assert.ok(userMessage.includes(about));
+    assert.match(systemPrompt, /admits uncertainty/);
+    const keys = tool.schema.properties.try1.required;
+    assert.ok(keys.includes("supported") && !keys.includes("gives"));
+    const first = userMessage.includes("try1: " + tries[0]);
+    seen.push(first);
+    const marks = value => Object.fromEntries(keys.map(key => [key, value]));
+    return { try1: marks(first ? 1 : 9), try2: marks(first ? 9 : 1) };
+  } });
+  assert.deepEqual(seen, [true, false]);
+  assert.equal(winner, 1);
+});
+
 test("the three page requests offer different help without changing the event or language", () => {
   const options = { number: 7, language: "Spanish", meeting: "Bailes", where: "Café" };
   const drafts = [0, 1, 2].map((attempt) => forOnePage({ userMessage: "An invitation." }, { ...options, attempt }).userMessage);
