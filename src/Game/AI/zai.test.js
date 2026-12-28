@@ -278,7 +278,7 @@ test("a reasoning-only chat is never displayed as the reply or retried without a
     const { api, calls, results, setup, run } = fixture();
     api.clearFallbackList();
     setup();
-    const message = { reasoning_content: "Unfinished private thought" };
+    const message = { reasoning_content: "Unfinished private thought", reasoning: "Unfinished private thought" };
     results.push(streaming ? stream(message) : Response.json({ choices: [{ message, finish_reason: "length" }] }));
     const shown = [];
     await assert.rejects(run(streaming ? { onChunk: text => shown.push(text) } : {}), error =>

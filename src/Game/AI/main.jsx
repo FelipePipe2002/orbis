@@ -1848,11 +1848,15 @@ async function callOpenAIStyleChatCompletions({
         onUsage?.(data);
         // The answer names its server: a KoboldCpp is remembered for one.
         noteKoboldCpp(endpoint, data);
+        // Some compatible servers put the public reply in "reasoning". GLM's
+        // thoughts are private even on the chat path. Drop that alias on its
+        // chat replies, leaving structured diagnostics and usage intact.
+        if (zai && !tool && data?.choices?.[0]?.message) delete data.choices[0].message.reasoning;
         // A structured task reads the answer and the reasoning apart (see
         // extractOpenAIMessageText): `reasoningText` goes back with an answer
         // that has no content, so the task can say the model wrote only its
         // reasoning, and is never parsed as the answer itself.
-        const text = extractOpenAIMessageText(data, { reasoningFallback: !tool && !zai });
+        const text = extractOpenAIMessageText(data, { reasoningFallback: !tool });
         const reasoningText = tool && !text ? extractOpenAIReasoning(data) : "";
         const thoughtOnly = reasoningText ? { reasoningText } : {};
 
