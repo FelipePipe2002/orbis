@@ -1,7 +1,7 @@
 /*! Open Historia — Android beta packaging consistency tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // Run: node --test server/androidBetaPackaging.test.js
 //
-// The Android beta is a second app, "Open Historia Beta", beside the stable one,
+// The Android beta is a second app, "Orbis Beta", beside the stable one,
 // and it is described in places that have to agree and that nothing at runtime
 // checks:
 //
@@ -43,11 +43,24 @@ test("the channel gives the beta its own id, name and icon, and the stable app k
   assert.ok(gradle.includes(`def ohSuffix = ohBeta ? ".beta" : ""`), "the beta's id is the stable id + .beta");
   // Only the handover build (androidAppMove.test.js) takes another id.
   assert.ok(gradle.includes("applicationId((ohLegacyAppId ?: ohAppId) + ohSuffix)"), "applicationId by channel");
-  assert.match(gradle, /appLabel: ohBeta \? "Open Historia Beta" : "Open Historia"/);
+  assert.match(gradle, /appLabel: ohBeta \? "Orbis Beta" : "Orbis"/);
   assert.match(gradle, /appIcon: ohBeta \? "@mipmap\/ic_launcher_beta" : "@mipmap\/ic_launcher"/);
   assert.match(gradle, /appIconRound: ohBeta \? "@mipmap\/ic_launcher_beta_round" : "@mipmap\/ic_launcher_round"/);
   // An unknown channel stops the build rather than making a stable app by accident.
   assert.match(gradle, /throw new GradleException\("OH_ANDROID_CHANNEL is stable or beta/);
+});
+
+test("the Android launcher, activity and recovery message use the installed app's name", () => {
+  const config = JSON.parse(read("mobile/capacitor.config.json"));
+  assert.equal(config.appName, "Orbis");
+  const labels = read("mobile/android/app/src/main/res/values/strings.xml");
+  for (const name of ["app_name", "title_activity_main"]) {
+    assert.ok(labels.includes(`<string name="${name}">${config.appName}</string>`));
+  }
+  const activity = read("mobile/android/app/src/main/java/io/github/arkniem/openhistoria/MainActivity.java");
+  assert.ok(activity.includes("getApplicationInfo().loadLabel(getPackageManager())"));
+  assert.ok(activity.includes('appLabel + " stopped unexpectedly and started again."'));
+  assert.ok(activity.includes('appLabel + " ran short of memory and started again."'));
 });
 
 test("the manifest takes its name and icons from the channel", () => {

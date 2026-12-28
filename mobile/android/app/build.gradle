@@ -60,7 +60,7 @@ android {
             ? releaseVersion
             : "1.0." + (System.getenv("OH_ANDROID_BUILD") ?: "0") + (ohBeta ? "-beta" : "")
         manifestPlaceholders.putAll([
-            appLabel: ohBeta ? "Open Historia Beta" : "Open Historia",
+            appLabel: ohBeta ? "Orbis Beta" : "Orbis",
             appIcon: ohBeta ? "@mipmap/ic_launcher_beta" : "@mipmap/ic_launcher",
             appIconRound: ohBeta ? "@mipmap/ic_launcher_beta_round" : "@mipmap/ic_launcher_round",
             // The package the manifest asks to see (<queries>): the app, from a

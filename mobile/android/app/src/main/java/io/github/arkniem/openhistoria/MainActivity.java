@@ -238,9 +238,10 @@ public class MainActivity extends BridgeActivity {
         Log.w(TAG, crashed
                 ? "The page's renderer crashed; building the page again."
                 : "Android stopped the page's renderer (memory, priority " + priority + "); building the page again.");
+        CharSequence appLabel = getApplicationInfo().loadLabel(getPackageManager());
         Toast.makeText(getApplicationContext(), crashed
-                ? "Open Historia stopped unexpectedly and started again."
-                : "Open Historia ran short of memory and started again.", Toast.LENGTH_LONG).show();
+                ? appLabel + " stopped unexpectedly and started again."
+                : appLabel + " ran short of memory and started again.", Toast.LENGTH_LONG).show();
         // A new activity, a new WebView; Capacitor destroys the dead one as this
         // activity's window goes (Bridge.onDetachedFromWindow).
         recreate();

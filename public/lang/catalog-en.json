@@ -8726,6 +8726,7 @@
  "On (default): the map is tinted by the season and shows its weather. Frozen water is drawn as ice either way.",
  "On (default): the map is tinted by the season, each battlefield shows its weather, and water that can freeze is marked. Frozen water is drawn as ice either way.",
  "On (default): while you are not skipping time, countries may write to you unprompted, forces may reposition, agents may file extra reports, and a country you look at gets its first intelligence reading — each of those is a request nobody pressed a button for, and together they stop at the daily cap below.",
+ "On Android, look for Orbis or Orbis Beta on your home screen.",
  "On Android, the translation model for your language downloads again. It failed every time before.",
  "On Gemini with lookup functions on, a time skip's events appear one by one as the AI writes them again, instead of all at once at the end.",
  "On Gemini's free tier a request is about as large as before: the savings are on the other providers.",
