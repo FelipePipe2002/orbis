@@ -13,7 +13,7 @@ import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { factsTold } from "./personChain.js";
 import { thereWrongly } from "./personSlips.js";
-import { inLanguage, readPair, text, worldLine } from "./personRequest.js";
+import { COMPACT_FORM, inLanguage, readPair, text, worldLine } from "./personRequest.js";
 
 export const PERSON_BEST_TASK = "personBest";
 export const PERSON_EDITOR_TASK = "personEditor";
@@ -44,7 +44,7 @@ export const buildMarksRequest = (kind, all, { about = "", flip = false } = {}) 
   const properties = Object.fromEntries(all.map((_, index) => [`try${index + 1}`, { type: "object", additionalProperties: false, required: names, properties: Object.fromEntries(names.map((name) => [name, { type: "integer", minimum: 1, maximum: 10 }])) }]));
   return {
     tool: { name: "submit_marks", description: "The marks.", schema: { type: "object", additionalProperties: false, required: Object.keys(properties), properties } },
-    systemPrompt: `You give marks to several tries at the same passage of a story, from 1 to 10, and use the whole scale. ${names.map((name) => `${name}: ${marks[name]}.`).join(" ")}`,
+    systemPrompt: `You give marks to several tries at the same passage of a story, from 1 to 10, and use the whole scale. ${names.map((name) => `${name}: ${marks[name]}.`).join(" ")}\n${COMPACT_FORM}`,
     userMessage: `${about}\n\n${numbered(all.length, flip).map((index, at) => `try${at + 1}: ${text(all[index], 1600)}`).join("\n\n")}\n\nThe marks:`,
   };
 };
@@ -62,9 +62,10 @@ export const readMarks = (answer, count, { flip = false } = {}) => {
 // (Only in English, whose ornaments are listed; elsewhere the talk alone.)
 const ORNAMENT = /\b(?:smell\w*|scent|air|silence|shadows?|eyes?|breath\w*|voice|heavy|glint\w*|gleam\w*|whisper\w*|trembl\w*|flicker\w*|dust|cold|echo\w*|gaze|sharp\w*|softly|slowly|slightly|quietly|suddenly)\b|\blike (?:a|an|the)\b/gi;
 const wordsIn = (told) => String(told).split(/\s+/).filter(Boolean).length;
+const spokenWords = (told) => wordsIn([...String(told).matchAll(/["“][^"”]*["”]/g)].map(([one]) => one).join(" "));
 export const plainness = (told) => {
   const words = Math.max(1, wordsIn(told));
-  const spoken = wordsIn([...String(told).matchAll(/["“][^"”]*["”]/g)].map(([one]) => one).join(" ")) / words;
+  const spoken = spokenWords(told) / words;
   return Math.min(0.35, spoken) * 40 - ((String(told).match(ORNAMENT) ?? []).length / words) * 600;
 };
 // How much of a page is its note, word for word ("comes to you of their own accord, in the middle of something else"): runs of five words that
@@ -91,24 +92,46 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
     const narration = page.text.replace(/[“"][^”"]*[”"]/g, "");
     return !part || !PARTS.some((other) => other !== part && new RegExp(`\\b(?:(?:it is|it[’']s) (?:already |still )?${other}|the ${other} is)\\b`, "i").test(narration));
   };
+  // Only send the correction to the next writer. A rejected draft can
+  // contain inventions or words that were never the player’s to say.
+  const absent = "Someone away appeared in person. Keep them out of the scene.";
+  const correction = (page) => {
+    if (!page) return "Start over with one numbered headline and one complete paragraph. Vary the length of the sentences and leave the player’s next answer open.";
+    const fix = [];
+    if (!fresh(page)) fix.push("The headline was missing or used before. Name a new detail of this event.");
+    if (!present(page)) fix.push(absent);
+    if (!named(page)) fix.push("The meeting name was missing. Put its exact name in a participant’s words.");
+    if (!onTime(page)) fix.push("The date or time drifted. Keep to the scheduled hour and omit weekdays from the headline.");
+    const overlap = copied(page.text, note);
+    const style = pageStyle(page.text, note);
+    if (overlap > 0.05 || (overlap && style < 8)) fix.push("Phrases repeated the note. Keep the facts and names, but rewrite the sentences in fresh words.");
+    if (style < 8) {
+      if (spokenWords(page.text) < 0.2 * Math.max(1, wordsIn(page.text))) fix.push("Too little dialogue. If someone else can speak here, let them make a specific offer or request in double quotes.");
+      if (page.text.match(ORNAMENT)) fix.push("Description crowded out action. Replace atmosphere, comparisons and descriptions of faces or voices with what people do.");
+    }
+    return fix.join(" ");
+  };
   const passes = (page) => fresh(page) && present(page) && named(page) && onTime(page)
     && copied(page.text, note) <= 0.05 && pageStyle(page.text, note) >= 8;
   const read = [];
+  let feedback = "";
   for (let i = 0; i < TRIES.page; i += 1) {
-    const [page] = await ask();
-    if (!page) continue;
-    if (passes(page)) return [page];
-    read.push(page);
+    const [page] = await ask(false, feedback);
+    if (page && passes(page)) return [page];
+    feedback = correction(page);
+    if (page) read.push(page);
   }
   // Only after all strict reads have failed may we use the existing relaxed
   // reader. Try the actual drafts first. A new request is unnecessary if one
   // of those was readable and passes the same content checks.
   if (!read.length && reread) {
-    const page = reread().find(passes);
+    const drafts = reread();
+    const page = drafts.find(passes);
     if (page) return [page];
+    if (drafts.length) feedback = correction(drafts.at(-1));
   }
-  for (let i = 0; !read.length && i < TRIES.page - 1; i += 1) read.push(...await ask(true));
-  if (read.length && !read.some(present)) read.push(...(await ask()).filter(present));
+  for (let i = 0; !read.length && i < TRIES.page - 1; i += 1) read.push(...await ask(true, feedback));
+  if (read.length && !read.some(present)) read.push(...(await ask(false, absent)).filter(present));
   return [present, onTime, named, fresh].reduce((all, check) => {
     const better = all.filter(check);
     return better.length ? better : all;
@@ -117,14 +140,15 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
 
 // Avoid paying to rediscover the same copied opening. The writer knows
 // which page we need, and the short instruction follows the plot notes.
-export const forOnePage = (request, { meeting, where, hour, number, attempt = 0, language = "" } = {}) => ({
+export const forOnePage = (request, { meeting, where, hour, number, attempt = 0, feedback = "", language = "" } = {}) => ({
   ...request, userMessage: [request.userMessage,
-    "Give this event its own short, unused headline. Aim for 130 words. Open inside the action with fresh words, without restating the note or announcing the day. Keep names exact.",
-    "When people speak, give them two to four substantial lines in double quotes, about a third of the page. Let a specific request meet a reply or an action. Leave the player's choices open. Make clear who wants what, where everyone is and who holds each thing at the end.",
+    "Use a short, unused headline and one paragraph of about 130 words. Open with a concrete action. Keep names exact and retell the facts without copying phrases from the note.",
+    "When other people can speak here, aim for 45 to 55 spoken words across two to four lines in double quotes. Give a specific request a reply or a visible consequence. Leave the player’s answer open. Make clear where everyone is and who holds each thing at the end.",
     meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is what they call their get-together${where ? `, and they meet here: ${where}` : ""}. The exact words “${meeting}” must stand once on this page, inside a line somebody speaks. Never begin the page with them. Keep weekdays out of the headline.` : "",
     number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
-    attempt ? "Try a different opening and headline. Start with a concrete detail or a line of dialogue. Keep the events, but use your own phrasing throughout." : "",
-    attempt > 1 ? "Begin with what changes hands or what someone needs. Cut decorative comparisons. Let the last line show the immediate consequence." : "Use concrete verbs. Skip descriptions of the atmosphere, faces and tone of voice.",
+    attempt ? "Use a different opening and headline. Keep the same events." : "",
+    attempt > 1 ? "Begin with what changes hands or what someone needs. End on an action or a line of speech." : "Use plain verbs. Skip scenery, comparisons, facial expressions, sounds of voices and adverbs of manner.",
+    feedback,
     inLanguage(language) ? `Write the headline, narration and every line of dialogue entirely in ${text(language, 40)}. Use the natural second person in that language. Translate notes and earlier passages silently. Keep proper names unchanged.` : "",
   ].filter(Boolean).join("\n"),
 });

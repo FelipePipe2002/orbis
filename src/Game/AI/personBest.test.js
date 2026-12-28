@@ -139,6 +139,25 @@ test("recovery can reuse a draft after strict reads fail, and checks it just as 
   assert.equal(asks, 3);
 });
 
+test("compact marks keep every criterion and score range on both readings", () => {
+  for (const [kind, names] of Object.entries({
+    page: ["holds", "wants", "line", "told"], talk: ["answers", "own_voice", "between_them", "gives"],
+  })) {
+    for (const flip of [false, true]) {
+      const { systemPrompt, tool } = buildMarksRequest(kind, ["A", "B", "C"], { flip });
+      assert.match(systemPrompt, /compact JSON on one line/);
+      assert.deepEqual(tool.schema.required, ["try1", "try2", "try3"]);
+      for (const item of Object.values(tool.schema.properties)) {
+        assert.deepEqual(item.required, names);
+        for (const name of names) {
+          assert.ok(systemPrompt.includes(name + ": "));
+          assert.deepEqual(item.properties[name], { type: "integer", minimum: 1, maximum: 10 });
+        }
+      }
+    }
+  }
+});
+
 test("marks are read in the order of the tries, whichever came first", () => {
   assert.deepEqual(readMarks({ try1: marks(3), try2: marks(9) }, 2), [12, 36]);
   assert.deepEqual(readMarks({ try1: marks(3), try2: marks(9) }, 2, { flip: true }), [36, 12]);

@@ -113,18 +113,17 @@ const inlineType = (node) => {
  * @param schema  a task's output schema (JSON Schema, as gameplaySchemas.js writes them)
  * @returns       the same contract as TypeScript notation, one field per line
  */
-export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
+export const renderSchemaOutline = (schema, { indent = "  ", toolName = "" } = {}) => {
   const lines = [];
-  // Home affairs can repeat the same two-field object dozens of times.
-  // Name an identical shape once in the printed instructions only. Keep all
-  // country and figure keys in place and leave the provider's grammar alone.
+  // Name an identical shape once in the printed instructions only. Compare
+  // the full contract, including descriptions, choices and required keys.
+  // Every answer key stays in place and the provider's grammar is untouched.
   const shapes = new Map();
   const labels = new Map();
   const define = (records, label) => {
     if (records.length < 2) return;
     const first = records[0];
-    const { goes, event } = first?.properties ?? {};
-    if (!goes || !event || Object.keys(first.properties).length !== 2) return;
+    if (!isObject(first?.properties)) return;
     const same = JSON.stringify(first);
     if (!records.every((entry) => JSON.stringify(entry) === same)) return;
     shapes.set(label, first);
@@ -132,8 +131,26 @@ export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
   };
   if (schema?.properties?.events && schema.properties.politics) {
     const fields = (object) => Object.values(object?.properties ?? {});
-    define(fields(schema.properties.figures).flatMap(fields), "FigureChange");
-    define(fields(schema.properties.government_support), "SupportChange");
+    const changes = (records, label) => {
+      const { goes, event } = records[0]?.properties ?? {};
+      if (goes && event && fields(records[0]).length === 2) define(records, label);
+    };
+    changes(fields(schema.properties.figures).flatMap(fields), "FigureChange");
+    changes(fields(schema.properties.government_support), "SupportChange");
+  }
+  // Only the named local forms. The first new thread and the first item
+  // have their own instructions. An overdue task also needs separate proof.
+  const matching = pattern => Object.entries(schema?.properties ?? {}).filter(([key]) => pattern.test(key)).map(([, entry]) => entry);
+  if (toolName === "submit_threads") {
+    const open = matching(/^open\d+$/);
+    define(open.filter(entry => !entry?.properties?.renewal), "OpenThread");
+    define(open.filter(entry => entry?.properties?.renewal), "ExpiredThread");
+    define(matching(/^new\d+$/).slice(1), "AnotherThread");
+  } else if (toolName === "submit_facts") {
+    define(matching(/^thing\d+$/).slice(1), "AnotherItem");
+    define(matching(/^life\d+$/), "LastingChange");
+  } else if (toolName === "submit_ideas") {
+    define(matching(/^idea\d+$/), "VisitIdea");
   }
   const pad = (depth) => indent.repeat(depth);
   const comment = (text) => (text ? `  // ${text}` : "");
@@ -205,7 +222,7 @@ export const renderSchemaOutline = (schema, { indent = "  " } = {}) => {
 // What a model is told about an answer written this way. `first` names the field
 // the answer must open with (a skip's events, so they can be shown as they are
 // written) when the caller needs that said.
-export const buildAnswerFormatBlock = (schema, { first = "" } = {}) => [
+export const buildAnswerFormatBlock = (schema, { first = "", toolName = "" } = {}) => [
   "[Answer Format]",
   "Answer with ONE JSON object and nothing else: no prose before or after it, no markdown fence. "
     + "It must be strict JSON all the way down: every key in double quotes at every depth, every string in double quotes, no comments, no trailing commas. "
@@ -213,5 +230,5 @@ export const buildAnswerFormatBlock = (schema, { first = "" } = {}) => [
     + "`a | b` lists the only values a field takes. The text after // describes a field and is not part of the answer. "
     + "Use only the fields shown, spelled exactly as shown. "
     + `Write the fields in the order shown${first ? `, "${first}" first, finishing each entry before starting the next` : ""}.`,
-  renderSchemaOutline(schema),
+  renderSchemaOutline(schema, { toolName }),
 ].join("\n");

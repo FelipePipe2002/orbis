@@ -93,6 +93,7 @@ const NEW_UPDATES = [
           "An invitation only goes on your calendar once you agree on a time.",
           "Two people you know can tell you their sides of the same story.",
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
+          "When a diary page needs another draft, the local writer now gets a specific hint about what to fix.",
           "Diary pages leave more decisions to you. Friends are less likely to repeat a story.",
           "Animals respond with gestures or sounds unless the scenario lets them speak.",
           "Choose a story style in Myself to change the tone of future pages.",

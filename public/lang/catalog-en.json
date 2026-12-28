@@ -14692,6 +14692,7 @@
  "What's new",
  "When Android stops the app's page to free memory, the app rebuilds it instead of closing.",
  "When a country cannot be dissolved because its land was given to no one, the time skip's notes say so.",
+ "When a diary page needs another draft, the local writer now gets a specific hint about what to fix.",
  "When a formal vote opens, one bounded Council round immediately prompts unresolved eligible AI ballots. Any ballots still unresolved remain eligible for the normal post-turn follow-up.",
  "When a fresh game first opens, turn the scenario's World Before Round One briefing into timeline events and use it to bootstrap the wars, relations, agreements and unresolved storylines already true on the start date. Off: no pre-game history AI request runs and no Round-One state is inferred from the briefing; canonical state authored directly into the scenario is left untouched.",
  "When a model is rate limited",

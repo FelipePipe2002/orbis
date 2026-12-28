@@ -1497,7 +1497,7 @@ async function callOpenAIStyleChatCompletions({
             : structuredMode === "json_schema" && isLocalEndpoint(normalizeEndpoint(endpoint))
             // (Asked besides to write it on one line, to save the fifth of its answer
             // that is spaces, it stopped after one to four events of fourteen.)
-            ? `${systemPrompt}\n\n${buildAnswerFormatBlock(tool.schema)}`
+            ? `${systemPrompt}\n\n${buildAnswerFormatBlock(tool.schema, { toolName: tool.name })}`
             : systemPrompt;
         const requestSystemPrompt = insistedOnToolCall
             ? `${baseSystemPrompt}${TOOL_CALL_INSISTENCE}`

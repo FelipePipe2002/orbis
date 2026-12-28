@@ -16,8 +16,60 @@ import assert from "node:assert/strict";
 import { buildAnswerFormatBlock, renderSchemaOutline } from "./schemaOutline.js";
 import { AGENT_REPORTS_FIELD, foldJumpTool, getGameplayTool } from "./gameplaySchemas.js";
 import { parseLooseJson } from "./jsonSalvage.js";
+import { buildFactsRequest } from "./personFacts.js";
+import { buildInitiativeRequest } from "./personInitiative.js";
+import { buildThreadsRequest } from "./personThreads.js";
+import { normalizePerson } from "../../runtime/person.js";
 
 const lines = (schema) => renderSchemaOutline(schema).split("\n");
+
+const date = "2026-03-08";
+const person = normalizePerson({ name: "Mai", ready: true, people: [{ name: "Kim", is: "a colleague" }] });
+const checkForm = ({ tool: { name, schema } }, groups) => {
+  const original = structuredClone(schema);
+  const long = buildAnswerFormatBlock(schema);
+  const short = buildAnswerFormatBlock(schema, { toolName: name });
+  assert.ok(short.length < long.length);
+  assert.equal(buildAnswerFormatBlock(schema, { toolName: "another_task" }), long);
+  assert.deepEqual(schema, original);
+  const [definitions, answer] = short.split("// Answer:\n");
+  assert.deepEqual([...answer.matchAll(/^ {2}"([^"]+)":/gm)].map(match => match[1]), schema.required);
+  for (const [type, keys] of Object.entries(groups)) {
+    for (const key of keys) {
+      assert.ok(answer.includes('"' + key + '": ' + type + ","));
+      // Every reference expands to exactly its own original description,
+      // fields and choices, including the source and deadline dates.
+      assert.ok(definitions.includes("// " + type + "\n" + renderSchemaOutline(schema.properties[key])));
+    }
+  }
+  return answer;
+};
+
+test("local thread forms separate overdue evidence from ordinary updates and keep the first task explicit", () => {
+  const threads = ["2026-02-01", "2026-03-10", "2026-02-03", "2026-03-12"].map((due, i) => ({ due, what: "Task " + i }));
+  const unread = { pages: [{ date: "2026-03-01", title: "At work", text: "Kim collects the letter." }], played: [], talks: [] };
+  const request = buildThreadsRequest({ ...person, threads }, unread, { date });
+  const answer = checkForm(request, {
+    OpenThread: ["open2", "open4"], ExpiredThread: ["open1", "open3"], AnotherThread: ["new2", "new3", "new4", "new5"],
+  });
+  assert.match(answer, /"new1": \{\s*"what": string,\s*\/\/ Something/);
+  assert.match(answer, /"source": .*"2026-03-01"/);
+});
+
+test("only identical visit and fact forms are shared, with each possible name and the original ownership fields", () => {
+  const request = buildInitiativeRequest(person, { date });
+  checkForm(request, { VisitIdea: Object.keys(request.tool.schema.properties) });
+  const answer = checkForm(buildFactsRequest(person, [], { date, only: "new" }), {
+    AnotherItem: ["thing2", "thing3", "thing4", "thing5"], LastingChange: ["life1", "life2"],
+  });
+  assert.match(answer, /"thing1": \{\s*"thing": string,\s*\/\/ First, a durable item Mai/);
+  const { schema, name } = request.tool;
+  for (const field of [{ description: "Only visitors" }, { enum: ["Kim"] }]) {
+    const changed = structuredClone(schema);
+    Object.assign(changed.properties.idea4.properties.who, field);
+    assert.equal(buildAnswerFormatBlock(changed, { toolName: name }), buildAnswerFormatBlock(changed));
+  }
+});
 
 test("an object is its fields, one to a line, keys quoted as the answer must write them", () => {
   const outline = renderSchemaOutline({
