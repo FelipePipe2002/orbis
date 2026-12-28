@@ -87,6 +87,7 @@ const NEW_UPDATES = [
           "A missed deadline stays in the past unless someone sets a new date.",
           "Open People in Myself to see the last three updates each person shared with you.",
           "Mentioning someone in a private conversation no longer gives them the whole conversation.",
+          "Friends who miss a correction can still remember what they saw before.",
           "Friends can acknowledge a promise without giving away someone else’s secret.",
           "People remember the scene where you became friends, fell out or made up.",
           "An invitation only goes on your calendar once you agree on a time.",

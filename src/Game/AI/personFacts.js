@@ -4,7 +4,9 @@
 // The list of what is so (runtime/facts.js), held against the last pages. (What code sees
 // of a page by itself: personSlips.js.)
 import { asAgreed, factText, sameFact } from "../../runtime/facts.js";
-import { pageTold } from "../../runtime/person.js";
+import { isGameDate } from "../../runtime/gameDates.js";
+import { pageTold, splitWords } from "../../runtime/person.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { toYou } from "./personChain.js";
 import { wordsOf } from "./personThreads.js";
 import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
@@ -102,7 +104,7 @@ const previousGrants = touched => {
 export const buildFactsRequest = (person, pages, { touched = [], date = "", language = "", only = "", talks = [] } = {}) => ({
   tool: { name: "submit_facts", description: "What is so after these pages.", schema: record({
     ...(only === "new" ? {} : Object.fromEntries(touched.map((one, index) => [`fact${index + 1}`, record({
-      did: words(4, 160, `What the pages say about this: ${factText(asAgreed(person, one))}. "Nothing" where they do not touch it.`),
+      did: words(4, 160, `Quote the words from a page or the player's speech that establish a change to this: ${factText(asAgreed(person, one))}. Include the subject and the new state. "Nothing" if unchanged.`),
       now: pick(Object.values(NOW), "What that makes of it."),
       ...(one.kind === "permission" ? {
         access: pick(["unchanged", "withdrawn"], "Only withdrawn when the pages explicitly end this exact permission. Other grants stay separate."),
@@ -147,24 +149,75 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
     + `[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 2400)}`).join("\n\n")}\n\n`
     + (only === "old" ? "How is each of these now?" : "What names, promises, permissions, ownership and lasting changes have been established?"),
 });
+// Find the source ourselves. Never accept a guessed listener, a title,
+// an instruction to the writer, or a reply inventing its own correction.
+const sourcesFor = (person, pages, talks) => {
+  const records = [];
+  const spoken = words => splitWords(words).filter(part => part.kind !== "note").map(part => part.text);
+  for (const page of pages) {
+    if (!page.id || !isGameDate(page.date) || !visibleRecord(page) || !list(page.lines).every(visibleRecord)) continue;
+    const lines = page.lines?.length ? page.lines.flatMap(line => line.me ? spoken(line.says) : line.who ? [] : [line.says]) : [page.text];
+    records.push({ origin: { page: page.id, date: page.date }, lines: [...lines, page.turned].filter(Boolean) });
+  }
+  const contacts = [...list(person.people), ...list(person.archive)];
+  for (const line of talks) {
+    if (!isGameDate(line.date) || line.speaker !== person.name || line.declined || !visibleRecord(line)) continue;
+    const other = contacts.find(entry => entry.name === line.listener && visibleRecord(entry));
+    if (!other?.talk?.some(entry => entry.me && entry.date === line.date && entry.text === line.text && visibleRecord(entry))) continue;
+    records.push({ origin: { contact: other.name, date: line.date }, lines: spoken(line.text) });
+  }
+  // The key and a well may be in two unrelated sentences on one page.
+  // Do not use the second sentence to prove a change in the first.
+  return records.map(record => ({ ...record, lines: record.lines.flatMap(line =>
+    (quoteText(line).match(/[^.!?。！？]+[.!?。！？]*/gu) ?? []).filter(sentence => !/[?？]/.test(sentence))) }));
+};
+
+const plain = value => " " + quoteText(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() + " ";
+const sourceOf = (records, fact, change, evidence, player) => {
+  const quote = plain(evidence || change.is);
+  if (!quote.trim() || /[?？]/.test(evidence || change.is)) return null;
+  const subject = wordsOf(fact.of.replace(/^.*['’]s\s+/u, ""));
+  const state = wordsOf(change.is || "");
+  const parties = ["by", "to"].filter(key => change[key] && change[key] !== fact[key] && change[key] !== player);
+  const hits = records.filter(record => record.lines.some(line => {
+    if (!plain(line).includes(quote)) return false;
+    if (parties.some(key => !plain(line).includes(plain(change[key])))) return false;
+    const words = wordsOf(line);
+    return subject.some(word => words.includes(word)) && state.every(word => words.includes(word));
+  }));
+  return hits.length === 1 ? hits[0].origin : null;
+};
+
 export const readFacts = (answer, person, { touched = [], talks = [], pages = [], language = "" } = {}) => {
   if (!answer || typeof answer !== "object") return null;
   const toPlayer = (told) => toYou(told.replace(/\bthe player\b/gi, person.name), person);
-  const old = Object.fromEntries(touched.flatMap((one, index) => {
+  const sources = sourcesFor(person, pages, talks);
+  const linked = pages.some(page => page.id) || talks.some(line => line.date);
+  const old = {};
+  const change = (one, update, evidence) => {
+    const origin = sourceOf(sources, one, update, evidence, person.name);
+    // Older readers did not supply page IDs or dates. Their updates
+    // remain usable as facts, without granting new knowledge in a talk.
+    if (!linked || origin) old[one.id] = origin ? { ...update, origin } : update;
+  };
+  touched.forEach((one, index) => {
     const said = answer[`fact${index + 1}`];
-    if (one.kind === "permission" && said?.access === "withdrawn") return [[one.id, { gone: true }]];
+    if (!said) return;
+    if ((one.kind === "permission" && said.access === "withdrawn") || said.now === NOW.gone) return change(one, { gone: true }, said.did);
+    if (said.now !== NOW.other) return;
     const is = one.kind ? whole(said?.is ?? "", 150) : toPlayer(whole(said?.is ?? "", 150));
-    if (one.kind === "owner" && said?.now === NOW.other) {
+    if (nothing(is) || /^unknown\b/i.test(is)) return;
+    if (one.kind === "owner") {
       const by = text(said.owner, 60);
       // A free-text update alone can contradict the owner in the heading.
-      if (nothing(by) || nothing(is)) return [];
+      if (nothing(by) || /^unknown\b/i.test(by)) return;
       const borrower = text(said.borrower, 60);
-      return [[one.id, { by, to: nothing(borrower) || borrower === by ? "" : borrower, is }]];
+      return change(one, { by, to: nothing(borrower) || borrower === by ? "" : borrower, is }, said.did);
     }
-    return !said || said.now === NOW.so ? [] : [[one.id, said.now === NOW.gone ? { gone: true } : nothing(is) ? {} : { is }]];
-  }));
+    change(one, { is }, said.did);
+  });
   const fresh = [];
-  const add = (of, is, detail = {}) => {
+  const add = (of, is, detail = {}, evidence = "") => {
     if (nothing(of) || nothing(is) || /^(?:no change|unknown)/i.test(is)) return;
     const fact = { of, is, ...detail };
     if (asAgreed(person, fact) !== fact) return;
@@ -173,8 +226,13 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     // The explicit "owner now" update above controls a change of title.
     if (there && fact.kind === "owner" && (old[there.id] || fact.by !== there.by)) return;
     if (there && fact.kind === "permission" && old[there.id]?.gone) return;
-    if (there) old[there.id] = { is, ...detail, ...(there.revoked ? { revoked: false } : {}) };
+    if (there) change(there, { is, ...detail, ...(there.revoked ? { revoked: false } : {}) }, evidence);
     else {
+      const origin = sourceOf(sources, fact, fact, evidence, person.name);
+      if (origin) fact.origin = origin;
+      // A direct commitment or grant has already been checked against
+      // its two parties. Other unlocated notes grant nobody new knowledge.
+      else if (linked && !["promise", "permission"].includes(fact.kind)) fact.origin = null;
       // The loan and the return can fall in the very same turn. A later
       // holder supersedes the earlier one without transferring ownership.
       const previous = fresh.findIndex(one => sameFact(one, fact));
@@ -212,7 +270,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     // any mention of permission also reopens every unrelated grant.
     const of = text(row.of, 70);
     const action = permission ? of.replace(/^(?:permission\s+)?to\s+/i, "") : of;
-    add(action, text(row.is, 160), { kind: row.kind, by, to, ...(source?.date ? { saidOn: source.date } : {}) });
+    add(action, text(row.is, 160), { kind: row.kind, by, to, ...(source?.date ? { saidOn: source.date } : {}) }, row.evidence);
   }
   // Read an item's acquisition and whereabouts together. When both were
   // separate answers a full list of promises left no room for ownership,
@@ -234,13 +292,13 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     if (ownership.includes(one.intent) && !nothing(by) && quote && !/[?？]/.test(quote) && records.some(supports)) {
       const borrower = text(one.borrower, 60);
       const to = nothing(borrower) || borrower === by ? "" : borrower;
-      add(item, is, { kind: "owner", by, to });
+      add(item, is, { kind: "owner", by, to }, one.evidence);
       continue;
     }
     const duplicate = fact => fact?.kind === "owner" && typeof fact.of === "string"
       && sameFact(fact, { kind: "owner", of: item }) && quoteText(is) === quoteText(fact.is);
     if ([...fresh, ...list(person.facts), ...list(answer.lasting)].some(duplicate)) continue;
-    add(toPlayer(item).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), toPlayer(whole(one.is ?? "", 150)));
+    add(toPlayer(item).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), toPlayer(whole(one.is ?? "", 150)), {}, one.evidence);
   }
   for (let index = 1; index <= LIVES_ASKED; index += 1) {
     const one = answer[`life${index}`];

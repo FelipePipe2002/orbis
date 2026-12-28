@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
-import { unreadOf } from "../../runtime/threads.js";
+import { dueThreads, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { buildDueRequest, buildThreadsRequest, readDue, readThreads, threadBeats } from "./personThreads.js";
 
 const mara = normalizePerson({
@@ -94,6 +94,50 @@ test("a missed deadline cannot be renewed by a title, old reminder, second menti
   assert.equal(summary("Do not bring the painted door by Friday."), "");
   const named = "Deliver the painted door on 16 February.";
   assert.equal(read(named, named).old.b.due, "2001-02-16");
+});
+
+test("editing the consequence of a missed deadline cannot put the player's task back on the calendar", () => {
+  const before = withDayTold({ ...mara, threads: [mara.threads[1]] }, ["b"], "2001-02-08");
+  const date = "2001-02-12";
+  const day = "Friday 16 February (in 4 days)";
+  const read = (text, renewal, stands = text) => {
+    const diary = [{ ...mara.diary[0], round: 2, date, text }];
+    const person = { ...before, diary };
+    const found = readThreads({ open1: { now: moved, stands, day, renewal } }, person, { date });
+    const saved = normalizePerson(JSON.parse(JSON.stringify(withThreadsRead(person, found, { round: 2, date }))));
+    const [thread] = saved.threads;
+    return [thread.pastDue, thread.due, dueThreads(saved, { from: date, to: "2001-02-17" }).length];
+  };
+  const missed = ["2001-02-08", "", 0];
+  const instruction = "Bring the painted door by Friday.";
+  const cancelled = "Do not bring the painted door by Friday.";
+  assert.deepEqual(read(cancelled, instruction, "Ida takes over the work."), missed);
+  assert.deepEqual(read(cancelled, cancelled), missed);
+  assert.deepEqual(read("Bring the painted door by Friday?", instruction), missed);
+  const consequence = "Ida will take the painted door to the fair by Friday.";
+  assert.deepEqual(read(consequence, consequence), missed);
+  assert.deepEqual(read(consequence, ""), missed, "the summary cannot bypass the check");
+  const favour = "Ida will take the painted door to the fair for you by Friday.";
+  assert.deepEqual(read(favour, favour), missed);
+  const renewed = [undefined, "2001-02-16", 1];
+  assert.deepEqual(read(instruction, instruction), renewed);
+  assert.deepEqual(read('Ida says, “Bring the painted door by Friday.” Then she leaves.', instruction), renewed);
+  assert.deepEqual(read("Ida asks you to finish the painted door by Friday.", "Ida asks you to finish the painted door by Friday."), renewed);
+});
+
+test("renewing a player's deadline in a talk depends on which person made the commitment", () => {
+  const date = "2001-02-12";
+  const day = "Friday 16 February (in 4 days)";
+  const before = withDayTold({ ...mara, threads: [mara.threads[1]] }, ["b"], "2001-02-08");
+  const read = (me, renewal) => {
+    const talk = [{ me: true, date, text: "What about the door?" }, { me, date, text: renewal }];
+    const person = { ...before, threadsRead: { round: 1, date }, people: [{ ...mara.people[1], talk }] };
+    return readThreads({ open1: { now: moved, day, renewal } }, person, { date, language: "English" }).old.b.due;
+  };
+  const promise = "I'll bring the painted door by Friday.";
+  assert.equal(read(false, promise), "");
+  assert.equal(read(true, promise), "2001-02-16");
+  assert.equal(read(false, "I'll give you until Friday to finish the painted door."), "2001-02-16");
 });
 
 test("a missed date is not a resolution, but a witnessed outcome is", () => {

@@ -5,7 +5,7 @@
 // week; a brother owed a doctor on one page and a bank on the next (played by hand, 2026-12-25). The pages know the last six before them and
 // nothing for certain. So what is settled is written down, a line each, and held against the pages after them (AI/personFacts.js): who has
 // what and where it is, what is broken, sold or lost, what somebody is going through, who knows what.
-import { compareGameDates } from "./gameDates.js";
+import { compareGameDates, isGameDate } from "./gameDates.js";
 import { privacyOf } from "./recordVisibility.js";
 import { meetingKey, meetingTold, WEEKDAYS } from "./week.js";
 
@@ -15,15 +15,30 @@ const SHOWN_MOST = 14;
 const list = (value) => (Array.isArray(value) ? value : []);
 const clean = (value, most) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, most).trim();
 
-// [{ id, of, is, since }]: of what or whom, and what is so. Those that were settled or changed last stand at the end.
-export const normalizeFacts = (raw) => {
-  const seen = new Set();
-  const facts = list(raw).map((one, index) => ({
-    id: clean(one?.id, 30) || `f-${index + 1}`, of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
+// An account may have a source, but never another account nested inside
+// it. Even after many corrections there is just one live fact and at most
+// one previous account, outside the notes shown to the storyteller.
+const account = one => {
+  const { page, contact, date } = one?.origin ?? {};
+  const traced = isGameDate(date) && Boolean(page) !== Boolean(contact);
+  return {
+    of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
     ...(["name", "promise", "owner", "permission"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
     ...privacyOf(one),
     ...(one?.kind === "promise" && one.saidOn ? { saidOn: clean(one.saidOn, 20) } : {}),
     ...(one?.kind === "permission" && one.revoked === true ? { revoked: true } : {}),
+    // Absent means an old save. Explicit null means no witness was verified.
+    ...(traced ? { origin: { date: clean(date, 20), ...(page ? { page: clean(page, 80) } : { contact: clean(contact, 60) }) } }
+      : one?.origin !== undefined ? { origin: null } : {}),
+  };
+};
+
+// [{ id, of, is, since }]: of what or whom, and what is so. Those that were settled or changed last stand at the end.
+export const normalizeFacts = (raw) => {
+  const seen = new Set();
+  const facts = list(raw).map((one, index) => ({
+    id: clean(one?.id, 30) || `f-${index + 1}`, ...account(one),
+    ...(one?.previous?.of && one.previous.is ? { previous: account(one.previous) } : {}),
   })).filter((one) => one.of && one.is && !seen.has(one.id) && seen.add(one.id));
   // Old saves may already name two owners. Keep the latest statement.
   // A loan or an item's whereabouts still have their own ordinary note.
@@ -78,14 +93,19 @@ export const factText = (one) => {
 export const withFacts = (person, found, { round, date }) => {
   if (!found) return person;
   const kept = list(person.facts).flatMap((one) => {
-    const now = found.old?.[one.id];
+    let now = found.old?.[one.id];
     // Silence left the referee free to apply a different grant to the
     // same person. A withdrawal is a fact until access is granted again.
     if (now?.gone && one.kind === "permission") {
-      return [{ ...one, revoked: true, is: "Access withdrawn.", since: date }];
+      now = { revoked: true, is: "Access withdrawn.", origin: now.origin };
     }
     if (now?.gone) return [];
-    return [now?.is ? { ...one, ...now, since: date } : one];
+    if (!now?.is) return [one];
+    // Repeating the same state does not erase which version a witness saw.
+    // Never let an update inherit its predecessor's audience by spreading it.
+    const current = account({ ...one, ...now, origin: now.origin ?? null, since: date });
+    if (["is", "by", "to", "revoked", "saidOn"].every(key => current[key] === one[key])) return [one];
+    return [{ id: one.id, ...current, previous: account(one) }];
   });
   // Older saves can lack dates. A new transfer still takes precedence.
   const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
@@ -97,13 +117,23 @@ export const withFacts = (person, found, { round, date }) => {
   return { ...person, facts: facts.filter(one => one.kind || !owners.some(owner =>
     owner.private === one.private && owner.is === one.is && sameItem(owner.of, one.of))) };
 };
+// Older notes can name a person in prose. Use a whole name when the
+// first name also belongs to the player or a current or archived contact.
+export const factAbout = (person, one, name) => {
+  if (one.kind) return one.by === name || one.to === name;
+  const words = value => " " + String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() + " ";
+  const line = words(factText(one));
+  const full = words(name);
+  const first = full.trim().split(" ")[0];
+  if (full.trim() !== first && line.includes(full)) return true;
+  return first && line.includes(" " + first + " ") && ![person, ...list(person.people), ...list(person.archive)]
+    .some(other => other?.name && other.name !== name && words(other.name).trim().split(" ")[0] === first);
+};
 // In a line each, for whoever writes. `about`: only those that name one of these people, for somebody who can know no others. `to`: what it is
 // about just now (plans, what comes up): what has a word in common with that comes first, and then what was settled last.
 export const factLines = (person, { about = null, to = "", most = SHOWN_MOST, render = (line) => line } = {}) => {
   const now = new Set(partsOf(to));
-  const all = list(person?.facts).filter((one) => !about || about.some((name) => one.kind
-    ? one.by === name || one.to === name
-    : factText(one).toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(String(name).toLowerCase().split(" ")[0])));
+  const all = list(person?.facts).filter((one) => !about || about.some((name) => factAbout(person, one, name)));
   const current = all.map((one) => asAgreed(person, one));
   const shown = new Set(current.map((one, index) => ({ one, near: partsOf(factText(one)).filter((word) => word.length > 3 && now.has(word)).length + partsOf(one.of).filter((word) => now.has(word)).length * 2, index })).sort((a, b) => b.near - a.near || b.index - a.index).slice(0, most).map(({ one }) => one));
   return current.filter((one) => shown.has(one)).map((one) => render(factText(one), one));

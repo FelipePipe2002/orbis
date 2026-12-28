@@ -49,7 +49,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
         now: pick(Object.values(NOW), "What that makes of it."),
         stands: words(4, 200, "How it stands now, in one short sentence, to the player as \"you\". A day by its name, never \"tomorrow\" or \"tonight\"."),
         ...(expired(one, date) ? {
-          renewal: words(0, 200, "This deadline has passed. Only if the same task was explicitly given a new deadline, quote the new instruction with its date from a page or conversation. Otherwise leave empty and choose no day."),
+          renewal: words(0, 200, "This deadline has passed. Quote the whole sentence explicitly giving the same person a new deadline for this task, including the date. A consequence or someone else taking over is not a renewal. Otherwise leave empty and choose no day."),
           resolution: words(0, 200, "Time passing alone does not settle a task. To close it, quote the words showing what happened to that particular task on a page or in conversation. Otherwise leave empty."),
         } : {}),
         day,
@@ -87,10 +87,10 @@ const timingOf = (one, date) => expired(one, date)
 const passage = value => text(value, 2400).normalize("NFKC").toLowerCase().replace(/’/g, "'").replace(/[“”]/g, '"');
 const spoken = unread => [
   ...[...unread.pages, ...unread.played].slice(-PAGES_MOST).flatMap(page =>
-    [page.text, page.turned, ...list(page.lines).map(line => line.says)].filter(Boolean)
-      .map(body => ({ date: page.date, body: passage(body) }))),
+    [{ says: page.text }, { says: page.turned }, ...list(page.lines)].filter(line => line.says)
+      .map(line => ({ date: page.date, body: passage(line.says), me: line.me }))),
   ...unread.talks.flatMap(talk => talk.lines.slice(-10).filter(line => !line.declined)
-    .map(line => ({ date: line.date, body: passage(line.text) }))),
+    .map(line => ({ date: line.date, body: passage(line.text), me: line.me }))),
 ];
 // A renewed date must be present in the quote. Match complete numbers
 // (the 18th is never the 8th) and anchor weekdays to when they were spoken.
@@ -110,23 +110,38 @@ const dateIn = (quote, source, due, language) => {
   const days = diffGameDays(source, due);
   return days > 0 && days < 7 && words.includes(label({ weekday: "long" }));
 };
-const verifiedChange = (one, words, unread, due, language) => {
-  const quote = passage(words);
-  if (!quote || /[?？]/.test(quote)) return false;
-  const terms = wordsOf(quote);
-  const calendar = wordsOf([due && dayName(due), dayName(one.pastDue || one.due)].join(" "));
-  if (!wordsOf(one.what).some(word => !calendar.includes(word) && terms.includes(word))) return false;
-  return spoken(unread).some(line => line.date && compareGameDates(line.date, one.pastDue || one.due) >= 0
-    && line.body.includes(quote) && (!due || dateIn(quote, line.date, due, language)));
+// A substring can cut off "Do not" or the question mark. Match a whole
+// sentence or spoken line in the source, even when the only evidence the
+// reader supplied was a copy of that instruction in the summary.
+const unwrapped = value => value.replace(/^["«]+|[.!。！"»]+$/gu, "").trim();
+const renewedBy = (one, sentence, me, language) => {
+  if (/[?？]/.test(sentence)) return false;
+  if (language && !/^en(?:glish|[-_].*)?$/i.test(language)) return true;
+  if (/\b(?:not|never|no longer|cannot|don't|can't|won't|unless|if)\b/.test(sentence)) return false;
+  // The same object and a new date can describe what someone *else*
+  // will do after the player missed the deadline. Their plans don't
+  // put the player under a new obligation.
+  const playerTask = /^(?:you|your)\b|\byou to\b/i.test(one.what);
+  const actor = /\b(\p{L}+)(?:'ll| (?:will|shall|plans? to|intends? to|is going to))\b/u.exec(sentence)?.[1];
+  return !playerTask || !actor || actor === "you" || (me && (actor === "i" || actor === "we")) || /\byou until\b/.test(sentence);
 };
-// Sometimes the date and instruction are quoted in the summary instead
-// of the quote field. Only accept a whole sentence from the actual scene.
-const repeatedInstruction = (one, summary, unread, due, language) => {
-  const words = passage(summary);
-  return spoken(unread).some(line => line.body.split(/(?<=[.!?。！？])\s+/u).some(sentence => {
-    const quote = sentence.replace(/^["«]+|[.!。！"»]+$/gu, "");
-    return quote && words.includes(quote) && verifiedChange(one, quote, unread, due, language);
-  }));
+const verifiedChange = (one, words, unread, due, language, summary = "") => {
+  const quote = passage(words);
+  const recap = passage(summary);
+  if (!quote && !recap) return false;
+  const calendar = wordsOf([due && dayName(due), dayName(one.pastDue || one.due)].join(" "));
+  const task = wordsOf(one.what).filter(word => !calendar.includes(word));
+  const related = part => wordsOf(part).some(word => task.includes(word));
+  return spoken(unread).some(line => {
+    if (!line.date || compareGameDates(line.date, one.pastDue || one.due) < 0) return false;
+    if (!due) return !/[?？]/.test(quote) && related(quote) && line.body.includes(quote);
+    return line.body.split(/(?<=[.!?。！？]["»]?)\s+/u).some(sentence => {
+      if (!renewedBy(one, sentence, line.me, language)) return false;
+      const speech = [...sentence.matchAll(/"([^"]+)"|«([^»]+)»/gu)].map(match => match[1] || match[2]);
+      return [sentence, ...speech].map(unwrapped).some(part => part && (unwrapped(quote) === part || recap.includes(part))
+        && related(part) && dateIn(part, line.date, due, language));
+    });
+  });
 };
 export const readThreads = (answer, person, { date = "", language = "" } = {}) => {
   if (!answer || typeof answer !== "object") return null;
@@ -144,8 +159,7 @@ export const readThreads = (answer, person, { date = "", language = "" } = {}) =
     const over = said.now === NOW.over && (!past || verifiedChange(one, said.resolution, unread));
     const moved = said.now === NOW.moved;
     const proposed = moved ? dates.get(said.day) ?? "" : "";
-    const due = proposed && past && !verifiedChange(one, said.renewal, unread, proposed, language)
-      && !repeatedInstruction(one, said.stands, unread, proposed, language) ? "" : proposed;
+    const due = proposed && past && !verifiedChange(one, said.renewal, unread, proposed, language, said.stands) ? "" : proposed;
     return [[one.id, { over, moved, stands: nothing(text(said.stands)) ? "" : toPlayer(whole(said.stands, 200)), due }]];
   }));
   const fresh = [];

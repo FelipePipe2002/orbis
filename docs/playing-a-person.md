@@ -148,6 +148,8 @@ A player can race Jo Park on either boundary date. The referee has to identify t
 
 For a one-off visit, the reader checks whose words proposed the time. Asking when you could visit leaves you free to decline. You can propose a date yourself or accept a time from the other person's preceding reply. This check uses the existing interpretation request. When the proposed date has no supporting offer, the game keeps the transcript and skips the reader's new summary and wish. The previous memory remains intact.
 
+When the game corrects a fact, it keeps one previous account and links each version it can verify to the diary page or private exchange that established it. Someone who missed the correction can still remember the previous account. The writer gets the current version. Editing the consequence of a missed deadline cannot renew it without evidence of a new deadline for that task.
+
 Recent memories and older diary search use the same witness check. A letter or a conversation with named participants belongs to those people. Mentioning a third party does not give them the exchange. Witnesses see the resulting scene without the player's original instructions. Private pages, lines, notes, dates and agreements stay out of the speaker's evidence. An older scene with no participant list can still be found by a name in the narration outside quoted speech. A shared first name is insufficient. This fallback cannot prove attendance from prose alone.
 
 A landlord had come to offer a neighbourhood delivery job. Asked about it, he spoke of "the very delivery route you need to take to pay your rent" and a Chinese blockade, five times over (2026-12-24). Every cause was ours:

@@ -6,6 +6,8 @@ import { buildPlansRequest } from "./personRequest.js";
 import { buildIdeasRequest, layDays, readPages } from "./personChain.js";
 import { buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
+import { talkFacts } from "./personDeadlines.js";
+import { buildSaidRequest } from "./personTalk.js";
 
 test("the writer gets the current weekday for a named weekly promise and keeps unrelated dates", () => {
   const promise = { kind: "promise", by: "Jess", to: "Mai", of: "meet every Monday", is: "at the Reading Room" };
@@ -28,6 +30,110 @@ const mara = normalizePerson({
   facts: [{ id: "a", of: "the ladder", is: "in your shed", since: "2001-02-01" }, { id: "b", of: "the lamp", is: "broken", since: "2001-02-02" }],
 });
 const pages = [{ date: "2001-02-05", title: "Over the Fence", text: "You carry the ladder back over the fence, and Pim gives you his key." }];
+
+const reload = person => normalizePerson(JSON.parse(JSON.stringify(person)));
+const first = { id: "p1", round: 1, date: "2001-01-01", kind: "days", title: "Arrival", who: "Eva Holt",
+  text: "Eva Holt's brass key is in the stable." };
+const second = { ...first, id: "p2", round: 2, date: "2001-01-02", title: "Discovery", who: "Rob Lake",
+  text: "Rob finds Eva Holt's brass key at the old well." };
+const initial = () => {
+  const person = normalizePerson({ name: "Mai", people: [{ name: first.who }, { name: second.who }, { name: "Ira Reed" }],
+    archive: [{ name: "Eva Cole" }], diary: [first] });
+  const thing1 = { thing: "Eva Holt's brass key", is: "In the stable.", evidence: first.text };
+  return reload(withFacts(person, readFacts({ thing1 }, person, { pages: person.diary }), first));
+};
+const update = (person, options, did, is) => readFacts({ fact1: { now: "it is otherwise now", did, is } },
+  person, { ...options, touched: person.facts });
+const notes = (person, index) => talkFacts(person, person.people[index], "2001-02-10").join(" ");
+
+test("a witness keeps the old account after someone else corrects it, including after a reload", () => {
+  const before = initial();
+  const person = normalizePerson({ ...before, diary: [first, second] });
+  const found = update(person, { pages: [second] }, second.text, "At the old well.");
+  const revised = reload(withFacts(person, found, second));
+  const [current] = revised.facts;
+  assert.equal(current.id, before.facts[0].id);
+  assert.deepEqual(current.origin, { page: second.id, date: second.date });
+  assert.deepEqual(current.previous.origin, { page: first.id, date: first.date });
+  assert.deepEqual(factLines(revised), ["Eva Holt's brass key: At the old well."]);
+  assert.match(notes(revised, 0), /stable/);
+  assert.doesNotMatch(notes(revised, 0), /old well/);
+  assert.match(notes(revised, 1), /old well/);
+  assert.doesNotMatch(notes(revised, 1), /stable/);
+  assert.equal(notes(revised, 2), "");
+  assert.deepEqual(talkFacts(revised, revised.archive[0]), []);
+  const heard = name => buildSaidRequest(revised, name, "Where is the key?", { date: "2001-02-10" }).systemPrompt;
+  assert.match(heard(first.who), /stable/);
+  assert.doesNotMatch(heard(first.who), /old well/);
+  assert.doesNotMatch(heard(second.who), /stable/);
+  assert.doesNotMatch(heard("Ira Reed"), /old well|stable/);
+  assert.deepEqual(withFacts(revised, found, { round: 3, date: "2001-01-03" }).facts, revised.facts);
+  const hidden = reload({ ...revised, diary: [first, { ...second, private: true }] });
+  assert.equal(notes(hidden, 1), "");
+  const next = { ...second, id: "p3", date: "2001-01-03", round: 3, text: "Eva Holt's brass key is at the quay." };
+  const again = reload(withFacts({ ...revised, diary: [...revised.diary, next] },
+    update(revised, { pages: [next] }, next.text, "At the quay."), next));
+  assert.equal(again.facts[0].previous.origin.page, second.id);
+  assert.equal(again.facts[0].previous.previous, undefined);
+  assert.doesNotMatch(JSON.stringify(again.facts), /stable/);
+});
+
+test("the player can correct a fact privately without giving the subject or a namesake that conversation", () => {
+  const before = initial();
+  const { date } = second;
+  const said = "Eva Holt's brass key is now in the attic.";
+  const reply = "Eva Holt's brass key is under the bridge.";
+  const person = normalizePerson({ ...before, people: before.people.map((one, index) => index === 1
+    ? { ...one, talk: [{ me: true, text: said, date }, { me: false, text: reply, date }] } : one) });
+  const talks = factTalks(person, date);
+  const revised = reload(withFacts(person, update(person, { talks }, said, "In the attic."), second));
+  assert.deepEqual(revised.facts[0].origin, { contact: second.who, date });
+  assert.match(notes(revised, 1), /attic/);
+  assert.doesNotMatch(notes(revised, 0), /attic/);
+  assert.deepEqual(talkFacts(revised, revised.archive[0]), []);
+  assert.deepEqual(update(person, { talks }, reply, "Under the bridge.").old, {});
+  assert.deepEqual(update(person, { talks: [{ ...talks[0], listener: "Unknown" }] }, said, "In the attic.").old, {});
+  assert.deepEqual(update(person, { talks }, said, "In the vault.").old, {});
+  const forged = withFacts(person, { old: { [person.facts[0].id]: { is: "In the vault." } } }, second);
+  assert.doesNotMatch(notes(reload(forged), 0), /vault/);
+});
+
+test("unverified and private corrections stay out and old notes never guess between two first names", () => {
+  const person = initial();
+  const changed = pages => update(person, { pages }, second.text, "At the old well.").old;
+  assert.deepEqual(changed([{ ...second, private: true }]), {});
+  assert.deepEqual(changed([{ ...second, title: second.text, text: "You stop to rest." }]), {});
+  assert.deepEqual(changed([{ ...second, lines: [{ who: second.who, says: second.text }] }]), {});
+  assert.deepEqual(changed([{ ...second, lines: [{ me: true, says: "Look. {" + second.text + "}" }] }]), {});
+  assert.deepEqual(changed([second, { ...second, id: "other", who: "Ira Reed" }]), {});
+  const other = { ...second, text: first.text + " The old well is dry." };
+  assert.deepEqual(update(person, { pages: [other] }, first.text, "At the old well.").old, {});
+  const duplicate = { thing1: { thing: "Eva Holt's brass key", is: "In the vault.", evidence: "No proof." } };
+  assert.deepEqual(readFacts(duplicate, person, { pages: [second] }), { old: {}, fresh: [] });
+  const legacy = reload({ ...person, facts: [{ of: "Eva", is: "An ambiguous note." },
+    { of: "Eva Holt", is: "First account." }, { of: "Eva Cole", is: "Second account." }] });
+  assert.deepEqual(talkFacts(legacy, legacy.people[0]), ["Eva Holt: First account."]);
+  assert.deepEqual(talkFacts(legacy, legacy.archive[0]), ["Eva Cole: Second account."]);
+});
+
+test("a witnessed transfer replaces the current owner without disclosing it to the former one", () => {
+  const before = initial();
+  const page = { ...second, text: "Rob Lake buys the brass key at the auction." };
+  const person = reload({ ...before, diary: [first, page], facts: [
+    { ...before.facts[0], kind: "owner", by: first.who, of: "brass key" },
+  ] });
+  const transfer = owner => readFacts({ fact1: { now: "it is otherwise now", did: page.text, is: "At the auction.", owner } },
+    person, { pages: [page], touched: person.facts });
+  assert.deepEqual(transfer("Ira Reed").old, {});
+  assert.deepEqual(transfer("unknown").old, {});
+  const revised = reload(withFacts(person, transfer(second.who), page));
+  assert.equal(revised.facts.length, 1);
+  assert.equal(revised.facts[0].previous.by, first.who);
+  assert.match(notes(revised, 0), /belongs to Eva Holt/);
+  assert.doesNotMatch(notes(revised, 0), /Rob Lake|auction/);
+  assert.match(notes(revised, 1), /belongs to Rob Lake/);
+  assert.deepEqual(factLines(revised), ["brass key belongs to Rob Lake. At the auction."]);
+});
 
 test("only what the pages speak of is asked again, each by itself, and things are asked for as things", () => {
   const touched = factsTouched(mara, pages);
