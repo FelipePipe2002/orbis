@@ -3,6 +3,8 @@ import {
     AGENT_PROVIDER,
     GEMINI_DEFAULT_CHAIN,
     OPENAI_DEFAULT_MODEL,
+    ZAI_API_ENDPOINT,
+    ZAI_DEFAULT_MODEL,
     entryServesCall,
     fallbackStateStore,
     getConnections,
@@ -509,7 +511,8 @@ export const geminiDeclaresTaskFunction = (taskKey, { watched = false } = {}) =>
 // backends like Ollama or LM Studio rarely send browser CORS headers). On a
 // hosted website there is no relay, so every call is direct-only and the key is
 // never handed to anything but the provider. Gemini and native Anthropic were
-// already direct — both allow browser calls explicitly.
+// already direct — both allow browser calls explicitly. The desktop exception
+// for Z.ai is explained at the start of providerFetch below.
 
 // True when this page is served from a machine the player controls, i.e. a
 // trusted same-origin relay is reachable. The LAN private ranges cover the
@@ -621,9 +624,10 @@ function isLocalEndpoint(url) {
 // here as the failure it is, the way fetch() itself fails on a server that is
 // not there: the relay's 502 used to reach the provider paths as a busy
 // gateway's, and each waited fifteen seconds to ask a dead server again.
-const relayFetch = async (url, { method = "POST", headers = {}, payload, signal } = {}) => {
+const relayFetch = async (url, { method = "POST", headers = {}, payload, signal, fixedOrigin } = {}) => {
     const response = await fetch("/api/ai/relay", {
         method: "POST",
+        ...(fixedOrigin ? { redirect: "error" } : {}),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, method, headers, payload }),
         signal,
@@ -635,10 +639,11 @@ const relayFetch = async (url, { method = "POST", headers = {}, payload, signal 
     return withRelayCutoffHint(response, signal);
 };
 
-const directFetch = (url, { method = "POST", headers = {}, payload, signal } = {}) =>
+const directFetch = (url, { method = "POST", headers = {}, payload, signal, fixedOrigin } = {}) =>
     fetch(url, {
         method,
         headers,
+        ...(fixedOrigin ? { redirect: "error", credentials: "omit" } : {}),
         ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
         signal,
     });
@@ -647,6 +652,26 @@ const directFetch = (url, { method = "POST", headers = {}, payload, signal } = {
 // status still resolves). An abort rejects with an AbortError, which must not
 // trigger the relay fallback.
 async function providerFetch(url, options = {}) {
+    // Z.ai may allow the browser to list models but deny its chat preflight.
+    // Choose one route before sending any paid request. Only a desktop build
+    // on the player's computer can send the key through the local relay.
+    // The relay never follows upstream redirects. Web and native builds use
+    // direct fetch with redirects blocked, never a public relay or a plugin
+    // that could follow redirects.
+    if (options.fixedOrigin) {
+        const desktop = !import.meta.env.VITE_OH_WEB && !import.meta.env.VITE_OH_NATIVE
+            && typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(window.location.hostname);
+        if (desktop) return relayFetch(url, options);
+        try {
+            return await directFetch(url, options);
+        } catch (error) {
+            if (options.signal?.aborted || !(error instanceof TypeError)) throw error;
+            throw providerFailureError(
+                "This browser could not reach Z.ai. Check your connection or try the Orbis desktop app, which can send requests through its local server.",
+                couldNotBeReached(), { zaiNetwork: true },
+            );
+        }
+    }
     const origin = endpointOrigin(url);
 
     if (PAGE_IS_LOCAL && relayOnlyOrigins.has(origin)) {
@@ -1100,20 +1125,34 @@ async function listServedModelIds(endpoint, headers, signal) {
     return ids;
 }
 
+const zaiHeaders = (key) => {
+    const apiKey = String(key ?? "").trim();
+    if (!apiKey || /[^!-~]/.test(apiKey)) {
+        throw missingSetupError("Go to **settings** and paste your Z.ai API key.", "no API key");
+    }
+    return { Authorization: `Bearer ${apiKey}` };
+};
+
+const zaiModelId = model => !looksLikeModelFilePath(model) && /^[\w.-]+$/.test(model);
+
 // What a server offers the game, for the model list in Settings and the setup
 // prompt (GameUI/ServerModelPicker.jsx). Asked afresh every time: the player
 // presses Refresh because the list changed. A refusal carries its `status`.
-export async function listServerChatModels({ endpoint = "", apiKey = "", signal } = {}) {
-    const response = await providerFetch(`${normalizeEndpoint(endpoint)}/models`, {
+export async function listServerChatModels({ provider, endpoint = "", apiKey = "", signal } = {}) {
+    const zai = provider === "zai";
+    const base = zai ? ZAI_API_ENDPOINT : normalizeEndpoint(endpoint);
+    const response = await providerFetch(`${base}/models`, {
         method: "GET",
-        headers: String(apiKey ?? "").trim() ? { Authorization: `Bearer ${apiKey}` } : {},
+        headers: zai ? zaiHeaders(apiKey) : String(apiKey ?? "").trim() ? { Authorization: `Bearer ${apiKey}` } : {},
+        fixedOrigin: zai,
         signal,
     });
     if (!response.ok) {
-        const payload = await readErrorPayload(response);
+        const payload = zai ? {} : await readErrorPayload(response);
         throw Object.assign(new Error(extractErrorMessage(payload, `The server answered ${response.status}.`)), { status: response.status });
     }
-    return chatModelsFrom((await response.json())?.data);
+    const models = chatModelsFrom((await response.json())?.data);
+    return zai ? models.filter(model => zaiModelId(model.id)) : models;
 }
 
 // Vectors of some texts from an embedding model the player's own server offers (Local AI Studio, whose list says
@@ -1364,6 +1403,29 @@ async function callGemini(systemPrompt, history, {
 // left to write with.
 const REASONING_HEADROOM_TOKENS = 8192;
 
+// GLM-5.3-Flash always thinks, including in JSON mode. Its one output
+// allowance covers both thinking and the answer. Respect an explicit total
+// even on retries, and never leave a paid call without a ceiling.
+const zaiLimit = (maxTokens, params) => {
+    const custom = Number(params.max_tokens ?? params.max_completion_tokens);
+    if (Number.isInteger(custom) && custom > 0) return { source: "custom", tokens: Math.min(custom, 128000) };
+    const answer = Number(maxTokens) > 0 ? Math.ceil(Number(maxTokens)) : 8192;
+    return { source: "zai", tokens: Math.min(answer + REASONING_HEADROOM_TOKENS, 128000) };
+};
+
+// Request controls supported by the Standard API. A custom object must not
+// replace the model, history, tools, credentials or the wire format.
+const zaiParams = (params, maxTokens) => ({
+    thinking: { type: "enabled" },
+    reasoning_effort: ["low", "high", "max"].includes(params.reasoning_effort)
+        ? params.reasoning_effort : getReasoningEnabled() ? "high" : "low",
+    max_tokens: zaiLimit(maxTokens, params).tokens,
+    ...(Number.isFinite(params.temperature) ? { temperature: Math.max(0, Math.min(1, params.temperature)) } : {}),
+    ...(Number.isFinite(params.top_p) ? { top_p: Math.max(0.01, Math.min(1, params.top_p)) } : {}),
+    ...(typeof params.do_sample === "boolean" ? { do_sample: params.do_sample } : {}),
+    ...(Array.isArray(params.stop) ? { stop: params.stop } : {}),
+});
+
 // Gateways that refused a streamed request, for the session: without this every
 // call paid one refused request before going buffered, and a skip with three
 // lookup rounds paid four. Keyed by provider, endpoint and model, and by whether
@@ -1392,6 +1454,7 @@ async function callOpenAIStyleChatCompletions({
     systemPrompt,
     history,
     providerLabel,
+    zai = false,
     customParams = {},
     toolStrict = false,
     retries = 3,
@@ -1439,7 +1502,12 @@ async function callOpenAIStyleChatCompletions({
     // method; a configured mode starts lower, skipping rungs this endpoint has
     // already been shown not to honour. Either way the ladder can still walk
     // down from here — a setting is a starting point, never a lock.
-    const startedStructuredMode = startingStructuredMode(configuredStructuredMode);
+    // Z.ai accepts JSON objects but not OpenAI's json_schema or forced
+    // function calls. Use functions only when chosen or offering lookups.
+    const jsonFirst = zai && (configuredStructuredMode === "json_schema"
+        || (configuredStructuredMode === "auto" && !lookupDeclarations.length));
+    const startedStructuredMode = jsonFirst ? "json_object" : startingStructuredMode(configuredStructuredMode);
+    const belowTools = zai ? "json_object" : "json_schema";
     let structuredMode = tool ? startedStructuredMode : "text";
     // How much this request carries, for the context-window message below:
     // the number the player needs to compare against the model's limit.
@@ -1471,6 +1539,7 @@ async function callOpenAIStyleChatCompletions({
     const streamingKey = streamingRefusalKey(samplingKey, Boolean(tool) || isLookupChat(tool, onChunk, lookupTools));
     streamingDisabled = streamingRefusals.has(streamingKey);
     const ownTemperature = temperatureBody(taskKey);
+    if (zai && ownTemperature.temperature > 1) ownTemperature.temperature = 1;
     let disableTemperature = temperatureRefusals.refuses(samplingKey);
     const wantsReasoning = getReasoningEnabled();
 
@@ -1488,13 +1557,15 @@ async function callOpenAIStyleChatCompletions({
         // that narrates its plan first has nowhere to put it but in the payload.
         // ANSWER_SENTINEL gives it a defined moment to stop thinking and start
         // answering, and gives extractJsonPayload an unambiguous cut point.
-        const baseSystemPrompt = structuredMode === "text_json" || structuredMode === "json_object"
+        // A JSON-only response cannot begin with a sentinel. Z.ai sees
+        // the same schema outline as a server enforcing a JSON grammar.
+        const baseSystemPrompt = structuredMode === "text_json" || (structuredMode === "json_object" && !zai)
             ? `${systemPrompt}\n\nReturn only one JSON object matching this JSON Schema. Do not use markdown or prose outside the object.\n${JSON.stringify(tool.schema)}\n\n${ANSWER_SENTINEL_DIRECTIVE}`
             // A local server compiles response_format into a grammar and shows the
             // model none of it: what a field is for, or that it exists, is lost.
             // Qwen3.5 9B left every optional list out of a whole campaign's
             // events. So the shape is written out for it (schemaOutline.js).
-            : structuredMode === "json_schema" && isLocalEndpoint(normalizeEndpoint(endpoint))
+            : (structuredMode === "json_schema" && isLocalEndpoint(normalizeEndpoint(endpoint))) || (zai && structuredMode === "json_object")
             // (Asked besides to write it on one line, to save the fifth of its answer
             // that is spaces, it stopped after one to four events of fourteen.)
             ? `${systemPrompt}\n\n${buildAnswerFormatBlock(tool.schema, { toolName: tool.name })}`
@@ -1525,6 +1596,7 @@ async function callOpenAIStyleChatCompletions({
         onSend?.();
         const response = await providerFetch(`${normalizeEndpoint(endpoint)}/chat/completions`, {
             headers,
+            fixedOrigin: zai,
             signal,
             payload: {
                 model,
@@ -1568,6 +1640,7 @@ async function callOpenAIStyleChatCompletions({
                 ...(disableTemperature ? {} : ownTemperature),
                 ...(promptCacheKey ? { prompt_cache_key: promptCacheKey } : {}),
                 ...requestCustomParams,
+                ...(zai && streamThisRequest && (structuredMode === "tool" || chatTools.length) ? { tool_stream: true } : {}),
                 ...(structuredMode === "tool" && disableToolReasoning ? { reasoning_effort: "none" } : {}),
                 ...(structuredMode === "tool" ? {
                     tools: [{ type: "function", function: {
@@ -1591,7 +1664,7 @@ async function callOpenAIStyleChatCompletions({
                     // and silently fell back to "auto", losing the forcing. Exactly
                     // one tool is ever sent, so "required" (accepted by OpenAI and
                     // the compatible gateways alike) forces that same tool.
-                    tool_choice: "required",
+                    tool_choice: zai ? "auto" : "required",
                 } : {}),
                 ...(structuredMode === "json_schema" ? {
                     response_format: { type: "json_schema", json_schema: {
@@ -1659,13 +1732,13 @@ async function callOpenAIStyleChatCompletions({
             if (structuredMode === "tool") {
                 const reasoningConflict = /function tools.*reasoning_effort.*not supported|reasoning_effort.*not supported.*function tools/i.test(errorMessage);
 
-                if (!disableToolReasoning && reasoningConflict) {
+                if (!zai && !disableToolReasoning && reasoningConflict) {
                     disableToolReasoning = true;
                     continue;
                 }
 
                 if (allowJsonSchemaFallback) {
-                    structuredMode = "json_schema";
+                    structuredMode = belowTools;
                     continue;
                 }
 
@@ -1743,7 +1816,7 @@ async function callOpenAIStyleChatCompletions({
             // (worse) passing its chain of thought off as advice. Anthropic has
             // always raised max_tokens to fit its thinking budget; this is the
             // same idea for a provider that gives no budget knob to raise.
-            if (streamedReasoning && !liftedCapForReasoning) {
+            if (!zai && streamedReasoning && !liftedCapForReasoning) {
                 liftedCapForReasoning = true;
                 console.warn(`[ai] ${providerLabel} returned only reasoning; retrying with the token cap lifted`);
                 continue;
@@ -1779,7 +1852,7 @@ async function callOpenAIStyleChatCompletions({
         // extractOpenAIMessageText): `reasoningText` goes back with an answer
         // that has no content, so the task can say the model wrote only its
         // reasoning, and is never parsed as the answer itself.
-        const text = extractOpenAIMessageText(data, { reasoningFallback: !tool });
+        const text = extractOpenAIMessageText(data, { reasoningFallback: !tool && !zai });
         const reasoningText = tool && !text ? extractOpenAIReasoning(data) : "";
         const thoughtOnly = reasoningText ? { reasoningText } : {};
 
@@ -1852,7 +1925,7 @@ async function callOpenAIStyleChatCompletions({
                 // down out of tool mode - a deliberating model there is a
                 // different problem, handled by the insistence retry below.
                 const canStepDown = structuredMode !== "tool" || allowJsonSchemaFallback;
-                const nextMode = canStepDown ? nextStructuredMode(structuredMode) : null;
+                const nextMode = canStepDown ? (structuredMode === "tool" ? belowTools : nextStructuredMode(structuredMode)) : null;
                 if (nextMode) {
                     console.warn(`[ai] ${providerLabel} deliberated instead of calling ${tool.name}; dropping from ${structuredMode} to ${nextMode}`);
                     structuredMode = nextMode;
@@ -1966,6 +2039,47 @@ async function callOpenAI(systemPrompt, history, opts = {}) {
         promptCacheKey,
         ...rest,
     });
+}
+
+async function callZai(systemPrompt, history, opts = {}) {
+    const { entrySettings: settings, ...rest } = opts;
+    const headers = { "Content-Type": "application/json", ...zaiHeaders(settings.apiKey) };
+    const model = settings.model.trim() || ZAI_DEFAULT_MODEL;
+    // No discovery or local path matching here. Only the player pressing
+    // Load models may make that separate request to Z.ai.
+    if (!zaiModelId(model)) {
+        throw missingSetupError("Go to **settings** and enter a model for Z.ai.", "invalid model");
+    }
+    saveRecentModel("zai", model);
+    opts.onModel?.(model);
+    try {
+        return await callOpenAIStyleChatCompletions({
+            ...rest,
+            endpoint: ZAI_API_ENDPOINT,
+            headers,
+            model,
+            systemPrompt,
+            history,
+            providerLabel: "Z.ai",
+            zai: true,
+            customParams: zaiParams(parseCustomParams(settings.customParams, "Z.ai"), opts.maxTokens),
+            toolStrict: false,
+            allowJsonSchemaFallback: true,
+            configuredStructuredMode: settings.structuredMode,
+            observerKey: settings.id,
+            tokenLimitField: "max_tokens",
+            promptCacheKey: "",
+        });
+    } catch (error) {
+        // A refusal may echo a bad key. Keep it out of status, logs and
+        // the diagnostic report a player can copy.
+        const key = settings.apiKey.trim();
+        if (error?.message?.includes(key) || error?.providerFailure?.reason?.includes(key)
+            || JSON.stringify(error?.diagnostics ?? {}).includes(key)) {
+            throw providerFailureError("Z.ai refused the request.", { ...error.providerFailure, reason: "Z.ai refused the request." });
+        }
+        throw error;
+    }
 }
 
 async function callOpenAICompatible(systemPrompt, history, opts = {}) {
@@ -2726,6 +2840,8 @@ function dispatchToProvider(provider, systemPrompt, history, providerOpts) {
         return agentClient.call(systemPrompt, history, providerOpts);
     case "openai":
         return callOpenAI(systemPrompt, history, providerOpts);
+    case "zai":
+        return callZai(systemPrompt, history, providerOpts);
     case "anthropic":
         return callAnthropic(systemPrompt, history, providerOpts);
     case "anthropic-compatible":
@@ -2781,6 +2897,7 @@ const entryIsKoboldCpp = (entry) => entry?.provider === "openai-compatible"
 // Only the OpenAI-style paths take a limit from the entry's custom parameters
 // as it stands.
 const entryOutputLimit = (entry, maxTokens, koboldCpp) => {
+    if (entry?.provider === "zai") return zaiLimit(maxTokens, parseCustomParams(entry.customParams));
     const openAiStyle = entry?.provider === "openai" || entry?.provider === "openai-compatible";
     return outputLimitFor({
         maxTokens,
@@ -3182,6 +3299,7 @@ export async function callAI(systemPrompt, history, opts = {}) {
                     ...callShape,
                     maxTokens: limit.source === "koboldcpp" ? `${limit.tokens} (the game's limit for KoboldCpp)`
                         : limit.source === "custom" ? `${limit.tokens} (the entry's custom parameters)`
+                        : limit.source === "zai" ? `${limit.tokens} (including reasoning)`
                         : callShape.maxTokens,
                 }, { verbose: true });
                 // An Agent has no lookup rounds: it calls the task's lookups as

@@ -16,11 +16,13 @@ import {
     GEMINI_DEFAULT_CHAIN,
     LOCAL_AI_STUDIO_OPTION,
     OPENAI_DEFAULT_MODEL,
+    ZAI_DEFAULT_MODEL,
     addConnection,
     addEntry,
     chooseConnectionProvider,
     clearFallbackList,
     connectionDisplayName,
+    entrySetupHint,
     entriesUsingConnection,
     fillFallbackList,
     getConnections,
@@ -46,7 +48,7 @@ import {
     updateEntry,
 } from "../AI/providerConfig.js";
 import { formatResetTime } from "../AI/fallbackRunner.js";
-import { ServerModelPicker } from "./ServerModelPicker.jsx";
+import { ServerModelPicker, ZaiKeyHelp } from "./ServerModelPicker.jsx";
 import { useGameEntered } from "../../runtime/gameEntry.js";
 import { KeptRules } from "./keptRules.jsx";
 import { useWorldBackground } from "../Map/useWorldState.js";
@@ -608,11 +610,6 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
         .filter((option) => providerMatchesQuery(option, normalizedQuery));
     const groupedProviders = groupProviders(filteredProviders);
 
-    useEffect(() => {
-        setQuery("");
-        setIsCatalogOpen(false);
-    }, [provider]);
-
     const handleProviderSelect = (value) => {
         onProviderChange(value);
         setQuery("");
@@ -652,10 +649,6 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
         </div>
         </div>
         </button>
-
-        <div style={{ ...helperStyle, marginBottom: isCatalogOpen ? "0.65rem" : 0 }}>
-        Searchable catalog instead of a wall of provider buttons.
-        </div>
 
         {isCatalogOpen && (
             <div
@@ -745,8 +738,8 @@ const ApiProviderSelector = ({ provider, onProviderChange }) => {
 //
 // Never a lock: whatever is chosen, the ladder can still step down from it, so a
 // setting made months ago cannot strand a campaign when a provider changes.
-const StructuredModeSelect = ({ onChange, value }) => {
-    const mode = normalizeStructuredMode(value);
+const StructuredModeSelect = ({ onChange, value, provider }) => {
+    const mode = normalizeStructuredMode(provider === "zai" && value === "json_schema" ? "json_object" : value);
     return (
         <div style={fieldGroupStyle}>
         <label style={labelStyle}>How the AI answers</label>
@@ -755,7 +748,7 @@ const StructuredModeSelect = ({ onChange, value }) => {
         onChange={(event) => onChange(event.target.value)}
         style={{ ...inputStyle, cursor: "pointer" }}
         >
-        {["auto", ...STRUCTURED_MODES].map((option) => (
+        {["auto", ...STRUCTURED_MODES].filter(option => provider !== "zai" || option !== "json_schema").map((option) => (
             <option key={option} value={option} style={{ color: "var(--orb-text)" }}>
             {STRUCTURED_MODE_LABELS[option]}
             </option>
@@ -970,11 +963,13 @@ const describeRowStatus = (status, at) => {
     return "Ready";
 };
 
-const StatusChip = ({ status, at }) => {
-    const colors = STATUS_COLORS[status.status] ?? STATUS_COLORS.ready;
+const StatusChip = ({ entry, at }) => {
+    const { status } = entry;
+    const hint = entrySetupHint(entry.resolved);
+    const colors = hint ? STATUS_COLORS.unusable : STATUS_COLORS[status.status] ?? STATUS_COLORS.ready;
     return (
         <span style={{ background: colors.background, border: `1px solid ${colors.border}`, borderRadius: "var(--orb-radius-in)", color: colors.color, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.12rem 0.5rem", whiteSpace: "nowrap" }}>
-            {describeRowStatus(status, at)}
+            {hint || describeRowStatus(status, at)}
         </span>
     );
 };
@@ -1061,10 +1056,13 @@ const ConnectionFields = ({ connection, sharedBy = 1, entryId = "" }) => {
     const set = (field) => (value) => updateConnection(connection.id, { [field]: value });
     const selfHosted = providerSetupRequirement(connection.provider) === "endpoint";
     const meta = getProviderMeta(connection.provider);
+    // A different provider starts with its own closed, unfiltered picker.
+    const choice = isLocalAiStudio(connection) ? LOCAL_AI_STUDIO_OPTION.value : connection.provider;
+    const selector = <ApiProviderSelector key={choice} provider={choice} onProviderChange={(next) => chooseConnectionProvider(connection.id, next, entryId)} />;
     if (connection.provider === AGENT_PROVIDER) {
         return (
             <>
-            <ApiProviderSelector provider={isLocalAiStudio(connection) ? LOCAL_AI_STUDIO_OPTION.value : connection.provider} onProviderChange={(choice) => chooseConnectionProvider(connection.id, choice, entryId)} />
+            {selector}
             <SettingsInput label="Connection name" value={connection.name} onChange={set("name")} placeholder={meta.label} />
             <AgentConnectionHelp connection={connection} />
             </>
@@ -1072,7 +1070,7 @@ const ConnectionFields = ({ connection, sharedBy = 1, entryId = "" }) => {
     }
     return (
         <>
-        <ApiProviderSelector provider={isLocalAiStudio(connection) ? LOCAL_AI_STUDIO_OPTION.value : connection.provider} onProviderChange={(choice) => chooseConnectionProvider(connection.id, choice, entryId)} />
+        {selector}
         <SettingsInput label="Connection name" value={connection.name} onChange={set("name")} placeholder={meta.label} />
         {selfHosted && (
             <SettingsInput
@@ -1095,6 +1093,7 @@ const ConnectionFields = ({ connection, sharedBy = 1, entryId = "" }) => {
                 : "Base URL of a self-hosted proxy that speaks the Anthropic Messages API (POST /messages)."}
             />
         )}
+        {connection.provider === "zai" && <ZaiKeyHelp style={{ ...helperStyle, marginBottom: "0.6rem" }} />}
         <SettingsInput
         key={`key-${connection.id}-${connection.provider}`}
         label={selfHosted ? "API key (optional)" : `${meta.label} API key`}
@@ -1132,7 +1131,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
     const connection = connections.find((candidate) => candidate.id === entry.connectionId) ?? null;
     const provider = connection?.provider ?? DEFAULT_PROVIDER;
     const sharedBy = entries.filter((other) => other.connectionId === entry.connectionId).length;
-    const suggestions = [...new Set([connection?.suggestedModel, ...getRecentModels(provider)].filter(Boolean))];
+    const suggestions = [...new Set([provider === "zai" && ZAI_DEFAULT_MODEL, connection?.suggestedModel, ...getRecentModels(provider)].filter(Boolean))];
     const set = (field) => (value) => updateEntry(entry.id, { [field]: value });
     const touch = useTouchPrimary();
     return (
@@ -1143,7 +1142,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
             <select data-no-translate value={entry.connectionId} onChange={(event) => set("connectionId")(event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
             {connections.map((candidate) => (
                 <option key={candidate.id} value={candidate.id} style={{ color: "var(--orb-text)" }}>
-                {connectionDisplayName(candidate)} — {getProviderMeta(candidate.provider).label}
+                {connectionDisplayName(candidate)}{connectionDisplayName(candidate) !== getProviderMeta(candidate.provider).label && ` — ${getProviderMeta(candidate.provider).label}`}
                 </option>
             ))}
             </select>
@@ -1157,13 +1156,15 @@ const EntryEditor = ({ entry, connections, entries }) => {
         value={entry.model}
         onChange={set("model")}
         suggestions={suggestions}
-        placeholder={provider === "gemini" ? GEMINI_DEFAULT_CHAIN[0] : provider === "openai" ? OPENAI_DEFAULT_MODEL : provider.startsWith("anthropic") ? "claude-haiku-4-5" : "Model id"}
+        placeholder={provider === "gemini" ? GEMINI_DEFAULT_CHAIN[0] : provider === "openai" ? OPENAI_DEFAULT_MODEL : provider === "zai" ? ZAI_DEFAULT_MODEL : provider.startsWith("anthropic") ? "claude-haiku-4-5" : "Model id"}
         helperText={provider === "openai-compatible"
             ? "Leave blank to auto-pick a chat-capable model from the server's /models."
             : "Leave blank to use the built-in default."}
         />
-        {provider === "openai-compatible" && (
+        {(provider === "openai-compatible" || provider === "zai") && (
             <ServerModelPicker
+            key={`${connection.id}-${provider}`}
+            provider={provider}
             endpoint={connection?.endpoint}
             apiKey={connection?.apiKey}
             value={entry.model}
@@ -1181,7 +1182,7 @@ const EntryEditor = ({ entry, connections, entries }) => {
         placeholder="Blank uses the connection's"
         helperText="Replaces the connection's custom parameters for this entry — e.g. the same model with a larger max_tokens, picked by the Time skip task."
         />
-        <StructuredModeSelect value={entry.structuredMode} onChange={set("structuredMode")} />
+        <StructuredModeSelect value={entry.structuredMode} provider={provider} onChange={set("structuredMode")} />
         </details>
         </>
         )}
@@ -1265,7 +1266,7 @@ const FallbackListSection = () => {
         {single && (
             <>
             <div style={{ alignItems: "center", display: "flex", gap: "0.5rem", justifyContent: "flex-end", marginBottom: "0.5rem" }}>
-            <StatusChip status={entries[0].status} at={at} />
+            <StatusChip entry={entries[0]} at={at} />
             {entries[0].status.status !== "ready" && <button type="button" className="oh-tap-row" onClick={() => resetEntryState(entries[0].id)} style={rowButtonStyle}>Reset</button>}
             </div>
             <EntryEditor entry={entries[0]} connections={connections} entries={entries} />
@@ -1284,7 +1285,7 @@ const FallbackListSection = () => {
             {entry.status.lastAnsweredAt ? ` · answered ${formatAgo(entry.status.lastAnsweredAt, at)}` : ""}
             </div>
             </div>
-            <StatusChip status={entry.status} at={at} />
+            <StatusChip entry={entry} at={at} />
             </div>
             <div style={{ display: "flex", gap: "0.3rem", marginTop: "0.45rem", flexWrap: "wrap" }}>
             <button type="button" className="oh-tap" onClick={() => moveEntry(entry.id, index - 1)} disabled={index === 0} aria-label="Move up" title="Move up" style={{ ...rowButtonStyle, opacity: index === 0 ? 0.4 : 1 }}>↑</button>

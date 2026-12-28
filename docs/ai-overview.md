@@ -72,10 +72,21 @@ Every module in the second group is **import-free and unit-tested**, deliberatel
 
 ## Supported providers
 
+### Playing with Z.ai
+
+Choose **Set up Z.ai with GLM-5.3-Flash** when setting up AI for a new game. During play, go to **Settings → AI** and choose **Z.ai** under **Native APIs**. Paste a [Standard API key](https://z.ai/manage-apikey/apikey-list) and use `glm-5.3-flash`. The default works without a model lookup. Refresh asks Z.ai for available models only when you request it. Check the order of the fallback list if you want Z.ai to answer first.
+
+This is a paid service. Game prompts and any context they include go to Z.ai when that entry answers. A single round can make many requests. Leave it out of your active list for local-only games. The [Standard API](https://docs.z.ai/api-reference/introduction) uses different billing from a Coding Plan.
+
+On desktop the local Orbis server sends each request to the fixed Z.ai address. The web build connects directly. Some browser origins can list models but cannot send chat requests because the provider does not allow that cross-origin request. Use the desktop app in that case.
+
+[GLM-5.3-Flash](https://docs.z.ai/guides/vlm/glm-5.3-flash) always uses reasoning. Turning reasoning off in Orbis selects low effort. By default Orbis allows room for reasoning in addition to the requested answer. A custom `max_tokens` caps both together. A small cap can leave too little room to finish a structured turn. Auto uses JSON objects for structured calls without tools. The model can choose a tool when a lookup is available.
+
 Defined in `PROVIDER_OPTIONS` at `src/Game/AI/providerConfig.js`. Which provider answers a call is decided by the [Fallback list](#the-fallback-list), not by a single selected provider; `normalizeProvider` maps the legacy value `"custom"` → `"openai-compatible"` and falls back to `DEFAULT_PROVIDER` (`"gemini"`) for anything unknown.
 
 | `value` | Label | Group | Caller (`main.jsx`) | Endpoint | Transport | Model discovery |
 |---------|-------|-------|---------------------|----------|-----------|-----------------|
+| `zai` | Z.ai | Native APIs | `callZai` → `callOpenAIStyleChatCompletions` | `https://api.z.ai/api/paas/v4` | `providerFetch`, fixed origin | Manual, authenticated `/models` |
 | `gemini` | Gemini | Native APIs | `callGemini` (`main.jsx`) | `generativelanguage.googleapis.com/v1beta` (hard‑coded, key in query) | **direct only** (`fetch`) | no |
 | `openai` | OpenAI | Native APIs | `callOpenAI` → `callOpenAIStyleChatCompletions` (`main.jsx`) | `https://api.openai.com/v1` | `providerFetch` (direct, relay if local) | yes |
 | `anthropic` | Anthropic | Native APIs | `callAnthropic` (`main.jsx`) | `https://api.anthropic.com/v1` | **direct only** (`fetch`, browser‑access opt‑in header) | no |

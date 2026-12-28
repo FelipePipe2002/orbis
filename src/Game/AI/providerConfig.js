@@ -31,6 +31,12 @@ const FORMER_GEMINI_DEFAULT = "gemini-3.5-flash-lite";
 // quicker and better. A model the player types is theirs instead.
 export const OPENAI_DEFAULT_MODEL = "gpt-6-luna";
 
+// Z.ai's Standard API uses its own model names and billing. In particular,
+// Command Code's provider prefix and the GLM Coding Plan endpoint do not apply.
+export const ZAI_DEFAULT_MODEL = "glm-5.3-flash";
+export const ZAI_API_ENDPOINT = "https://api.z.ai/api/paas/v4";
+export const ZAI_KEYS_URL = "https://z.ai/manage-apikey/apikey-list";
+
 // An Agent Connection (docs/adr/0008-subscription-agents-answer-through-the-game.md):
 // answered by the player's own Claude Code, Codex, OpenCode or Antigravity CLI through
 // the local server's Agent queue, never by a provider's API. Desktop only,
@@ -51,6 +57,13 @@ export const PROVIDER_OPTIONS = [
         group: "Native APIs",
         description: "Official OpenAI API",
         searchTerms: ["gpt", "o3", "o4", "responses", "chatgpt"],
+    },
+    {
+        value: "zai",
+        label: "Z.ai",
+        group: "Native APIs",
+        description: "GLM-5.3-Flash",
+        searchTerms: ["glm", ZAI_DEFAULT_MODEL, "z.ai", "zai", "zhipu", "standard"],
     },
     {
         value: "anthropic",
@@ -127,6 +140,12 @@ const PROVIDER_SETTINGS = {
         model: { storageKey: "openai_model", defaultValue: OPENAI_DEFAULT_MODEL },
         customParams: { storageKey: "openai_custom_params", defaultValue: "" },
         structuredMode: { storageKey: "openai_structured_mode", defaultValue: "auto" },
+    },
+    zai: {
+        apiKey: { storageKey: "zai_api_key", defaultValue: "" },
+        model: { storageKey: "zai_model", defaultValue: ZAI_DEFAULT_MODEL },
+        customParams: { storageKey: "zai_custom_params", defaultValue: "" },
+        structuredMode: { storageKey: "zai_structured_mode", defaultValue: "auto" },
     },
     anthropic: {
         apiKey: { storageKey: "anthropic_api_key", defaultValue: "" },
@@ -223,7 +242,7 @@ export function getProviderMeta(provider) {
 
 export function providerSupportsModelDiscovery(provider) {
     const normalized = normalizeProvider(provider);
-    return normalized === "openai" || normalized === "openai-compatible";
+    return normalized === "openai" || normalized === "openai-compatible" || normalized === "zai";
 }
 
 function getProviderField(provider, field) {
@@ -486,7 +505,7 @@ const normalizeConnection = (connection) => ({
     provider: normalizeProvider(connection?.provider),
     name: connection?.name == null ? getProviderMeta(connection?.provider).label : String(connection.name),
     apiKey: String(connection?.apiKey ?? ""),
-    endpoint: String(connection?.endpoint ?? ""),
+    endpoint: connection?.provider === "zai" ? "" : String(connection?.endpoint ?? ""),
     customParams: String(connection?.customParams ?? ""),
     toolStrict: connection?.toolStrict === true,
     suggestedModel: String(connection?.suggestedModel ?? ""),
@@ -718,7 +737,7 @@ export const connectionDisplayName = (connection) => String(connection?.name ?? 
 const resolveEntry = (entry, connectionsById) => {
     const connection = connectionsById.get(entry.connectionId);
     if (!connection) return null;
-    const model = entry.model.trim();
+    const model = entry.model.trim() || (connection.provider === "zai" ? ZAI_DEFAULT_MODEL : "");
     return {
         id: entry.id,
         connectionId: connection.id,
@@ -756,6 +775,15 @@ const entryIsConfigured = (entry) => {
     const requirement = providerSetupRequirement(entry.provider);
     return requirement === "none" || String(entry[requirement] ?? "").trim().length > 0;
 };
+
+// Rate limits and setup are independent. A fresh entry may have its entire
+// quota left and still be unable to send the first request.
+export function entrySetupHint(entry) {
+    if (!entry) return "Set up your AI provider";
+    if (entryIsConfigured(entry)) return "";
+    return providerSetupRequirement(entry.provider) === "endpoint"
+        ? "Enter the server endpoint first" : "Paste an API key first";
+}
 
 // Whether something below the player's own Agent can take a request it was
 // waiting on (Use API key).
@@ -856,7 +884,8 @@ export function applyQuickAiSetup({ provider, apiKey = "", endpoint = "", model 
     const list = getFallbackList();
     const lacks = (connection) => !String(connection?.[requirement] ?? "").trim();
     const top = connections.find((connection) => connection.id === list[0]?.connectionId);
-    const target = (top && top.provider === normalized && lacks(top) ? top : null)
+    const savedZai = normalized === "zai" ? connections.find(one => one.provider === "zai" && one.apiKey.trim() === key) : null;
+    const target = savedZai ?? (top && top.provider === normalized && lacks(top) ? top : null)
         ?? connections.find((connection) => connection.provider === normalized && lacks(connection))
         ?? null;
     let connectionId;
@@ -1043,6 +1072,20 @@ export function chooseConnectionProvider(connectionId, choice, entryId = "") {
     const { id: studioId, name, provider, endpoint, customParams, defaultStructuredMode } = LOCAL_AI_STUDIO_TEMPLATE;
     const wasStudio = isLocalAiStudio(connection);
     const toStudio = choice === studioId;
+    // Moving an entry to or from Z.ai must not change its siblings, take a
+    // stored key across services, or send a local model path to the cloud.
+    if ((choice === "zai" || connection.provider === "zai") && choice !== connection.provider) {
+        const target = toStudio ? LOCAL_AI_STUDIO_TEMPLATE : { provider: choice };
+        if (entryId) {
+            const existing = connections.find(one => one.provider === target.provider && isLocalAiStudio(one) === toStudio);
+            updateEntry(entryId, { connectionId: existing?.id ?? addConnection(target) });
+        } else {
+            updateConnection(connectionId, { name: getProviderMeta(target.provider).label, apiKey: "", endpoint: "", customParams: "",
+                suggestedModel: "", toolStrict: false, defaultStructuredMode: undefined, ...target });
+            for (const entry of entriesUsingConnection(connectionId)) updateEntry(entry.id, { model: "", structuredMode: "auto", customParamsOverride: "" });
+        }
+        return;
+    }
     if (toStudio && wasStudio) return;
     if (!toStudio && !wasStudio) {
         updateConnection(connectionId, { provider: choice });
@@ -1075,6 +1118,13 @@ export function updateEntry(id, patch) {
     const index = list.findIndex((entry) => entry.id === id);
     if (index === -1) return false;
     const before = list[index];
+    if (patch.connectionId && before.connectionId !== patch.connectionId) {
+        const connections = getConnections();
+        const isZai = (connectionId) => connections.some(one => one.id === connectionId && one.provider === "zai");
+        if (isZai(before.connectionId) !== isZai(patch.connectionId)) {
+            patch = { model: "", structuredMode: "auto", customParamsOverride: "", ...patch };
+        }
+    }
     const next = normalizeEntry({ ...before, ...patch, id });
     // A structured-output mode is evidence about ONE model: carrying it onto a
     // new one could start that model in a weaker mode than it supports, and the

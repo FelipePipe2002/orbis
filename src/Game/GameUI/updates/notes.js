@@ -74,6 +74,7 @@ const NEW_UPDATES = [
           "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
           "Before time passes, check which drafts will go, which orders are queued and when your meetings fall.",
           "Finish or discard a waiting turn in Timeline before starting another.",
+          "Choose Z.ai in AI settings to play with GLM-5.3-Flash using your Standard API key.",
         ] },
         { heading: "Playing a person", icon: "people", items: [
           "Find someone by name, check weekly meetings in Actions and keep your draft when trying an idea.",

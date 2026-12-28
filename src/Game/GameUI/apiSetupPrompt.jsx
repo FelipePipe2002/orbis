@@ -12,6 +12,7 @@ import {
   LOCAL_AI_STUDIO_TEMPLATE,
   GEMINI_DEFAULT_CHAIN,
   OPENAI_DEFAULT_MODEL,
+  ZAI_DEFAULT_MODEL,
   providerOptionsFor,
   applyQuickAiSetup,
   applyTemplateAiSetup,
@@ -19,7 +20,7 @@ import {
   getRecentModels,
   providerSetupRequirement,
 } from "../AI/providerConfig.js";
-import { ServerModelPicker } from "./ServerModelPicker.jsx";
+import { ServerModelPicker, ZaiKeyHelp } from "./ServerModelPicker.jsx";
 import { endpointIsLocal } from "../AI/localEndpoint.js";
 import { setNoRequestLimit } from "../AI/requestBudget.js";
 import { useBrowserOnline } from "../../runtime/networkStatus.js";
@@ -76,6 +77,7 @@ const MODEL_PLACEHOLDERS = {
   anthropic: "claude-haiku-4-5",
   "anthropic-compatible": "claude-haiku-4-5",
   openai: `Blank: ${OPENAI_DEFAULT_MODEL}`,
+  zai: ZAI_DEFAULT_MODEL,
   "openai-compatible": "Blank picks a chat model from the server",
 };
 
@@ -393,7 +395,8 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
   const meta = getProviderMeta(provider);
   const keyGoesTo = template ? { label: template.name } : meta;
   const commandCode = { label: COMMANDCODE_TEMPLATE.name };
-  const recentModels = useMemo(() => getRecentModels(provider), [provider]);
+  const recentModels = useMemo(() => provider === "zai"
+    ? [...new Set([ZAI_DEFAULT_MODEL, ...getRecentModels(provider)])] : getRecentModels(provider), [provider]);
   const canSave = selfHosted ? endpoint.trim().length > 0 : apiKey.trim().length > 0;
   const isMobile = useIsMobile();
   const isTouch = useTouchPrimary();
@@ -450,6 +453,10 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
         <ChoiceCard choice="commandcode" stacked={isMobile} onChoose={open} mark={<BrandMark file="commandcode.svg" />} name={COMMANDCODE_TEMPLATE.name} brand label="Best quality option" />
         <ChoiceCard choice="custom" stacked={isMobile} onChoose={open} mark={<MoreMark />} name="Custom" label="Configure any provider and any model, or a local model" />
       </div>
+      <button type="button" className="oh-tap-row" data-setup-action="zai" style={{ ...quietButtonStyle, marginTop: "0.7rem", width: "100%" }}
+        onClick={() => { setChoice("custom"); chooseProvider("zai"); }}>
+        Set up Z.ai with GLM-5.3-Flash
+      </button>
     </>
   );
 
@@ -567,7 +574,7 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
 
   const customSteps = (
     <>
-      {stepHeading(<MoreMark size={28} />, "Custom", false)}
+      {provider === "zai" ? stepHeading(<MoreMark size={28} />, "Z.ai") : stepHeading(<MoreMark size={28} />, "Custom", false)}
       <div style={{ display: "grid", gap: "0.75rem", marginTop: "0.95rem" }}>
         <div>
           <label htmlFor={`${modelListId}-provider`} style={labelStyle}>Provider</label>
@@ -614,14 +621,19 @@ export const ApiSetupPrompt = ({ providerLabel = "the selected provider", missin
             </div>
           </div>
         )}
+        {provider === "zai" && <ZaiKeyHelp style={helperStyle} />}
         {keyField(
           selfHosted ? "API key (optional)" : `${meta.label} API key`,
           selfHosted ? "Leave empty if your server needs none" : `Paste your ${meta.label} API key`,
-          `Stored only in this browser. It is sent to ${keyGoesTo.label} and nowhere else.`,
+          provider === "zai" && !import.meta.env.VITE_OH_WEB
+            ? "Stored only in this browser."
+            : `Stored only in this browser. It is sent to ${keyGoesTo.label} and nowhere else.`,
         )}
         {modelField}
-        {provider === "openai-compatible" && (
+        {(provider === "openai-compatible" || provider === "zai") && (
           <ServerModelPicker
+            key={`models-${provider}`}
+            provider={provider}
             endpoint={endpoint}
             apiKey={apiKey}
             value={model}

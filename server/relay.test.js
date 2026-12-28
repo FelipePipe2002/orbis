@@ -108,6 +108,42 @@ describe("AI relay", () => {
     rmSync(dataDir, { force: true, recursive: true });
   });
 
+  test("a Z.ai-shaped request reaches its intended host once and the relay never follows a redirect with the key", async () => {
+    const port = await startServer({ OH_HOST: "127.0.0.1" });
+    let followed = 0;
+    const other = await startUpstream((req, res) => {
+      followed++;
+      req.resume();
+      res.end();
+    });
+    const seen = [];
+    const upstream = await startUpstream((req, res) => {
+      seen.push([req.method, req.url, req.headers.authorization]);
+      req.resume();
+      // A 307 would carry the original method and body if followed.
+      res.writeHead(307, { Location: other });
+      res.end();
+    });
+    const path = "/api/paas/v4/chat/completions";
+    const response = await fetch(`http://127.0.0.1:${port}/api/ai/relay`, {
+      // Inspect the 307 itself. The game uses "error", which rejects a
+      // redirect before these assertions can inspect the response headers.
+      method: "POST", redirect: "manual",
+      headers: { "Content-Type": "application/json", Origin: `http://127.0.0.1:${port}` },
+      body: JSON.stringify({
+        url: new URL(path, upstream).href, method: "POST",
+        headers: { Authorization: "Bearer synthetic-test-only" },
+        payload: { model: "glm-5.3-flash", messages: [{ role: "user", content: "Hello" }] },
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    await response.text();
+    assert.equal(response.status, 307);
+    assert.equal(response.headers.has("location"), false);
+    assert.deepEqual(seen, [["POST", path, "Bearer synthetic-test-only"]]);
+    assert.equal(followed, 0);
+  });
+
   test("a streamed answer reaches the game as it is generated, not at the end", async () => {
     // Three SSE frames spread over time, the way a model emits tokens. If the
     // relay buffers, the first frame cannot arrive before the last one is sent.
