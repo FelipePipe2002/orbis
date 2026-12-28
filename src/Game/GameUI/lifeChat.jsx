@@ -13,17 +13,29 @@ import { suggestLines, talkWith } from "../AI/gameplayLazy.js";
 import { BarTool, ChatDateSeparator, ChatGroupHeader, Composer, ComposerNote, ConversationBar, FilterPill, MessageBubble, RetryIcon, ThreadRow, TypingBubble, WorkspaceHeader, formatChatDateLabel } from "./chat.jsx";
 import { Launcher, Words, changePerson, feelingTold, openLife, selectDate, selectLife, selectStory, useGifts, useLife, useLifeOpened } from "./life.jsx";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
-import { contactList } from "./lifeChoices.js";
+import { contactList, withContactPin } from "./lifeChoices.js";
 
 const plainWords = (value) => String(value ?? "").replace(/[*{}]/g, "").replace(/\s+/g, " ").trim();
 
-const Contact = ({ one, asks, current, onOpen }) => {
+const Contact = ({ one, asks, current, onOpen, onPin, disabled }) => {
     const last = one.talk.at(-1);
+    const pinned = Boolean(one.pinned);
     return (
-        <div data-life-contact={one.name}>
+        <div className="talk-item" data-life-contact={one.name}>
             <ThreadRow guidePrefix="life" plain current={current} unread={asks} onClick={onOpen} face={<Letter name={one.name} />}
-                title={one.name} marked={asks} meta={asks ? "Asks you" : <span data-no-translate>{whatTheyAre(one)}</span>}
+                title={one.name} marked={asks} meta={<>{asks ? <span>Asks you</span> : <span data-no-translate>{whatTheyAre(one)}</span>}
+                    {pinned && last?.date && <> · {formatChatDateLabel(last.date)}</>}</>}
                 preview={last ? `${last.me ? "› " : ""}${plainWords(last.text)}` : ""} />
+            <div className="talk-manage">
+                <Button quiet data-guide-control="life-pin-contact" title={pinned ? "Unpin contact" : "Pin contact"}
+                    aria-pressed={pinned} disabled={disabled} onClick={() => onPin(one.name, !pinned)}>
+                    <svg className="orb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M7 3h10v2l-1 1v5l3 3v1H5v-1l3-3V6L7 5Z" fill={pinned ? "currentColor" : "none"} />
+                        <path d="M12 15v7" />
+                    </svg>
+                    <span className="oh-visually-hidden"><span>Pin contact</span> <span data-no-translate>{one.name}</span></span>
+                </Button>
+            </div>
         </div>
     );
 };
@@ -189,6 +201,12 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
     // Keep a draft under the person it addresses, even if another conversation
     // comes in. A message is still sent only by the player's explicit action.
     const [sending, setSending] = useState(false);
+    const [pinFailed, setPinFailed] = useState(false);
+    const pin = async (name, pinned) => {
+        setPinFailed(false);
+        try { await changePerson(now => withContactPin(now, name, pinned)); }
+        catch { setPinFailed(true); }
+    };
     const [drafts, setDrafts] = useState(() => new Map());
     const backToChats = () => setWho("");
     return (
@@ -206,6 +224,7 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
                                     </FilterPill>}
                                 </div>
                             )}
+                            {pinFailed && <div role="alert">That could not be saved. Try again.</div>}
                             <Scroll>
                                 {!people.length && <div className="life-guidance">
                                     <p>{!person.ready ? "Your life is being written. Check progress in Actions." : "You haven’t met anyone yet. Step into a scene or make a plan to meet someone."}</p>
@@ -216,14 +235,15 @@ export const LifeChat = ({ isOpen, onToggle, icon }) => {
                                     <p role="status">No one matches this search.</p>
                                     <Button data-guide-control="life-show-everyone" quiet onClick={showEveryone}>Show everyone</Button>
                                 </div>}
-                                {groups.map(group => (
-                                    <React.Fragment key={group.day || "never"}>
-                                        <ChatGroupHeader label={group.day ? formatChatDateLabel(group.day) : "Not talked yet"} />
-                                        {group.people.map(entry => (
-                                            <Contact key={entry.name} one={entry} asks={waiting.has(entry.name)} current={one === entry || example === entry} onOpen={() => setWho(entry.name)} />
-                                        ))}
-                                    </React.Fragment>
-                                ))}
+                                {/* One list of stable keys keeps the focused button mounted when a contact moves between groups. */}
+                                {groups.flatMap(group => [
+                                    <ChatGroupHeader key={group.pinned ? "pinned" : group.day || "never"}
+                                        label={group.pinned ? "Pinned" : group.day ? formatChatDateLabel(group.day) : "Not talked yet"} />,
+                                    ...group.people.map(entry => (
+                                        <Contact key={"person-" + entry.name} one={entry} asks={waiting.has(entry.name)} current={one === entry || example === entry}
+                                            onOpen={() => setWho(entry.name)} onPin={pin} disabled={turnRunning || sending} />
+                                    )),
+                                ])}
                             </Scroll>
                         </nav>
                         {example && <Talk key={example.name} person={person} one={example} example disabled isTouch={isTouch} draft="" />}

@@ -157,6 +157,7 @@ const normalizeKnown = (raw) => {
     name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     ...remembered(raw),
     ...privacyOf(raw),
+    ...(raw.pinned === true ? { pinned: true } : {}),
     talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),

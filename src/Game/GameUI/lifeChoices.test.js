@@ -2,9 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalizePerson } from "../../runtime/person.js";
+import { PEOPLE_MOST, normalizePerson, withMet, withTalk } from "../../runtime/person.js";
 import { withMeeting } from "../../runtime/week.js";
-import { contactList, underWay } from "./lifeChoices.js";
+import { beginSimulation, endSimulation } from "../AI/simulationStatus.js";
+import { contactList, underWay, withContactPin } from "./lifeChoices.js";
 
 const friday = "2026-07-10";
 const life = {
@@ -35,6 +36,51 @@ test("combining search and requests keeps the active talk, even when the result 
     assert.deepEqual(names(contactList(life, "", true)), ["Ada"]);
     assert.deepEqual(names(contactList({ ...life, asks: [] }, "driver", true)), ["Ben"]);
     assert.deepEqual(names(contactList(null, "", false)), []);
+});
+
+test("pins combine current and older contacts without overriding search, requests or the chosen conversation", () => {
+    const before = structuredClone(life);
+    const older = withContactPin(life, "Émile", true);
+    const both = withContactPin(older, "Ben", true);
+    assert.equal(older.people, life.people);
+    assert.equal(both.archive, older.archive);
+    assert.equal(withContactPin(both, "Ben", true), both);
+    const result = contactList(both, "");
+    assert.deepEqual(result.groups[0], { pinned: true, people: [both.archive[0], both.people[1]] });
+    assert.deepEqual(names(result), ["Émile", "Ben", "Ada"]);
+    assert.deepEqual(names(contactList(both, "emi teac")), ["Émile"]);
+    assert.deepEqual(names(contactList(both, "", true)), ["Ada"]);
+    assert.deepEqual(names(contactList(both, "teacher", true)), []);
+    assert.deepEqual(names(contactList(both, "private")), []);
+    assert.equal(contactList(both, "driver").people.find(one => one.name === "Émile"), both.archive[0]);
+    assert.deepEqual(names(contactList(withContactPin(both, "Émile", false), "")), ["Ben", "Ada", "Émile"]);
+    assert.deepEqual(life, before);
+    assert.throws(() => withContactPin(both, "No such person", true));
+    beginSimulation();
+    try { assert.throws(() => withContactPin(life, "Ada", true), /turn is running/i); }
+    finally { endSimulation(); }
+});
+
+test("the seventeenth contact still enters the active cast and a pinned reunion continues just one talk", () => {
+    const reload = person => normalizePerson(JSON.parse(JSON.stringify(person)));
+    const original = normalizePerson({ name: life.name, ready: true, people: [
+        life.archive[0], ...Array.from({ length: PEOPLE_MOST - 1 }, (_, i) => ({ name: "Friend " + i, feels: 90 })),
+    ] });
+    const pinned = withContactPin(original, "Émile", true);
+    const newcomer = { name: "Mel", feels: 80 };
+    const after = reload(withMet(pinned, newcomer, { date: friday }));
+    assert.deepEqual(after.people, withMet(original, newcomer, { date: friday }).people);
+    assert.equal(after.people.length, PEOPLE_MOST);
+    assert.deepEqual(after.archive, [pinned.people[0]]);
+    assert.equal(names(contactList(after, ""))[0], "Émile");
+    const back = reload(withTalk(after, { who: "Émile", said: "Hello.", reply: { says: "Good morning." } }, { date: friday }));
+    const result = contactList(back, "");
+    assert.equal(result.people.filter(one => one.name === "Émile").length, 1);
+    assert.equal(result.groups[0].pinned, true);
+    assert.deepEqual(result.groups[0].people[0].talk.map(line => line.text), ["Private", "Hello.", "Good morning."]);
+    const unpinned = reload(withContactPin(back, "Émile", false));
+    assert.equal(unpinned.people.find(one => one.name === "Émile").pinned, undefined);
+    assert.deepEqual(withContactPin(unpinned, "Émile", true), back);
 });
 
 test("Under way includes only arranged meetings, ordered across the weekend, and follows a change or an end", () => {

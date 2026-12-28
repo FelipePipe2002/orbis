@@ -21,6 +21,24 @@ test("talks moving into the archive stay intact, even when repeated messages fal
     ]);
 });
 
+test("a return shows pin changes for visible contacts, including a silent or archived friend", () => {
+    const ada = { name: "Ada", talk: [] };
+    const pinned = { ...ada, pinned: true };
+    const older = family([], [pinned]);
+    assert.deepEqual(roundChatChanges(older, family([pinned])), []);
+    assert.deepEqual(roundChatChanges(older, family([ada])), [
+        { label: "Ada", before: "0 messages · Pinned", after: "0 messages · Not pinned" },
+    ]);
+    const today = family([{ ...ada, talk: [{ text: "Private conversation" }] }]);
+    assert.deepEqual(roundChatChanges(today, older), [
+        { label: "Ada", before: "1 message · Not pinned", after: "0 messages · Pinned · 1 removed" },
+    ]);
+    assert.deepEqual(roundChatChanges(older, family([])), [
+        { label: "Ada", before: "0 messages · Pinned", after: "No chat" },
+    ]);
+    assert.deepEqual(roundChatChanges(family([{ ...pinned, hidden: true }]), family([])), []);
+});
+
 test("returning can remove a whole conversation, restore another and never show government mail to a person", () => {
     const now = family([{ name: "One", talk: [{ text: "Hello" }] }, { name: "Two", talk: [] }]);
     const then = family([], [{ name: "Three", talk: [{ text: "Private" }, { text: "Private" }] }]);

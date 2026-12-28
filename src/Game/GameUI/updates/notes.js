@@ -76,6 +76,7 @@ const NEW_UPDATES = [
         ] },
         { heading: "Playing a person", icon: "people", items: [
           "Find someone by name, check weekly meetings in Actions and keep your draft when trying an idea.",
+          "Pin someone in Conversations to keep them at the top of the list, even after a long time apart.",
           "End a scene when you are ready. Continuing your first scene keeps the day’s appointments.",
           "People use the name you gave them. Check Myself for a result your diary recorded but your sheet missed.",
           "Myself now lists what you own and the permissions you have. What changed shows when you gain or lose them.",

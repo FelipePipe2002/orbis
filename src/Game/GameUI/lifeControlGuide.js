@@ -141,6 +141,7 @@ const chat = {
         order: 10,
         challenge: "Where do you choose whose conversation to open?",
     },
+    "life-pin-contact": { label: "Pin contact", text: "Keep this person at the top of Conversations, even if you have not talked for a while. Choose the pin again to remove it." },
     "life-message": {
         label: "Write a message",
         text: "Speak in your own words. Put actions between asterisks and include a name, weekday and place for a regular meeting.",

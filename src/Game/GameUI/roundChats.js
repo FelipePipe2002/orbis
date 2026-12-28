@@ -2,6 +2,7 @@
 import { advisorContacts, advisorMessagesFor, CHIEF_ADVISOR_THREAD, chiefAdvisorProfile } from "../../runtime/advisorThreads.js";
 import { institutionsForPolity } from "../../runtime/institutions.js";
 import { normalizePerson } from "../../runtime/person.js";
+import { translateNow } from "../../runtime/translator.js";
 import { withoutUnseenChats, withoutUnseenMessages } from "../../runtime/unseenEvents.js";
 import { visibleRecord } from "./roundRows.js";
 
@@ -19,7 +20,7 @@ function threads(state, unseen) {
         // LifeChat offers both lists together. A friend moving to the archive
         // does not erase a conversation. Government desks are off limits here.
         for (const one of [...person.people, ...list(person.archive)]) {
-            result.set("talk-" + fold(one.name), { label: one.name, messages: one.talk });
+            result.set("talk-" + fold(one.name), { label: one.name, messages: one.talk, pinned: one.pinned });
         }
         return result;
     }
@@ -94,13 +95,17 @@ export function roundChatChanges(fromState, toState, unseen = new Set(), directi
         // An empty diplomatic channel can itself be lost. An acquaintance
         // with whom the player has never spoken is not a lost conversation.
         const renamed = from && to && from.label !== to.label;
-        if (!removed && !added && !renamed && (!id.startsWith("chat-") || (from && to))) continue;
+        const pinChanged = Boolean(from?.pinned) !== Boolean(to?.pinned);
+        if (!removed && !added && !renamed && !pinChanged && (!id.startsWith("chat-") || (from && to))) continue;
+        const status = thread => pinChanged && thread
+            ? size(thread) + " · " + translateNow(thread.pinned ? "Pinned" : "Not pinned")
+            : size(thread);
         rows.push({
             label: from?.label || to?.label,
-            before: size(from),
+            before: status(from),
             after: [
                 renamed && to.label,
-                size(to),
+                status(to),
                 removed && `${removed} removed`,
                 added && (direction === "forward" ? `${added} added` : `${added} restored`),
             ].filter(Boolean).join(" · "),

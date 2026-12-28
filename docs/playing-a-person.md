@@ -226,7 +226,7 @@ The opening and ordinary scenes (`days` written in the second person or with dia
 
 A talk allows twenty seconds for the older pages and the question together. A plan allows four. On timeout the turn log gives the limit and number of pages, and the conversation or plan continues with what it already knew.
 
-**Old friends** stay in `person.archive` when they leave the sixteen active contacts. The chat list includes them. Meeting one again, addressing them, or mentioning a full name or an unambiguous first name brings back the saved person, including their talk and older memories. The archive stays out of the active cast sent to the writer. A confirmed loss removes the person from both lists. An older save can preserve the records it still has, but cannot recover those already discarded.
+**Old friends** stay in `person.archive` when they leave the sixteen active contacts. The chat list includes them. Choose the pin beside a name in Conversations to keep the person at the top, or choose it again to unpin. A pin follows the contact between the active list and the archive without changing who takes part in the story. Returning to a round restores its pins along with its chats. Meeting one again, addressing them, or mentioning a full name or an unambiguous first name brings back the saved person, including their talk and older memories. The archive stays out of the active cast sent to the writer. A confirmed loss removes the person from both lists. An older save can preserve the records it still has, but cannot recover those already discarded.
 
 ## The days as one chain
 

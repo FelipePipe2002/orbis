@@ -3,6 +3,7 @@ import { comingUp } from "../../runtime/comingUp.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { whatTheyAre } from "../../runtime/person.js";
 import { weekdayAt } from "../../runtime/week.js";
+import { assertNoTurnRunning } from "../AI/simulationStatus.js";
 
 // The timetable contains the rest of an ordinary week too. Only the
 // arrangements the player made in conversations belong in Under way.
@@ -20,6 +21,23 @@ export function underWay(person, date) {
 
 const fold = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
+// Pin the record wherever it lives when the queued save runs. Calling
+// withMet here would evict someone from the active cast just to sort a list.
+export function withContactPin(person, name, pinned) {
+    assertNoTurnRunning();
+    for (const key of ["people", "archive"]) {
+        const contacts = person[key] ?? [];
+        const one = contacts.find(entry => entry?.name === name);
+        if (!one) continue;
+        if (Boolean(one.pinned) === pinned) return person;
+        const updated = { ...one };
+        if (pinned) updated.pinned = true;
+        else delete updated.pinned;
+        return { ...person, [key]: contacts.map(entry => entry === one ? updated : entry) };
+    }
+    throw new Error("That could not be saved. Try again.");
+}
+
 // Search the same two fields the list shows. Never let a hidden motive,
 // a private memory or a secret be the reason someone matches a search.
 export function contactList(person, query, waitingOnly) {
@@ -33,8 +51,11 @@ export function contactList(person, query, waitingOnly) {
         return terms.every(term => text.includes(term));
     });
     const last = one => one.talk.at(-1)?.date ?? "";
-    const groups = [];
-    for (const entry of shown.sort((a, b) => last(b).localeCompare(last(a)))) {
+    shown.sort((a, b) => last(b).localeCompare(last(a)));
+    const pinned = shown.filter(one => one.pinned);
+    const groups = pinned.length ? [{ pinned: true, people: pinned }] : [];
+    for (const entry of shown) {
+        if (entry.pinned) continue;
         const day = last(entry);
         if (groups.at(-1)?.day !== day) groups.push({ day, people: [] });
         groups.at(-1).people.push(entry);
