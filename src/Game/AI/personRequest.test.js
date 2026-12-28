@@ -173,6 +173,18 @@ test("a first lesson in a longer course can continue, but a danger or a decisive
   assert.equal(read({ went: "turned down" }).hangs, true);
 });
 
+test("a single lesson can finish without a pause unless it becomes dangerous or a scheduled test", () => {
+  const actor = { ...carlos, plans: [{ ...carlos.plans[0], text: "I learn a new stitch.", trains: true }] };
+  const context = { from: "2026-07-15", days: 14, attend: [{ id: "test", date: "2026-07-17", title: "The guild test", where: "Guild hall" }] };
+  const { turns, grave, is_at: at } = buildPlansRequest(actor, context).tool.schema.properties.plan1.properties;
+  const read = (more, change) => readPlans({ plan1: plan({ turns: turns.enum[1], times: 1, ...more }), after: same },
+    { ...actor, plans: [{ ...actor.plans[0], ...change }] }, context).plans[0];
+  assert.equal(read({}).hangs, undefined);
+  assert.equal(read({ grave: grave.enum[1] }).hangs, true);
+  assert.equal(read({ is_at: at.enum[1] }).hangs, true);
+  assert.equal(read({}, { tried: true }).hangs, true);
+});
+
 test("in a month, a trial they set out for stops there; what is done every week does not", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "I try out as keeper" }] });
   const attend = [{ id: "trials", title: "Trials", date: "1992-09-12", where: "the pitch" }];

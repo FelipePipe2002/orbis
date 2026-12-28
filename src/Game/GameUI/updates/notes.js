@@ -96,7 +96,7 @@ const NEW_UPDATES = [
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
           "Long replies keep their last words when you reopen a conversation.",
           "Stories and conversations now use your age and school year on the day of the scene.",
-          "A lesson that takes weeks can continue. If time stops today, tomorrow’s visitors wait.",
+          "You can finish a lesson without a pause. If time stops today, tomorrow’s visitors wait.",
           "When a diary page needs another draft, the local writer now gets a specific hint about what to fix.",
           "Diary pages leave more decisions to you. Friends are less likely to repeat a story.",
           "Animals respond with gestures or sounds unless the scenario lets them speak.",

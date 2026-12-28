@@ -359,8 +359,10 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const outcome = text(one.comes, 400);
     const comes = lead && !outcome.includes(lead) ? outcome + " " + lead : outcome;
     const payments = sumsFor(person.name, plan);
-    // A first step in a course still under way cannot also decide the entire outcome.
-    const ongoing = went === "under way" && one.lasts === OVER_DAYS && !plan.cup && !attend.some((point) => attendTold(point) === one.is_at);
+    // A single practice session is still practice. Keep real tests, fixed
+    // events and danger playable even when learning is part of the plan.
+    const practice = plan.trains || (went === "under way" && one.lasts === OVER_DAYS);
+    const ongoing = practice && !plan.tried && !plan.cup && !attend.some((point) => attendTold(point) === one.is_at);
     const payment = atStake(plan) && plan.prepaid ? "upfront" : Object.hasOwn(payments, one.sum) && sumNamed(plan.text, person.money.unit) ? payments[one.sum] : null;
     return {
       id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
