@@ -560,7 +560,7 @@ import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping
 import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
 import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, PERSON_STAKES_TASK, buildDeedsRequest, buildNextPlansRequest, buildNotesRequest, buildStakesRequest, hasNotes, readDeeds, readNextPlans, readNotes, readStakes } from "./personDeeds.js";
-import { PARTS, hasCome, isPart, partAfter } from "../../runtime/lifeClock.js";
+import { PARTS, hasCome, isPart, pageInterval, partAfter } from "../../runtime/lifeClock.js";
 import { ANIMAL_TURN, animalInScene, animalSafeStories, fillMissing, silentNames } from "./personAnimals.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, readComes, readOpening } from "./personOpening.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
@@ -20891,6 +20891,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const before = person;
   if (!hours && judged.plans.some((plan) => ["done", "done in part"].includes(plan.went))) person = await withWantsHeld(person, context, { date: targetDate, judged, before: beforeWishes, signal });
   // (A look at the news every few days: most of it reaches nobody.)
+  const interval = pageInterval({ from, since, to: targetDate, hours });
   const news = (diffGameDays(person.newsSince, targetDate) ?? 3) >= 3 ? newsFor(normalizeEvents(bundle.events).filter((event) => !hardTimes(person).some((time) => time.id === `event:${event.id}` || (event.warId && time.id === `war:${event.warId}`))), { country: context.country, since: person.newsSince }) : [];
   let reached = [];
   let newsRead = false;
@@ -20898,17 +20899,17 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     phases.enter("living", { label: "Reading the news as they would" });
     try {
       const answer = await askLocalModel(PERSON_NEWS_TASK, { ...buildNewsRequest(person, news, { country: context.country, date: from }), signal });
-      reached = readNews(answer, news, { days }).map((entry, index) => ({ ...entry, date: addGameDays(from, Math.min(Math.round(days), 1 + Math.floor((index + 0.5) * days / 2))) || from }));
+      reached = readNews(answer, news, { days }).map((entry, index) => ({ ...entry, date: interval.dateAfter(1 + Math.floor((index + 0.5) * days / 2)) }));
       newsRead = true;
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "Which news reaches the player's person could not be asked; none does.", error, { problem: true });
     }
   }
-  const waited = due.filter((one) => one.broken && person.people.some((other) => other.name === one.who))
+  const waited = agreedDue(person, targetDate).filter((one) => one.broken && person.people.some((other) => other.name === one.who))
     .map((one) => ({ who: one.who, date: diffGameDays(from, one.day) > 0 ? one.day : from, because: `They had agreed: ${one.text} ${person.name} did not keep it and sent no word.` }));
   // (In the hours before time stands still nobody comes by with something else.)
-  const isHours = hours || (Boolean(halt) && targetDate === from);
+  const isHours = interval.partial;
   // (Where the others have ideas of their own, they come with those: personInitiative.js, runtime/initiative.js.)
   const taken = [...[...waited, ...judged.plans].map((entry) => entry.who), ...far, ...missing];
   const visits = await visitsFor(person, { from, days, hours: isHours, busy: taken, roll: (of) => hash(`${round}:${person.name}:${of}`) },
@@ -20965,7 +20966,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     plans: judged.plans.filter((plan) => !plan.at).map((plan) => ({ ...plan, told: toldFor(plan.id, { alone: !plan.who && !plan.company, days }) })),
     acts: acts.map((act) => ({ ...act, told: toldFor(act.who, { visit: true, animal: person.people.find((one) => one.name === act.who)?.animal }), times: act.because ? "" : timesSign(person, `${round}:${act.who}`), back: oldThing(act) })),
     // What has come over everybody has a page of its own.
-    news: [...changed.map((time, index) => ({ time, date: addGameDays(from, Math.max(1, Math.min(Math.round(days), 2 + index * 2))) || from })), ...reached],
+    news: [...changed.map((time, index) => ({ time, date: interval.dateAfter(2 + index * 2) })), ...reached],
   };
   const mute = silentNames(meanwhile, Object.values(life?.cast ?? {}));
   const tell = async (pages) => {
@@ -21016,7 +21017,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       .filter((one) => !known.has(one.name) && known.add(one.name)).slice(0, 18).map((one) => { const belongs = belongsTo(life, one.name); return belongs ? { ...one, belongs } : one; });
     // The last day alone cannot say who was nearby across a change of term.
     const nearby = life ? (one, date) => !isFar(life, person, one, date, storyNow) && !isLost(life, person, one, date, storyNow) : undefined;
-    const laid = layDays(writer, beats, { partial: isHours, nearby, count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: since, days: Math.max(1, diffGameDays(since, targetDate) ?? 1), others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
+    const laid = layDays(writer, beats, { partial: isHours, nearby, count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: interval.from, days: interval.days, others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
     const there = { country: context.country, language: context.language, rules: context.rules, from, facts: personContextOf({ ...bundle, game: { ...bundle.game, gameDate: targetDate } }).near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: publicPages(person).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
     there.variety = varietyHint(writer, laid, there);
     const asked = buildIdeasRequest(writer, laid, there);

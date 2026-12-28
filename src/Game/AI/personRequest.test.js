@@ -158,6 +158,21 @@ test("where a plan becomes a matter of life and death, it stops there and is the
   assert.match(story.userMessage, /has not happened yet: it is about to/);
 });
 
+test("a first lesson in a longer course can continue, but a danger or a decisive trial waits", () => {
+  const pupil = { ...carlos, plans: [{ id: "a", text: "I learn how to solder." }] };
+  const span = { from: "2026-07-15", days: 14 };
+  const { grave, turns, lasts } = buildPlansRequest(pupil, span).tool.schema.properties.plan1.properties;
+  const read = (extra) => readPlans({ plan1: plan({
+    times: 1, turns: turns.enum[1], lasts: lasts.enum[1], takes: "some weeks", went: "under way",
+    begins: "He shows me how to heat the iron safely.", ...extra,
+  }), after: same }, pupil, span).plans[0];
+  assert.equal(read({}).hangs, undefined);
+  assert.ok(read({}).begins);
+  assert.equal(read({ grave: grave.enum[1] }).hangs, true);
+  assert.equal(read({ lasts: lasts.enum[0] }).hangs, true);
+  assert.equal(read({ went: "turned down" }).hangs, true);
+});
+
 test("in a month, a trial they set out for stops there; what is done every week does not", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "I try out as keeper" }] });
   const attend = [{ id: "trials", title: "Trials", date: "1992-09-12", where: "the pitch" }];
