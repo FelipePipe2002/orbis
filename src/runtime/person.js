@@ -74,6 +74,7 @@ const OLDER_MOST = 24;
 const LASTING_MOST = 4;
 const ASKS_MOST = 5;
 const TALK_MOST = 24;
+export const REPLY_LENGTH = 700;
 // A talk lasts for one game day. Its first line still counts for undo
 // and duplicate replies even after a dozen exchanges. Once another
 // day starts, only the usual recent history needs to stay.
@@ -158,7 +159,7 @@ const normalizeKnown = (raw) => {
     ...remembered(raw),
     ...privacyOf(raw),
     ...(raw.pinned === true ? { pinned: true } : {}),
-    talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text)),
+    talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, line?.me === true ? 600 : REPLY_LENGTH), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.speaks === true || raw.animal === false ? { animal: false } : raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).

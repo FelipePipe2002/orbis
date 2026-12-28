@@ -17,7 +17,7 @@ import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../.
 import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
-import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, REPLY_LENGTH, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -179,7 +179,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
         }),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
-        ...(replied ? {} : { says: words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`) }),
+        ...(replied ? {} : { says: words(8, REPLY_LENGTH, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`) }),
         ...(untold.length ? { told: pick([TOLD_NOTHING, ...untold.map((entry) => entry.text)], `Which of what is new in the life of ${one.name} was told in these very words.`) } : {}),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
@@ -306,7 +306,14 @@ export const readSaid = (answer, person, who) => person?.people?.find(one => one
 // The sum the last words are about: the one just named, else the one the other named before.
 export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit) || sumNamed([...list(one?.talk)].reverse().find((line) => !line.me)?.text ?? "", person.money.unit);
 
-const plain = (value, name) => text(value, 700).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*`, "i"), "").replace(/^["“”«]+|["“”»]+$/g, "").trim();
+const completeReply = (line) => {
+  if (line.length <= REPLY_LENGTH) return line;
+  const head = line.slice(0, REPLY_LENGTH);
+  const last = head.match(/^.*[.!?…。！？؟।](?:["”»*])?(?=\s|$)/u)?.[0];
+  if (last && last.length >= REPLY_LENGTH / 2) return last;
+  return head.replace(/\s+\S*$/u, "").replace(/[\uD800-\uDBFF]$/u, "").trimEnd();
+};
+const plain = (value, name) => completeReply(text(value, Infinity).replace(new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*:\\s*`, "i"), "").replace(/^["“”«]+|["“”»]+$/g, "").trim());
 
 // Sometimes a qualified acceptance is followed by an empty calendar
 // form. Check only the two lines they actually exchanged. An alternative
@@ -382,8 +389,8 @@ export const logUnchangedYes = (answer, who, before, after, log) => {
   });
 };
 
-// Compare what the contact will actually retain (including its length
-// limit), after speaker labels, quotation marks and names are resolved.
+// Keep the old 600-character comparison for replies that older games
+// saved only in part. A different tail alone cannot make one fresh.
 const speechWords = new Intl.Segmenter(undefined, { granularity: "word" });
 const speechKey = (words) => text(words, 600).normalize("NFKC").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
 export const repeatedAnswer = (other, words) => {
@@ -433,7 +440,7 @@ const timeOffered = (answer, one, said, date) => {
 export const readTalk = (answer, person, who, said, { date = "", keeps = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one?.animal && !animalTurn(answer?.says)) return null;
-  const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
+  const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
   if (!one || !told) return null;
   const { reveals } = confidences(person, who, keeps);
   // asCalled already decided which name this speaker is allowed to use.

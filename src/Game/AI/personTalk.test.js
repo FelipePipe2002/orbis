@@ -53,6 +53,25 @@ test("a new last line does not make the same anecdote a fresh reply", () => {
   assert.equal(repeatedAnswer(person.people[0], player + " Was that you?"), false);
 });
 
+test("a full reply survives saving, reloading and the next conversation", () => {
+  const person = carlos(), who = "Ana Ruiz", said = "Which train?";
+  const last = "I promised to meet you at the station.";
+  const full = "The train leaves at noon. ".repeat(25) + "Be on time! " + last;
+  assert.equal(full.length, 700);
+  const save = (words) => {
+    const reply = readTalk({ says: readSaid(words, person, who) }, person, who, said, { date });
+    const saved = withTalk(person, { who, said, reply, sum: 0 }, { date });
+    const back = normalizePerson(JSON.parse(JSON.stringify(saved)));
+    assert.equal(back.people[0].talk.at(-1).text, reply.says);
+    assert.ok(buildSaidRequest(back, who, "And then?", { date }).turns.some(line => line.text === reply.says));
+    return reply.says;
+  };
+  assert.equal(save(full), full);
+  assert.equal(save(full + " More words."), full);
+  const end = "I can meet you. ".repeat(40).trim();
+  assert.equal(save(end + " " + "very ".repeat(20)), end);
+});
+
 test("only fresh speech can be selected, including at the saved message length", () => {
   const who = "Ana Ruiz";
   const line = "You know I take the early train.";
