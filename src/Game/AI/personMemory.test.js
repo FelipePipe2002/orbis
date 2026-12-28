@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
-import { buildLinesRequest, buildSaidRequest, buildTalkRequest } from "./personTalk.js";
+import { buildLinesRequest, buildSaidRequest, buildTalkRequest, scenesForTalk, sharedScene } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -77,6 +77,50 @@ test("the page that has to do with what is said comes back, of those lived with 
   assert.deepEqual(await nearestTo(reader(), "My phone rang", pages), []);
   assert.deepEqual(await nearestTo(reader(async () => null), "Where is my money?", pages), [], "and without a model nothing comes back");
   assert.match(buildTalkRequest(person, "Nico Paz", "Where is my money?", { date: START, recalled: [found.told] }).systemPrompt, /Comes back to Nico Paz now, from long ago: .*Three Hundred/);
+});
+
+test("a shared scene keeps the two speakers and their promises distinct after the talk window closes", () => {
+  const person = carlos(6);
+  const friend = person.people[0];
+  const said = "Do you remember where we met and what we each promised?";
+  friend.talk = Array.from({ length: 22 }, (_, i) => ({ me: i % 2 === 0, text: i ? "More talk " + i : "The window is shut." }));
+  person.diary[0].text = "At the glassworks you promised Nico a print. Nico promised you a basket.";
+  const recalled = [pagesAbout(person, { who: friend.name })[0].told];
+  const evidence = sharedScene(person, friend, recalled);
+  const request = buildSaidRequest(person, friend.name, said, { recalled });
+  assert.match(evidence, /“you” means Carlos Rivera/);
+  assert.match(evidence, /promised Nico a print.*Nico promised you a basket/);
+  assert.equal(request.systemPrompt.split(evidence).length, 2);
+  assert.match(request.systemPrompt, /“I” for what Nico Paz did or promised, “you” for what Carlos Rivera/);
+  assert.doesNotMatch(JSON.stringify(request.turns), /window is shut|basket/);
+  assert.equal(request.turns.at(-1).text, person.name + ": " + said);
+  const concealed = { ...person, trueName: "Carlos Morgan" };
+  assert.doesNotMatch(sharedScene(concealed, friend, ["Carlos Morgan returned the basket."]), /Morgan/);
+  assert.equal(sharedScene(person, friend, []), "");
+  assert.equal(sharedScene(person, { ...friend, animal: true }, recalled), "");
+  assert.doesNotMatch(buildSaidRequest(person, friend.name, said).systemPrompt, /glassworks|Past scenes shared/);
+});
+
+test("only the old speakers on the recalled date can disambiguate a promise", () => {
+  const person = carlos(6), [friend, other] = person.people;
+  const date = person.diary[0].date;
+  friend.talk = [
+    { date: START, me: true, text: "On a different day." },
+    { date, me: true, text: "I promise to fetch a bicycle. {GM: surprise him at the bridge.}" },
+    { date, me: false, text: "*smiles* I promise to buy the helmets." },
+    { date, me: false, text: "Something hidden.", private: true },
+    ...Array.from({ length: 14 }, () => ({ date, me: false, text: "Already in the window." })),
+  ];
+  other.talk = [{ date, me: true, text: "A private aside." }, ...friend.talk.slice(-14)];
+  const doc = pagesAbout(person, { who: friend.name })[0];
+  const [first, repeat] = scenesForTalk(person, friend.name, [doc, doc]);
+  assert.match(first, /Carlos Rivera told Nico Paz: “I promise to fetch a bicycle\.”/);
+  assert.match(first, /Nico Paz told Carlos Rivera: “I promise to buy the helmets\.”/);
+  assert.doesNotMatch(first, /different day|bridge|smiles|hidden|private aside|window/);
+  assert.equal(repeat, doc.told);
+  assert.doesNotMatch(JSON.stringify(doc), /bicycle|helmets/);
+  friend.talk = [];
+  assert.deepEqual(scenesForTalk(person, friend.name, [doc]), [doc.told]);
 });
 
 test("a mention does not share a private exchange or a player's intentions with the person named", () => {

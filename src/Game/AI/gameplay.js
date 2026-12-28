@@ -572,7 +572,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readPlay, readScene, spokenByPlayer } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, splitWords, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNextLeader } from "../../runtime/leaders.js";
@@ -20338,7 +20338,7 @@ const recallPages = async (person, about, { who = "", skip = new Set(), most = 2
     onTimeout: ({ waitMs, count }) => logDebugEvent("turn", "Diary recall timed out.", { waitMs, count }),
   });
   if (found.length) logDebugEvent("turn", "From long ago.", found.map((page) => `${page.score.toFixed(2)} ${page.told.slice(0, 120)}`), { verbose: true });
-  return found.map((page) => page.told);
+  return who ? scenesForTalk(person, who, found) : found.map((page) => page.told);
 };
 // Months gone by become a chapter, many chapters one, and what somebody never forgets is told apart from what they do.
 const withLongMemory = async (person, context, { date, signal, phases } = {}) => {
@@ -21259,7 +21259,9 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   }
   let replied = all[0];
   if (all.length > 1) {
-    replied = all[await bestTry("talk", all, `[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
+    const evidence = sharedScene(person, other, recalled);
+    const reference = evidence ? `${evidence}\nPrefer complete, accurate answers to the question. Mark down swapped speakers, promises or objects, missing details and invented memories.\n\n` : "";
+    replied = all[await bestTry("talk", all, `${reference}[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
   }
   if (!replied) throw new Error("They did not answer. Try again.");
   const request = buildTalkRequest(person, who, words, { ...about, replied });
