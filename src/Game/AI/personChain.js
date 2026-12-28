@@ -232,7 +232,9 @@ const SHOWN = Object.freeze([
     text: "By now the whole station knows about the freezer, and in Bruno's version he carried it alone. He stops you at the boot rack with one glove on. “The plums,” he says. “Half of them are mine, if one looks at it legally.” You tell him you have eaten them. It is nearly true. He thinks about it for as long as it takes to find the other glove. “Then come fishing with me instead. My hut mate has the flu, and I can't sit at a hole in the ice by myself, it looks as if I had lost something.” He means Saturday at three, the very Saturday on which you have promised Ilse to paint her door. He has had a second fishing rod behind his back all the time, and now he holds it out. “Well?” he says." },
 ]);
 // (Its people came along all the same, where a life was like theirs: on the stairs of a house in Rosario stood Ilse from the second floor.)
-const STRANGERS = /(?<!\p{L})(?:Ilse|Bruno)(?!\p{L})/u;
+const STRANGERS = /(?<!\p{L})(?:Ilse|Bruno)(?!\p{L})/iu;
+const ALL_STRANGERS = new RegExp(STRANGERS, "giu");
+const exampleNames = (value) => (String(value).match(ALL_STRANGERS) ?? []).map(name => name.toLowerCase());
 const ELSEWHERE = "(What was asked and answered first is of another life: its manner is yours here, its people and things are not.) A room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it.";
 const sideways = "The great things of this world are seen from the side: through a door, across a room, in what somebody lets slip. You never see, learn or guess a secret.";
 // Asked by itself what happens, and for nothing else, and in plain words. (Left to invent while it told, the 35B wrote of smells, light and
@@ -360,12 +362,62 @@ export const entersMeetingName = (told, meeting) => {
   return false;
 };
 
+// Keep a question open. Check the attribution outside the quotation marks:
+// “Will you sign?” is an invitation, not a signature. What the player wrote
+// or the scenario already settled can be acted out on the page.
+const answersForYou = (raw, required) => {
+  const key = value => " " + bare(value).replace(/\bi\b/g, "you") + " ";
+  const chosen = key(sentencesOf(required).filter(line => !line.includes("?")).join(" "));
+  const parts = raw.split(/[“"]([^“”"]+)[”"]/);
+  const introduces = /\byou (?:reply|answer|say|ask)[,:]?\s*$/i;
+  let asked = false;
+  for (let index = 0; index < parts.length; index += 2) {
+    const prose = parts[index];
+    if (/\basks you (?:which|whether|if|to choose)\b/i.test(prose)) asked = true;
+    if (asked) {
+      const act = prose.match(/(?:^|[.!?,;:…—]|\b(?:and|then)\b)\s*(you (?:agree|accept|decline|promise|refuse|sign|choose \p{L}+|decide to \p{L}+))(?!\p{L})/iu);
+      if (act && !chosen.includes(key(act[1]))) return true;
+    }
+    const quote = parts[index + 1];
+    if (!quote) break;
+    const after = parts[index + 2];
+    const yours = introduces.test(prose) || (/^\s*,?\s*you (?:reply|answer|say|ask)\b/i.test(after)
+      && !(parts[index + 3] && introduces.test(after)));
+    if (asked && yours && !quote.includes("?") && !chosen.includes(key(quote))) return true;
+    asked = !yours && quote.includes("?");
+  }
+  return false;
+};
+
+// Check the draft before clipping a heading, flattening the lines or
+// removing a sentence. A retry may relax style, but not these checks.
+const copiedDraft = (title, lines, event) => {
+  const heading = bare(title);
+  const first = bare(sentencesOf(lines[0] ?? "")[0] ?? "");
+  if (first.length >= 20 && heading.includes(first)) return true;
+  if (sentencesOf(title).slice(1).some(line => line.trim().endsWith(".") && bare(line).length >= 40)) return true;
+  if (SHOWN.some(example => heading === bare(example.title))) return true;
+  const raw = [title, ...lines].join("\n");
+  const draft = " " + bare(raw) + " ";
+  const copied = note => sentencesOf(note ?? "").some(sentence => {
+    const key = bare(sentence);
+    return key.length >= 40 && draft.includes(" " + key + " ");
+  });
+  if (SHOWN.some(example => copied(example.text) || copied(example.happens))) return true;
+  if (event.of === "opening" || /^s\d/.test(event.of ?? "")) return false;
+  const told = event.told ?? "";
+  // The player's own words may have to be quoted exactly.
+  return copied(told.replace(/[“"][^”"]*[”"]/g, "")) || copied(event.happens);
+};
+
 export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], again = false, you = null, earlier = [] } = {}) => {
   // Before splitting the heading and prose, including on the relaxed retry.
   answer = asPublic(you, answer);
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
   const talks = mute.map((name) => name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((name) => new RegExp(`(?:[”"],?\\s*(?:says|asks|whispers|replies|mutters|adds|answers|said) ${name}\\b)|(?:\\b${name} (?:says|asks|whispers|replies|mutters|adds|answers|said)\\b)`, "u"));
-  const knows = (sentence) => names.some((name) => sentence.includes(String(name).split(" ")[0]) && STRANGERS.test(name));
+  const known = new Set([...names, you?.name, ...list(you?.people).map(one => one.name), ...list(you?.archive).map(one => one.name),
+    ...events.flatMap(event => [event.told, event.happens])].flatMap(exampleNames));
+  const knows = (sentence) => exampleNames(sentence).every(name => known.has(name));
   // (Nor of the note, where it speaks of the game: "Pancho comes to you of his own accord. It is about what this person wants of you.")
   // (Nor a word of the example: asked for the first page of a life, it gave the goat and the forty cheeses.)
   // (Nor of the days before, `earlier`: "But at least you fixed it," said Vera over the mate, and the next week over the bank.)
@@ -378,6 +430,9 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   const read = [];
   return events.flatMap((event, index) => {
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
+    if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
+    const raw = pageToYou(toldToYou(rest.join("\n")), you);
+    if (answersForYou(raw, event.told ?? "")) return [];
     const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;
     if (meeting && entersMeetingName(rest.join(" "), meeting)) return [];
     // Reject the draft as a whole, before removing sentences could leave

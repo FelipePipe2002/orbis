@@ -333,10 +333,23 @@ export const logUnchangedYes = (answer, who, before, after, log) => {
 
 // Compare what the contact will actually retain (including its length
 // limit), after speaker labels, quotation marks and names are resolved.
+const speechWords = new Intl.Segmenter(undefined, { granularity: "word" });
 const speechKey = (words) => text(words, 600).normalize("NFKC").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
 export const repeatedAnswer = (other, words) => {
   const key = speechKey(words);
-  return Boolean(key) && list(other?.talk).some((line) => !line.me && speechKey(line.text) === key);
+  if (!key) return false;
+  const replies = list(other?.talk).filter(line => !line.me);
+  if (replies.some(line => speechKey(line.text) === key)) return true;
+  // A new greeting and a different last sentence can hide the same story.
+  // Compare long runs of words only, in this contact's recent speech.
+  const length = 14;
+
+  const runs = (value) => {
+    const tokens = [...speechWords.segment(value)].filter(part => part.isWordLike).map(part => part.segment);
+    return tokens.slice(length - 1).map((_, i) => tokens.slice(i, i + length).join(" "));
+  };
+  const told = new Set(runs(key));
+  return told.size > 0 && replies.slice(-24).some(line => runs(speechKey(line.text)).some(run => told.has(run)));
 };
 export const freshAnswers = (person, who, said, drafts, context = {}) => {
   const other = person.people.find((entry) => entry.name === who);

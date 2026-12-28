@@ -243,6 +243,53 @@ test("on a page the player is you, too, except where somebody calls them by name
   assert.match(page.text, /“Elliot, hold it higher,” she says, and you hold it higher/);
 });
 
+const atThePool = "The coach puts two cards on the starting block and turns them over one at a time. The swimmers at the far end hang on to the rope and watch.";
+const poolPage = (body, again, event = {}, options = {}, title = "The Relay") =>
+  readPages("# 1. " + title + "\n" + atThePool + "\n" + body, [{ date: "2026-08-03", ...event }], { again, ...options });
+
+test("a question is still open after reading the draft, even across separate lines", () => {
+  const asks = "“Which of them will swim tonight?” she asks.";
+  for (const again of [false, true]) {
+    assert.deepEqual(poolPage(asks + "\n“Lee,” you reply.", again), []);
+    assert.deepEqual(poolPage("The coach asks you which swimmer to take. “Lee,” you answer.", again), []);
+    assert.deepEqual(poolPage('"Will you sign the entry form?"\nYou answer, "Yes, I promise."', again), []);
+    assert.deepEqual(poolPage("“Will you sign the entry form?” You sign the entry form.", again), []);
+    assert.deepEqual(poolPage(asks + " You choose Lee.", again, { told: "I choose Dana." }), []);
+    assert.equal(poolPage(asks + " “Lee,” says Dana.", again).length, 1);
+    assert.equal(poolPage(asks + " You turn the cards over.", again).length, 1);
+    assert.equal(poolPage("“Will you sign?” she asks. “If you agree, I can take the form upstairs.”", again).length, 1);
+    assert.equal(poolPage(asks + " “Lee,” you reply.", again, { of: "p0", told: "You have set out to do this, in your own words: “I say Lee.”" }).length, 1);
+    assert.equal(poolPage(asks + " You choose Dana.", again, { of: "s0", told: "You choose Dana." }).length, 1);
+  }
+});
+
+test("reject a copied heading, a note broken over lines or a passage lifted from the demonstration", () => {
+  const note = "The three swimmers must choose a fourth before the coach takes the form upstairs.";
+  const opening = atThePool.split(".")[0];
+  for (const again of [false, true]) {
+    assert.deepEqual(poolPage("The clock stops.", again, {}, {}, "The Relay. " + opening.toUpperCase()), []);
+    assert.deepEqual(poolPage("The clock stops.", again, {}, {}, "The Relay. A team of four young swimmers waits in the water."), []);
+    assert.deepEqual(poolPage("The clock stops.", again, {}, {}, "The Freezer Wins on Points"), []);
+    assert.deepEqual(poolPage("He stops you at the boot rack with one glove on.", again), []);
+    assert.deepEqual(poolPage(note.replace("before", "\nbefore"), again, { happens: note }), []);
+    assert.deepEqual(poolPage(note, again, { of: "a0", told: note }), []);
+    assert.equal(poolPage(note, again, { of: "s0", told: note }).length, 1);
+    assert.equal(poolPage("Three swimmers watch the clock. A fourth name is missing.", again, { happens: note }).length, 1);
+  }
+});
+
+test("a real name licenses only that person, including in the heading", () => {
+  const options = { names: ["Bruno Vale"] };
+  for (const again of [false, true]) {
+    assert.deepEqual(poolPage("Bruno asks Ilse for a towel.", again, {}, options), []);
+    assert.deepEqual(poolPage("Bruno fetches a towel.", again, {}, options, "ILSE TAKES FIRST"), []);
+    const [page] = poolPage("Bruno hands Ilse a towel.", again, { of: "s0", told: "Ilse waits at the pool." }, options);
+    assert.match(page.text, /Bruno hands Ilse/);
+    assert.equal(poolPage("Bruno asks Ilsema for a towel.", again, {}, options).length, 1);
+    assert.equal(poolPage("Ilse is waiting for you.", again, {}, { you: { name: "Dana", archive: [{ name: "Ilse Bell" }] } }).length, 1);
+  }
+});
+
 test("long endings across short sentences are checked before cleanup on the first and recovery reads", () => {
   const last = "Is it yours? Is it mine? Go on. Who gets the boat? You choose.";
   const earlier = ["Rain soaks the deck. " + last];

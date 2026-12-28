@@ -38,6 +38,21 @@ test("the first reply in a long talk is still known after a reload", () => {
   assert.equal(talk(next).length, 24);
 });
 
+test("a new last line does not make the same anecdote a fresh reply", () => {
+  const who = "Ana Ruiz";
+  const story = "The ticket inspector chased my little brother through six carriages before he noticed the season pass sewn onto his hat.";
+  const player = "I borrowed the little green bicycle from the shop on the corner and rode to the fair before lunch.";
+  const when = "Meet me at the station at six on Saturday.";
+  const person = carlos({ people: [{ name: who, talk: [
+    { date, me: true, text: player }, { date, text: "Remember? " + story + " What a day!" }, { date, text: when + " Bring a coat." },
+  ] }] });
+  const again = "Oh, listen. " + story.toUpperCase().replace("CARRIAGES", "CARRIAGES,") + " It still makes me laugh.";
+  const news = "The ticket inspector just called. My brother left his hat on the train again.";
+  const reminder = when + " My brother will be there too.";
+  assert.deepEqual(freshAnswers(person, who, "What happened?", [again, news, reminder]), [news, reminder]);
+  assert.equal(repeatedAnswer(person.people[0], player + " Was that you?"), false);
+});
+
 test("only fresh speech can be selected, including at the saved message length", () => {
   const who = "Ana Ruiz";
   const line = "You know I take the early train.";
