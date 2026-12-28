@@ -3,6 +3,60 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bestOf, copied, firstGoodPage, forOnePage, plainness, buildEditorRequest, buildMarksRequest, readEditor, readMarks, withNotes } from "./personBest.js";
 import { buildPagesRequest } from "./personChain.js";
+import { readChanges } from "./personRequest.js";
+
+test("the three page requests offer different help without changing the event or language", () => {
+  const options = { number: 7, language: "Spanish", meeting: "Bailes", where: "Café" };
+  const drafts = [0, 1, 2].map((attempt) => forOnePage({ userMessage: "An invitation." }, { ...options, attempt }).userMessage);
+  assert.equal(new Set(drafts).size, 3);
+  for (const draft of drafts) {
+    for (const detail of ["An invitation.", "Bailes", "Café", "Spanish", "# 7.", "double quotes"]) assert.ok(draft.includes(detail));
+  }
+});
+
+test("two readings start together and merge in form order even when the second returns first", async () => {
+  const first = Promise.withResolvers();
+  const calls = [];
+  const ask = async (which) => {
+    calls.push(which);
+    return which === "old" ? first.promise : { fresh: 1, label: "new" };
+  };
+  const result = readChanges(ask, true);
+  assert.deepEqual(calls, ["old", "new"]);
+  first.resolve({ revised: 2, label: "old" });
+  assert.deepEqual(await result, { revised: 2, label: "new", fresh: 1 });
+  assert.deepEqual(await readChanges(ask, false), { fresh: 1, label: "new" });
+  assert.deepEqual(calls, ["old", "new", "new"]);
+});
+
+test("a failed read waits for its partner and propagates cancellation without a partial update", async () => {
+  const pending = Promise.withResolvers();
+  const error = new DOMException("Cancelled", "AbortError");
+  let finished = false;
+  const result = readChanges(async (which) => {
+    if (which === "new") throw error;
+    return pending.promise;
+  }, true).finally(() => { finished = true; });
+  const rejected = assert.rejects(result, (reason) => reason === error);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(finished, false);
+  pending.resolve({ revised: 2 });
+  await rejected;
+});
+
+test("both ranking orders start before either answer and a reversed vote still goes to the right page", async () => {
+  const first = Promise.withResolvers();
+  const requests = [];
+  const choice = bestOf("page", ["a", "b"], { ask: async ({ userMessage }) => {
+    requests.push(userMessage);
+    return requests.length === 1 ? first.promise : { try1: { holds: 9 }, try2: { holds: 2 } };
+  } });
+  assert.equal(requests.length, 2);
+  assert.match(requests[0], /try1: a/);
+  assert.match(requests[1], /try1: b/);
+  first.resolve({ try1: { holds: 6 }, try2: { holds: 6 } });
+  assert.equal(await choice, 1);
+});
 
 test("non-English pages and retries finish in the chosen language without a competing English sample", () => {
   const draft = (language) => buildPagesRequest({ name: "Alba", people: [], skills: [] },

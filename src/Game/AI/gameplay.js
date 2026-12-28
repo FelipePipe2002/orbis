@@ -529,7 +529,7 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, whole, newsFor, readBorn, readNews, callsOut, readPlans, readStories, sideOf,
+  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, whole, newsFor, readBorn, readChanges, readNews, callsOut, readPlans, readStories, sideOf,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
@@ -20486,7 +20486,7 @@ const withThreadsHeld = async (person, context, { date, played = false, signal }
     const talked = unread.pages.length ? null : threadsWith(person, [...unread.talks.map((one) => one.who), ...unread.played.flatMap((page) => [page.who, ...normalizeArray(page.lines).map((line) => line.who)])].filter((name) => name && name !== person.name && name !== "-"));
     const some = talked ? { ...person, threads: talked } : person;
     const ask = (only) => askLocalModel(PERSON_THREADS_TASK, { ...buildThreadsRequest(some, unread, { ...context, date, only, ...(talked ? { asked: 2 } : {}) }), signal });
-    const answer = isAnsweredLocally() && some.threads.length ? { ...await ask("old"), ...await ask("new") } : await ask("");
+    const answer = isAnsweredLocally() && some.threads.length ? await readChanges(ask, true) : await ask("");
     const read = readThreads(answer, some, { date, language: context.language });
     const found = read && talked ? { ...read, fresh: read.fresh.filter((one) => !person.threads.some((other) => !talked.includes(other) && isSame(other, one))) } : read;
     const next = withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played });
@@ -20506,7 +20506,7 @@ const withFactsHeld = async (person, context, { date, signal, talks = [] } = {})
   try {
     const touched = factsTouched(person, [...pages, ...talks]);
     const ask = (only) => askLocalModel(PERSON_FACTS_TASK, { ...buildFactsRequest(person, pages, { ...context, touched, date, only, talks }), signal });
-    const answer = isAnsweredLocally() ? { ...(touched.length ? await ask("old") : {}), ...await ask("new") } : await ask("");
+    const answer = isAnsweredLocally() ? await readChanges(ask, touched.length) : await ask("");
     const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched, talks, pages, language: context.language }), { round, date }));
     logDebugEvent("turn", "What is so in their life.", factLines(next, { most: 60 }), { verbose: true });
     return next;

@@ -21,6 +21,23 @@ import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES,
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 
+// Two independent local reads of the same material. Wait for both even on
+// failure so that a fallback or a retry never races an outstanding request.
+export const readPair = async (first, second) => {
+  const both = await Promise.allSettled([first, second]);
+  const failed = both.find((one) => one.status === "rejected");
+  if (failed) throw failed.reason;
+  return both.map((one) => one.value);
+};
+
+// New and existing entries have separate forms. No new request is needed
+// for an empty set of existing entries. Preserve the previous merge order.
+export const readChanges = async (ask, hasOld) => {
+  if (!hasOld) return ask("new");
+  const [old, fresh] = await readPair(ask("old"), ask("new"));
+  return { ...old, ...fresh };
+};
+
 const ALONE = "they can do it alone";
 // What can still go either way in one moment, by what they do then: "you see that we are losing, step in and write things that the
 // player do, and that changes the events after it too" (a player, 2026-12-24).

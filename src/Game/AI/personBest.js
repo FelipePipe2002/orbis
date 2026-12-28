@@ -13,7 +13,7 @@ import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { factsTold } from "./personChain.js";
 import { thereWrongly } from "./personSlips.js";
-import { inLanguage, text, worldLine } from "./personRequest.js";
+import { inLanguage, readPair, text, worldLine } from "./personRequest.js";
 
 export const PERSON_BEST_TASK = "personBest";
 export const PERSON_EDITOR_TASK = "personEditor";
@@ -120,10 +120,11 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
 export const forOnePage = (request, { meeting, where, hour, number, attempt = 0, language = "" } = {}) => ({
   ...request, userMessage: [request.userMessage,
     "Give this event its own short, unused headline. Aim for 130 words. Open inside the action with fresh words, without restating the note or announcing the day. Keep names exact.",
-    "Let us hear the conversation. Give one person a line only they would say and let the other react. Make clear who wants what, where everyone is and who holds each thing at the end. Keep the consequences consistent.",
+    "When people speak, give them two to four substantial lines in double quotes, about a third of the page. Let a specific request meet a reply or an action. Leave the player's choices open. Make clear who wants what, where everyone is and who holds each thing at the end.",
     meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is what they call their get-together${where ? `, and they meet here: ${where}` : ""}. The exact words “${meeting}” must stand once on this page, inside a line somebody speaks. Never begin the page with them. Keep weekdays out of the headline.` : "",
     number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
     attempt ? "Try a different opening and headline. Start with a concrete detail or a line of dialogue. Keep the events, but use your own phrasing throughout." : "",
+    attempt > 1 ? "Begin with what changes hands or what someone needs. Cut decorative comparisons. Let the last line show the immediate consequence." : "Use concrete verbs. Skip descriptions of the atmosphere, faces and tone of voice.",
     inLanguage(language) ? `Write the headline, narration and every line of dialogue entirely in ${text(language, 40)}. Use the natural second person in that language. Translate notes and earlier passages silently. Keep proper names unchanged.` : "",
   ].filter(Boolean).join("\n"),
 });
@@ -132,11 +133,8 @@ export const forOnePage = (request, { meeting, where, hour, number, attempt = 0,
 // was to tell, and not to say over again.)
 export const bestOf = async (kind, all, { about = "", note = "", ask }) => {
   if (all.length < 2) return 0;
-  const given = [];
-  for (const flip of [false, true]) {
-    const sums = readMarks(await ask(buildMarksRequest(kind, all, { about, flip })), all.length, { flip });
-    if (sums) given.push(sums);
-  }
+  const mark = async (flip) => readMarks(await ask(buildMarksRequest(kind, all, { about, flip })), all.length, { flip });
+  const given = (await readPair(mark(false), mark(true))).filter(Boolean);
   if (!given.length) return 0;
   const total = all.map((told, index) => given.reduce((sum, sums) => sum + sums[index], 0) / given.length + (kind === "page" ? pageStyle(told, note) : 0));
   return total.indexOf(Math.max(...total));
