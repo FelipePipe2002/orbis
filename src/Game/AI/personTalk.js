@@ -18,7 +18,7 @@ import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, REPLY_LENGTH, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
-import { addGameDays } from "../../runtime/gameDates.js";
+import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { learntField } from "./personLore.js";
@@ -94,7 +94,20 @@ export const sharedScene = (person, one, recalled) => {
   ].join("\n");
 };
 // (`recalled`: the older pages lived with them that what is said now has to do with, personMemory.js.)
-const whatTheyKnow = (person, one, recalled = [], date = "") => [
+// Use the same recent pages for writing and judging. A conversation
+// about an incident is not proof that the speaker witnessed it.
+export const recentScenes = (person, one, date, most = PAGES_LATELY) => {
+  if (!one || one.animal) return "";
+  const pages = person.diary.filter(entry => (entry.text || entry.lines) &&
+    (!date || !entry.date || compareGameDates(entry.date, date) <= 0) && wasThere(entry, one.name, person)).slice(-most);
+  if (!pages.length) return "";
+  return [
+    `[Recent scenes with ${one.name}, oldest first. In the narration “you” means ${person.name}.]`,
+    ...pages.map((entry, index) => `- ${entry.date}: ${rememberedBy(person, one, pageTold(entry, index === pages.length - 1 ? 1200 : 700))}`),
+  ].join("\n");
+};
+
+const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
@@ -103,7 +116,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "") => [
   visibleRecord(one.moment) ? `- Between you and ${person.name} on ${one.moment.date} (the page calls ${person.name} "you"): ${one.moment.kind}. ${rememberedBy(person, one, one.moment.text)}` : "",
   sharedScene(person, one, recalled),
   ...one.memory.filter(visibleRecord).map((entry) => `- ${entry.date}: ${entry.text}`),
-  ...person.diary.filter((entry) => wasThere(entry, one.name, person) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${rememberedBy(person, one, pageTold(entry, index === all.length - 1 ? 1200 : 700))}`),
+  recent ? recentScenes(person, one, date) : "",
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   ...person.agreed.filter((entry) => visibleRecord(entry) && entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
   ...meetingsWith(person, one.name).map((hour) => `- Current agreement (supersedes older plans): ${meetingTold(hour)}`),
@@ -270,7 +283,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
-      whatTheyKnow(person, one, [], date), talkTiming(person, one, date), loreShared(person, one, shared),
+      whatTheyKnow(person, one, [], date, false), talkTiming(person, one, date), loreShared(person, one, shared),
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You do not say it in these words.` : "",
       ownLife(person, one, reveals),
       // (With it before them every time, everybody spoke of prices in every second line.)
@@ -278,7 +291,9 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `Prices, if it comes to them: ${pricesTold(person.money)}`,
       `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. You can choose small details of your own routine. When asked what happened, say only what you saw or were told here. If you have no evidence, say you don’t know and offer to find out. Never invent a visit, a witness, a cause or a date to fill a gap. Do not speak for ${person.name}, and use no quotation marks.`,
+      recentScenes(person, one, date),
       sharedScene(person, one, recalled),
+      "If asked what you personally saw, use a concrete detail from a scene you took part in. For the last time, use the latest such scene in that place. Never turn gossip, an old claim or your knowledge of the setting into an eyewitness account. If none fits, admit you are unsure.",
       recalled.length ? `When asked about the past, answer each part from the matching scene before adding anything. Use the actual names and details. Speak as ${who}: “I” for what ${who} did or promised, “you” for what ${person.name} did or promised. Keep each promise with its maker. If a detail is missing, say you cannot remember it.` : "",
       absent ? "You were not there with the player for that. Unless your own notes above give you first-hand knowledge, you have none. Say so briefly. You can offer to ask. Give no invented observations or details." : "",
       inLanguage(language),

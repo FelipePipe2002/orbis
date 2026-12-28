@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
-import { buildLinesRequest, buildSaidRequest, buildTalkRequest, scenesForTalk, sharedScene } from "./personTalk.js";
+import { buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -99,6 +99,25 @@ test("a shared scene keeps the two speakers and their promises distinct after th
   assert.equal(sharedScene(person, friend, []), "");
   assert.equal(sharedScene(person, { ...friend, animal: true }, recalled), "");
   assert.doesNotMatch(buildSaidRequest(person, friend.name, said).systemPrompt, /glassworks|Past scenes shared/);
+});
+
+test("the judge gets the last visible shared scene with the same names as the speaker", () => {
+  const person = carlos(0, { trueName: "Carlos Morgan", diary: [
+    page(1, { text: "The shutters rattled." }),
+    page(2, { text: "Carlos Morgan caught the falling tile." }),
+    page(3, { who: "Elena Rivera", text: "She drew a sparrow." }),
+    page(4, { text: "They ate a late supper." }),
+  ] });
+  const [one] = person.people;
+  const date = page(3).date;
+  const last = recentScenes(person, one, date, 1);
+  assert.match(last, /caught the falling tile/);
+  assert.doesNotMatch(last, /shutters|Morgan|sparrow|supper/);
+  const { systemPrompt } = buildSaidRequest(person, one.name, "What did you see last?", { date });
+  assert.equal(systemPrompt.split("falling tile").length, 2);
+  assert.match(systemPrompt, /shutters rattled[\s\S]*falling tile[\s\S]*personally saw/);
+  assert.doesNotMatch(systemPrompt, /Morgan|sparrow|supper/);
+  assert.equal(recentScenes(person, { ...one, animal: true }, date), "");
 });
 
 test("only the old speakers on the recalled date can disambiguate a promise", () => {

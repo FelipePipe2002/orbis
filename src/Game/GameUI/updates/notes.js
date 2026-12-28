@@ -94,6 +94,7 @@ const NEW_UPDATES = [
           "An invitation only goes on your calendar once you agree on a time.",
           "Two people you know can tell you their sides of the same story.",
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
+          "Friends look back at scenes they shared with you when you ask what they saw.",
           "Long replies keep their last words when you reopen a conversation.",
           "Stories and conversations now use your age and school year on the day of the scene.",
           "You can finish a lesson without a pause. If time stops today, tomorrow’s visitors wait.",
