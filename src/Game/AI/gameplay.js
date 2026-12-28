@@ -521,7 +521,7 @@ import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
 import { LOCAL_ORDER_TASK, buildLocalOrderRequest, orderWanted, readLocalOrder } from "./localOrder.js";
 import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf, readChain } from "./localChain.js";
 import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
-import { LOCAL_PLAYER_EVENTS_TASK, playerEventBatches, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { LOCAL_PLAYER_EVENTS_TASK, playerEventBatches, buildLocalPlayerEventsRequest, pastForOrder, reconcilePlayerEvents, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, pressRumour, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
@@ -3045,9 +3045,10 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   // The orders' own events and the news from elsewhere, asked while the skip was
   // being written (startLocalEvents): with them, one of the skip's that tells
   // an order is a second telling. Without them they are asked for now.
-  const beside = await plan?.beside;
-  const others = beside ? told.filter((event) => !normalizeArray(plan.orders).some((order) => beside.some((own) => normalizeArray(own?.impacts?.actionIds).includes(order.id))
-    && (normalizeArray(event?.impacts?.actionIds).includes(order.id) || headlinesOrder(event, order, { leaveOut: names })))) : [];
+  const reports = await plan?.beside;
+  const { others, beside } = reports ? reconcilePlayerEvents(told, reports, {
+    orders: plan.orders, outcomes: plan.outcomes, leaveOut: names, ...plan.reportContext,
+  }) : { others: [], beside: null };
   // (Nor the next step of a long story, which was written beside it: a supreme court suspended the same law on two days running.)
   const twice = beside?.length && others.length ? withoutRetold(others, beside, { least: 0, sameTale: await tales.compare([...others, ...beside], { signal }) }) : { events: others, retold: [] };
   retold.push(...twice.retold);
@@ -3192,12 +3193,12 @@ const asOneStory = async (events, { period, before, world, game, signal }) => {
   const own = chainOf(events);
   const player = normalizeString(game?.country);
   const sheet = world?.countryStats?.[player];
-  const past = chainOf(before.slice(-40)).slice(-4);
+  const past = chainOf(before.slice(-40), { history: true }).slice(-4);
   const told = [];
   for (let at = 0; at < own.length; at += CHAIN_AT_ONCE) {
     const some = own.slice(at, at + CHAIN_AT_ONCE);
     const request = buildChainRequest(some, { at, told, before: past, player, leader: normalizeString(sheet?.leader), from: period.from, to: period.to, rules: normalizeString(world?.simulationRules), language: normalizeString(game?.language) });
-    const ask = async () => readChain(await askLocalText(LOCAL_CHAIN_TASK, { ...request, signal }), some, { at, known: [request.userMessage] });
+    const ask = async () => readChain(await askLocalText(LOCAL_CHAIN_TASK, { ...request, signal }), some, { at });
     const got = await ask();
     told.push(...(got.some((event, index) => event === some[index]) ? await ask() : got));
   }
@@ -3233,16 +3234,22 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
   // (The first time in a session a long campaign takes twenty seconds to read; the chapters of the world are written meanwhile.)
   const pastOf = new Map();
   const past = open.length ? earlierOf(before.filter(publicRecord)).map((event) => ({ text: taleOf({ title: publicText(event.title), description: publicText(event.description) }), told: `${event.date}, ${normalizeString(event.title)}. ${normalizeString(event.description)}` })) : [];
-  for (const order of open) pastOf.set(order.id, (await nearestTo(vectors, normalizeString(order.text || order.rawInput || order.title), past, { what: PAST_ASKED, most: 2, above: 0.09, waitMs: 45000, signal })).map((found) => found.told));
+  for (const order of open) {
+    const found = await nearestTo(vectors, normalizeString(order.text || order.rawInput || order.title), past, { what: PAST_ASKED, most: 2, above: 0.09, waitMs: 45000, signal });
+    pastOf.set(order.id, pastForOrder(order, found.map(entry => entry.told), { actions: plan.actions, events: before, player }));
+  }
   if ([...pastOf.values()].some((found) => found.length)) logDebugEvent("turn", "What the orders go back to.", open.map((order) => `${normalizeString(order.title)}: ${pastOf.get(order.id).map((told) => publicText(told).slice(0, 90)).join(" / ") || "nothing"}`), { verbose: true });
   const written = [];
+  // Both the initial publication check and the comparison with the
+  // general draft need the same public and withheld source material.
+  plan.reportContext = {
+    pastOf: order => pastOf.get(order.id) ?? [],
+    noteOf: order => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "),
+  };
   const batches = playerEventBatches(open, sources.length ? home : 0);
   for (const [index, orders] of batches.entries()) {
     try {
-      const context = {
-        orders, player, units: ownUnits, pastOf: (order) => pastOf.get(order.id) ?? [],
-        noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "),
-      };
+      const context = { orders, player, units: ownUnits, ...plan.reportContext };
       const answer = await askLocalModel(LOCAL_PLAYER_EVENTS_TASK, {
         ...buildLocalPlayerEventsRequest({
           ...context, home: index === batches.length - 1 ? home : 0, sources, told: [...orders.flatMap(context.pastOf), ...[...events, ...written].filter(publicRecord).map((event) => event.title)],

@@ -118,6 +118,7 @@ const NEW_UPDATES = [
           "Open the newspaper for letters, war reports, foreign coverage and news from your town.",
           "With Local AI Studio, your advisor gets the names of groups on the map directly.",
           "Confidential orders now get separate reports, away from public news.",
+          "Local reports check figures and timetable hours before publishing the result of an order.",
           "The newspaper follows up on public promises after their due date.",
           "Rostra can carry an unconfirmed report before your agents discover a foreign plan.",
           "In new 2026 scenarios, council seats and presidencies change hands on scheduled dates.",

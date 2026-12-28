@@ -2,7 +2,12 @@
 // Run: node --test src/Game/AI/localPlayerEvents.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalPlayerEventsRequest, playerEventBatches, outcomesOf, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { normalizeActions, normalizeEvents } from "../../runtime/gameState.js";
+import { withOrderResults } from "../../runtime/orderResults.js";
+import { settleOrders } from "./playerFocus.js";
+import { chainOf, readChain } from "./localChain.js";
+import { buildEventHistoryText } from "./promptContext.js";
+import { buildLocalPlayerEventsRequest, pastForOrder, reconcilePlayerEvents, playerEventBatches, outcomesOf, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { JUMP_FORWARD_TOOL, validateGameplayPayload } from "./gameplaySchemas.js";
 
 // A player's own two orders, and what a skip answered them with (2026-12-23).
@@ -147,4 +152,95 @@ test("a covert order keeps its operational result and its own audience, away fro
   assert.deepEqual(sent.audience, ["Aland"]);
   assert.deepEqual(sent.impacts.spyOps, [{ op: "deploy", target: "Peru" }]);
   assert.equal(sent.description, "Classified: ref Tern.");
+});
+
+const order = { id: "supply", text: "Withdraw 4 generators from the coastal reserve and publish the corrected total." };
+const account = (entry, action = order) => readLocalPlayerEvents({ order1: { day: 2, outcome: "carried out",
+  title: "Coastal reserve inventory corrected", description: "An official posted the new inventory at the gate.", ...entry } },
+{ orders: [action], player: "Aland", dateOf: () => "2026-02-02" });
+const draft = { title: "Coastal reserve inventory corrected", description: "Of the 31 generators, 4 were withdrawn. The coastal reserve now has 27 generators.", impacts: { actionIds: [order.id] } };
+const reports = account({ in_force: "The reserve has 26 generators.", description: "There are now 26 generators in the coastal reserve." });
+const options = { orders: [order], outcomes: { supply: "done" } };
+
+test("the general draft, separate ruling, published account and next turn keep the same corrected balance", () => {
+  const [submitted] = normalizeActions([order]);
+  const { others, beside } = reconcilePlayerEvents([draft], reports, options);
+  assert.deepEqual(others, []);
+  const [published] = beside;
+  assert.equal(published.description, draft.description);
+  assert.equal(published.digest, draft.description);
+  assert.equal(published.date, reports[0].date);
+  assert.deepEqual(published.impacts.actionIds, [order.id]);
+  assert.equal(reports[0].digest, "The reserve has 26 generators.", "no mutation of competing draft");
+  const unrelated = { playerRelated: true, title: "School opens", description: "The district school opened in a converted warehouse today, with 26 pupils in the first class." };
+  assert.ok(!chainOf([unrelated, published, { ...unrelated, title: "New class" }]).includes(published));
+  const rewrite = "# 1\nThe reserve lists 26 generators on the books. An inspector comes to collect the list at the gate and takes the sheet of paper to the manager who signs it without looking.";
+  assert.equal(readChain(rewrite, [published], { known: [unrelated.description] })[0], published);
+  const saved = normalizeEvents(JSON.parse(JSON.stringify([{ ...published, id: "balance" }, { ...unrelated, id: "other" }])));
+  const resolved = settleOrders([submitted], saved, { round: 3 });
+  const actions = normalizeActions(JSON.parse(JSON.stringify(withOrderResults(resolved, saved, { ...options, round: 3 }))));
+  assert.equal(actions[0].result.eventId, "balance");
+  const history = buildEventHistoryText(saved.slice(0, 1), { world: { simulationHistory: [{ date: "2026-02-08", eventIds: ["other"] }] }, digests: true });
+  assert.match(history, /27 generators/);
+  const follow = { id: "read", text: "Check the coastal reserve generator total again." };
+  const pastOf = next => pastForOrder(next, [], { actions, events: saved, player: "Aland" });
+  const request = buildLocalPlayerEventsRequest({ orders: [follow], pastOf });
+  assert.match(request.userMessage, /27 generators/);
+  assert.doesNotMatch(request.userMessage, /26 (generators|pupils)/);
+  assert.deepEqual(pastForOrder(follow, [], { actions, events: saved.map(event => ({ ...event, audience: ["Aland"] })) }), []);
+  assert.deepEqual(pastForOrder(follow, [], { actions: actions.map(action => ({ ...action, ownerCode: "Bland" })), events: saved, player: "Aland" }), []);
+});
+
+test("the agreed result beats conflicting prose, including single digits and a wrong headline", () => {
+  const [event] = account({ in_force: "The reserve now has 7 generators.", title: "The reserve keeps 8 generators",
+    description: "The reserve keeps 8 generators. The dispatcher hands the receipt to the operator." });
+  assert.match(event.description, /7 generators.*dispatcher/);
+  assert.match(event.digest, /7 generators/);
+  assert.doesNotMatch(JSON.stringify(event), /8 generators/);
+  const [correct] = account({ in_force: "13.5 percent is due.", description: "The new rate is 13.5 percent. The minister signs the notice." });
+  assert.match(correct.description, /^The new rate is 13\.5/);
+});
+
+test("a public draft cannot override an explicit figure with a stale count, expose secrets or cross order boundaries", () => {
+  const other = { title: "Market report", description: "The stallholders kept 88 supplies on hand." };
+  const conflicting = { ...draft, description: "The coastal reserve keeps 20 generators. File Sequoia." };
+  const choose = (event, changes = {}) => reconcilePlayerEvents([event], reports, { ...options, ...changes }).beside[0];
+  for (const event of [{ ...draft, audience: ["Aland"] }, { ...draft, impacts: { actionIds: ["other"] } }, other]) assert.equal(choose(event), reports[0]);
+  assert.equal(choose(conflicting, { pastOf: () => ["The reserve opened. Private: Sequoia."] }), reports[0]);
+  assert.equal(choose({ ...draft, description: "The coastal reserve assigned 19 inspectors to the inventory." }), reports[0]);
+  assert.equal(choose(draft, { outcomes: { supply: "refused" } }), reports[0]);
+  assert.equal(choose(draft, { orders: [{ ...order, text: "Correct the coastal reserve inventory to 26 generators." }] }), reports[0]);
+  assert.equal(reconcilePlayerEvents([draft, conflicting], reports, options).beside[0], reports[0], "ambiguous drafts");
+  assert.equal(reconcilePlayerEvents([draft], [{ ...reports[0], audience: ["Aland"] }], options).beside[0].description, reports[0].description);
+  const [released] = account({ in_force: "7 generators available. Private: Slate.", description: "The public list is ready." });
+  assert.doesNotMatch(JSON.stringify(released), /Slate/);
+});
+
+test("a successful timetable names actual hours and keeps each service's time through retelling", () => {
+  const schedule = { id: "times", text: "Post the public shuttle timetable with departures at 07:15 and 16:45." };
+  const supplied = { title: "Shuttle timetable posted", in_force: "Eastbound at 07:15 and westbound at 16:45.",
+    description: "The shuttle leaves at 07:45 and 16:15. New signs go up by the ticket office." };
+  const [event] = account(supplied, schedule);
+  assert.match(event.description, /07:15.*16:45/);
+  assert.doesNotMatch(event.description, /07:45|16:15/);
+  assert.equal(event.digest, supplied.in_force);
+  const bad = { ...event, description: "The new shuttle timetable has departures at 07:45 and 16:15." };
+  assert.equal(reconcilePlayerEvents([bad], [event], { orders: [schedule] }).beside[0], event);
+  assert.equal(readChain("# 1\n" + bad.description.repeat(4), [event], { known: [bad.description] })[0], event);
+  const generic = { ...schedule, text: "Publish the public shuttle timetable." };
+  const noHours = { title: "New shuttle timetable", in_force: "New timetable posted.", description: "There will be 3 departures each morning." };
+  assert.match(buildLocalPlayerEventsRequest({ orders: [generic] }).systemPrompt, /actual clock times/);
+  for (const badEntry of [noHours, { ...noHours, description: "Departures from 25:00 to 29:09." }]) {
+    const rejected = account(badEntry, generic);
+    assert.deepEqual(rejected, []);
+    assert.deepEqual(ordersUnanswered(rejected, [generic]), [generic]);
+  }
+  assert.equal(account({ ...noHours, description: "The shuttle runs at 7 am and 4:45 pm." }, generic).length, 1);
+  assert.equal(account({ ...noHours, description: "Only 07:15 is listed." }, schedule).length, 0);
+  assert.equal(account({ ...noHours, description: "Departures at 7:15 a.m. and 4:45 PM." }, schedule).length, 1);
+  assert.equal(account({ ...noHours, description: "Departures at 7:15 p.m. and 4:45 PM." }, schedule).length, 0);
+  assert.equal(account({ ...noHours, description: "Departs at 15:20 p.m." }, generic).length, 0);
+  assert.equal(account({ ...noHours, outcome: "blocked or refused" }, generic).length, 1);
+  const [morning] = account({ ...noHours, in_force: "Departure at 7 am.", title: "Departure at 7 pm" }, generic);
+  assert.equal(morning.title, "Departure at 7 am.");
 });

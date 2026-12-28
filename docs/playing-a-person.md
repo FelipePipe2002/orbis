@@ -72,6 +72,8 @@ Nothing is written until the period lands, so a question that fails leaves the p
 
 Two rules about money the model needed: a sum the player names in a plan ("tools for 200,000 pesos") is asked about by itself, paid, given or neither; and what they cannot pay for is not offered.
 
+**Public orders with a local model.** When a government asks for a timetable, a report claiming success needs actual clock times. The game compares figures across the order’s draft and report, preserves the published result when polishing other news and can recall that result from the order next turn. Matching accounts can still share an arithmetic error. The game does not track an inventory of every object in the world.
+
 **Their country** (`cabinetOrders`, `localCabinet.js`). Everything the game does with a player's country hangs on its government's orders. So the government is asked for its own, two a week, by what lies on its table (what the forces at home want, the news, the long stories), and they are queued as a player's would be: outcomes, home politics, elections and other governments' memories follow by the same rules, with nothing else changed. They stay in the list of orders, which the next cabinet reads so as not to repeat itself.
 
 **What reaches a life.** Prices, in their own money: costs every month, pay once a quarter (`paidThrough`). News: which of it, and by which way, as before; then what it does, picked from a list (`TOUCHES`), worked out in money by code. An election: one vote among millions, told and not counted (`ballotOf`, `withBallot`).

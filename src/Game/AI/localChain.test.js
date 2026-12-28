@@ -54,3 +54,14 @@ test("retelling events never draws on a private briefing or the confidential par
   assert.doesNotMatch(userMessage, /Sealed report|Silverbird/);
   assert.equal(readChain("# 1\n" + page + " Internal only: Silverbird.", [order])[0], order);
 });
+
+test("an order's result cannot borrow a single digit or a clock reading from another story", () => {
+  const balance = event("Cabinet budget", { impacts: { actionIds: ["loan"] }, description: "The cabinet settles the final amount of the annual finance bill at 8 million." });
+  const hours = event("The depot", { impacts: { actionIds: ["depot"] }, description: "The doors open at 07:15 and the last passengers can board at 19:45." });
+  const other = event("By the river");
+  assert.deepEqual(chainOf([balance, hours, other]), []);
+  assert.deepEqual(chainOf([balance, hours], { history: true }), [balance, hours]);
+  for (const [entry, changes] of [[balance, "It costs 7 million."], [hours, "The doors open at 07:45."]]) {
+    assert.equal(readChain("# 1\n" + page + " " + changes, [entry], { known: [changes] })[0], entry);
+  }
+});

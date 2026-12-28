@@ -7122,6 +7122,7 @@
  "Local AI Studio 1.0.23 or later does it best: install qwen3-embedding:0.6b in Ollama, and the game finds it by itself. It runs on the processor, beside the model that writes.",
  "Local AI Studio is a ready-made choice when you set up your AI: under Custom at the start of a game, or in the provider list in the AI settings.",
  "Local mode. Province clusters, border sections and whole polities are fine.",
+ "Local reports check figures and timetable hours before publishing the result of an order.",
  "Locate",
  "Locate a unit",
  "Location",

@@ -16,14 +16,18 @@ export const AT_ONCE = 1;
 
 const line = (value, max = 400) => { const said = String(value ?? "").replace(/\s+/g, " ").trim(); return said.length <= max ? said : said.slice(0, max).replace(/\s+\S*$/, "…"); };
 const list = (value) => (Array.isArray(value) ? value : []);
-const figures = (value) => new Set([...String(value ?? "").matchAll(/\d[\d.,]*/g)].map(([found]) => found.replace(/[.,]+$/, "").replace(/,/g, "")).filter((found) => found.length > 1));
+const figures = value => new Set(String(value ?? "").match(/[+−-]?\p{N}+(?:[.:,]\p{N}+)*%?/gu) ?? []);
+// A quantified order is already a result. No new paragraph can prove
+// which number is the correction, which is a starting balance or which
+// departure a time belongs to. Keep the account the simulation settled.
+const quantified = event => list(event.impacts?.actionIds).length > 0 && figures([event.title, event.description, event.digest].join(" ")).size > 0;
 
 // Those told once more: the player's own, in the order they happen; the great ones first where there are too many.
 // (Not what others do to their country or beside it: whose deed it is must stay as plain as it was written.)
-export const chainOf = (events) => {
+export const chainOf = (events, { history = false } = {}) => {
   const own = list(events).filter(publicRecord).filter(event =>
     (event.playerRelated === true || list(event.impacts?.actionIds).length > 0)
-    && line(event.description).length > 60 && publicText(event.title) && publicText(event.description));
+    && (history || !quantified(event)) && line(event.description).length > 60 && publicText(event.title) && publicText(event.description));
   if (own.length < LEAST) return [];
   const kept = own.length <= MOST ? own : [...own].sort((one, other) => Number(other.importance === "major") - Number(one.importance === "major")).slice(0, MOST);
   return own.filter((event) => kept.includes(event));
@@ -90,8 +94,10 @@ export const readChain = (answer, events, { at = 0, known = [] } = {}) => {
     if (publicText(told) !== told || told.length < 160 || told.length > 1600 || !/[.!?…”"’»]$/.test(told)) return event;
     // (Given back as it stood, it is as it was.)
     if (sameWords(told, event.description)) return event;
+    const order = list(event.impacts?.actionIds).length > 0;
+    if (order && figures(event.digest).size) return event;
     const facts = figures(`${event.title} ${event.description}`);
-    if ([...figures(told)].some((figure) => !facts.has(figure) && !names.has(figure))) return event;
+    if ([...figures(told)].some((figure) => !facts.has(figure) && (order || !names.has(figure)))) return event;
     return { ...event, description: told };
   });
 };
