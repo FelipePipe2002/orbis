@@ -73,6 +73,7 @@ const NEW_UPDATES = [
           "Open the question mark for help with the current panel. Choose Try it to play or press Escape to go back.",
           "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
           "Before time passes, check which drafts will go, which orders are queued and when your meetings fall.",
+          "Finish or discard a waiting turn in Timeline before starting another.",
         ] },
         { heading: "Playing a person", icon: "people", items: [
           "Find someone by name, check weekly meetings in Actions and keep your draft when trying an idea.",

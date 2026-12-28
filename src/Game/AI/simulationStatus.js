@@ -141,6 +141,15 @@ export const setPendingProjectsJump = (value, campaignId) => {
 // Offered when that campaign is next opened, and applied or discarded by the
 // player (gameplay.js applyParkedTurn and discardKeptTurn, called by time.jsx).
 export const getParkedTurn = () => heldHere(parkedTurns);
+// Check again after saving a plan or preparing a retry. Only an explicit
+// whole-skip retry can replace the very turn the player was looking at.
+export const canBeginSkip = (retryOf = null) => (
+  !getParkedTurn()
+  && getHeldTurn(HELD_TURN.events) === retryOf
+  && !getHeldTurn(HELD_TURN.segment)
+  && !getHeldTurn(HELD_TURN.board)
+  && !getHeldTurn(HELD_TURN.checks)
+);
 export const parkFinishedTurn = (value) => {
   if (value?.applyArgs && typeof value.applyArgs === "object") parkedTurns.set(campaignOfHold(value), value);
 };

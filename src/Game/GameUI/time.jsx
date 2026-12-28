@@ -29,7 +29,7 @@ import "./timeline.css";
 import { LET_TIME_PASS, LIFE_OPEN, LifeDays, SKIP_PROGRESS } from "./life.jsx";
 import { livesAsPerson } from "../../runtime/person.js";
 import { applyParkedTurn, askForInteractive, canInterveneInLastTurn, declineInteractiveOffer, discardKeptTurn, goBackTo, heldSkipToRerun, interveneAfterEvent, loadParkedTurn, maybeGeneratePregameHistory, maybeOpenScenarioFronts, playCopiedRound, retryHeldPlayerEvents, retryPendingJumpSegment, retryPendingProjectsJump, retryPendingChecksJump, rollBackToSnapshot, simulateAutoJump, simulateTimelineJump } from "../AI/gameplayLazy.js";
-import { HELD_TURN, PARKED_TURN_STALE_NOTE, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
+import { HELD_TURN, PARKED_TURN_STALE_NOTE, canBeginSkip, discardHeldTurn, discardParkedTurn, getHeldTurn, getParkedTurn, isResponseBodyNote } from "../AI/simulationStatus.js";
 import { checksHeldError } from "../AI/turnChecks.js";
 import { describePlayerTurnFailures } from "../AI/playerTurnFailures.js";
 import { EVENT_IMPACT_KEYS } from "../../runtime/eventImpactKeys.js";
@@ -885,7 +885,7 @@ const HeldTurnNotice = ({ held, isRetrying, progressLabel, onRetry, onDiscard, o
                 <Button onClick={onCancel} data-guide-control="time-cancel-retry">
                 Cancel
                 </Button>
-            ) : notice.playerEvents ? null : (
+            ) : (
                 <Button disabled={isRetrying} risk onClick={onDiscard} data-guide-control="time-discard">
                 Discard the turn
                 </Button>
@@ -967,6 +967,7 @@ const TimelineSkipPanel = ({
     onApplyParked,
     onDiscardParked,
     parkedHeld = false,
+    checkingParked = false,
     onJump,
     onRetryHeld,
     onRetryWholeSkip,
@@ -990,6 +991,9 @@ const TimelineSkipPanel = ({
     // Time stands still while an interactive event is being played: the skips
     // wait for it to end or be set aside, as the engine does.
     const blocked = busy || sceneInProgress;
+    // A fresh skip would erase the unfinished turn. Offer its recovery actions
+    // first, including on the first render while reading this campaign's store.
+    const waiting = checkingParked || parkedHeld || Boolean(held);
     const unitToDays = { hours: 1 / 24, days: 1, weeks: 7, months: 30, years: 365 };
     const runCustomJump = () => {
         const amount = Number(customValue);
@@ -1008,10 +1012,10 @@ const TimelineSkipPanel = ({
     // war's own worker; typing again calls it off and begins again (AI/frontPrethink.js). Only at a war: with none
     // there is nothing to think through, and nothing is run.
     useEffect(() => {
-        if (choice !== "custom" || !customLanding || customDays < 1 || blocked) return undefined;
+        if (waiting || choice !== "custom" || !customLanding || customDays < 1 || blocked) return undefined;
         scheduleFrontsPrethink({ days: customDays, delay: 1500 });
         return undefined;
-    }, [choice, customDays, customLanding, blocked]);
+    }, [choice, customDays, customLanding, blocked, waiting]);
     const jumpOptions = [
         { label: "6 hours", sublabel: jumpLandingLabel(currentDate, 0.25), days: 0.25, control: "time-six-hours" },
         { label: "1 day", sublabel: jumpLandingLabel(currentDate, 1), days: 1, control: "time-day" },
@@ -1036,8 +1040,8 @@ const TimelineSkipPanel = ({
     const draft = usePlanDraft();
     const calendar = React.useRef(null);
     const span = automatic ? UNTIL_WEEKS * 7 : landing && duration;
-    const preview = useMemo(() => isOpen && person && !blocked && span
-        ? lifeSchedule(world, currentDate, span, draft) : null, [isOpen, person, blocked, span, world, currentDate, draft]);
+    const preview = useMemo(() => isOpen && person && !blocked && !waiting && span
+        ? lifeSchedule(world, currentDate, span, draft) : null, [isOpen, person, blocked, waiting, span, world, currentDate, draft]);
     const dated = preview && (preview.meetings.length + preview.late.length + preview.due.length);
     // Every mark is a day for short intervals, a week, month or year for
     // longer ones. Never allocate an array in proportion to a typed year.
@@ -1058,7 +1062,7 @@ const TimelineSkipPanel = ({
 
     return (
         <MapPanel title="Timeline" icon="time" isOpen={isOpen} onClose={onClose} sizeKey="timeline"
-            footer={
+            footer={!waiting && (
                 <div className="time-commit">
                     {!busy && !sceneInProgress && (
                         <>
@@ -1083,7 +1087,7 @@ const TimelineSkipPanel = ({
                     )}
                     <RequestsTodayCaption person={Boolean(person)} />
                 </div>
-            }>
+            )}>
             <div className="time-body">
                 {busy && (
                     <SkipProgressRow
@@ -1093,7 +1097,8 @@ const TimelineSkipPanel = ({
                         startedAt={progressStartedAt} />
                 )}
                 {error && <div className="time-warning" role="alert">{error}</div>}
-                {parkedHeld && (
+                {checkingParked && <div role="status">Loading…</div>}
+                {!checkingParked && parkedHeld && (
                     <div className="time-warning">
                         <div>A time skip finished while another campaign was open, so nothing from it has been saved yet.</div>
                         <div>Apply it to write it into this campaign without asking the model again, or discard it.</div>
@@ -1105,10 +1110,11 @@ const TimelineSkipPanel = ({
                         </div>
                     </div>
                 )}
-                {held && (
+                {!checkingParked && !parkedHeld && held && (
                     <HeldTurnNotice held={held} isRetrying={isRetryingHeld} progressLabel={progressLabel}
                         onRetry={onRetryHeld} onRetryWholeSkip={onRetryWholeSkip} onDiscard={onDiscardHeld} onCancel={onCancel} />
                 )}
+                {!waiting && <>
                 {modeSuggestion && (
                     <div className="time-warning">
                         <strong>Turns could be faster.</strong>
@@ -1183,6 +1189,7 @@ const TimelineSkipPanel = ({
                     <div className="time-calendar" ref={calendar} tabIndex={-1}>
                         <Schedule preview={preview} automatic={automatic} />
                     </div>}
+                </>}
             </div>
         </MapPanel>
     );
@@ -1601,6 +1608,7 @@ const DateWidget = ({
     // one (AI/gameplay.js loadParkedTurn): set means it waits for the player to
     // apply or discard it. Nothing of it has been written.
     const [parkedHeld, setParkedHeld] = useState(() => Boolean(getParkedTurn()));
+    const [checkingParked, setCheckingParked] = useState(true);
     const [isApplyingParked, setIsApplyingParked] = useState(false);
     // The structured-output ladder has now twice found the same lower method
     // working for this endpoint. Offered rather than applied: the app does the
@@ -1800,7 +1808,7 @@ const DateWidget = ({
 
     // retryDirective: a whole skip run again from a turn held on the player's
     // events, telling the model what failed the first time.
-    const runJump = async (days, mode = "jump", { retryDirective = "" } = {}) => {
+    const runJump = async (days, mode = "jump", { retryDirective = "", retryOf = null } = {}) => {
         // A held turn's retry holds the controller too: a skip started under it
         // would run a second turn from the same pre-jump world, and the later
         // write would replace the earlier. The panel greys the buttons out
@@ -1808,6 +1816,7 @@ const DateWidget = ({
         if (!gameData || days == null || isLoading || jumpAbortRef.current) {
             return;
         }
+        if (checkingParked || parkedHeld || (held && !retryOf) || !canBeginSkip(retryOf)) return;
         // What was being thought through ahead of time stops: the skip fights its own period now, and has whatever of
         // it was already thought through (AI/frontPrethink.js). Its length is the next one's to think through.
         stopFrontsPrethink();
@@ -2026,6 +2035,7 @@ const DateWidget = ({
     // For somebody living in it, what is still in the box of their plans counts (planDraft.js).
     const person = livesAsPerson(worldState) ? worldState.person : null;
     const passFor = async (begin) => {
+        if (checkingParked || parkedHeld || held || !canBeginSkip()) return;
         if (person) {
             try { await keepPlanDraft(); } catch (failure) {
                 console.warn("[life] the plan could not be saved.", failure);
@@ -2079,6 +2089,8 @@ const DateWidget = ({
             }
         }).catch((loadError) => {
             console.warn("[timeline] the kept skip could not be loaded.", loadError);
+        }).finally(() => {
+            if (current) setCheckingParked(false);
         });
         return () => {
             current = false;
@@ -2253,8 +2265,9 @@ const DateWidget = ({
     // there is nothing to undo; the new skip discards the held turn itself.
     const retryWholeSkip = async () => {
         if (isRetryingHeld || isLoading || held?.kind !== HELD_TURN.events) return;
+        const retryOf = getHeldTurn(HELD_TURN.events);
         const rerun = await heldSkipToRerun();
-        if (!rerun) {
+        if (!rerun || !retryOf) {
             setHeld(null);
             return;
         }
@@ -2262,7 +2275,7 @@ const DateWidget = ({
             events: (rerun.failures?.events ?? []).map((event) => event.title),
             orders: (rerun.failures?.orders ?? []).map((order) => order.title),
         });
-        await runJump(rerun.days, rerun.mode === "auto" ? "auto" : "jump", { retryDirective: rerun.directive });
+        await runJump(rerun.days, rerun.mode === "auto" ? "auto" : "jump", { retryDirective: rerun.directive, retryOf });
     };
 
     const acceptModeSuggestion = () => {
@@ -2980,6 +2993,7 @@ const DateWidget = ({
         onApplyParked={applyHeldParked}
         onDiscardParked={discardHeldParked}
         parkedHeld={parkedHeld}
+        checkingParked={checkingParked}
         onJump={(days) => passFor(() => latestJump.current(days, "jump"))}
         onUntil={person ? () => passFor(passUntil) : null}
         person={person}

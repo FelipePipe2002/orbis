@@ -5,6 +5,12 @@ The in-game UI is a flat set of `position: fixed` React components layered over 
 - Shell & mount point: `src/App.jsx` (`GameApp`) renders `<UI>` = `src/Game/GameUI/main.jsx` once `isReady`, passing `mapRef`, `isGlobeEnabled`, `isTerrainEnabled`, and their setters.
 - Related pages: [World state](world-state.md) · [AI gameplay pipeline](ai-overview.md) · [Map rendering](game-map.md) · [Library & scenarios runtime](runtime-services.md) · [Diplomacy & chat](ai-overview.md)
 
+### A turn is waiting
+
+Open Timeline to finish a pending turn. If a skip finished while you were in another campaign, **Apply the time skip** uses the result you already generated. A failed step offers a retry. If your own events failed, you can retry those events, retry the whole skip or keep the result. **Discard** gives up the pending result and leaves the date alone.
+
+Timeline checks for a saved result when you open the campaign. Until you deal with it, the controls for a fresh skip stay out of the way. Choosing a new duration cannot silently throw away an earlier result.
+
 ### How to play
 
 A new game offers a tutorial once setup is complete. Choose **Start tutorial** to begin or **Not now** to skip it for this game. Check **Don’t ask again** with either choice to stop invitations for that mode on this device. Character and government games remember separate choices. Resuming, importing or copying a game skips the invitation.
