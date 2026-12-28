@@ -249,7 +249,7 @@ const aheadTold = (ahead) => (ahead.length ? `[What comes about in these days by
 const justTold = (page) => (page ? `[How the last hours ended, earlier on this same day. Some hours have passed since: it is another place or another matter now, told in other words]\n${text(page, 900)}` : "");
 const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")} ${elsewhere.length > 1 ? "are" : "is"} somewhere else in these days, and people wonder where: where a plan or a visit is told, they are not there, not seen and not heard.` : "");
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
-export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
+export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
   const known = [...person.people, ...named].map((one) => one.name);
@@ -320,7 +320,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       }),
     },
     systemPrompt: [
-      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore }),
+      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
@@ -332,7 +332,7 @@ export const buildPlansRequest = (person, { stop = "", justNow = "", ahead = [],
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     // ("At my flat" was the flat of the last man named.)
-    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map(withRecord).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
+    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${calendar ? `${calendar}\n` : ""}${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map(withRecord).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
   };
 };
 

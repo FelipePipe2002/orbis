@@ -19,6 +19,7 @@ import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
+import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { learntField } from "./personLore.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -150,7 +151,7 @@ const inConfidence = personal => [
 const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
-export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
+export const buildTalkRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one.animal) return {
     tool: { name: "submit_reply", description: "The animal’s reaction.", schema: record({
@@ -211,7 +212,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
-      whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date),
+      whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date), todayForTalk(person, one, { life, date }),
       // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
       loreShared(person, one, shared),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
@@ -232,7 +233,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
 // What they say, by itself and in plain words, as in any talk: the turns are the talk so far. What it settles is read from it afterwards
 // (buildTalkRequest `said`). (Asked for in a form between "what goes through their head" and "which work was offered", a flatmate who had
 // been cooked a dinner said: "It was acceptable.")
-export const buildSaidRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
+export const buildSaidRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one.animal) return {
     systemPrompt: [`This is a life game: a player speaks for ${person.name}. You are an animal: you cannot speak. As ${one.name}, ${one.is}, react to the latest action or sound.`,
@@ -249,6 +250,7 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
   const absent = related.length && !related.some(page =>
     person.diary.some(entry => entry.id === page.id && wasThere(entry, who, person)));
   const lines = one.talk.slice(-TURNS_READ);
+  const today = todayForTalk(person, one, { life, date });
   const earlier = previousTalk(lines, one, person.name, date);
   const turns = earlier ? [{ me: true, text: earlier }] : [];
   let lastDate = earlier ? lines.find((line) => line.date && line.date !== date)?.date : "";
@@ -281,7 +283,7 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
       absent ? "You were not there with the player for that. Unless your own notes above give you first-hand knowledge, you have none. Say so briefly. You can offer to ask. Give no invented observations or details." : "",
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    turns: [...turns, { me: true, text: `${date && lastDate && lastDate !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
+    turns: [...turns, { me: true, text: `${today ? `${today}\n` : ""}${date && lastDate && lastDate !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
   };
 };
 // (Its words between quotation marks all the same, now and then: between asterisks is what is done, and the rest is said.)
