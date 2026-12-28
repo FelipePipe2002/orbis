@@ -1061,7 +1061,7 @@ const TimelineSkipPanel = ({
     };
 
     return (
-        <MapPanel title="Timeline" icon="time" isOpen={isOpen} onClose={onClose} sizeKey="timeline"
+        <MapPanel title="Timeline" icon="time" isOpen={isOpen} onClose={onClose} sizeKey="timeline" tall={!waiting}
             footer={!waiting && (
                 <div className="time-commit">
                     {!busy && !sceneInProgress && (

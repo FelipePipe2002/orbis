@@ -51,7 +51,7 @@ function CastFields({ row, edit, linked, original }) {
     </>;
 }
 
-function EventFields({ row, edit, draft, original }) {
+function EventFields({ row, edit, draft, original, onChange }) {
     const set = changes => edit({ ...row, ...changes });
     const field = name => ({ field: name, value: row[name], set: text => set({ [name]: text }) });
     const pause = Boolean(row.opens) || row.opens === "" && original?.opens !== "";
@@ -78,6 +78,11 @@ function EventFields({ row, edit, draft, original }) {
         <div>
             <Field label="What must still be true" field="needs" area rows={2} value={list(row.needs).join("\n")} set={text => set({ needs: text.split("\n") })} />
             <small>One condition per line. If the player changes it, the story can change too.</small>
+        </div>
+        <div>
+            <Field label="Objects and places in this story" field="things" area rows={2}
+                value={list(draft.things).join("\n")} set={text => onChange({ ...draft, things: text.split("\n") })} />
+            <small>One name per line, shared by all events. Use the same name in a condition so the game can check it when the player mentions it.</small>
         </div>
         {earlier.length > 0 && <fieldset>
             <legend>Earlier events</legend>
@@ -133,7 +138,7 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
             </div>
             <div key={kind + row.id} className="oh-author-fields">
                 {cast ? <CastFields row={row} edit={edit} linked={linked} original={original?.cast?.[row.id]} />
-                    : <EventFields row={row} edit={edit} draft={draft} original={original?.story?.find(one => one.id === row.id)} />}
+                    : <EventFields row={row} edit={edit} draft={draft} onChange={onChange} original={original?.story?.find(one => one.id === row.id)} />}
                 {linked ? <small>Used elsewhere in this scenario. Remove those links first.</small> : confirm ? (
                     <div className="oh-author-line">
                         <strong>Remove this entry?</strong>

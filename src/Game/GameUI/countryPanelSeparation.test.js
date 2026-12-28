@@ -14,6 +14,13 @@ test("Advisor no longer owns the Stats/Country panel", () => {
   assert.match(advisor, /Advisor is its own system/);
 });
 
+test("the desktop stats button names both modes and leaves a row for its label", () => {
+  assert.match(read("other.jsx"), /label=\{personName \? "Myself" : "Country"\}/);
+  const frame = read("orbis/frame.css");
+  assert.match(frame, /\.orb-country \.orb-letter \{[^}]*height: 1\.6rem/);
+  assert.match(frame, /\.orb-tool\.orb-country \{[^}]*width: max-content/);
+});
+
 test("standalone player flag opens an independent country drawer", () => {
   const main = read("main.jsx");
   const other = read("other.jsx");

@@ -98,7 +98,7 @@ import { createActivationHandOff } from "../../runtime/afterActivation.js";
 import { createWorkInProgress } from "../../runtime/workInProgress.js";
 import PersonCreator from "./PersonCreator.jsx";
 import CastPicker from "./CastPicker.jsx";
-import { livesInWorld } from "../../runtime/lifeWorld.js";
+import { backdropMayClose, creatorDrafts, lifeForPicker } from "./newGamePicker.js";
 import { worldWithPerson } from "../../runtime/person.js";
 import { normalizeLifeGuide } from "../../runtime/lifeGuide.js";
 import { LifeGuideEditor } from "./LifeGuideEditor.jsx";
@@ -2559,7 +2559,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           .catch(() => {});
         setPickerGroups(scenarioGroupsFor(details?.data?.world));
         // A scenario made to be lived in opens on its people (runtime/lifeWorld.js).
-        const life = livesInWorld(details?.data?.world);
+        const life = lifeForPicker(details?.data?.world);
         setPickerLife(life);
         if (life) setPickerTab("person");
         // Load custom region geometry so the map renders the scenario's actual
@@ -3620,6 +3620,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
     });
   };
   const [countryPicker, setCountryPicker] = useState(null);
+  const drafts = useMemo(() => countryPicker && creatorDrafts(), [countryPicker]);
   const [countryOptions, setCountryOptions] = useState([]);
   const [customRegionData, setCustomRegionData] = useState(null);
   // The picked scenario's region-id -> owner map. Scenarios that reassign stock
@@ -3648,7 +3649,10 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   // Which opening of the picker its loads belong to (handleScenarioPlay).
   const [pickerRequest] = useState(createLatestRequest);
 
-  const closeCountryPicker = () => {
+  const closeCountryPicker = (backdropClick) => {
+    // Only the backdrop passes a click. Explicit Cancel and Back still work
+    // after an edit or when the difficulty step is open.
+    if (backdropClick && !backdropMayClose(drafts, difficultyPick)) return;
     // Done keeps the country the Workshop chose for this fresh game.
     if (playGameId) offerTutorial(playGameId, "government");
     pickerRequest.cancel();
@@ -3709,7 +3713,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   // menu has no way to be closed at startup but by opening a game.)
   useBackToClose(menuOpen && menuOverGame && Boolean(activeGame), enterActiveGame);
   useBackToClose(Boolean(editorKind && editorDetails && editorState) && !isMapEditorOpen, closeEditor);
-  useBackToClose(Boolean(countryPicker), closeCountryPicker);
+  useBackToClose(Boolean(countryPicker), () => closeCountryPicker());
   // The difficulty step goes back to the country step, as its own Back does.
   useBackToClose(Boolean(countryPicker && difficultyPick), () => setDifficultyPick(null));
   useBackToClose(Boolean(missingScenarioGame), () => setMissingScenarioGame(null));
@@ -4387,9 +4391,10 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                 {pickerTab === "person" && !playGameId ? (
                   <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
                     {pickerLife ? (
-                      <CastPicker life={pickerLife} world={countryPicker.name} isMobile={isMobile} busy={isBusy} onCreate={(person) => setDifficultyPick({ person })} onCancel={() => { closeCountryPicker(); setPickerTab("country"); }} />
+                      <CastPicker life={pickerLife} world={countryPicker.name} draft={drafts?.person} countryOptions={countryOptions} isMobile={isMobile} busy={isBusy} onCreate={(person) => setDifficultyPick({ person })} onCancel={() => { closeCountryPicker(); setPickerTab("country"); }} />
                     ) : (
                       <PersonCreator
+                        draft={drafts?.person}
                         countryOptions={countryOptions}
                         busy={isBusy}
                         onCreate={(person) => setDifficultyPick({ person })}
@@ -4430,6 +4435,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                       {pickerGroups.length ? "Or make a new group" : "Make a group"}
                     </div>
                     <FactionCreator
+                      draft={drafts?.group}
                       mode="group"
                       regionsGeojson={customRegionData}
                       ownerOverrides={pickerOwnerOverrides}
@@ -4443,6 +4449,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                 ) : pickerTab === "group" && !playGameId ? (
                   <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflowY: "auto" }}>
                     <FactionCreator
+                      draft={drafts?.group}
                       mode="group"
                       regionsGeojson={customRegionData}
                       ownerOverrides={pickerOwnerOverrides}
@@ -4479,7 +4486,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                       <button
                         type="button"
                         className="oh-tap-row"
-                        onClick={closeCountryPicker}
+                        onClick={() => closeCountryPicker()}
                         style={touchFit({
                           ...themeButtonStyle,
                           background: "var(--orb-raised)",

@@ -15,6 +15,7 @@ import { lazy, Suspense, useState } from "react";
 import { createPortal } from "react-dom";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
+import { useDraft } from "./newGamePicker.js";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 
 // The editor's flag picker drops in unchanged — it is prop-driven and pulls in no
@@ -57,14 +58,14 @@ const GROUP_CREATOR_TEXTS = {
   noAreaText: "The group starts with no area on the map. It can take one as the story goes.",
 };
 
-const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackground = null, colors = null, onCreate, onCancel, busy, mode = "faction" }) => {
+const FactionCreator = ({ regionsGeojson, ownerOverrides = null, customBackground = null, colors = null, onCreate, onCancel, busy, mode = "faction", draft }) => {
   const group = mode === "group";
-  const [name, setName] = useState("");
-  const [color, setColor] = useState("#a1a1aa");
-  const [flag, setFlag] = useState(null); // string (URL / data URL) or null
-  const [lore, setLore] = useState("");
-  const [landless, setLandless] = useState(true);
-  const [regionIds, setRegionIds] = useState(() => new Set());
+  const [name, setName] = useDraft(draft, "name", "");
+  const [color, setColor] = useDraft(draft, "color", "#a1a1aa");
+  const [flag, setFlag] = useDraft(draft, "flag", null);
+  const [lore, setLore] = useDraft(draft, "lore", "");
+  const [landless, setLandless] = useDraft(draft, "landless", true);
+  const [regionIds, setRegionIds] = useDraft(draft, "regionIds", new Set());
   const [flagOpen, setFlagOpen] = useState(false);
   // On a phone, Back closes the flag picker and leaves the form as it was.
   useBackToClose(flagOpen, () => setFlagOpen(false));

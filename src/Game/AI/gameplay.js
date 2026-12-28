@@ -547,7 +547,7 @@ import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequ
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, matterPeers, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
 import { STORY_INSTEAD_TASK, STORY_PAPER_TASK, STORY_SETTLES_TASK, STORY_TOUCHED_TASK, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest as buildStoryTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf as reportOfPages, settledOn } from "./personStory.js";
-import { asKnown, belongsTo, openingAt, asTaught, lessonDays, atSchool, capAt, castNamed, castNow, castOf, leavesSchool, pointOf, restless, placeInWorld, settles, stageAt, isFar, isLost, isUnsettled, isNamedIn, isPupil, livesAmong, metIn, peersOf, busyOn, schoolWork, scenesFor, termAt, thereIn, tagsOn, withLeft, withSheet, factsAhead, factsAt, fallenOf, isAlive, livesInWorld, normalizeStoryNow, stageTold, storyDue, storyThroughHold, withStory } from "../../runtime/lifeWorld.js";
+import { asKnown, belongsTo, openingAt, asTaught, lessonDays, atSchool, capAt, castNamed, castNow, castOf, leavesSchool, pointOf, reconsiderStory, restless, placeInWorld, settles, stageAt, isFar, isLost, isUnsettled, isNamedIn, isPupil, livesAmong, metIn, peersOf, busyOn, schoolWork, scenesFor, termAt, thereIn, tagsOn, withLeft, withSheet, factsAhead, factsAt, fallenOf, isAlive, livesInWorld, normalizeStoryNow, stageTold, storyDue, storyThroughHold, withStory } from "../../runtime/lifeWorld.js";
 import { PERSON_AFAR_TASK, PERSON_SIGNS_TASK, PERSON_TIMES_TASK, buildAfarRequest, buildSignsRequest, buildTimesRequest, farAway, hasChanged, mattersOf, needsSigns, readAfar, readSigns, readTimes } from "./personTimes.js";
 import { PERSON_NEXT_WANTS_TASK, PERSON_WANTS_TASK, buildNextWantsRequest, buildWantsRequest, readWants, wishersNow, withNextWants } from "./personWants.js";
 import { PERSON_GIFTS_TASK, PERSON_NEEDS_TASK, PERSON_OTHERS_TASK, buildGiftsRequest, buildNeedsRequest, buildOthersRequest, lackingSkills, readGifts, readNeeds, readOthers } from "./personSkills.js";
@@ -20764,10 +20764,12 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (over.length) storyNow = withStory(storyNow, { points: over.map((point) => ({ id: point.id, standing: "done" })) }, { date: from });
   let points = life ? storyDue(life, storyNow, person, { from: since, to: targetDate }).filter(isBeforeStop) : [];
   // (What rests on something that came otherwise is thought over before it comes.)
-  const uneasy = life ? restless(points, storyNow) : [];
-  if (uneasy.length) {
+  if (life && restless(points, storyNow).length) {
     phases.enter("living", { label: "Seeing what goes on around you" });
-    for (const point of uneasy) storyNow = await withPointThought(point, storyNow, { ...personContextOf(bundle), date: from }, { signal });
+    storyNow = await reconsiderStory(points, storyNow, {
+      date: from,
+      reconsider: (point, now) => withPointThought(point, now, { ...personContextOf(bundle), date: from }, { signal }),
+    });
     points = storyDue(life, storyNow, person, { from: since, to: targetDate }).filter(isBeforeStop);
   }
   // (And whose great moments are theirs, too, by what they have been through with them: personJoins.js.)

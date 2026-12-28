@@ -19,7 +19,11 @@
 .orb-tool, .orb-search { position: fixed; z-index: 9997; }
 .orb-tool.orb-menu { z-index: 9999; }
 .orb-tool.orb-right { width: 4rem; min-height: 4rem; padding: var(--orb-1); }
-.orb-country .orb-letter { width: 100%; height: 40px; }
+.orb-country .orb-letter { width: 100%; height: 1.6rem; }
+@media (min-width: 768px) and (pointer: fine) {
+  .orb-tool.orb-country { width: max-content; min-width: 4rem; max-width: 10rem; }
+  .orb-country > span:not(.orb-letter) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+}
 .orb-tool[aria-expanded="true"], .orb-tool[aria-pressed="true"] { border-color: var(--orb-line-chosen); background: var(--orb-raised); }
 .orb-tools { justify-content: center; min-height: 34px; }
 .orb-tools > .orb-button { flex: 1 1 0; border-radius: 0; }

@@ -121,6 +121,7 @@ const Other = memo(function Other({ dockStyle = DEFAULT_DOCK_STYLE, active = fal
     return (
         <Tool
           className="orb-right orb-country"
+          label={personName ? "Myself" : "Country"}
           title={personName ? "Myself" : `${displayName} · Open country panel`}
           aria-label={personName ? "Myself" : `Open ${displayName} country panel`}
           aria-expanded={active}

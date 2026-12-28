@@ -74,6 +74,7 @@ const NEW_UPDATES = [
           "Use Time beside the date to choose how far to go. Events shows progress and then the latest round.",
           "Before time passes, check which drafts will go, which orders are queued and when your meetings fall.",
           "Finish or discard a waiting turn in Timeline before starting another.",
+          "Switching tabs keeps your new person or group. On desktop, open Myself or Country to see your stats.",
           "Choose Z.ai in AI settings to play with GLM-5.3-Flash using your Standard API key.",
         ] },
         { heading: "Playing a person", icon: "people", items: [
@@ -111,6 +112,8 @@ const NEW_UPDATES = [
           "Practising a skill can unlock new abilities. Find them in Myself and try them in your next plan.",
           "A scenario can now keep score when you face a rival. Check the standings in Myself.",
           "In the Scenario Editor, open World to create a cast, choose playable characters and plan story events.",
+          "In the editor, name objects and places that matter to later events. Playable roles now keep their job up to date.",
+          "When a planned event moves or is cancelled, later events respect what happened first.",
         ] },
         { heading: "Running a government", icon: "flag", items: [
           "Projects can advance quietly. Their history only links to events that concern them.",

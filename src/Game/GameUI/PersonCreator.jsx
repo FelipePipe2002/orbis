@@ -12,6 +12,7 @@ import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, perso
 import { readCharacterText } from "../AI/gameplayLazy.js";
 import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
+import { countryForPerson, useDraft } from "./newGamePicker.js";
 
 const LABEL = { color: "var(--orb-text)", display: "block", fontSize: "var(--orb-small)", fontWeight: 700, marginBottom: "0.3rem" };
 const FIELD = { background: "var(--orb-sunken)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-text)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-base)", minHeight: "2.5rem", padding: "0.55rem 0.7rem", width: "100%" };
@@ -37,9 +38,9 @@ const TEXT_MOST = 60000;
 const isJson = (text) => /^\s*(?:```\w*\s*)?\{/.test(text);
 // The whole form out of what the player has written: a character as text, however long and in whatever form, or a JSON; and what to give
 // another AI so that it writes one (runtime/personImport.js).
-const FromText = ({ life, world, first, busy, onRead }) => {
-  const [open, setOpen] = useState(false);
-  const [pasted, setPasted] = useState("");
+const FromText = ({ life, world, first, busy, onRead, draft }) => {
+  const [pasted, setPasted] = useDraft(draft, "pasted", "");
+  const [open, setOpen] = useState(Boolean(pasted));
   const [told, setTold] = useState([]);
   const [copied, setCopied] = useState("");
   const [step, setStep] = useState("");
@@ -90,14 +91,16 @@ const FromText = ({ life, world, first, busy, onRead }) => {
   );
 };
 
-// `draft`: a Map of whoever shows the form. What has been typed stays there, for a form that is drawn anew: turned to phone width, one
-// with a story of thirty thousand letters in it came back empty.
-const useDraft = (draft, key, first) => {
-  const [value, setValue] = useState(() => draft?.get(key) ?? first);
-  useEffect(() => { draft?.set(key, value); }, [draft, key, value]);
-  return [value, setValue];
-};
-// `life`: a scenario's own world to live in (runtime/lifeWorld.js), which has its own country, money and days to begin on.
+export const PersonCountry = ({ options, chosen, onChoose }) => (
+  <label><span style={LABEL}>Your country</span>
+    <select value={chosen} disabled={!options.length} onChange={event => onChoose(event.target.value)} style={FIELD}>
+      <option value="" style={OPTION}>{options.length ? "Choose a country…" : "No countries found."}</option>
+      {options.map(entry => <option key={entry.code} value={entry.code} style={OPTION} data-no-translate>{entry.name}</option>)}
+    </select>
+  </label>
+);
+
+// A scenario may supply its own country, money and days to begin on.
 const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, world = "", draft = null, onCreate, onCancel, busy }) => {
   const [start, setStart] = useDraft(draft, "start", life?.starts?.[0]?.date ?? "");
   const [name, setName] = useDraft(draft, "name", "");
@@ -112,7 +115,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const [unit, setUnit] = useDraft(draft, "unit", "");
   const [skills, setSkills] = useDraft(draft, "skills", []);
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
-  const chosen = life ? life.country : country || options.find((entry) => entry.code === defaultCountry || entry.name === defaultCountry)?.code || "";
+  const chosen = countryForPerson({ life, options, country, defaultCountry });
   const amount = Number(pay.replace(/[^\d]/g, "")) || 0;
   // (On any day from the first the scenario knows: 1 September, for whoever wants to begin with the train to school.)
   const first = useMemo(() => (life?.starts ?? []).map((entry) => entry.date).sort(compareGameDates)[0] ?? "", [life]);
@@ -121,9 +124,9 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const fill = (person) => {
     setName(person.name); setAbout(person.about); setLoreText(person.loreText); setTrueName(person.trueName); setTown(person.town); setRules(person.rules); setOpening(person.opening); setSkills(person.skills);
     if (person.date && life) setStart(person.date);
-    if (life) return;
-    setPay(person.pay); setUnit(person.unit);
-    const land = person.country.toLowerCase();
+    if (!life) { setPay(person.pay); setUnit(person.unit); }
+    if (life?.country) return;
+    const land = String(person.country ?? "").toLowerCase();
     setCountry(options.find((entry) => [entry.name, entry.code].some((said) => String(said).toLowerCase() === land))?.code ?? "");
   };
   const submit = (event) => {
@@ -135,22 +138,18 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
       {!life && <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>}
-      <FromText life={life} world={world} first={first} busy={busy} onRead={fill} />
+      <FromText life={life} world={world} first={first} busy={busy} onRead={fill} draft={draft} />
       <div style={PAIR}>
         <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={life ? "" : "Carlos Gomez"} style={FIELD} /></label>
-        {life ? life.starts?.length > 1 && <div style={{ display: "grid", gap: "0.4rem" }}><label><span style={LABEL}>When it begins</span>
+        {!life?.country && <PersonCountry options={options} chosen={chosen} onChoose={setCountry} />}
+        {life?.starts?.length > 1 && <div style={{ display: "grid", gap: "0.4rem" }}><label><span style={LABEL}>When it begins</span>
           <select value={life.starts.some((entry) => entry.date === start) ? start : ""} onChange={(event) => { if (event.target.value) setStart(event.target.value); }} style={FIELD}>
             {!life.starts.some((entry) => entry.date === start) && <option value="" style={OPTION}>A day of my own</option>}
             {life.starts.map((entry) => <option key={entry.date} value={entry.date} style={OPTION} data-no-translate>{entry.says}</option>)}
           </select></label>
           <input type="date" aria-label="The day it begins" value={start} min={first} onChange={(event) => setStart(event.target.value)} style={{ ...FIELD, colorScheme: "dark" }} />
           {isDay ? life.stages?.day && <span style={{ ...HINT, marginTop: 0 }}><span>The school year begins on</span>{" "}<span data-no-translate>{formatGameDateReadable(`${start.slice(0, 4)}-${life.stages.day}`, "D MMMM")}</span></span> : <span role="alert" style={{ ...HINT, color: "var(--orb-brass-bright)", marginTop: 0 }}><span>Choose a day from this one on:</span>{" "}<span data-no-translate>{formatGameDateReadable(first, "D MMMM YYYY")}</span></span>}
-        </div> : <label><span style={LABEL}>Your country</span>
-          <select value={chosen} onChange={(event) => setCountry(event.target.value)} style={FIELD}>
-            <option value="" style={OPTION}>Choose a country…</option>
-            {options.map((entry) => <option key={entry.code} value={entry.code} style={OPTION} data-no-translate>{entry.name}</option>)}
-          </select>
-        </label>}
+        </div>}
       </div>
       <label><span style={LABEL}>Who you are</span>
         <textarea value={about} rows={4} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />

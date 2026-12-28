@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, storyThroughHold, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, reconsiderStory, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, storyThroughHold, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
 import { isFirstTurn, normalizePerson, worldWithPerson } from "./person.js";
 import { addGameDays } from "./gameDates.js";
 
@@ -141,6 +141,67 @@ test("only what names somebody or something the player had to do with can be tou
   assert.deepEqual(fallenOf(more.story.find((point) => point.id === "later"), now).map((one) => one.words), ["I hide it"]);
   assert.deepEqual(restless(more.story.filter((point) => !point.yearly), now).map((point) => point.id), ["fire", "later"]);
   assert.deepEqual(factsAhead(more, null, "2001-02-01", { said: "Orr's grave" }), [], "whoever is dead is not there to be named");
+});
+
+test("an explicit earlier event can cancel a later choice even when the author entered no conditions", () => {
+  const crossing = { id: "crossing", rests: ["bridge"], date: "2026-04-08", who: ["Rae"], opens: "Stop the lorry?" };
+  const now = withStory(null, { points: [{ id: "bridge", standing: "off" }] });
+  assert.deepEqual(restless([crossing], now), [crossing]);
+  for (const earlier of [
+    { id: "bridge", standing: "done" },
+    { id: "bridge", standing: "done", how: "A different design was chosen." },
+    { id: "bridge", standing: "changed", how: "The bridge is narrower." },
+  ]) assert.deepEqual(restless([crossing], withStory(null, { points: [earlier] })), []);
+  assert.deepEqual(restless([crossing], null), [], "a missing record in an older save is not a cancellation");
+  for (const standing of ["done", "changed", "off"]) {
+    assert.deepEqual(restless([crossing], withStory(now, { points: [{ id: "crossing", standing }] })), []);
+  }
+});
+
+test("a lost prerequisite removes its whole chain of choices on short and long skips alike", async () => {
+  const world = { story: [
+    { id: "delivery", date: "2026-04-12", rests: ["crossing"], who: ["Rae"], opens: "Sign for the delivery?" },
+    { id: "crossing", date: "2026-04-08", rests: ["permit", "bridge"], needs: [], who: ["Rae"], opens: "Stop the lorry?" },
+    { id: "bridge", date: "2026-04-06", needs: ["The road is ready."], who: ["Rae"] },
+    { id: "fair", date: "2026-04-14", rests: ["permit"], who: ["Rae"], opens: "Buy a ticket?" },
+  ] };
+  const person = { name: "Rae" };
+  const start = withStory(null, { points: [{ id: "permit", standing: "done" }], fallen: [{ fact: "The road is ready.", words: "The road washed out." }] });
+  const play = async (now, from, to) => {
+    const due = storyDue(world, now, person, { from, to });
+    return reconsiderStory(due, now, { date: from, reconsider: async (point, known) => {
+      assert.equal(point.id, "bridge", "an explicit link alone needs no model call");
+      return withStory(known, { points: [{ id: point.id, standing: "off" }] }, { date: from });
+    } });
+  };
+  const from = "2026-04-01";
+  const to = "2026-04-16";
+  const first = await play(start, from, "2026-04-09");
+  assert.equal(first.points.delivery, undefined);
+  const resumed = await play(JSON.parse(JSON.stringify(first)), "2026-04-09", to);
+  const together = await play(start, from, to);
+  for (const now of [resumed, together]) {
+    for (const id of ["bridge", "crossing", "delivery"]) assert.equal(now.points[id].standing, "off");
+    const left = storyDue(world, now, person, { from, to });
+    assert.deepEqual(left.map(point => point.id), ["fair"]);
+    assert.equal(storyHolds(left).id, "fair");
+  }
+  assert.deepEqual(Object.keys(start.points), ["permit"]);
+});
+
+test("an event with its own facts can still be revised when a linked predecessor disappears", async () => {
+  const now = withStory(null, { points: [{ id: "bridge", standing: "off" }] });
+  const points = [
+    { id: "crossing", rests: ["bridge"], needs: ["A boat is available."] },
+    { id: "delivery", rests: ["crossing"] },
+  ];
+  const amended = await reconsiderStory(points, now, { date: "2026-04-01", reconsider: async (point, known) => {
+    assert.equal(point.id, "crossing");
+    return withStory(known, { points: [{ id: point.id, standing: "changed", how: "A ferry crosses." }] });
+  } });
+  assert.equal(amended.points.crossing.how, "A ferry crosses.");
+  assert.equal(amended.points.delivery, undefined, "the delivery can still go ahead");
+  assert.deepEqual(restless(points, amended), []);
 });
 
 test("what rests on something that came otherwise is thought over, and comes as it was mended", () => {

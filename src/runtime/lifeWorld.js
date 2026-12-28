@@ -421,8 +421,32 @@ export const factsAhead = (life, storyNow, date, { said = "", but = "", most = 6
 };
 // What of a point's own facts has fallen: [{ fact, words }].
 export const fallenOf = (point, storyNow) => normalizeStoryNow(storyNow).fallen.filter((one) => list(point.needs).includes(one.fact));
-// Those that are due and have lost a fact, or rest on something that came otherwise: they have to be thought over before they come.
-export const restless = (due, storyNow) => { const now = normalizeStoryNow(storyNow); return due.filter((point) => list(point.needs).length && !now.points[point.id] && (fallenOf(point, now).length > 0 || list(point.rests).some((id) => !cameSo(id, now)))); };
+// A link on its own just requires that the earlier event happened. A different
+// ending still counts, and an old save may have no record of the event at all.
+// Where the author also wrote conditions, the story can still find another way.
+const needsReview = (point, now) => {
+  if (now.points[point.id]) return false;
+  const facts = list(point.needs);
+  if (!facts.length) return list(point.rests).some((id) => now.points[id]?.standing === "off");
+  return now.fallen.some((one) => facts.includes(one.fact)) || list(point.rests).some((id) => !cameSo(id, now));
+};
+export const restless = (due, storyNow) => {
+  const now = normalizeStoryNow(storyNow);
+  return due.filter((point) => needsReview(point, now));
+};
+
+// Walk the full calendar from storyDue in order. Cancelling a bridge opening
+// can also cancel tomorrow's crossing and next week's delivery in the same skip.
+export const reconsiderStory = async (due, storyNow, { date, reconsider }) => {
+  let now = normalizeStoryNow(storyNow);
+  for (const point of due) {
+    if (!needsReview(point, now)) continue;
+    now = list(point.needs).length
+      ? await reconsider(point, now)
+      : withStory(now, { points: [{ id: point.id, standing: "off" }] }, { date });
+  }
+  return now;
+};
 // `told`: { points: [{ id, standing, how }], open, changes: [text] }
 export const withStory = (storyNow, told, { date = "" } = {}) => {
   const now = normalizeStoryNow(storyNow);

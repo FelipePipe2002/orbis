@@ -1,16 +1,11 @@
 /*! Open Historia — native eligibility and exactly-once resolution for scenario scripted events © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 
+import { compareGameDates, gameDateDayNumber } from "../../runtime/gameDates.js";
+
 const text = (value) => String(value ?? "").trim();
 const lower = (value) => text(value).toLowerCase();
 const array = (value) => Array.isArray(value) ? value : [];
 const record = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
-
-const dateKey = (iso) => {
-  const match = /^(-?)(\d{1,4})-(\d{2})-(\d{2})$/.exec(text(iso));
-  if (!match) return null;
-  const value = Number(match[2]) * 10000 + Number(match[3]) * 100 + Number(match[4]);
-  return match[1] ? -value : value;
-};
 
 const activePolityExists = (world, id) => {
   const key = text(id);
@@ -103,11 +98,6 @@ const effectiveRegionController = (world, condition) => {
   }
   return text(condition?.baseOwner);
 };
-
-const resolvedScriptedState = (resolvedState, pendingState) => ({
-  ...normalizeScriptedEventState(resolvedState),
-  ...record(pendingState),
-});
 
 export const normalizeScriptedEventState = (value) => {
   const source = record(value);
@@ -394,14 +384,18 @@ export const planScriptedEvents = (eventsInput, {
   const resolutions = [];
   const eligible = [];
 
-  for (const event of array(eventsInput)) {
+  // The world can postpone a vote until after the budget that depends on it.
+  // Keep the author's order for ties. A retry may already have rolled the
+  // whole stretch, but a condition can only see results reached so far.
+  const reached = { ...resolved };
+  const ordered = [...array(eventsInput)].sort((a, b) => compareGameDates(a?.date, b?.date));
+  for (const event of ordered) {
     const id = text(event?.id);
     if (!id || resolved[id]) continue;
 
     let resolution = pending[id];
     if (!resolution || !["fired", "skipped"].includes(lower(resolution.outcome))) {
-      const stateForConditions = resolvedScriptedState(resolved, pending);
-      resolution = resolutionFor(event, world, random, stateForConditions);
+      resolution = resolutionFor(event, world, random, reached);
       if (resolution.outcome === "fired" && array(event?.outcomes).length) {
         const branch = selectWeightedOutcome(event, random);
         if (branch.error) {
@@ -429,6 +423,7 @@ export const planScriptedEvents = (eventsInput, {
       resolution = { ...resolution, event };
     }
 
+    reached[id] = pending[id];
     const withEvent = { ...resolution, event };
     resolutions.push(withEvent);
     if (withEvent.outcome === "fired") eligible.push(eventWithSelectedOutcome(event, withEvent));
@@ -439,14 +434,14 @@ export const planScriptedEvents = (eventsInput, {
 
 export const commitScriptedEventPlan = (resolvedState, plan, { throughDate = "" } = {}) => {
   const state = normalizeScriptedEventState(resolvedState);
-  const through = dateKey(throughDate);
+  const through = gameDateDayNumber(throughDate);
   const fired = [];
   const skipped = [];
 
   for (const resolution of array(plan?.resolutions)) {
     const event = resolution?.event;
     const id = text(event?.id);
-    const eventKey = dateKey(event?.date);
+    const eventKey = gameDateDayNumber(event?.date);
     if (!id || eventKey === null || through === null || eventKey > through || state[id]) continue;
 
     const persisted = {

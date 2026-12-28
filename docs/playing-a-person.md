@@ -356,9 +356,17 @@ The facts table reads that day's conversations. It asks for the exact words that
 
 ### Make a cast and a story
 
+If the scenario leaves the country open, both a new person and a member of the cast can choose one. A country specified for the role takes priority over the scenario country. Removing the last cast member and event in a simple scenario restores the usual choice of modes. Switching tabs while creating a new person or group keeps the draft until you start or cancel.
+
+Editing a playable role updates inherited work and biography text. The editor treats text identical to the previous role as inherited and keeps a separately written description.
+
 In **Scenario Editor → World → Lives and stories**, choose **Add person**. Give each person a different name and a role. Add a wish and skills if you want to. Mark a person **Playable character** to let a player begin as them. Give them a starting town and age. A character with a birth date already gets their age from the calendar.
 
 Choose **Story events → Add event**. Set a date after the game begins and select the people involved. Put what is visible in **What the player sees**. Keep the explanation or a secret in **What happens behind the scenes**. For a playable person who should decide what to do, select them as a participant and choose **Pause for a choice**. Say where to stop. The normal calendar rules for nearby decisions still apply.
+
+**Objects and places in this story** is shared across events. Enter one name per line. For example, add *footbridge* here and *The footbridge is open* under **What must still be true** for a future crossing. When a player mentions the footbridge, the game can check whether that condition changed. A mention alone does not cancel the crossing.
+
+An **Earlier events** link without other conditions means the earlier event must have happened. An explicit cancellation stops dependent events in the same skip. A revised outcome can still count. Written conditions let the story reconsider what is possible.
 
 For a newsroom story, the first event might put a shipping receipt in a reporter's hands. In a second event, let the clerk offer to show a ledger. Select the receipt event under **Earlier events** and put each necessary fact on its own line. A third date can bring the broadcast deadline. Save and reopen the scenario to review the cast and dates.
 

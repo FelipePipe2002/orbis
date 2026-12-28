@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { firstSkipIncludesScriptedOrigin, scriptedBeatsInSpan } from "./worldDirection.js";
+import { asTheyStand, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   commitScriptedEventPlan,
   evaluateScriptedEventCondition,
@@ -248,6 +249,53 @@ test("later due events in the same plan can depend on the selected outcome of an
   ], percent: 100 }, "1914-03-21");
   const plan = planScriptedEvents([primary, followup], { world, random: () => 0.2 });
   assert.deepEqual(plan.eligible.map((row) => row.id), ["primary", "followup"]);
+});
+
+test("a delayed vote cannot authorize an earlier budget, even during a longer skip or a held retry", () => {
+  const originDate = "2026-04-01";
+  const vote = { ...event("vote", undefined, "2026-04-04"), needs: "A quorum", outcomes: [
+    { id: "yes", text: "The motion carries.", weight: 1 },
+  ] };
+  const budget = event("budget", { mode: "rules", conditions: [
+    { type: "scripted_outcome_selected", eventId: "vote", outcomeId: "yes" },
+  ] }, "2026-04-08");
+  const events = [vote, budget];
+  const moved = withJudgedEvents({}, [{ id: "vote", standing: "later", date: "2026-04-11" }], events, { date: originDate });
+  const due = asTheyStand(events, moved);
+  const plan = (targetDate, options) => planScriptedEvents(scriptedBeatsInSpan(due, { originDate, targetDate }), options);
+  const throughDate = budget.date;
+  const short = commitScriptedEventPlan({}, plan(throughDate), { throughDate });
+  assert.equal(short.state.budget.outcome, "skipped");
+  const long = plan("2026-04-15", { random: () => 0.1 });
+  assert.deepEqual(long.eligible.map(row => row.id), ["vote"]);
+  assert.deepEqual(commitScriptedEventPlan({}, long, { throughDate }), short);
+  const retry = plan("2026-04-15", { pendingState: { vote: long.pendingState.vote }, random: () => assert.fail("rerolled vote") });
+  assert.deepEqual(retry.eligible, long.eligible);
+  assert.deepEqual(commitScriptedEventPlan({}, retry, { throughDate }), short);
+  assert.deepEqual(due.map(row => row.id), ["vote", "budget"], "the authored order is not mutated");
+});
+
+test("effective dates set the order, with same-day ties in authored order and saved outcomes still usable", () => {
+  const dependency = { mode: "rules", conditions: [{ type: "scripted_event_fired", eventId: "vote" }] };
+  const budget = event("budget", dependency, "2026-05-08");
+  const vote = event("vote", undefined, "2026-05-06");
+  const earlier = planScriptedEvents([budget, vote]);
+  assert.deepEqual(earlier.eligible.map(row => row.id), ["vote", "budget"]);
+  const saved = commitScriptedEventPlan({}, earlier, { throughDate: vote.date });
+  const resumed = planScriptedEvents([budget], { resolvedState: saved.state });
+  assert.deepEqual(resumed.eligible.map(row => row.id), ["budget"]);
+  const same = { ...vote, date: budget.date };
+  const first = planScriptedEvents([same, budget]);
+  assert.deepEqual(first.eligible.map(row => row.id), ["vote", "budget"]);
+  const last = planScriptedEvents([budget, same], { pendingState: { vote: first.pendingState.vote } });
+  assert.deepEqual(last.eligible.map(row => row.id), ["vote"], "a later row on the same day cannot satisfy an earlier one");
+});
+
+test("a stop before a moved event in the same BCE year leaves it unresolved", () => {
+  const vote = event("vote", undefined, "-0044-03-16");
+  const plan = planScriptedEvents([vote]);
+  assert.deepEqual(commitScriptedEventPlan({}, plan, { throughDate: "-0044-03-15" }).state, {});
+  assert.equal(commitScriptedEventPlan({}, plan, { throughDate: "-0044-03-17" }).state.vote.outcome, "fired");
 });
 
 test("Swan Lake-style first-day chain resolves all authored beats after pregame bootstrap", () => {

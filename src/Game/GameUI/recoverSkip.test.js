@@ -51,6 +51,7 @@ test("a whole retry is for one held turn in one campaign and cannot erase a park
 test("Timeline waits for the stored turn before offering presets, Enter, automatic or new drafts", () => {
     const source = fs.readFileSync(new URL("./time.jsx", import.meta.url), "utf8");
     assert.match(source, /const waiting = checkingParked \|\| parkedHeld \|\| Boolean\(held\)/);
+    assert.match(source, /sizeKey="timeline" tall=\{!waiting\}/);
     assert.match(source, /footer=\{!waiting && \([\s\S]*?Let time pass/);
     assert.match(source, /\{!waiting && <>[\s\S]*?time-choices[\s\S]*?time-amount[\s\S]*?runCustomJump\(\)/);
     assert.match(source, /const passFor = async \(begin\) => \{\s*if \(.*!canBeginSkip\(\)\) return;[\s\S]*?await keepPlanDraft\(\)/);

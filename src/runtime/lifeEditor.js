@@ -11,6 +11,7 @@ const fold = value => clean(value).normalize("NFKC").toLowerCase();
 export const lifeDraft = life => ({
     cast: Object.entries(life?.cast ?? {}).map(([id, value]) => ({ id, value })),
     story: [...list(life?.story)],
+    things: [...list(life?.things)],
 });
 export const skillsIn = row => row.skills ?? Object.entries(row.value.skills ?? {}).map(([name, raw]) => ({
     name, value: record(raw) ? raw.value : raw, raw,
@@ -97,6 +98,16 @@ export function lifePatch(original, draft, start) {
     const problem = lifeProblem(original, draft, start);
     if (problem) throw new Error(problem);
     const life = { ...original };
+    // Keep spelling and order from the first mention. An unrelated edit must
+    // leave an imported list alone, including in drafts from older versions.
+    if (Array.isArray(draft.things) && different(draft.things, list(original?.things))) {
+        const names = new Map();
+        for (const name of draft.things.map(clean)) {
+            if (name && !names.has(fold(name))) names.set(fold(name), name);
+        }
+        if (names.size) life.things = [...names.values()];
+        else delete life.things;
+    }
     if (draft.cast.length || original?.cast) {
         life.cast = Object.fromEntries(draft.cast.map(({ id, value, skills }) => {
             const old = original?.cast?.[id];
@@ -106,7 +117,17 @@ export function lifePatch(original, draft, start) {
                 [clean(name), record(raw) ? { ...raw, value: Number(level) } : Number(level)]));
             if (person.play && different(person.play, old?.play)) {
                 person.play = { ...person.play, ...(person.play.age ? { age: Number(person.play.age) } : {}) };
-                if (!old?.play) Object.assign(person.play, { from: start, work: person.is, about: person.is });
+                if (!old?.play) person.play = { work: person.is, about: person.is, ...person.play, from: start };
+            }
+            // The form copies the original role into both fields. Scenarios
+            // can override either one, so only follow an unchanged exact copy.
+            // The draft may still share its play record with the original.
+            if (person.play && old?.play && old.is !== person.is) {
+                for (const field of ["work", "about"]) {
+                    if (old.play[field] === old.is && person.play[field] === old.is) {
+                        person.play = { ...person.play, [field]: person.is };
+                    }
+                }
             }
             return [id, person];
         }));

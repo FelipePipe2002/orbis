@@ -11,6 +11,10 @@ Open Timeline to finish a pending turn. If a skip finished while you were in ano
 
 Timeline checks for a saved result when you open the campaign. Until you deal with it, the controls for a fresh skip stay out of the way. Choosing a new duration cannot silently throw away an earlier result.
 
+On desktop, **Myself** or **Country** opens your stats in the right-hand dock. The button keeps your initial or flag. On a phone use the name above the date.
+
+Scripted government events now check prerequisites in the order they actually occur after any date changes. A postponed vote cannot unlock an earlier budget, even if the skip covers both dates.
+
 ### How to play
 
 A new game offers a tutorial once setup is complete. Choose **Start tutorial** to begin or **Not now** to skip it for this game. Check **Don’t ask again** with either choice to stop invitations for that mode on this device. Character and government games remember separate choices. Resuming, importing or copying a game skips the invitation.
