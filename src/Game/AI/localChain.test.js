@@ -43,3 +43,14 @@ test("the facts given back in another tense are no story", () => {
   const events = [event("The port loan", { description: "The cabinet approved the port loan after a long debate and signed the contracts with local builders, who welcomed the decision and promised quick work." })];
   assert.equal(readChain("# 1\nThe cabinet approves the port loan after a long debate and signs the contracts with local builders, who welcome the decision and promise quick work. The builders are welcome.", events)[0], events[0]);
 });
+
+test("retelling events never draws on a private briefing or the confidential part of a public one", () => {
+  const privateReport = event("Sealed report", { audience: ["Bland"] });
+  const mixed = event("The new rescue station", { description: "The station opens with 96 berths. Confidential audit code: Silverbird." });
+  const order = event("The road budget");
+  assert.deepEqual(chainOf([order, privateReport, mixed]), [order, mixed]);
+  const { userMessage } = buildChainRequest([order], { before: [mixed, privateReport], told: [mixed, privateReport] });
+  assert.match(userMessage, /96 berths/);
+  assert.doesNotMatch(userMessage, /Sealed report|Silverbird/);
+  assert.equal(readChain("# 1\n" + page + " Internal only: Silverbird.", [order])[0], order);
+});

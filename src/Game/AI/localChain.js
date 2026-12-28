@@ -5,7 +5,7 @@
 // itself: written in the fields of a form, by three requests that do not know of each other, they read like the minutes of a ministry.
 // So the player's own are told once more, in plain words and in their order, each knowing the one before and what came of the last period.
 // What happened is not touched: the headline, the day, who won and every figure stay, and with them all the game has recorded of it.
-// Import-free, so it is tested.
+import { publicRecord, publicReports, publicText } from "../../runtime/recordVisibility.js";
 
 export const LOCAL_CHAIN_TASK = "localChain";
 // Two alone are no story, and the most a turn is made longer by. (One at a time, some three seconds each: of two or three at once, one was
@@ -21,7 +21,9 @@ const figures = (value) => new Set([...String(value ?? "").matchAll(/\d[\d.,]*/g
 // Those told once more: the player's own, in the order they happen; the great ones first where there are too many.
 // (Not what others do to their country or beside it: whose deed it is must stay as plain as it was written.)
 export const chainOf = (events) => {
-  const own = list(events).filter((event) => (event?.playerRelated === true || list(event?.impacts?.actionIds).length > 0) && line(event.description).length > 60);
+  const own = list(events).filter(publicRecord).filter(event =>
+    (event.playerRelated === true || list(event.impacts?.actionIds).length > 0)
+    && line(event.description).length > 60 && publicText(event.title) && publicText(event.description));
   if (own.length < LEAST) return [];
   const kept = own.length <= MOST ? own : [...own].sort((one, other) => Number(other.importance === "major") - Number(one.importance === "major")).slice(0, MOST);
   return own.filter((event) => kept.includes(event));
@@ -43,7 +45,9 @@ const BORROWED = [/\bcrowns?\b/i, /\bferr(?:y|ies)\b/i, /\bdockers?\b/i, /\bpier
 const borrows = (sentence, facts) => BORROWED.some((one) => one.test(sentence) && !one.test(facts));
 const asked = (count) => `Tell ${count > 1 ? `these ${count} events` : "this event"}, and nothing else. Each begins with a line "# number" and then has its paragraph: how it went, with people in it, and not the words of the facts.`;
 // `told`: this period's pages so far, `before`: the player's last events before it, each { title, description }.
-export const buildChainRequest = (events, { at = 0, told = [], before = [], player = "", leader = "", from = "", to = "", state = "", rules = "", language = "" } = {}) => ({
+export const buildChainRequest = (events, { told = [], before = [], ...options } = {}) =>
+  chainRequest(publicReports(events), { ...options, rules: publicText(options.rules), state: publicText(options.state), told: publicReports(told), before: publicReports(before) });
+const chainRequest = (events, { at = 0, told, before, player = "", leader = "", from = "", to = "", state = "", rules = "", language = "" }) => ({
   systemPrompt: [
     `You write the chronicle of one government in a strategy game, as a good political writer with a dry sense of humour writes it. The player governs ${player || "the country"}: it is "your government", "your minister", and "you" where the head of it is there.`,
     "The facts are given and all of them stand: who did what, every name, figure and place, who won, what is in force and what is not. You add no decision, no result, no figure, no dead, no accident, no country and no name; what the facts do not say has gone wrong has not gone wrong, and what is agreed stays agreed. What you add is how it went: the room, the street, the desk it lay on, who paid for it, what one person said to another, one thing one can see. People without a name are called by what they do.",
@@ -83,7 +87,7 @@ export const readChain = (answer, events, { at = 0, known = [] } = {}) => {
     const mark = marks.findIndex((one) => Number(one[1]) === at + index + 1);
     if (mark < 0) return event;
     const told = said.slice(marks[mark].index + marks[mark][0].length, marks[mark + 1]?.index).replace(/\*+/g, "").replace(/\s+/g, " ").trim().split(/(?<=[.!?][”"’]?)\s+/).filter((sentence) => !borrows(sentence, `${event.title} ${event.description}`)).join(" ");
-    if (told.length < 160 || told.length > 1600 || !/[.!?…”"’»]$/.test(told)) return event;
+    if (publicText(told) !== told || told.length < 160 || told.length > 1600 || !/[.!?…”"’»]$/.test(told)) return event;
     // (Given back as it stood, it is as it was.)
     if (sameWords(told, event.description)) return event;
     const facts = figures(`${event.title} ${event.description}`);

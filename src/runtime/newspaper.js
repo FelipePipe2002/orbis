@@ -14,6 +14,7 @@
 // Plain data, no React and no AI.
 
 import { compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
+import { publicRecord, publicReports } from "./recordVisibility.js";
 import { governmentStanding } from "./homePolitics.js";
 import { SHEET_FIGURES } from "./orderResults.js";
 
@@ -73,7 +74,7 @@ export const concerns = (event, player) => event?.playerRelated === true || coun
 export const newsSince = (events, paper, { player = "", hidden = null } = {}) => {
   const last = paper?.editions?.at(-1);
   const printed = new Set(list(paper?.editions).flatMap((edition) => edition.eventIds));
-  const fresh = list(events).filter((event) => clean(event?.title) && clean(event?.description) && parseGameDate(clean(event?.date, 20)) && !printed.has(event.id) && !hidden?.has(event.id)
+  const fresh = publicReports(list(events)).filter((event) => clean(event?.title) && clean(event?.description) && parseGameDate(clean(event?.date, 20)) && !printed.has(event.id) && !hidden?.has(event.id)
     && (!last || compareGameDates(event.date, last.from || last.date) >= 0));
   const weight = (event) => (isMajor(event) ? 4 : 0) + (concerns(event, player) ? 3 : 0) + (event.notable === true ? 1 : 0);
   // (Of two as weighty, the newer.)
@@ -121,9 +122,9 @@ export const setEdition = (news) => {
 // A promise is public only if its own words appeared in a published election
 // story. The result also needs its own source. At most two follow-ups per issue.
 const followUps = (world, published, paper, player, date) => {
-  const pledges = list(world.projects).filter((row) => list(row.tags).includes("campaign pledge") && fold(row.ownerCode) === fold(player));
+  const pledges = list(world.projects).filter(publicRecord).filter((row) => list(row.tags).includes("campaign pledge") && fold(row.ownerCode) === fold(player));
   if (!pledges.length || !parseGameDate(date)) return [];
-  const sources = new Map(published.filter((event) => parseGameDate(event.date) && compareGameDates(event.date, date) <= 0).map((event) => [event.id, event]));
+  const sources = new Map(publicReports(published).filter((event) => parseGameDate(event.date) && compareGameDates(event.date, date) <= 0).map((event) => [event.id, event]));
   const printed = new Set(list(paper?.editions).flatMap((edition) => list(edition.supplements).filter((entry) => entry.kind === "record").map((entry) => entry.eventId)));
   const records = [];
   for (const pledge of pledges) {

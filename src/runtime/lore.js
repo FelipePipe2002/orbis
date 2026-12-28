@@ -14,6 +14,8 @@
 //   person.seems     what people take them for: the whole of it without its secrets
 //   person.trueName  where they live under another name
 
+import { visibleRecord } from "./recordVisibility.js";
+
 const clean = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const fold = (value) => clean(value, 200).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -185,3 +187,60 @@ export const LORE_WHOLE = 2600;
 export const isShortLore = (passages) => list(passages).reduce((all, one) => all + one.text.length, 0) <= LORE_WHOLE;
 // What anybody can be told of them, who does not know them.
 export const seemsOf = (person) => clean(person?.seems || (list(person?.lore).length || person?.trueName ? "" : person?.about), 400);
+
+// A contact can acknowledge giving their word without repeating the name
+// or detail they were trusted with. Test against existing private notes,
+// never copy somebody else's notes into the speaker's prompt.
+const terms = value => String(value ?? "").normalize("NFKC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const wordsIn = values => new Set(values.flatMap(terms).map(fold));
+export const confidences = (person, who, keeps = "") => {
+  const people = [...list(person?.people), ...list(person?.archive)];
+  const speaker = people.find(one => one.name === who);
+  const ordinary = wordsIn([person?.name, person?.town, who, speaker?.is, speaker?.manner, speaker?.portrait]);
+  const contacts = wordsIn(people.filter(visibleRecord).map(one => one.name));
+  const checks = [];
+  const personal = [];
+  const protect = (value, owner, ownNote = false) => {
+    if (typeof value !== "string" || !value) return;
+    const names = new Set();
+    const subject = owner === who ? new Set() : wordsIn([owner]);
+    const details = new Set();
+    const capital = token => /^\p{Lu}\p{L}+/u.test(token ?? "");
+    for (const sentence of ends(value.replace(/\b(\p{Lu}\p{Ll}{0,2})\.(?=\s+\p{Lu})/gu, "$1"))) {
+      const tokens = terms(sentence);
+      for (const [index, token] of tokens.entries()) {
+        const key = fold(token);
+        if (ordinary.has(key)) continue;
+        if (contacts.has(key)) { subject.add(key); continue; }
+        // A lone capital can be a weekday. A first and last name or a
+        // title followed by a name is stronger evidence.
+        if (index && token.length > 2 && capital(token) && (capital(tokens[index - 1]) || capital(tokens[index + 1]))) names.add(key);
+        if ((key.length >= 6 && !/^(?:promis|confiden|secret|between|anyone|anybody)/.test(key)) || /\p{N}/u.test(key)) details.add(key);
+      }
+    }
+    if (ownNote && !names.size && !subject.size) personal.push(value);
+    checks.push(said => {
+      const named = [...subject].some(name => said.has(name));
+      if (owner !== who && !named) return false;
+      if ([...names].some(name => said.has(name))) return true;
+      // Naming a contact one already knows is fine on its own. Look for
+      // the actual private detail alongside it, not just a promise of silence.
+      const overlap = [...details].filter(word => said.has(word));
+      return overlap.length >= 2 || overlap.some(word => named || /\p{N}{3}/u.test(word));
+    });
+  };
+  protect(keeps, who, true);
+  for (const one of people) {
+    protect(one.hides, one.name, one === speaker);
+    for (const entry of list(one.own)) if (!visibleRecord(entry)) protect(entry.text, one.name);
+    if (one.matter && !visibleRecord(one.matter)) protect(one.matter.text, one.name);
+  }
+  return {
+    personal: personal.join(" "),
+    reveals: (...lines) => {
+      if (!checks.length || !lines.some(Boolean)) return false;
+      const said = wordsIn(lines);
+      return checks.some(check => check(said));
+    },
+  };
+};

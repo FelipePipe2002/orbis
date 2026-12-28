@@ -520,7 +520,8 @@ import { withWarFallout } from "../../runtime/warFallout.js";
 import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
 import { LOCAL_ORDER_TASK, buildLocalOrderRequest, orderWanted, readLocalOrder } from "./localOrder.js";
 import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf, readChain } from "./localChain.js";
-import { LOCAL_PLAYER_EVENTS_TASK, ORDERS_EACH, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
+import { LOCAL_PLAYER_EVENTS_TASK, playerEventBatches, buildLocalPlayerEventsRequest, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
 import { courtOf, dealingsWithOthers, isCovertOrder, planCourts, playersWar, pressRumour, publishedCourtTurn, runningPlans, withCitedPlans, withCourtsTurn } from "../../runtime/courts.js";
@@ -3210,9 +3211,9 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
   const isPlayers = plan.isPlayerEvent ?? (() => false);
   const sources = homeSources({
     actions: plan.actions, round: Number(game?.round) || 0,
-    projects: normalizeArray(world?.projects).filter((project) => normalizeString(project?.status) === "active" && normalizeString(project?.secrecy) !== "covert").map((project) => project.name),
+    projects: normalizeArray(world?.projects).filter((project) => normalizeString(project?.status) === "active" && publicRecord(project)).map((project) => project.name),
     institutions: Object.values(world?.institutions?.byId ?? {})
-      .filter((institution) => normalizeString(institution?.status) !== "dissolved" && fullMembers(institution).some((name) => normalizeString(name).toLowerCase() === player.toLowerCase()))
+      .filter((institution) => publicRecord(institution) && normalizeString(institution?.status) !== "dissolved" && fullMembers(institution).some((name) => normalizeString(name).toLowerCase() === player.toLowerCase()))
       .map((institution) => institution.name),
   });
   const home = plan.shares ? plan.shares.home : homeEventsWanted({
@@ -3230,25 +3231,29 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
   // What an order goes back to, out of all that has happened (vectorReader.js). The same words are read for tales.compare below.
   // (The first time in a session a long campaign takes twenty seconds to read; the chapters of the world are written meanwhile.)
   const pastOf = new Map();
-  const past = open.length ? earlierOf(before).map((event) => ({ text: taleOf(event), told: `${event.date}, ${normalizeString(event.title)}. ${normalizeString(event.description)}` })) : [];
+  const past = open.length ? earlierOf(before.filter(publicRecord)).map((event) => ({ text: taleOf({ title: publicText(event.title), description: publicText(event.description) }), told: `${event.date}, ${normalizeString(event.title)}. ${normalizeString(event.description)}` })) : [];
   for (const order of open) pastOf.set(order.id, (await nearestTo(vectors, normalizeString(order.text || order.rawInput || order.title), past, { what: PAST_ASKED, most: 2, above: 0.09, waitMs: 45000, signal })).map((found) => found.told));
-  if ([...pastOf.values()].some((found) => found.length)) logDebugEvent("turn", "What the orders go back to.", open.map((order) => `${normalizeString(order.title)}: ${pastOf.get(order.id).map((told) => told.slice(0, 90)).join(" / ") || "nothing"}`), { verbose: true });
+  if ([...pastOf.values()].some((found) => found.length)) logDebugEvent("turn", "What the orders go back to.", open.map((order) => `${normalizeString(order.title)}: ${pastOf.get(order.id).map((told) => publicText(told).slice(0, 90)).join(" / ") || "nothing"}`), { verbose: true });
   const written = [];
-  const batches = open.length ? Array.from({ length: Math.ceil(open.length / ORDERS_EACH) }, (_, index) => open.slice(index * ORDERS_EACH, (index + 1) * ORDERS_EACH)) : [[]];
+  const batches = playerEventBatches(open, sources.length ? home : 0);
   for (const [index, orders] of batches.entries()) {
     try {
+      const context = {
+        orders, player, units: ownUnits, pastOf: (order) => pastOf.get(order.id) ?? [],
+        noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "),
+      };
       const answer = await askLocalModel(LOCAL_PLAYER_EVENTS_TASK, {
         ...buildLocalPlayerEventsRequest({
-          orders, home: index === batches.length - 1 ? home : 0, sources, told: [...orders.flatMap((order) => pastOf.get(order.id) ?? []).map((told) => told.slice(0, 110)), ...[...events, ...written].map((event) => event.title)],
-          player, state, war: plan.war, isOwnToGive: (order) => isWarOrder(order) || isCovertOrder(order) || Boolean(peaceNoteOf(order, { wars: world?.wars, player })), unfinished: plan.unfinished,
-          noteOf: (order) => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "), pastOf: (order) => pastOf.get(order.id) ?? [], units: ownUnits, ...period, language: game?.language, rules: world?.simulationRules,
+          ...context, home: index === batches.length - 1 ? home : 0, sources, told: [...orders.flatMap(context.pastOf), ...[...events, ...written].filter(publicRecord).map((event) => event.title)],
+          state, war: plan.war, isOwnToGive: (order) => isWarOrder(order) || isCovertOrder(order) || Boolean(peaceNoteOf(order, { wars: world?.wars, player })), unfinished: plan.unfinished,
+          ...period, language: game?.language, rules: world?.simulationRules,
         }), signal,
       });
-      if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders, { days: period.days }));
       const read = readLocalPlayerEvents(answer, {
-        orders, player, units: ownUnits, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
+        ...context, dateOf: (day) => addGameDays(period.from, Math.max(1, Math.min(period.days, day))),
         toldBefore: (title) => [...before, ...events, ...written].some((event) => sameStory(event?.title, title)),
       });
+      if (plan.outcomes) Object.assign(plan.outcomes, outcomesOf(answer, orders, { days: period.days, events: read }));
       // (What answers an order stays, whatever it is like.)
       written.push(...withoutRetold(read, [...before, ...events, ...written], { least: 0, sameTale: await tales.compare([...earlierOf(before), ...events, ...written, ...read], { signal }) }).events);
     } catch (error) {
@@ -20913,7 +20918,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const matter = move.area ? readMatter(await askLocalModel(PERSON_MATTER_TASK, { ...buildMatterRequest(person, move, about), signal }), move, matterPeers(person, move, about)) : person.people.find((one) => one.name === move.who)?.matter;
       if (!matter) continue;
       const step = { ...move, matter };
-      others.push(readLife(needsWords(step) ? await askLocalModel(PERSON_NEWSOF_TASK, { ...buildNewsOfRequest(person, step, about), signal }) : null, step));
+      const keeps = life ? castNow(castOf(life, move.who), move.date, storyNow).keeps : "";
+      const request = needsWords(step) && buildNewsOfRequest(person, step, { ...about, keeps });
+      others.push(readLife(request ? await askLocalModel(PERSON_NEWSOF_TASK, { ...request, signal }) : null, step, person, { keeps }));
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", `What happens to ${move.who} could not be asked; nothing does.`, error, { problem: true });
@@ -21219,11 +21226,11 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     for (let nth = 1; nth < TRIES.talk; nth += 1) { const other = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal }); const said = isNovel(other) ? "" : readSaid(other, person, who); if (said) drafts.push(said); }
   }
   const other = person.people.find((one) => one.name === who);
-  let all = freshAnswers(person, who, words, drafts);
+  let all = freshAnswers(person, who, words, drafts, context);
   if (!all.length) {
     const request = { ...asked, signal, systemPrompt: asked.systemPrompt + "\n\nAnswer the latest words in a new way. Never repeat an earlier reply. " + (other?.animal ? "" : PLAY) };
     const retry = await askLocalTalk(PERSON_TALK_TASK, request);
-    all = freshAnswers(person, who, words, [readSaid(retry, person, who)]);
+    all = freshAnswers(person, who, words, [readSaid(retry, person, who)], context);
   }
   let replied = all[0];
   if (all.length > 1) {

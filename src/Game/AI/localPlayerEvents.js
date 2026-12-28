@@ -11,7 +11,9 @@
 // on it (`withoutFalseAnswers`), and the orders nothing tells of are a question
 // of their own: one event for each, which cannot be left out. Where the
 // player's country is still short of its share (playerFocus.js), the same
-// question asks what came of what it did before. Import-free, so it is tested.
+// question asks what came of what it did before.
+import { isCovertOrder } from "../../runtime/courts.js";
+import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
 
 const text = (value, max = 300) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -26,6 +28,22 @@ const MOST_ORDERS = 18;
 const REFUSED = "blocked or refused";
 const DONE = "carried out";
 const MOST_AT_HOME = 4;
+
+// A service's reports go only to its government. Even when the player
+// gives a public order in the same turn the two writers share no brief.
+const confidential = order => {
+  const value = order?.text || order?.rawInput || order?.title;
+  return !publicRecord(order) || isCovertOrder(order) || Boolean(value && !publicText(value));
+};
+export const playerEventBatches = (orders, home = 0) => {
+  const groups = [[], []];
+  for (const order of orders) groups[confidential(order) ? 0 : 1].push(order);
+  const batches = groups.flatMap(group => Array.from({ length: Math.ceil(group.length / ORDERS_EACH) },
+    (_, index) => group.slice(index * ORDERS_EACH, (index + 1) * ORDERS_EACH)));
+  // Home stories share the last public request, never a classified one.
+  if (!groups[1].length && home) batches.push([]);
+  return batches;
+};
 
 // ---- Which orders the events answer ---------------------------------------------------
 
@@ -83,13 +101,13 @@ export const homeEventsWanted = ({ total = 0, share = 40, have = 0 } = {}) =>
 export const homeSources = ({ actions = [], projects = [], institutions = [], round = 0, rounds = 3, most = 10 } = {}) => {
   const seen = new Set();
   const once = (label) => { const key = fold(label); if (!key || seen.has(key)) return false; seen.add(key); return true; };
-  const orders = list(actions).filter((action) => action?.status === "resolved" && action.kind !== "chat" && Number(action.resolvedRound) > Number(round) - rounds)
-    .sort((one, other) => Number(other.resolvedRound) - Number(one.resolvedRound)).map((action) => text(action.title, 100)).filter(once).slice(0, most - 2);
+  const orders = list(actions).filter((action) => action?.status === "resolved" && !confidential(action) && action.kind !== "chat" && Number(action.resolvedRound) > Number(round) - rounds)
+    .sort((one, other) => Number(other.resolvedRound) - Number(one.resolvedRound)).map((action) => text(publicText(action.title), 100)).filter(once).slice(0, most - 2);
   return [
     ...orders,
-    ...list(projects).map((name) => text(name, 100)).filter(once).slice(0, 2),
+    ...list(projects).map((name) => text(publicText(name), 100)).filter(once).slice(0, 2),
     // A pact is told of enough as it is: only where little else was done.
-    ...(orders.length < 3 ? list(institutions) : []).map((name) => text(name, 100)).filter(once).slice(0, 2),
+    ...(orders.length < 3 ? list(institutions) : []).map((name) => text(publicText(name), 100)).filter(once).slice(0, 2),
   ].slice(0, most);
 };
 
@@ -148,7 +166,19 @@ const record = (properties, description) => ({ type: "object", ...(description ?
 // (told to publish the evidence of a hidden tariff, whoever wrote of it did not know which, 2026-12-24).
 export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources = [], told = [], player = "", state = "", war = "", isOwnToGive = () => false, unfinished = [], noteOf = () => "", pastOf = () => [], units = [], days = 30, from = "", to = "", language = "", rules = "" } = {}) => {
   const country = text(player, 80) || "the player's country";
-  const asked = sources.length ? home : 0;
+  const restricted = orders.length > 0 && orders.every(confidential);
+  const words = restricted ? text : (value, max) => text(publicText(value), max);
+  sources = sources.map(source => publicText(source)).filter(Boolean);
+  const asked = !restricted && sources.length ? home : 0;
+  let hasHistory = false;
+  const briefs = orders.map(order => {
+    if (!restricted && confidential(order)) return "Handled in a separate report.";
+    const note = words(noteOf(order), 600);
+    const past = list(pastOf(order)).map(entry => publicText(entry)).filter(Boolean);
+    if (past.length) hasHistory = true;
+    const quotes = past.map(line => `\n   Before it, and known: ${text(line, 700)}`).join("");
+    return words(order.text || order.rawInput || order.title, 1200) + (note ? ` (${note})` : "") + quotes;
+  });
   const properties = {
     ...Object.fromEntries(orders.map((order, index) => [`order${index + 1}`, record({
       takes: { type: "string", enum: Object.keys(TAKES), description: "How long such a thing takes in the real world, from the order to the last stone." },
@@ -170,45 +200,79 @@ export const buildLocalPlayerEventsRequest = ({ orders = [], home = 0, sources =
     tool: { name: "submit_player_events", description: `What happened in ${country}.`, schema: record(properties) },
     systemPrompt: [
       `You write what happens in ${country}, the country a player governs in an alternate-history strategy game.`,
+      restricted ? "Write a private report to this government. No other government knows what its service learned."
+        : "Every field is public, including the headline and what is in force. Use the published figures and facts. Omit confidential material entirely, even in a denial or aside.",
       orders.length ? "The player gave the orders below. Each gets its own event: what the government did about it in this period, and what came of it. An order with several parts: what became of each. A plan that was ordered is drawn up and in force by the end of the period: say its two or three measures. Most orders are carried out; what is costly or needs others' consent meets resistance, and one that needs years only begins. Nothing is left waiting for a vote or a review: it has been held, and went one way or the other." : "",
       asked ? "The events called home follow from what the player decided before: the decision is made, and now it has effects on somebody." : "",
       "Every event changes something. Not a debate, a visit, a statement, a review, or \"markets react\". Real places and institutions; people only by their office (\"the economy minister\"), with no name but those given below. The figures below are for you: write what they mean, never an index.",
       orders.length ? "What a government can do itself is carried out when it orders it: to declare a war, to call up reservists, to move an army over a border. No parliament, court or ministry stops it. How the fighting goes is not its to say: tell only what the account of the war below says of it, and where there is none, that the troops have set out, with no town taken and no battle won or lost." : "",
-      war ? `[The war in this period, as it was fought]\n${text(war, 3500)}` : "",
-      state ? `[${country} now]\n${text(state, 1200)}` : "",
+      war ? `[The war in this period, as it was fought]\n${words(war, 3500)}` : "",
+      state ? `[${country} now]\n${words(state, 1200)}` : "",
       `The period runs from ${text(from, 20)} to ${text(to, 20)}.`,
-      text(rules, 600) ? `This world: ${text(rules, 600)}` : "",
+      words(rules, 600) ? `This world: ${words(rules, 600)}` : "",
       language && fold(language) !== "english" ? `Write in ${text(language, 40)}.` : "",
     ].filter(Boolean).join("\n\n"),
     userMessage: [
-      orders.length ? `[Orders]\n${orders.map((order, index) => `order${index + 1}. ${text(order.text || order.rawInput || order.title, 1200)}${noteOf(order) ? ` (${noteOf(order)})` : ""}${list(pastOf(order)).map((past) => `\n   Before it, and known: ${text(past, 700)}`).join("")}`).join("\n")}` : "",
-      orders.some((order) => list(pastOf(order)).length) ? "What was before is over and is not told again: the event goes on from it, with its names, places and figures, where the order is about them." : "",
-      told.length ? `[Written already for this period: do not tell these again]\n${told.slice(0, 16).map((title) => `- ${text(title, 110)}`).join("\n")}` : "",
+      briefs.length ? `[Orders]\n${briefs.map((brief, index) => `order${index + 1}. ${brief}`).join("\n")}` : "",
+      hasHistory ? "What was before is over and is not told again: the event goes on from it, with its public names, places and figures, where the order is about them." : "",
+      told.length ? `[Written already for this period: do not tell these again]\n${told.slice(0, 16).map((title) => `- ${text(publicText(title), 110)}`).join("\n")}` : "",
       `Write ${[orders.length ? `the outcome of ${orders.length === 1 ? "the order" : `each of the ${orders.length} orders`}` : "", asked ? `${asked} event${asked === 1 ? "" : "s"} at home` : ""].filter(Boolean).join(", and ")}.`,
     ].filter(Boolean).join("\n\n"),
   };
 };
 
 // { [order id]: how it went }, for those the answer tells of.
-export const outcomesOf = (answer, orders, { days = Infinity } = {}) => Object.fromEntries(list(orders).flatMap((order, index) => {
+export const outcomesOf = (answer, orders, { days = Infinity, events } = {}) => Object.fromEntries(list(orders).flatMap((order, index) => {
+  // A rejected report is no outcome. Its order stays open for another attempt.
+  if (events && !events.some(event => list(event.impacts?.actionIds).includes(order.id))) return [];
   const said = answer?.[`order${index + 1}`];
   const how = HOW_IT_WENT[said?.outcome];
   return how ? [[order.id, how === "done" && TAKES[said.takes] > days ? "begun" : how]] : [];
 }));
 
+// A second check before publishing. A draft may repeat an identifier
+// without its label. A name or figure also in the public record is usable.
+const publicationCheck = (orders, pastOf, noteOf) => {
+  const words = line => fold(line).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const withheld = new Set();
+  const released = new Set();
+  // Only distinctive values. Ordinary prose in a private note ("with",
+  // "only", "open") must not cancel an otherwise sound public notice.
+  const protect = note => {
+    const terms = note.match(/[\p{L}\p{N}]+/gu) ?? [];
+    for (const term of terms) {
+      if (terms.length === 1 || /\p{N}/u.test(term) || (term.length > 1 && /\p{Lu}/u.test(term))) withheld.add(fold(term));
+    }
+  };
+  for (const order of orders.filter(order => !confidential(order))) {
+    for (const source of [order.text || order.rawInput || order.title, noteOf(order), ...list(pastOf(order))]) {
+      for (const word of words(publicText(source, protect))) released.add(word);
+    }
+  }
+  for (const word of released) withheld.delete(word);
+  return fields => !withheld.size || fields.every(field => !words(field).some(word => withheld.has(word)));
+};
+
 // The answer as events of the skip. `dateOf(day)`: the date of that day of the
 // period; `toldBefore(title)`: whether it is a story already told, which only
 // matters where no order is owed the event.
-export const readLocalPlayerEvents = (answer, { orders = [], player = "", units = [], dateOf, toldBefore = () => false } = {}) => {
+export const readLocalPlayerEvents = (answer, { orders = [], player = "", units = [], dateOf, pastOf = () => [], noteOf = () => "", toldBefore = () => false } = {}) => {
+  const publicOnly = publicationCheck(orders, pastOf, noteOf);
   const seen = new Set();
-  const eventOf = (entry, extra) => {
-    const title = text(entry?.title, 110);
-    const description = withoutDays(text(entry?.description, 1000));
+  const eventOf = (entry, extra, restricted = false) => {
+    const title = text(restricted ? entry?.title : publicText(entry?.title), 110);
+    const description = withoutDays(text(restricted ? entry?.description : publicText(entry?.description), 1000));
+    if (restricted && !player) return [];
+    if (!restricted && !publicOnly([title, description, entry?.in_force])) return [];
     if (!title || !description || seen.has(fold(title))) return [];
     seen.add(fold(title));
-    return [{ date: dateOf(Number(entry.day) || 1), title, description, importance: "minor", kind: "world", places: [`country: ${text(player, 60)}`], impacts: {}, playerRelated: true, ...extra }];
+    return [{ date: dateOf(Number(entry.day) || 1), title, description, importance: "minor", kind: "world", places: [`country: ${text(player, 60)}`], impacts: {}, playerRelated: true, ...(restricted ? { audience: [player] } : {}), ...extra }];
   };
-  const answered = orders.flatMap((order, index) => eventOf(answer?.[`order${index + 1}`], { impacts: { actionIds: [order.id], ...mapOps(answer?.[`order${index + 1}`], { player: text(player, 60), units }) } }));
+  const answered = orders.flatMap((order, index) => {
+    const entry = answer?.[`order${index + 1}`];
+    const impacts = { actionIds: [order.id], ...mapOps(entry, { player: text(player, 60), units }) };
+    return eventOf(entry, { impacts }, confidential(order));
+  });
   const followed = new Set();
   const atHome = Object.keys(answer ?? {}).filter((key) => /^home\d+$/.test(key)).flatMap((key) => {
     const entry = answer[key];

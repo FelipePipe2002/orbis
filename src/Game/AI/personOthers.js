@@ -18,7 +18,8 @@
 
 import { diffGameDays } from "../../runtime/gameDates.js";
 import { countsOf, followersOfRole } from "../../runtime/fame.js";
-import { AREAS, YOUNG_AREAS, hash, voiceTold, wasThere, whatTheyAre } from "../../runtime/person.js";
+import { AREAS, YOUNG_AREAS, hash, newsCanTravel, voiceTold, wasThere, whatTheyAre } from "../../runtime/person.js";
+import { confidences, saysTrueName } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { dayName, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
@@ -48,7 +49,7 @@ const names = value => " " + value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " "
 export const nextStep = (matter, { count = 1, well = true, who } = {}) => {
   const all = [...matter.ahead, well ? matter.well : matter.ill];
   const taken = all.slice(0, Math.max(1, count));
-  const shared = who && matter.partner && !matter.secret && taken.filter(step =>
+  const shared = who && matter.partner && visibleRecord(matter) && taken.filter(step =>
     names(step).includes(names(who)) && names(step).includes(names(matter.partner))).join(" ");
   return { told: taken.join(" "), ends: taken.length === all.length, ahead: matter.ahead.slice(taken.length),
     ...(shared ? { together: { with: matter.partner, text: shared } } : {}) };
@@ -62,6 +63,7 @@ export const nextStep = (matter, { count = 1, well = true, who } = {}) => {
 // (Left to itself, it called a Mateo into every house.)
 const LETTERS = "ABCDEFGHIJLMNOPRSTV";
 const initials = (seed) => { const at = Math.floor(hash(seed) * LETTERS.length); return [0, 5, 11].map((by) => LETTERS[(at + by) % LETTERS.length]); };
+const PRIVATE = "held in confidence";
 const step = (description) => words(40, 210, `${description} One plain sentence of at most thirty words that begins with whoever does it: who does what, to whom, and what comes of it. Not when: the day is written beside it.`);
 export const buildMatterRequest = (person, move, { country = "", facts = "", rules = "", news = [], times = "", stays = false, young = false, around = [], place = "", language = "" } = {}) => {
   const one = oneOf(person, move.who);
@@ -81,6 +83,7 @@ export const buildMatterRequest = (person, move, { country = "", facts = "", rul
         matter: words(30, 210, `What it is about, in one plain sentence: who else is in it, ${known ? "one or two of those who are there" : "by a name of their own"}, where it is, and what hangs on it for ${name}.`),
         first: step("What sets it going, on one day."), second: step("What comes of that some weeks later and makes it harder: somebody does something about it."), third: step("What nobody had reckoned with, some weeks after that."),
         well: step(`Then the good end for ${name}: what is there afterwards that was not there before.`), ill: step(`Or the bad end instead: what is gone, and what ${name} does then. ${name} does not die.`),
+        share: pick(["may be shared", PRIVATE], "Can the people involved share this? Another person's private trouble or something entrusted to them stays in confidence unless that person gave permission."),
       }),
     },
     systemPrompt: [
@@ -100,17 +103,22 @@ const LATER = /^(?:(?:about|some|a few|several|many|a|one|two|three|four|five|si
 const sentence = (value) => { const said = whole(value, 210, 240).replace(LATER, "").replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()); return !said || /[.!?…"”]$/.test(said) ? said : `${said}.`; };
 export const readMatter = (answer, move, peers = []) => {
   const laid = Object.fromEntries(["matter", "first", "second", "third", "well", "ill"].map((key) => [key, sentence(answer?.[key])]));
-  const partner = !move.hides && peers.includes(answer?.partner) ? answer.partner : "";
-  return Object.values(laid).every(Boolean) ? { area: move.area, text: laid.matter, ahead: [laid.first, laid.second, laid.third], well: laid.well, ill: laid.ill, steps: 0, ...(move.hides ? { secret: true } : {}), ...(partner ? { partner } : {}) } : null;
+  const secret = move.hides || answer?.share === PRIVATE || !visibleRecord(answer);
+  const partner = !secret && peers.includes(answer?.partner) ? answer.partner : "";
+  return Object.values(laid).every(Boolean) ? { area: move.area, text: laid.matter, ahead: [laid.first, laid.second, laid.third], well: laid.well, ill: laid.ill, steps: 0, ...(secret ? { secret: true } : {}), ...(partner ? { partner } : {}) } : null;
 };
 
 // ---- What they say of it -------------------------------------------------------------------------------
 
 // `move`, with the `matter` it belongs to. A step that nobody hears of needs no words.
-const speaks = (move) => ({ tells: move.tells === true && !move.matter.secret, posts: move.posts === true && !move.matter.secret });
+const speaks = move => {
+  const allowed = newsCanTravel(move);
+  return { tells: allowed && move.tells === true, posts: allowed && move.posts === true };
+};
 export const needsWords = (move) => Object.values(speaks(move)).some(Boolean);
-export const buildNewsOfRequest = (person, move, { country = "", rules = "", language = "" } = {}) => {
+export const buildNewsOfRequest = (person, move, { country = "", rules = "", language = "", keeps = "" } = {}) => {
   const one = oneOf(person, move.who);
+  if (!needsWords(move) || !visibleRecord(one) || confidences(person, move.who, keeps).reveals(move.matter.text, nextStep(move.matter, move).told)) return null;
   const { tells, posts } = speaks(move);
   return {
     tool: {
@@ -118,7 +126,7 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
       schema: record({
         ...(tells ? {
           detail: words(8, 110, "One small thing about it that nobody else would mention: something you saw, held, heard or had to put up with."),
-          message: words(20, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use, ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}: what has happened to you, with that small thing in it, and who the people are. ${one.voice ? `Written ${one.voice.way}.` : ""} "I" and "you". Three sentences at most, no summary and no thanks at the end. You ask for nothing.`),
+          message: words(20, 300, `Your message to ${person.name}, on the phone or in a letter, whichever people there use, ${one.feels < 60 ? "as to somebody you are not close to" : "as to somebody dear"}: what has happened to you, with that small thing in it, and only the people free to be named. ${one.voice ? `Written ${one.voice.way}.` : ""} "I" and "you". Three sentences at most, no summary and no thanks at the end. You ask for nothing.`),
           title: words(6, 60, `What ${person.name} would call this message, in a few plain words: "Tom has sold the boat". Never as a newspaper would.`),
         } : {}),
         ...(posts ? { post: words(8, 200, "What you put on Rostra, the social network, about it: as people type, one or two lines, no hashtags.") } : {}),
@@ -126,6 +134,7 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
     },
     systemPrompt: [
       `You are ${one.name} in a life-simulation game. ${person.name}${person.term ? `, who is at ${person.term.town} now,` : person.town ? ` of ${person.town}` : ""} calls you "${one.is}".${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in how you write.` : ""}${voiceTold(one, person.name)}`, worldLine({ country, date: move.date, rules }),
+      "Write only your own news. Never describe someone else’s private trouble, name the person who confided in you or hint at their situation, even in a title or post. You may acknowledge a promise without telling what it concerns.",
       "You tell only what has happened by now, in plain words, as people write. Nobody writes of their own gestures or of how they stand and look. No sums of money.", inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: `Today, ${dayName(move.date)}, this has happened to you, ${one.name}, and none of it to ${person.name}: ${nextStep(move.matter, move).told}\n\n(What it belongs to: ${move.matter.text})`,
@@ -133,19 +142,25 @@ export const buildNewsOfRequest = (person, move, { country = "", rules = "", lan
 };
 
 // What the days bring in that life: { who, date, matter, text, title, secret, message, post }. `answer`, null where nobody was asked.
-export const readLife = (answer, move) => {
+export const readLife = (answer, move, person, { keeps = "" } = {}) => {
   const next = nextStep(move.matter, move);
+  const { reveals } = confidences(person, move.who, keeps);
+  const secret = !newsCanTravel(move) || (person && !visibleRecord(oneOf(person, move.who)))
+    || reveals(move.matter.text, next.told);
   const { tells, posts } = speaks(move);
   const quoted = (key, asked) => whole(answer?.[key], asked).replace(/^["“”«]+|["“”»]+$/g, "").trim();
+  const message = tells && !secret && !reveals(answer?.message) ? quoted("message", 300) : "";
   return {
-    who: move.who, date: move.date, matter: next.ends ? { area: move.matter.area } : { ...move.matter, ahead: next.ahead, steps: move.matter.steps + 1 }, text: next.told, title: text(answer?.title, 90).replace(/[.\s]+$/, ""),
-    secret: move.matter.secret === true, message: tells ? quoted("message", 300) : "", post: posts ? quoted("post", 200) : "",
-    ...(next.together ? { together: next.together } : {}),
+    who: move.who, date: move.date, matter: next.ends ? { area: move.matter.area } : { ...move.matter, ahead: next.ahead, steps: move.matter.steps + 1, ...(secret ? { secret: true } : {}) },
+    text: next.told, secret, message,
+    title: message && !reveals(answer?.title, message) ? text(answer?.title, 90).replace(/[.\s]+$/, "") : "",
+    post: posts && !secret && !saysTrueName(person, answer?.post) && !reveals(answer?.post) ? quoted("post", 200) : "",
+    ...(!secret && next.together ? { together: next.together } : {}),
   };
 };
 
 // What they put on Rostra, as posts others have written (runtime/socialFeed.js withTalkOf): read by those who follow them.
-export const postsOf = (person, lives, to) => list(lives).filter((one) => one.post && (diffGameDays(one.date, to) ?? 0) >= 0).map((one) => {
+export const postsOf = (person, lives, to) => list(lives).filter((one) => newsCanTravel(one) && one.post && !saysTrueName(person, one.post) && !confidences(person, one.who).reveals(one.post) && (diffGameDays(one.date, to) ?? 0) >= 0).map((one) => {
   const role = whatTheyAre(oneOf(person, one.who));
   const { gain: _gain, ...reach } = countsOf({ followers: followersOfRole(role, hash(one.who)), lands: "many", roll: hash(`${one.who}:${one.date}`), other: hash(`${one.date}:${one.who}`) });
   return { author: one.who, role, text: one.post, date: one.date, reach };

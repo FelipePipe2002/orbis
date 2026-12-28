@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { nextPlanContext, queueNext, recapOf } from "./lifeRecap.js";
-import { normalizePerson } from "../../runtime/person.js";
+import { normalizePerson, withDaysLived } from "../../runtime/person.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { buildNextPlansRequest, readNextPlans } from "../AI/personDeeds.js";
 
@@ -93,4 +93,20 @@ test("new plans use visible open matters and never copy secret instructions into
         ["I fix the ferry", "I take over the route", "I draw a ferry on my hat"]);
     assert.doesNotMatch(JSON.stringify(prompt), /Secret|Private|Hidden/);
     assert.deepEqual(readNextPlans({ could: ["I fix the ferry.", "I fix the ferry.", "I go {win}", "I visit May."] }), ["I fix the ferry.", "I visit May."]);
+});
+
+test("a relationship can change without the recap publishing a confidence or a private letter", () => {
+    const who = "May Vale";
+    const friend = { ...prior.people[0], hides: "The person in trouble is Edda Voss." };
+    const person = normalizePerson({ ...prior, people: [friend] });
+    const change = { who, because: "You stood up for Edda Voss.", up: true,
+        moment: { kind: "Stood up for you", text: "Edda Voss needed help.", date } };
+    const others = [{ who, date, secret: true, text: "Edda Voss needed help.", message: "I wrote to Edda Voss." }];
+    const saved = normalizePerson(withDaysLived(person, { bonds: [change], others }, { round: 2, from: snap.from, to: date }));
+    assert.notEqual(saved.people[0].feels, friend.feels);
+    assert.equal(saved.people[0].why.private, true);
+    assert.equal(saved.people[0].moment, undefined);
+    const recap = recapOf(snap, saved, 2, date);
+    assert.match(JSON.stringify(recap), /May Vale/);
+    assert.doesNotMatch(JSON.stringify([recap, nextPlanContext(saved), saved.diary, saved.people[0].talk]), /Edda|Voss/);
 });

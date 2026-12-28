@@ -1,5 +1,6 @@
 /*! Open Historia — bounded, public-context character conversations © 2026, AGPL-3.0-or-later. */
 import { ADVISOR_RECIPIENT_TYPES, advisorRecipientType } from "../../runtime/advisorThreads.js";
+import { publicReports } from "../../runtime/recordVisibility.js";
 import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { ADVISOR_MEMORY_DIRECTIVE } from "./advisorMemory.js";
 
@@ -8,24 +9,13 @@ const MAX_PUBLIC_EVENTS = 12;
 const MAX_EVENT_TITLE = 180;
 const MAX_EVENT_DESCRIPTION = 320;
 
-const publicEvent = (event) => {
-  if (!event || typeof event !== "object" || Array.isArray(event)) return false;
-  // A named audience means the report is scoped to those players, even if
-  // this character's country was typed into a manually authored profile.
-  const audience = event.audience;
-  if (audience != null && (!Array.isArray(audience) || audience.length > 0)) return false;
-  if (event.visibility != null && event.visibility !== "public") return false;
-  if (event.secret === true || event.private === true || event.classified === true) return false;
-  return Boolean(clean(event.title, MAX_EVENT_TITLE));
-};
-
 // Pure, allowlisted projection. NEVER spread an event or world object into an
 // AI prompt: event impacts, reports, hidden decisions and intelligence are not
 // public narrative, even when the player is allowed to see them.
 export const publicCharacterEvents = (events, { gameDate = "" } = {}) => {
   const source = Array.isArray(events) ? events : Array.isArray(events?.events) ? events.events : [];
   const currentDate = clean(gameDate, 50);
-  return source.filter(publicEvent).filter((event) => {
+  return publicReports(source).filter((event) => {
     const date = clean(event.date, 50);
     if (!date) return true;
     if (!isGameDate(date)) return false;

@@ -26,7 +26,7 @@ import { styleOf } from "./storyStyle.js";
 import { afterMatches, decidedMatch, keptMatch, matchOnPage, standingsOf } from "./standings.js";
 import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
-import { LORE_MOST, SECRETS_KEPT, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
+import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
@@ -141,7 +141,7 @@ export const OPENING_MOST = 2500;
 
 // ---- The record ----------------------------------------------------------------------------
 
-const asMemory = (raw) => list(raw).map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 200), ...(entry?.life === true ? { life: true } : {}) })).filter((entry) => entry.text);
+const asMemory = (raw) => list(raw).map((entry) => ({ ...privacyOf(entry), date: clean(entry?.date, 20), text: clean(entry?.text, 200), ...(entry?.life === true ? { life: true } : {}) })).filter((entry) => entry.text);
 // (`life`: for good, and not only for some years.)
 const remembered = (raw) => {
   const all = asMemory(raw.memory);
@@ -173,7 +173,7 @@ const normalizeKnown = (raw) => {
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
     // What has happened in their own life. `known`: the player's person has heard of it.
     // `matter`: what it is about, in which part of their life, the steps still ahead and its two ends; the `area` alone once that is over.
-    ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), ...(clean(raw.matter.partner) && !raw.matter.secret ? { partner: clean(raw.matter.partner, 60) } : {}), steps: Math.max(0, sum(raw.matter.steps)), ...(raw.matter.secret === true ? { secret: true } : {}) } : {}) } } : {}),
+    ...(clean(raw.matter?.area, 20) ? { matter: { area: clean(raw.matter.area, 20), ...(clean(raw.matter.text) ? { text: clean(raw.matter.text, 260), ahead: list(raw.matter.ahead).map((step) => clean(step, 260)).filter(Boolean).slice(0, 4), well: clean(raw.matter.well, 260), ill: clean(raw.matter.ill, 260), ...(clean(raw.matter.partner) && visibleRecord(raw.matter) ? { partner: clean(raw.matter.partner, 60) } : {}), steps: Math.max(0, sum(raw.matter.steps)), ...(!visibleRecord(raw.matter) ? { secret: true } : {}) } : {}) } } : {}),
     ...(list(raw.own).length ? { own: keepNews(raw.own.map((entry) => ({ date: clean(entry?.date, 20), text: clean(entry?.text, 500), ...together(entry), ...(!visibleRecord(entry) ? { secret: true } : entry.known === true ? { known: true } : {}) })).filter((entry) => entry.text)) } : {}),
     // Where they are to be found, in a scenario with a school of its own (lifeWorld.js): "school", or nothing.
     ...(["school", "elsewhere"].includes(raw.at) ? { at: raw.at } : {}),
@@ -402,7 +402,7 @@ export const withSifted = (person, found) => ({
   ...person, people: person.people.map((one) => { const said = list(found).find((entry) => fold(entry.who) === fold(one.name)); return said ? { ...one, older: [], lasting: said.lasting, base: mark(one.base + said.after * 5, one.base) } : one; }),
 });
 export const forLife = (one) => list(one?.lasting).filter((entry) => entry.life);
-export const lastingTold = (one) => list(one.lasting).map((entry) => `${entry.date} ${entry.text}`).join(" / ");
+export const lastingTold = (one) => list(one.lasting).filter(visibleRecord).map((entry) => `${entry.date} ${entry.text}`).join(" / ");
 
 // Whether the game is one person's life. (Read before a world is normalised, too.)
 export const livesAsPerson = (world) => Boolean(clean(world?.person?.name));
@@ -734,12 +734,13 @@ export const whoMoves = (person, { from = "", to = "", round = 0, busy = [] } = 
     });
 };
 // `lives`: what happened to them (AI/personOthers.js readLife).
+export const newsCanTravel = life => visibleRecord(life) && (!life.matter || visibleRecord(life.matter));
 export const withOwnLives = (person, lives, { to = "" } = {}) => (!list(lives).length ? person : {
   ...person, othersSince: to || person.othersSince,
   people: person.people.map((one) => list(lives).filter((life) => fold(life.who) === fold(one.name)).reduce((now, life) => ({
     ...now, ...(life.matter ? { matter: life.matter } : {}),
-    own: keepNews([...list(now.own), { date: life.date, text: life.text, ...together(life), ...(!visibleRecord(life) ? { secret: true } : clean(life.message) ? { known: true } : {}) }]),
-    ...(visibleRecord(life) && clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
+    own: keepNews([...list(now.own), { date: life.date, text: life.text, ...(newsCanTravel(life) ? { ...together(life), ...(clean(life.message) ? { known: true } : {}) } : { secret: true }) }]),
+    ...(newsCanTravel(life) && clean(life.message) ? { since: life.date, talk: keptTalk([...now.talk, { me: false, text: clean(life.message, 600), date: life.date }]) } : {}),
   }), one)),
 });
 // What they have not told yet and would, and that they have told it now.
@@ -971,13 +972,25 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     entries.push({ id: `life-${round}-n${index + 1}`, date: piece.date, round, kind: "news", title: piece.title, text: piece.story, ...chained(piece), ...(once ? { money: once } : {}), ...(before !== money || once ? { what: piece.does } : {}) });
   }
   for (const [index, one] of list(lived?.others).entries()) {
-    if (clean(one.message)) entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", title: one.title || clean(one.text, 80), who: one.who, ...(one.story ? { text: one.story, ...chained(one) } : { lines: [{ who: one.who, says: one.message }] }) });
+    if (!newsCanTravel(one) || !clean(one.message)) continue;
+    // The diary writer retells the letter. If it adds a confidence,
+    // keep the actual letter instead of its embellished page.
+    const { reveals } = confidences(person, one.who);
+    const usePage = one.story && !reveals(one.title, one.story);
+    entries.push({ id: `life-${round}-o${index + 1}`, date: one.date, round, kind: "heard", who: one.who,
+      title: one.title && !reveals(one.title) ? one.title : clean(one.text, 80),
+      ...(usePage ? { text: one.story, ...chained(one) } : { lines: [{ who: one.who, says: one.message }] }) });
   }
   // (What the days have done between them and the others, with the reason: AI/personChain.js.)
-  for (const one of list(lived?.bonds)) people = people.map(other => fold(other.name) !== fold(one.who) ? other : {
-    ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0],
-    ...earnedMoment(other, one), why: { text: one.because, date: to, up: one.up === true },
-  });
+  for (const one of list(lived?.bonds)) {
+    const { reveals } = confidences({ ...person, people }, one.who);
+    const hidden = !visibleRecord(one) || reveals(one.because, one.moment?.text);
+    people = people.map(other => fold(other.name) !== fold(one.who) ? other : {
+      ...heard([other], other.name, { date: to, feels: one.up ? FEELS.closer : FEELS.colder })[0],
+      ...(hidden ? {} : earnedMoment(other, one)),
+      why: { text: one.because, date: to, up: one.up === true, ...(hidden ? { private: true } : {}) },
+    });
+  }
   for (const one of list(lived?.met)) ({ people, archive } = withMet({ ...person, people, archive }, { ...one, feels: one.feels ?? 54 }, { date: to }));
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...matchOnPage(person, one.plan, one.point.date), ...(one.hangs ? { hangs: { ...(one.plan.match?.point ? { point: one.plan.match.point } : {}), went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });

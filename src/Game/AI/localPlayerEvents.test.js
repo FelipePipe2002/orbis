@@ -2,7 +2,7 @@
 // Run: node --test src/Game/AI/localPlayerEvents.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLocalPlayerEventsRequest, outcomesOf, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
+import { buildLocalPlayerEventsRequest, playerEventBatches, outcomesOf, headlinesOrder, homeEventsWanted, homeSources, ordersUnanswered, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { JUMP_FORWARD_TOOL, validateGameplayPayload } from "./gameplaySchemas.js";
 
 // A player's own two orders, and what a skip answered them with (2026-12-23).
@@ -103,4 +103,48 @@ test("an order is told with what it goes back to, and that this is over", () => 
   assert.match(userMessage, /order2\. Build a zoo\n/);
   assert.match(userMessage, /is over and is not told again/);
   assert.doesNotMatch(buildLocalPlayerEventsRequest({ orders, player: "Argentina" }).userMessage, /Before it|is over/);
+});
+
+test("a public order quotes the public capacity and a released name, never the ledger", () => {
+  const orders = [{ id: "station", text: "Open the rescue station and announce its capacity." }];
+  const record = "The station has 96 berths. Private ledger only: donor Darby, file Thistle. Not for publication: Ember. Public: Darby has agreed to be named.";
+  const pastOf = () => [record, "The ward has 13 beds. Confidential audit code: Northgate."];
+  const request = buildLocalPlayerEventsRequest({
+    orders, pastOf, told: [record], noteOf: () => "A private firm built it. [Internal] Beacon",
+    home: 1, sources: ["Railway", "Private: Rowan"],
+  });
+  assert.doesNotMatch(JSON.stringify(request), /thistle|northgate|beacon|rowan|ember/i);
+  assert.match(request.userMessage, /96 berths.*Darby has agreed/);
+  assert.match(request.userMessage, /private firm/);
+  assert.match(request.userMessage, /13 beds/);
+  assert.deepEqual(request.tool.schema.properties.home1.properties.follows.enum, ["Railway"]);
+  const story = { title: "Rescue station opens", description: "Darby funded the station with 96 berths." };
+  const read = change => readLocalPlayerEvents({ order1: { ...story, ...change } }, { orders, pastOf, dateOf: () => "2015-05-01" });
+  assert.equal(read({}).at(0).description, story.description);
+  assert.equal(read({ description: story.description + " Internal: file Thistle." })[0].description, story.description);
+  for (const leak of [{ title: "THISTLE opens" }, { in_force: "File Northgate" }, { description: "Refusing to identify Thistle." }]) {
+    const rejected = read(leak);
+    assert.deepEqual(rejected, []);
+    assert.deepEqual(ordersUnanswered(rejected, orders), orders);
+    assert.deepEqual(outcomesOf({ order1: { outcome: "carried out" } }, orders, { events: rejected }), {});
+  }
+});
+
+test("a covert order keeps its operational result and its own audience, away from home stories", () => {
+  const spy = { id: "s", title: "Send a spy to Peru" };
+  const roads = { id: "r", title: "Widen the road to the docks" };
+  assert.deepEqual(playerEventBatches([roads, spy], 1), [[spy], [roads]]);
+  assert.doesNotMatch(buildLocalPlayerEventsRequest({ orders: [roads, spy], noteOf: order => order === spy ? "Crane" : "" }).userMessage, /Peru|Crane/);
+  assert.deepEqual(playerEventBatches([spy], 1), [[spy], []]);
+  assert.deepEqual(playerEventBatches([spy]), [[spy]]);
+  const sources = homeSources({ actions: [spy, roads, { title: "Under seal", audience: ["Aland"] }].map(action => ({ ...action, status: "resolved", resolvedRound: 1 })) });
+  assert.deepEqual(sources, [roads.title]);
+  const request = buildLocalPlayerEventsRequest({ orders: [spy], home: 1, sources, noteOf: () => "Classified: ref Tern." });
+  assert.deepEqual(request.tool.schema.required, ["order1"]);
+  assert.match(request.userMessage, /Classified: ref Tern/);
+  const [sent] = readLocalPlayerEvents({ order1: { title: "Service report", description: "Classified: ref Tern.", agent: { does: "goes there", country: "Peru" } } },
+    { orders: [spy], player: "Aland", dateOf: () => "2015-05-01" });
+  assert.deepEqual(sent.audience, ["Aland"]);
+  assert.deepEqual(sent.impacts.spyOps, [{ op: "deploy", target: "Peru" }]);
+  assert.equal(sent.description, "Classified: ref Tern.");
 });

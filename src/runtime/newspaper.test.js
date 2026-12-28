@@ -121,3 +121,16 @@ test("the last editions are kept with the game, and an unfit one is not", () => 
   assert.equal(normalizeNewspaper({ editions: [{ date: "2026-01-01" }] }), null);
   assert.equal(normalizeNewspaper(null), null);
 });
+
+test("a government report can be visible to the player without being public news", () => {
+  const sealed = [{ audience: [player] }, { audience: player }, { classified: true }, { private: true }, { secret: true },
+    { visibility: "restricted" }, { visibleTo: [] }, { hidden: true }, { secrecy: "covert" }];
+  const mixed = event("coast", "2026-05-01", { audience: [], description: "The port has 96 berths. Confidential: file Cascade." });
+  const reports = sealed.map((scope, index) => event("ref" + index, mixed.date, scope));
+  const news = newsSince([...reports, mixed], null, { player });
+  assert.deepEqual(news.map(item => [item.id, item.description]), [["coast", "The port has 96 berths."]]);
+  assert.match(mixed.description, /Cascade/);
+  const pledge = { ownerCode: player, summary: "repair the ferry", targetDate: "2026-06-01", tags: ["campaign pledge"], status: "active", eventIds: ["vote"] };
+  const vote = event("vote", "2026-04-03", { kind: "domestic", description: "The winning party will repair the ferry.", audience: [player] });
+  assert.equal(editionFrom(null, news, { player, date: "2026-06-15", world: { projects: [pledge] }, published: [vote] }).supplements, undefined);
+});

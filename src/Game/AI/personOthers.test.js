@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildMatterRequest, buildNewsOfRequest, matterPeers, needsWords, nextStep, postsOf, readLife, readMatter } from "./personOthers.js";
 import { buildInitiativeRequest } from "./personInitiative.js";
 import { buildStoriesRequest, readStories, sideOf } from "./personRequest.js";
-import { buildTalkRequest, readTalk } from "./personTalk.js";
+import { buildSaidRequest, buildTalkRequest, freshAnswers, readTalk } from "./personTalk.js";
 import { AREAS, OTHERS_EVERY, describePerson, normalizePerson, sharedNews, stoppedAt, toTell, whoMoves, withDaysLived, withOwnLives, withTalk, withTold } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 
@@ -167,4 +167,98 @@ test("what begins for one of the scenario's own people has those in it who are t
   assert.match(asked.systemPrompt, /lives in or near The Island[\s\S]*Cy Marsh, a student/);
   assert.match(asked.userMessage, /Nobody new is in it/);
   assert.match(buildMatterRequest(carlos(), { who: "Nico Paz", date: "2026-07-15", area: "quarrel" }, {}).userMessage, /first names begin with/);
+});
+
+test("a promise can be acknowledged without naming the person or disclosing their trouble", () => {
+  const who = "Nico Paz";
+  const words = "Can I ask what you promised?";
+  const protectedNote = "The applicant was Lucia Vera. You promised to keep her eviction hearing between you.";
+  const friend = { name: who, is: "a close friend", feels: 100, hides: protectedNote };
+  const person = carlos({ people: [friend] });
+  const context = { date: to, letters: "by post", keeps: "The guarantor is Sol Torres." };
+  for (const ask of [buildTalkRequest, buildSaidRequest]) {
+    const prompt = JSON.stringify(ask(person, who, words, context));
+    assert.doesNotMatch(prompt, /Lucia|Vera|eviction|Torres|slip out/);
+    assert.match(prompt, /gave your word/);
+  }
+  const clean = "I gave my word, and I mean to keep it. Are you coming by tomorrow?";
+  const guesses = ["Lucia Vera faces eviction.", "I never said there was an eviction hearing.", "It isn't Vera.", "Sol Torres signed for her.", clean];
+  assert.deepEqual(freshAnswers(person, who, words, guesses, context), [clean]);
+  assert.equal(readTalk({ says: guesses[0] }, person, who, words, context), null);
+  const reply = readTalk({ says: clean, remembers: protectedNote }, person, who, words, context);
+  assert.equal(reply.says, clean);
+  assert.equal(reply.remembers, "");
+  const saved = withTalk(person, { who, said: words, reply }, { date: to });
+  assert.equal(saved.people[0].hides, protectedNote);
+  assert.doesNotMatch(JSON.stringify(saved.people[0].talk), /Lucia|Vera|eviction/);
+});
+
+test("a confidential step advances in private even with a requested letter and post", () => {
+  const person = carlos();
+  const change = move({ area: "quarrel" });
+  const privateStep = "Ana Ruiz tells Nico Paz about her eviction.";
+  const outline = { ...laid, matter: "Ana Ruiz faces eviction.", first: privateStep, partner: "Ana Ruiz" };
+  const values = buildMatterRequest(person, change).tool.schema.properties.share.enum;
+  const plan = share => readMatter({ ...outline, share }, change, ["Ana Ruiz"]);
+  const hidden = { ...change, matter: plan(values[1]) };
+  assert.equal(needsWords(hidden), false);
+  assert.equal(buildNewsOfRequest(person, hidden), null);
+  const fake = { title: "A private matter", message: "Ana faces eviction.", post: "Ana faces eviction." };
+  const result = readLife(fake, hidden, person);
+  assert.equal(result.secret, true);
+  assert.deepEqual([result.title, result.message, result.post, result.together], ["", "", "", undefined]);
+  const saved = normalizePerson(withDaysLived(person, { others: [result] }, { from, to, round: 3 }));
+  const friend = saved.people[1];
+  assert.equal(friend.matter.steps, 1);
+  assert.equal(friend.own[0].text, privateStep);
+  assert.deepEqual([toTell(friend), sharedNews(friend), saved.diary, friend.talk, postsOf(saved, [result], to)], [[], [], [], [], []]);
+  for (const who of ["Ana Ruiz", "Nico Paz", "Sergio Diaz"]) {
+    assert.doesNotMatch(JSON.stringify(buildTalkRequest(saved, who, "Any news?", { date: to })), /eviction/);
+  }
+  const allowed = readLife(fake, { ...change, matter: plan(values[0]) }, person);
+  const permitted = withDaysLived(person, { others: [allowed] }, { from, to, round: 3 });
+  assert.equal(allowed.together.with, "Ana Ruiz");
+  assert.equal(sharedNews(permitted.people[1])[0].text, privateStep);
+  assert.equal(permitted.diary[0].lines[0].says, fake.message);
+  assert.equal(postsOf(permitted, [allowed], to)[0].text, fake.post);
+});
+
+test("news and letters can mention another person without giving away their private note", () => {
+  const person = carlos({ people: [{ name: "Nico Paz", is: "an old friend" }, { name: "Ana Ruiz", hides: "She is facing eviction." }] });
+  const change = { ...move(), matter: matter() };
+  const wrong = "Ana Ruiz faces eviction.";
+  const okay = "Ana Ruiz and I fixed the pump.";
+  assert.equal(readTalk({ says: "Monday works for me." }, carlos({ people: [{ name: change.who, hides: "The rent falls due on Monday." }] }), change.who, "Monday?")?.says, "Monday works for me.");
+  assert.equal(readLife({ message: wrong }, change, person).message, "");
+  const result = readLife({ message: okay, title: wrong, post: wrong }, change, person);
+  assert.deepEqual([result.message, result.title, result.post], [okay, "", ""]);
+  assert.equal(readTalk({ says: wrong }, person, "Nico Paz", "Any news?"), null);
+  assert.equal(readTalk({ says: okay }, person, "Nico Paz", "Any news?").says, okay);
+  assert.equal(buildNewsOfRequest(person, { ...change, matter: { ...matter(), text: wrong } }), null);
+  assert.equal(postsOf(person, [{ ...result, post: wrong }], to).length, 0);
+  const rewritten = withDaysLived(person, { others: [{ ...result, title: wrong, story: wrong }] }, { from, to, round: 3 });
+  assert.equal(rewritten.diary[0].lines[0].says, okay);
+  assert.doesNotMatch(JSON.stringify(rewritten.diary), /eviction/);
+});
+
+test("old private markers survive reloading an ongoing matter and block discussion", () => {
+  for (const flag of ["private", "hidden", "secret"]) {
+    const person = carlos({ people: [{ name: "Nico Paz", is: "a friend", matter: { ...matter(), [flag]: true },
+      own: [{ date: from, text: "The pump was sold.", known: true }], memory: [{ date: to, text: "The footnote.", [flag]: true }] }] });
+    assert.equal(person.people[0].matter.secret, true);
+    const prompt = JSON.stringify(buildSaidRequest(normalizePerson(person), "Nico Paz", "Any news?", { date: to }));
+    assert.doesNotMatch(prompt, /Dario Luna|footnote/);
+    assert.match(prompt, /pump was sold/);
+  }
+});
+
+test("permission to use a private name in a talk is not permission to publish it", () => {
+  const who = "Nico Paz";
+  const person = carlos({ trueName: "Carlos Noval", nameTo: [{ who, date: from }] });
+  const context = { date: to, keeps: "His name is Carlos Noval." };
+  const words = "Carlos Noval, welcome back.";
+  assert.equal(readTalk({ says: words }, person, who, "Hello.", context).says, words);
+  const news = readLife({ post: words }, { ...move(), matter: matter() }, person);
+  assert.equal(news.post, "");
+  assert.deepEqual(postsOf(person, [{ ...news, post: words }], to), []);
 });

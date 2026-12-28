@@ -15,7 +15,7 @@ import { pagesTouched } from "./personMemory.js";
 import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
-import { asCalled, asPublic, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
+import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, healthWord, lastingTold, pageTold, pricesTold, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -67,7 +67,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "") => [
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
   visibleRecord(one.moment) ? `- Between you and ${person.name} on ${one.moment.date} (the page calls ${person.name} "you"): ${one.moment.kind}. ${rememberedBy(person, one, one.moment.text)}` : "",
   ...recalled.map((page) => `- Comes back to ${one.name} now, from long ago: ${rememberedBy(person, one, page)}`),
-  ...one.memory.map((entry) => `- ${entry.date}: ${entry.text}`),
+  ...one.memory.filter(visibleRecord).map((entry) => `- ${entry.date}: ${entry.text}`),
   ...person.diary.filter((entry) => wasThere(entry, one.name, person) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry, index, all) => `- ${entry.date}: ${rememberedBy(person, one, pageTold(entry, index === all.length - 1 ? 1200 : 700))}`),
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   ...person.agreed.filter((entry) => visibleRecord(entry) && entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
@@ -97,18 +97,22 @@ const WANTS = Object.freeze({ same: "it is still what they wanted before", other
 
 // What the speaker can share. Telling a speaker to withhold a private
 // price still gave away both the supplier and an approximate amount.
-const ownLife = (person, one) => {
-  const news = (one.own ?? []).filter(visibleRecord).slice(-3);
+const ownLife = (person, one, reveals) => {
+  const news = (one.own ?? []).filter(entry => visibleRecord(entry) && !reveals(entry.text)).slice(-3);
   const shared = [...person.people, ...list(person.archive)].filter(visibleRecord).flatMap(other =>
-    list(other.own).filter(entry => visibleRecord(entry) && entry.together?.with === one.name))
+    list(other.own).filter(entry => visibleRecord(entry) && visibleRecord(entry.together) && entry.together.with === one.name && !reveals(entry.together.text)))
     .sort((a, b) => a.date.localeCompare(b.date)).slice(-3);
   if (!news.length && !shared.length) return "";
   return [
-    `[Your own life, apart from ${person.name}]`, visibleRecord(one.matter) && one.matter.text ? `What it is about: ${one.matter.text}` : "",
+    `[Your own life, apart from ${person.name}]`, visibleRecord(one.matter) && one.matter.text && !reveals(one.matter.text) ? `What it is about: ${one.matter.text}` : "",
     ...news.map(entry => `- ${entry.date}: ${entry.text} (${entry.known ? `${person.name} knows` : `${person.name} does not know yet: tell it when there is room for it`})`),
     ...shared.map(entry => `- ${entry.date}: ${entry.together.text} (you took part in this, tell your side when asked)`),
   ].filter(Boolean).join("\n");
 };
+const inConfidence = personal => [
+  "Keep other people's confidences, even with someone you love. You can say you gave your word without naming anyone, hinting at the trouble or repeating it in a denial. Speak freely about what they gave you permission to share.",
+  personal ? `[What you know and keep to yourself. Do not say it or hint at it, even if asked.]\n${personal}` : "",
+].filter(Boolean).join("\n");
 const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
@@ -118,7 +122,8 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
   const meetings = meetingsWith(person, who);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
-  const untold = one.animal ? [] : toTell(one);
+  const { personal, reveals } = confidences(person, who, keeps);
+  const untold = one.animal ? [] : toTell(one).filter(entry => !reveals(entry.text));
   // (An animal agrees to nothing and gives no work.)
   return {
     tool: {
@@ -162,14 +167,14 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       worldLine({ country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter, and neither sees what the other does.` : "",
       note ? `[Who you are]\n${note}` : "",
-      keeps ? `[What you know and keep to yourself: you do not say it, hint at it, or say that there is something you do not say. Asked for it, you turn the talk as you would, or lie]\n${keeps}` : "",
+      one.animal ? "" : inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date),
       // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
       loreShared(person, one, shared),
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and come to it in your own way when the talk does, never in these words and not in answer to something else.` : "",
-      ownLife(person, one),
+      ownLife(person, one, reveals),
       timesTold(person) && !one.animal ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
@@ -188,6 +193,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
 const TURNS_READ = 14;
 export const buildSaidRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  const { personal, reveals } = confidences(person, who, keeps);
   const call = one.voice?.calls || person.name.split(" ")[0];
   const news = spokenOf(papers, one, said);
   // Identify a question about somebody else's recent scene without
@@ -213,11 +219,11 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
       one.voice?.way ? `You talk so: ${one.voice.way}` : "", one.animal ? "You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make." : "",
       worldLine({ country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
-      [keeps, one.hides].filter(Boolean).length ? `[What you know and keep to yourself: you do not say it, and not that there is something. Asked for it, you turn the talk as you would, or lie. Only to somebody you love, in the right moment, it may slip out]\n${[keeps, one.hides].filter(Boolean).join(" ")}` : "",
-      WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text ? `Lately: ${one.why.text}` : "",
+      one.animal ? "" : inConfidence(personal),
+      WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
       whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date), loreShared(person, one, shared),
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You do not say it in these words.` : "",
-      ownLife(person, one),
+      ownLife(person, one, reveals),
       // (With it before them every time, everybody spoke of prices in every second line.)
       timesTold(person) && !one.animal && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
@@ -332,12 +338,12 @@ export const repeatedAnswer = (other, words) => {
   const key = speechKey(words);
   return Boolean(key) && list(other?.talk).some((line) => !line.me && speechKey(line.text) === key);
 };
-export const freshAnswers = (person, who, said, drafts) => {
+export const freshAnswers = (person, who, said, drafts, context = {}) => {
   const other = person.people.find((entry) => entry.name === who);
   const seen = new Set();
   return drafts.filter((draft) => {
     if (!draft) return false;
-    const words = readTalk({ says: draft }, person, who, said)?.says;
+    const words = readTalk({ says: draft }, person, who, said, context)?.says;
     if (!words || repeatedAnswer(other, words)) return false;
     const key = speechKey(words);
     if (!key || seen.has(key)) return false;
@@ -360,10 +366,13 @@ const timeOffered = (answer, one, said, date) => {
   return answer.commitment === OFFER.accepted && prior && !prior.me && !prior.declined && words(prior.text).includes(quote);
 };
 
-export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
+export const readTalk = (answer, person, who, said, { date = "", keeps = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
   if (!one || !told) return null;
+  const { reveals } = confidences(person, who, keeps);
+  // asCalled already decided which name this speaker is allowed to use.
+  if (reveals(asPublic(person, told))) return null;
   const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
   const refused = answer.answer === "says no" || answer.answer === "will think about it";
@@ -385,13 +394,13 @@ export const readTalk = (answer, person, who, said, { date = "" } = {}) => {
   const named = talkedSum(person, one, said);
   return {
     // (Work somebody only speaks of is not given yet.)
-    ...(text(answer.new_work).length > 7 && [TAKEN.yes, TAKEN.beside].includes(answer.work) && !refused ? { work: text(answer.new_work, 160), pay: answer.pay, ...(answer.work === TAKEN.beside ? { beside: true } : {}) } : {}),
-    ...(toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
-    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
+    ...(!reveals(answer.new_work) && text(answer.new_work).length > 7 && [TAKEN.yes, TAKEN.beside].includes(answer.work) && !refused ? { work: text(answer.new_work, 160), pay: answer.pay, ...(answer.work === TAKEN.beside ? { beside: true } : {}) } : {}),
+    ...(!reveals(answer.told) && toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
+    ...(!reveals(answer.learnt) && text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
     ...(refused ? { declined: true } : {}),
-    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported ? "" : text(answer.remembers, 180), wants: unsupported || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
-    ...(settled && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
-    ...(weekly ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
+    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported || reveals(answer.remembers) ? "" : text(answer.remembers, 180), wants: unsupported || reveals(answer.wants) || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
+    ...(settled && !reveals(answer.agreed) && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
+    ...(weekly && !reveals(answer.meeting, answer.activity, answer.where, answer.others) ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
     ...(ending ? { meeting: { which: stopped || which, end: true } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${one.name} hands`) ? { money: "gets" } : {}),
