@@ -10,6 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
+import { ANIMAL_TURN, animalTurn } from "./personAnimals.js";
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { pagesTouched } from "./personMemory.js";
 import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
@@ -118,13 +119,21 @@ const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these ve
 
 export const buildTalkRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  if (one.animal) return {
+    tool: { name: "submit_reply", description: "The animal’s reaction.", schema: record({
+      ...(replied ? {} : { says: words(3, 242, ANIMAL_TURN) }),
+      feels: pick(Object.keys(FEELS), "How much more or less at ease is the animal with this person now?"),
+      remembers: words(0, 160, "Only an action or sensation the animal experienced. No words, intentions or plans."),
+    }) },
+    systemPrompt: [one.name + ", " + one.is + ", is an animal. " + (replied ? "Read only the behaviour shown." : ANIMAL_TURN), inLanguage(language)].filter(Boolean).join("\n"),
+    userMessage: person.name + ": " + wordsAsRead(said, person.name) + (replied ? "\n" + who + ": " + replied : ""),
+  };
   const days = daysAhead(date);
   const meetings = meetingsWith(person, who);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
   const { personal, reveals } = confidences(person, who, keeps);
-  const untold = one.animal ? [] : toTell(one).filter(entry => !reveals(entry.text));
-  // (An animal agrees to nothing and gives no work.)
+  const untold = toTell(one).filter(entry => !reveals(entry.text));
   return {
     tool: {
       name: "submit_reply", description: `What ${one.name} answers.`,
@@ -136,11 +145,11 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
         thinks: words(10, 220, `What goes through the head of ${one.name}, in one sentence. Nobody hears it.`),
         }),
         answer: pick(ANSWERS, `What ${one.name} makes of what was just asked or offered.`),
-        ...(replied ? {} : { says: one.animal ? words(8, 260, `What ${one.name} does now, as anybody sees it, in one or two sentences. Not a single spoken word.`) : words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`) }),
+        ...(replied ? {} : { says: words(8, 700, `The words of ${one.name}, as people talk: one to four sentences, "I" and "you", no quotation marks. Whatever was asked is answered in them, with the fact above, before anything else is said. What ${one.name} does with it, if anything, stands between asterisks: *opens the link and reads*.`) }),
         ...(untold.length ? { told: pick([TOLD_NOTHING, ...untold.map((entry) => entry.text)], `Which of what is new in the life of ${one.name} was told in these very words.`) } : {}),
         feels: pick(Object.keys(FEELS), `How ${one.name} feels about ${person.name} after these last words. Ordinary words, a question and a misunderstanding change nothing.`),
         remembers: words(10, 170, `What ${one.name} will remember of this whole talk, in one sentence.`),
-        ...(one.animal ? {} : learntField(person, one.name)),
+        ...learntField(person, one.name),
         ...(shared.some((passage) => passage.quiet) ? { shows: pick(Object.values(SHOWN), `Whether ${one.name} has let ${person.name} see that they know what they were told behind the back of ${person.name}.`) } : {}),
         // (Written anew after every line, a landlord's wish became that he stop asking.)
         still: pick(Object.values(WANTS), `What ${one.name} wants of ${person.name} in life, apart from how this talk goes.`),
@@ -163,11 +172,11 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       }),
     },
     systemPrompt: [
-      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}${one.animal ? ` You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make.` : ""}`,
+      `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
       worldLine({ country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter, and neither sees what the other does.` : "",
       note ? `[Who you are]\n${note}` : "",
-      one.animal ? "" : inConfidence(personal),
+      inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
       whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date),
       // (`shared`: the passages of the story behind them that this one knows, runtime/lore.js. Of others that there are any, nothing.)
@@ -175,7 +184,7 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
       // (Said first of all, a mother answered what she was cooking with the work he should go to.)
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You have a day of your own beside it, and come to it in your own way when the talk does, never in these words and not in answer to something else.` : "",
       ownLife(person, one, reveals),
-      timesTold(person) && !one.animal ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
+      timesTold(person) ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `[What things cost here]\n${pricesTold(person.money)}`,
@@ -193,6 +202,12 @@ export const buildTalkRequest = (person, who, said, { country = "", date = "", f
 const TURNS_READ = 14;
 export const buildSaidRequest = (person, who, said, { country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  if (one.animal) return {
+    systemPrompt: [`This is a life game: a player speaks for ${person.name}. You are an animal: you cannot speak. As ${one.name}, ${one.is}, react to the latest action or sound.`,
+      one.manner, ANIMAL_TURN, inLanguage(language)].filter(Boolean).join("\n"),
+    turns: [...one.talk.slice(-4).filter(line => line.me || animalTurn(line.text)).map(line => ({ me: line.me, text: line.text })),
+      { me: true, text: wordsAsRead(said, person.name) }],
+  };
   const { personal, reveals } = confidences(person, who, keeps);
   const call = one.voice?.calls || person.name.split(" ")[0];
   const news = spokenOf(papers, one, said);
@@ -216,20 +231,20 @@ export const buildSaidRequest = (person, who, said, { country = "", date = "", f
     systemPrompt: [
       `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
-      one.voice?.way ? `You talk so: ${one.voice.way}` : "", one.animal ? "You are an animal: you cannot speak and understand no plans. All you answer is what you do, between asterisks, and the sounds you make." : "",
+      one.voice?.way ? `You talk so: ${one.voice.way}` : "",
       worldLine({ country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
-      one.animal ? "" : inConfidence(personal),
+      inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
       whatTheyKnow(person, one, recalled, date), talkTiming(person, one, date), loreShared(person, one, shared),
       one.wants ? `At the back of your mind, where "him", "her" and "them" are ${person.name}: ${one.wants} You do not say it in these words.` : "",
       ownLife(person, one, reveals),
       // (With it before them every time, everybody spoke of prices in every second line.)
-      timesTold(person) && !one.animal && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
+      timesTold(person) && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `Prices, if it comes to them: ${pricesTold(person.money)}`,
       `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. You can choose small details of your own routine. When asked what happened, say only what you saw or were told here. If you have no evidence, say you don’t know and offer to find out. Never invent a visit, a witness, a cause or a date to fill a gap. Do not speak for ${person.name}, and use no quotation marks.`,
-      absent && !one.animal ? "You were not there with the player for that. Unless your own notes above give you first-hand knowledge, you have none. Say so briefly. You can offer to ask. Give no invented observations or details." : "",
+      absent ? "You were not there with the player for that. Unless your own notes above give you first-hand knowledge, you have none. Say so briefly. You can offer to ask. Give no invented observations or details." : "",
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     turns: [...turns, { me: true, text: `${date && lastDate && lastDate !== date ? `[Today, ${dayName(date)}] ` : ""}${wordsAsRead(said, person.name)}` }],
@@ -250,7 +265,7 @@ const turnedRound = (answer) => {
     ? inside.map((part) => part.trim().replace(/,$/, ".")).filter(Boolean).join(" ") : "";
 };
 const asPlayed = (answer) => turnedRound(answer) || (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
-export const readSaid = (answer, person, who) => plain(asPlayed(String(answer ?? "")).replace(/\*I (?=\p{Ll})/gu, "*").replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
+export const readSaid = (answer, person, who) => person?.people?.find(one => one.name === who)?.animal ? animalTurn(answer) : plain(asPlayed(String(answer ?? "")).replace(/\*I (?=\p{Ll})/gu, "*").replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
 
 // The sum the last words are about: the one just named, else the one the other named before.
 export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit) || sumNamed([...list(one?.talk)].reverse().find((line) => !line.me)?.text ?? "", person.money.unit);
@@ -381,12 +396,15 @@ const timeOffered = (answer, one, said, date) => {
 
 export const readTalk = (answer, person, who, said, { date = "", keeps = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  if (one?.animal && !animalTurn(answer?.says)) return null;
   const told = asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" "));
   if (!one || !told) return null;
   const { reveals } = confidences(person, who, keeps);
   // asCalled already decided which name this speaker is allowed to use.
   if (reveals(asPublic(person, told))) return null;
-  const says = one.animal && !told.startsWith("*") ? `*${told.replace(/\*/g, "")}*` : told;
+  const says = told;
+  if (one.animal) return { says, sum: 0, feels: answer.feels in FEELS ? answer.feels : "the same",
+    remembers: reveals(answer.remembers) ? "" : text(answer.remembers, 160) };
   // (A deed somebody sets as their condition is not agreed on until the other has said yes to it.)
   const refused = answer.answer === "says no" || answer.answer === "will think about it";
   const legacy = answer.commitment === undefined && answer.whenOffered === undefined;

@@ -93,6 +93,7 @@ const NEW_UPDATES = [
           "Two people you know can tell you their sides of the same story.",
           "The story follows the scenario’s writing guide and checks for repeated endings across rounds.",
           "Diary pages leave more decisions to you. Friends are less likely to repeat a story.",
+          "Animals respond with gestures or sounds unless the scenario lets them speak.",
           "Choose a story style in Myself to change the tone of future pages.",
           "Diary pages are less likely to switch to English when you play in another language.",
           "Free hours draw on different activities, and you can see preparations for an upcoming appointment.",

@@ -160,7 +160,7 @@ const normalizeKnown = (raw) => {
     ...(raw.pinned === true ? { pinned: true } : {}),
     talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, 600), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
-    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
+    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.speaks === true || raw.animal === false ? { animal: false } : raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
     ...(clean(raw.portrait, 520) ? { portrait: clean(raw.portrait, 520) } : {}), ...(clean(raw.hides, 230) ? { hides: clean(raw.hides, 230) } : {}),
     // What last brought them closer or further away: what a player reads beside how they feel.
@@ -1219,6 +1219,8 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   let { money } = person;
   const other = person.people.find((one) => fold(one.name) === fold(who));
   if (!other || !clean(reply?.says)) return person;
+  // A gesture cannot settle a contract, an invitation or a payment.
+  if (other.animal) reply = { says: reply.says, remembers: reply.remembers, feels: reply.feels };
   const swayed = other.swayed?.date === date ? other.swayed.by : 0;
   const by = Math.max(SWAY_MOST[0], Math.min(SWAY_MOST[1], swayed + (SWAY[reply.feels] ?? 0)));
   const paid = reply.money === "gives" && named > 0 && named <= money.inHand ? -named : reply.money === "gets" ? named : 0;

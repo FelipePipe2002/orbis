@@ -131,7 +131,7 @@ export const castNamed = (life, text, date, storyNow = null) => { const said = `
 // Somebody of the cast as one the player's person knows (runtime/person.js people).
 // (`to`: the name of the player's person; `one.feels` { name: 0-100, all }, how they feel from the first.)
 export const asKnown = (one, { is = "", wants = "", to = "", feels = one.feels?.[to] ?? one.feels?.all ?? 50, calls = "", date = "" } = {}) => ({
-  name: one.name, is: is || one.is, wants: wants || one.wants || "", feels, since: date, met: date, ...(one.animal ? { animal: true } : {}), ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: { ...one.voice, ...(calls ? { calls } : {}) } } : {}), skills: skillsFrom(grownSkills(one, date), one.general),
+  name: one.name, is: is || one.is, wants: wants || one.wants || "", feels, since: date, met: date, ...(one.speaks === true || one.animal === false ? { animal: false } : one.animal ? { animal: true } : {}), ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: { ...one.voice, ...(calls ? { calls } : {}) } } : {}), skills: skillsFrom(grownSkills(one, date), one.general),
 });
 // (What a pupil of the cast can do is written for the day a life as them begins; they learn on.)
 const LEARNED_A_YEAR = 8, LEARNED_MOST = 84;

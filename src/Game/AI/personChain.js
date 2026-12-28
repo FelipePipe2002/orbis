@@ -10,6 +10,7 @@
 // came of a plan, who comes and why, what the scenario's story brings), and what goes into those between: somebody of an earlier page, a
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
+import { animalSpeech } from "./personAnimals.js";
 import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
@@ -410,11 +411,11 @@ const copiedDraft = (title, lines, event) => {
   return copied(told.replace(/[“"][^”"]*[”"]/g, "")) || copied(event.happens);
 };
 
-export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], again = false, you = null, earlier = [] } = {}) => {
+export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], strictAnimals = false, again = false, you = null, earlier = [] } = {}) => {
   // Before splitting the heading and prose, including on the relaxed retry.
   answer = asPublic(you, answer);
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
-  const talks = mute.map((name) => name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((name) => new RegExp(`(?:[”"],?\\s*(?:says|asks|whispers|replies|mutters|adds|answers|said) ${name}\\b)|(?:\\b${name} (?:says|asks|whispers|replies|mutters|adds|answers|said)\\b)`, "u"));
+  const talks = strictAnimals ? [] : mute.map((name) => name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((name) => new RegExp(`(?:[”"],?\\s*(?:says|asks|whispers|replies|mutters|adds|answers|said) ${name}\\b)|(?:\\b${name} (?:says|asks|whispers|replies|mutters|adds|answers|said)\\b)`, "u"));
   const known = new Set([...names, you?.name, ...list(you?.people).map(one => one.name), ...list(you?.archive).map(one => one.name),
     ...events.flatMap(event => [event.told, event.happens])].flatMap(exampleNames));
   const knows = (sentence) => exampleNames(sentence).every(name => known.has(name));
@@ -430,6 +431,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
   const read = [];
   return events.flatMap((event, index) => {
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
+    if (strictAnimals && animalSpeech(items.get(at + index + 1), mute)) return [];
     if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
     const raw = pageToYou(toldToYou(rest.join("\n")), you);
     if (answersForYou(raw, event.told ?? "")) return [];

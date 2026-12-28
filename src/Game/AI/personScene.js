@@ -7,6 +7,7 @@
 // another way than it was told, or not. What is changed by it is written back
 // to that page (runtime/person.js withSceneBeat).
 
+import { animalSpeech, silentNames } from "./personAnimals.js";
 import { SECRETS_KEPT, asPublic, knowsTrueName, loreTold, nameTold, privateIdentity, saysTrueName } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
@@ -134,7 +135,8 @@ export const buildPlayRequest = (person, entry, { systemPrompt, userMessage }) =
 // { comes, scene: [{ who, does, says }], stand? } for readScene.
 // (A caretaker was given the player's own line: "I won't tell. I only want to know how you do it.")
 const letters = (value) => fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const readPlay = (answer, person, entry, { said = "", near = [], absent = [] } = {}) => {
+export const readPlay = (answer, person, entry, { said = "", near = [], absent = [], mute = silentNames(person) } = {}) => {
+  if (animalSpeech(answer, mute)) return null;
   const mine = ` ${letters(said)} `;
   const lines = String(answer ?? "").replace(/\r/g, "").split("\n").map((line) => line.replace(/^[\s>#-]+/, "").replace(/\*\*/g, "").trim()).filter(Boolean);
   const scene = [];

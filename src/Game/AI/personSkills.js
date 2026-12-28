@@ -93,7 +93,7 @@ export const buildOthersRequest = (person, others, { country = "", date = "", la
 export const readOthers = (answer, person, others) => Object.fromEntries(others.flatMap((one, index) => {
   const said = answer?.[`person${index + 1}`];
   if (!text(said?.skill)) return [];
-  const nature = { manner: text(said.manner, 140), ...(one.animal || said.being === "an animal" ? { animal: true } : VOICES.includes(said.talks) ? { voice: { way: said.talks, calls: text(said.calls, 40).replace(/^["“”']+|["“”'.]+$/g, "") } } : {}) };
+  const nature = { manner: text(said.manner, 140), ...(one.animal || (one.animal !== false && said.being === "an animal") ? { animal: true } : VOICES.includes(said.talks) ? { voice: { way: said.talks, calls: text(said.calls, 40).replace(/^["“”']+|["“”'.]+$/g, "") } } : {}) };
   const roll = (what) => hash(`${person.name}:${one.name}:${what}`);
   const general = Object.keys(GENERAL).map((name) => ({ name, talent: "ordinary", value: name === said.strong ? 66 + Math.round(20 * roll(name)) : name === said.weak ? 18 + Math.round(18 * roll(name)) : 40 + Math.round(20 * roll(name)) }));
   const own = person.skills.find((skill) => fold(skill.name) === fold(said.skill))?.name;

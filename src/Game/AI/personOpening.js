@@ -4,6 +4,7 @@
 // "Maybe a starting scenario? so it starts the game and the AI knows where we are" (a player, 2026-12-25). What they wrote of where
 // and how it begins becomes the first page of their diary, open for them to step into (personScene.js). It stops where they would act.
 
+import { animalInScene, silentNames } from "./personAnimals.js";
 import { castTold, whoTold } from "./personChain.js";
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
 import { splitWords } from "../../runtime/person.js";
@@ -18,6 +19,7 @@ const NOBODY = "nobody in particular";
 // `named`: those of the scenario's cast whom the player puts there and does not know yet; `ahead`: what comes that day by itself.
 export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
+  const mute = silentNames(person, named);
   const known = [...person.people, ...named];
   return {
     tool: { name: "submit_opening", description: "The first page.", schema: record({
@@ -39,6 +41,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       person.people.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}`).join("\n")}` : "",
       named.length ? `[Others who are named, and whom ${name} has not met yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       ahead.length ? `[For you alone: what comes about by itself on this day or the next. It has not happened yet and nobody speaks of it; nothing you write goes against it, but for what the player wrote]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
+      mute.length ? mute.join(", ") + ": show their movement or sounds in the narration. Give them no dialogue." : "",
       `Only those are there who belong there. People talk as people talk, each in their own way. Never what ${name} feels, thinks, answers or decides: that is the player's. Whoever has not met ${name} does not know the name.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
@@ -52,7 +55,7 @@ export const isOwnPage = (opening) => (opening?.length ?? 0) > OPENING_LONG;
 // a bear cub collected. What the player's scene waits for is what has to come.)
 const sceneOf = (person) => splitWords(person.opening).map((part) => part.text).join(" ");
 const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "" }) => {
-  const mute = person.people.filter((one) => one.animal).map((one) => one.name);
+  const mute = silentNames(person, [...others, ...could]);
   return [
     worldLine({ country, date, facts, rules }), whoTold(person), castTold(person, others),
     could.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${could.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
@@ -100,6 +103,7 @@ export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
 // { where, entry }, or null. (Nothing the player's person is made to say; and what somebody asks there is answered there: put beside the
 // people to talk with, it was "a weird chat at the start, but we did not even start the year", a player, 2026-12-24.)
 export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
+  if (animalInScene(answer, silentNames(person, named))) return null;
   const own = person.name.toLowerCase();
   const lines = linesOf({ ...answer, closes: text(answer?.closes, 300) }).filter((line) => line.who.toLowerCase() !== own)
     .map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says) } : line));
