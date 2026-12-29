@@ -54,6 +54,21 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-goal-reminders",
+    kind: "minor",
+    date: "2027-01-16",
+    banners: [{
+      title: "Working toward a goal",
+      items: [
+        "Set a medium-term goal in Plans and your character will occasionally work toward it in their free time.",
+        "A footballer might stay after training to practise shots, and the diary tells you how the session went.",
+        "Action ideas use your calendar to suggest the right day for training, meetings and other commitments.",
+        "Fixed a case where you attended a meeting and later heard that you missed it.",
+        "New diary events get distinct titles so you can tell them apart.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-goal-ideas",
     kind: "minor",
     date: "2027-01-15",

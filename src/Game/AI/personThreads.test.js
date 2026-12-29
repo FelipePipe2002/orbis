@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson, pageTold } from "../../runtime/person.js";
 import { dueThreads, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
-import { buildDueRequest, buildThreadsRequest, readDue, readThreads, threadBeats } from "./personThreads.js";
+import { buildDueRequest, buildThreadsRequest, readDue, readThreads, separateAppointments, threadBeats } from "./personThreads.js";
 
 const mara = normalizePerson({
   name: "Mara Lund", ready: true, people: [{ name: "Pim Holt", is: "a neighbour", feels: 50 }, { name: "Ida Lund", is: "her sister", feels: 70 }],
@@ -58,6 +58,72 @@ test("the answer: what is over, what has moved, and what is new and not there al
   assert.deepEqual(fresh, [{ what: "Pim wants you to help him with the roof on Friday.", who: "Pim Holt", due: "2001-02-09", else: "He asks somebody else, and says so." }]);
   assert.equal(readThreads(null, mara, {}), null);
   assert.ok(moved);
+});
+
+test("one appointment cannot both take place and be judged missed as a second obligation", () => {
+  const person = normalizePerson({ ...mara, threads: [],
+    agreed: [{ id: "m", who: "Ida Lund", day: "2001-02-06", text: "Pottery class" }],
+  });
+  const options = { date: "2001-02-05", round: 1 };
+  const day = "Tuesday 6 February (tomorrow)";
+  const found = readThreads({
+    new1: { what: "You have pottery class with Ida Lund on Tuesday 6 February.", who: "Ida Lund", day, else: "The teacher gives up." },
+  }, person, options);
+  assert.deepEqual(found.fresh, []);
+  // An older save may already have the duplicated obligation.
+  const before = withThreadsRead(person, { fresh: [{
+    what: "You have pottery class with Ida Lund on Tuesday 6 February.", who: "Ida Lund", due: "2001-02-06",
+  }] }, options);
+  const when = { from: options.date, to: "2001-02-06" };
+  assert.equal(dueThreads(before, when).length, 1);
+  const after = separateAppointments(before);
+  assert.deepEqual(dueThreads(after, when), []);
+  assert.deepEqual(after.agreed, person.agreed);
+  assert.equal(before.threads.length, 1);
+  assert.equal(separateAppointments(after), after);
+  for (const what of [
+    "Ida Lund expects you to attend pottery class on Tuesday 6 February.",
+    "Ida Lund has arranged pottery class for you on Tuesday 6 February.",
+  ]) {
+    const [thread] = before.threads;
+    const changed = { ...before, threads: [{ ...thread, what }] };
+    assert.deepEqual(dueThreads(separateAppointments(changed), when), []);
+  }
+});
+
+test("a booking cannot invent an extra duty or put a deadline on an unrelated remark", () => {
+  const person = normalizePerson({ ...mara, threads: [],
+    agreed: [{ id: "m", who: "Ida Lund", day: "2001-02-06", text: "Pottery class" }],
+  });
+  const due = { who: "Ida Lund", day: "Tuesday 6 February (tomorrow)" };
+  const task = "Ida Lund expects you to bring your apron to pottery class.";
+  const found = text => readThreads({
+    new1: { ...due, what: task },
+    new2: { ...due, what: "Ida Lund's instruction to keep it low is pending." },
+    new3: { ...due, what: "You owe Ida Lund a borrowed book." },
+  }, { ...person, diary: [{ ...person.diary[0], text }] }, { date: "2001-02-05" }).fresh;
+  assert.deepEqual(found("Keep it low."), []);
+  assert.deepEqual(found("Keep it low. [Internal] Bring an apron to pottery class."), []);
+  assert.deepEqual(found("Bring the blue apron to pottery class.").map(item => item.what), [task]);
+  assert.deepEqual(found("Return the borrowed book on Tuesday 6 February.").map(item => item.what), ["You owe Ida Lund a borrowed book."]);
+});
+
+test("the same person can have other tasks due at a meeting, or meet again another day", () => {
+  const session = { who: "Ida Lund", day: "2001-02-06", text: "Réunion" };
+  const attends = { what: "RÉUNION.", due: session.day, who: session.who };
+  const other = [
+    { ...attends, what: "Take the key to the réunion with Ida Lund." },
+    { ...attends, what: "Ida Lund expects you to bring tea to the réunion." },
+    { ...attends, what: "Return a borrowed book." },
+    { ...attends, due: "2001-02-07" }, { ...attends, who: "Pim Holt" },
+    { ...attends, hidden: true },
+  ];
+  const person = { agreed: [session], threads: [attends, ...other] };
+  assert.deepEqual(separateAppointments(person).threads, other);
+  for (const extra of [{ hidden: true }, { broken: true }]) {
+    const changed = { ...person, agreed: [{ ...session, ...extra }] };
+    assert.equal(separateAppointments(changed), changed);
+  }
 });
 
 test("when its day has come: what was seen to comes to pass, what was not has its price, and a plan tells it itself", () => {

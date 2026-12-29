@@ -24,6 +24,7 @@ import { characterExtras, trackingChanges } from "./characterEditor.js";
 import { hasProfile, profileRows, startStats, statsOf } from "./lifeProfile.js";
 import { normalizeSetupFacts, setupContext } from "./lifeSetup.js";
 import { recentChanges, withChanges } from "./lifeChanges.js";
+import { distinctDiaryTitles } from "./diaryTitles.js";
 import { withRules } from "./kept.js";
 import { privacyOf, publicText, visibleRecord } from "./recordVisibility.js";
 import { styleOf } from "./storyStyle.js";
@@ -1042,8 +1043,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...matchOnPage(person, one.plan, one.point.date), ...(one.hangs ? { hangs: { ...(one.plan.match?.point ? { point: one.plan.match.point } : {}), went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
-  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind, goalQuestion: one.goalQuestion } : {}) });
-  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind, goalQuestion: lived.days.goalQuestion } : {}) });
+  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, week: one.week, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind } : {}) });
+  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind } : {}) });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };
@@ -1068,8 +1069,11 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const heavy = Math.min(26, hardTimes(person).reduce((all, time) => all + (time.level === 3 ? 14 : 6), 0));
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
+  // The diary, the weekly reminder and the change summary should all
+  // remember the heading the player actually saw.
+  const written = distinctDiaryTitles(person.diary, entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs))));
   const next = normalizePerson({
-    ...withApproached(withHoursTold(person, list(lived?.between)), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
+    ...withApproached(withHoursTold(person, written), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     archive, work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
     ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
@@ -1084,13 +1088,13 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
     // (What hangs is the last of its day: the days stand still in it.)
     ...afterMatches(person, entries, to),
-    diary: [...person.diary, ...entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs)))],
+    diary: [...person.diary, ...written],
     ...(lived?.newsRead ? { newsSince: to } : {}), ...(list(lived?.others).length ? { othersSince: to } : {}),
   });
-  const final = next.archive?.length ? withNamedAgain(next, entries.map((entry) => pageTold(entry, 2400)).join("\n"), { date: to }) : next;
+  const final = next.archive?.length ? withNamedAgain(next, written.map((entry) => pageTold(entry, 2400)).join("\n"), { date: to }) : next;
   // A period may include several unrelated events. Do not attribute every
   // gain to the last event or expose a private briefing in the summary.
-  return withChanges(person, final, to, entries.length === 1 && visibleRecord(entries[0]) ? entries[0].title : "");
+  return withChanges(person, final, to, written.length === 1 && visibleRecord(written[0]) ? written[0].title : "");
 };
 
 // What they feel goes back, with time, to what it is between them; and that itself moves to where they have been: after a troll, a dragon

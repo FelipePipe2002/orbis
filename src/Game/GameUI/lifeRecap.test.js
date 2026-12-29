@@ -89,7 +89,7 @@ test("recap suggestions know the current place and recent public moments, even a
         diary: [
             { id: "old", date: "2001-04-01", title: "Too old" },
             { id: "one", date, title: "A new tool", text: "May lends a saw. [Internal] Secret" },
-            { id: "two", date, title: "Woodwork", text: "A broken bridge.", hangs: { comes: "Secret" } },
+            { id: "two", kind: "days", dayKind: "goal", date, title: "Woodwork", text: "A broken bridge.", hangs: { comes: "Secret" } },
             { id: "three", date, title: "The strings", lines: [
                 { who: "May", says: "Try a lighter string." }, { who: "May", says: "Secret", private: true },
                 { me: true, says: "*I nod* {Secret}" },
@@ -108,6 +108,10 @@ test("recap suggestions know the current place and recent public moments, even a
     assert.deepEqual(context.recent.map(one => one.title), ["A new tool", "Woodwork", "The strings"]);
     assert.match(request.userMessage, /May lends a saw.*Try a lighter string.*I nod/);
     assert.doesNotMatch(JSON.stringify([projected, request]), /Secret|Stavanger|Tomorrow's news|Too old/);
+    const quietDay = { ...person, diary: [...person.diary, { kind: "days", date: "2001-04-09", text: "A visitor knocked." }] };
+    const quiet = buildNextPlansRequest(nextPlanContext(quietDay, "2001-04-09"), { date: "2001-04-09" });
+    assert.doesNotMatch(JSON.stringify(quiet), /Learn to build a mandolin|goalStep|privateAim/);
+    assert.equal(quietDay.goal, person.goal);
 });
 
 test("new plans use visible open matters and never copy secret instructions into the queue", () => {

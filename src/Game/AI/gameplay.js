@@ -521,6 +521,7 @@ import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
 import { LOCAL_ORDER_TASK, buildLocalOrderRequest, orderWanted, readLocalOrder } from "./localOrder.js";
 import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf, readChain } from "./localChain.js";
 import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
+import { distinctDiaryTitles } from "../../runtime/diaryTitles.js";
 import { checkMandates, mandateBrief, qualifyReport } from "../../runtime/mandates.js";
 import { LOCAL_PLAYER_EVENTS_TASK, playerEventBatches, buildLocalPlayerEventsRequest, pastForOrder, reconcilePlayerEvents, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
@@ -538,13 +539,13 @@ import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } fr
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
 import { afterMatches } from "../../runtime/standings.js";
 import { goalDue, publicPages, varietyHint } from "./personVariety.js";
-import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, pageBatchSize, readChosen, readIdeas, readLeft, readPages, writeOpportunity } from "./personChain.js";
+import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, pageBatchSize, readChosen, readIdeas, readLeft, readPages, isGoalEvent, writeGoalEvent } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
 import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
 import { withAwayMarked } from "./personSlips.js";
 import { PERSON_WEEK_TASK, buildWeekRequest, readWeek } from "./personWeek.js";
-import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, threadBeats } from "./personThreads.js";
+import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, separateAppointments, threadBeats } from "./personThreads.js";
 import { PERSON_PORTRAIT_TASK, buildPortraitRequest, lackingPortraits, readPortraits, withPortraits } from "./personPortrait.js";
 import { PERSON_MATTER_TASK, PERSON_NEWSOF_TASK, buildMatterRequest, buildNewsOfRequest, matterPeers, needsWords, postsOf, readMatter, readLife } from "./personOthers.js";
 import { STORY_INSTEAD_TASK, STORY_PAPER_TASK, STORY_SETTLES_TASK, STORY_TOUCHED_TASK, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest as buildStoryTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf as reportOfPages, settledOn } from "./personStory.js";
@@ -20236,7 +20237,8 @@ const withOpening = async ({ back: _, ...person }, { bundle, context, date, coul
     const mute = silentNames(person, Object.values(life?.cast ?? {}));
     const opened = async (met, entry, where) => {
       const [place] = await locationsOn(bundle, met, [entry], { opening: asked.opening, where, names: mute });
-      const diary = [...met.diary.filter((one) => one.kind !== "opening"), entry];
+      const prior = met.diary.filter((one) => one.kind !== "opening");
+      const diary = [...prior, ...distinctDiaryTitles(prior, [entry])];
       return normalizePerson(withPersonPoint({ ...met, diary }, place, entry.id));
     };
     const firstPage = async () => {
@@ -20582,7 +20584,8 @@ const withWeekKnown = async (person, context, { date, on = date, stage = "", sig
 };
 // What is open in their life, held against what was lived since (personThreads.js, runtime/threads.js). `played`: before new days, for what
 // was said and played after the last ones; else after them, for their pages, which can be read by then.
-const withThreadsHeld = async (person, context, { date, played = false, signal } = {}) => {
+const withThreadsHeld = async (saved, context, { date, played = false, signal } = {}) => {
+  const person = separateAppointments(saved);
   const unread = unreadOf(person);
   if (!unread.pages.length && !unread.played.length && !unread.talks.length) return person;
   try {
@@ -20593,7 +20596,7 @@ const withThreadsHeld = async (person, context, { date, played = false, signal }
     const answer = isAnsweredLocally() && some.threads.length ? await readChanges(ask, true) : await ask("");
     const read = readThreads(answer, some, { date, language: context.language });
     const found = read && talked ? { ...read, fresh: read.fresh.filter((one) => !person.threads.some((other) => !talked.includes(other) && isSame(other, one))) } : read;
-    const next = withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played });
+    const next = separateAppointments(withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played }));
     logDebugEvent("turn", "What is open in their life.", next.threads.map((one) => `${one.opened} ${one.what}${one.due ? ` [${one.due}]` : ""}${one.stands ? ` — ${one.stands}` : ""}`), { verbose: true });
     return next;
   } catch (error) {
@@ -21062,22 +21065,22 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     news: [...changed.map((time, index) => ({ time, date: interval.dateAfter(2 + index * 2) })), ...reached],
   };
   const mute = silentNames(meanwhile, Object.values(life?.cast ?? {}));
-  const opportunity = async (writer, event, options) => {
+  const goalEvent = async (writer, event, options) => {
     const who = life ? personOnDate(writer, life, event.date) : writer;
     try {
-      return await writeOpportunity(who, event, { ...options, facts: nearOn(event.date), mute },
+      return await writeGoalEvent(who, event, { ...options, facts: nearOn(event.date), mute },
         request => askLocalModel(PERSON_IDEAS_TASK, { ...request, signal }));
     } catch (error) {
       if (signal?.aborted) throw error;
-      logDebugEvent("turn", "No opening for this goal today.", error, { problem: true });
+      logDebugEvent("turn", "No goal event today.", error, { problem: true });
       return null;
     }
   };
   const tell = async (pages) => {
     phases.enter("living", { label: "Writing your days" });
     if (pages.ordinary && !isHours && goalDue(person)) {
-      const page = await opportunity(meanwhile, { date: pages.ordinary.date, dayKind: "goal" }, context);
-      if (page) return { days: { date: page.date, dayKind: "goal", title: page.title, story: page.text, goalQuestion: page.goalQuestion } };
+      const page = await goalEvent(meanwhile, { date: pages.ordinary.date, dayKind: "goal" }, context);
+      if (page) return { days: { date: page.date, dayKind: "goal", title: page.title, story: page.text } };
     }
     try {
       const request = (pages) => askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...meanwhile, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, lore, facts: context.near, stop: halt?.until ?? "", justNow, elsewhere: busyElsewhere, ...pages, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal });
@@ -21135,12 +21138,12 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const settled = calendar ? options.settled.slice(1) : options.settled;
       return buildPagesRequest(personOnDate(writer, life, date), some, { ...options, settled, from: date, facts: nearOn(date) });
     };
-    // An ambition does not authorize an attempt. Keep the optional
-    // opening out of both rounds of plot rewriting and the outcome judge.
+    // Only this small effort is authorized. Later plot edits must not
+    // turn a practice session into an achievement or a commitment.
     const goalSlot = laid.findIndex(event => event.dayKind === "goal");
     if (goalSlot >= 0) {
       const event = laid[goalSlot];
-      const page = await opportunity(writer, event, there);
+      const page = await goalEvent(writer, event, there);
       // A declined or malformed suggestion costs neither a day nor the
       // cooldown. Give the ordinary writer the free incident instead.
       laid[goalSlot] = page ?? { ...event, dayKind: "", goes: "A small incident in the ordinary course of the day." };
@@ -21171,7 +21174,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const stands = [there.settled.length ? `[So it is]\n${there.settled.join("\n")}` : "", elsewhere.length ? `[Not there in these days: ${elsewhere.join(", ")}]` : "", belong.length ? `[Who belongs where: ${belong.join("; ")}. A room that belongs to some of them is not for the others]` : ""].filter(Boolean).join("\n\n");
     for (let at = 0, size; at < events.length; at += size) {
       size = pageBatchSize(events, at, atOnce);
-      if (events[at].goalQuestion) {
+      if (isGoalEvent(events[at])) {
         pages.push({ ...events[at], nr: at });
         continue;
       }
@@ -21224,7 +21227,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       news: given.news.map((piece, index) => ({ date: piece.date, does: piece.time?.does, mood: piece.time ? "worse" : undefined, ...page(told.n[index], {}) })).filter((piece) => piece.story),
       story: given.points.map((point, index) => ({ point: seen[index], ...(point.plan ? { plan: point.plan, ...(point.plan.hangs ? { hangs: true } : {}) } : {}), ...page(told.s[index], { title: point.title, story: point.sight, lines: [] }) })),
       ...(left.abilities ? { abilities: left.abilities } : {}),
-      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...(one.goalQuestion ? { goalQuestion: one.goalQuestion } : {}), ...page(one, {}) })),
+      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...page(one, {}) })),
       letters: Object.fromEntries(letters.map((one, index) => [one.at, page(told.o[index], null)])),
       bonds: left.bonds, met: left.met, ...(asker && left.ask ? { ask: { who: asker, text: left.ask, date: pages.at(-1).date } } : {}),
     };
@@ -21622,7 +21625,7 @@ export const tellNext = async ({ entryId, wish = "", replace, signal } = {}) => 
     if (!person.people.some((one) => one.name === contact.name)) person = withMet(person, contact, { date: page.date });
   }
   const feels = Math.round((FEELS[told.feels] ?? 0) / 2);
-  const written = { id, date: page.date, round: page.round, kind: "next", ...(spot ? { at: spot } : {}), title: told.title, text: "", lines: told.lines, could: told.could, ...(told.who ? { who: told.who, feels } : {}) };
+  const [written] = distinctDiaryTitles(person.diary, [{ id, date: page.date, round: page.round, kind: "next", ...(spot ? { at: spot } : {}), title: told.title, text: "", lines: told.lines, could: told.could, ...(told.who ? { who: told.who, feels } : {}) }]);
   // A pending plan can be resolved just before the follow-up begins.
   const settled = page.hangs && entry.turned && entry.turned !== page.turned
     ? [{ id: entryId, date: page.date, text: entry.turned }] : [];
@@ -21727,7 +21730,7 @@ export const suggestNextPlans = async ({ person, date, automatic, signal }) => {
   const answer = await askLocalModel(automatic ? "personRecap" : "personNextPlans", {
     ...buildNextPlansRequest(person, { date, language }), signal,
   });
-  return readNextPlans(answer);
+  return readNextPlans(answer, person, { date, language });
 };
 
 // The Actions panel asks for several responses per situation. Callers that
@@ -21756,7 +21759,7 @@ export const suggestDeeds = async ({ ideas = [], signal, analysis = false } = {}
       || (analysis && buildAdviceRequest(latest.person, forPlayer).userMessage !== request.userMessage)) {
     throw new Error("The game changed. Ask for ideas again.");
   }
-  const could = analysis ? readAdvice(answer, person, ideas) : readDeeds(answer);
+  const could = analysis ? readAdvice(answer, person, ideas, forPlayer) : readDeeds(answer, person, forPlayer);
   if (!could.length) throw new Error("The AI had nothing to suggest.");
   return could;
 };

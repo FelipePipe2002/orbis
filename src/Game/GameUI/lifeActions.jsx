@@ -93,7 +93,7 @@ const Beginning = ({ person }) => {
 function PersonalGoal({ goal = "", disabled, edit, onEdit, onSave }) {
     if (edit === null) return (
         <section className="personal-goal">
-            <Label><Icon name="flag" />Short-term goal</Label>
+            <Label><Icon name="flag" />Medium-term goal</Label>
             <Button className="goal-choice" disabled={disabled} onClick={() => onEdit(goal)}>
                 {goal ? <span data-no-translate>{goal}</span> : <span>Set a goal (optional)</span>}
                 <Icon name="edit" />
@@ -102,14 +102,14 @@ function PersonalGoal({ goal = "", disabled, edit, onEdit, onSave }) {
     );
     return (
         <section className="personal-goal">
-            <Label><Icon name="flag" />Short-term goal</Label>
-            <Write aria-label="Short-term goal" rows={2} maxLength={GOAL_MOST} autoFocus value={edit}
-                placeholder="What do you want to achieve next?" disabled={disabled}
+            <Label><Icon name="flag" />Medium-term goal</Label>
+            <Write aria-label="Medium-term goal" rows={2} maxLength={GOAL_MOST} autoFocus value={edit}
+                placeholder="What would you like to work toward?" disabled={disabled}
                 onChange={event => onEdit(event.target.value)}
                 onKeyDown={event => {
                     if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); onEdit(null); }
                 }} />
-            <p className="life-guidance">Your goal can inspire ideas and occasional events. You still choose what to do.</p>
+            <p className="life-guidance">Your character occasionally takes small steps toward this goal in their free time. Success is uncertain. Big decisions stay yours.</p>
             <div className="goal-tools">
                 {goal && <Button quiet disabled={disabled} onClick={() => onSave("")}>Clear goal</Button>}
                 <Button disabled={disabled} onClick={() => onEdit(null)}>Cancel</Button>

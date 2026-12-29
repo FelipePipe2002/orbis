@@ -1,15 +1,40 @@
 /*! Orbis — variety in the free hours of a life, AGPL-3.0-or-later (see LICENSE). */
 import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { hash } from "../../runtime/person.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const prose = new Set(["plan", "people", "story", "opening", "days", "next", "heard"]);
 export const publicPages = person => list(person.diary).filter(page =>
   visibleRecord(page) && prose.has(page.kind) && page.text && list(page.lines).every(visibleRecord));
 
-// Count only ordinary pages the player actually got to see. A discarded
-// draft, stopped turn or erased page must not use up the next opportunity.
-export const goalDue = person => Boolean(person?.goal)
-  && !publicPages(person).filter(page => page.kind === "days").slice(-5).some(page => page.dayKind === "goal");
+// Count distinct turns in the visible diary. Ten events in a busy round,
+// a continued conversation and a discarded draft cannot hurry the next
+// reminder. A rewind removes the same evidence that started the wait.
+const turnOf = page => page.round || page.date;
+const turns = person => publicPages(person).filter(page => page.kind !== "next" && page.kind !== "opening");
+const opportunity = page => page.kind === "days" && page.dayKind === "goal";
+
+export function goalDue(person) {
+  if (!person?.goal) return false;
+  const pages = turns(person);
+  const at = pages.findLastIndex(opportunity);
+  if (at < 0) return true;
+  const last = pages[at];
+  const since = new Set(pages.slice(at + 1).map(turnOf).filter(Boolean));
+  since.delete(turnOf(last));
+  // Leave three or four intervening rounds. Vary the gap without rolling
+  // again when the player reopens the game or changes a draft.
+  return since.size >= 3 + Math.floor(hash(`goal:${last.id}:${last.date}`) * 2);
+}
+
+// The on-demand Ideas panel can always help. Automatic recap suggestions
+// should only follow up an opportunity that actually reached this round.
+export function goalInRecap(person) {
+  if (!person?.goal) return false;
+  const pages = turns(person);
+  const last = pages.findLast(opportunity);
+  return !pages.length || Boolean(last && turnOf(last) === turnOf(pages.at(-1)));
+}
 
 const words = new Intl.Segmenter(undefined, { granularity: "word" });
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });

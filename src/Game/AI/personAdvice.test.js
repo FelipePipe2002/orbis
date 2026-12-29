@@ -5,6 +5,9 @@ import { normalizeWorldState } from "../../runtime/gameState.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { validateGameplayPayload } from "./gameplaySchemas.js";
 import { buildAdviceRequest, readAdvice } from "./personAdvice.js";
+import { adviceCalendar, checkSchedule } from "./personSchedule.js";
+import { buildDeedsRequest, buildNextPlansRequest, readDeeds, readNextPlans } from "./personDeeds.js";
+import { nextPlanContext } from "../GameUI/lifeRecap.js";
 
 const date = "2026-08-03";
 const player = normalizePerson({
@@ -65,6 +68,82 @@ test("a new life without a goal receives choices in the chosen language", () => 
   const topic = { category: "Taller", title: "Trabajo en Montevideo", description: "Puedes buscar trabajo cerca de casa.",
     actions: [{ title: "Visitas", text: "Visito los talleres del barrio." }, { title: "Anuncio", text: "Ofrezco mis servicios en la plaza." }] };
   assert.equal(readAdvice({ topics: [topic] }, person)[0].actions[1].text, topic.actions[1].text);
+});
+
+test("Ideas, the recap and short suggestions distinguish appointments from a weekly meeting with the same person", () => {
+  const options = { date }, recap = nextPlanContext(player, date);
+  const calendar = adviceCalendar(player, date);
+  assert.deepEqual(calendar.map(({ kind, when, what, daysAhead }) => [kind, when, what, daysAhead]), [
+    ["appointment", "Tuesday, 4 August 2026", "Shooting practice", 1],
+    ["weekly", "Monday, 10 August 2026", "Ball control", 7],
+  ]);
+  assert.equal(calendar[1].name, "Technique");
+  assert.deepEqual(adviceCalendar(recap, date), calendar);
+  for (const request of [buildAdviceRequest(player, options), buildNextPlansRequest(recap, options), buildDeedsRequest(player, options)]) {
+    assert.ok((request.systemPrompt + request.userMessage).includes(JSON.stringify(calendar)));
+  }
+  const could = ["I go to shooting practice on Wednesday.", "I try the Technique session tomorrow.", "I take extra shots after hours."];
+  assert.deepEqual(readNextPlans({ could }, recap, options), [could[2]]);
+  assert.deepEqual(readDeeds({ could }, player, options), [could[2]]);
+  for (const [wrong, right] of [["5 August", "4 August"], ["August 5", "August 4"], ["4th of August 2025", "4th of August 2026"]]) {
+    const practical = { i: "attend shooting practice on " + wrong };
+    const bold = { i: "attend shooting practice on " + right };
+    const playful = { i: "go for a swim today" };
+    assert.deepEqual(readNextPlans({ practical, bold, playful }, recap, options), ["I " + bold.i, "I go for a swim today"]);
+  }
+});
+
+test("model dates do not override an agreed day or leak into an editable alternative", () => {
+  const goalStep = { ...situation, question: "How could you apply Elin's advice during tomorrow's scheduled technique session?" };
+  const practice = { ...situation, title: "Shooting Practice", description: "Elin has scheduled a shooting practice session for Wednesday, 4 August 2026." };
+  const wrong = { title: "Accept session", text: "I confirm the shooting practice with Elin for Wednesday." };
+  const corrected = { ...practice, description: "Shooting practice is on Tuesday, 4 August 2026.", actions: [
+    wrong, { ...wrong, text: "I confirm with Elin for Wednesday." },
+    { title: "Set targets", text: "I test the net before shooting practice on Tuesday." },
+    { title: "Ask for help", text: "I ask Elin which boots to bring." },
+  ] };
+  const before = structuredClone(player);
+  const topics = readAdvice({ goalStep, topics: [practice, { ...corrected, title: "Wednesday's outing" }, corrected] }, player, [], { date });
+  assert.equal(topics.length, 2);
+  assert.equal(topics[0].description, player.goal);
+  assert.equal(topics[1].description, corrected.description);
+  assert.deepEqual(topics[1].actions.map(one => one.title), ["Set targets", "Ask for help"]);
+  assert.deepEqual(player, before);
+});
+
+test("recurring appointments reflect time of day, cancellations, attendance and the last occurrence", () => {
+  const available = { ...player, diary: [], agreed: [] };
+  const after = { ...available, clock: "afternoon" };
+  const alreadyTold = { ...available, week: { hours: [{ ...available.week.hours[0], last: date }] } };
+  for (const [person, expected] of [[available, date], [after, "2026-08-10"], [alreadyTold, "2026-08-10"]]) {
+    assert.equal(adviceCalendar(person, date)[0].day, expected);
+    assert.equal(adviceCalendar(nextPlanContext(person, date), date)[0].day, expected);
+  }
+  for (const unavailable of [{ away: true }, { far: true }, { hidden: true }]) {
+    const person = { ...available, people: [{ name: "Elin", ...unavailable }] };
+    assert.deepEqual(adviceCalendar(person, date), []);
+    assert.deepEqual(adviceCalendar(nextPlanContext(person, date), date), []);
+  }
+});
+
+test("calendar checks survive language and year changes, with no dependency on a job or a particular preset", () => {
+  const artist = { ...player, work: "Taller", week: null, agreed: [
+    { text: "Recital", day: "2001-01-01" }, { text: "Past", day: "2000-12-30" },
+    { text: "Hidden", day: "2001-01-03", hidden: true }, { text: "Cancelled", day: "2001-01-04", broken: true },
+  ] };
+  const options = { date: "2000-12-31", language: "Spanish" };
+  assert.deepEqual(adviceCalendar(artist, options.date).map(row => row.when), ["Monday, 1 January 2001"]);
+  const fits = checkSchedule(artist, options);
+  assert.ok(fits("Voy al recital el lunes."));
+  assert.ok(fits("Voy al recital mañana."));
+  assert.ok(!fits("Voy al recital hoy."));
+  assert.ok(!fits("Voy al recital el martes."));
+  assert.ok(!fits("Voy al recital el 2 de enero."));
+  assert.ok(fits("Voy al recital el 1 de enero."));
+  assert.ok(!fits("Voy al recital el 2001-01-02."));
+  assert.ok(fits("Voy al museo el martes."));
+  const earlier = { ...artist, agreed: [{ text: "Visit", day: "0001-01-01" }] };
+  assert.equal(adviceCalendar(earlier, "-0001-12-31")[0].daysAhead, 1);
 });
 
 test("suggestions are distinct editable choices, never queued plans, orders to the narrator or automatic effects", () => {
