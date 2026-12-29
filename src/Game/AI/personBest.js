@@ -11,6 +11,7 @@ import { feelingWord } from "../../runtime/person.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
+import { animalGuide } from "./animalIdentity.js";
 import { factsTold } from "./personChain.js";
 import { thereWrongly } from "./personSlips.js";
 import { COMPACT_FORM, inLanguage, readPair, text, worldLine } from "./personRequest.js";
@@ -84,7 +85,7 @@ const pageStyle = (told, note) => plainness(told) - copied(told, note) * 60;
 // The local writer sends one page at a time. readPages has already checked
 // shape, opening, repetition and speech. Apply the hard checks and the same
 // style measures used by bestOf before spending another request on a page.
-export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting = "", part, reread } = {}) => {
+export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting = "", part, reread, quiet = false } = {}) => {
   const seen = new Set(pages.map((page) => page.title.trim().toLowerCase()));
   const fresh = (page) => page.title.trim() && !seen.has(page.title.trim().toLowerCase());
   const present = (page) => !thereWrongly(page.text, elsewhere).length;
@@ -111,14 +112,14 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
     const overlap = copied(page.text, note);
     const style = pageStyle(page.text, note);
     if (overlap > 0.05 || (overlap && style < 8)) fix.push("Phrases repeated the note. Keep the facts and names, but rewrite the sentences in fresh words.");
-    if (style < 8) {
+    if (!quiet && style < 8) {
       if (spokenWords(page.text) < 0.2 * Math.max(1, wordsIn(page.text))) fix.push("Too little dialogue. If someone else can speak here, let them make a specific offer or request in double quotes.");
       if (page.text.match(ORNAMENT)) fix.push("Description crowded out action. Replace atmosphere, comparisons and descriptions of faces or voices with what people do.");
     }
     return fix.join(" ");
   };
   const passes = (page) => fresh(page) && present(page) && named(page) && onTime(page)
-    && copied(page.text, note) <= 0.05 && pageStyle(page.text, note) >= 8;
+    && copied(page.text, note) <= 0.05 && (quiet || pageStyle(page.text, note) >= 8);
   const read = [];
   let feedback = "";
   for (let i = 0; i < TRIES.page; i += 1) {
@@ -146,10 +147,10 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
 
 // Avoid paying to rediscover the same copied opening. The writer knows
 // which page we need, and the short instruction follows the plot notes.
-export const forOnePage = (request, { meeting, where, hour, number, attempt = 0, feedback = "", language = "" } = {}) => ({
+export const forOnePage = (request, { meeting, where, hour, number, attempt = 0, feedback = "", language = "", quiet = false } = {}) => ({
   ...request, userMessage: [request.userMessage,
     "Use a short, unused headline and one paragraph of about 130 words. Open with a concrete action. Keep names exact and retell the facts without copying phrases from the note.",
-    "When other people can speak here, aim for 45 to 55 spoken words across two to four lines in double quotes. Give a specific request a reply or a visible consequence. Leave the player’s answer open. Make clear where everyone is and who holds each thing at the end.",
+    quiet ? "Only you and the named animals are here. Write five to seven sentences of physical action and reaction. No invented voices, bystanders, quoted dialogue or answers for the player. Begin after the action in the note, without copying it." : "When other people can speak here, aim for 45 to 55 spoken words across two to four lines in double quotes. Give a specific request a reply or a visible consequence. Leave the player’s answer open. Make clear where everyone is and who holds each thing at the end.",
     meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is what they call their get-together${where ? `, and they meet here: ${where}` : ""}. The exact words “${meeting}” must stand once on this page, inside a line somebody speaks. Never begin the page with them. Keep weekdays out of the headline.` : "",
     number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
     attempt ? "Use a different opening and headline. Keep the same events." : "",
@@ -178,7 +179,7 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
     "You are the story editor of a life game that is told in pages, and have the plot of its next days on your desk. You are strict and practical, and know what makes somebody turn a page: people who want something of each other.",
     // (He asked for a blood oath behind a door, and for a letter from a small sister that foretold something dreadful.)
     "The story stays what it is, as light and as dark as its world. An ordinary life has no conspiracies, no curses and no signs; its suspense is whether somebody comes, says it, pays it back, finds out. In a world with secrets there may be one, and it stays small." + (styleOf(person) ? "" : " At least half of it is warm or funny."),
-    styleDirection(person),
+    styleDirection(person), animalGuide(person),
     worldLine({ person, country, date: from, facts, rules }),
     person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 200)}` : ""}`).join("\n")}` : "",
     list(before).length ? `[What was before]\n${before.map((page) => `- ${page.date}, ${page.title}: ${text(page.text, 480)}`).join("\n")}` : "",
@@ -192,4 +193,4 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
 // "forcing you to trade the knight", "forcing you to trade a laugh".)
 export const readEditor = (answer) => { const said = String(answer ?? "").replace(/\r|\*/g, "").trim(); return said.length > 200 ? said.slice(0, 6000) : ""; };
 // The request for the plot (personChain.js buildIdeasRequest), asked once more with what he says.
-export const withNotes = (request, events, notes) => ({ ...request, userMessage: `${request.userMessage}\n\n[A first draft]\n${events.map((event, index) => `${index + 1}. ${event.happens}`).join("\n")}\n\n[What the story editor says to it]\n${notes}\n\nWrite the list anew by these notes, in the same form, every one of them. None stays as it was in the draft unless he calls it good.` });
+export const withNotes = (request, events, notes) => ({ ...request, userMessage: `${request.userMessage}\n\n[A first draft]\n${events.map((event, index) => `${index + 1}. ${event.happens}`).join("\n")}\n\n[What the story editor says to it]\n${notes}\n\nRevise in the same numbered form. Apply only suggestions compatible with the established cast and events. Keep the original wherever an edit would change an identity, species, speaking ability or settled fact.` });

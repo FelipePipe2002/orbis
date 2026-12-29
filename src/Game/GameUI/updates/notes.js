@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-animal-companions",
+    kind: "minor",
+    date: "2027-01-18",
+    banners: [{
+      title: "Animal companions",
+      items: [
+        "Fixed a mix-up that could turn a familiar animal into a different species between scenes.",
+        "Animals that cannot talk respond with movements and sounds.",
+        "Creatures that can speak in your story can still join the conversation.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-my-routine",
     kind: "major",
     date: "2027-01-17",

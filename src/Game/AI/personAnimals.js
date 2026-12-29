@@ -1,4 +1,6 @@
 /*! Open Historia — non-speaking animals in generated scenes. AGPL-3.0-or-later (see LICENSE). */
+import { animalPassage } from "./animalIdentity.js";
+
 // Check what was written before ordinary speech cleanup removes quotation
 // marks, joins lines or throws away a sentence.
 const key = value => String(value ?? "").trim().toLowerCase();
@@ -7,13 +9,13 @@ const names = one => [one.name, ...(Array.isArray(one.aliases) ? one.aliases : [
 export const silentNames = (person, cast = []) => {
   const known = [...(person?.people ?? []), ...(person?.archive ?? []), ...cast.filter(Boolean)];
   const spoken = new Set(known.filter(one => one.speaks === true || one.animal === false).flatMap(names).map(key));
+  const others = new Set([person?.name, ...known.filter(one => !one.animal || spoken.has(key(one.name))).flatMap(names)].filter(Boolean).map(name => key(name).split(" ")[0]));
   const mute = new Set();
   for (const one of known) {
     if (!one.animal || spoken.has(key(one.name))) continue;
-    for (const name of names(one)) if (!spoken.has(key(name))) mute.add(name);
+    for (const name of names(one)) if (!spoken.has(key(name)) && (name === one.name || !others.has(key(name)))) mute.add(name);
   }
   // A shortened name is safe only if it cannot also mean a human.
-  const others = new Set([person?.name, ...known.filter(one => !mute.has(one.name)).flatMap(names)].filter(Boolean).map(name => key(name).split(" ")[0]));
   for (const name of [...mute]) {
     const first = name.split(" ")[0];
     if (first.length > 1 && !others.has(key(first))) mute.add(first);
@@ -70,19 +72,20 @@ export const fillMissing = async (events, accepted, ask) => {
 
 // The structured fallback calls its first page in each group plan1,
 // act1, etc., even when that page originally had a different number.
-export const animalSafeStories = async (pages, mute, ask) => {
+export const animalSafeStories = async (pages, mute, ask, animals) => {
   const answer = await ask(pages);
-  if (!mute.length || !answer) return answer;
+  if (!answer || (!mute.length && !animals)) return answer;
+  const rejected = async page => animalInScene(page, mute) || (page && animals && !await animals.accepts(animalPassage(page)));
   const result = { ...answer };
   for (const [group, prefix] of [["plans", "plan"], ["acts", "act"], ["points", "story"], ["news", "news"], ["ordinary", "days"]]) {
     const single = group === "ordinary";
     const members = single ? [pages.ordinary] : pages[group] ?? [];
     for (const [index, item] of members.entries()) {
       const key = single ? prefix : prefix + (index + 1);
-      if (!item || !animalInScene(answer[key], mute)) continue;
+      if (!item || !await rejected(answer[key])) continue;
       const retry = await ask({ [group]: single ? item : [item] });
       const replacement = retry?.[single ? prefix : prefix + "1"];
-      if (animalInScene(replacement, mute)) delete result[key];
+      if (await rejected(replacement)) delete result[key];
       else result[key] = replacement;
     }
   }

@@ -37,7 +37,7 @@ import { isActiveFeatureEnabled } from "./activeFeatures.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
-import { ageOn, livesInWorld, personFromCast } from "./lifeWorld.js";
+import { ageOn, companionIdentity, livesInWorld, personFromCast } from "./lifeWorld.js";
 import { clearMeetingFacts, factLines, normalizeFacts } from "./facts.js";
 import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
 import { normalizeThreads, threadLines } from "./threads.js";
@@ -176,11 +176,12 @@ const normalizeKnown = (raw) => {
   return {
     name, is: clean(raw.is, 80), wants: NO_WISH.test(clean(raw.wants)) ? "" : clean(raw.wants, 200), feels: mark(raw.feels, 50), base: mark(raw.base, Math.max(30, Math.min(80, mark(raw.feels, 50)))), since: clean(raw.since, 20), met: clean(raw.met, 20),
     ...remembered(raw),
-    ...privacyOf(raw),
+    ...companionIdentity(raw),
     ...(raw.pinned === true ? { pinned: true } : {}),
     talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, line?.me === true ? 600 : REPLY_LENGTH), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
-    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}), ...(raw.speaks === true || raw.animal === false ? { animal: false } : raw.animal === true || isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
+    ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}),
+    ...(raw.animal == null && raw.speaks !== true && isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
     // Who they are, as one would tell a friend, and what they keep to themselves (AI/personPortrait.js).
     ...(clean(raw.portrait, 520) ? { portrait: clean(raw.portrait, 520) } : {}), ...(clean(raw.hides, 230) ? { hides: clean(raw.hides, 230) } : {}),
     // What last brought them closer or further away: what a player reads beside how they feel.
@@ -345,7 +346,7 @@ export const normalizePerson = (raw) => {
     threads: normalizeThreads(raw.threads, raw.loose),
     ...(raw.threadsRead && Number.isFinite(Number(raw.threadsRead.round)) ? { threadsRead: { round: Number(raw.threadsRead.round), date: clean(raw.threadsRead.date, 20), ...(raw.threadsRead.played === true ? { played: true } : {}) } } : {}),
     // Those they have lost.
-    ...(list(raw.lost).length ? { lost: list(raw.lost).map((one) => ({ ...privacyOf(one), name: clean(one?.name, 60), is: clean(one?.is, 80), date: clean(one?.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
+    ...(list(raw.lost).length ? { lost: list(raw.lost).filter(Boolean).map((one) => ({ ...companionIdentity(one), name: clean(one.name, 60), is: clean(one.is, 80), date: clean(one.date, 20) })).filter((one) => one.name).slice(-20) } : {}),
     times: list(raw.times).map(normalizeTime).filter(Boolean), timesSince: clean(raw.timesSince, 20),
   };
 };
@@ -877,7 +878,7 @@ export const withLost = (person, names, { date = "" } = {}) => {
   const gone = [...person.people, ...list(person.archive)].filter((one) => list(names).some((name) => fold(name) === fold(one.name)));
   return gone.length ? { ...person,
     ...(person.week ? { week: normalizeWeek({ ...person.week, hours: person.week.hours.filter((hour) => !hour.meeting || !gone.some((one) => one.name === hour.with)) }) } : {}),
-    ...(person.archive ? { archive: person.archive.filter((one) => !gone.includes(one)) } : {}), people: person.people.filter((one) => !gone.includes(one)), asks: person.asks.filter((ask) => !gone.some((one) => one.name === ask.who)), agreed: person.agreed.filter((entry) => !gone.some((one) => one.name === entry.who)), lost: [...list(person.lost), ...gone.map((one) => ({ name: one.name, is: one.is, date }))], mood: Math.max(0, person.mood - 12 * gone.filter((one) => one.feels >= 60).length) } : person;
+    ...(person.archive ? { archive: person.archive.filter((one) => !gone.includes(one)) } : {}), people: person.people.filter((one) => !gone.includes(one)), asks: person.asks.filter((ask) => !gone.some((one) => one.name === ask.who)), agreed: person.agreed.filter((entry) => !gone.some((one) => one.name === entry.who)), lost: [...list(person.lost), ...gone.map((one) => ({ ...companionIdentity(one), name: one.name, is: one.is, date }))], mood: Math.max(0, person.mood - 12 * gone.filter((one) => one.feels >= 60).length) } : person;
 };
 
 // ---- What they want ------------------------------------------------------------------------------------

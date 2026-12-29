@@ -13,6 +13,7 @@
 // but for that and the calendar.
 
 import { characterProfile } from "../../runtime/characterEditor.js";
+import { companionIdentity } from "../../runtime/lifeWorld.js";
 import { additiveEnabled, fieldDefault, fieldValue, fieldsOf, profileRows, sheetValues, statsOf, MAX_VALUE, writableFields } from "../../runtime/lifeProfile.js";
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
@@ -343,7 +344,18 @@ const opening = (value) => value.replace(/^\p{Ll}/u, (letter) => letter.toUpperC
 const FEELING = Object.freeze({ "loves or trusts them": 85, "likes them": 66, "is neutral to them": 50, "is cold to them": 28, "cannot stand them": 10 });
 // (A girl named Harker had a father named Harker and a brother named Baker.)
 const BORN_WITH = /^(?:\S+ )?(?:older |younger |elder |little |big |twin |eldest |youngest )?(?:father|brother|sister|son|daughter)\b(?!.*(?:-in-law|half-|step|foster|\bof\b))/i;
-const withSpecies = (one) => { const [is, species] = [text(one.is, 80), one.kind === CREATURE ? text(one.species, 30).replace(/[.\s]+$/, "") : ""]; const word = fold(species).split(" ").at(-1); return !word || fold(is).includes(word) ? is : `${is}, ${species}`; };
+const containsKind = (description, species) => {
+  const words = value => fold(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+  const kind = words(species).replace(/^(?:a|an) /u, "");
+  return Boolean(kind && (" " + words(description) + " ").includes(" " + kind + " "));
+};
+const bornIdentity = one => {
+  const creature = one.kind === CREATURE || one.animal === true;
+  const identity = companionIdentity({ ...one, species: creature ? one.species : "", animal: one.animal ?? (creature || undefined) });
+  const is = text(one.is, 80);
+  const species = identity.species;
+  return { ...identity, is: !species || containsKind(is, species) ? is : [is, species].filter(Boolean).join(", ") };
+};
 const NAMELESS = /^(?:(?:an?|the) )?(?:unknown|unnamed|nameless|stranger|nobody|somebody|none)(?!\p{L})/iu;
 export const readBorn = (answer, person, { life = null, profile = life } = {}) => {
   if (!text(answer?.work)) return null;
@@ -354,16 +366,16 @@ export const readBorn = (answer, person, { life = null, profile = life } = {}) =
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
     .filter(one => !setupFacts?.isolated || (setupSources(person).some(source => source.toLowerCase().includes(fold(one.first_name || one.name))) &&
       !/\b(?:missing|deceased|dead|disappeared|whereabouts unknown)\b/iu.test(one.is) && !/\b(?:missing|deceased|whereabouts unknown)\b/iu.test(one.wants)))
-    .map((one) => ({ name: text(one.name, 60), is: withSpecies(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL && !setupFacts?.isolated ? { at: "school" } : {}), ...(one.kind === CREATURE ? { animal: true } : {}) }))
+    .map((one) => ({ name: text(one.name, 60), ...bornIdentity(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL && !setupFacts?.isolated ? { at: "school" } : {}) }))
     // (Whoever has no name yet is met when they come: "Unknown, the stranger" stayed so after he had said who he was.)
     .filter((one, index, all) => !NAMELESS.test(one.name) || all.length < 2)
     // (One husband twice, once with his family name: he stays with it.)
     .filter((one, index, all) => !all.some((other, at) => at !== index && fold(other.is) === fold(one.is) && fold(other.name).split(" ")[0] === fold(one.name).split(" ")[0] && (other.name.length > one.name.length || (other.name.length === one.name.length && at < index))));
-  const species = named.filter(one => one.kind === CREATURE && text(one.species)).map(one => fold(one.species).replace(/^(?:a|an) /u, ""));
+  const species = people.filter(one => one.animal && one.species && !one.private).map(one => one.species).sort((a, b) => b.length - a.length);
   for (const [name, description] of companions(person)) {
     if (isThem(name, person) || people.some(one => fold(one.name).split(" ")[0] === fold(name))) continue;
-    const animal = species.some(kind => kind && fold(description).includes(kind));
-    people.push({ name, is: text(description, 200), wants: "", feels: 50, ...(animal ? { animal: true } : {}) });
+    const kind = species.find(kind => containsKind(description, kind));
+    people.push({ name, is: text(description, 200), wants: "", feels: 50, ...(kind ? { animal: true, species: kind } : {}) });
   }
   if (!people.length && !setupFacts?.isolated) return null;
   const setup = setupFacts ? { setupFacts } : {};

@@ -51,6 +51,7 @@
 
 import { castRows, profileRows, startStats } from "./lifeProfile.js";
 import { isFamily } from "./lore.js";
+import { privacyOf, publicText } from "./recordVisibility.js";
 import { standingsOf } from "./standings.js";
 import { addGameDays, astronomicalYear, compareGameDates, diffGameDays, formatGameDate, isGameDate, parseGameDate, shiftGameYear } from "./gameDates.js";
 
@@ -135,11 +136,45 @@ export const isAlive = (one, date, storyNow = null) => !one?.dies || compareGame
 // Those of the cast a text names who are about on that day, and can be come upon (`apart`: they cannot).
 export const castNamed = (life, text, date, storyNow = null) => { const said = ` ${fold(String(text ?? "").replace(/[^\p{L}\p{N}'’ -]+/gu, " ").replace(/['’]s\b/g, " ")).slice(0, 4000)} `; return Object.values(life?.cast ?? {}).filter((one) => !one.apart && !isGone(one, date, storyNow) && isAlive(one, date, storyNow) && (!one.born || compareGameDates(one.born, date) <= 0) && (!one.from || compareGameDates(one.from, date) <= 0) && [one.name, ...list(one.aliases)].some((name) => said.includes(` ${fold(name)} `))); };
 
+// Their role can change, and a long one can lose its last few words in a
+// save. Keep the species and the names they answer to apart from that role.
+// A creature with a voice can still have a species. The animal flag means
+// it cannot speak, as it did in saves before the species was kept.
+export const companionIdentity = one => {
+  if (!isRecord(one)) return {};
+  const field = value => typeof value === "string" ? clean(publicText(value), 60) : "";
+  // Ignore a stale creature field on a record explicitly marked human.
+  const human = one.human === true || /^(?:a )?human(?: being)?(?:,|$)/u.test(fold(one.kind));
+  const species = human ? "" : field(one.species).replace(/[.\s]+$/, "");
+  const aliases = [];
+  const used = new Set([fold(one.name)]);
+  for (const entry of list(one.aliases)) {
+    const alias = field(entry);
+    if (!alias || used.has(fold(alias))) continue;
+    aliases.push(alias);
+    used.add(fold(alias));
+  }
+  return {
+    ...privacyOf(one),
+    ...(species ? { species } : {}),
+    ...(aliases.length ? { aliases } : {}),
+    ...(human || one.speaks === true || one.animal === false ? { animal: false } : one.animal === true || species ? { animal: true } : {}),
+  };
+};
+
 // Somebody of the cast as one the player's person knows (runtime/person.js people).
 // (`to`: the name of the player's person; `one.feels` { name: 0-100, all }, how they feel from the first.)
-export const asKnown = (one, { is = "", wants = "", to = "", feels = one.feels?.[to] ?? one.feels?.all ?? 50, calls = "", date = "" } = {}) => ({
-  name: one.name, is: is || one.is, wants: wants || one.wants || "", feels, since: date, met: date, ...(one.speaks === true || one.animal === false ? { animal: false } : one.animal ? { animal: true } : {}), ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: { ...one.voice, ...(calls ? { calls } : {}) } } : {}), skills: skillsFrom(grownSkills(one, date), one.general),
-});
+export const asKnown = (one, details = {}) => {
+  const { is = "", wants = "", to = "", feels = one.feels?.[to] ?? one.feels?.all ?? 50, calls = "", date = "" } = details;
+  const identity = companionIdentity(one);
+  const supplied = companionIdentity(details);
+  const conflict = identity.species && supplied.species && fold(identity.species) !== fold(supplied.species);
+  return {
+    name: one.name, is: (conflict && one.is) || is || one.is, wants: wants || one.wants || "", feels, since: date, met: date,
+    ...supplied, ...identity,
+    ...(one.manner ? { manner: one.manner } : {}), ...(one.voice ? { voice: { ...one.voice, ...(calls ? { calls } : {}) } } : {}), skills: skillsFrom(grownSkills(one, date), one.general),
+  };
+};
 // (What a pupil of the cast can do is written for the day a life as them begins; they learn on.)
 const LEARNED_A_YEAR = 8, LEARNED_MOST = 84;
 const grownSkills = (one, date) => {
