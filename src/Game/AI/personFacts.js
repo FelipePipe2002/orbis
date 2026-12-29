@@ -6,7 +6,7 @@
 import { asAgreed, factText, sameFact } from "../../runtime/facts.js";
 import { isGameDate } from "../../runtime/gameDates.js";
 import { pageTold, splitWords } from "../../runtime/person.js";
-import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { toYou } from "./personChain.js";
 import { wordsOf } from "./personThreads.js";
 import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
@@ -194,10 +194,46 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
     + `[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 2400)}`).join("\n\n")}\n\n`
     + (only === "old" ? "How is each of these now?" : "What names, promises, permissions, ownership and lasting changes have been established?"),
 });
+// An item first described as a package can be called by its real name
+// after it is opened. Only resolve such a return within the original page,
+// when the player offers it and the owner actually takes it in narration.
+const sceneLoan = (person, entry, said, prose) => {
+  if (!visibleRecord(entry) || !entry.id || !isGameDate(entry.date) || !list(entry.lines).every(visibleRecord)) return null;
+  const intro = plain(publicText(entry.text || entry.lines?.[0]?.says));
+  const title = plain(publicText(entry.title));
+  const loans = list(person.facts).filter(one => visibleRecord(one) && one.kind === "owner" && one.by && one.to === person.name
+    && (one.origin ? one.origin.page === entry.id && one.origin.date === entry.date
+      : one.since === entry.date && (intro.includes(plain(one.of))
+        || title.includes(plain(one.of)) && wordsOf(one.of).some(word => wordsOf(intro).includes(word)))));
+  if (loans.length !== 1) return null;
+  const [loan] = loans;
+  const names = [quoteText(loan.by)];
+  const first = names[0].split(" ")[0];
+  if (![person, ...list(person.people), ...list(person.archive)].some(one => one.name !== loan.by && quoteText(one.name).split(" ")[0] === first)) names.push(first);
+  const offers = splitWords(said).filter(part => part.kind !== "note").flatMap(part => quoteText(publicText(part.text)).match(/[^.!?]+[.!?]*/gu) ?? [])
+    .map(line => line.trim()).filter(line => !declined.test(line) && !line.includes("?")
+      && /^(?:i (?:.*?\b(?:and|then) )?)?(?:offer|return|hand|pass|give)\b/.test(line));
+  if (!offers.length) return null;
+  const accepted = (publicText(prose).match(/[^.!?。！？]+[.!?。！？]*/gu) ?? []).map(s => s.trim()).flatMap(line => {
+    const body = quoteText(line);
+    const owner = names.find(name => body.startsWith(name + " "));
+    if (!owner || declined.test(body) || /[?？]/.test(body)) return [];
+    const take = /^(?:takes?|took|accepts?|accepted|receives?|received) (?:back )?(?:(?:the|his|her|their) )?([\p{L}'-]+(?: [\p{L}'-]+){0,4}?)(?= back\b| from you\b| from your\b|[,.!]|$)/u.exec(body.slice(owner.length + 1));
+    if (!take) return [];
+    const item = take[1];
+    const pronoun = /^(?:it|them)$/.test(item);
+    if (!pronoun && !intro.includes(plain(item))) return [];
+    const offered = offers.some(line => wordsOf(loan.of).some(word => wordsOf(line).includes(word))
+      || (!pronoun && plain(line).includes(plain(item))) || /^(?:i )?(?:offer|return|hand|pass|give) (?:it|them)\b/.test(line));
+    return offered ? [{ loan, item, intro, did: text(line.split(",")[0], 150) }] : [];
+  });
+  return accepted.length === 1 ? accepted[0] : null;
+};
+
 // Stepping into an existing page can move an object before the next days
 // are written. Ask about just the items mentioned in this exchange, in
 // the existing scene verdict. Only the accepted exchange can change them.
-export const sceneItems = (person, said, play, request) => {
+export const sceneItems = (person, said, play, request, entry) => {
   const names = new Set([person.name, "You", ...list(person.people).map(one => one.name)]);
   const prose = [play.comes, play.stand].filter(Boolean).join(" ");
   const sentences = [...new Set(prose.match(/[^.!?。！？]+[.!?。！？]*/gu)?.map(s => s.trim()))]
@@ -206,15 +242,21 @@ export const sceneItems = (person, said, play, request) => {
     const subject = wordsOf(fact.of);
     return sentences.filter(s => wordsOf(s).some(word => subject.includes(word)));
   };
-  const touched = factsTouched(person, [{ text: [said, prose].join(" ") }]).filter(one =>
-    visibleRecord(one) && (one.kind === "owner" || (!one.kind && !names.has(one.of) && choices(one).length))).slice(-3);
+  const receipt = sceneLoan(person, entry, said, prose);
+  const direct = factsTouched(person, [{ text: [said, prose].join(" ") }]).filter(one =>
+    visibleRecord(one) && one !== receipt?.loan && (one.kind === "owner" || (!one.kind && !names.has(one.of) && choices(one).length)));
+  const touched = (receipt ? [...direct, receipt.loan] : direct).slice(-3);
   if (!touched.length) return { request, touched };
   const items = buildFactsRequest(person, [], { touched, only: "old" }).tool.schema;
   // "Still so" proved ambiguous: the object still existed but was no
   // longer in hand. For ordinary items ask just for the supported change.
   touched.forEach((fact, index) => {
-    if (fact.kind) return;
     const key = "fact" + (index + 1);
+    if (fact === receipt?.loan) {
+      items.properties[key] = record({ returned: pick(["Nothing", receipt.did], `Did ${fact.by} take back the very same ${fact.of} lent to ${fact.to} on this page, possibly under another name? Nothing for a different item, an offer alone or any doubt.`) });
+      return;
+    }
+    if (fact.kind) return;
     items.properties[key] = record({ did: pick(["Nothing", ...choices(fact)], `Previously: ${factText(fact)}. Which sentence confirms a change to this item? Nothing for an attempt, a proposal, or no change.`) });
   });
   const schema = record({ ...request.tool.schema.properties, items });
@@ -222,13 +264,13 @@ export const sceneItems = (person, said, play, request) => {
 };
 
 export const changedItems = (answer, person, entry, said, lines, touched, language) => {
-  if (!touched.length || !answer?.items) return null;
+  if (!answer || (!touched.length && !answer.changed)) return null;
   const page = { id: entry.id, date: entry.date, lines: [{ me: true, says: said }, ...lines] };
   const outcomes = list(lines).filter(line => visibleRecord(line) && !line.who && !line.me);
   const changes = {};
   touched.forEach((fact, index) => {
     const key = "fact" + (index + 1);
-    const one = answer.items[key];
+    const one = answer.items?.[key];
     if (!one || nothing(text(one.did))) return;
     if (fact.kind) changes[key] = one;
     else if (outcomes.some(line => plain(line.says).includes(plain(one.did)))) {
@@ -236,6 +278,21 @@ export const changedItems = (answer, person, entry, said, lines, touched, langua
     }
   });
   const found = readFacts(changes, person, { touched, pages: [page], language });
+  const receipt = sceneLoan(person, entry, said, outcomes.map(line => line.says).join(" "));
+  if (receipt) {
+    const { loan, item, intro, did } = receipt;
+    const index = touched.findIndex(one => one.id === loan.id);
+    const verdict = index >= 0 && answer.items?.["fact" + (index + 1)]?.returned;
+    // Older scene reviews had only the summary. Require the same action,
+    // object and both parties there as well as in the accepted exchange.
+    const summary = plain(publicText(answer.changed)).trim();
+    const start = plain(person.name).trim() + " returns ";
+    const end = " to " + plain(loan.by).trim();
+    const alias = summary.slice(start.length, -end.length).replace(/^the /, "");
+    const old = !answer.items && summary.startsWith(start) && summary.endsWith(end)
+      && intro.includes(plain(alias)) && (alias === item || alias.endsWith(" " + item) || /^(?:it|them)$/.test(item));
+    if (verdict === did || old) found.old[loan.id] = { by: loan.by, to: "", is: did, origin: { page: entry.id, date: entry.date } };
+  }
   return found && Object.keys(found.old).length ? { old: found.old, fresh: [] } : null;
 };
 

@@ -38,6 +38,8 @@ Nell and Neville exchanged names on the train. Only the person speaking at the e
 - Use the whole sequence when identifying a mutual introduction. Match a first name to the people present on that page if unambiguous. Let the player follow up with a classmate, colleague or neighbour they actually met. Keep people seen across the room out of the address book.
 - Preserve the place, time and participants of a proposal through the answer. Distinguish an invitation accepted for tonight from a general intention to meet later. Check a shared room, a remote conversation and two people with the same first name. Verify both direct chat and the next scheduled action.
 
+On 30 January Ron promised to meet Nell in the library “tomorrow” with a snack. The next page was 8 February. His promise was still in memory, with no indication of a meeting, cancellation or missed appointment. Include a single long advance crossing the date in this test.
+
 ### P5. Connect classroom scenes to what the student has actually learned
 
 On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.
@@ -58,6 +60,13 @@ The 13 September scenario establishes a locked door, a guard dog and a trapdoor.
 
 - Give authors a way to mark important barriers, objects and access conditions. Check the outline, final page and lasting facts against them. Let the writer invent incidental objects. Require a source for an item that bypasses a barrier or changes a later plot point.
 - Play a locked room and an unrelated restricted workplace. Verify that a genuine handover can open a route and that walking away or returning the item ends temporary access.
+
+### P8. Keep ordinary scenes consistent with the calendar and recovery
+
+A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.
+
+- Give each scene the right stage of the term, weather, available venues and people on its own day. Keep future events out of the recent history used by routine writers. Distinguish a practice from a fixture and a hospital visit from discharge.
+- Store dated restrictions and recovery where supported by the story. Compare one multi-week advance to several short ones. Neither route should introduce a future emergency, a spectator at a closed venue or a bedridden companion outside without explaining their return. Check a mundane workplace and a sports season too.
 
 ### M1. Check the latest handoff before a character says who has an item
 
@@ -81,6 +90,20 @@ In the 90-day government playthrough, the audit writer had the original city in 
 
 - Compare the site of a linked order with the saved project and the same turn’s reports before applying map or building changes. Use existing project IDs, regions and dated decisions. A hearing in a second city or an explicitly approved relocation can be legitimate.
 - Done when a test with two cities catches a silent relocation before consequences are written, permits a documented move or genuine multi-site plan, and keeps the public event, project and advisor consistent. Check the full saved state as well as the generated words.
+
+### P9. Verify what happened in a scheduled event, separately from who saw it
+
+On Christmas Day Harry looked into the mirror and saw only himself. On the 27th Nell revisited a bathroom instead of the empty classroom and still saw nothing. The world marked the mirror story complete as written, although the resolution never established the family encounter. At the next discovery, a book described a cure for death. A question to Hermione recovered the distinction between long life and resurrection.
+
+- Let authors give an event a short list of outcomes, the names and places that must stay consistent and conditions under which things can change. Distinguish a player who missed something from an event that ran differently. Do not put the hidden explanation in a witness's diary.
+- Check the same event from the view of a participant, a bystander and a character away for the holidays. Include one branch changed by the player. Verify the next visit, the world record and what a witness remembers. Keep the narrative free to vary how the outcome comes about.
+
+### P10. Stop asking the writer to do things the reader rejects
+
+The local 35B run through 8 February took 46 prose calls for 14 pages. Replies took 231 seconds including 119 seconds for 32 retries. Replaying the saved drafts reproduced all 14 selections. Of 41 strict attempts, 26 failed to parse as playable prose and 13 missed the style threshold. Five relaxed attempts followed. The outline said “you agree” on eight pages and “you promise” on one, while the reader protects the player's choice. All five rejected copies were visits. Draco's final ink delivery repeated a private motive twice, despite an earlier, better draft being readable on a second pass.
+
+- Keep proposed choices open in the outline. Give the writer the visitor's public action separately from private motives. Explain the specific problem in the next request when a page is rejected.
+- Compare all eligible drafts under the same rules before selecting a fallback. Keep hard checks for time, distance, identity, privacy and player decisions. Benchmark drafts per page, wait time and the final stories on a student game and another setting, including a visit, a letter and a decision the player has already made.
 
 ### P1. Show who can learn about each story event
 

@@ -20768,10 +20768,10 @@ const FACTS_AT_ONCE = 1;
 // Which of these are untrue now, by what has been done (or has come otherwise): each asked among others, and once more alone.
 const factsFallen = async (facts, report, about, { signal } = {}) => {
   try {
-    const found = readTouchedFacts(await askLocalModel(STORY_TOUCHED_TASK, { ...buildStoryTouchedRequest(report, facts, about), signal }), facts, report);
+    const found = readTouchedFacts(await askLocalModel(STORY_TOUCHED_TASK, { ...buildStoryTouchedRequest(report, facts, about), signal }), facts, report, about.life);
     const sure = [];
     const again = async (one) => {
-      const check = { ...one, report, undone: about.life?.undone?.[one.fact] };
+      const check = { ...one, report, life: about.life, undone: about.life?.undone?.[one.fact] };
       return isFallen(await askLocalModel(STORY_TOUCHED_TASK, { ...buildFallenRequest(check, about), signal }), check);
     };
     // (Twice: it takes a part of the story away, and tea with somebody had once taken him from the school.)
@@ -21636,7 +21636,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
   const aboutNow = (one) => castNow(castOf(context.life, one.name), date, bundle.world?.storyNow).about;
   const others = context.life ? sceneCast(context.life, entry, date, bundle.world?.storyNow).filter((one) => one.name !== person.name && !isKnown(one)).slice(0, 5).map((one) => ({ name: one.name, ...companionIdentity(one), is: one.is, manner: one.manner, says: one.voice?.way ?? "", about: aboutNow(one) })) : [];
   const met = context.life ? { ...person, people: person.people.map((one) => (onPage.includes(one.name) ? { ...one, note: aboutNow(one) } : one)) } : person;
-  const scene = { ...context, setup: setupContext(person), others, facts: context.near, behind, lore: await loreFor(person.lore, `${words} ${entry.title}`, { most: 4, signal }), story: point && !point.yearly ? { near: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name), along: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name).filter((one) => person.people.some((other) => other.name === one)) } : null, absent, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}${entry.hangs ? `:${words}` : ""}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) };
+  const scene = { ...context, setup: setupContext(person), others, facts: context.near, behind, lore: await loreFor(person.lore, `${words} ${entry.title}`, { most: 4, signal }), story: point && !point.yearly ? { fixed: !point.otherwise?.length && !point.dead?.length && bundle.world?.storyNow?.open === point.id, near: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name), along: thereIn(context.life, point, person, bundle.world?.storyNow).map((one) => one.name).filter((one) => person.people.some((other) => other.name === one)) } : null, absent, luck: luckOf(`${entryId}:${(entry.lines ?? []).length}${entry.hangs ? `:${words}` : ""}`, normalizeString(bundle.game?.difficulty), leanFor(person, entry.who)) };
   // What happens in plain words first, and then what it comes to (personScene.js buildPlayRequest).
   const mute = silentNames(person, Object.values(context.life?.cast ?? {}));
   const animals = checkAnimals(person, context.life, signal);
@@ -21654,7 +21654,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
     const play = valid[await bestTry("talk", valid.map(playedAs), `${sceneSetting({ person, entry })}\n${person.age ? `Age ${person.age}. Prefer a response that acts on important disclosures and respects who is present.` : ""}\n[The page: ${entry.title}]\n${normalizeString(normalizeArray(entry.lines).slice(-10).map((line) => `${line.who || ""} ${line.says}`).join("\n") || entry.text).slice(-3600)}\n\n${person.name}: ${words}`, { signal })];
     if (!play || (voice && !play.scene.some((line) => line.who !== "-"))) return null;
     const played = playedAs(play);
-    const review = sceneItems(person, words, play, buildSceneRequest(met, entry, words, { ...scene, again, played }));
+    const review = sceneItems(person, words, play, buildSceneRequest(met, entry, words, { ...scene, again, played }), entry);
     const result = await askLocalModel(PERSON_SCENE_TASK, { ...review.request, signal });
     const missed = missedDisclosure(result, words, play, focus);
     if (missed && !lastTry) { focus = missed; return null; }

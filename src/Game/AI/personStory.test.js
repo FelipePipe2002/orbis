@@ -50,6 +50,44 @@ test("an appointment is not evidence of dismissal even when the verifier repeats
   assert.match(buildFallenRequest(check).userMessage, /Paz works at the clinic/);
 });
 
+test("a family decision does not change the address of someone mentioned in passing", () => {
+  const life = { cast: {
+    alex: { name: "Alexander Cole", aliases: ["Alex", "Cole", "Ace"] },
+    aunt: { name: "Susan Cole", aliases: ["Aunt Sue"] },
+    other: { name: "Morgan West", aliases: ["Ace"] },
+  } };
+  const fact = "Alex lives with Susan Cole";
+  const undone = "Alex moved away";
+  const report = ["I want to spend the break with Alex. Mum nods. Then I will sign the form. Mum closes the trunk.",
+    "Susan Cole signed the papers. Alexandra moved to a flat. Ace left home. Alexander Cole moved out."];
+  const now = buildTouchedRequest(report, [fact]).tool.schema.properties.fact1.properties.now.enum[2];
+  const check = (words, expected) => {
+    const found = readTouchedFacts({ fact1: { now, words } }, [fact], report, life);
+    assert.equal(found.length, expected ? 1 : 0, words);
+    assert.equal(isFallen({ which: undone, happened: words }, { fact, report, undone, life }), expected, words);
+  };
+  check("Then I will sign the form.", false);
+  check("Mum closes the trunk.", false);
+  check("Susan Cole signed the papers.", false);
+  check("Alexandra moved to a flat.", false);
+  check("Ace left home.", false);
+  check("Alexander Cole moved out.", true);
+  const shared = "Ace lives on a farm";
+  assert.deepEqual(readTouchedFacts({ fact1: { now, words: "Ace left home." } }, [shared], report, life), []);
+});
+
+test("a subject can be identified by an alias in another language or script", () => {
+  const life = { cast: { a: { name: "Cecilia Márquez", aliases: ["Céci", "小茜"] } } };
+  const fact = "Cecilia Márquez leads the team";
+  const undone = "She left the team";
+  const report = ["Céci dejó el equipo.", "小茜离开了队伍。"];
+  const now = buildTouchedRequest(report, [fact]).tool.schema.properties.fact1.properties.now.enum[2];
+  for (const words of report) {
+    assert.deepEqual(readTouchedFacts({ fact1: { now, words } }, [fact], report, life), [{ fact, words }]);
+    assert.equal(isFallen({ which: undone, happened: words }, { fact, report, undone, life }), true);
+  }
+});
+
 test("explicit departures and missing property can still invalidate later events in the report's language", () => {
   for (const [fact, words, way] of [
     ["Paz works at the clinic", "Paz resigned from the clinic", "Paz left the job"],

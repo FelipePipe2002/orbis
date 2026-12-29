@@ -32,6 +32,72 @@ test("a scene updates a misplaced item before the next pages, using just the acc
   assert.equal(after.facts.find(f => f.id === "b").is, person.facts[1].is);
 });
 
+test("a loan returned on its opening page can have a different name when unpacked", () => {
+  const entry = { id: "workshop", round: 3, date: "2001-06-15", title: "The Striped Package",
+    text: "Kai unwraps a striped bundle. Inside is a pocket watch. He lends it to you for the afternoon." };
+  const loan = { id: "a", kind: "owner", of: "striped package", by: "Kai Soto", to: "Eva Holt", is: "In Eva's pocket", since: entry.date, origin: null };
+  const other = { ...loan, id: "b", of: "sports jacket", by: "Sam Dyer", is: "With Eva" };
+  const person = normalizePerson({ name: loan.to, ready: true, facts: [loan, other], people: [{ name: loan.by }] });
+  const said = "*I unwrap the striped bundle and offer it back to Kai.* It's yours.";
+  const comes = "Kai takes the watch back, carefully checking the time. You step away.";
+  const did = "Kai takes the watch back";
+  const lines = [{ says: comes }, { who: "Kai", says: "Thanks for looking after it." }];
+  const request = { tool: { schema: { properties: {} } } };
+  const review = sceneItems(person, said, { comes }, request, entry);
+  assert.deepEqual(review.touched.map(one => one.id), ["a"]);
+  assert.deepEqual(review.request.tool.schema.properties.items.properties.fact1.properties.returned.enum, ["Nothing", did]);
+  const changed = "Eva Holt returns the pocket watch to Kai Soto.";
+  const answer = { changed, items: { fact1: { returned: did } } };
+  const read = (reply, accepted = lines, words = said, page = entry) => changedItems(reply, person, page, words, accepted, review.touched);
+  for (const found of [read(answer), changedItems({ changed }, person, entry, said, lines, [])]) {
+    const after = reload(withFacts(person, found, entry));
+    const item = after.facts.find(one => one.id === "a");
+    assert.deepEqual([item.by, item.to, item.is], [loan.by, "", did]);
+    assert.deepEqual(item.origin, { page: entry.id, date: entry.date });
+    assert.equal(item.previous.to, loan.to);
+    assert.doesNotMatch(factLines(after).join(" "), /Eva's pocket/);
+    assert.deepEqual(after.facts.find(one => one.id === "b"), person.facts[1]);
+  }
+  assert.equal(read({ changed, items: { fact1: { returned: "Nothing" } } }), null);
+  assert.equal(read({ changed: "Eva Holt returns the broken watch to Kai Soto." }), null);
+  assert.equal(read(answer, lines, "{I offer it back to Kai.}"), null);
+  assert.equal(read(answer, lines, "I won't give it back."), null);
+  assert.equal(read(answer, lines, "Shall I return it?"), null);
+  assert.equal(read(answer, lines, said, { ...entry, private: true }), null);
+  assert.equal(read(answer, lines, said, { ...entry, date: "2001-06-16" }), null);
+  for (const line of [{ says: comes, private: true }, { says: comes, me: true }, { says: comes, who: "Sam" },
+    { says: "Kai refuses to take the watch." }, { says: "Kai might take it later." }, { says: "Kai takes the watch back?" },
+    { says: "Kai takes the pen back." }, { says: "Sam takes the watch back." }]) {
+    assert.equal(read(answer, [line]), null);
+    assert.equal(read({ changed }, [line]), null);
+  }
+});
+
+test("a pronoun can resolve to one loan on this page, never another page, an ambiguous loan or a namesake", () => {
+  const entry = { id: "quay", date: "2001-07-02", title: "The launch", text: "Mira lends you her jacket." };
+  const origin = { page: entry.id, date: entry.date };
+  const loan = { id: "a", of: "rain jacket", kind: "owner", by: "Mira Hill", to: "Jon", is: "With Jon", origin };
+  const person = normalizePerson({ name: "Jon", facts: [loan] });
+  const said = "*I hand it back.*";
+  const comes = "Mira takes it back.";
+  const request = { tool: { schema: { properties: {} } } };
+  const review = (p, words = said, body = comes) => sceneItems(p, words, { comes: body }, request, entry);
+  const answer = { items: { fact1: { returned: comes } } };
+  const read = p => changedItems(answer, p, entry, said, [{ says: comes }], review(p).touched);
+  assert.equal(read(person).old.a.to, "");
+  for (const p of [
+    { ...person, facts: [{ ...loan, origin: { ...origin, page: "pier" }, since: entry.date }] },
+    { ...person, facts: [{ ...loan, private: true }] },
+    { ...person, facts: [loan, { ...loan, id: "b", of: "fishing rod" }] },
+    { ...person, people: [{ name: "Mira Wright" }] },
+  ]) {
+    assert.equal(review(p).request, request);
+    assert.equal(read(p), null);
+  }
+  assert.equal(review(person, "*I take my own hat and offer it back.*").request, request);
+  assert.equal(review(person, said, "Mira takes the map back.").request, request);
+});
+
 test("the writer gets the current weekday for a named weekly promise and keeps unrelated dates", () => {
   const promise = { kind: "promise", by: "Jess", to: "Mai", of: "meet every Monday", is: "at the Reading Room" };
   const person = normalizePerson({ name: "Mai", facts: [

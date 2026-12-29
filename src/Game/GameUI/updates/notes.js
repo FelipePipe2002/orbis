@@ -60,11 +60,11 @@ const NEW_UPDATES = [
     banners: [{
       title: "Familiar faces and better timing",
       items: [
-        "You can start with just your named companions or no contacts, even if you hope to make friends.",
-        "Later scenes remember what you said and did, who arrived and who now has each item.",
-        "Finding or carrying an item no longer makes it yours.",
+        "You can start with just your named companions or no contacts, and letters to distant friends no longer turn into visits.",
+        "One person’s decision no longer changes the story of someone uninvolved.",
+        "Later scenes remember what you did, who arrived, who has each item and who owns it.",
         "Practice skips past scenes and full travel days, while advice and finished work stay off your task list.",
-        "Your plan and the scheduled event it belongs to now play out once, with one ending.",
+        "Your plan and its scheduled event play out once, with one ending.",
         "Scenes leave out your instructions and ask for scores only during matches.",
       ],
     }],

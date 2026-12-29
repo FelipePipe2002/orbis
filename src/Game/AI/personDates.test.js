@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
-import { buildPagesRequest } from "./personChain.js";
+import { isFar } from "../../runtime/lifeWorld.js";
+import { beatsOf, buildIdeasRequest, buildPagesRequest, layDays, readIdeas, readPages } from "./personChain.js";
 import { buildPlansRequest, dayName } from "./personRequest.js";
 import { buildSaidRequest, buildTalkRequest } from "./personTalk.js";
 import { calendarChanges, personOnDate, todayForTalk } from "./personDates.js";
@@ -37,6 +38,34 @@ test("each page uses its date for age and term without moving the player early",
   assert.match(page(date), /18 years old.*Bay/);
   assert.equal(pupil.age, 17);
   assert.ok(!pupil.term);
+});
+
+test("correspondence stays remote through the outline, page and retry, even when a round ends at home", () => {
+  const parent = { name: "Pat Cook", is: "her mother" };
+  const actor = normalizePerson({ ...pupil, people: [parent, { name: "Kim Hill", is: "her brother", at: "school" }] });
+  const plan = { id: "a", date: "2024-11-29", text: "I send my drawings home to ask whether I may stay for the holidays.",
+    who: parent.name, went: "done", comes: "Pat Cook agrees and asks for news each week." };
+  const lay = (plans, world = life) => layDays(actor, beatsOf(actor, { plans }), {
+    from: "2024-11-28", days: 4, count: plans.length, nearby: (one, on) => !isFar(world, actor, one, on),
+  });
+  const dates = lay([plan, { ...plan, id: "b", date: "2024-12-01", text: "I show Pat the school report at home." }]);
+  const [away, home] = readIdeas("1. The signed slip arrives.\n2. Pat sees your report.", dates);
+  const restriction = /Pat Cook is elsewhere.*letter/i;
+  assert.match(buildIdeasRequest(actor, dates).userMessage, restriction);
+  assert.match(buildPagesRequest(actor, [away]).userMessage, restriction);
+  assert.doesNotMatch(buildPagesRequest(actor, [home]).userMessage, restriction);
+  const room = "# 1. The permission slip\nPat Cook sits down on the sofa and opens the wooden case. She unrolls the drawing, tests the pen on a scrap of paper and signs the permission slip in blue ink.";
+  for (const again of [false, true]) assert.deepEqual(readPages(room, [away], { again }), []);
+  assert.equal(readPages(room, [home]).length, 1);
+  const letter = "# 1. Blue ink\nThe letter from Pat Cook has a drawing in the corner. “Of course you can stay,” Pat writes. “Send me another sketch next weekend.” The signed form slides out of the envelope.";
+  assert.equal(readPages(letter, [away]).length, 1);
+  const call = "# 1. The telephone\nThe phone rings beside the kitchen window. “I got the drawings,” Pat Cook says. The line crackles, then her voice returns. “Wait until you see this one.”";
+  assert.equal(readPages(call, [away]).length, 1);
+  const visit = lay([{ ...plan, text: "I show Pat the drawings during her visit.", comes: "Pat Cook visits and brings a letter." }]);
+  assert.equal(readPages(room, visit).length, 1);
+  assert.doesNotMatch(lay([{ ...plan, who: "Kim Hill", comes: "Kim agrees." }])[0].told, /elsewhere/);
+  assert.doesNotMatch(lay([plan], {})[0].told, /elsewhere/);
+  assert.ok(!actor.people[0].far);
 });
 
 test("a fresh record follows the older conversation and reaches the reader of the reply", () => {

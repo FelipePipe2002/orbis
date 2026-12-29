@@ -9,6 +9,14 @@ const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engi
 const page = (lines = []) => ({ id: "p", date: "2026-07-24", kind: "plan", title: "Rejection", text: "She sent him away.", who: "Ana Lopez", ...(lines.length ? { lines } : {}) });
 const mine = { who: "Carlos Rivera", says: "Look.", me: true };
 
+test("an intervention changes the player's part without replacing a fixed outcome", () => {
+  const entry = { ...page(), kind: "story", hangs: { went: "part", comes: "A new record." } };
+  const request = fixed => buildSceneRequest(carlos, entry, "Look!", { story: { fixed, near: [], along: [] }, behind: "The swimmer sets a record." });
+  assert.match(request(true).systemPrompt, /must remain possible/);
+  assert.doesNotMatch(request(true).userMessage, /swimmer sets a record/);
+  assert.doesNotMatch(request(false).systemPrompt, /must remain possible/);
+});
+
 test("a private thought does not introduce a secret name to the room or the next scene", () => {
   const player = { ...carlos, trueName: "Carlos Valero" };
   const old = { ...page(), title: "Valero's medal", text: "The audience heard someone say Valero." };

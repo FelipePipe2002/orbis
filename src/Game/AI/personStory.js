@@ -40,28 +40,58 @@ export const buildTouchedRequest = (report, facts, { language = "" } = {}) => ({
     // (Asked what the report says of it, it gave the statement back; asked for its opposite, it looks.)
     against: words(4, 160, `The strongest evidence against "${text(fact, 160)}": what was done and what is true now. "Nothing" if the report leaves it true, confirms it or does not touch it.`),
     now: pick([SILENT, TRUE, UNTRUE], `"${text(fact, 160)}": how it is on the last day of the report. Whoever has given a thing away does not have it any more; whoever is bound, dead or gone is not free.`),
-    words: words(0, 160, "Only when untrue now, copy the exact clause proving the change, in the original language. Else empty."),
+    words: words(0, 160, "Only when untrue now, copy the exact clause proving the change, in the original language. Include the affected person's name as written. Another person's actions or a passing mention are insufficient. Else empty."),
   })]))) },
   systemPrompt: ["You hold statements against a report. Before the report, all of them were true. A statement is untrue now only if the report says in plain words that something has happened which makes it so. What somebody hopes, plans, asks, fears or believes makes nothing untrue; nor does what might come of it later; nor what the report does not speak of. Most reports make no statement untrue.", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[The report]\n${report.join("\n")}\n\n[The statements]\n${facts.map((fact, index) => `fact${index + 1}. ${text(fact, 160)}.`).join("\n")}`,
 });
 // (The words have to be the report's own: asked to copy them, it now and then gave the statement back.)
 const passage = value => fold(value).normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
-const isCopied = (said, report, fact) => {
+const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+// The report can cover many people. An invitation to stay somewhere
+// with a friend cannot change that friend's address. Match the subject
+// on the quoted passage itself. Prefer a full name to an overlapping
+// surname or nickname, and never resolve a shared nickname by cast order.
+const namedIn = (body, cast) => {
+  const hits = [];
+  const source = " " + body + " ";
+  for (const one of cast) for (const raw of [one.name, ...list(one.aliases)]) {
+    const name = passage(raw);
+    if (!name) continue;
+    const mark = unspaced.test(name) ? name : " " + name + " ";
+    for (let at = source.indexOf(mark); at >= 0; at = source.indexOf(mark, at + 1)) {
+      const start = at + (mark === name ? 0 : 1);
+      hits.push({ one, start, end: start + name.length });
+    }
+  }
+  return hits.filter(hit => !hits.some(other => other.start <= hit.start && other.end >= hit.end && (other.start < hit.start || other.end > hit.end)))
+    .sort((a, b) => a.start - b.start);
+};
+const shared = (hit, all) => all.some(other => other.one !== hit.one && other.start === hit.start && other.end === hit.end);
+const aboutSubject = (statement, quote, life) => {
+  const cast = Object.values(life?.cast ?? {});
+  const people = namedIn(statement, cast);
+  if (!people.length) return true;
+  const [subject] = people;
+  if (shared(subject, people)) return false;
+  const cited = namedIn(quote, cast);
+  return cited.some(hit => hit.one === subject.one && !shared(hit, cited));
+};
+const isCopied = (said, report, fact, life) => {
   const quote = passage(said);
-  if (!quote || (" " + passage(fact) + " ").includes(" " + quote + " ")) return false;
-  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(quote);
-  return report.some(page => unspaced
+  const statement = passage(fact);
+  if (!quote || (" " + statement + " ").includes(" " + quote + " ") || !aboutSubject(statement, quote, life)) return false;
+  return report.some(page => unspaced.test(quote)
     ? quote.length >= 3 && passage(page).includes(quote)
     : quote.includes(" ") && (" " + passage(page) + " ").includes(" " + quote + " "));
 };
 // "Against" is a consideration, not a verdict. A report confirming an
 // appointment was once sent on as evidence of dismissal despite a TRUE
 // verdict. Keep the affirmative verdict and require the actual quotation.
-export const readTouchedFacts = (answer, facts, report) => facts.flatMap((fact, index) => {
+export const readTouchedFacts = (answer, facts, report, life) => facts.flatMap((fact, index) => {
   const one = answer?.[`fact${index + 1}`];
   const said = one?.now === UNTRUE && text(one.words, 200);
-  return said && isCopied(said, report, fact) ? [{ fact, words: said }] : [];
+  return said && isCopied(said, report, fact, life) ? [{ fact, words: said }] : [];
 });
 // A page they have stepped into is told by its end: by its first seven hundred letters, a girl had a diary burnt, and the story went on
 // with it, stolen.
@@ -85,7 +115,7 @@ const waysToFall = (fact, undone = []) => {
 export const buildFallenRequest = ({ fact, words: said, undone = [], report = [] }, { language = "" } = {}) => {
   return {
     tool: { name: "submit_answer", description: "What has happened.", schema: record({
-      happened: words(0, 200, "Copy the exact clause in the report proving the statement false now. Use its original language. Leave empty if none. Do not copy an answer choice."),
+      happened: words(0, 200, "Copy the exact clause in the report proving the statement false now. Include the affected person's name. Use its original language. Leave empty for a change affecting someone else or no proof. Do not copy an answer choice."),
       which: pick([NONE, ...waysToFall(fact, undone)], "Only a change proved by the quote. Choose none if the statement is confirmed, the change is merely planned or the report does not prove it."),
     }) },
     systemPrompt: ["You are given what was done, and are asked whether one of a few things has come about by it. Mostly none has.", inLanguage(language)].filter(Boolean).join(" "),
@@ -93,9 +123,9 @@ export const buildFallenRequest = ({ fact, words: said, undone = [], report = []
   };
 };
 // Repeating an answer option twice is no evidence that it occurred.
-export const isFallen = (answer, { fact, words: said, report = [], undone } = {}) =>
+export const isFallen = (answer, { fact, words: said, report = [], undone, life } = {}) =>
   Boolean(fact) && answer?.which !== NONE && waysToFall(fact, undone).includes(answer?.which)
-  && isCopied(answer.happened, report.length ? report : [said], fact);
+  && isCopied(answer.happened, report.length ? report : [said], fact, life);
 
 // Who was to die in it: whether they do, where it goes otherwise.
 const DIES = "dies in it all the same";

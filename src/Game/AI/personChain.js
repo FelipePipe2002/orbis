@@ -24,7 +24,7 @@ import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { planIntent, readCould } from "./personDeeds.js";
 import { downtime } from "./personDowntime.js";
 import { goalDue, publicPages } from "./personVariety.js";
-import { rightDays } from "./personSlips.js";
+import { rightDays, thereWrongly } from "./personSlips.js";
 import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_PAGES_TASK = "personPages";
@@ -188,6 +188,19 @@ function withRoutineSlots(pages, count, availability, roll) {
     goes: "A small incident that fits the current circumstances." } : page);
 }
 
+// A contact can decide a plan by letter. The temporary distance flag from
+// the referee may be gone by now, or belong to the other end of a holiday.
+const planDistance = (person, event, nearby) => {
+  if (!/^p\d/u.test(event.of) || !event.told || !nearby) return event;
+  const words = ` ${bare(event.told)} `;
+  const away = person.people.filter(one => words.includes(` ${bare(one.name)} `) && !nearby(one, event.date)).map(one => one.name);
+  if (!away.length) return event;
+  const contact = `${away.join(" and ")} ${away.length > 1 ? "are" : "is"} elsewhere. Use a letter or another message appropriate to the setting unless the plan establishes a visit. Show any reply from there. Do not invent a visit or an answer from the player.`;
+  const correspondence = /\b(?:send|sent|mail|post|letter|write to|wrote to|phone|e-?mail|message)\b/iu.test(event.told)
+    && !/\b(?:visit(?:s|ed|ing)?|in person|(?:go|head|travel|return|come) home)\b/iu.test(event.told);
+  return { ...event, told: `${event.told} ${contact}`, ...(correspondence ? { correspondents: away } : {}) };
+};
+
 // `beats`: what is certain, the first first: [{ id, date, told, hour? }]. `roll`: (of) => 0..1. { of, date, hour, told, goes } each.
 export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby, availability, ordinaryOn } = {}) => {
   const span = Math.max(1, Math.round(days));
@@ -260,7 +273,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const upcoming = comingUp(person, { date: from }).filter(one => one.kind === "agreed" && one.left > 1);
   let prepared = recent.includes("prepare");
   const pages = laid.map((one, index) => {
-    if (one.of) return one;
+    if (one.of) return planDistance(person, one, nearby);
     if (availability.affected(one.date)) return { ...one, dayKind: "continuity", goes: availability.constraints };
     const hour = hours.get(index);
     // Only an appointment the player already knows. Leave its actual
@@ -632,6 +645,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     if (strictAnimals && animalSpeech(items.get(at + index + 1), mute, quiet && Boolean(event.visitors?.length))) return [];
     if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
     const raw = pageToYou(toldToYou(rest.join("\n")), you);
+    if (event.correspondents && thereWrongly(raw, event.correspondents).length) return [];
     if (answersForYou(raw, event.told ?? "")) return [];
     const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;
     if (meeting && entersMeetingName(rest.join(" "), meeting)) return [];
