@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-government-approvals",
+    kind: "minor",
+    date: "2027-01-10",
+    banners: [{
+      title: "Decide when work can begin",
+      items: [
+        "Choose Planning only when you queue an order to ask for designs or estimates.",
+        "After the proposal gets an answer, you can approve work and payments separately.",
+        "Record a payment with its receipt, or report unauthorized work with the evidence you have.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-events-by-round",
     kind: "major",
     date: "2027-01-09",

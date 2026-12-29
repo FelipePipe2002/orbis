@@ -37,6 +37,7 @@ import { normalizeGmChanges, normalizeReminders } from "./gmChanges.js";
 import { normalizePlayerGoals } from "./playerGoal.js";
 import { normalizeInteractiveOffer } from "./interactiveOffer.js";
 import { normalizeDecision, normalizeDecisions } from "./decisions.js";
+import { normalizeAuthorization, normalizeMandateRecord } from "./mandates.js";
 import { normalizeOrderResult } from "./orderResults.js";
 import { normalizeCourts } from "./courts.js";
 import { normalizeRotatingSeats } from "./rotatingSeats.js";
@@ -603,6 +604,7 @@ export const normalizeActionEntry = (entry, index = 0) => {
       : "action";
 
   const unitRevert = normalizeUnitRevert(entry.unitRevert);
+  const authorization = normalizeAuthorization(entry.authorization);
 
   return {
     chatStarter: normalizeOptionalString(entry.chatStarter || entry.openingMessage),
@@ -618,6 +620,7 @@ export const normalizeActionEntry = (entry, index = 0) => {
     text: text || rawInput || title,
     title: title || rawInput || text,
     ...(unitRevert ? { unitRevert } : {}),
+    ...(authorization ? { authorization } : {}),
     // The round a skip carried the order out in (AI/playerFocus.js settleOrders).
     ...(Number.isInteger(entry.resolvedRound) ? { resolvedRound: entry.resolvedRound } : {}),
     // And what came of it (orderResults.js).
@@ -2138,9 +2141,13 @@ export const normalizeProjectEntry = (entry, index = 0) => {
   // allowed to leave the date off instead of inventing one.
   const ongoing = entry.ongoing === true || entry.ongoing === "true";
   const updatedRound = Number(entry.updatedRound);
+  const mandateId = typeof entry.mandateId === "string" ? entry.mandateId.trim() : "";
 
   return {
     id: normalizeOptionalString(entry.id) || generateId(`project-${index}`),
+    // A proposed programme awaiting authority. Like the completion latch,
+    // only the engine can change this, never an ordinary project patch.
+    ...(mandateId ? { mandateId } : {}),
     name,
     kind: PROJECT_KIND_SET.has(kind) ? kind : "project",
     // Same owner namespace as units, markers and every other polity-keyed field:
@@ -2289,7 +2296,7 @@ const listProvidedFields = (source) => {
 // then dropped in silence. The vocabulary accepted here (start/launch,
 // cancel/abandon) is what a model actually reaches for when narrating a
 // programme, so take it rather than losing the update.
-const normalizeProjectOp = (entry) => {
+const readProjectOp = (entry) => {
   if (!entry || typeof entry !== "object") return null;
 
   const op = normalizeOptionalString(entry.op || entry.action).toLowerCase();
@@ -2304,7 +2311,9 @@ const normalizeProjectOp = (entry) => {
     if (!project) return null;
     // Re-normalizing an op that has already been through here (events.json is
     // replayed by the staged reveal) must not widen the field list to everything.
-    const provided = Array.isArray(entry.provided) ? entry.provided : listProvidedFields(source);
+    const provided = Array.isArray(entry.provided)
+      ? entry.provided.filter(field => typeof field === "string" && Object.hasOwn(PROJECT_FIELD_ALIASES, field))
+      : listProvidedFields(source);
     return { op: "create", project, provided };
   }
 
@@ -2385,6 +2394,17 @@ const normalizeProjectOp = (entry) => {
   }
 
   return null;
+};
+
+// A checked event may carry a decision across a save and staged reveal. The
+// string alone is never authority, in particular in an advisor's raw block.
+const normalizeProjectOp = (entry) => {
+  const op = readProjectOp(entry);
+  if (!op) return null;
+  for (const key of ["workRelease", "workBreach"]) {
+    if (typeof entry[key] === "string" && entry[key].trim()) op[key] = entry[key].trim();
+  }
+  return op;
 };
 
 // Fields an `update` op may change. A whitelist rather than a spread, because the
@@ -2504,13 +2524,14 @@ const resolveProjectOpOwner = (raw, resolveOwner) => {
 // complete, or a close aimed at a project opened or renamed earlier in the same
 // batch, finished the project with its effects never released (and a later
 // "complete" found it already closed). One applier cannot disagree with itself.
-export const releaseProjectCompletionEffects = (projects, ops) => {
+export const releaseProjectCompletionEffects = (projects, ops, { checkedProjectOps = false } = {}) => {
   const polityChanges = [];
   const regionClaims = [];
   const regionTransfers = [];
   const projectIds = [];
 
   applyProjectOps(projects, ops, {
+    checkedProjectOps,
     onRelease: (project) => {
       projectIds.push(project.id);
       polityChanges.push(...project.onComplete.polityChanges);
@@ -2572,6 +2593,28 @@ const withoutPastDeadlines = (projects, before, date) => {
   });
 };
 
+const milestonePerformed = (entry) =>
+  entry.status === "done" || entry.completedCount > 0 || Boolean(entry.lastCompletedAt);
+
+// A proposal can still be discussed, scheduled, paused or abandoned. Inspect
+// canonical ops here, after alias resolution, so a restatement and the direct
+// update it stands for cannot disagree about authority.
+const advancesProposal = (op, current) => {
+  if (op.op === "remove") return true; // erasing it would allow an unchecked recreate
+  if (op.op === "close") return op.status === "complete";
+  if (op.op === "milestone") return milestonePerformed(op.milestone);
+  const creating = op.op === "create";
+  const patch = creating ? op.project : op.patch;
+  const fields = creating ? op.provided : listProvidedFields(patch);
+  return (fields.includes("status") && ["active", "stalled", "complete"].includes(resolveProjectStatus(patch.status)))
+    || (fields.includes("progress") && Number(patch.progress) > 0)
+    || (fields.includes("startedAt") && Boolean(patch[patchedAlias(patch, "startedAt")]))
+    || (fields.includes("milestones") && normalizeProjectMilestones(patch.milestones).some(milestonePerformed))
+    || (fields.includes("ownerCode") && patch[patchedAlias(patch, "ownerCode")] !== current.ownerCode)
+    || fields.includes("onComplete")
+    || Boolean(patch?.newName || patch?.rename);
+};
+
 // Two ctx hooks decide what a completion with effects does (see
 // completesWithEffects). `onRelease(project)` is told of each one as it latches;
 // releaseProjectCompletionEffects collects them. `holdCompletions` is the
@@ -2581,6 +2624,7 @@ export const applyProjectOps = (projects, ops, ctx = {}) => {
   const { date = "", eventId = "", round = 0, holdCompletions = false, onHold, onRelease } = ctx;
   const stamp = new Date().toISOString();
   let next = normalizeProjects(projects);
+  const checked = ctx.checkedProjectOps === true;
 
   const indexOf = (op) => findProjectIndexForOp(next, op);
 
@@ -2616,8 +2660,23 @@ export const applyProjectOps = (projects, ops, ctx = {}) => {
   for (const raw of normalizeArray(ops)) {
     const op = normalizeProjectOp(raw);
     if (!op) continue;
+    const index = indexOf(op.op === "create" ? { projectId: op.project.id, name: op.project.name } : op);
+    const current = next[index];
+    // A checked planning event may restate an existing proposal. The board
+    // was normalized into fresh objects, so no saved object is modified here.
+    if (checked && op.project?.mandateId && current?.status === "proposed" && !current.mandateId) {
+      current.mandateId = op.project.mandateId;
+    }
+    if (current?.mandateId) {
+      // A breach is evidence only for this op. It never releases later work.
+      const approved = checked && op.workRelease === current.mandateId;
+      const breach = checked && op.workBreach === current.mandateId;
+      if (!approved && !breach && advancesProposal(op, current)) continue;
+      if (approved || breach) current.startedAt ||= date;
+      if (approved) delete current.mandateId;
+    }
     if (op.op === "create") {
-      const existingIndex = indexOf({ projectId: op.project.id, name: op.project.name });
+      const existingIndex = index;
       if (existingIndex !== -1) {
         // Re-announcing a running project is a restatement, not a second one, so
         // treat it as an UPDATE — otherwise a chatty turn fills the board with
@@ -2653,6 +2712,12 @@ export const applyProjectOps = (projects, ops, ctx = {}) => {
       next = [...next, settleCompletion(null, touch({
         ...op.project,
         startedAt: op.project.startedAt || date,
+        ...(op.project.mandateId && !(checked && op.workBreach === op.project.mandateId) ? {
+          status: "proposed",
+          progress: 0,
+          startedAt: "",
+          milestones: op.project.milestones.filter((milestone) => !milestonePerformed(milestone)),
+        } : {}),
         createdAt: stamp,
       }))];
       continue;
@@ -2661,10 +2726,7 @@ export const applyProjectOps = (projects, ops, ctx = {}) => {
     // An op against a project that does not exist is dropped rather than
     // creating one: it usually means the model invented an id, and a phantom
     // project spawned from a typo is worse than a missed update.
-    const index = indexOf(op);
     if (index === -1) continue;
-    const current = next[index];
-
     if (op.op === "update") {
       const patch = op.patch && typeof op.patch === "object" ? op.patch : {};
       const merged = { ...current };
@@ -3847,6 +3909,7 @@ export const normalizeEventEntry = (entry, index = 0) => {
   // map (runtime/eventPlaces.js): what its card links to.
   const places = normalizeEventPlaces(entry.places);
   const digest = normalizeEventDigest(entry.digest);
+  const mandate = normalizeMandateRecord(entry.mandate);
 
   return {
     createdAt: normalizeOptionalString(entry.createdAt) || new Date().toISOString(),
@@ -3854,6 +3917,7 @@ export const normalizeEventEntry = (entry, index = 0) => {
     description: presentation.description,
     // Only when present, so an event without one saves exactly as before.
     ...(digest ? { digest } : {}),
+    ...(mandate ? { mandate } : {}),
     ...(presentation.quote ? { quote: presentation.quote } : {}),
     // Only when present, so an event without one saves exactly as before.
     ...(npcReaction ? { npcReaction } : {}),
@@ -5473,6 +5537,7 @@ export const viewAsSeen = async ({ world, events, chats, game } = {}, { unseen =
     if (snap) {
       const staged = applyEventImpactsToWorld({
         colors: {},
+        checkedProjectOps: true, // replaying the simulation's already checked events
         events: normalizeEvents(seenTurnEvents),
         motion: { originDate: snap.fromDate || turn.fromDate || "", round: Number(turn.round) || Number(snap.round) || 0, tick: 0 },
         world: normalizeWorldState(cloneValue(snap.state.world)),
@@ -6115,6 +6180,7 @@ const applyPolityAndTerritoryImpacts = ({
 // not stamped into an entry's activity, which lists timeline events only.
 export const applyEventImpactsToWorld = ({
   colors = {}, events = [], world, motion = null, round = 0, boardOnlyEventIds = [],
+  checkedProjectOps = false,
 }) => {
   const boardOnly = new Set(normalizeArray(boardOnlyEventIds).map(normalizeOptionalString).filter(Boolean));
   let nextColors = cloneValue(colors) ?? {};
@@ -6154,7 +6220,7 @@ export const applyEventImpactsToWorld = ({
     // Folded into local copies only. The event in events.json is never rewritten,
     // so a later replay derives the same effects from the same snapshot rather
     // than finding them baked in and applying them a second time.
-    const released = releaseProjectCompletionEffects(nextWorld.projects, event.impacts.projectOps);
+    const released = releaseProjectCompletionEffects(nextWorld.projects, event.impacts.projectOps, { checkedProjectOps });
 
     // Resolve this event's polity changes first — both to fold the renames they
     // make into the alias map before any owner is read through it, and so a
@@ -6366,7 +6432,7 @@ export const applyEventImpactsToWorld = ({
       nextWorld.projects = applyProjectOps(
         nextWorld.projects,
         event.impacts.projectOps.map((op) => resolveProjectOpOwner(op, resolveOwner)),
-        { date: event.date, eventId: boardOnly.has(event.id) ? "" : event.id, round },
+        { date: event.date, eventId: boardOnly.has(event.id) ? "" : event.id, round, checkedProjectOps },
       );
     }
   }

@@ -58,8 +58,11 @@ export const electionProject = ({ vote, events, projects, player }) => {
 
 // The projects a skip moves: the player's own, open, with an end in sight. An
 // agent in place, or any standing effort, has none.
-export const projectsUnderWay = (projects, player = "") => list(projects).filter((project) =>
-  ["", "active", "planned", "planning", "delayed", "stalled"].includes(fold(project?.status)) && project.ongoing !== true && !list(project.linkedSpyIds).length
+const permitsWork = (project, event) => event?.mandate?.orderId === project.mandateId &&
+  (event.mandate.work || (event.mandate.breach && event.mandate.breach !== event.mandate.receipt));
+export const projectsUnderWay = (projects, player = "", events = []) => list(projects).filter((project) =>
+  (project.mandateId ? ["proposed", "active"].includes(fold(project.status)) && events.some(event => permitsWork(project, event))
+    : ["", "active", "planned", "planning", "delayed", "stalled"].includes(fold(project?.status))) && project.ongoing !== true && !list(project.linkedSpyIds).length
   && (!text(project.ownerCode) || fold(project.ownerCode) === fold(player))).slice(0, OPEN_PROJECTS_MOST);
 
 export const buildLocalProjectsRequest = (events, { player = "", projects = [], orders = [], language = "" } = {}) => {
@@ -125,7 +128,7 @@ const tellsOfProject = (event, project, player, orders) => {
 // calendar; `sameName(one, other)`: whether two names are one effort's.
 export const readLocalProjects = (answer, { events = [], projects = [], orders = [], player = "", days = 30, date = "", daysBetween = () => null, addDays = () => "", sameName = (one, other) => fold(one) === fold(other) } = {}) => {
   const found = [];
-  const going = projectsUnderWay(projects, player);
+  const going = projectsUnderWay(projects, player, events);
   going.forEach((project, index) => {
     const said = answer?.projects?.[`project${index + 1}`];
     const length = daysBetween(project.startedAt, project.targetDate) || DEFAULT_DAYS;
@@ -146,6 +149,9 @@ export const readLocalProjects = (answer, { events = [], projects = [], orders =
     const mentioned = said?.went === FINISHED || (Object.hasOwn(WENT, said?.went) && said.went !== "not mentioned");
     const eventIndex = mentioned && tellsOfProject(events[at], project, player, orders) ? at : -1;
     // Only an event finishes a thing, or its own time.
+    // A recorded approval makes a start possible. Silence and elapsed
+    // time alone still cannot move a proposal or repeat an earlier breach.
+    if (project.mandateId && (eventIndex < 0 || !permitsWork(project, events[eventIndex]) || said.went === "was held up")) return;
     const done = said?.went === FINISHED && eventIndex >= 0;
     const progress = Math.min(100, Math.round(before + (days / Math.max(30, length)) * 100 * (WENT[said?.went] ?? (done ? 1 : WENT["not mentioned"]))));
     const note = said?.went === FINISHED && !done && progress < 100 ? "" : text(said?.note, 200);
@@ -154,7 +160,7 @@ export const readLocalProjects = (answer, { events = [], projects = [], orders =
       const brings = list(project.tags).map((tag) => PROJECT_BRINGS[fold(tag)]).find(Boolean);
       found.push({ eventIndex, op: { op: "complete", ...base, progress: 100, ...(note ? { note } : {}) }, ...(brings ? { brings } : {}) });
     }
-    else if (progress !== before || note) found.push({ eventIndex, op: { op: "update", ...base, progress, ...(note ? { lastUpdate: note } : {}) } });
+    else if (progress !== before || note) found.push({ eventIndex, op: { op: "update", ...base, ...(project.mandateId ? { status: "active" } : {}), progress, ...(note ? { lastUpdate: note } : {}) } });
   });
   let open = list(projects).filter((project) => ["", "active", "planned"].includes(fold(project?.status))).length;
   const names = list(projects).map((project) => text(project?.name));

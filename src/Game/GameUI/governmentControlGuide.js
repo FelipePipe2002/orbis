@@ -181,6 +181,30 @@ const actions = {
         example: "Send engineers to inspect the bridge today. Keep one lane open if safe and report repair costs by dusk.",
         challenge: "Where would you type your own instructions for the engineers?",
     },
+    "gov-order-type": {
+        label: "Order type",
+        text: "Choose Planning only to get a proposal. After that order receives an answer, you can approve work and payments separately.",
+    },
+    "gov-order-plan": {
+        label: "Choose a proposal",
+        text: "Select the earlier planning order covered by this decision or report.",
+    },
+    "gov-order-actor": {
+        label: "Responsible person or office",
+        text: "Name who carried out the unauthorized work or payment.",
+    },
+    "gov-order-evidence": {
+        label: "Evidence of the work",
+        text: "Give a source for what happened, such as a signed inspection report.",
+    },
+    "gov-order-amount": {
+        label: "Amount paid",
+        text: "Enter the amount on the receipt, including the currency.",
+    },
+    "gov-order-receipt": {
+        label: "Receipt reference",
+        text: "Include the name or code of the receipt that confirms this payment.",
+    },
     "gov-example": {
         label: "Use an example", order: 20,
         text: "Fill the empty writing box with a sample order. You can change every word before queuing it, and it costs no AI request.",

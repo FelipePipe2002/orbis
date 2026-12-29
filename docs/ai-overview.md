@@ -609,6 +609,20 @@ The summary also rides on the result (`result.phases`). A retry of a held segmen
 
 The row then shows the time since the skip began and, under the phase, *Waiting for the model to answer…*, *The model is thinking…* or *The model is writing its answer…* (the state is what the last chunk with text in it carried); once one request has been open a minute it adds *Still working: a slow model can take several minutes. The request is still open.* With several requests open, the one that last received something is shown; with none, the line is absent. A skip the player cancels says in its log line how long it ran and what its open request had received (`describeRequestActivity`).
 
+## Government orders that need a separate decision
+
+In Actions, write the proposal and choose **Planning only** before queuing it. After the proposal gets an answer, use the order type and the proposal picker to record a decision. Choose work, payments or both according to what was approved. Asking for a vote in the text of an order does not record its result. Rejecting or postponing keeps the proposal on hold. Delete and requeue a decision to change it.
+
+- A hearing can select a design, publish estimates and move an audit forward. A proposed facility stays planned and its construction programme has no elapsed work. A survey tender alone creates no facility.
+- Work approval allows a subsequent start backed by an event. Payment approval alone leaves construction on hold. Use **Record a payment** for the amount and receipt reference. A budget balance or debt ratio is a country statistic. Neither is a cash ledger.
+- To document an unauthorized act, name the responsible person or office and supply evidence of the work or the payment receipt. The exception applies to that incident only. Other reports of payment without matching evidence are unverified, including when quoted in the paper.
+
+The original bug came from separate event, map and project requests. A writer could assume a vote had happened, a hearing could start a building, and the board could then advance it just because time passed. Sorting scripted events by date left those generated writes untouched.
+
+`runtime/mandates.js` reads dated player decisions on orders, follows order, event, story and project links, and checks the resulting changes after provider validation and again before saving. Board-only changes pass the same checks before they are attached to the timeline. A restricted project keeps its order ID through save, reveal, retry and recovery. A generated release flag has no authority on its own. The advisor receives the decision summary alongside the events visible to the player.
+
+The order type works independently of language. For older text-only orders the game recognizes some common restrictions and uses shared names to associate otherwise unlinked follow-ups. Those matches can miss paraphrases or confuse similar names. Use the explicit controls for a reliable link. Existing saves load without rewriting history, undoing earlier work or inventing a ledger.
+
 ## Interactive events: a moment a time skip offers to play out
 
 An **interactive event** is a moment of the campaign played out beat by beat — a summit, an ultimatum, a night in a bunker — then written into the record as one event. The player does not ask for one: **now and then a time skip offers one of its own events for it** (`src/runtime/interactiveOffer.js`, 7 tests). That event's card in the Events panel carries a yellow ⚡ strip with **Play it out** and **Let it pass**, and the time panel mentions the offer until the next skip replaces it. There is no button that starts one. (They were called catalysts until 18 September 2026, and began from a *Catalyst mode* button in *Settings → Tools*.)

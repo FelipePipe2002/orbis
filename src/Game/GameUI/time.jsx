@@ -2931,6 +2931,7 @@ const DateWidget = ({
         }
         const revealed = record.events.slice(0, Math.max(1, visibleEventCount));
         const { world: stagedWorld } = applyEventImpactsToWorld({
+            checkedProjectOps: true,
             colors: {},
             events: revealed,
             // Same motion the persisted turn used (applySimulationResult), or the

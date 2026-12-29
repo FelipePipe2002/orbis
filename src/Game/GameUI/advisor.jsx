@@ -1383,7 +1383,7 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
 
         // `round` rides along with the date for applyAdvisorProjects — see its
         // comment for why a project update without one reads as stale.
-        const { gameDate, round: gameRound } = await readJson(JSON_URLS.game, {
+        const { gameDate, round: gameRound, country: orderCountry } = await readJson(JSON_URLS.game, {
             defaultValue: { gameDate: null, round: 0 },
             force: true,
         }).catch(() => ({ gameDate: null, round: 0 }));
@@ -1464,6 +1464,8 @@ const AdvisorPanel = ({ isAdvisorOpen, mapRef, onClose, width, onResize, onResiz
             const projectsSummary = canApplyProjects
                 ? await applyAdvisorProjectProposal({
                     proposal: projectsProposal,
+                    player: orderCountry,
+                    readOrders: () => readJson(JSON_URLS.actions, { defaultValue: [], force: true }),
                     gameDate,
                     round: gameRound,
                     mutateWorldState,

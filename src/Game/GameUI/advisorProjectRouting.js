@@ -1,4 +1,5 @@
 /*! Open Historia — domestic Advisor Project routing. AGPL-3.0-or-later. */
+import { checkMandates } from "../../runtime/mandates.js";
 import {
   ADVISOR_RECIPIENT_TYPES,
   CHIEF_ADVISOR_THREAD,
@@ -21,19 +22,22 @@ export const canAdvisorApplyProjectOps = (threadId, recipient) => (
 // the LLM reply: changes from another panel could be silently lost.
 export const applyAdvisorProjectProposal = async ({
   proposal,
+  player,
+  readOrders,
   gameDate,
   round,
   mutateWorldState,
   applyProjectOpsToWorld,
 } = {}) => {
   if (!Array.isArray(proposal) || proposal.length === 0) return null;
+  const actions = await readOrders?.();
   let items = [];
   await mutateWorldState((world) => {
     const before = Array.isArray(world.projects) ? world.projects : [];
     const previousById = new Map(before.map((project) => [project.id, project]));
     const { deferredProjectIds, world: nextWorld } = applyProjectOpsToWorld({
       date: String(gameDate || ""),
-      ops: proposal,
+      ops: checkMandates({ actions, player, world, date: gameDate }).projects(proposal),
       round: Number(round) || 0,
       world,
     });

@@ -60,6 +60,7 @@ export const applyBoardCarriers = ({
   visibleEvents = [],
   hiddenEvents = [],
   provisionalIndexes = new Set(),
+  checkedProjectOps = false,
   date = "",
   round = 0,
 } = {}) => {
@@ -77,6 +78,7 @@ export const applyBoardCarriers = ({
   let hiddenEventsThatMoved = 0;
   const applyCarrier = (before, carrier, event, { stamped }) => applyEventImpactsToWorld({
     colors: nextColors,
+    checkedProjectOps,
     events: [{ id: event.id, date: event.date || date, title: event.title, description: "", impacts: { projectOps: carrier.ops } }],
     world: before,
     motion: null,

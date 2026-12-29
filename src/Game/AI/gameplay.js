@@ -521,6 +521,7 @@ import { mendLocalCalibration, sheetToolForLocal } from "./localStatSheet.js";
 import { LOCAL_ORDER_TASK, buildLocalOrderRequest, orderWanted, readLocalOrder } from "./localOrder.js";
 import { AT_ONCE as CHAIN_AT_ONCE, LOCAL_CHAIN_TASK, buildChainRequest, chainOf, readChain } from "./localChain.js";
 import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
+import { checkMandates, mandateBrief, qualifyReport } from "../../runtime/mandates.js";
 import { LOCAL_PLAYER_EVENTS_TASK, playerEventBatches, buildLocalPlayerEventsRequest, pastForOrder, reconcilePlayerEvents, homeEventsWanted, homeSources, ordersUnanswered, outcomesOf, readLocalPlayerEvents, tellsOfOrder, withoutFalseAnswers } from "./localPlayerEvents.js";
 import { localSkipPrompt, shareOutEvents } from "./localSkipPrompt.js";
 import { LOCAL_COURTS_TASK, buildLocalCourtsRequest, foundEvents, readLocalCourts, secretsFor } from "./localCourts.js";
@@ -3028,6 +3029,11 @@ const tales = createTales({ reader: vectors, log: (message, error) => logDebugEv
 
 // The skip's answer with what its events changed, asked in a question of its
 // own (localConsequences.js). Any failure leaves the answer as it was written.
+const withMandateBrief = (request, context) => {
+  const brief = mandateBrief(context);
+  return brief ? { ...request, systemPrompt: [request.systemPrompt, brief].join("\n\n") } : request;
+};
+
 const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   const prior = await readJson(JSON_URLS.events, { defaultValue: [] }).catch(() => []);
   const [world, game, colors] = await Promise.all([JSON_URLS.world, JSON_URLS.game, JSON_URLS.colors].map((url) => readJson(url, { defaultValue: {} }).catch(() => ({}))));
@@ -3078,7 +3084,7 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   // they are asked at once, and what they say is put together below.
   const quietly = (asked) => asked.then((value) => ({ value }), (error) => ({ error }));
   const [consequences, wars, home, story] = await Promise.all([
-    quietly(askLocalModel(LOCAL_CONSEQUENCES_TASK, { ...buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements }), signal })),
+    quietly(askLocalModel(LOCAL_CONSEQUENCES_TASK, { ...withMandateBrief(buildLocalConsequencesRequest(events, { player: game?.country, agreements: world?.agreements }), { actions: plan?.actions, world, events: before, player: game?.country, date: period.to }), signal })),
     quietly(withLocalWar({ events }, { plan, period, world, game, colors, signal })),
     quietly(withLocalHomeAffairs({ events }, { world, game, colors, signal })),
     quietly(asOneStory(events, { period, before, world, game, signal })),
@@ -3243,9 +3249,10 @@ const withPlayerEvents = async (events, { plan, period, before, world, game, sig
   const written = [];
   // Both the initial publication check and the comparison with the
   // general draft need the same public and withheld source material.
+  const approvals = mandateBrief({ actions: plan.actions, world, events: before, player, date: period.to });
   plan.reportContext = {
     pastOf: order => pastOf.get(order.id) ?? [],
-    noteOf: order => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order)].filter(Boolean).join(" "),
+    noteOf: order => [peaceNoteOf(order, { wars: world?.wars, player }), inquiryNoteOf(plan.inquiries, order), approvals].filter(Boolean).join(" "),
   };
   const batches = playerEventBatches(open, sources.length ? home : 0);
   for (const [index, orders] of batches.entries()) {
@@ -5658,7 +5665,7 @@ const generateProjectOps = async (bundle, events, { signal, hiddenEvents = [] } 
     signal,
     userMessage:
       `These events have just been simulated. Move the board to match them, and return `
-      + `{"projectOps":[]} if nothing on it genuinely moved.${BOARD_MILESTONE_NOTE}${hiddenNote}\n\n${eventList}${doubtBlock}`,
+      + `{"projectOps":[]} if nothing on it genuinely moved.${BOARD_MILESTONE_NOTE}${hiddenNote}\n\n${eventList}${doubtBlock}\n${mandateBrief({ actions: bundle.actions, world: bundle.world, events, player: bundle.game?.country, date: bundle.game?.gameDate })}`,
     variables,
     // No fallback: an empty board is exactly what a failed call should leave
     // behind, and runJsonTask throwing is what lets the caller tell the player
@@ -10186,7 +10193,13 @@ const applySimulationResult = async ({
     newEvents: curatedEvents,
     round: (baseGame.round || 1) + 1,
   });
-  const freshEvents = canonicalEventIdentity.events;
+  // Local, hosted, interactive and held turns all cross this boundary.
+  // No release flags supplied by a response are trusted, including on retry.
+  const mandates = checkMandates({
+    actions: baseActions, world: baseWorld, player: baseGame.country, priorEvents,
+    events: canonicalEventIdentity.events, date: result.stopDate || baseGame.gameDate, outcomes: result.orderOutcomes,
+  });
+  const freshEvents = mandates.events;
   const warUpdates = remapLedgerEventIds(normalizeArray(keptWarUpdates), canonicalEventIdentity.idMap);
   const relationUpdates = remapLedgerEventIds(normalizeArray(keptRelationUpdates), canonicalEventIdentity.idMap);
   const agreementUpdates = remapLedgerEventIds(normalizeArray(keptAgreementUpdates), canonicalEventIdentity.idMap);
@@ -10302,6 +10315,7 @@ const applySimulationResult = async ({
     : [];
 
   const impactMerge = applyEventImpactsToWorld({
+    checkedProjectOps: true,
     colors: baseColors,
     events: freshEvents,
     // Give every unit op a travel budget of the days between the previous event
@@ -10991,6 +11005,10 @@ const applySimulationResult = async ({
         ops: skipped ? [] : ops,
         visibleEvents: freshEvents,
         hiddenEvents: boardHiddenEvents,
+      }).flatMap(carrier => {
+        const event = carrier.fallback ? undefined : carrier.onTimeline ? freshEvents[carrier.eventIndex] : boardHiddenEvents[carrier.hiddenIndex];
+        const checked = mandates.projects(carrier.ops, event, worldWithImpacts.projects);
+        return checked.length ? [{ ...carrier, ops: checked }] : [];
       });
       // Recorded on the visible events that caused them, as always.
       const attached = attachProjectOpsToEvents(freshEvents, timelineProjectOps(carriers));
@@ -10998,6 +11016,7 @@ const applySimulationResult = async ({
       // Applied one event at a time, provisional events judged on the Board
       // itself (boardPassApply.js says how).
       const boardPass = applyBoardCarriers({
+        checkedProjectOps: true,
         world: worldWithImpacts,
         colors: nextColors,
         carriers,
@@ -11123,7 +11142,7 @@ const applySimulationResult = async ({
       to: nextGame.gameDate,
       round: nextGame.round,
       knownNames: knownPolityNames(worldWithImpacts),
-    });
+    }).map(qualifyReport(freshEvents));
     worldWithImpacts = { ...worldWithImpacts, socialFeed: withSkipPosts(worldWithImpacts.socialFeed, posts) };
     if (posts.length < normalizeArray(result.socialPosts).length) {
       logDebugEvent("turn", `Social posts: ${posts.length} of ${normalizeArray(result.socialPosts).length} kept; the rest named no person, quoted nothing there is or repeated a post.`, undefined, { verbose: true });
@@ -12428,7 +12447,7 @@ const tellLocalProjects = async ({ context, state, signal } = {}) => {
   const orders = normalizeActions(bundle?.actions).filter((action) => action.status === "planned" && action.kind !== "chat" && answered.has(action.id)
     // What was refused begins nothing.
     && state.orderOutcomes?.[action.id] !== "refused");
-  const underWay = projectsUnderWay(projects, player);
+  const underWay = projectsUnderWay(projects, player, events);
   const vote = state.home?.turn?.vote;
   const election = electionProject({ vote, events, projects, player });
   if (election) {
@@ -12444,7 +12463,7 @@ const tellLocalProjects = async ({ context, state, signal } = {}) => {
   state.phases?.enter("board");
   try {
     const answer = events.length ? await askLocalModel(LOCAL_PROJECTS_TASK, {
-      ...buildLocalProjectsRequest(events, { player, projects: underWay, orders, language: context.variables?.language || bundle?.game?.language }), signal,
+      ...withMandateBrief(buildLocalProjectsRequest(events, { player, projects: underWay, orders, language: context.variables?.language || bundle?.game?.language }), { actions: bundle.actions, world: bundle.world, events, player, date: to }), signal,
     }) : {};
     const changes = readLocalProjects(answer, {
       events, projects, orders, player, days: Math.max(1, diffGameDays(from, to) ?? 1), date: to, daysBetween: (one, other) => diffGameDays(one, other), addDays: addGameDays, sameName: (one, other) => normalizeString(one).toLowerCase() === normalizeString(other).toLowerCase() || sameStory(one, other),
@@ -14428,7 +14447,7 @@ export const generateRostraPosts = async ({ signal } = {}) => {
     if (isSimulationBusy() || leftCampaign(campaign)) return null;
     const posts = read(payload?.posts, latest.socialFeed, latest);
     kept = posts.length;
-    return posts.length ? { ...latest, socialFeed: withSkipPosts(latest.socialFeed, posts) } : null;
+    return posts.length ? { ...latest, socialFeed: withSkipPosts(latest.socialFeed, posts.map(qualifyReport(bundle.events))) } : null;
   });
   return { kept };
 };
@@ -15374,6 +15393,10 @@ export const printNewspaper = async ({ hidden = [], special = false, asked = tru
   await mutateWorldState((latest) => {
     const own = normalizeWorldState(latest).newspaper;
     edition = editionFrom(written, news, { world: latest, paper: own, player, date, startDate: normalizeString(game?.startDate), round: Number(game?.round) || 0, special, asked, published });
+    if (edition) {
+      const [lead, ...stories] = [edition.lead, ...edition.stories].map(qualifyReport(published));
+      edition = { ...edition, lead, stories, briefs: edition.briefs.map(qualifyReport(published)) };
+    }
     return edition ? { ...latest, newspaper: withEdition(own, edition, { name: written?.name, motto: written?.motto }) } : null;
   });
   return edition;
@@ -18411,7 +18434,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // the cards the player opened become different ones in the same places.
       const ordered = { events: [...state.generatedSoFar, ...partial] };
       sortTimelineEventsChronologically(ordered);
-      try { onEvents(ordered.events); } catch { /* the panel's problem, never the turn's */ }
+      try { onEvents(checkMandates({ actions: bundle.actions, world: bundle.world, priorEvents: bundle.events, player: bundle.game?.country, events: ordered.events, outcomes: state.orderOutcomes }).events); } catch { /* the panel's problem, never the turn's */ }
     }
     : null;
   const reportProgress = (segmentIndex) => {
@@ -18776,7 +18799,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           targetDate,
           segmentTargetDate: segmentTarget,
           priorEvents: state.generatedSoFar,
-        }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate, { chapters: localPlan.chapters ?? [], player: bundle.game?.country }) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
+        }), mandateBrief({ actions: bundle.actions, world: ledgerWorld, events: segmentBundle.events, player: bundle.game?.country, date: segmentTarget }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate, { chapters: localPlan.chapters ?? [], player: bundle.game?.country }) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
         validatePayload: withReceiptDraft(async (candidate, { attempt = 1, finalAttempt } = {}, draft) => {
           // Shape-of-story problems (event count, stray dates) are STRICT while a
           // retry remains — the model gets the exact error and usually fixes its
@@ -19133,6 +19156,11 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           payload[key] = keepRetryBoundRecords(payload[key], retryEventIds);
         }
       }
+      // Wait for schema validation and placement before adding internal fields.
+      payload.events = checkMandates({
+        events: normalizeArray(payload.events), actions: bundle.actions, player: bundle.game?.country,
+        priorEvents: [...normalizeArray(bundle.events), ...state.generatedSoFar], world: ledgerWorld, outcomes: state.orderOutcomes,
+      }).events;
       state.segmentPayloads.push(payload);
       // What this segment asked the model to move, for the skip's one motion
       // repair pass. Recorded only with the committed segment, so a failed
@@ -23266,8 +23294,11 @@ export const applyGameMasterPreview = async (preview) => {
       throw new Error("Current canonical validation would reinterpret this preview. Nothing was applied; regenerate it so the changed operation is visible before approval.");
     }
 
-    const events = normalizeArray(transaction.events).map((event) => cloneValue(event));
     const priorEvents = normalizeEvents(bundle.events);
+    const { events } = checkMandates({
+      actions: bundle.actions, world: liveWorld, priorEvents, player: bundle.game?.country,
+      events: normalizeArray(transaction.events).map((event) => cloneValue(event)),
+    });
 
     // Ordinary turn de-duplication is intentionally prose-based because cheap models
     // tend to restate recent timeline text. GM Apply cannot use that rule: a human-
@@ -23295,6 +23326,7 @@ export const applyGameMasterPreview = async (preview) => {
     if (duplicateId) throw new Error(`Authored GM event id ${duplicateId.id} already exists. Nothing was applied; regenerate the preview.`);
 
     const impactMerge = applyEventImpactsToWorld({
+      checkedProjectOps: true,
       colors,
       events,
       round: bundle.game.round || 0,

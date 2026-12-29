@@ -160,6 +160,7 @@ import { buildCharacterSystemPrompt } from "./characterConversations.js";
 import { createConversationGeneration, removeEntry } from "./liveConversation.js";
 import { createAdvisorSessionRegistry } from "./advisorSessions.js";
 import { buildDiplomaticPoliticalContext } from "./diplomaticPoliticalContext.js";
+import { mandateBrief } from "../../runtime/mandates.js";
 import { buildAdvisorPoliticalDiplomacyContext } from "./advisorPoliticalDiplomacyContext.js";
 import { describeWeatherForAdvisor } from "./advisorWeather.js";
 import { describeWarsForAdvisor } from "./advisorWars.js";
@@ -3935,6 +3936,7 @@ async function buildAdvisorSystemPrompt({ recipient = null } = {}) {
     );
     const directives = [
         advisorPoliticalDiplomacy.text,
+        mandateBrief({ actions: actionData, world: worldData, player: gameData?.country, date: gameData?.gameDate, events: eventData }),
         // The government's reputation and intelligence rating, then its own
         // Stats sheet in full, as the Stats panel shows it and from the world as
         // the player has seen it (standingContext.js; the sheet is

@@ -1,6 +1,6 @@
 /*! Open Historia — portions (panel sizing on small screens) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import "./orders.css";
-import { Button, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
+import { Button, Field, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import { GuideButton, GuidePreview } from "./GuideButton.jsx";
 import React from "react";
@@ -28,6 +28,7 @@ import { playerOrders } from "./roundActions.js";
 import { useTurnRunning } from "./useTurnRunning.js";
 import { LET_TIME_PASS } from "./life.jsx";
 import { orderStep } from "./governmentOrders.js";
+import { authorityForOrder, decisionPlans } from "./orderAuthority.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { refreshRuntimeState, subscribeRuntime } from "../../runtime/runtimeStore.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
@@ -169,8 +170,9 @@ const aiFailureIncident = (kind, title, { reason = "", rawResponse = "" } = {}) 
 const ORDER_NOT_SAVED = "Your order could not be saved, so the next time skip would not see it. Try again.";
 const ORDER_NOT_REMOVED = "The order could not be removed, so the next time skip would still carry it out. Try again.";
 
-const createManualAction = (input) =>
+const createManualAction = (input, authorization, country) =>
 normalizeActionEntry({
+    ...(authorization ? { authorization, ownerCode: country } : {}),
     kind: "action",
     rawInput: input,
     source: "manual",
@@ -256,7 +258,59 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
     );
 };
 
-const ActionItem = ({ action, onDelete, country, turnRunning }) => {
+const ORDER_TYPES = {
+    plan: "Planning only",
+    work: "Approve work only",
+    payment: "Approve payments only",
+    both: "Approve work and payments",
+    rejected: "Reject the proposal",
+    postponed: "Postpone the decision",
+    paid: "Record a payment",
+    breach: "Report unauthorized work",
+    diversion: "Report unauthorized payment",
+};
+
+const planName = plan => [plan.title || plan.text, formatGameDateReadable(plan.result?.date || plan.authorization?.date, "D MMM YYYY")].filter(Boolean).join(" · ");
+const authorityField = { flex: "1 1 12rem", minWidth: 0, textOverflow: "ellipsis" };
+const OrderAuthority = ({ choice, onChange, plans, disabled }) => {
+    const { kind, orderId } = choice || {};
+    const linked = kind && kind !== "plan";
+    const receipt = kind === "paid" || kind === "diversion";
+    const incident = kind === "breach" || kind === "diversion";
+    const field = (key, label, maxLength, guide) => (
+        <Field style={key === "amount" ? { ...authorityField, flexBasis: "7rem" } : authorityField}
+            aria-label={label} placeholder={label} disabled={disabled} data-guide-control={guide}
+            value={choice[key] || ""} maxLength={maxLength}
+            onChange={event => onChange({ ...choice, [key]: event.target.value })} />
+    );
+    return (
+        <div role="group" aria-label="Order type" style={{ display: "flex", flexWrap: "wrap", gap: "var(--orb-1)", marginTop: "var(--orb-2)" }}>
+            <Field as="select" style={authorityField} aria-label="Order type" data-guide-control="gov-order-type" disabled={disabled} value={kind || ""}
+                onChange={event => onChange(event.target.value ? { kind: event.target.value } : null)}>
+                <option value="">Regular order</option>
+                {Object.entries(ORDER_TYPES).map(([key, label]) => (key === "plan" || plans.length > 0 || key === kind) &&
+                    <option key={key} value={key}>{label}</option>)}
+            </Field>
+            {linked && <Field as="select" style={authorityField} aria-label="Choose a proposal" data-guide-control="gov-order-plan" disabled={disabled}
+                value={orderId || ""} onChange={event => onChange({ kind, orderId: event.target.value })}>
+                <option value="">Choose a proposal</option>
+                {plans.map(plan => <option key={plan.id} value={plan.id} data-no-translate>{planName(plan)}</option>)}
+            </Field>}
+            {incident && field("actor", "Responsible person or office", 200, "gov-order-actor")}
+            {kind === "breach" && field("evidence", "Evidence of the work", 500, "gov-order-evidence")}
+            {receipt && field("amount", "Amount paid", 90, "gov-order-amount")}
+            {receipt && field("reference", "Receipt reference", 400, "gov-order-receipt")}
+            {kind && <Meta role="status" style={{ flexBasis: "100%", lineHeight: 1.5 }}>
+                {kind === "plan" && <span>Planning can proceed. Work and payments need a later decision.</span>}
+                {linked && !incident && !receipt && <span>Queue this only to record a decision you have made.</span>}
+                {receipt && <span>Include a number in the amount and a name or code in the receipt reference.</span>}
+                {" "}<span>Editing your order clears this choice.</span>
+            </Meta>}
+        </div>
+    );
+};
+
+const ActionItem = ({ action, onDelete, country, turnRunning, plans }) => {
     const normalized = normalizeActionEntry(action);
 
     if (!normalized) {
@@ -266,11 +320,17 @@ const ActionItem = ({ action, onDelete, country, turnRunning }) => {
     const label = buildActionDisplayText(normalized);
     const showTitle = normalized.title && normalized.title !== label;
     const locked = turnRunning && movesUnit(normalized);
+    const scope = normalized.source === "manual" && normalized.authorization;
+    const target = scope && plans.find(plan => plan.id === scope.orderId);
+    const note = scope ? <>
+        <span>{ORDER_TYPES[scope.kind]}</span>
+        {target && <span data-no-translate>{" · "}{planName(target)}</span>}
+    </> : normalized.kind === "chat" ? "Diplomatic message" : "";
 
     return (
-        <OrderRow title={showTitle ? normalized.title : ""} note={normalized.kind === "chat" ? "Diplomatic message" : ""} locked={locked}
+        <OrderRow title={showTitle ? normalized.title : ""} note={note} locked={locked}
             entry={normalized} editLocked={turnRunning}
-            onEdit={editableOrder(normalized, country) ? (original, text) => mutateActionsState(queue => editQueued(queue, original, text, { country })) : null}
+            onEdit={!scope && editableOrder(normalized, country) ? (original, text) => mutateActionsState(queue => editQueued(queue, original, text, { country })) : null}
             deleteTitle={locked ? TURN_RUNNING_NOTE : "Delete action"} deleteLabel="Delete action" onDelete={onDelete}>
         {label}
         </OrderRow>
@@ -877,6 +937,13 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     const [actions, setActions] = React.useState([]);
     const [inputValue, setInputValue, orderDraft] = useOrderDraft();
     const game = useRuntimeState("game", selectGameHeader);
+    const [choice, setChoice] = React.useState(null);
+    const plans = React.useMemo(() => decisionPlans(actions, game.country, unseen), [actions, game.country, unseen]);
+    const authorization = authorityForOrder(choice, inputValue.trim(), game, plans);
+    // A rewrite or a fresh order must never inherit a vote, even if the text
+    // is cleared and then retyped exactly as it was.
+    React.useEffect(() => orderDraft.subscribe(() => setChoice(null)), [orderDraft]);
+    React.useEffect(() => { setChoice(null); }, [orderDraft, game.country, game.gameDate, game.round]);
     const country = game.country || "your nation";
     // Full display name for the header, never the code.
     const countryDisplayName = useCountryDisplayName(country);
@@ -991,7 +1058,9 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         }
         dispatchLayout({ type: "open", section: "submitted", showSuggested });
 
-        const nextAction = createManualAction(trimmed);
+        const authority = authorityForOrder(choice, trimmed, game, plans);
+        if (choice && !authority) return;
+        const nextAction = createManualAction(trimmed, authority, game.country);
         if (!nextAction) {
             return;
         }
@@ -1235,7 +1304,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                         </button>
                     )}
                     {submittedActions.map(({ order, index }) => (
-                        <ActionItem key={order.id || index} action={order} country={game.country} turnRunning={turnRunning} onDelete={() => handleDelete(index)} />
+                        <ActionItem key={order.id || index} action={order} country={game.country} plans={plans} turnRunning={turnRunning} onDelete={() => handleDelete(index)} />
                     ))}
                     </div>
                 )}
@@ -1266,8 +1335,13 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         boxRef={inputRef} value={inputValue} onChange={write} onKeyDown={handleKeyDown} isTouch={isTouch}
         // A phone's keyboard has no Shift+Enter to speak of.
         placeholder={isTouch ? "Enter your action…" : "Enter your action…  (Shift+Enter for a new line)"}
-        helping={isImproving} onHelp={isImproving ? handleStopImprove : step === "improve" ? handleImprove : null} helpTitle={isImproving ? "Stop generating" : "Improve action text"}
+        helping={isImproving} onHelp={isImproving ? handleStopImprove : !choice && step === "improve" ? handleImprove : null} helpTitle={isImproving ? "Stop generating" : "Improve action text"}
         busy={isSubmitting} submitLabel="Queue action" onSubmit={handleSubmit}
+        canSubmit={!choice || Boolean(authorization)}
+        details={inputValue.trim() && (
+            <OrderAuthority choice={choice} disabled={isSubmitting || isImproving} plans={plans}
+                onChange={next => setChoice(next && { ...next, ...game, text: inputValue.trim() })} />
+        )}
         extraTool={step === "example" ? (
             <Button quiet data-guide-control="gov-example" onClick={tryExample}><Icon name="orders" />Use an example</Button>
         ) : null}
@@ -1285,14 +1359,15 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
 };
 
 // The box an order is written in, the AI's help in its corner where there is some, and the button that gives it.
-export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit, extraTool = null, nextStep = null, person = false }) => {
-    const ready = Boolean(value.trim()) && !busy && !helping && !disabled;
+export const OrderComposer = ({ boxRef, value, onChange, onKeyDown, isTouch = false, placeholder, helping = false, onHelp = null, helpTitle, busy = false, disabled = false, maxLength, submitLabel, onSubmit, extraTool = null, nextStep = null, person = false, details = null, canSubmit = true }) => {
+    const ready = Boolean(value.trim()) && !busy && !helping && !disabled && canSubmit;
     return (
         <div className="order-editor">
             <Write ref={boxRef} className="actions-composer" value={value} placeholder={placeholder}
                 aria-label={submitLabel} data-guide-control={person ? "life-write" : "gov-write"} maxLength={maxLength} disabled={disabled}
                 enterKeyHint="enter" rows={isTouch ? 2 : 3}
                 onChange={(event) => onChange(event.target.value)} onKeyDown={onKeyDown} />
+            {details}
             <div className="order-send">
                 {extraTool}
                 {onHelp && (
