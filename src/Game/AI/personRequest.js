@@ -321,7 +321,7 @@ export const readBorn = (answer, person, { life = null } = {}) => {
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
     .filter(one => !setupFacts?.isolated || (setupSources(person).some(source => source.toLowerCase().includes(fold(one.first_name || one.name))) &&
       !/\b(?:missing|deceased|dead|disappeared|whereabouts unknown)\b/iu.test(one.is) && !/\b(?:missing|deceased|whereabouts unknown)\b/iu.test(one.wants)))
-    .map((one) => ({ name: text(one.name, 60), is: withSpecies(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL ? { at: "school" } : {}), ...(one.kind === CREATURE ? { animal: true } : {}) }))
+    .map((one) => ({ name: text(one.name, 60), is: withSpecies(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL && !setupFacts?.isolated ? { at: "school" } : {}), ...(one.kind === CREATURE ? { animal: true } : {}) }))
     // (Whoever has no name yet is met when they come: "Unknown, the stranger" stayed so after he had said who he was.)
     .filter((one, index, all) => !NAMELESS.test(one.name) || all.length < 2)
     // (One husband twice, once with his family name: he stays with it.)

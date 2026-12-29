@@ -170,6 +170,7 @@ test("named companions present at the start survive an incomplete generated rost
     loreText: "Family and friends: Rin: A red fox. Bo: A young fox. Sol: Missing since spring. Una: A fox I used to know." };
   const fields = buildBornRequest(source, { life }).tool.schema.properties.people;
   assert.equal(fields.minItems, 2);
-  const born = readBorn({ work: "Forager", people: [{ name: "Rin", kind: fields.items.properties.kind.enum[1], species: "fox", is: "companion" }] }, source, { life });
+  const born = readBorn({ work: "Forager", people: [{ name: "Rin", kind: fields.items.properties.kind.enum[1], species: "fox", is: "companion", at: "at the school" }] }, source, { life });
   assert.deepEqual(born.people.map(one => [one.name, one.animal]), [["Rin", true], ["Bo", true]]);
+  assert.equal(born.people[0].at, undefined, "a default school assignment must not remove an isolated child's companion");
 });
