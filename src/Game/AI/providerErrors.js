@@ -34,6 +34,7 @@ export const extractErrorMessage = (payload, fallback) => {
     if (typeof payload === "string" && payload.trim()) return describeHtmlErrorPage(payload, fallback) || payload.trim();
     if (payload.error?.message) return payload.error.message;
     if (payload.message) return payload.message;
+    if (typeof payload.detail === "string" && payload.detail.trim()) return payload.detail.trim();
     // { "error": "model 'x' not found" }: Ollama, koboldcpp and the game's own
     // relay say it as a plain string, which used to be dropped for the fallback
     // (a relayed "ECONNREFUSED" read "…is busy right now"). After `message`,
@@ -203,9 +204,9 @@ const BAD_KEY_TEXT = /api key not valid|invalid api key|incorrect api key|invali
 
 // Each provider's way of saying the model does not exist: Gemini's "is not
 // found for API version", OpenAI's "does not exist", Ollama's "model 'x' not
-// found".
+// found", Local AI Studio's "No text/vision model called ...".
 // Model ids carry dots ("gemini-3.5-flash"), so the gap may too.
-const MODEL_NOT_FOUND_TEXT = /model_not_found|\bmodels?\b[^\n]{0,100}?\b(?:not found|does not exist|is not supported for generateContent)|no such model|unknown model/i;
+const MODEL_NOT_FOUND_TEXT = /model_not_found|\bmodels?\b[^\n]{0,100}?\b(?:not found|does not exist|is not supported for generateContent)|no such model|unknown model|\bno (?:[\w-]+(?:\/[\w-]+)* )?model called\b/i;
 
 // Google answers a 429 with a RetryInfo telling you exactly how long to wait:
 //   {"error":{"details":[{"@type":".../google.rpc.RetryInfo","retryDelay":"35s"}]}}

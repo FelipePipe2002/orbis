@@ -35,7 +35,7 @@ import { describePlayerTurnFailures } from "../AI/playerTurnFailures.js";
 import { EVENT_IMPACT_KEYS } from "../../runtime/eventImpactKeys.js";
 import { AI_REQUEST_CONTROL_EVENT } from "../AI/aiRequestControl.js";
 import { acceptStructuredModeSuggestion, declineStructuredModeSuggestion, getStructuredModeSuggestion } from "../AI/main.jsx";
-import { agentHasEntryBelow, fallbackStateStore, getResolvedFallbackList } from "../AI/providerConfig.js";
+import { agentHasEntryBelow, fallbackStateStore, resolveTaskFallbackEntries } from "../AI/providerConfig.js";
 import { describeUnavailable, fallbackAvailability } from "../AI/fallbackRunner.js";
 import { describeJumpCost, requestDay, savingRequests, unlimitedRequests } from "../AI/requestBudget.js";
 import { REQUEST_AGENT, describeRequestActivity, formatElapsedClock, requestActivity } from "../AI/requestActivity.js";
@@ -1833,7 +1833,9 @@ const DateWidget = ({
         // Unusable: say when the first comes back, or what to fix, rather than
         // spend the turn finding out and falling back to canned events. An
         // empty list is left to the start-of-game prompt, as a missing key is.
-        const fallbackEntries = getResolvedFallbackList();
+        const { entries: fallbackEntries } = resolveTaskFallbackEntries(
+            mode === "auto" ? "autoJumpForward" : "jumpForward", null, livesAsPerson(worldState),
+        );
         const availability = fallbackAvailability({ entries: fallbackEntries, store: fallbackStateStore });
         if (fallbackEntries.length && !availability.canAnswer) {
             const reason = describeUnavailable({ entries: fallbackEntries, store: fallbackStateStore });

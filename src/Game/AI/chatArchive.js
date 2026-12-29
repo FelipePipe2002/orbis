@@ -9,7 +9,7 @@
 //
 // An archived chat is cut into chunks of about 800 characters with about 150
 // of overlap, at message or sentence boundaries; each chunk is turned into a
-// vector on the device (the related-events model, runtime/embeddingModels.js)
+// vector on the device or by the player's chosen local embedding server
 // and kept in IndexedDB (runtime/eventVectorStore.js, the chat store). A skip,
 // a leader's reply or the advisor is given the chunks nearest to what it is
 // about, in about 2,500 characters, as PAST DIPLOMACY; the rest of the
@@ -318,14 +318,14 @@ export const chatChunkKey = (chatId, chunk) => `${clean(chatId)}:${Number(chunk)
 
 // Every chunk of the archived chats to keep a vector of:
 // [{ key, chatId, chunk, text, hash }].
-export const archivedChunkRows = (archived, { player = "" } = {}) => {
+export const archivedChunkRows = (archived, { player = "", modelId } = {}) => {
   const rows = [];
   for (const chat of list(archived)) {
     const chatId = clean(chat?.id);
     if (!chatId) continue;
     for (const chunk of chatChunks(chat)) {
       const text = chunkEmbeddingText(chat, chunk, player);
-      rows.push({ key: chatChunkKey(chatId, chunk.chunk), chatId, chunk: chunk.chunk, text, hash: contentHash(text) });
+      rows.push({ key: chatChunkKey(chatId, chunk.chunk), chatId, chunk: chunk.chunk, text, hash: contentHash(text, modelId) });
     }
   }
   return rows;

@@ -62,8 +62,13 @@ function GameApp() {
   // The page starts on the main menu with no game loaded behind it: no map,
   // none of a game's regions, tiles, borders or labels. The map is mounted when
   // the player opens a game (runtime/gameEntry.js says who counts as opening
-  // one), and from then on stays, as it always has, behind a menu gone back to.
+  // one) and unmounted when they leave it for the main menu.
   const gameEntered = useGameEntered();
+  useEffect(() => {
+    if (gameEntered) return;
+    worldIdleRef.current = false;
+    flyWanted.current = null;
+  }, [gameEntered]);
   // The first-time setup (GameUI/FirstSetup.jsx), once a device: on a new install and the first time a build with it runs.
   // Behind it, and at every other opening, is the main menu at once. (There was a vault door over it, to be opened by its wheel: "remove the
   // start animation so that we save a click before starting", a player, 2026-12-25.)
@@ -192,9 +197,11 @@ function GameApp() {
       </Suspense>
     )}
     </div>
+    {/* Leaving play keeps the last game id for Resume, but none of its
+        panels, shortcuts or prompts should follow the player to the menu. */}
     {menuReady && (
       <UI
-      key={`ui-${activeGameId || "default"}`}
+      key={`ui-${activeGameId || "default"}-${gameEntered ? "play" : "menu"}`}
       isGlobeEnabled={isGlobeEnabled}
       isTerrainEnabled={isTerrainEnabled}
       mapRef={mapRef}

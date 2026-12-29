@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { OLD_EMBEDDING_MODEL_CACHE, contentHash } from "../../runtime/embeddingModels.js";
+import { createEmbeddingEngine } from "./vectorReader.js";
 import { LOOKUP_TOOLS, SIMILAR_EVENTS_FUNCTION, SIMILAR_EVENTS_TOOL, withSimilarEvents } from "./lookupTools.js";
 import {
   OLD_SETTING_KEY,
@@ -47,13 +48,13 @@ const fakeStore = () => {
   const games = new Map();
   return {
     games,
-    readGame: async (gameId) => new Map(games.get(gameId) ?? []),
-    write: async (gameId, rows) => {
-      const game = games.get(gameId) ?? new Map();
+    readGame: async (gameId, model = "") => new Map(games.get(gameId + model) ?? []),
+    write: async (gameId, rows, model = "") => {
+      const game = games.get(gameId + model) ?? new Map();
       for (const row of rows) game.set(row.eventId, { hash: row.hash, vector: row.vector });
-      games.set(gameId, game);
+      games.set(gameId + model, game);
     },
-    remove: async (gameId, ids) => { for (const id of ids) games.get(gameId)?.delete(id); },
+    remove: async (gameId, ids, model = "") => { for (const id of ids) games.get(gameId + model)?.delete(id); },
   };
 };
 
@@ -68,6 +69,61 @@ const bundle = {
   actions: [{ status: "planned", title: "Sign a treaty with France" }],
   world: { wars: [], storylines: [] },
 };
+
+test("a named local server can finish indexing and querying past the short built-in deadline", async t => {
+  t.after(() => setRelatedEventsDepsForTests(null));
+  const store = fakeStore();
+  const delays = [];
+  const server = { id: "local-embedding", embedTexts: async texts => {
+    const delay = delays.length ? 500 : 1150;
+    delays.push(delay);
+    await new Promise(resolve => setTimeout(resolve, delay));
+    return texts.map(vectorOf);
+  } };
+  setRelatedEventsDepsForTests({
+    embeddings: { indexFor: role => role === "government" ? server : null },
+    store: () => store, focusPowers: async () => [],
+  });
+  const ranked = await findRelatedForSkip(bundle, { campaignId: "g1" });
+  assert.equal(ranked[0].id, "e2");
+  assert.deepEqual(delays, [1150, 500]);
+  assert.equal(await findRelatedForSkip(bundle, { campaignId: "g1", timeoutMs: 20 }), null);
+});
+
+test("idle indexing uses the game's role and a new role can search immediately, including after its server fails", async (t) => {
+  t.after(() => setRelatedEventsDepsForTests(null));
+  const store = fakeStore();
+  const model = fakeModel();
+  const calls = [];
+  let failed = false;
+  const embeddings = createEmbeddingEngine({
+    getEmbeddingRoute: role => ({ mode: "server", id: role, model: "embed" }),
+    embedWithServer: async (texts, { route }) => {
+      calls.push([route.id, texts]);
+      if (failed) throw new Error("unavailable");
+      return { model: { id: "embed" }, vectors: texts.map(text => route.id === "character" ? vectorOf(text).reverse() : vectorOf(text)) };
+    },
+  });
+  setRelatedEventsDepsForTests({
+    embeddings, model: model.module, store: () => store, campaign: () => "g1", readEvents: async () => events,
+    busy: () => false, focusPowers: async () => [], chatStore: fakeStore,
+    readChatBundle: async () => ({ world: { person: { name: "Alex" } }, chats: [] }),
+  });
+  await indexOpenGame();
+  assert.deepEqual(calls.map(([role]) => role), ["character"]);
+  assert.equal(store.games.get("g1character").get("e1").hash, contentHash("The war begins. Armies cross the border.", "character"));
+  const options = { campaignId: "g1", role: "gameMaster" };
+  const lookup = similarEventsSearch(bundle, options);
+  assert.equal((await lookup({ query: "war" })).events[0].title, events[0].title);
+  assert.deepEqual(calls.map(([role]) => role), ["character", "gameMaster", "gameMaster"]);
+  assert.equal((await findRelatedForSkip(bundle, options))[0].id, "e2");
+  assert.equal(calls.length, 4, "the second search needs only the query");
+  assert.equal(model.calls.length, 0);
+  failed = true;
+  assert.equal((await findRelatedForSkip(bundle, { ...options, role: "character" }))[0].id, "e2");
+  assert.equal(model.calls.length, 2, "the bundled model must read the events and the query together");
+  assert.equal((await store.readGame("g1", "character")).size, 3, "the other index stayed intact");
+});
 
 test("always on: a player who had the old setting off (or never touched it) is indexed with no setting at all", async () => {
   for (const before of [null, "0", "1"]) {

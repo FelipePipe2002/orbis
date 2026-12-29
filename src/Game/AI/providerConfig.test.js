@@ -757,3 +757,74 @@ test("the Agent Connection kind is offered only where a local server runs", () =
   assert.equal(config.providerOptionsFor({ localServer: true }).some((option) => option.value === "agent"), true);
   assert.equal(config.providerOptionsFor({ localServer: false }).some((option) => option.value === "agent"), false);
 });
+
+test("local role choices follow the connection and never duplicate its key or enter another role's backup list", () => {
+  const connectionId = config.addConnection({ ...config.LOCAL_AI_STUDIO_TEMPLATE, apiKey: "test-only-server-key" });
+  const shared = config.addEntry({ connectionId, model: "house" });
+  config.setRoleModel("default", "chat", { entryId: shared });
+  config.setRoleModel("government", "chat", { connectionId, model: "cabinet", apiKey: "test-only-server-key" });
+  config.setRoleModel("default", "embedding", { connectionId, model: "archive" });
+  const cabinet = config.firstModelForTask("jumpForward");
+  assert.equal(cabinet.model, "cabinet");
+  assert.equal(config.firstModelForTask("localCabinet", true).model, "house");
+  assert.equal(config.firstModelForTask("advisor").id, shared);
+  assert.equal(config.firstModelForTask("personTalk").id, shared);
+  assert.ok(!config.resolveTaskFallbackEntries("advisor").entries.some(entry => entry.id === cabinet.id));
+  assert.ok(!store.get("ai_role_models").includes("test-only-server-key"));
+  config.fallbackStateStore.set(cabinet.id, { unusable: "old endpoint" });
+  config.updateConnection(connectionId, { apiKey: "test-only-new-key" });
+  assert.equal(config.firstModelForTask("jumpForward").apiKey, "test-only-new-key");
+  assert.equal(config.getEntryStatus(cabinet.id).status, "ready");
+  assert.equal(config.getEmbeddingRoute("advisor").connection.apiKey, "test-only-new-key");
+  config.removeEntry(shared);
+  assert.equal(config.getRoleModels().default.chat, undefined);
+  assert.equal(config.getRoleModels().government.chat.model, "cabinet");
+  config.removeConnection(connectionId);
+  assert.equal(config.getRoleModels().default.embedding, undefined);
+  assert.equal(config.getRoleModels().government.chat, undefined);
+});
+
+test("embedding inheritance is independent of chat choices and isolates identical models on two servers", () => {
+  const north = config.addConnection({ ...config.LOCAL_AI_STUDIO_TEMPLATE, apiKey: "not-in-the-id" });
+  const south = config.addConnection({ ...config.LOCAL_AI_STUDIO_TEMPLATE, endpoint: "http://localhost:9100/v1" });
+  const shared = config.addEntry({ connectionId: north, model: "north" });
+  config.setRoleModel("default", "chat", { entryId: shared });
+  config.setRoleModel("government", "chat", { connectionId: south, model: "south" });
+  config.setRoleModel("default", "embedding", { connectionId: north, model: "same" });
+  const original = config.getEmbeddingRoute("advisor");
+  assert.equal(config.getEmbeddingRoute("government").id, original.id);
+  config.setRoleModel("government", "embedding", { connectionId: south, model: "same" });
+  const second = config.getEmbeddingRoute("government");
+  assert.notEqual(second.id, original.id);
+  config.updateConnection(south, { endpoint: "http://localhost:9200/v1?key=test-only-token" });
+  const third = config.getEmbeddingRoute("government");
+  assert.notEqual(third.id, second.id);
+  assert.doesNotMatch(third.id + original.id, /test-only-token|not-in-the-id/);
+  config.setRoleModel("government", "embedding", "auto");
+  assert.equal(config.getEmbeddingRoute("government").connection.connectionId, south);
+  config.setRoleModel("government", "embedding", "builtin");
+  assert.equal(config.getEmbeddingRoute("government").connection, null);
+  config.setRoleModel("government", "embedding", null);
+  assert.equal(config.getEmbeddingRoute("government").id, original.id);
+  assert.equal(config.firstModelForTask("jumpForward").model, "south");
+  config.clearFallbackList();
+  assert.equal(config.firstModelForTask("jumpForward"), undefined);
+  assert.deepEqual(config.getRoleModels().government, {});
+  assert.equal(config.getEmbeddingRoute("government").id, original.id, "clearing the chat list keeps independent memory settings");
+});
+
+test("explicit and inherited task picks override a role and clearing them restores it", () => {
+  const connectionId = config.addConnection(config.LOCAL_AI_STUDIO_TEMPLATE);
+  const leader = config.addEntry({ connectionId, model: "leader" });
+  const own = config.addEntry({ connectionId, model: "council" });
+  config.setRoleModel("diplomacy", "chat", { connectionId, model: "envoy" });
+  config.setTaskPick("diplomacy", leader);
+  assert.equal(config.firstModelForTask("chatActions").id, leader);
+  config.setTaskPick("chatActions", own);
+  assert.equal(config.firstModelForTask("chatActions").id, own);
+  config.setTaskPick("chatActions", "");
+  config.setTaskPick("diplomacy", "");
+  for (const task of ["chatActions", "diplomaticReply", "diplomaticWording", "idleDiplomacy", "demandCheck"]) {
+    assert.equal(config.firstModelForTask(task).model, "envoy");
+  }
+});

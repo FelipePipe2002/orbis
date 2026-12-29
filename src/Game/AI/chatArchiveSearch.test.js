@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CHAT_CHUNK_MAX_TOKENS } from "../../runtime/embeddingModels.js";
+import { createEmbeddingEngine } from "./vectorReader.js";
 import { LOOKUP_TOOLS, PAST_TALKS_FUNCTION, PAST_TALKS_TOOL, withPastTalks } from "./lookupTools.js";
 import { PAST_DIPLOMACY_HEADER, renderArchivedChats } from "./chatArchive.js";
 import { buildPromptContext } from "./promptContext.js";
@@ -36,13 +37,13 @@ const fakeChatStore = () => {
   const games = new Map();
   return {
     games,
-    readGame: async (gameId) => new Map(games.get(gameId) ?? []),
-    write: async (gameId, rows) => {
-      const game = games.get(gameId) ?? new Map();
+    readGame: async (gameId, model = "") => new Map(games.get(gameId + model) ?? []),
+    write: async (gameId, rows, model = "") => {
+      const game = games.get(gameId + model) ?? new Map();
       for (const row of rows) game.set(`${row.chatId}:${row.chunk}`, { ...row });
-      games.set(gameId, game);
+      games.set(gameId + model, game);
     },
-    remove: async (gameId, keys) => { for (const key of keys) games.get(gameId)?.delete(key); },
+    remove: async (gameId, keys, model = "") => { for (const key of keys) games.get(gameId + model)?.delete(key); },
   };
 };
 const noEvents = { readGame: async () => new Map(), write: async () => {}, remove: async () => {} };
@@ -93,6 +94,31 @@ const depsFor = (store, model, extra = {}) => ({
   focusPowers: async () => [],
   busy: () => false,
   ...extra,
+});
+
+test("a leader's first search embeds only the visible archive and leaves the advisor's index intact", async (t) => {
+  t.after(() => setRelatedEventsDepsForTests(null));
+  const store = fakeChatStore();
+  const calls = [];
+  const embeddings = createEmbeddingEngine({
+    getEmbeddingRoute: role => ({ mode: "server", id: role, model: "embed" }),
+    embedWithServer: async (texts, { route }) => {
+      calls.push([route.id, ...texts]);
+      return { model: { id: "embed" }, vectors: texts.map(vectorOf) };
+    },
+  });
+  setRelatedEventsDepsForTests(depsFor(store, fakeModel(), { embeddings }));
+  const lookup = pastTalksSearch(bundle(), { campaignId: "g1", role: "advisor" });
+  assert.equal((await lookup({ query: "wine" })).talks[0].with, "Portugal");
+  const visible = { ...bundle(), chats: [promise] };
+  const result = await findPastTalks(visible, { about: ["Danube"], role: "diplomacy" });
+  assert.equal(result[0].id, "austria:0");
+  assert.deepEqual(calls.map(([role]) => role), ["advisor", "advisor", "diplomacy", "diplomacy"]);
+  assert.doesNotMatch(calls.slice(2).flat().join(" "), /wine|Portugal/);
+  assert.equal((await store.readGame("g1", "diplomacy")).size, 1);
+  assert.equal((await store.readGame("g1", "advisor")).size, 2);
+  await findPastTalks(visible, { about: ["Danube"], role: "advisor" });
+  assert.equal((await store.readGame("g1", "advisor")).size, 2, "searching a subset cannot remove an unseen chat");
 });
 
 test("the index embeds the archived chats' chunks while idle, read to the chunk length, and only those", async () => {

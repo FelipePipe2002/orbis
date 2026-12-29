@@ -130,6 +130,7 @@ test("a request is asked of the AI once and read; nothing usable is an error", a
   const read = await rateMilitaryBatch({ polities: [{ name: "Aland" }, { name: "Borduria" }] }, { call });
   assert.equal(sent.length, 1, "one request for both");
   assert.equal(sent[0].options.logLabel, "military figures");
+  assert.equal(sent[0].options.taskKey, "countryStatSheet");
   assert.deepEqual(read.map((entry) => entry.name), ["Aland", "Borduria"]);
   await assert.rejects(rateMilitaryBatch({ polities: [{ name: "Cisland" }] }, { call }), /no figures the game could use/);
   // In the Workshop: one country, against the scenario's others (never itself).

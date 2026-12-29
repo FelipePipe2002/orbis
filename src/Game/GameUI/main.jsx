@@ -988,7 +988,7 @@ const Main = ({
           }}
         />
       </Presence>
-      <SettingsButton
+      {gameEntered && !mainMenuOpen && <SettingsButton
         topOffset={TOP_BAR_OFFSET}
         hidden={isSettingsOpen || warRoomShown}
         onToggle={() => {
@@ -996,7 +996,7 @@ const Main = ({
           setSettingsInitialSection(null);
           setIsSettingsOpen(!isSettingsOpen);
         }}
-      />
+      />}
       <Presence open={isSettingsOpen} leaveMs={260}>
         <SettingsMenu
           discordUrl={DISCORD_URL}

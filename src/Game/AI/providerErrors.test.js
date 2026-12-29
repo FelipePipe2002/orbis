@@ -435,6 +435,11 @@ test("a rejected key or an unknown model is Unusable, with a reason the player c
   assert.equal(classifyProviderFailure({ status: 503, payload: { error: { message: "The model gemini-3.5-flash is overloaded. Please try again later." } } }).kind, "busy");
   // Ollama and friends say it with a 400.
   assert.equal(classifyProviderFailure({ status: 400, payload: { error: { message: "model 'qwen9' not found, try pulling it first" } } }).reason, "model not found (400)");
+  for (const kind of ["text/vision", "embedding"]) {
+    const payload = { detail: `No ${kind} model called 'retired'. Available: current` };
+    assert.equal(extractErrorMessage(payload, "generic"), payload.detail);
+    assert.deepEqual(classifyProviderFailure({ status: 404, payload }), { kind: "unusable", reason: "model not found (404)" });
+  }
   // A 404 that is not about a model is the address being wrong.
   assert.deepEqual(classifyProviderFailure({ status: 404, payload: { rawText: "Cannot POST /v2/chat/completions" } }), {
     kind: "unusable", reason: "not found (404): check the endpoint address",

@@ -369,6 +369,7 @@ import { renderTemplateCached, staticPrefixEndOf } from "./promptLayout.js";
 import { attachAttemptOutcome, attachSkipTiming, finishAiRecord, normalizeParsedSummary } from "./telemetry.js";
 import {
   JSON_URLS,
+  isCharacterGameCached,
   loadRollbackSnapshot,
   loadRollbackSnapshotIndex,
   primeJson,
@@ -504,10 +505,10 @@ import { MAP_SETTING_KEYS, getMapSetting, getMapSettingDefaultOn } from "../../r
 import { AI_FIRST_BYTE_TIMEOUT_MS, AI_IDLE_TIMEOUT_MS, createIdleDeadline, runWithIdleDeadline } from "./idleDeadline.js";
 import { REPAIR_STOP_TIME_BUDGET, runBoundedRepairCall } from "./repairCall.js";
 import { isDebugLogVerbose, logDebugEvent } from "../../runtime/debugLog.js";
-import { getResolvedFallbackList, isFallbackListConfigured, needsInlineLookups } from "./providerConfig.js";
+import { firstModelForTask, getEmbeddingRoute, getResolvedFallbackList, isFallbackListConfigured, needsInlineLookups, roleForTask } from "./providerConfig.js";
 import { allLocalModels, endpointIsLocal } from "./localEndpoint.js";
-import { createTales, earlierOf, embeddingModelFrom, taleOf } from "./retoldEvents.js";
-import { createVectorReader, nearestTo } from "./vectorReader.js";
+import { createTales, earlierOf, taleOf } from "./retoldEvents.js";
+import { createEmbeddingEngine, nearestTo } from "./vectorReader.js";
 import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift, pagesTouched } from "./personMemory.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
@@ -1195,13 +1196,14 @@ const validateSegmentStorylines = (candidate, {
   originDate,
   targetDate,
   gameCountry,
+  storylinesFollow,
   board = [],
 }) => {
   normalizeWorldStorylineEventLinks(candidate, { world });
   // Not a local model's: which events tell of its stories is asked of it below
   // (tellLocalStorylines), and by likeness alone a story of the player's country
   // took in most of what happened there.
-  const selectedBinding = isAnsweredLocally() ? { bound: 0 } : bindSelectedStorylineEvents(candidate, {
+  const selectedBinding = storylinesFollow ? { bound: 0 } : bindSelectedStorylineEvents(candidate, {
     selectedStorylines: analysis?.attentionStorylines,
     world,
     gameCountry,
@@ -1232,7 +1234,7 @@ const validateSegmentStorylines = (candidate, {
     strict,
     board,
     playerCountry,
-    storylinesFollow: isAnsweredLocally(),
+    storylinesFollow,
   });
   if (consequenceError) return `[world consequence] ${consequenceError}`;
   candidate.boardProvisionalEventIds = strict
@@ -1673,7 +1675,7 @@ const buildTemplateVariables = async (bundle, options = {}) => {
 
   // A task that declares the lookup functions gets the slim prompt (the
   // functions carry the detail); with the setting off it gets the full one.
-  const lookups = Boolean(options?.lookups) && lookupFunctionsEnabled();
+  const lookups = Boolean(options?.lookups) && lookupFunctionsEnabled(taskKey);
   // With no request limit, slimmer still: the model may ask more rounds, so
   // less is sent up front (promptContext.js `leanLookups`).
   const leanLookups = lookups && unlimitedRequests();
@@ -1787,8 +1789,8 @@ const JUMP_LEVERS = [
 
 // A local model's say nothing of a country's politics: what the events changed
 // in them is asked once they are written (localHomeAffairs.js).
-const jumpLevers = () => {
-  const levers = isAnsweredLocally() ? JUMP_LEVERS.replace(`${POLITICS_LEVER}\n`, "").replace("a country or its politics rides", "or a country rides").replace("client states and storylines are not impacts", "and client states are not impacts").replace(", puppetUpdates, storylineUpdates)", ", puppetUpdates)") : JUMP_LEVERS;
+const jumpLevers = (taskKey) => {
+  const levers = isAnsweredLocally(taskKey) ? JUMP_LEVERS.replace(`${POLITICS_LEVER}\n`, "").replace("a country or its politics rides", "or a country rides").replace("client states and storylines are not impacts", "and client states are not impacts").replace(", puppetUpdates, storylineUpdates)", ", puppetUpdates)") : JUMP_LEVERS;
   return isActiveFeatureEnabled("groups") ? levers : withoutGroupOpsLines(levers);
 };
 
@@ -1957,7 +1959,7 @@ const abortableWait = (ms, signal) => new Promise((resolve, reject) => {
 // up every region it named with functions it did not have, and shown four recent
 // events and no region names because the functions would give it the rest. It
 // is given the full prompt instead.
-const lookupFunctionsEnabled = () => !savingRequests() && !isAnsweredLocally() && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
+const lookupFunctionsEnabled = (taskKey) => !savingRequests() && !isAnsweredLocally(taskKey) && !needsInlineLookups() && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
 
 // My key has no request limit (requestBudget.js): more rounds, and the
 // directive says how many. Off, the directive is the one it always was.
@@ -1970,8 +1972,9 @@ const activeLookupDirective = () => (unlimitedRequests()
 // default, and it is passed on explicitly rather than left to a blank. A surface
 // that speaks AS a polity must pass a viewer here: chat_history, spy_network and
 // list_projects answer from material a government keeps to itself.
-const buildTaskLookups = (bundle, { maxRounds, audience = SIMULATION_AUDIENCE, mapSource = null } = {}) => {
-  if (!lookupFunctionsEnabled() || needsInlineLookups()) return null;
+const buildTaskLookups = (bundle, { taskKey, maxRounds, audience = SIMULATION_AUDIENCE, mapSource = null } = {}) => {
+  if (!lookupFunctionsEnabled(taskKey)) return null;
+  const role = roleForTask(taskKey, isCharacterGameCached());
   const context = lazyLookupContext(bundle, { audience, mapSource });
   // similar_events beside them once the related-events model has loaded
   // (relatedEventsSearch.js), and past_talks while some chat is kept on file
@@ -1980,8 +1983,8 @@ const buildTaskLookups = (bundle, { maxRounds, audience = SIMULATION_AUDIENCE, m
     tools: lookupToolsFor({ groups: isActiveFeatureEnabled("groups") }),
     ...(Number.isInteger(maxRounds) ? { maxRounds } : {}),
     execute: async (name, args) => executeLookup(await context(), name, args),
-  }, mapSource ? null : similarEventsSearch(bundle, { campaignId: activeCampaignId() })),
-  mapSource ? null : pastTalksSearch(bundle, { campaignId: activeCampaignId() }));
+  }, mapSource ? null : similarEventsSearch(bundle, { campaignId: activeCampaignId(), role })),
+  mapSource ? null : pastTalksSearch(bundle, { campaignId: activeCampaignId(), role }));
 };
 
 // The map and the campaign indexed for answering questions (lookupTools.js
@@ -2982,9 +2985,9 @@ const JUMP_TASK_KEYS = new Set(["jumpForward", "autoJumpForward"]);
 
 // Whether a task goes to a model on the player's own machine that is held to
 // a schema rather than given a function: the ones localConsequences.js and
-// localChatTool.js are for. The top of the Fallback list answers first.
-const isAnsweredLocally = () => {
-  const top = getResolvedFallbackList()[0];
+// localChatTool.js are for. Use the same first choice as the request.
+const isAnsweredLocally = (taskKey = "jumpForward") => {
+  const top = firstModelForTask(taskKey, isCharacterGameCached());
   return top?.provider === "openai-compatible" && top.structuredMode === "json_schema" && endpointIsLocal(top.endpoint);
 };
 
@@ -3027,12 +3030,13 @@ const askLocalTalk = async (taskKey, { systemPrompt, turns, signal }) => {
   return withoutThought(typeof response === "string" ? response : normalizeString(response?.rawText ?? response?.text));
 };
 
-// Whether two events tell one story, by what they mean (retoldEvents.js).
-const vectors = createVectorReader({
-  ask: (texts, { signal } = {}) => embedWithServer(texts, { choose: embeddingModelFrom, signal }),
-  carried: async (texts) => (await import("../../runtime/embeddingModel.js")).embedTexts(texts),
+// A skip reads events through the current game’s model. Personal memories always use the character’s model.
+const embeddings = createEmbeddingEngine({
+  getEmbeddingRoute: (role) => getEmbeddingRoute(role || (isCharacterGameCached() ? "character" : "government")),
+  embedWithServer,
   log: (message, error) => logDebugEvent("turn", message, error, { verbose: true }),
 });
+const vectors = embeddings.reader;
 const tales = createTales({ reader: vectors, log: (message, error) => logDebugEvent("turn", message, error, { verbose: true }) });
 
 // The skip's answer with what its events changed, asked in a question of its
@@ -3577,7 +3581,7 @@ Write spiesOnPlayer: the polities, by exact name and comma-separated, that would
 // Built from what a campaign does not change (the player, the game's features,
 // the era of its date); the one skip that is not folded (foldedSkip.js) is
 // built without the consequences, and simply misses the cache.
-const buildJumpStaticRules = async (variables = {}) => {
+const buildJumpStaticRules = async (variables = {}, taskKey) => {
   const playerName = normalizeString(variables?.playerPolity) || "the player's polity";
   let world = {};
   let game = {};
@@ -3597,7 +3601,7 @@ const buildJumpStaticRules = async (variables = {}) => {
       "============================================================",
     ].join("\n"),
     // Groups switched off for this game: their lever goes with their rule.
-    jumpLevers(),
+    jumpLevers(taskKey),
     // One request, so the events finish themselves.
     variables?.foldedSkip ? FOLDED_SKIP_CONSEQUENCES : "",
     unitsOnTheMapBlock(game?.gameDate, eraSettingOf(world)),
@@ -3674,7 +3678,7 @@ const buildJumpGroupsBlock = (groupsContext, { rulesAbove = false } = {}) => [
 
 // `rulesAbove`: the template carries ${JUMP_STATIC_RULES} (buildJumpStaticRules),
 // so the rules it states are not repeated here, only pointed at.
-const buildJumpLiveState = async ({ variables = {}, lookups = null, reminders = true, stats = {}, rulesAbove = false } = {}) => {
+const buildJumpLiveState = async ({ taskKey, variables = {}, lookups = null, reminders = true, stats = {}, rulesAbove = false } = {}) => {
   const playerName = normalizeString(variables?.playerPolity) || "the player's polity";
   let world = {};
   let game = {};
@@ -3738,7 +3742,7 @@ const buildJumpLiveState = async ({ variables = {}, lookups = null, reminders = 
     feed: world.socialFeed,
     players: humanCountriesOf(game).map((country) => toCountryName(country) || country),
     round: Number(game?.round) || 0,
-    write: !isAnsweredLocally(),
+    write: !isAnsweredLocally(taskKey),
     person: livesAsPerson(world) ? normalizeString(world.person.name) : "",
   }));
 
@@ -3836,7 +3840,7 @@ ${brief}`);
 
   // Groups switched off for this game: their lever goes with their rule. Above,
   // with the rules, where the template has them (buildJumpStaticRules).
-  if (!rulesAbove) blocks.push(jumpLevers());
+  if (!rulesAbove) blocks.push(jumpLevers(taskKey));
   // One request, so the events finish themselves (FOLDED_SKIP_CONSEQUENCES), and
   // keep to the map's own rules for where a unit may go and a thing be built,
   // which only the directors were told.
@@ -3992,8 +3996,9 @@ const buildTaskSystemPrompt = async (taskKey, { variables, lookups = null, remin
     const rulesAbove = String(promptTemplate ?? "").includes("${JUMP_STATIC_RULES}");
     variables = {
       ...variables,
-      jumpStaticRules: rulesAbove ? await buildJumpStaticRules(variables) : "",
+      jumpStaticRules: rulesAbove ? await buildJumpStaticRules(variables, taskKey) : "",
       jumpLiveState: await buildJumpLiveState({
+        taskKey,
         variables,
         lookups,
         reminders,
@@ -4600,7 +4605,8 @@ const runJsonTask = async (taskKey, {
   const { prompts, promptTemplate, staticPromptPrefix, sharedPromptPrefix, systemPrompt: baseSystemPrompt, statContract } = await buildTaskSystemPrompt(taskKey, { variables, lookups, promptPack });
   const wholeSystemPrompt = systemPromptSuffix ? `${baseSystemPrompt}\n\n${systemPromptSuffix}` : baseSystemPrompt;
   // A local model's skip without what it is asked in questions of its own (localSkipPrompt.js).
-  const systemPrompt = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally() ? localSkipPrompt(wholeSystemPrompt, { war: Boolean(variables?.localPlan?.war), covert: normalizeArray(variables?.localPlan?.orders).filter(isCovertOrder).map((order) => order.id) }) : wholeSystemPrompt;
+  const localModel = isAnsweredLocally(taskKey);
+  const systemPrompt = JUMP_TASK_KEYS.has(taskKey) && localModel ? localSkipPrompt(wholeSystemPrompt, { war: Boolean(variables?.localPlan?.war), covert: normalizeArray(variables?.localPlan?.orders).filter(isCovertOrder).map((order) => order.id) }) : wholeSystemPrompt;
   const checkToolPayload = (candidate) => (customToolPayload && typeof validateToolPayload === "function"
     ? validateToolPayload(candidate)
     : validateGameplayPayload(taskKey, candidate));
@@ -4668,12 +4674,12 @@ const runJsonTask = async (taskKey, {
   const shapedTool = typeof toolTransform === "function" ? toolTransform(ratedTool) : ratedTool;
   // A local model's skip is bounded, or it can run on (localConsequences.js).
   // And its sheet of a country asks for the anchors this call wants (localStatSheet.js).
-  const defaultTool = !isAnsweredLocally() ? shapedTool
+  const defaultTool = !localModel ? shapedTool
     : JUMP_TASK_KEYS.has(taskKey) ? forLocalModel(shapedTool, computeSimulatedDays(variables), { most: variables?.localPlan?.shares ? variables.localPlan.shares.skip + 1 : 0 })
       : taskKey === "countryStatSheet" ? sheetToolForLocal(shapedTool, { population: Boolean(variables?.statsPopulationCalibrationRequested), economy: Boolean(variables?.statsEconomicCalibrationRequested) })
         : shapedTool;
   const tool = toolOverride !== undefined ? toolOverride : defaultTool;
-  const asked = JUMP_TASK_KEYS.has(taskKey) && isAnsweredLocally()
+  const asked = JUMP_TASK_KEYS.has(taskKey) && localModel
     ? `${userMessage}\n\n${localSkipNote(variables?.playerPolity)}`
     : userMessage;
   const history = [{ role: "user", parts: [{ text: asked }] }];
@@ -5159,7 +5165,7 @@ const runJsonTask = async (taskKey, {
         const economicCalibrationRequested = Boolean(variables?.statsEconomicCalibrationRequested);
         let economicCalibration = parsed.economicCalibration;
         if (economicCalibrationRequested && !statsCoverageError) {
-          if (isAnsweredLocally()) {
+          if (localModel) {
             ({ economicCalibration, components } = mendLocalCalibration({ economicCalibration, populationCalibration: calibration, components, eligibleEvidenceIds: variables?.statsEconomicEvidenceIds }));
           }
           const nominalScaleNormalization = normalizeNearBoundaryHistoricalNominalScale({
@@ -5241,7 +5247,7 @@ const runJsonTask = async (taskKey, {
         }
       }
       // What a local model's events changed (localConsequences.js), before anything below reads the answer.
-      if (parsed && JUMP_TASK_KEYS.has(taskKey) && !customToolPayload && isAnsweredLocally()) parsed = await withLocalConsequences(parsed, { plan: variables?.localPlan, signal });
+      if (parsed && JUMP_TASK_KEYS.has(taskKey) && !customToolPayload && localModel) parsed = await withLocalConsequences(parsed, { plan: variables?.localPlan, signal });
       // A time skip's answer read for what it means (jumpAnswerShelves.js): a change or a ledger record written
       // on an event, where the answer keeps it elsewhere, is put where it belongs rather than cut out as "not allowed".
       if (parsed && JUMP_TASK_KEYS.has(taskKey)) {
@@ -5669,7 +5675,7 @@ const generateProjectOps = async (bundle, events, { signal, hiddenEvents = [] } 
     : "";
 
   const { generation, payload } = await runJsonTask("projects", {
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "projects" }),
     signal,
     userMessage:
       `These events have just been simulated. Move the board to match them, and return `
@@ -6302,7 +6308,7 @@ const stillCampaign = (campaignId) => !campaignChanged(campaignId, activeCampaig
 // A held or parked turn keeps only its own campaign busy (simulationStatus.js).
 setCampaignResolver(activeCampaignId);
 // The related-events index fills while the game is idle (relatedEventsSearch.js).
-installRelatedEventsIndexer();
+installRelatedEventsIndexer({ embeddings });
 
 // activeSimulations and the held turns (HELD_TURN) moved to
 // simulationStatus.js so the HUD can poll isSimulationBusy() without importing
@@ -7896,7 +7902,7 @@ const resolveRegionTransfers = async (containers, world, {
     if (insideSkip) requests.budget.take("geography");
     else try {
       const response = await runJsonTask("geographyResolver", {
-        lookups: buildTaskLookups({ world }),
+        lookups: buildTaskLookups({ world }, { taskKey: "geographyResolver" }),
         fallback,
         ...jumpTaskOptions(requests, "geography"),
         validatePayload: validateGeographyResolution,
@@ -10013,7 +10019,7 @@ const applySimulationResult = async ({
     // checks then give back what they kept (turnChecks.js).
     : (input) => replayAnswer(replay, "timelineCurator", () => {
       const ask = () => runJsonTask("timelineCurator", {
-        lookups: buildTaskLookups({ world: baseWorld, events: baseEvents, chats: baseChats, game: baseGame }),
+        lookups: buildTaskLookups({ world: baseWorld, events: baseEvents, chats: baseChats, game: baseGame }, { taskKey: "timelineCurator" }),
         fallback: () => curatorUnavailable(input.candidates),
         signal: projects?.signal,
         userMessage: TIMELINE_CURATOR_INSTRUCTION,
@@ -11647,7 +11653,7 @@ export const generateActionSuggestions = async ({ force = true, signal } = {}) =
   assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
   const { payload, generation } = await runJsonTask("actions", {
     signal,
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "actions" }),
     fallback: () => fallbackActionSuggestions(bundle),
     // The direction the suggestions serve (runtime/playerGoal.js), when the
     // player has set one.
@@ -11958,9 +11964,8 @@ const buildWorldInitiativePoliticalDecisionContext = ({ world, analysis, playerP
   ].join("\n");
 };
 
-const buildWorldInitiativeContextBackground = async (bundle, given = {}, signal) => {
+const buildWorldInitiativeContextBackground = async (bundle, options = {}, signal) => {
   throwIfAborted(signal);
-  const options = { ...given, storylinesFollow: isAnsweredLocally() };
   const worker = getWorldDirectorWorker();
 
   if (!worker) {
@@ -12304,7 +12309,7 @@ const runTargetedWorldMotionRepair = async ({
       hardLimitMs,
       taskKey: "worldMotionRepair",
       tool: getGameplayTool("worldMotionRepair"),
-      lookups: buildTaskLookups(bundle),
+      lookups: buildTaskLookups(bundle, { taskKey: "worldMotionRepair" }),
       onRequest,
     });
 
@@ -14978,7 +14983,7 @@ export const gatherIntelligence = async (target, { signal, requestKind, campaign
   if (!(await spySealingWorks())) throw new Error("This device cannot seal intercepts, so no report was requested.");
   const prepared = await prepareSpyReport(bundle, spy);
   const { payload } = await runJsonTask("spyIntercept", {
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "spyIntercept" }),
     signal,
     userMessage: prepared.userMessage,
     variables: prepared.variables,
@@ -15441,7 +15446,7 @@ export const printNewspaper = async ({ hidden = [], special = false, asked = tru
 // The edition that comes out of itself, after a turn: about once a season, and when
 // something extraordinary befell the country.
 const printDueNewspaper = () => {
-  if (!isAnsweredLocally()) return;
+  if (!isAnsweredLocally(NEWSPAPER_TASK)) return;
   void firstReading("newspaper", "the country's paper", "", async () => {
     await waitForSimulationIdle();
     const bundle = await readGameStateBundle({ force: true });
@@ -15473,7 +15478,7 @@ const followNewLeaders = (round) => {
       ...leadersToldByOperations(world, events).map((told) => ({ ...told, recorded: true, how: "", from: told.date, event: events.find((event) => event.id === told.event) })),
       ...leadersDue(world, date),
     ].filter(({ country }) => !theirs(country));
-    if (events.length && isAnsweredLocally() && isFallbackListConfigured()) {
+    if (events.length && isAnsweredLocally(LEADERS_TASK) && isFallbackListConfigured()) {
       const told = events.map((event) => `${event.title} ${event.description}`).join("\n").toLowerCase();
       const known = new Set([...Object.keys(world.almanac ?? {}), ...Object.keys(world.countryStats ?? {}), ...Object.keys(world.politicalActors?.byPolity ?? {})]);
       const countries = [...known].filter((name) => !theirs(name)).map((name) => ({ name, leader: changes.find((change) => change.country === name)?.was || (governs(world, name)?.name ?? ""), government: normalizeString(world.politicalActors?.byPolity?.[name]?.government?.form || world.countryStats?.[name]?.government || almanacEntry(world.almanac, name)?.government) }))
@@ -15495,7 +15500,7 @@ const followNewLeaders = (round) => {
     // What a new one wants, asked for those the player has to do with first: the others are given it when they are met.
     const relationWith = (country) => normalizeArray(world.relations).find((relation) => [relation?.a, relation?.b].includes(country) && [relation?.a, relation?.b].includes(player))?.score;
     let whole = now;
-    if (now.length && isAnsweredLocally()) {
+    if (now.length && isAnsweredLocally(LEADERS_TASK)) {
       const asked = now.slice(0, 4).map((change) => {
         const { wants, sees, memory } = courtOf(world, change.country) ?? {};
         return {
@@ -15534,7 +15539,7 @@ const followFutureEvents = (round) => {
   if (!planned.some((event) => normalizeString(event?.needs))) return;
   leadersFollowed = leadersFollowed.then(async () => {
     await waitForSimulationIdle();
-    if (activeCampaignId() !== campaign || !isFallbackListConfigured() || !(isAnsweredLocally() || backgroundAiAllowance().allowed)) return;
+    if (activeCampaignId() !== campaign || !isFallbackListConfigured() || !(isAnsweredLocally(FUTURE_TASK) || backgroundAiAllowance().allowed)) return;
     const bundle = await readGameStateBundle({ force: true });
     let world = normalizeWorldState(bundle.world);
     const turn = normalizeArray(world.simulationHistory).find((entry) => Number(entry?.round) === Number(round));
@@ -15909,7 +15914,7 @@ const generateScenarioCustomStatSheet = async ({
   });
 
   const { payload } = await runJsonTask("countryStatSheet", {
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "countryStatSheet" }),
     signal,
     ...(requestKind ? { requestKind } : {}),
     ...(agentKind ? { agentKind } : {}),
@@ -16493,7 +16498,7 @@ export const generateCountryStatSheet = async ({ code, name, forceReassess = fal
 
   const statsAiStartedAt = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
   const { payload } = await runJsonTask("countryStatSheet", {
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "countryStatSheet" }),
     signal,
     ...(requestKind ? { requestKind } : {}),
     ...(agentKind ? { agentKind } : {}),
@@ -16746,7 +16751,7 @@ export const refinePlayerAction = async (rawInput, { persist = true, signal } = 
   const bundle = await readSeenGameStateBundle({ force: true });
   const variables = await buildTemplateVariables(bundle, { actionInput: rawInput, taskKey: "descriptionToAction", lookups: true });
   const { payload, generation } = await runJsonTask("descriptionToAction", {
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "descriptionToAction" }),
     fallback: () => fallbackDescriptionToAction(rawInput, bundle),
     // Improve can be stopped mid-generation, exactly like a timeline jump.
     // runJsonTask already links an external signal to the controller it hands
@@ -17230,7 +17235,7 @@ export const runChatActionBatch = async ({
     ...((institutionLifecyclePrompt || formalInstitutionPrompt) ? { toolOverride: null } : {}),
     // A local model has no such trouble, and left to guess the shape it wrote
     // messages nobody could read (localChatTool.js).
-    ...(isAnsweredLocally() ? {
+    ...(isAnsweredLocally("chatActions") ? {
       toolOverride: localChatTool(getGameplayTool("chatActions"), {
         speakers: aiParticipants,
         cases: normalizeArray(lifecycleDecisionContext?.cases)
@@ -17612,7 +17617,7 @@ export const createInteractive = async ({ eventId = "", angle = "", force = true
     const variables = await buildTemplateVariables(bundle, { taskKey: "interactiveCreation", lookups: true });
     const { generation, payload } = await runJsonTask("interactiveCreation", {
       agentKind: "interactive",
-      lookups: buildTaskLookups(bundle),
+      lookups: buildTaskLookups(bundle, { taskKey: "interactiveCreation" }),
       fallback: () => ({ choices: [], opening: "", premise: "", title: "" }),
       userMessage: [offeredSceneDirective(event, asked, stepsIn), "Design the scene as JSON only."].join("\n\n"),
       variables,
@@ -18003,7 +18008,7 @@ export const advanceActiveInteractive = async (choiceText) => {
 
   const { generation, payload } = await runJsonTask("interactiveExecutor", {
     agentKind: "interactive",
-    lookups: buildTaskLookups(bundle),
+    lookups: buildTaskLookups(bundle, { taskKey: "interactiveExecutor" }),
     fallback: () => ({ nextChoices: [], resolved: false, summary: "" }),
     // A move that ends the scene also writes its record, so the scene does not
     // cost a second request to be condensed (resolveInteractiveScene).
@@ -18204,7 +18209,7 @@ const skipDeclaredChars = (tool, beside = []) => geminiDeclaredChars([tool, ...b
 // request: the doubted board entries a fresh agent can now settle, the agents
 // whose reports ride on it, each with the brief its own request would have
 // carried, and the history fold when one is due. Nothing here costs a request.
-const prepareFoldedSkip = async ({ bundle, originDate, variables, campaignId }) => {
+const prepareFoldedSkip = async ({ bundle, originDate, variables, campaignId, localSkip }) => {
   const world = normalizeWorldState(bundle.world);
   const playerCountry = normalizeString(bundle.game?.country);
   // The skip keeps the board exactly when it is shown one: an empty board has
@@ -18245,7 +18250,7 @@ const prepareFoldedSkip = async ({ bundle, originDate, variables, campaignId }) 
   // that failed (foldedTurnReview, applySkipHistoryFold).
   let history = null;
   try {
-    history = isAnsweredLocally() ? prepareLocalHistoryFold(bundle, { campaignId }) : await prepareSkipHistoryFold(bundle, { campaignId });
+    history = localSkip ? prepareLocalHistoryFold(bundle, { campaignId }) : await prepareSkipHistoryFold(bundle, { campaignId });
   } catch (error) {
     console.warn("[ai] the history fold could not be prepared for this skip; it waits for the next one.", error?.message || error);
   }
@@ -18451,6 +18456,8 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
     targetDate,
     variables,
   } = context;
+  const skipTaskKey = mode === "auto" ? "autoJumpForward" : "jumpForward";
+  const localSkip = isAnsweredLocally(skipTaskKey);
   const segmentCount = segmentDays.length;
 
   // A segmented jump takes as long as the segments put together, so the spinner
@@ -18488,7 +18495,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // then the message is byte-for-byte what it always was.
   // (A local model's skip writes none of the fields it is about, localSkipPrompt.js; nor is it shown the
   // governments' own papers below.)
-  const lastTurnReceipt = isAnsweredLocally() ? "" : renderLastTurnReceipt(normalizeWorldState(bundle.world).simulationHistory);
+  const lastTurnReceipt = localSkip ? "" : renderLastTurnReceipt(normalizeWorldState(bundle.world).simulationHistory);
   // The player's focus for this Game (playerFocus.js): what counts as a Player
   // event, gathered once, and per segment what the player has going on.
   const focusContext = await readPlayerFocusContext(bundle);
@@ -18504,18 +18511,18 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // starts, and kept through a held segment's retry: the segments already in
   // hand were written under it. Only a refusal turns it off, for this skip.
   if (state.folded === undefined) state.folded = true;
-  if (state.folded && !state.foldedPrep) state.foldedPrep = await prepareFoldedSkip({ bundle, originDate, variables, campaignId: context.campaignId });
+  if (state.folded && !state.foldedPrep) state.foldedPrep = await prepareFoldedSkip({ bundle, originDate, variables, campaignId: context.campaignId, localSkip });
   if (!Array.isArray(state.covertOperations)) {
     state.covertOperations = isActiveFeatureEnabled("espionage")
       ? planCovertOperations(normalizeWorldState(bundle.world), { round: (bundle.game?.round || 1) + 1, playerPolity: normalizeString(bundle.game?.country) })
       : [];
   }
   // A local model's are a question of their own (tellLocalCovertOperations).
-  const covertBrief = isAnsweredLocally() ? "" : covertOperationsBlock(state.covertOperations);
+  const covertBrief = localSkip ? "" : covertOperationsBlock(state.covertOperations);
   const covertHiddenTargets = untracedTargets(state.covertOperations);
 
   // A local model's orders to troops are asked before the skip is (tellLocalTroops).
-  if (isAnsweredLocally() && !context.amend) await tellLocalTroops({ context, state, signal });
+  if (localSkip && !context.amend) await tellLocalTroops({ context, state, signal });
   // Starts at 0 on a fresh jump, and at the failed segment on a retry.
   let segmentIndex = state.nextSegment;
   try {
@@ -18605,7 +18612,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         .filter(([, name]) => name));
       const worldInitiative = await buildWorldInitiativeContextBackground(
         segmentBundle,
-        { targetDate: segmentTarget, playerFocus: focusContext.focus, regionNames: directorRegionNames },
+        { targetDate: segmentTarget, playerFocus: focusContext.focus, regionNames: directorRegionNames, storylinesFollow: localSkip },
         signal,
       );
       console.info(
@@ -18613,7 +18620,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
         `storylines ${normalizeArray(ledgerWorld?.storylines).length}; attention ${worldInitiative.analysis?.attentionCount || 0}; ` +
         `exploration slots ${worldInitiative.analysis?.explorationSlotCount || 0}.`,
       );
-      const politicalDecisionContext = isAnsweredLocally() ? "" : buildWorldInitiativePoliticalDecisionContext({
+      const politicalDecisionContext = localSkip ? "" : buildWorldInitiativePoliticalDecisionContext({
         world: ledgerWorld,
         analysis: worldInitiative.analysis,
         playerPolity: normalizeString(bundle.game?.country),
@@ -18651,7 +18658,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // How the period's events are shared out between the skip and those asked
       // beside it. (Not an auto-jump's, which ends where the skip decides, nor a
       // retry of the player's own events.)
-      if (isAnsweredLocally() && mode !== "auto" && !context.amend && spanDays >= 1) {
+      if (localSkip && mode !== "auto" && !context.amend && spanDays >= 1) {
         const chapters = isActiveFeatureEnabled("worldDirection") ? chaptersWanted(spanDays) : 0;
         localPlan.shares = shareOutEvents({ total: eventsWanted(spanDays), orders: isFinalSegment ? localPlan.orders.length : 0, share: localPlan.share, days: spanDays, chapters });
         // (Which stories take their step beside it, the skip has to know before it is asked.)
@@ -18698,12 +18705,12 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       // A folded skip's own additions (see "The folded time skip" above). The
       // agents report once, at the end of the last segment, when every event
       // they have to agree with is written.
-      const dueAgentJobs = state.folded && isFinalSegment ? normalizeArray(isAnsweredLocally() ? [] : state.foldedPrep?.agentJobs) : [];
+      const dueAgentJobs = state.folded && isFinalSegment ? normalizeArray(localSkip ? [] : state.foldedPrep?.agentJobs) : [];
       // So does the history fold, when one is due and this skip carries it
       // (prepareSkipHistoryFold): last of all, as a job of its own.
       const dueHistoryJob = state.folded && isFinalSegment ? buildSkipHistoryJob(state.foldedPrep?.history?.brief) : "";
       // A local model's is a request of its own (tellLocalHistory).
-      const offersHistory = !isAnsweredLocally();
+      const offersHistory = !localSkip;
       // What this segment's function carries, weighed before the prompt is
       // built so the prompt asks for nothing the function leaves out
       // (foldedSkip.js fitSkipRiders). The board and the history field are
@@ -18714,13 +18721,12 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       let riders = { board: false, agentReports: false, history: false };
       let courtJob = null;
       if (state.folded) {
-        const skipTaskKey = mode === "auto" ? "autoJumpForward" : "jumpForward";
         const baseTool = await jumpToolSent(skipTaskKey, segmentVariables);
         // The lookup functions the request will declare beside the skip's
         // function, the same set askSegment hands it; none where they will not
         // be beside it (skipDeclaredChars).
         const declaredBeside = geminiDeclaresTaskFunction(skipTaskKey, { watched: Boolean(showEvents) })
-          ? normalizeArray(withFrontOrderFunction(buildTaskLookups(segmentBundle), frontOrderCall(context))?.tools)
+          ? normalizeArray(withFrontOrderFunction(buildTaskLookups(segmentBundle, { taskKey: skipTaskKey }), frontOrderCall(context))?.tools)
           : [];
         const fit = fitSkipRiders({
           wanted: { board: true, agentReports: dueAgentJobs.length > 0, history: offersHistory },
@@ -18782,13 +18788,13 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       const spend = jumpTaskOptions(state.requests, "jump");
       const statuses = [];
 
-      const askSegment = (folded) => runJsonTask(mode === "auto" ? "autoJumpForward" : "jumpForward", {
+      const askSegment = (folded) => runJsonTask(skipTaskKey, {
         // Function calling, when the player has it on (lookupFunctionsEnabled):
         // the only thing that makes a skip more than one request, and bounded
         // by the skip's budget (runJsonTask).
         // And the function that gives a player's troops the orders their
         // actions give them, where there is a fought period to fight again.
-        lookups: withFrontOrderFunction(buildTaskLookups(segmentBundle), frontOrderCall(context)),
+        lookups: withFrontOrderFunction(buildTaskLookups(segmentBundle, { taskKey: skipTaskKey }), frontOrderCall(context)),
         // The skip itself always runs; asking again is what the budget weighs.
         ...spend,
         // One request in every mode: a flaw is cut out or repaired in place,
@@ -18835,7 +18841,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
           targetDate,
           segmentTargetDate: segmentTarget,
           priorEvents: state.generatedSoFar,
-        }), mandateBrief({ actions: bundle.actions, world: ledgerWorld, events: segmentBundle.events, player: bundle.game?.country, date: segmentTarget }), isAnsweredLocally() ? storiesNote(ledgerWorld?.storylines, targetDate, { chapters: localPlan.chapters ?? [], player: bundle.game?.country }) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
+        }), mandateBrief({ actions: bundle.actions, world: ledgerWorld, events: segmentBundle.events, player: bundle.game?.country, date: segmentTarget }), localSkip ? storiesNote(ledgerWorld?.storylines, targetDate, { chapters: localPlan.chapters ?? [], player: bundle.game?.country }) : "", buildScriptedEventsInstruction(scriptedBeats, { language: scriptedLanguage }), buildScriptedImpactsInstruction(scriptedBeats), scriptedPoliticalInstruction, WRITING_REMINDER].filter(Boolean).join("\n\n"),
         validatePayload: withReceiptDraft(async (candidate, { attempt = 1, finalAttempt } = {}, draft) => {
           // Shape-of-story problems (event count, stray dates) are STRICT while a
           // retry remains — the model gets the exact error and usually fixes its
@@ -19025,6 +19031,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
             targetDate: segmentTarget,
             gameCountry: bundle.game.country,
             board: normalizeArray(bundle.world?.projects),
+            storylinesFollow: localSkip,
           });
         }, {
           onAccepted: (draft) => { segmentDraft = draft; },
@@ -19274,7 +19281,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       state.generation = {
         source: "fallback",
         fallbackReason: reason,
-        taskKey: mode === "auto" ? "autoJumpForward" : "jumpForward",
+        taskKey: skipTaskKey,
       };
       return;
     }
@@ -19305,7 +19312,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
   // for the whole skip, never per segment; a failed repair leaves it overdue.
   // Outside the try on purpose: nothing here may hold the turn as a failed
   // segment, and a repair never throws except on the player's Cancel.
-  if (isAnsweredLocally()) {
+  if (localSkip) {
     await tellLocalCovertOperations({ context, state, signal });
     // The events are final: the rest are questions about them that do not
     // depend on one another, and the server answers several at once.
@@ -20105,7 +20112,7 @@ const withSecretsHeard = async (person, { who, words, learnt, byPlayer }, contex
     const said = `${learnt} ${words}`;
     const docs = hidden.map((passage) => ({ text: `${passage.title}. ${passage.text}`, passage }));
     const shared = (text) => { const own = new Set(said.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3)); return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => own.has(word)).length; };
-    const near = await nearestTo(vectors, said, docs, { what: SECRETS_ASKED, most: TOLD_AT_ONCE, narrow: true, waitMs: 20000, signal });
+    const near = await nearestTo(vectors, said, docs, { role: "character", what: SECRETS_ASKED, most: TOLD_AT_ONCE, narrow: true, waitMs: 20000, signal });
     passages = (near.length ? near : docs.sort((one, other) => shared(other.text) - shared(one.text)).slice(0, TOLD_AT_ONCE)).map((one) => one.passage);
   }
   if (!ears.length || (!passages.length && !name)) return person;
@@ -20218,7 +20225,7 @@ const loreFor = async (passages, about, { most = 4, signal } = {}) => {
   const all = normalizeArray(passages);
   if (!all.length || isShortLore(all)) return all;
   const docs = all.map((passage) => ({ text: `${passage.title}. ${passage.text}`, passage }));
-  const found = await nearestTo(vectors, about, docs, { what: LORE_ASKED, most, narrow: true, waitMs: 20000, signal });
+  const found = await nearestTo(vectors, about, docs, { role: "character", what: LORE_ASKED, most, narrow: true, waitMs: 20000, signal });
   // (Who they are stands at the beginning of what was written.)
   return [...new Set([all[0], ...found.map((one) => one.passage)])].sort((one, other) => all.indexOf(one) - all.indexOf(other));
 };
@@ -20421,7 +20428,7 @@ export const locatePerson = async () => {
 // The older pages of their life that something has to do with (personMemory.js), as they are told; [] where there are none.
 const recallPages = async (person, about, { who = "", skip = new Set(), most = 2, signal } = {}) => {
   const found = await nearestTo(vectors, about, pagesAbout(person, { who, skip }), {
-    what: PAGES_ASKED, most, narrow: Boolean(who), signal, waitMs: who ? 20000 : 4000, sharedDeadline: true,
+    role: "character", what: PAGES_ASKED, most, narrow: Boolean(who), signal, waitMs: who ? 20000 : 4000, sharedDeadline: true,
     onTimeout: ({ waitMs, count }) => logDebugEvent("turn", "Diary recall timed out.", { waitMs, count }),
   });
   if (found.length) logDebugEvent("turn", "From long ago.", found.map((page) => `${page.score.toFixed(2)} ${page.told.slice(0, 120)}`), { verbose: true });
@@ -20593,7 +20600,7 @@ const withThreadsHeld = async (saved, context, { date, played = false, signal } 
     const talked = unread.pages.length ? null : threadsWith(person, [...unread.talks.map((one) => one.who), ...unread.played.flatMap((page) => [page.who, ...normalizeArray(page.lines).map((line) => line.who)])].filter((name) => name && name !== person.name && name !== "-"));
     const some = talked ? { ...person, threads: talked } : person;
     const ask = (only) => askLocalModel(PERSON_THREADS_TASK, { ...buildThreadsRequest(some, unread, { ...context, date, only, ...(talked ? { asked: 2 } : {}) }), signal });
-    const answer = isAnsweredLocally() && some.threads.length ? await readChanges(ask, true) : await ask("");
+    const answer = isAnsweredLocally(PERSON_THREADS_TASK) && some.threads.length ? await readChanges(ask, true) : await ask("");
     const read = readThreads(answer, some, { date, language: context.language });
     const found = read && talked ? { ...read, fresh: read.fresh.filter((one) => !person.threads.some((other) => !talked.includes(other) && isSame(other, one))) } : read;
     const next = separateAppointments(withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played }));
@@ -20613,7 +20620,7 @@ const withFactsHeld = async (person, context, { date, signal, talks = [] } = {})
   try {
     const touched = factsTouched(person, [...pages, ...talks]);
     const ask = (only) => askLocalModel(PERSON_FACTS_TASK, { ...buildFactsRequest(person, pages, { ...context, touched, date, only, talks }), signal });
-    const answer = isAnsweredLocally() ? await readChanges(ask, touched.length) : await ask("");
+    const answer = isAnsweredLocally(PERSON_FACTS_TASK) ? await readChanges(ask, touched.length) : await ask("");
     const next = normalizePerson(withFacts(person, readFacts(answer, person, { touched, talks, pages, language: context.language }), { round, date }));
     logDebugEvent("turn", "What is so in their life.", factLines(next, { most: 60 }), { verbose: true });
     return next;
@@ -21152,7 +21159,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const asked = buildIdeasRequest(writer, laid, there);
     let events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...asked, signal }), laid, person);
     // (The plot is read by an editor before a page is written: personBest.js.)
-    const careful = isAnsweredLocally(), atOnce = careful ? 1 : PAGES_AT_ONCE;
+    const careful = isAnsweredLocally(PERSON_PAGES_TASK), atOnce = careful ? 1 : PAGES_AT_ONCE;
     if (careful && events.length > 2) {
       try {
         const notes = readEditor(await askLocalText(PERSON_EDITOR_TASK, { ...buildEditorRequest(writer, events, there), signal }));
@@ -21329,7 +21336,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   after = recordTracking(after, context.profile, await trackingFor(after, context, fresh, signal));
   const next = await withLongMemory(after, context, { date: to, signal, phases });
   // (Their pages are read while the model writes on, so that the next talk finds them at once.)
-  void vectors.read(pagesAbout(next).slice(-300).map((page) => page.text), { signal }).catch(() => {});
+  void vectors.read(pagesAbout(next).slice(-300).map((page) => page.text), { role: "character", signal }).catch(() => {});
   // Their diary can be read while the rest of the world has its turn (GameUI/life.jsx).
   if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") window.dispatchEvent(new CustomEvent("oh:days-lived", { detail: { person: next } }));
   logDebugEvent("turn", `${person.name}: ${judged.plans.length} plan(s) judged, ${told.acts.length} of their people acted, ${told.news.length} piece(s) of news reached them.`, next.diary.filter((entry) => entry.round === round).map((entry) => `${entry.date} ${entry.title}`));
@@ -21378,7 +21385,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who)];
   const scenes = [recentScenes(person, other, context.date, 1), sharedScene(person, other, recalled)].filter(Boolean).join("\n");
   // (They have an answer more than once, and give the best: personBest.js.)
-  if (isAnsweredLocally() && !other?.animal) {
+  if (isAnsweredLocally(PERSON_TALK_TASK) && !other?.animal) {
     // Old lines can sound convincing to a judge because they are familiar.
     // Keep them out of the vote, even when every new draft repeats one.
     for (let nth = 1; nth < TRIES.talk; nth += 1) {
@@ -21514,7 +21521,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
     const playedAs = (one) => [one.comes, ...one.scene.map((line) => (line.who === "-" ? line.says : `${line.who}: ${line.does ? `*${line.does}* ` : ""}${line.says}`)), one.stand].filter(Boolean).join("\n");
     const presence = { life: context.life, storyNow: bundle.world?.storyNow, said: words, near: scene.story?.near, absent, mute };
     const plays = [readPlay(told, person, entry, presence)].filter(Boolean);
-    for (let nth = 1; isAnsweredLocally() && nth < TRIES.scene; nth += 1) { const other = readPlay(await askLocalText(PERSON_SCENE_TASK, { ...request, signal }), person, entry, presence); if (other) plays.push(other); }
+    for (let nth = 1; isAnsweredLocally(PERSON_SCENE_TASK) && nth < TRIES.scene; nth += 1) { const other = readPlay(await askLocalText(PERSON_SCENE_TASK, { ...request, signal }), person, entry, presence); if (other) plays.push(other); }
     const play = plays[await bestTry("talk", plays.map(playedAs), `${sceneSetting({ person, entry })}\n${person.age ? `Age ${person.age}. Prefer a response that acts on important disclosures and respects who is present.` : ""}\n[The page: ${entry.title}]\n${normalizeString(normalizeArray(entry.lines).slice(-10).map((line) => `${line.who || ""} ${line.says}`).join("\n") || entry.text).slice(-3600)}\n\n${person.name}: ${words}`, { signal })];
     if (!play || (voice && !play.scene.some((line) => line.who !== "-"))) return null;
     const played = playedAs(play);
@@ -21713,7 +21720,7 @@ export const readCharacterText = async (written, { life = null, first = "", lang
 
 // Optional advice must not spend a paid request, including on fallback.
 export const suggestStakes = async (action, signal) => {
-  if (signal.aborted || isSimulationBusy() || savingRequests() || !isAnsweredLocally()) return "";
+  if (signal.aborted || isSimulationBusy() || savingRequests() || !isAnsweredLocally(PERSON_STAKES_TASK)) return "";
   if (!allLocalModels(getResolvedFallbackList())) return "";
   const request = buildStakesRequest(action);
   return request ? readStakes(await askLocalModel(PERSON_STAKES_TASK, { ...request, signal })) : "";
@@ -21721,7 +21728,7 @@ export const suggestStakes = async (action, signal) => {
 
 export const suggestNextPlans = async ({ person, date, automatic, signal }) => {
   if (signal.aborted || isSimulationBusy()) return [];
-  if (automatic && (savingRequests() || !isAnsweredLocally() || !allLocalModels(getResolvedFallbackList()))) return [];
+  if (automatic && (savingRequests() || !isAnsweredLocally("personRecap") || !allLocalModels(getResolvedFallbackList()))) return [];
   const campaign = activeCampaignId();
   const { game, world } = await readGameStateBundle();
   if (signal.aborted || game?.gameDate !== date || campaign !== activeCampaignId()
@@ -22066,8 +22073,8 @@ export const simulateTimelineJump = async ({ days, mode = "jump", onEvents, onPr
     bundle.actions = [...bundle.actions, ...await cabinetOrders({ bundle, days: safeDays, targetDate, signal, phases })];
   }
   // The past events nearest to this turn, and the passages of the older
-  // conversations kept on file (chatArchive.js), found on this device side by
-  // side (relatedEventsSearch.js): a moment at most, never a request.
+  // conversations kept on file (chatArchive.js), found side by
+  // side (relatedEventsSearch.js): given a moment at most.
   const [relatedEvents, pastTalks] = await Promise.all([
     findRelatedForSkip(bundle, { campaignId: activeCampaignId() }),
     findPastTalks(bundle),
@@ -23218,7 +23225,7 @@ export const previewGameMasterCommand = async (requestText, { mode = GM_AUTO_MOD
 
     const { generation, payload } = await runJsonTask("gameMaster", {
       agentKind: "gameMaster",
-      lookups: buildTaskLookups(bundle),
+      lookups: buildTaskLookups(bundle, { taskKey: "gameMaster" }),
       userMessage: `Generate a ${selectedMode} GM transaction preview for the administrator request. Do not apply anything.`,
       // Each answer's notes are its own: the last one checked is the one kept.
       validatePayload: (candidate, { finalAttempt } = {}) => {
@@ -23400,7 +23407,7 @@ Retain all unaffected operations and the original authored event. Output only yo
     };
     const { generation, payload } = await runJsonTask("gameMaster", {
       agentKind: "gameMaster",
-      lookups: buildTaskLookups(bundle),
+      lookups: buildTaskLookups(bundle, { taskKey: "gameMaster" }),
       toolOverride: GAME_MASTER_EDIT_TOOL,
       customToolPayload: true,
       validateToolPayload: validateGameMasterEditResponse,
@@ -23999,7 +24006,7 @@ export const processPendingEventOutreach = async ({ debug = false } = {}) => {
     // background; any other's is fetched with government_background
     // (idlePoliticalDiplomacyContext.js).
     const politicalDecisionSet = buildIdleDiplomacyPoliticalDecisionSet(bundle, { event });
-    const reactionLookups = idleDiplomacyLookups(buildTaskLookups(bundle), { world: bundle.world, decisionSet: politicalDecisionSet, canFetch: !savingRequests() });
+    const reactionLookups = idleDiplomacyLookups(buildTaskLookups(bundle, { taskKey: "idleDiplomacy" }), { world: bundle.world, decisionSet: politicalDecisionSet, canFetch: !savingRequests() });
     const politicalDecisionContext = idleDiplomacyPoliticalContextText(politicalDecisionSet, {
       canFetch: Boolean(reactionLookups?.tools?.some((tool) => tool?.name === GOVERNMENT_BACKGROUND_FUNCTION)),
     });
@@ -24665,7 +24672,7 @@ const requestPregameHistoryPayload = async (bundle, {
   };
   const designer = normalizeString(designerPrompt);
   const { payload } = await runJsonTask("pregameHistory", {
-    lookups: buildTaskLookups(bundle, mapSource ? { mapSource } : {}),
+    lookups: buildTaskLookups(bundle, { taskKey: "pregameHistory", mapSource }),
     // Asked once per campaign, and every ledger the campaign runs on is seeded
     // from it: a bootstrap that left out a war is worth one more request to get
     // right, where a single turn is not (requestBudget.js).
@@ -25106,7 +25113,7 @@ export const maybeSendIdleDiplomacy = async () => {
     // (idlePoliticalDiplomacyContext.js).
     const politicalDecisionSet = buildIdleDiplomacyPoliticalDecisionSet(bundle);
     await nextTask();
-    const pulseLookups = idleDiplomacyLookups(buildTaskLookups(bundle), { world: bundle.world, decisionSet: politicalDecisionSet, canFetch: !savingRequests() });
+    const pulseLookups = idleDiplomacyLookups(buildTaskLookups(bundle, { taskKey: "idleDiplomacy" }), { world: bundle.world, decisionSet: politicalDecisionSet, canFetch: !savingRequests() });
     const politicalDecisionContext = idleDiplomacyPoliticalContextText(politicalDecisionSet, {
       canFetch: Boolean(pulseLookups?.tools?.some((tool) => tool?.name === GOVERNMENT_BACKGROUND_FUNCTION)),
     });

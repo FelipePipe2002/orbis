@@ -9,6 +9,8 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExt
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, SCREEN_HEIGHT, useTouchPrimary } from "../../runtime/mobileUi.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
 import { Presence } from "./presence.jsx";
+import { useTurnRunning } from "./useTurnRunning.js";
+import { isSimulationBusy } from "../AI/simulationStatus.js";
 import {
   PROMPT_EDITOR_SECTIONS,
   PROMPT_GUIDANCE_DEFAULTS,
@@ -1042,7 +1044,7 @@ function ResumeGame({ game, busy, onActivate }) {
 // player came to press. So does Delete, which asks first: it stood only on an
 // archived game's card and inside Edit, and a player could not find it ("add a way
 // to delete games, because i want to delete my 2026 one", 2026-12-23).
-const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete = null, onEdit, onExport }) => {
+const GameCard = ({ active, busy, game, gameEntered, onActivate, onArchive, onClone, onDelete = null, onEdit, onExport }) => {
   const cardImageUrl = game.coverImageUrl || DEFAULT_SCENARIO_COVER;
   const [openAbove, setOpenAbove] = useState(false);
   const [cardMenuOpen, setCardMenuOpen] = useState(false);
@@ -1108,7 +1110,7 @@ const GameCard = ({ active, busy, game, onActivate, onArchive, onClone, onDelete
       <div className="library-name">
         <h3 data-no-translate>{game.name}</h3>
         <span>{game.scenarioName}</span>
-        {active && <Tag>Current Game</Tag>}
+        {active && <Tag>{gameEntered ? "Current Game" : "Last Played"}</Tag>}
         {game.archived && <Tag>Archived</Tag>}
       </div>
       <GameFacts game={game} />
@@ -2114,12 +2116,14 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   const [scenarioSort, setScenarioSort] = useState("recent");
   const [scenarioView, setScenarioView] = useState("all");
   const [menuOpen, setMenuOpenState] = useState(menuOpenDefault);
-  // Whether the player has opened a game since the page started
-  // (runtime/gameEntry.js). Until then the library's active game is only the
-  // one last played, and nothing of it is loaded behind this menu.
+  // Outside play the library's active game is just the one last played.
   const gameEntered = useGameEntered();
-  // Whether the menu was opened from inside a game (⌂ Exit Game, or the game
-  // menu's Game Management), so that a phone's Back can close it again and
+  // The date widget owns Cancel and the choices for a held turn. Keep it
+  // mounted while the turn needs it, including between polls of the flag.
+  const turnRunning = useTurnRunning(gameEntered && !menuOpen);
+  const exitTitle = turnRunning ? "Wait for the turn to finish before returning." : "Leave this game and return to the main menu";
+  // Whether the menu was opened over a game (Game Management),
+  // so that a phone's Back can close it again and
   // return to the game. Opened any other way, above all at boot, the menu is
   // the front page with nothing behind it, and there Back leaves the app as it
   // always has. Per instance on purpose: after a remount the game behind the
@@ -2145,10 +2149,15 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
     if (!open) setMenuOverGame(false);
     mainMenuListeners.forEach((listener) => listener());
   };
-  // The ⌂ Exit Game buttons: the menu, over the game the player is in.
+  // Leave ends this play session. Pick the Games tab before the UI remounts
+  // so starting from Scenarios does not send the player back to the picker.
+  // The library keeps its active id for Resume. Game Management below can
+  // still open the library temporarily over a running game.
   const exitToMenu = () => {
-    setMenuOverGame(true);
+    if (isSimulationBusy()) return;
+    setMenuPlace({ tab: "games" });
     setMenuOpen(true);
+    leaveGame();
   };
   // The menu closes over the game that is ALREADY the active one, with the
   // library opening nothing: a phone's Back over a game the menu was opened
@@ -4232,14 +4241,14 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
       {!menuOpen && !isMobile && (
         <div className="orb-session-group" style={{ left: `calc(4rem + ${SAFE_LEFT})`, top: TOP_BAR_OFFSET }}>
           <Session country={activeCountryName} game={activeGame?.name} summary={summaryText} />
-          <Button onClick={exitToMenu} title="Leave this game and return to the main menu">
+          <Button onClick={exitToMenu} disabled={turnRunning} title={exitTitle}>
             <Icon name="home" /> Leave the game
           </Button>
         </div>
       )}
       {!menuOpen && isMobile && (
         <Tool className="orb-exit oh-tap" icon="home" aria-label="Exit to the main menu"
-          title="Leave this game and return to the main menu" onClick={exitToMenu}
+          title={exitTitle} disabled={turnRunning} onClick={exitToMenu}
           style={{ left: `calc(0.5rem + ${SAFE_LEFT})`, top: `calc(4rem + ${SAFE_TOP})` }} />
       )}
 
@@ -4858,7 +4867,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                         child either way, so an empty view still says so. */}
                     {loaded
                       ? browsedGames.map((game) => (
-                        <GameCard key={game.id} active={game.id === activeGameId} busy={isBusy} game={game} onActivate={handleGameActivate} onArchive={handleGameArchive} onClone={handleGameClone} onDelete={handleGameDelete} onEdit={openGameEditor} onExport={handleGameExport} />
+                        <GameCard key={game.id} active={game.id === activeGameId} gameEntered={gameEntered} busy={isBusy} game={game} onActivate={handleGameActivate} onArchive={handleGameArchive} onClone={handleGameClone} onDelete={handleGameDelete} onEdit={openGameEditor} onExport={handleGameExport} />
                       ))
                       : <MenuCardSkeletons count={isMobile ? 3 : 8} kind="game" width={SHELF_CARD_WIDTH} />}
                   </LibraryCollection>

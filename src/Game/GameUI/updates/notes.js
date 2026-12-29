@@ -320,6 +320,35 @@ const NEW_UPDATES = [
     }],
   },
   {
+    id: "2027-01-return-to-menu",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Back to the main menu",
+      items: [
+        "Choose Leave the game to close the map and return to Games.",
+        "Continue Playing opens the game you just left.",
+        "A game's own AI rules appear only in AI settings during play.",
+        "AI settings warn you when a local server no longer lists your saved model.",
+        "A memory model you choose gets more time to find earlier events and conversations.",
+      ],
+    }],
+  },
+  {
+    id: "2027-01-model-roles",
+    kind: "minor",
+    date: "2027-01-09",
+    banners: [{
+      title: "Choose models by role",
+      items: [
+        "In AI settings, choose a shared model and change just the roles you want.",
+        "Character games, government games, your advisor and other roles can each use a different model.",
+        "Choose a local memory model for each role or let Orbis find one automatically.",
+        "Your existing per-task choices in Advanced still take priority.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-events-by-round",
     kind: "major",
     date: "2027-01-09",

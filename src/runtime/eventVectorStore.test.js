@@ -112,6 +112,27 @@ test("no IndexedDB, no store: the feature finds nothing instead of failing", () 
   assert.equal(openChatVectorStore(null), null);
 });
 
+test("two servers and the bundled model have separate event and chat rows, all removed with the game", async () => {
+  const idb = fakeIndexedDb();
+  for (const [store, fields, key] of [
+    [openEventVectorStore(idb), { eventId: "event" }, "event"],
+    [openChatVectorStore(idb), { chatId: "chat", chunk: 0 }, "chat:0"],
+  ]) {
+    for (const [model, coordinate] of [[undefined, 1], ["a", 2], ["b", 3]]) {
+      await store.write("game", [{ ...fields, hash: "same", vector: vector(coordinate) }], model);
+    }
+    assert.equal((await store.readGame("game")).get(key).vector[0], 1);
+    assert.equal((await store.readGame("game", "a")).get(key).vector[0], 2);
+    assert.equal((await store.readGame("game", "b")).get(key).vector[0], 3);
+    await store.remove("game", [key], "b");
+    assert.equal((await store.readGame("game", "b")).size, 0);
+    assert.equal((await store.readGame("game", "a")).size, 1);
+    await store.removeGame("game");
+    assert.equal((await store.readGame("game", "a")).size, 0);
+    assert.equal((await store.readGame("game")).size, 0);
+  }
+});
+
 test("the older conversations' chunks have a store of their own, keyed gameId:chatId:chunk", async () => {
   const idb = fakeIndexedDb();
   const store = openChatVectorStore(idb);

@@ -9,259 +9,48 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 - When a task lands, take it out of here, and write what was learned into its document. A part that is left stays as a smaller task.
 - Every change a player notices needs its update notice ([docs/update-notices.md](docs/update-notices.md)).
 
-**All open tasks**
+**Open tasks**
 
-| | Task | Size |
-|---|---|---|
-| **A. A life that answers** | *the main work now* | |
-| [A3](#a3-what-you-do-leaves-something) | What you do leaves something | small |
-| [A4](#a4-plans-with-something-at-stake) | Plans with something at stake | medium |
-| [A5](#a5-the-week-in-one-look) | The week in one look | small |
-| [A6](#a6-people-with-lives-of-their-own) | People with lives of their own | large |
-| [A7](#a7-days-that-are-not-alike) | Days that are not alike | medium |
-| [A8](#a8-growing-into-somebody) | Growing into somebody | large |
-| **[B. Lives to play and test](#b-lives-to-play-and-test)** | An ordinary month, the later school years, other models | |
-| **[C. Worlds to live in](#c-worlds-to-live-in)** | The world of a life in the Scenario Editor | |
-| **[D. Governments](#d-governments)** | Home politics elsewhere, secrets, parties, seats, promises | |
-| **[E. War](#e-war)** | Landings, an ally's call, wars of others, occupation, peace terms | |
-| **[F. News and Rostra](#f-news-and-rostra)** | More pages in the newspaper, a journalist who remembers, leaks | |
-| **[G. Speed](#g-speed-with-a-local-model)** | Home affairs, the history | |
-| **[H. The app](#h-the-app)** | Translations, installers, places named twice | |
+### M1. Check the latest handoff before a character says who has an item
 
----
+In the matched 90-day games, a person accepted the same links several times. The next question included a dated note about a new transfer on the last day with no supporting page that day. In the other game a friend handed over a pencil, then appeared to claim it in the final conversation. The pencil scene was available to the reply.
 
-## A. A life that answers
+- Check the original scene date and both parties when updating an existing ownership fact. Trace the evidence through `personFacts.js`, `runtime/facts.js` and the witness notes used by `personTalk.js`. Keep a promise to lend something separate from a completed handoff. Keep temporary possession distinct from ownership.
+- Done when asking about an item a month later keeps its last supported transfer date, recipient and owner straight. A recap must not create another transfer. Cover return, loan, gift, refusal and a witness who was absent. Try both local models on synthetic stories.
 
-**The aim,** in the player's words (2026-12-25): "focus in continuity, quality, immersion and that is actually funny to play it, like do things and actually felt that can change and do things".
+### M2. Keep a club name separate from its location and dialogue
 
-It is for playing a person. It is about how the story works; how things look is [STYLE.md](STYLE.md).
+The player explicitly named a club, but the saved label added the old meeting place. The move updated the correct weekly entry. In the resulting game the full label appeared on 11 routine pages, including all six of the later Friday scenes. The location had to follow the dialogue and the schedule at once.
 
-### What the played lives showed
+- Check how `personTalk.js` extracts a name and how `runtime/week.js` updates the same meeting. In `personBest.js`, give the writer the meeting title as context without making characters announce it every time. Preserve a name that genuinely includes a place.
+- Done when a player can name a group, move it and get a single correct timetable entry. Across several scenes, check the dates, location and variety of dialogue. Test separately a club whose actual name contains a place and two different groups with the same person.
 
-Three lives played with the local 35B were read page by page: Eli (seven weeks at Hogwarts, 89 pages), Nell (22 months there) and Tomás (ten days in Buenos Aires).
+### G1. Check a project's location across reports in the same round
 
-| What | Seen |
-|---|---|
-| Nearly everything works | 16 of Eli's 25 plans came off, 1 was refused. Of Nell's 52, 40 came off and 3 were refused |
-| Little is different afterwards | A plan leaves a page and a feeling, and hardly anything one can use later |
-| Everybody becomes the same | Nell's eight school skills began between 1 and 14, and after 22 months all lie between 36 and 41 |
-| The same things come back | Of Eli's 89 pages, the wooden knight stands on 20, ink on 14, quills on 9 |
-| People want errands | Hermione and Flitwick want the very same thing, for a Monday that is long over |
+In the 90-day government playthrough, the audit writer had the original city in its request but invented a different terminal site. A second writer kept the original city in the same round. The inconsistent audit reached the consequences request, which proposed a port at the other site. The saved world has the new planned port marker in the wrong region. The final advisor still answered with the correct original city.
 
-### In what order
+- Compare the site of a linked order with the saved project and the same turn’s reports before applying map or building changes. Use existing project IDs, regions and dated decisions. A hearing in a second city or an explicitly approved relocation can be legitimate.
+- Done when a test with two cities catches a silent relocation before consequences are written, permits a documented move or genuine multi-site plan, and keeps the public event, project and advisor consistent. Check the full saved state as well as the generated words.
 
-(What is open and comes back, an ordinary week, others who come with ideas of their own, and facts that hold are built: `runtime/threads.js`, `week.js`, `initiative.js`, `facts.js`; [playing-a-person.md](docs/playing-a-person.md).)
+### P1. Show who can learn about each story event
 
-1. **A3, A4 and A5.** Here the player feels it most.
-2. **A6 and A7.**
-3. **A8.** It asks most of the scenarios.
+An author can name the people present, but an unrelated character can miss an event entirely. A test with two story points gave an uninvolved newcomer no public account of either. The opening request can also carry the next event’s private explanation before the player is meant to learn it. That is a prompt exposure risk. The test did not establish that the player saw the secret.
 
-After each of the three, play a month by hand as Eli and one as Tomás, and hold it against each "Done when". What does not help is taken out again.
+- In `LifeWorldEditor.jsx`, offer an optional public account and a preview for a participant, a friend and a stranger. Flag a pause with no eligible participant. Reuse the existing visibility rules in `lifeWorld.js`, `personJoins.js` and `personStory.js`.
+- Keep unrevealed explanations out of the opening and fallback prompts in `gameplay.js` when the visible information is sufficient.
+- Done when the editor can save and reopen the distinction, a participant gets their scene, a stranger sees only the public account on or after the date, and a private event stays private. Verify both prompts and the saved results in a fresh campaign.
 
-### How long a turn may take
+### U1. Make Escape and focus predictable across panels
 
-The player is content with up to **five minutes**. Five days of Eli took 301 seconds and four full ones, later, some 270 until the pages could be read, and four of Tomás 282, of which some 130 ran behind the pages ([what changed lately](docs/latest-changes.md)). So what is new has to be paid for:
+The map panel supports keyboard movement but has no shared Escape behavior. Conversations and Actions already use Escape for their own inner steps. Check the focused panel only after its current editor, menu or guide has handled the key. Use the existing focus restoration in `orbis/MapPanel.jsx` and the modal behavior in `orbis/Dialog.jsx`. A draft must survive.
 
-| | Seconds |
-|---|---|
-| A3, marks and later consequences | + 10 |
-| A4, risk and outcome | + 5 |
-| Free pages told twice instead of three times (`TRIES` in `personBest.js`); the player's own plans stay at three | − 40 |
-| A5, A6 and A7: asked behind the first pages, while the player reads | 0 |
-
-These are estimates. Measure each when it is built.
-
-### Rules for all of them
-
-- **Prose is asked for in plain words, facts in a form, and in the form of each thing by itself:** first what happened, then what follows from it. One field for a whole list was copied from the turn before, five lines of five.
-- **Code counts and remembers, the AI invents.** No lists of forbidden words against the habits of one model: the model may change.
-- **Nothing is about Hogwarts.** Houses, points and exams come from the scenario.
-- **What others hide, can do or plan is not shown to the player.**
-- **An AI that is paid for by the request** (not `isAnsweredLocally`) must not be asked much more often than now.
-- **An old save has to load.** What is new on `world.person` goes through `normalizePerson`, and may be missing.
-
----
-
-### A3. What you do leaves something
-
-**Mostly there already,** and made small on purpose (the owner, 2026-12-28: "that can be handled by the AI, do we require changes in code for that?"). The AI knows what it is given, and it is given: what the player has and in what state (`person.facts`, the ones that have to do with the plan first), what is open (`person.threads`), what people remember and never forget, and old pages by what they mean. The referee sees all of it, so that a key opens its door.
-
-**What is left,** if playing shows that it is missed:
-- **To see it:** what the player has and may do, under *Myself*. Today only the AI sees the list.
-- **What cannot be held in a hand:** a permission, a name one has made, a door that has closed. `personFacts.js` asks for things and for what somebody is going through.
-- **A deed that comes back by itself** weeks later. Today it comes back where somebody remembers it when they come (`oldThing`, `gameplay.js`).
-
-**Done when.** After a month of play the player has used something they won weeks before, and it worked.
-
----
-
-### A4. Plans with something at stake
-
-**Why.** Where everything works nothing is exciting. The best pages came from trouble: the coffee on the white shirt, Filch with ink in his eye.
-
-**Today.**
-- The dice (`luckOf`), the skills (`leanOfGap`, `skills.js`) and the difficulty have a say in how a plan ends.
-- What anybody can simply do is done (`simple`, `personSkills.js`), which is right.
-- A plan decided in one moment stops there and is played (`turns`, `entry.hangs`).
-- The player sees nothing of a risk before time passes.
-
-**What we want.**
-- **Before time passes,** a plan that is not simple says in one line what it could bring and what could go wrong. The player picks **careful, normal or bold.** Careful brings less and is safer; bold brings more and fails more often.
-- **Failure is a story, not a no.** It costs something real (trust, money, a day, a thing) and opens something: you are caught, and the one who caught you wants a favour.
-- **About a third end mixed or badly,** of those that are not simple.
-- The writer is told how it ended and what it cost, and does not decide it.
-
-**How.**
-- The line of risk is asked when the plan is set down, not when time passes, so that it costs no waiting. It must not give away what somebody hides, nor numbers of others.
-- The choice moves the dice in code. The cost of a failure is of the kinds of A3, taken away instead of given.
-- The choice is left at *normal* for whoever does not want to choose.
-
-**Done when.** A month has at least three failures one would tell a friend about, and none that only says no.
-
----
-
-### A5. The week in one look
-
-**Why.** After the last page one should know what has become of it all, and want to do something next.
-
-**Today.** The last page has three things one could do in that very moment (`could`), and there is a button for ideas (`suggestDeeds`, `personDeeds.js`). What changed is spread over *Myself*, *Chat* and the diary.
-
-**What we want.** One page after the days:
-- **What changed:** the marks of A3, money, skills that took a step.
-- **Who** has come closer or cooled, and by what (`bonds` is there already).
-- **What is open,** and until when. (Built: `DoNotForget`, `lifeComing.jsx`. Here it only has to be put together with the rest.)
-- **Three temptations** made from the player's own threads: one plain, one bold, one funny. A press makes one a plan.
-
-**How.** Everything but the temptations is read from the record, without a request. The temptations are asked behind the pages, while the player reads. New screens are built in the look of [STYLE.md](STYLE.md); it says how.
-
-**Needs.** A3.
-
-**Done when.** The player can begin the next days from this page alone, without having to think up something first.
-
----
-
-### A6. People with lives of their own
-
-**Why.** One comes back to a game for its people. Now most of them wait for the player, and want something fetched.
-
-**Today.**
-- `one.wants` is one sentence, held against what was done (`personWants.js`) and replaced when it is met.
-- Each has a portrait (`personPortrait.js`), memories, a feeling from 0 to 100, and lives on by the week (`personOthers.js`, `withOwnLives`).
-- Seen: two people with the same want; a want with its day long gone; wrong grammar in it ("to admit that he thinks her potion work is hard").
-
-**What we want.**
-- **A want of weeks:** what they are after, why, what stands in the way, and the next step. It moves on without the player, for better or worse, and one hears of it. No two want the same; one whose day is over goes.
-- **Relations in steps that are earned,** each with a scene of its own: somebody you know, a friend, one who trusts you with a secret, one who stands up for you. Also a rival, a quarrel, and making up. For somebody the player's age as well as for a boss or a parent.
-- **They have each other,** in twos and in groups, and the player can come to belong to one: from somebody they know to one they would not go without. It grows by what was gone through together, and a lie can cost it. Found by the AI and kept, not forced. (They ask the player along already, by how they feel about them: `runtime/initiative.js`.) Two friends of yours fall out, or get on without you, and you hear it from both sides.
-- **What one of them hides or goes through is written down once** and stays so (`person.facts`, which knows what the pages told): Julian's bill, or his collectors, not both.
-
-**How.**
-- Wants of weeks for the five or six closest only; the others keep a sentence.
-- The step of a relation is code: the feeling, what was lived through together and a scene that was played. It goes into the portrait, so that talks sound like it.
-- Between two others: one small record for each pair that matters, moved once a week by the same request as their own lives.
-
-**Done when.** For each of the five closest one can say what they are up to and how it changed in a month, and one relation has taken a step with a scene one remembers.
-
----
-
-### A7. Days that are not alike
-
-**Why.** Quality, and humour. Page after page of a corridor, somebody with a paper and an errand gets dull, however well it is told.
-
-**Today.** `GOES_IN` (`personChain.js`) says what goes into the free hours: a favour, an hour with somebody, two who want different things, something that goes well, a new face. The editor asks for one moment to laugh. Sentences already told are struck out, but not things, nor turns of phrase within a sentence: in one week of Tomás the dog sat on his feet, "his tail still, his ears twitching", on five pages of seven.
-
-**What we want.**
-- **Kinds of days:** an ordinary one, a trip, a party, a prank, a match, an exam, a quarrel, a quiet talk at night. The last ones are remembered, so that two of a kind do not follow each other. A scenario can add its own.
-- **One big thing every week or two,** known beforehand and looked forward to on the pages before. The player plays it: three or four turns of a scene, with a real way to lose (`entry.hangs` does this for plans).
-- **Things get tired.** What stood on many of the last pages rests for a while, unless a thread or a plan is about it. Counted by code from the pages, in any language and world.
-- **Jokes that come back.** The funniest line of a week is kept, and now and then somebody quotes it, twisted. At most three alive.
-- **The taste is the player's:** more comedy, mystery, romance, adventure or everyday life. One setting for each life, changed at any time. It goes to the plot and the editor.
-
-**How.** Kinds of days are drawn by code and given to `buildIdeasRequest`. For what is tired: nouns that stand on more than a third of the last twenty pages, given as "let these rest". Romance only between adults, and told with a closed door.
-
-**Done when.** No thing stands on more than a third of the pages of a week, two jokes last a month, and with the taste set to comedy one laughs more than with mystery.
-
----
-
-### A8. Growing into somebody
-
-**Why.** Charms from 30 to 31.5 in seven weeks is true to life and feels like nothing. After two years all of Nell's skills are nearly the same number, so she is good at nothing in particular.
-
-**Today.** `runtime/skills.js`: values from 0 to 100, talent, daily practice, a curve that flattens. In a school every subject is practised "now and then" (`schoolWork`, `lifeWorld.js`), so all of them grow alike.
-
-**What we want.**
-- **Steps one feels.** At certain points a skill gives something with a name, thought up for that person: *You can mend a charm that somebody else has broken.* It goes on the list "Yours" (A3) and the referee honours it.
-- **You become what you do.** What the player practises, chooses and is taught well grows clearly faster; what is let lie stands still.
-- **Something to win.** A scenario may name its own standings, which code counts: House points and exams, a league, a rank at work, the followers of a band. They are won and lost on pages, and others compete for them.
-
-**How.** The curve stays; what changes is how much a lesson alone is worth, and that steps are taken at fixed values (say 20, 35, 50, 65, 80). Standings are a small block in the scenario's `life` (name, who competes, what counts, when it is decided) next to `sheet` and `gauges`. The wizarding scenario is not in the repository: test the block with an invented one, too.
-
-**Needs.** A3.
-
-**Done when.** Two pupils played differently for two months are visibly different people, and one standing was won or lost by something the player did.
-
-
----
-
-## B. Lives to play and test
-
-Played by hand with the local model, on copies of saves, never on the player's own.
-
-- **A whole month of an ordinary life.** So far ten days of Tomás. Does it stay interesting without magic, and ordinary without getting dull?
-- **The school years three to seven.** Nell has come to June 1993. What to look at: does the hidden story hold, how long does a turn get, do people grow older.
-- **Lives nobody has tried:** an old person, a child of eight, a poor one, a famous one, somebody in 1200, and one in Spanish throughout. (Verbs after "you" and the count of ornaments in `personBest.js` know only English.)
-- **With the 9B and a hosted model** since pages are told several times: the 9B may be the better choice for whoever does not want to wait.
-
-## C. Worlds to live in
-
-- **The world of a life in the Scenario Editor.** A scenario can have a cast one can live as, a hidden story with its days, places, school years, letters and a guide to its tone (`runtime/lifeWorld.js`, [docs/playing-a-person.md](docs/playing-a-person.md)). Only the guide can be edited in the app (`LifeGuideEditor.jsx`); all else is a script written by hand. Wanted: the cast first (name, who they are, what they want, their skills), then the story's points with day, place and what they need, then the rest. *Done when* somebody who does not program can make a small world with five people and three points of a story.
-- **A second world made with it,** to see what only fits a school of magic: a ship, a court, a newsroom.
-
-## D. Governments
-
-A government gets less testing than a person for now. What the threads of a life and A3 bring is worth having there as well: open matters with a day, and orders whose consequences come back later.
-
-- **What was promised, broken or used.** Promises of a campaign, a trade deal broken, a secret used against somebody. Today the player writes it in an order or a chat, and the AI judges; no code keeps it, so it is forgotten. A record like the threads of a life would do for all three.
-- **Home politics for other countries.** Partners, streets and armies are the player's country's alone (`runtime/homePolitics.js`); others change governments only by the news. Begin with the neighbours and the great powers.
-- **Governments that remember each other,** and not only the player (`runtime/courts.js` keeps `memory` of what the player did).
-- **What a new leader does with old grudges.** New leaders come with aims of their own (`leadersRequest.js`), and the country's memory stays as it was. An election could soften it, a coup turn it round.
-- **All found secrets in one place,** across all countries. Today each stands with its own country (`governmentMind.jsx`).
-- **The player's own secrets found out by others,** by the same rules as theirs (`PLAN_KINDS`, `FOUND_BY` in `courts.js`).
-- **Aims, memories and secrets of governments with a hosted model** as well, which writes a turn in one answer. Today only with a local one.
-- **Parties of more countries in the 2026 scenario.** Argentina, the United States, the United Kingdom, Germany and Spain have theirs (`scripts/presets/modern-day-2026.data.mjs`). Next: France, Italy, Brazil, India, Japan, Mexico, Canada, Poland.
-- **Seats that change hands:** the ten elected members of the Security Council, a union's presidency, the G20's chair. They stay as the scenario set them.
-
-## E. War
-
-- **Landings from the sea.** Written ("land troops from the sea", `localWar.js`), never tested with a local model.
-- **An ally calls the player.** Allies come to each other's aid (`runtime/alliances.js`; tested with NATO and Croatia). Not tested: the player is asked to come, and what it costs to say no.
-- **Wars between others, begun by them,** with a local model. A government's secret plan can end in a border crisis and not in an attack: `PLAN_KINDS` would need a kind that becomes a front order (`border: A / B`, which the engine knows already).
-- **Partisans and refugees** as events of their own in occupied regions. Today holding them costs money and security (`runtime/occupation.js`).
-- **How a war is fought and what the world thinks of it:** cities bombed, prisoners, a truce kept, and reputation moved by it.
-- **Peace terms in an order.** The player can offer "each keeps what it holds" and "the old borders" (`TALKS` in `localWar.js`). Reparations can be asked of them, but not by them. Missing: reparations and a region handed over, in the player's own words.
-
-## F. News and Rostra
-
-- **More pages in the newspaper** (`runtime/newspaper.js`, `GameUI/newspaper.jsx`): letters from readers, a page for a war, how papers of other countries tell the same event. For a person: the paper of their town.
-- **A journalist who remembers.** Follows what the player promised and brings it up weeks later. Rests on the record of promises (D).
-- **Hidden matters that leak** on Rostra before the government itself learns of them.
-
-## G. Speed with a local model
-
-- **The home affairs of a turn** (`submit_home_affairs`, `localHomeAffairs.js`) read 39,000 characters when last measured, most of it the form written out. A shorter outline would save some seconds of each turn of a government.
-- **Fold the history behind the turn.** `tellLocalHistory` (`gameplay.js`) runs before the turn is shown. It could run once the player is reading.
-- **A person's turn** is at its five minutes (section A). Look for what could be asked at the same time, or behind the pages.
-
-## H. The app
-
-- **Translations.** 22 languages, each about 1,300 of 16,445 strings behind English (`public/lang/`): the new look, the screens of a person, results, decisions and the minds of governments.
-- **Orbis as an app to install.** The installers and the Android app have not been built or tried since the name changed.
-- **Places named twice.** A road in Santa Fe, Argentina, was drawn in New Mexico. For units the country that orders decides (`prefer` in `gameplay.js`); check that it holds for roads and works, too.
-- **Looking things up.** If the local server passed `tools` through, a local model could look up facts as hosted ones do. That change belongs in the server.
+Done when keyboard-only play can go from a conversation to its list and then to the map, cancel an order edit without closing Actions, and back out of difficulty without losing the new character. Check focus returns to the opener, no focus can move behind a modal and typing with an input method never dismisses a panel.
 
 ## Set aside
 
 Decided against for now, so that nobody takes them up by mistake.
+
+- **Five-minute target for a two-week local turn.** The original 35B took 536.7 seconds on a fresh start and 583.3 seconds in an established game with the country and world running. The target was missed. Even subtracting every page draft and vote left more than 300 seconds in both traces. Keep the quality and memory checks. Revisit the target if model throughput changes or a different way to generate the same amount of story proves faster.
 
 - The built-in 2016 scenario ("Modern Day"): it has no alliances and no relations, and stays so. The 2026 one is the one that is cared for.
 - The sign for money: "$" in every country is fine.

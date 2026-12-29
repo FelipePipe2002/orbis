@@ -1,5 +1,5 @@
 /*! Open Historia — the related-events vectors kept on this device © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-// One vector per event of a game, for related past events
+// One vector per event of a game and embedding model, for related past events
 // (Game/AI/relatedEvents.js), in IndexedDB. Each record is keyed "<gameId>:<eventId>" and holds the
 // hash of what was embedded (embeddingModels.js contentHash), so an event
 // that changed, or a vector of another model, is embedded again.
@@ -12,6 +12,8 @@
 // chats, so the stores have no migrations. A version that changes a shape
 // deletes the database and starts again (the name carries the version).
 
+import { EMBEDDING_MODEL_ID } from "./embeddingModels.js";
+
 // i18n-ignore: storage names.
 export const EVENT_VECTOR_DB = "oh-event-vectors-v1";
 export const CHAT_VECTOR_DB = "oh-chat-vectors-v1";
@@ -20,6 +22,11 @@ const BY_GAME = "byGame";
 
 export const vectorKey = (gameId, eventId) => `${gameId}:${eventId}`;
 export const chatVectorKey = (gameId, chatId, chunk) => `${gameId}:${chatId}:${chunk}`;
+
+// Existing rows were all made by the bundled model. Keep its keys unchanged.
+// Other models have their own rows, but the same byGame index, so deleting a
+// game clears every copy. A route id never contains a key or other credentials.
+const modelKey = (key, modelId) => modelId === EMBEDDING_MODEL_ID ? key : JSON.stringify([modelId, key]);
 
 const request = (operation) =>
   new Promise((resolve, reject) => {
@@ -62,7 +69,10 @@ const openVectorDatabase = (idb, name) => {
   const store = async (mode) => (await db()).transaction(STORE, mode).objectStore(STORE);
   return {
     store,
-    rowsOf: async (gameId) => (await request((await store("readonly")).index(BY_GAME).getAll(String(gameId)))) || [],
+    rowsOf: async (gameId, modelId) => {
+      const rows = await request((await store("readonly")).index(BY_GAME).getAll(String(gameId)));
+      return (rows || []).filter(row => (row?.modelId ?? EMBEDDING_MODEL_ID) === modelId);
+    },
     async removeGame(gameId) {
       const objects = await store("readwrite");
       const keys = await request(objects.index(BY_GAME).getAllKeys(String(gameId)));
@@ -84,24 +94,24 @@ export const openEventVectorStore = (idb = globalThis.indexedDB) => {
   const base = openVectorDatabase(idb, EVENT_VECTOR_DB);
   return Object.freeze({
     // Every vector of a game: Map(eventId → { hash, vector }).
-    async readGame(gameId) {
+    async readGame(gameId, modelId = EMBEDDING_MODEL_ID) {
       const out = new Map();
-      for (const row of await base.rowsOf(gameId)) {
+      for (const row of await base.rowsOf(gameId, modelId)) {
         if (row?.eventId && row.vector) out.set(row.eventId, { hash: row.hash, vector: row.vector });
       }
       return out;
     },
     // [{ eventId, hash, vector }] of one game.
-    async write(gameId, rows) {
+    async write(gameId, rows, modelId = EMBEDDING_MODEL_ID) {
       const objects = await base.store("readwrite");
       await Promise.all(rows.map((row) => request(objects.put(
-        { gameId: String(gameId), eventId: String(row.eventId), hash: row.hash, vector: row.vector },
-        vectorKey(gameId, row.eventId),
+        { gameId: String(gameId), modelId, eventId: String(row.eventId), hash: row.hash, vector: row.vector },
+        modelKey(vectorKey(gameId, row.eventId), modelId),
       ))));
     },
-    async remove(gameId, eventIds) {
+    async remove(gameId, eventIds, modelId = EMBEDDING_MODEL_ID) {
       const objects = await base.store("readwrite");
-      await Promise.all([...eventIds].map((eventId) => request(objects.delete(vectorKey(gameId, eventId)))));
+      await Promise.all([...eventIds].map((eventId) => request(objects.delete(modelKey(vectorKey(gameId, eventId), modelId)))));
     },
     // A deleted game's vectors (runtime/library.js removeGame).
     removeGame: base.removeGame,
@@ -116,26 +126,26 @@ export const openChatVectorStore = (idb = globalThis.indexedDB) => {
   const base = openVectorDatabase(idb, CHAT_VECTOR_DB);
   return Object.freeze({
     // Every chunk vector of a game: Map("chatId:chunk" → { chatId, chunk, hash, vector }).
-    async readGame(gameId) {
+    async readGame(gameId, modelId = EMBEDDING_MODEL_ID) {
       const out = new Map();
-      for (const row of await base.rowsOf(gameId)) {
+      for (const row of await base.rowsOf(gameId, modelId)) {
         if (!row?.chatId || !row.vector || !Number.isInteger(row.chunk)) continue;
         out.set(`${row.chatId}:${row.chunk}`, { chatId: row.chatId, chunk: row.chunk, hash: row.hash, vector: row.vector });
       }
       return out;
     },
     // [{ chatId, chunk, hash, vector }] of one game.
-    async write(gameId, rows) {
+    async write(gameId, rows, modelId = EMBEDDING_MODEL_ID) {
       const objects = await base.store("readwrite");
       await Promise.all(rows.map((row) => request(objects.put(
-        { gameId: String(gameId), chatId: String(row.chatId), chunk: Number(row.chunk), hash: row.hash, vector: row.vector },
-        chatVectorKey(gameId, row.chatId, row.chunk),
+        { gameId: String(gameId), modelId, chatId: String(row.chatId), chunk: Number(row.chunk), hash: row.hash, vector: row.vector },
+        modelKey(chatVectorKey(gameId, row.chatId, row.chunk), modelId),
       ))));
     },
     // Keys as readGame gives them ("chatId:chunk").
-    async remove(gameId, keys) {
+    async remove(gameId, keys, modelId = EMBEDDING_MODEL_ID) {
       const objects = await base.store("readwrite");
-      await Promise.all([...keys].map((key) => request(objects.delete(`${gameId}:${key}`))));
+      await Promise.all([...keys].map((key) => request(objects.delete(modelKey(`${gameId}:${key}`, modelId)))));
     },
     removeGame: base.removeGame,
     close: base.close,

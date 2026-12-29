@@ -2,6 +2,7 @@
 import { Button, Icon, Label, Panel } from "./orbis/parts.jsx";
 import { guidePreferences } from "./guideInvitation.js";
 import "./orbis/settings.css";
+import { ModelRoles } from "./ModelRoles.jsx";
 import { Tool } from "./orbis/Frame.jsx";
 import React, { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -30,6 +31,7 @@ import {
     getFallbackList,
     getProviderMeta,
     getRateLimitPolicy,
+    getRoleModels,
     getReasoningEnabled,
     getRecentModels,
     getResolvedFallbackList,
@@ -915,6 +917,7 @@ const readFallbackView = () => {
             status: getEntryStatus(entry.id, at),
         })),
         rateLimitPolicy: getRateLimitPolicy(),
+        roleModels: getRoleModels(),
     };
 };
 
@@ -1226,7 +1229,7 @@ const FillPanel = ({ connections, onDone }) => {
     );
 };
 
-const FallbackListSection = () => {
+const FallbackListSection = ({ onAdvanced }) => {
     const view = useFallbackView();
     const [editingId, setEditingId] = useState(null);
     const [filling, setFilling] = useState(false);
@@ -1256,9 +1259,13 @@ const FallbackListSection = () => {
     };
 
     return (
+        <>
+        <SettingsSection title="Models by role" description="Choose a shared default, then change only the roles you want. For example, give government games their own model.">
+            <ModelRoles entries={entries} connections={connections} settings={view.roleModels} onAdvanced={onAdvanced} />
+        </SettingsSection>
         <SettingsSection
         title="Models"
-        description="Backup models: when one runs out, the next one takes over. Every AI call starts at the top of the list and moves down only when a model can't answer — including the call right after a busy moment, so a model is back in use the moment it can answer again. One that has used up its allowance is passed over until it resets, and tried again only if nothing else answers."
+        description="The first model is the default until you choose another. If a model cannot answer, Orbis tries this list in order, including any online providers."
         >
         {entries.length === 0 && (
             <div style={{ ...helperStyle, marginTop: 0, marginBottom: "0.7rem" }}>No models yet. Add one to let the game write turns and replies.</div>
@@ -1323,6 +1330,7 @@ const FallbackListSection = () => {
         Mix a free key with a paid one, or with a local model. Each key is used under its provider's terms.
         </div>
         </SettingsSection>
+        </>
     );
 };
 
@@ -1418,7 +1426,7 @@ const TaskPicks = () => {
                     <div key={key} style={fieldGroupStyle}>
                     <label style={labelStyle}>{label}</label>
                     <select value={withConnection.some((entry) => entry.id === picks[key]) ? picks[key] : ""} onChange={(event) => update(key, event.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-                    <option value="" style={{ color: "var(--orb-text)" }}>Start at the top of the list</option>
+                    <option value="" style={{ color: "var(--orb-text)" }}>Follow role settings</option>
                     {withConnection.map((entry, index) => (
                         <option key={entry.id} value={entry.id} style={{ color: "var(--orb-text)" }}>{index + 1}. {entry.resolved.label}</option>
                     ))}
@@ -3043,8 +3051,8 @@ const SettingsWorkspace = ({
 
             {activeSection === "ai" && (
                 <>
-                {gameOpen && <SettingsSection title="Your rules for this game" description="What the AI must always hold to or write down in the game that is open."><KeptRules /></SettingsSection>}
-                <FallbackListSection />
+                {forGame && gameOpen && <SettingsSection title="Your rules for this game" description="What the AI must always hold to or write down in the game that is open."><KeptRules /></SettingsSection>}
+                <FallbackListSection onAdvanced={() => onSectionChange("advanced")} />
                 <ConnectionsSection />
                 <ReasoningSection />
                 <RequestBudgetSection />
@@ -3082,7 +3090,7 @@ const SettingsWorkspace = ({
                 <>
                 <SettingsSection
                 title="Per-task models"
-                description="Route individual AI tasks to a cheaper or a stronger model from your list. A task tries its pick first, then the list from the top, so it only fails when every model is used up."
+                description="These choices take priority over Models by role in AI settings. If the chosen model cannot answer, Orbis tries the backup list in order."
                 right={(
                     <button
                     type="button"

@@ -96,7 +96,7 @@ test("a player's typed order reaches their troops through the function the skip'
   assert.equal(read("./frontApply.js").includes("COMMAND_WORDS"), false);
   assert.match(skip, /const foughtBefore = await forecastTurnFronts\(\{\s*world: bundle\.world,/);
   assert.match(skip, /if \(frontsForecast\) frontsForecast\.orderFunction = segmentCount === 1 && plannedActionCount > 0;/);
-  assert.match(skip, /lookups: withFrontOrderFunction\(buildTaskLookups\(segmentBundle\), frontOrderCall\(context\)\),/);
+  assert.match(skip, /lookups: withFrontOrderFunction\(buildTaskLookups\(segmentBundle, \{ taskKey: skipTaskKey \}\), frontOrderCall\(context\)\),/);
   assert.match(skip, /frontsGiven: normalizeArray\(context\.variables\?\.frontsForecast\?\.given\),/);
   assert.match(skip, /givenOrders: normalizeArray\(result\.frontsGiven\),/);
   // (It is no lookup: the lookup directive is not said for it alone.)

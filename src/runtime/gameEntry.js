@@ -1,4 +1,4 @@
-/*! Open Historia — whether a game has been opened since the page started © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
+/*! Open Historia — whether a game is open for play © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 // The app starts on the main menu and loads no game there (the owner,
 // 2026-10-13: "make your current game not load on startup anymore, make it so
 // you need to manually click play for it to open the game"). The library still
@@ -7,7 +7,7 @@
 // and the game's whole UI behind the menu. Somebody who wanted another game,
 // or only the menu, paid for all of it.
 //
-// So one fact, kept here: has the player opened a game since this page loaded?
+// So one fact, kept here: is a game open for play?
 //   - App.jsx mounts the map, and starts the map's warm-ups
 //     (runtime/preload.js), only once it is true, and its startup screen no
 //     longer waits for a world to be drawn;
@@ -30,9 +30,9 @@
 // is entered yet: the cover is up (main.jsx `awaitingGame`), and a flow that
 // fails opens the menu again.
 //
-// It is unset only when the open game is archived or deleted (leaveGame): the
-// next game is not opened in its place, and waits for a Play like the first.
-// Leaving a game for the menu keeps that game loaded behind the menu.
+// Leaving, archiving or deleting the game unsets it. The next game waits
+// for Play, even when it is the game just left. Opening Game Management as
+// a panel over a game keeps that game mounted until the player leaves.
 // It lives in this module and nowhere else (no storage), so a page that is
 // opened starts on the menu again. One opened on a game's own address, a reload
 // in the middle of it above all, opens that game at once (appRoute.js; the
@@ -62,7 +62,7 @@ export const subscribeGameEntry = (listener) => {
 
 export const useGameEntered = () => useSyncExternalStore(subscribeGameEntry, hasEnteredGame, hasEnteredGame);
 
-// Tests only: a page never goes back to "no game opened".
+// Tests only: simulate an entirely fresh page, listeners included.
 export const resetGameEntryForTests = () => {
   entered = false;
   listeners.clear();

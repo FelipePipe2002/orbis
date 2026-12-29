@@ -175,7 +175,7 @@ export const rateMilitaryBatch = async (options = {}, { call = null } = {}) => {
     typeof call === "function" ? call : import("./main.jsx").then((module) => module.callAI),
     import("./jsonSalvage.js"),
   ]);
-  const response = await ask(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], { reasoningEnabled: false, logLabel: "military figures" });
+  const response = await ask(systemPrompt, [{ role: "user", parts: [{ text: userMessage }] }], { taskKey: "countryStatSheet", reasoningEnabled: false, logLabel: "military figures" });
   const rawText = typeof response === "string" ? response : clean(response?.rawText);
   const read = readMilitaryRatings(response?.toolInput ?? extractJsonPayload(rawText), asked);
   if (read.length === 0) throw new Error("The AI's answer had no figures the game could use.");

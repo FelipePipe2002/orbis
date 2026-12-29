@@ -56,7 +56,7 @@ const fresh = async () => {
 
 // ---- the store ----------------------------------------------------------------------
 
-test("a page starts with no game entered, and a game is entered once and for good", () => {
+test("a page starts with no game entered, and repeated entry is a single transition", () => {
   entry.resetGameEntryForTests();
   assert.equal(entry.hasEnteredGame(), false);
   let heard = 0;
@@ -68,7 +68,7 @@ test("a page starts with no game entered, and a game is entered once and for goo
   assert.equal(entry.hasEnteredGame(), true);
   assert.equal(heard, 1);
   assert.equal(stoppedHeard, 0, "a listener that stopped hears nothing");
-  // Another game opened, the menu gone back to and left again: still entered, and nobody is woken for it.
+  // A second entry without leaving, for example after looking in Game Management.
   entry.enterGame();
   assert.equal(heard, 1);
   assert.equal(entry.hasEnteredGame(), true);
@@ -79,7 +79,7 @@ test("it is kept in the page and nowhere else, so every page load starts on the 
   const source = read("./gameEntry.js").replace(/^\s*\/\/.*$/gm, "");
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|document\.cookie/);
   assert.match(source, /let entered = false;/);
-  // Only leaving the open game (archived or deleted) and the test's own reset take it back.
+  // Only leaving the open game and the test's own reset take it back.
   assert.equal(source.match(/entered = false/g).length, 3);
   assert.match(source, /export const leaveGame = \(\) => \{\s+if \(!entered\) return;\s+entered = false;/);
 });
@@ -106,6 +106,22 @@ test("reading the library enters nothing: the active game is only the one last p
   await fresh();
   assert.equal(library.getLibraryState().activeGameId, "last-played");
   assert.equal(entry.hasEnteredGame(), false);
+});
+
+test("leaving returns to the menu without changing the library, then the same game can be played again", async () => {
+  await fresh();
+  await library.activateGame("another");
+  const changes = [];
+  const stop = entry.subscribeGameEntry(() => changes.push(entry.hasEnteredGame()));
+  const before = requests.length;
+  entry.leaveGame();
+  entry.leaveGame();
+  assert.equal(entry.hasEnteredGame(), false);
+  assert.equal(requests.length, before, "leaving must not edit the game or library");
+  assert.equal(library.getLibraryState().activeGameId, "another");
+  await library.activateGame("another");
+  stop();
+  assert.deepEqual(changes, [false, true]);
 });
 
 test("Play on another game enters it once it is the library's active game, not before", async () => {
@@ -159,6 +175,24 @@ const app = read("../App.jsx");
 const main = read("../Game/GameUI/main.jsx");
 const menu = read("../Game/GameUI/libraryBar.jsx");
 const cover = read("../Game/GameUI/gameLoadingScreen.jsx");
+
+test("both Leave buttons return to Games with fresh panels, and the main menu never mounts the rules editor", () => {
+  const exits = menu.match(/<(?:Button|Tool)\b[^>]*onClick=\{exitToMenu\}[^>]*>/g) ?? [];
+  assert.equal(exits.length, 2);
+  assert.match(menu, /const exitToMenu = \(\) => \{\s*if \(isSimulationBusy\(\)\) return;\s*setMenuPlace\(\{ tab: "games" \}\);\s*setMenuOpen\(true\);\s*leaveGame\(\);\s*\};/);
+  assert.match(menu, /const turnRunning = useTurnRunning\(gameEntered && !menuOpen\);/);
+  for (const exit of exits) {
+    assert.match(exit, /disabled=\{turnRunning\}/);
+    assert.match(exit, /title=\{exitTitle\}/);
+  }
+  assert.match(app, /key=\{`ui-\$\{activeGameId \|\| "default"\}-\$\{gameEntered \? "play" : "menu"\}`\}/);
+  assert.match(menu, /<Tag>\{gameEntered \? "Current Game" : "Last Played"\}<\/Tag>/);
+  assert.match(main, /\{gameEntered && !mainMenuOpen && <SettingsButton\b/);
+  const settings = read("../Game/GameUI/settings.jsx");
+  assert.match(settings, /const forGame = scope !== "app";/);
+  assert.match(settings, /\{forGame && gameOpen && <SettingsSection [^>]+><KeptRules \/>/);
+  assert.equal(settings.match(/<KeptRules\b/g).length, 1);
+});
 
 test("App.jsx mounts the map only once a game is entered", () => {
   assert.match(app, /const gameEntered = useGameEntered\(\);/);

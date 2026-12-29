@@ -7,6 +7,8 @@ import {
     ZAI_DEFAULT_MODEL,
     entryServesCall,
     fallbackStateStore,
+    firstModelForTask,
+    getEmbeddingRoute,
     getConnections,
     getEntryStatus,
     getRateLimitPolicy,
@@ -41,7 +43,8 @@ import { MIN_CACHEABLE_PREFIX_CHARS, renderTemplateCached, splitSystemPromptForC
 import { chatModelsFrom, looksLikeModelFilePath, resolveServedModelId } from "./modelIds.js";
 import { RELAY_CUT_OFF_MESSAGE, isRelayRefusal, isRelayUnreachable, relayUnreachableReason, withRelayCutoffHint } from "./relayResponse.js";
 import { attachLookupRound, attachCallMetrics, attachRequestOutcome, finishAiRecord, isTelemetryEnabled, startAiRecord  } from "./telemetry.js";
-import { JSON_URLS, loadRegionCatalog, readJson } from "../../runtime/assets.js";
+import { embeddingModelFor } from "./vectorReader.js";
+import { JSON_URLS, isCharacterGameCached, loadRegionCatalog, readJson } from "../../runtime/assets.js";
 import { describePlayerGroupForPrompt, normalizeGroups } from "../../runtime/groups.js";
 import { isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
 import { describePuppetBriefing, describeRole, livePuppetsFor, puppetBriefingFor } from "../../runtime/puppets.js";
@@ -493,8 +496,7 @@ function getGeminiStreamUrl(model, apiKey) {
 // skip's events are shown as they are written.
 export const geminiDeclaresTaskFunction = (taskKey, { watched = false } = {}) => {
     try {
-        const { entries, preferredEntryId } = resolveTaskFallbackEntries(taskKey);
-        const entry = entries.find((candidate) => candidate.id === preferredEntryId) ?? entries[0];
+        const entry = firstModelForTask(taskKey, isCharacterGameCached());
         if (entry?.provider !== "gemini") return false;
         const model = normalizeGeminiModel(entry.model) || GEMINI_DEFAULT_MODEL;
         return !geminiAnswersAsText(model, { watched });
@@ -1139,7 +1141,7 @@ const zaiModelId = model => !looksLikeModelFilePath(model) && /^[\w.-]+$/.test(m
 // What a server offers the game, for the model list in Settings and the setup
 // prompt (GameUI/ServerModelPicker.jsx). Asked afresh every time: the player
 // presses Refresh because the list changed. A refusal carries its `status`.
-export async function listServerChatModels({ provider, endpoint = "", apiKey = "", signal } = {}) {
+export async function listServerModels({ provider, endpoint = "", apiKey = "", signal } = {}) {
     const zai = provider === "zai";
     const base = zai ? ZAI_API_ENDPOINT : normalizeEndpoint(endpoint);
     const response = await providerFetch(`${base}/models`, {
@@ -1152,33 +1154,47 @@ export async function listServerChatModels({ provider, endpoint = "", apiKey = "
         const payload = zai ? {} : await readErrorPayload(response);
         throw Object.assign(new Error(extractErrorMessage(payload, `The server answered ${response.status}.`)), { status: response.status });
     }
-    const models = chatModelsFrom((await response.json())?.data);
-    return zai ? models.filter(model => zaiModelId(model.id)) : models;
+    const data = (await response.json())?.data;
+    const models = chatModelsFrom(data);
+    const embeddings = provider === "openai-compatible" && endpointIsLocal(endpoint) && Array.isArray(data)
+        ? data.filter(item => item?.type === "embedding" && typeof item.id === "string" && item.id.trim())
+            .map(item => ({ id: item.id, loaded: item.loaded === true }))
+        : [];
+    return { chat: zai ? models.filter(model => zaiModelId(model.id)) : models, embeddings };
+}
+
+export async function listServerChatModels(options) {
+    return (await listServerModels(options)).chat;
 }
 
 // Vectors of some texts from an embedding model the player's own server offers (Local AI Studio, whose list says
 // what each model is for): { model, vectors }, or null where it offers none that `choose` knows. The server
-// that answers the game, and only one on the player's computer or network.
+// must be on the player's computer or network, even for an explicit pick.
 const EMBEDDERS_TTL_MS = 5 * 60 * 1000;
-const embeddersCache = new Map(); // endpoint -> { at, model }
-export async function embedWithServer(texts, { choose, signal } = {}) {
-    const top = getResolvedFallbackList()[0];
-    if (top?.provider !== "openai-compatible" || !endpointIsLocal(top.endpoint)) return null;
+const embeddersCache = new Map();
+export async function embedWithServer(texts, { choose, signal, route = getEmbeddingRoute() } = {}) {
+    const top = route.connection;
+    if (route.mode === "builtin" || top?.provider !== "openai-compatible" || !endpointIsLocal(top.endpoint)) return null;
     const endpoint = normalizeEndpoint(top.endpoint);
     const headers = { "Content-Type": "application/json", ...(String(top.apiKey ?? "").trim() ? { Authorization: `Bearer ${top.apiKey}` } : {}) };
-    let known = embeddersCache.get(endpoint);
-    if (!known || Date.now() - known.at > EMBEDDERS_TTL_MS) {
+    let known = route.mode === "server" ? { model: embeddingModelFor(route.model) } : embeddersCache.get(route.id);
+    if (!known || (route.mode === "auto" && Date.now() - known.at > EMBEDDERS_TTL_MS)) {
         const response = await providerFetch(`${endpoint}/models`, { method: "GET", headers, signal });
         known = { at: Date.now(), model: response.ok ? choose((await response.json())?.data) : null };
-        embeddersCache.set(endpoint, known);
+        embeddersCache.set(route.id, known);
     }
     if (!known.model) return null;
     const response = await providerFetch(`${endpoint}/embeddings`, { method: "POST", headers, payload: { model: known.model.id, input: texts, keep_alive: "10m" }, signal });
     if (!response.ok) {
-        embeddersCache.delete(endpoint);
+        embeddersCache.delete(route.id);
         throw new Error(extractErrorMessage(await readErrorPayload(response), `The server answered ${response.status}.`));
     }
-    const rows = [...((await response.json())?.data ?? [])].sort((one, other) => one.index - other.index);
+    const result = await response.json();
+    if (result.model && result.model !== known.model.id) throw new Error("Unexpected embedding model.");
+    const rows = [...(result?.data ?? [])].sort((one, other) => one.index - other.index);
+    if (rows.length !== texts.length || rows.some((row, i) => row.index != null && row.index !== i)) {
+        throw new Error("Incomplete embedding response.");
+    }
     return { model: known.model, vectors: rows.map((row) => Float32Array.from(row.embedding)) };
 }
 
@@ -3137,7 +3153,7 @@ export async function callAI(systemPrompt, history, opts = {}) {
         systemPrompt = `${systemPrompt}\n\n${directive}`;
     }
 
-    const { entries, preferredEntryId } = resolveTaskFallbackEntries(providerOpts.taskKey);
+    const { entries, preferredEntryId } = resolveTaskFallbackEntries(providerOpts.taskKey, null, Boolean(String(savedWorld?.person?.name ?? "").trim()));
     // The settings may have changed while the game and world were read.
     if (["personStakes", "personRecap"].includes(providerOpts.taskKey) && (savingRequests() || !allLocalModels(entries))) return null;
     // Named for where the call STARTS; the answer names who actually answered.
@@ -3772,7 +3788,7 @@ ${lines.length ? lines.join("\n") : "No country is known to direct another."}`;
 const advisorGroupCount = (world) => (isActiveFeatureEnabled("groups") ? Object.keys(normalizeGroups(world?.groups)).length : 0);
 // Nor with Local AI Studio, which passes no functions on to its models: the advisor
 // would be told of functions it does not have.
-const advisorGroupFunctionsAllowed = () => !savingRequests() && !isLocalAiStudio(getResolvedFallbackList()[0]) && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
+const advisorGroupFunctionsAllowed = () => !savingRequests() && !isLocalAiStudio(firstModelForTask("advisor", isCharacterGameCached())) && getMapSettingDefaultOn(MAP_SETTING_KEYS.lookupFunctions);
 // The map indexed for the lookups, the player's government asking, not the
 // narrator (audience.js).
 const advisorGroupContext = ({ world, player }) => loadRegionCatalog().catch(() => []).then((regions) => buildLookupContext({
@@ -3890,6 +3906,7 @@ async function buildAdvisorSystemPrompt({ recipient = null } = {}) {
     const lastQuestion = [...(Array.isArray(advisorData) ? advisorData : [])].reverse()
         .find((message) => message?.role === "user" && String(message?.text || "").trim());
     const pastTalks = await findPastTalks({ game: gameData, world: worldData, chats: chatData, actions: actionData }, {
+        role: "advisor",
         about: lastQuestion ? [String(lastQuestion.text)] : [],
         focus: false,
     });
@@ -4060,6 +4077,7 @@ export async function buildDiplomaticSystemPrompt(countries, playerCountry, spea
     // in, a moment at most, on this device.
     const thread = threadId ? ownChats.find((chat) => String(chat?.id || "") === threadId) : null;
     const pastTalks = await findPastTalks({ game: gameData, world: worldData, chats: otherOwnChats, actions: actionData }, {
+        role: "diplomacy",
         addressed: speaker ? [participantName(speaker)].filter(Boolean) : [],
         about: (thread?.messages || []).slice(-3).map((message) => String(message?.text || "")).filter(Boolean),
         openChatId: threadId,
@@ -4534,7 +4552,7 @@ export async function sendDiplomaticMessageOnceOff({ playerMessage, speakingAs, 
 // fall back mid-request — and a refused submission runs the task synchronously,
 // through the list as usual.
 const batchEntryFor = (taskKey) => {
-    const { entries, preferredEntryId } = resolveTaskFallbackEntries(taskKey);
+    const { entries, preferredEntryId } = resolveTaskFallbackEntries(taskKey, null, isCharacterGameCached());
     const ready = (entry) => getEntryStatus(entry.id).status === "ready";
     return entries.find((entry) => entry.id === preferredEntryId && ready(entry)) ?? entries.find(ready) ?? null;
 };

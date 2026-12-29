@@ -9,8 +9,8 @@ const request = (action) => fetch("/api/app-update/" + action, {
   headers: { "X-Orbis-Local": "1" },
 });
 
-// A game remains loaded behind the menu after Exit Game. Its unsent messages
-// and other drafts are still there. Only an untouched session can auto-restart.
+// Game Management can open the menu over a game with unsent drafts.
+// Only after Leave closes that session is the menu safe to auto-restart.
 export default function LocalDesktopUpdate({ gameEntered }) {
   const [state, setState] = useState("idle");
   useEffect(() => {

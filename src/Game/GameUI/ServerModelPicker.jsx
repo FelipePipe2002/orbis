@@ -95,6 +95,9 @@ export const ServerModelPicker = ({ provider = "openai-compatible", endpoint = "
         </select>
         <button type="button" className="oh-tap-row" onClick={refresh} disabled={zai && (!apiKey.trim() || state === "loading")} style={{ ...styles.button, flexShrink: 0 }}>Refresh</button>
       </div>
+      {local && state === "ready" && models.length > 0 && value?.trim() && !listed && (
+        <div role="status" style={styles.helper}>This server does not list the saved model. Choose a model above or refresh after installing it.</div>
+      )}
       {(message || models.some((model) => model.loaded)) && (
         <div role="status" style={styles.helper}>{message || "The model marked ● is loaded now."}</div>
       )}

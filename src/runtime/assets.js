@@ -1078,6 +1078,9 @@ const startJsonRequest = (url, { signal, store }) => (async () => {
   });
 
 // Did the document come back, or is this a defaultValue served after a failed read?
+// Match the world currently open, including a freshly primed game.
+export const isCharacterGameCached = () => Boolean(String(jsonValueCache.get(JSON_URLS.world)?.person?.name ?? "").trim());
+
 export const jsonReadSucceeded = (url) => jsonLoadedUrls.has(url);
 
 // clone: false is safe because the payload is discarded here, and size reads

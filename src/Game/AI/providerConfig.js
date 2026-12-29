@@ -1,5 +1,6 @@
 /*! Open Historia — portions (reasoning-effort toggle persistence) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { logDebugEvent, logSettingMessage, setDebugLogContext } from "../../runtime/debugLog.js";
+import { endpointIsLocal } from "./localEndpoint.js";
 import { entryStatus } from "./fallbackRunner.js";
 import { FORMER_TASK_KEYS, readUnderTaskKey } from "./formerTaskKeys.js";
 import { BACKGROUND_REQUEST, SKIP_SPENDERS, spenderBase } from "./requestBudget.js";
@@ -466,6 +467,7 @@ function readStoredPresets() {
 
 const CONNECTIONS_KEY = "ai_connections";
 const FALLBACK_LIST_KEY = "ai_fallback_list";
+const ROLE_MODELS_KEY = "ai_role_models";
 const TASK_PICKS_KEY = "ai_task_picks";
 const RATE_LIMIT_POLICY_KEY = "ai_fallback_rate_limit";
 const ENTRY_STATES_KEY = "ai_fallback_states";
@@ -796,7 +798,14 @@ export function agentHasEntryBelow(at = Date.now()) {
 }
 
 export function isFallbackListConfigured() {
-    return getResolvedFallbackList().some(entryIsConfigured);
+    const entries = getResolvedFallbackList();
+    if (entries.some(entryIsConfigured)) return true;
+    if (!entries.length) return false;
+    const models = getRoleModels();
+    return MODEL_ROLES.some(role => {
+        const chosen = roleEntry(role, entries, models);
+        return chosen && entryIsConfigured(chosen);
+    });
 }
 
 const saveConnections = (connections) => {
@@ -1050,6 +1059,9 @@ export function updateConnection(id, patch) {
     // its entries goes; any other edit clears only Unusable.
     const newAllowance = next.apiKey !== before.apiKey || next.endpoint !== before.endpoint || next.provider !== before.provider;
     for (const entry of entriesUsingConnection(id)) clearMarks(entry.id, newAllowance ? [] : KEPT_WHILE_THE_ALLOWANCE_IS_THE_SAME);
+    for (const { chat } of Object.values(getRoleModels())) {
+        if (chat?.connectionId === id) clearMarks(localChoiceId(chat), newAllowance ? [] : KEPT_WHILE_THE_ALLOWANCE_IS_THE_SAME);
+    }
     for (const field of Object.keys(CONNECTION_EDIT_LOG)) {
         if (next[field] !== before[field]) {
             logSettingMessage(`connection:${id}:${field}`, `AI connection "${connectionDisplayName(next)}": ${CONNECTION_EDIT_LOG[field](next)}.`, { settle: true });
@@ -1156,6 +1168,7 @@ const dropTaskPicksFor = (entryIds) => {
     const picks = readJsonSetting(TASK_PICKS_KEY, {});
     const kept = Object.fromEntries(Object.entries(picks ?? {}).filter(([, entryId]) => !gone.has(entryId)));
     writeJsonSetting(TASK_PICKS_KEY, kept);
+    dropRoleChoices((choice) => gone.has(choice.entryId));
 };
 
 export function removeEntry(id) {
@@ -1178,6 +1191,7 @@ export function removeConnection(id) {
     const using = entriesUsingConnection(id).map((entry) => entry.id);
     saveFallbackList(getFallbackList().filter((entry) => entry.connectionId !== id));
     dropTaskPicksFor(using);
+    dropRoleChoices((choice) => choice.connectionId === id);
     for (const entryId of using) fallbackStateStore.set(entryId, null);
     saveConnections(connections.filter((connection) => connection.id !== id));
     logDebugEvent("setting", `AI connection "${connectionDisplayName(removed)}" removed, with ${using.length} entr${using.length === 1 ? "y" : "ies"}.`);
@@ -1195,6 +1209,7 @@ export function clearFallbackList() {
     if (!ids.length) return 0;
     saveFallbackList([]);
     dropTaskPicksFor(ids);
+    dropRoleChoices((_, kind) => kind === "chat");
     for (const id of ids) fallbackStateStore.set(id, null);
     logDebugEvent("setting", `Fallback list cleared: ${ids.length} entr${ids.length === 1 ? "y" : "ies"} removed.`);
     return ids.length;
@@ -1233,8 +1248,121 @@ export function setTaskPick(taskKey, entryId) {
     writeJsonSetting(TASK_PICKS_KEY, picks);
     const task = AI_TASK_ROUTING.find((entry) => entry.key === taskKey)?.label || taskKey;
     const entry = getResolvedFallbackList().find((candidate) => candidate.id === entryId);
-    logDebugEvent("setting", `${task} ${entry ? `tries ${entry.label} first` : "uses the Fallback list from the top"}.`);
+    logDebugEvent("setting", `${task} ${entry ? `tries ${entry.label} first` : "follows its role settings"}.`);
     notifyFallbackChange();
+}
+
+// Per-role choices refer to a list entry (including its custom settings) or
+// to one model discovered on a local connection. The latter is only tried
+// for that role. It never becomes another task's backup.
+export const MODEL_ROLES = ["default", "character", "government", "advisor", "diplomacy", "scenes", "gameMaster", "translation"];
+
+export function roleForTask(taskKey, characterGame = false) {
+    const key = String(taskKey ?? "").trim();
+    if (!key) return "default";
+    if (/^(person|story)/.test(key)) return "character";
+    if (key === "advisor" || key === "countryBriefing") return "advisor";
+    if (["diplomacy", "idleDiplomacy", "demandCheck", "chatActions", "diplomaticWording", "diplomaticReply"].includes(key)) return "diplomacy";
+    if (key.startsWith("interactive") || key === "turnReview") return "scenes";
+    if (key === "gameMaster") return "gameMaster";
+    if (key === "translation" || key === "scenarioTranslation") return "translation";
+    // Time skips and their world updates run in both kinds of game.
+    return characterGame ? "character" : "government";
+}
+
+export const localModelServer = (connection) => connection?.provider === "openai-compatible" && endpointIsLocal(connection.endpoint);
+
+const localChoiceId = ({ connectionId, model }) => JSON.stringify(["local", connectionId, model]);
+
+export function getRoleModels() {
+    const stored = readJsonSetting(ROLE_MODELS_KEY, {});
+    return Object.fromEntries(MODEL_ROLES.map((role) => [role, stored[role] ?? {}]));
+}
+
+export function setRoleModel(role, kind, choice) {
+    if (!MODEL_ROLES.includes(role) || !["chat", "embedding"].includes(kind)) return;
+    const models = getRoleModels();
+    const next = { ...models[role] };
+    if (!choice) delete next[kind];
+    else if (kind === "embedding" && ["auto", "builtin"].includes(choice)) next[kind] = choice;
+    else if (kind === "chat" && choice.entryId && getFallbackList().some(entry => entry.id === choice.entryId)) {
+        next[kind] = { entryId: choice.entryId };
+    } else {
+        const connection = getConnections().find(item => item.id === choice.connectionId);
+        const model = String(choice.model ?? "").trim();
+        if (!model || !localModelServer(connection)) return;
+        next[kind] = { connectionId: connection.id, model };
+        // Re-selecting a server model retries it after a previous failure.
+        if (kind === "chat") clearMarks(localChoiceId(next[kind]));
+    }
+    writeJsonSetting(ROLE_MODELS_KEY, { ...models, [role]: next });
+    notifyFallbackChange();
+}
+
+function dropRoleChoices(matches) {
+    const models = getRoleModels();
+    let changed = false;
+    for (const choices of Object.values(models)) {
+        for (const kind of ["chat", "embedding"]) {
+            if (choices[kind] && matches(choices[kind], kind)) {
+                delete choices[kind];
+                changed = true;
+            }
+        }
+    }
+    if (changed) {
+        writeJsonSetting(ROLE_MODELS_KEY, models);
+        notifyFallbackChange();
+    }
+}
+
+function roleEntry(role, entries, models) {
+    for (const pick of [models[role]?.chat, models.default.chat]) {
+        if (!pick) continue;
+        if (pick.entryId) {
+            const saved = entries.find(entry => entry.id === pick.entryId);
+            if (saved) return saved;
+        } else if (pick.model && pick.connectionId) {
+            const connection = getConnections().find(item => item.id === pick.connectionId);
+            if (!localModelServer(connection)) continue;
+            const saved = entries.find(entry => entry.connectionId === connection.id && entry.model === pick.model);
+            if (saved) return saved;
+            const id = localChoiceId(pick);
+            return resolveEntry(normalizeEntry({ id, connectionId: connection.id, model: pick.model }), new Map([[connection.id, connection]]));
+        }
+    }
+    return null;
+}
+
+export function firstModelForTask(taskKey, characterGame = false) {
+    const { entries, preferredEntryId } = resolveTaskFallbackEntries(taskKey, null, characterGame);
+    return entries.find(entry => entry.id === preferredEntryId) ?? entries[0];
+}
+
+// Keep the connection and its key in memory. Only the opaque route identity
+// goes into vector indexes, so different servers cannot share a vector space.
+function serverIdentity(connection) {
+    let hash = 2166136261;
+    for (const char of connection.endpoint.trim().replace(/\/+$/, "")) {
+        hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    }
+    return [connection.connectionId ?? connection.id, hash >>> 0];
+}
+
+export function getEmbeddingRoute(role = "default") {
+    const models = getRoleModels();
+    const choice = models[role]?.embedding ?? models.default.embedding ?? "auto";
+    const builtin = { mode: "builtin", id: "builtin", connection: null, model: "" };
+    if (choice === "builtin") return builtin;
+    if (choice === "auto") {
+        const entries = getResolvedFallbackList();
+        const connection = roleEntry(role, entries, models) ?? entries[0];
+        if (!localModelServer(connection)) return builtin;
+        return { mode: "auto", id: JSON.stringify(["auto", ...serverIdentity(connection)]), connection, model: "" };
+    }
+    const connection = getConnections().find(item => item.id === choice.connectionId);
+    if (!choice.model || !localModelServer(connection)) return builtin;
+    return { mode: "server", id: JSON.stringify(["server", ...serverIdentity(connection), choice.model]), connection, model: choice.model };
 }
 
 // Resolve the effective starting entry for a task without mutating the player's
@@ -1242,11 +1370,11 @@ export function setTaskPick(taskKey, entryId) {
 // starts at its related task's pick (Political World verification at
 // generation's, a group chat at Leader chat's, the Advisor Report at the stat
 // sheet's); a dedicated pick still wins.
-// All other tasks keep Beta's ordinary Fallback-list behavior.
-export function resolveTaskFallbackEntries(taskKey, sourceEntries = null) {
+// Otherwise try the role, the shared choice, then the ordinary list.
+export function resolveTaskFallbackEntries(taskKey, sourceEntries = null, characterGame = false) {
     const key = String(taskKey ?? "").trim();
     const entries = Array.isArray(sourceEntries) ? [...sourceEntries] : getResolvedFallbackList();
-    if (!key || entries.length === 0) return { entries, preferredEntryId: "", implicit: false };
+    if (entries.length === 0) return { entries, preferredEntryId: "", implicit: false };
 
     const explicitPick = getTaskPick(key);
     if (explicitPick && entries.some((entry) => entry.id === explicitPick)) {
@@ -1261,6 +1389,11 @@ export function resolveTaskFallbackEntries(taskKey, sourceEntries = null) {
         }
     }
 
+    const selected = roleEntry(roleForTask(key, characterGame), entries, getRoleModels());
+    if (selected) {
+        if (!entries.includes(selected)) entries.unshift(selected);
+        return { entries, preferredEntryId: selected.id, implicit: true };
+    }
     return { entries, preferredEntryId: "", implicit: false };
 }
 

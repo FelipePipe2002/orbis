@@ -1,16 +1,15 @@
 /*! Open Historia — related past events, found on this device © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
-// Related past events: always on, on this device (the model ships with the game).
+// Related past events use the bundled model unless the player picks a local server.
 //
 // A long campaign's old events leave the prompt: they are folded into the
 // story so far, or fall out of the window of recent events. The war the
 // player restarts three years later, the treaty an order now breaks, the
 // rebellion a storyline grew out of, are then known to the model only as a
-// line of summary. So each event is turned into a vector on the
-// device (runtime/embeddingModels.js, embeddingWorker.js), and a time skip is
+// line of summary. So each event is turned into a vector, and a time skip is
 // given the six past events nearest to what this turn is about: the player's
 // orders, the live wars, the storylines and the powers in focus. They go
 // beside the history as "RELATED PAST EVENTS", in about 4,000 characters,
-// never one the prompt already shows. No AI request is made for any of it.
+// never one the prompt already shows. It needs no text generation.
 //
 // Pure: the search (relatedEventsSearch.js), the prompt (promptContext.js) and
 // the tests call it.
