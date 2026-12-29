@@ -48,7 +48,12 @@ const withMore = (undo, more) => {
 
 // `of`: { page, line } — the page it is on, and which of its lines the player's words became; a page added has no line.
 export const keepBack = (world, next, { page, line = -1, round = 0 }) => ({
-  ...next, lifeBack: [...list(world?.lifeBack).filter((one) => one.round === round), { page, line, round, person: undoOf(world?.person, next.person), ...(same(world?.storyNow, next.storyNow) ? {} : { storyNow: world?.storyNow ?? null }), ...(world?.kept ? { kept: world.kept } : {}) }].slice(-RECORDS_MOST),
+  ...next, lifeBack: [...list(world?.lifeBack).filter((one) => one.round === round), {
+    page, line, round, person: undoOf(world?.person, next.person),
+    ...(same(world?.storyNow, next.storyNow) ? {} : { storyNow: world?.storyNow ?? null }),
+    ...(same(world?.lifeNews, next.lifeNews) ? {} : { lifeNews: world?.lifeNews ?? null }),
+    ...(world?.kept ? { kept: world.kept } : {}),
+  }].slice(-RECORDS_MOST),
 });
 export const alsoBack = (world, next) => {
   const records = list(world?.lifeBack);
@@ -70,9 +75,39 @@ export const withTakenBack = (world, { page, line = -1 }) => {
   }
   let next = { ...world };
   for (const one of records.slice(at).reverse()) {
-    next = { ...next, person: withUndone(next.person, one.person), ...("storyNow" in one ? { storyNow: one.storyNow ?? undefined } : {}), ...(one.kept && rulesOf(one.kept) === rulesOf(next.kept) ? { kept: one.kept } : {}) };
+    next = { ...next, person: withUndone(next.person, one.person), ...("storyNow" in one ? { storyNow: one.storyNow ?? undefined } : {}), ...("lifeNews" in one ? { lifeNews: one.lifeNews ?? undefined } : {}), ...(one.kept && rulesOf(one.kept) === rulesOf(next.kept) ? { kept: one.kept } : {}) };
   }
   return { ...next, lifeBack: records.slice(0, at) };
+};
+
+// The point where a player can change their mind. An added page closed the one
+// before it. Undoing that addition in memory also restores the scene's choices,
+// its consequences and the people in it. Ordinary days need a turn replay too.
+// Never reopen a page by just removing its closed flag, or mix two futures.
+export const diaryPath = (world, entryId) => {
+  const diary = list(world?.person?.diary);
+  const at = diary.findIndex((entry) => entry.id === entryId);
+  const entry = diary[at];
+  if (!entry || entry.round !== diary.at(-1).round) return null;
+  const following = (pages) => pages.slice(at + 1).filter((one) => !["skill", "raise"].includes(one.kind));
+  const later = following(diary);
+  // Even a later event on the same date can have a player reply. Take its
+  // effects back first, including secrets which a date cut alone would keep.
+  const replace = later.map((one) => one.id);
+  const first = list(world.lifeBack).find((one) => replace.includes(one.page));
+  const before = first ? withTakenBack(world, first) : world;
+  const kept = before?.person?.diary;
+  if (!kept || diary.slice(0, at + 1).some((one, index) => one.id !== kept[index]?.id)) return null;
+  const rest = following(kept);
+  if (rest.some((one) => one.kind === "next")) return null;
+  return { world: before, page: kept[at], replace, rewindTurn: rest.length > 0 };
+};
+
+// The set of later events must be exactly the one the player confirmed.
+export const checkedDiaryPath = (world, entryId, replace = []) => {
+  const path = diaryPath(world, entryId);
+  if (!path || !same(path.replace, replace)) throw new Error("That moment has changed. Check the events and try again.");
+  return path;
 };
 
 // ---- Days that end with one of their pages ----------------------------------------------------------

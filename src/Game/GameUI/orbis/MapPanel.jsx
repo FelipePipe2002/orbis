@@ -46,7 +46,7 @@ export function usePanelMove(ref) {
   };
 }
 
-export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerTools, footer, bodyKey, bodyRef, onKeyDown, tall = true }) {
+export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerStatus, headerTools, footer, bodyKey, bodyRef, onKeyDown, tall = true }) {
   const panel = useRef(null);
   const close = useRef(null);
   const [size, setSize] = usePanelSize(sizeKey);
@@ -82,6 +82,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
       {!touch && !mobile && <PanelCorner panelRef={panel} size={size} onCommit={setSize} shown={isOpen} />}
       <Head title={title} icon={icon}
         {...(!mobile ? { ...move, tabIndex: 0, hint: "Drag to move. Use the arrow keys to move or Home to reset." } : {})}>
+        {headerStatus}
         <GuideButton topic={sizeKey} />
         <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} data-guide-control="shared-close" onClick={onClose}>
           <Icon name="close" />

@@ -41,18 +41,25 @@
 .journal-entry .orb-write { background: var(--orb-paper); border: 1px solid var(--orb-paper-edge); box-shadow: var(--orb-shadow-paper); border-radius: var(--orb-radius-in); }
 .journal-entry input.orb-write { min-height: 44px; }
 .journal-entry .orb-button { padding-block: var(--orb-1); }
-.journal-end, .journal-actions, .journal-write, .journal-ideas, .journal-request, .journal-turner > div:last-child {
+.journal-actions, .journal-ideas, .journal-request, .journal-turner > div {
   display: flex; flex-wrap: wrap; gap: var(--orb-1); align-items: center;
 }
-.journal-write .orb-write { flex: 1 1 16rem; }
 .journal-ideas { gap: var(--orb-2); }
 .journal-ideas .orb-button { text-align: start; line-height: 1.4; }
-.journal-actions { width: 100%; padding-top: var(--orb-2); border-top: 1px solid var(--orb-line-soft); }
-.journal-warning, .journal-error, .journal-end p { margin: 0; font-size: 14px; }
+.journal-actions { width: 100%; gap: var(--orb-2); }
+.journal-actions > .orb-button.is-quiet:has(svg) { margin-inline-start: auto; }
+.journal-warning, .journal-error, .journal-step p { margin: 0; font-size: 14px; }
 .journal-warning { padding: var(--orb-2); color: var(--orb-watch); background: var(--orb-watch-bg); }
 .journal-error { color: var(--orb-risk); }
-.journal-turner > div:last-child { margin-top: var(--orb-2); }
-.journal-turner .orb-figure { flex: 1; white-space: nowrap; font-size: var(--orb-meta); color: var(--orb-muted); }
+.orb-head:has(.journal-count) > h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.journal-count { display: flex; align-items: center; gap: var(--orb-2); flex: 1; min-width: min-content; margin-inline-start: var(--orb-2); }
+.journal-count > div { flex: 1; min-width: 1.5rem; overflow: hidden; }
+.journal-count .orb-figure { white-space: nowrap; font-size: var(--orb-small); color: var(--orb-brass-bright); }
+@media (max-width: 400px) {
+  .orb-head:has(.journal-count) { gap: var(--orb-1); }
+  .orb-head:has(.journal-count) > h2 { font-size: var(--orb-small); letter-spacing: normal; }
+}
+.journal-turner > div { justify-content: space-between; }
 /* Keep the turner outside the scrolling page. A sticky bar over the page
    obscures Step in and the keyboard focus on short screens. */
 .orb-map-body:has(> .journal[data-reading]) { display: flex; flex: 1; overflow: hidden; }
@@ -77,8 +84,7 @@
   .journal-entry .orb-paper { padding: var(--orb-3); }
   .journal-entry .orb-date b { margin: 0; }
   .journal-turner .orb-button { padding-inline: var(--orb-1); }
-  .journal-turner > div:last-child { justify-content: space-between; }
-  .journal-turner .orb-figure { text-align: center; }
+  .journal-count { margin-inline-start: 0; gap: var(--orb-1); }
 }
 @media (max-height: 560px) {
   .orb-map-body:has(> .journal[data-reading]) { flex: none; overflow: visible; }

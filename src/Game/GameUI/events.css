@@ -51,7 +51,7 @@
 .timeline-markdown :is(ol, ul) { margin-block: var(--orb-2); padding-inline-start: var(--orb-4); }
 .orb-paper .oh-md-table-wrap :is(th, td, td:first-child, thead th) { color: var(--orb-ink); font-size: var(--orb-small); border-color: var(--orb-paper-rule); }
 .orb-paper .oh-md-table-wrap :is(thead th, tbody tr:nth-child(even)) { background: var(--orb-paper-wash); }
-.dispatch-reveal .orb-figure { margin-inline-end: auto; color: var(--orb-muted); }
+.dispatch-reveal > .dispatch-line { justify-content: flex-end; }
 .dispatch-reveal p { margin-block: var(--orb-2); }
 .dispatch-note { padding: var(--orb-2); background: var(--orb-watch-bg); color: var(--orb-watch); }
 .dispatch-note .dispatch-line { margin-top: var(--orb-2); }

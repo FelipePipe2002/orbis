@@ -7,15 +7,16 @@
 //   the country    lifeDossier.jsx, "Myself" beside the country: who they are, what they have and can do
 //   Events         LifeDays, here: "My days" beside the world's, scenes the player can step into
 // What the three share is here too. `openLife` goes from one to another; main.jsx listens.
-import { Button, DateMargin, Day, Figure, Icon, Meta, Paper, Prose, Scale, Scroll, Tag, Write } from "./orbis/parts.jsx";
+import { Button, DateMargin, Day, Icon, Meta, Paper, Prose, Scroll, Tag, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GuidePreview } from "./GuideButton.jsx";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { CALLED_UP, canStepIn, sceneClosed, stepsBack, moneyText, normalizePerson, withSceneClosed, splitWords } from "../../runtime/person.js";
+import { CALLED_UP, canStepIn, canContinuePage, sceneClosed, moneyText, normalizePerson, withSceneClosed, splitWords } from "../../runtime/person.js";
 import { FLY_TO } from "../../runtime/flyTo.js";
-import { keepReading, markOf, newPages, pagesForRound, readingAt } from "../../runtime/lifeReading.js";
+import { keepReading, markOf, pagesForRound, readingAt } from "../../runtime/lifeReading.js";
+import { checkedDiaryPath, diaryPath } from "../../runtime/lifeBack.js";
 import { livesInWorld } from "../../runtime/lifeWorld.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { findGifts, lastLifeRound, locatePerson, stepIn, takeBack, tellNext } from "../AI/gameplayLazy.js";
@@ -29,6 +30,7 @@ import "./life.css";
 import "./journal.css";
 
 export const selectPerson = (world) => world?.person ?? null;
+const selectLifeBack = (world) => world?.lifeBack ?? null;
 export const selectDate = (game) => game?.gameDate ?? "";
 export const selectCountry = (game) => game?.country ?? "";
 export const selectWorld = (world) => world;
@@ -166,107 +168,124 @@ const Scene = ({ lines, disabled = false, onTakeBack = null }) => (
     </div>
 );
 
-// Under a page of the last days: what comes right after it, and the way back to it.
-const After = ({ entry, disabled, isLast, canGoBack, onPage, onBusy }) => {
-    const [working, setWorking] = useState(false);
-    const [saying, setSaying] = useState(false);
-    const [wish, setWish] = useState("");
-    const [error, setError] = useState("");
-    const attempt = async (work) => { setError(""); setWorking(true); onBusy(true); try { await work(); } catch (failure) { setError(failure?.message || "That did not work. Try again."); } finally { setWorking(false); onBusy(false); } };
-    const next = () => attempt(async () => { const { entryId, person } = await tellNext({ entryId: entry.id, wish: saying ? wish : "" }); setSaying(false); setWish(""); onPage(person, entryId); });
-    return (
-        <div className="journal-actions" data-life-after={entry.id}>
-        {!sceneClosed(entry) && <>
-        {saying && !working && <Write data-guide-control="life-wish" as="input" autoFocus disabled={disabled} aria-label="What do you want to see?" placeholder="Somebody has seen it, and tells the others…" maxLength={300} value={wish} onChange={(event) => setWish(event.target.value)} onKeyDown={(event) => { if (!disabled && event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void next(); } }} />}
-        <Button data-guide-control="life-continue-page" disabled={disabled || working} onClick={next}>{working ? "Writing what happens next…" : "See what happens next"}</Button>
-        {!saying && !working && <Button data-guide-control="life-ask-to-see" quiet disabled={disabled} onClick={() => setSaying(true)}>Say what you want to see</Button>}
-        </>}
-        {!working && entry.kind === "next" && <Twice guide="life-retract-page" disabled={disabled} sure="Take this event back?" onDo={() => attempt(async () => { await takeBack({ entryId: entry.id }); })}>Take this event back</Twice>}
-        {!working && !isLast && canGoBack && <Twice guide="life-rewind-page" disabled={disabled} sure="What came after this never happened. Go back?" onDo={() => { onPage(null, entry.id); window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entry.id } })); }}>Go back to this moment</Twice>}
-        {error && <div role="alert" className="journal-error">{error}</div>}
-        </div>
-    );
-};
-
-// Stepping into a page: what the player says or does there, and what comes of it (AI/personScene.js).
-// (`rewinds`: others follow it. With the first thing done there the days end with this page, and those never were.)
-const goBackFirst = (entryId) => new Promise((done) => { window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: entryId, done } })); });
-const StepIn = ({ entry, disabled, again = "", rewinds = false, onBack = null, onBusy }) => {
-    const [open, setOpen] = useState(Boolean(again) || (entry.lines ?? []).some((line) => line.me));
+// Acting changes this scene. Simulating asks for a separate event. Both can
+// start from a previous page, but only after confirming exactly what is lost.
+const SceneControls = ({ path, step, again, disabled, onPage, onBusy, undo }) => {
+    const { page, replace, rewindTurn } = path;
+    const [open, setOpen] = useState(Boolean(again));
+    const [acting, setActing] = useState(Boolean(again));
     const [draft, setDraft] = useState(again);
-    const [said, setSaid] = useState("");
+    const [wish, setWish] = useState("");
+    const [confirming, setConfirming] = useState(false);
+    const [working, setWorking] = useState(false);
     const [error, setError] = useState("");
     const box = useRef(null);
+    const actions = useRef(null);
+    useEffect(() => {
+        if (open && !working) actions.current?.scrollIntoView({ block: "nearest" });
+    }, [open, confirming, working]);
     const { offer, write, prompt } = useDraftChoice(draft, setDraft, box);
-    // (What could be done there, to be sent as it is or changed first: AI/personDeeds.js.)
-    const could = said ? null : entry.could?.length > 0 && (
-        <div className="journal-ideas">
-        {entry.could.map((deed) => <Button data-guide-control="life-scene-idea" key={deed} data-no-translate disabled={disabled} onClick={() => { setOpen(true); offer(deed); }}>{deed}</Button>)}
-        </div>
-    );
-    const send = async () => {
-        const words = draft.trim();
-        if (!words || said || disabled) return;
+    // Reopen the player's own draft or offer an idea without overwriting it.
+    const respond = (deed = draft) => { setActing(true); setOpen(true); offer(deed); };
+    const changes = replace.length > 0;
+    const attempt = async (work) => {
+        if (disabled || working) return;
+        setWorking(true);
         onBusy(true);
-        setSaid(words);
-        write("");
         setError("");
         try {
-            if (rewinds) { onBack?.(); if (!(await goBackFirst(entry.id))) throw new Error("There is no way back to that day any more."); }
-            await stepIn({ entryId: entry.id, said: words });
+            await work();
+            setOpen(false);
         } catch (failure) {
-            setDraft(words);
-            setError(failure?.message || "Nothing came of it. Try again.");
-        } finally { setSaid(""); onBusy(false); }
+            setError(failure?.message || "That did not work. Try again.");
+        } finally {
+            setConfirming(false);
+            setWorking(false);
+            onBusy(false);
+        }
     };
-    const end = async () => {
-        if (disabled || said) return;
+    const send = () => {
+        if (disabled || working || (acting && !draft.trim())) return;
+        if (changes && !confirming) { setConfirming(true); return; }
+        void attempt(async () => {
+            if (acting) {
+                const { person } = await stepIn({ entryId: page.id, said: draft, replace });
+                write("");
+                if (changes) onPage(person, page.id);
+            } else {
+                const { entryId, person } = await tellNext({ entryId: page.id, wish, replace });
+                setWish("");
+                onPage(person, entryId);
+            }
+        });
+    };
+    const enter = (event) => {
+        if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (!confirming && !event.repeat) send();
+    };
+    const cancel = () => {
+        if (!confirming) setOpen(false);
+        setConfirming(false);
         setError("");
-        onBusy(true);
-        try { await changePerson((now) => withSceneClosed(normalizePerson(now), entry.id)); }
-        catch { setError("That could not be saved. Try again."); }
-        finally { onBusy(false); }
     };
-    const finish = <Button data-guide-control="life-end-scene" quiet disabled={disabled} onClick={end}>End scene</Button>;
-    // (A match, an exam, a duel: it can still go either way, and what they do now decides it.)
-    const hangs = entry.hangs && !said ? <p className="journal-warning">{(entry.lines ?? []).some((line) => line.me) ? "It is not decided yet. What do you do now?" : "It can still go either way, and it is up to you. What do you do?"}</p> : null;
-    if (!open) return <>
-        {hangs}{could}
-        <div className="journal-end">
-            <Button data-guide-control="life-step-in" disabled={disabled} onClick={() => { setOpen(true); window.setTimeout(() => box.current?.focus(), 0); }}>Step in</Button>
-            {finish}
-        </div>
-        {error && <div role="alert" className="journal-error">{error}</div>}
-    </>;
+    const canSimulate = canContinuePage(path.world.person, page);
     return (
-        <div className="journal-step">
-        {said && <><Scene lines={[{ who: "…", says: said, me: true }]} /><p role="status" className="journal-progress">What happens now…</p></>}
-        {hangs}
-        {rewinds && !said && <p className="journal-warning">What you do here changes what came after it: those pages are taken back, and time goes on from here.</p>}
-        {could}
-        {!said && !disabled && prompt}
-        <div className="journal-write">
-        <Write data-guide-control="life-scene-draft" ref={box} aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={Boolean(said) || disabled} placeholder="Say something, or *do something*…" onChange={(event) => write(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <Button data-guide-control="life-go-on" disabled={!draft.trim() || Boolean(said) || disabled} onClick={send}>Go on</Button>
-        </div>
-        {!said && <div className="journal-end">
-            {entry.alone && <p>Nobody is with you any more. You can still do something here, or go on with your day.</p>}
-            {finish}
-        </div>}
-        {error && <div role="alert" className="journal-error">{error}</div>}
+        <div className="journal-step" data-life-after={page.id}>
+            {!open ? <div className="journal-actions">
+                {step && <Button data-guide-control="life-step-in" disabled={disabled} onClick={() => respond()}>Step in</Button>}
+                {canSimulate && <Button data-guide-control="life-ask-to-see" disabled={disabled} onClick={() => { setActing(false); setOpen(true); }}>Simulate another event</Button>}
+                {undo && <Twice guide="life-retract-page" disabled={disabled} sure="Take back this and all that followed?" onDo={() => attempt(async () => {
+                    const { person } = await takeBack({ entryId: page.id, replace });
+                    onPage(person, pagesForRound(person.diary, page.round).at(-1)?.id);
+                })}>Take this event back</Twice>}
+                {rewindTurn && <Twice guide="life-rewind-page" disabled={disabled} sure="What came after this never happened. Go back?" onDo={() => {
+                    onPage(null, page.id);
+                    window.dispatchEvent(new CustomEvent(LET_TIME_PASS, { detail: { backTo: page.id, replace } }));
+                }}>Go back to this moment</Twice>}
+            </div> : working ? <>
+                {acting && <Scene lines={[{ who: "…", says: draft, me: true }]} />}
+                <p role="status" className="journal-progress">{acting ? "What happens now…" : "Writing what happens next…"}</p>
+            </> : <>
+                {changes && <p className="journal-warning" role="status">{rewindTurn
+                    ? "The round will end here. This event and earlier events stay. Later events in this round and their effects will be replaced."
+                    : "This event and earlier events stay. Later events in this round and their effects will be replaced."}</p>}
+                {acting ? <>
+                    {page.hangs && <p className="journal-warning">{page.lines?.some((line) => line.me) ? "It is not decided yet. What do you do now?" : "It can still go either way, and it is up to you. What do you do?"}</p>}
+                    {page.alone && <p>Nobody is with you any more. You can still do something here, or go on with your day.</p>}
+                    {!confirming && page.could?.length > 0 && <div className="journal-ideas">
+                        {page.could.map((deed) => <Button data-guide-control="life-scene-idea" key={deed} data-no-translate disabled={disabled} onClick={() => respond(deed)}>{deed}</Button>)}
+                    </div>}
+                    {!confirming && !disabled && prompt}
+                    <Write data-guide-control="life-scene-draft" ref={box} autoFocus aria-label="What you say or do" rows={2} maxLength={600} value={draft} disabled={disabled || confirming} placeholder="Say something, or *do something*…" onChange={(event) => write(event.target.value)} onKeyDown={enter} />
+                </> : <>
+                    <Meta>Suggest what happens around you, or leave this blank. To speak or act yourself, choose Step in.</Meta>
+                    <Write data-guide-control="life-wish" as="input" autoFocus disabled={disabled || confirming} aria-label="Direction for the next event (optional)" placeholder="Somebody has seen it, and tells the others…" maxLength={300} value={wish} onChange={(event) => setWish(event.target.value)} onKeyDown={enter} />
+                </>}
+                <div ref={actions} className="journal-actions">
+                    {confirming
+                        ? <Button risk disabled={disabled} onClick={send}>Replace later events</Button>
+                        : <Button data-guide-control={acting ? "life-go-on" : "life-continue-page"} disabled={disabled || (acting && !draft.trim())} onClick={send}>{acting ? "Go on" : "Simulate"}</Button>}
+                    <Button quiet disabled={disabled} onClick={cancel}>{confirming ? "Keep current events" : "Cancel"}</Button>
+                </div>
+            </>}
+            {error && <div role="alert" className="journal-error">{error}</div>}
         </div>
     );
 };
 
-export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, rewinds = false, onBack = null }) => {
-    const [busy, setBusy] = useState(false);
+export const DiaryEntry = ({ entry, unit, disabled, past, controls = null }) => {
     // What was taken back, to be said otherwise.
     const [again, setAgain] = useState({ said: "", count: 0 });
     const [error, setError] = useState("");
     const back = async (line) => {
         setError("");
-        try { const { said } = await takeBack({ entryId: entry.id, line }); setAgain((was) => ({ said, count: was.count + 1 })); } catch (failure) { setError(failure?.message || "That did not work. Try again."); }
+        controls.onBusy(true);
+        try {
+            const { said } = await takeBack({ entryId: entry.id, line });
+            setAgain((was) => ({ said, count: was.count + 1 }));
+        } catch (failure) { setError(failure?.message || "That did not work. Try again."); }
+        finally { controls.onBusy(false); }
     };
     return (
     <article className="journal-entry" data-life-entry={entry.kind}>
@@ -283,7 +302,7 @@ export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, re
     <hr />
     <Prose>
     {entry.plan && <p className="journal-plan"><span>{entry.again ? "Begun earlier, and it goes on:" : "You set out to:"}</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
-    {entry.lines ? <Scene lines={entry.lines} disabled={disabled || busy} onTakeBack={after ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
+    {entry.lines ? <Scene lines={entry.lines} disabled={disabled} onTakeBack={controls && !controls.path.replace.length ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="journal-outcome">{entry.turned}</p>}
     </Prose>
     {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what || entry.match?.team) && (
@@ -300,19 +319,21 @@ export const DiaryEntry = ({ entry, unit, open, disabled, past, after = null, re
     </div>}
     </Day>
     </Paper>
-    {sceneClosed(entry) && <Meta role="status">{entry.hangs ? "Scene ended. The outcome will appear when time passes." : "Scene ended"}</Meta>}
+    {sceneClosed(entry) && !controls?.step && <Meta role="status">{entry.hangs ? "Scene ended. The outcome will appear when time passes." : "Scene ended"}</Meta>}
     {!past && entry.kind === "heard" && <Button data-guide-control="life-write-back" disabled={disabled} onClick={() => openLife("chat", { who: entry.who })}>Write back</Button>}
     {error && <div role="alert" className="journal-error">{error}</div>}
-    {open && <StepIn key={again.count} entry={entry} disabled={disabled || busy} onBusy={setBusy} again={again.said} rewinds={rewinds} onBack={onBack} />}
-    {after && after(busy, setBusy)}
+    {controls && <SceneControls key={again.count + "/" + controls.path.replace.join("/")} {...controls} disabled={disabled} again={again.said} />}
     </article>
     );
 };
 
 const browserStorage = () => { try { return window.localStorage; } catch { return null; } };
 
-export const LifeDays = ({ active = true, round, past = false, from, to }) => {
+export const LifeDays = ({ active = true, round, past = false, from, to, onProgress }) => {
     const saved = useRuntimeState("world", selectPerson);
+    const lifeBack = useRuntimeState("world", selectLifeBack);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
     const person = useMemo(() => normalizePerson(saved), [saved]);
     const turnRunning = useTurnRunning(active);
     const date = useRuntimeState("game", selectDate);
@@ -346,6 +367,8 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     const picked = pages.findIndex((page) => markOf(page) === turned);
     const at = picked >= 0 ? picked : past || !person ? 0 : readingAt(browserStorage(), person, pages);
     const current = pages[at];
+    useEffect(() => { onProgress?.({ round, at, count: pages.length }); }, [onProgress, round, at, pages.length]);
+    const path = useMemo(() => current && !past ? diaryPath({ person, lifeBack }, current.id) : null, [person, lifeBack, current, past]);
     const place = readingNow && current?.at ? `${current.at.lng},${current.at.lat}` : "";
     const flown = useRef("");
     useEffect(() => {
@@ -365,9 +388,29 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
     };
     const updates = person.diary.filter((entry) => entry.round === round && ["skill", "raise"].includes(entry.kind) && !pages.includes(entry));
     // (To a page that has just been written, or is about to be the last.)
-    const toPage = (now, id) => { const among = now ? newPages(now) : pages; turnTo(Math.max(0, among.findIndex((page) => page.id === id)), among); };
-    const afterOf = (entry) => (!past && pages.includes(entry) && !["vote", "raise", "skill", "heard"].includes(entry.kind) ? (busy, onBusy) => <After key={entry.id} entry={entry} onBusy={onBusy} disabled={turnRunning || busy} isLast={entry === pages.at(-1)} canGoBack={canGoBack} onPage={toPage} /> : null);
-    const told = (entry) => <DiaryEntry past={past} after={afterOf(entry)} key={entry.id || `${entry.date}-${entry.title}`} entry={entry} unit={person.money.unit} rewinds={!past && stepsBack(person, entry, canGoBack)} onBack={() => toPage(null, entry.id)} open={!past && (canStepIn(person, entry, date) || stepsBack(person, entry, canGoBack))} disabled={turnRunning} />;
+    const toPage = (now, id) => { const among = now ? pagesForRound(now.diary, round) : pages; turnTo(Math.max(0, among.findIndex((page) => page.id === id)), among); };
+    const controls = path && (!path.rewindTurn || canGoBack) && !["vote", "raise", "skill", "heard"].includes(current.kind) ? {
+        path, onPage: toPage, onBusy: setBusy,
+        step: canStepIn(path.world.person, path.page, path.rewindTurn ? path.page.date : date),
+        undo: current.kind === "next" && lifeBack?.some((one) => one.page === current.id && one.line === -1),
+    } : null;
+    const told = (entry) => <DiaryEntry past={past} key={entry.id} entry={entry} unit={person.money.unit} controls={entry === current ? controls : null} disabled={turnRunning || busy} />;
+    const endsScene = !reading && controls && canContinuePage(person, current);
+    const finish = async () => {
+        if (busy || turnRunning || preview) return;
+        setBusy(true);
+        setError("");
+        try {
+            if (endsScene) await changePerson((now) => {
+                const latest = normalizePerson(now);
+                checkedDiaryPath({ person: latest }, current.id);
+                return withSceneClosed(latest, current.id);
+            });
+            openLife("actions");
+        } catch { setError("That could not be saved. Try again."); }
+        finally { setBusy(false); }
+    };
+    const plan = <Button data-guide-control={endsScene ? "life-end-scene" : "life-next-plan"} disabled={busy} onClick={finish}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>;
     return (
         <div ref={top} className="journal" data-reading={reading || undefined}>
             {!current && <p>No diary pages were written for this round.</p>}
@@ -376,12 +419,10 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
             ) : current && told(current)}
             {pages.length > 1 && (
                 <nav className="journal-turner orb-nav" aria-label="Your new days" data-life-page={at + 1}>
-                    <Scale count={pages.length} current={at} />
                     <div>
-                        <Button data-guide-control="life-previous-page" disabled={at === 0} onClick={() => turnTo(at - 1)}><Icon name="back" /> Back</Button>
-                        <Figure aria-live="polite" data-no-translate>{at + 1} / {pages.length}</Figure>
-                        {reading && <Button data-guide-control="life-last-page" quiet onClick={() => turnTo(pages.length - 1)}>Skip to the end</Button>}
-                        {reading && <Button data-guide-control="life-next-page" onClick={() => turnTo(at + 1)}>Next page <Icon name="next" /></Button>}
+                        <Button data-guide-control="life-previous-page" disabled={busy || at === 0} onClick={() => turnTo(at - 1)}><Icon name="back" /> Back</Button>
+                        {reading && at < pages.length - 2 && <Button data-guide-control="life-last-page" quiet disabled={busy} onClick={() => turnTo(pages.length - 1)}>Skip to the end</Button>}
+                        {reading && <Button data-guide-control="life-next-page" disabled={busy} onClick={() => turnTo(at + 1)}>Next page <Icon name="next" /></Button>}
                     </div>
                 </nav>
             )}
@@ -394,10 +435,11 @@ export const LifeDays = ({ active = true, round, past = false, from, to }) => {
                         <Button data-guide-control="life-answer" onClick={() => openLife("chat", { who: ask.who })}>Answer</Button>
                     </div>
                 ))}
-                {!turnRunning && !recap && <Button data-guide-control="life-next-plan" onClick={() => openLife("actions")}>{person.ready ? "What do you do next?" : "Say who you are"}</Button>}
+                {!turnRunning && !recap && plan}
             </>}
-            {recap && <LifeRecap key={campaign + "/" + round} last={currentTurn} saved={saved} person={person}
-                round={round} date={date} active={readingNow} show={!reading} />}
+            {recap && <LifeRecap key={[campaign, round, pages.at(-1).id, pages.at(-1).lines?.length].join("/")} last={currentTurn} saved={saved} person={person}
+                round={round} date={date} active={readingNow} show={!reading} plan={plan} disabled={busy} />}
+            {error && <div role="alert" className="journal-error">{error}</div>}
         </div>
     );
 };

@@ -10,7 +10,7 @@ import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
-import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, splitWords } from "../../runtime/person.js";
+import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { getLibraryState } from "../../runtime/library.js";
 import { suggestDeeds, suggestStakes } from "../AI/gameplayLazy.js";
@@ -54,7 +54,7 @@ const Ballot = ({ parties, day, vote, disabled, onChange }) => (
 // nothing is laid before them.
 const Beginning = ({ person }) => {
     const writing = useFirstWriting(person);
-    const opening = person.diary.at(-1)?.kind === "opening" ? person.diary.at(-1) : null;
+    const opening = person.diary.at(-1)?.kind === "opening" && !sceneClosed(person.diary.at(-1)) ? person.diary.at(-1) : null;
     if (!person.ready || writing.working) {
         return (
             <section className="oh-life-begin" aria-busy={writing.working}>

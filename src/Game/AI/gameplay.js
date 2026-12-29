@@ -567,7 +567,7 @@ import { ANIMAL_TURN, animalInScene, animalSafeStories, fillMissing, silentNames
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, readComes, readOpening } from "./personOpening.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
 import { PERSON_NEXT_TASK, PERSON_ODD_TASK, buildNextRequest, buildOddRequest, readNext, readOdd } from "./personNext.js";
-import { alsoBack, cutDays, keepBack, submittedPlansFor, withTakenBack } from "../../runtime/lifeBack.js";
+import { alsoBack, checkedDiaryPath, cutDays, keepBack, submittedPlansFor, withTakenBack } from "../../runtime/lifeBack.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
 import { visitsFor } from "../../runtime/initiative.js";
 import { weekDue, withWeek } from "../../runtime/week.js";
@@ -9714,12 +9714,13 @@ export const canInterveneInLastTurn = async () => {
 // to stop (no journal, or nothing after the kept events).
 // `page`: a page of the days of the player's person, with which the round ends instead; `person`: them as they are now. (Cut after an
 // event of the world, their days end on its day too.)
-export const interveneAfterEvent = async (keptCount, { page = "", person: living = null } = {}) => {
+export const interveneAfterEvent = async (keptCount, { page = "", person: living = null, diaryEdit = null } = {}) => {
   beginSimulation();
   try {
     // The restore point rollBackToSnapshot(0) will restore, which checks it.
     const game = await readJson(JSON_URLS.game, { force: true });
     const snap = await latestRollback(game?.round || 1);
+    if (!snap || (diaryEdit && snap.id !== diaryEdit.id)) return null;
     // A copy: the kept events are applied again below.
     const journal = cloneValue(snap?.turn);
     if (!page && !normalizeArray(journal?.events).length) return null;
@@ -9738,13 +9739,14 @@ export const interveneAfterEvent = async (keptCount, { page = "", person: living
     // player let happen. The rollback drops this snapshot; the apply captures a
     // fresh one of the same moment with the shorter journal, so undo still works
     // and the round can be stopped earlier still.
+    if (diaryEdit) diaryEdit.check((await readGameStateBundle({ force: true })).world);
     const restored = await rollBackToSnapshot(0);
     if (!restored) return null;
     const { bundle } = restored;
     const baseColors = await readJson(JSON_URLS.colors, { defaultValue: {}, force: true });
     const receipt = mergeReceipts(createApplicationReceipt(), journal.receipt ?? null);
     if (kept.length && dropped.length) noteReceipt(receipt, "withheld", describeIntervention({ kept, dropped, closingDate }), interventionNote({ kept, dropped, closingDate }));
-    const lived = cut ? await withDaysCut(now, cut, pages.find((entry) => entry.id === last), { life: livesInWorld(bundle.world), world: bundle.world, country: normalizeString(bundle.game?.country) }) : null;
+    const lived = diaryEdit ?? (cut ? await withDaysCut(now, cut, pages.find((entry) => entry.id === last), { life: livesInWorld(bundle.world), world: bundle.world, country: normalizeString(bundle.game?.country) }) : null);
     // A budget with nothing left, so nothing in the apply can make a request:
     // stopping a round never costs one. Shaped like a skip's
     // (createJumpRequests): the apply reads requests.budget (the breadth
@@ -9761,6 +9763,7 @@ export const interveneAfterEvent = async (keptCount, { page = "", person: living
       campaignId: activeCampaignId(),
       // Every kept event is one the player had already been shown.
       reveal: "shown",
+      diaryEdit,
       result: {
         ...truncated,
         ...(lived ? { person: lived.person, storyNow: lived.storyNow, personPosts: cut.days.posts, lifeDays: { ...cut.days, landed: lifeDays.landed } } : {}),
@@ -9915,6 +9918,7 @@ export const waterTestFor = async (world) => {
 // it and are unchanged; the GM console never comes through here
 // (applyGameMasterPreview writes its own previewed transaction).
 const applySimulationResult = async ({
+  diaryEdit = null,
   baseActions,
   baseChats,
   baseColors,
@@ -10787,6 +10791,8 @@ const applySimulationResult = async ({
   if (result.storyNow) worldWithImpacts = { ...worldWithImpacts, storyNow: result.storyNow };
   // (What could be taken back of the days before, one moment at a time, has passed with them.)
   if (result.person) { const { lifeBack: _back, lifeNews: _news, ...lived } = worldWithImpacts; worldWithImpacts = lived; }
+  // A new reply or event written at the stopping point can itself be taken back.
+  if (diaryEdit) worldWithImpacts = { ...worldWithImpacts, lifeBack: diaryEdit.lifeBack, lifeNews: diaryEdit.lifeNews };
   if (result.person) worldWithImpacts = { ...worldWithImpacts, person: withBallot(result.person, worldWithImpacts.home?.lastElection, { from: baseGame.gameDate, to: nextGame.gameDate, round: Number(baseGame.round) || 1 }) };
   // Land held against its people costs whoever holds it (runtime/occupation.js).
   worldWithImpacts = withOccupationCosts(worldWithImpacts, { days: turnDays(baseGame, nextGame) });
@@ -21344,14 +21350,56 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   return { reply, person: next };
 };
 
+// Stage an earlier scene without changing the save. Both the storyteller and the
+// people in the scene must answer from that moment, before any later events.
+// Only replace those events once a usable answer is ready.
+const prepareDiaryChange = async (entryId, replace, campaign, signal) => {
+  // Let a pending note or secret become part of the moment we undo.
+  if (replace?.length) await besidesDone(signal);
+  assertCampaignUnchanged(campaign, activeCampaignId());
+  const current = await readGameStateBundle({ force: true });
+  const path = checkedDiaryPath({ ...current.world, person: normalizePerson(current.world?.person) }, entryId, replace);
+  const check = (latest) => {
+    signal?.throwIfAborted();
+    if (activeCampaignId() !== campaign || ["person", "lifeBack", "lifeNews", "storyNow"].some((key) => JSON.stringify(latest?.[key]) !== JSON.stringify(current.world?.[key]))) {
+      throw new Error("That moment has changed. Check the events and try again.");
+    }
+  };
+  if (!path.rewindTurn) return {
+    bundle: { ...current, world: path.world },
+    save: (write) => mutateWorldState((latest) => {
+      check(latest);
+      return write(checkedDiaryPath({ ...latest, person: normalizePerson(latest.person) }, entryId, replace).world);
+    }),
+  };
+  // A page from the actual turn also changes where the whole world stops.
+  const snap = await latestRollback(current.game?.round || 1);
+  const days = snap?.turn?.lifeDays;
+  const person = path.world.person;
+  const cut = days?.round === path.page.round && cutDays(days, person.diary.filter((one) => one.round === days.round), { upTo: entryId });
+  if (!cut) throw new Error("There is no way back to that day any more.");
+  const base = snap.state.world;
+  const lived = await withDaysCut(person, cut, path.page, { life: livesInWorld(base), world: base, country: normalizeString(snap.state.game?.country) });
+  const world = { ...base, ...lived, lifeBack: [], lifeNews: [] };
+  return {
+    bundle: { ...current, game: { ...current.game, gameDate: cut.date }, world },
+    save: async (write) => {
+      const { person: changed, storyNow, lifeBack, lifeNews } = write(world);
+      const diaryEdit = { id: snap.id, check, person: changed, storyNow, lifeBack, lifeNews };
+      const stopped = await interveneAfterEvent(0, { page: entryId, person, diaryEdit });
+      if (!stopped) throw new Error("There is no way back to that day any more.");
+    },
+  };
+};
+
 // Stepping into a page of the last days (personScene.js): what the player says or does there, and what
 // comes of it. Takes no time, and is written to that page.
-export const stepIn = async ({ entryId, said, signal } = {}) => {
+export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
   const words = normalizeString(said).slice(0, 600);
   if (!words) return null;
   if (isSimulationBusy()) throw new Error("Time is passing. Step in when it stands still.");
   const campaign = activeCampaignId();
-  const bundle = await readGameStateBundle({ force: true });
+  const { bundle, save } = await prepareDiaryChange(entryId, replace, campaign, signal);
   const person = normalizePerson(bundle.world?.person);
   const date = normalizeString(bundle.game?.gameDate);
   const entry = person?.diary.find((one) => one.id === entryId);
@@ -21397,7 +21445,7 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
   if (own) beat.introduced = person.people.some((one) => one.name === own.name) ? undefined : { ...asKnown(own, { to: person.name, date }), was: beat.introduced.was };
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
   let next = null;
-  await mutateWorldState((latest) => {
+  await save((latest) => {
     const now = normalizePerson(latest?.person);
     if (!now) return null;
     next = withSceneBeat(now, { entryId, said: words, beat }, { date });
@@ -21418,13 +21466,17 @@ export const stepIn = async ({ entryId, said, signal } = {}) => {
 
 // What the player said in a scene, or a page they had added (`line` -1), is taken back with everything after it. Answers with what
 // was said there, to be said otherwise. Asks nobody.
-export const takeBack = async ({ entryId, line = -1 } = {}) => {
+export const takeBack = async ({ entryId, line = -1, replace } = {}) => {
+  const campaign = activeCampaignId();
+  await besidesDone();
+  assertCampaignUnchanged(campaign, activeCampaignId());
   if (isSimulationBusy()) throw new Error("Time is passing. Go back when it stands still.");
   let said = null;
   let next = null;
   await mutateWorldState((latest) => {
     const person = normalizePerson(latest?.person);
     if (!person) return null;
+    checkedDiaryPath({ ...latest, person }, entryId, replace);
     const back = withTakenBack({ ...latest, person }, { page: entryId, line });
     if (!back) return null;
     said = person.diary.find((one) => one.id === entryId)?.lines?.[line]?.says ?? "";
@@ -21437,10 +21489,10 @@ export const takeBack = async ({ entryId, line = -1 } = {}) => {
 };
 
 // One more page, which begins where this one ends (personNext.js). `wish`: what the player wants to see there.
-export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
+export const tellNext = async ({ entryId, wish = "", replace, signal } = {}) => {
   if (isSimulationBusy()) throw new Error("Time is passing. Ask again when it stands still.");
   const campaign = activeCampaignId();
-  const bundle = await readGameStateBundle({ force: true });
+  const { bundle, save } = await prepareDiaryChange(entryId, replace, campaign, signal);
   const date = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 1;
   let person = normalizePerson(bundle.world?.person);
@@ -21479,7 +21531,7 @@ export const tellNext = async ({ entryId, wish = "", signal } = {}) => {
     ...person, diary: person.diary.flatMap((one) => (one.id === entryId ? [one, written] : [one])), people: person.people.map((one) => (one.name === told.who ? { ...one, feels: one.feels + feels } : one)),
     asks: told.ask && told.who ? [...person.asks.filter((ask) => ask.who !== told.who), { who: told.who, text: told.ask, date }] : person.asks,
   });
-  await mutateWorldState((latest) => {
+  await save((latest) => {
     const current = normalizePerson(latest?.person);
     if (!canContinuePage(current, current?.diary.find((one) => one.id === entryId))) throw new Error("That moment has passed.");
     return keepBack({ ...latest, person: current }, { ...latest, person: next, ...(storyNow ? { storyNow } : {}), ...(news.length ? { lifeNews: [...normalizeArray(latest.lifeNews), ...news] } : {}) }, { page: id, round });
@@ -21497,12 +21549,16 @@ export const lastLifeRound = async () => {
   return { round: snap.round, from: snap.fromDate, before: snap.state?.world?.person ?? snap.turn.lifeDays.before };
 };
 export const canGoBackInLastDays = async () => !!(await lastLifeRound());
-export const goBackTo = async ({ entryId } = {}) => {
+export const goBackTo = async ({ entryId, replace } = {}) => {
+  const campaign = activeCampaignId();
+  await besidesDone();
+  assertCampaignUnchanged(campaign, activeCampaignId());
   if (isSimulationBusy()) throw new Error("Time is passing. Go back when it stands still.");
   const { world } = await readGameStateBundle({ force: true });
-  const stopped = await interveneAfterEvent(0, { page: entryId, person: normalizePerson(world?.person) });
+  const path = checkedDiaryPath({ ...world, person: normalizePerson(world?.person) }, entryId, replace);
+  const stopped = path.rewindTurn && await interveneAfterEvent(0, { page: entryId, person: path.world.person });
   if (!stopped) throw new Error("There is no way back to that day any more. Undo the last turn instead.");
-  return { person: normalizePerson(stopped.bundle.world?.person), bundle: stopped.bundle };
+  return { ...stopped, person: normalizePerson(stopped.bundle.world?.person) };
 };
 // The person as those days leave them, cut short. `now`: as they are, with what was played on the pages that stay.
 const withDaysCut = async (now, cut, page, { life, world, country }) => {

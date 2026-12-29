@@ -1276,6 +1276,7 @@ const TimelineHistoryPanel = ({
     const handled = React.useRef(0);
     const life = useRuntimeState("world", livesAsPerson) === true;
     const [ownDays, setMine] = useState(true);
+    const [diaryProgress, setDiaryProgress] = useState(null);
     const mine = life && (guided || ownDays);
     useEffect(() => {
         const heard = (event) => {
@@ -1349,10 +1350,17 @@ const TimelineHistoryPanel = ({
     const views = record || life ? <EventsViewSwitch view={mine ? "mine" : readingLong ? "long" : view}
         onChange={next => { setMine(life && next === "mine"); if (next !== "mine") chooseView(next); else setLongSelected(false); }} life={life} live={live} /> : null;
     const readingTurn = !mine && !readingLong;
+    const position = mine && diaryProgress?.round === record?.diaryRound ? diaryProgress
+        : readingTurn && remaining ? { count: total, at: revealed - 1 } : null;
+    const headerStatus = !generating && position?.count > 0 && (
+        <div className="journal-count">
+            <Scale count={position.count} current={position.at} />
+            <Figure aria-live="polite" data-no-translate>{position.at + 1} / {position.count}</Figure>
+        </div>
+    );
     const canStop = canIntervene && !filter && last && current === last && typeof onIntervene === "function";
     const revealControls = (
         <div className="dispatch-reveal">
-            <Scale count={total} current={revealed - 1} />
             {canStop && intervening === "asking" ? (
                 <div role="group" aria-label="Intervene here">
                     <p>{remaining === 1
@@ -1366,7 +1374,6 @@ const TimelineHistoryPanel = ({
                 </div>
             ) : (
                 <div className="dispatch-line">
-                    <Figure aria-live="polite">{revealed} / {total}</Figure>
                     {canStop && (
                         <Button quiet onClick={handleInterveneClick} data-guide-control="time-intervene" disabled={intervening === "working"}
                             title="Stop the round here. The events you have seen stand. The rest never happen.">
@@ -1406,14 +1413,14 @@ const TimelineHistoryPanel = ({
     );
     return (
         <MapPanel title="Events" sizeKey="events" icon="book" isOpen={isOpen} onClose={onClose}
-            headerTools={tools} bodyKey={turnKey + (generating ? "-pending" : mine ? "-mine" : readingLong ? "-long" : "")}
+            headerStatus={headerStatus} headerTools={tools} bodyKey={turnKey + (generating ? "-pending" : mine ? "-mine" : readingLong ? "-long" : "")}
             footer={!generating && readingTurn && remaining ? revealControls : null}>
             {generating ? (
                 <div className="dispatch-wait">
                     <SkipProgressRow {...progress} centered />
                     {record?.events.length > 0 && <Button quiet onClick={() => onPreview(true)} data-guide-control="time-live">Show live events</Button>}
                 </div>
-            ) : mine ? <LifeDays active={isOpen} round={record?.diaryRound} from={record?.fromDate} to={record?.toDate} /> : readingLong ? (
+            ) : mine ? <LifeDays active={isOpen} round={record?.diaryRound} from={record?.fromDate} to={record?.toDate} onProgress={setDiaryProgress} /> : readingLong ? (
                 <StorylinesList {...longStories} formatDate={formatDate} roundEvents={record?.events ?? []} />
             ) : (
                 <div className="dispatch">
@@ -2046,7 +2053,7 @@ const DateWidget = ({
         void begin();
     };
     const letTimePass = React.useRef(null);
-    letTimePass.current = ({ cancel, backTo, done }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (backTo) void runIntervene({ page: backTo }).then((went) => done?.(went === true)); else setPanel("skip"); };
+    letTimePass.current = ({ cancel, backTo, replace, done }) => { if (cancel) { goesOn.current = false; cancelJump(); } else if (backTo) void runIntervene({ page: backTo, replace }).then((went) => done?.(went === true)); else setPanel("skip"); };
     useEffect(() => {
         const heard = (event) => letTimePass.current?.(event?.detail ?? {});
         window.addEventListener(LET_TIME_PASS, heard);
@@ -2376,7 +2383,7 @@ const DateWidget = ({
     // the turn's snapshot and applies the kept prefix again, without a request;
     // the panel then shows the shorter turn, fully revealed.
     // (`page`: a page of the days of the player's person, with which they end instead.)
-    const runIntervene = async ({ page = "" } = {}) => {
+    const runIntervene = async ({ page = "", replace } = {}) => {
         const keep = Math.max(1, visibleEventCount);
         if (isLoading || jumpAbortRef.current || !(canInterveneTurn || page)) return false;
         setIsLoading(true);
@@ -2384,7 +2391,7 @@ const DateWidget = ({
         setFallbackWarning("");
         logDebugEvent("turn", `Intervening after event ${keep} of the last turn.`, { round: gameData?.round ?? 0 });
         try {
-            const result = page ? await goBackTo({ entryId: page }) : await interveneAfterEvent(keep);
+            const result = page ? await goBackTo({ entryId: page, replace }) : await interveneAfterEvent(keep);
             if (result) {
                 logDebugEvent("turn", `Intervention complete — the round now stops on ${result.closingDate}.`, {
                     kept: result.kept,

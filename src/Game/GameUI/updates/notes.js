@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-diary-choices",
+    kind: "minor",
+    date: "2027-01-10",
+    banners: [{
+      title: "Choose what happens next",
+      items: [
+        "In My days, choose Step in to write your own response or edit a suggestion.",
+        "Simulate another event lets the story continue. You can suggest what happens around you.",
+        "Go back to an earlier event this round to try another choice. You’ll see a warning before later events are replaced.",
+        "What do you do next? ends the scene and opens Actions.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-government-approvals",
     kind: "minor",
     date: "2027-01-10",

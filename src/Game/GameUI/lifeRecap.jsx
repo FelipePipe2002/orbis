@@ -33,7 +33,7 @@ function Summary({ changes }) {
 
 // Stay mounted while the player reads the pages. Only a local, unmetered
 // configuration may prepare ideas in the background.
-export function LifeRecap({ last, saved, person, date, round, show, active }) {
+export function LifeRecap({ last, saved, person, date, round, show, active, plan, disabled }) {
     const changes = useMemo(() => recapOf(last, saved, round, date), [last, saved, round, date]);
     const [ideas, setIdeas] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -102,16 +102,16 @@ export function LifeRecap({ last, saved, person, date, round, show, active }) {
                 : ideas?.length ? ideas.map(text => {
                     const planned = queuedAlready(person, text);
                     return <button key={text} type="button" data-guide-control="life-recap-plan" className="oh-tap-row oh-life-line"
-                        disabled={busy || planned} onClick={() => choose(text)}>
+                        disabled={disabled || busy || planned} onClick={() => choose(text)}>
                         <span aria-hidden="true">{planned ? "✓" : "+"}</span>
                         <span data-no-translate>{text}</span>{planned && <Meta>Planned</Meta>}
                     </button>;
                 }) : busy ? <Meta>Thinking of what you could do…</Meta>
-                    : <Button data-guide-control="life-plan-ideas" onClick={() => ask(false)}>Ask the AI for ideas</Button>}
+                    : <Button data-guide-control="life-plan-ideas" disabled={disabled} onClick={() => ask(false)}>Ask the AI for ideas</Button>}
             {error && <p role="alert">That could not be saved. Try again.</p>}
             <div className="recap-actions">
-                <Button data-guide-control="life-next-plan" onClick={() => openLife("actions")}>{person.plans.length ? "Review plans" : "What do you do next?"}</Button>
-                <Button data-guide-control="life-plan-time" primary onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>Let time pass</Button>
+                {plan}
+                <Button data-guide-control="life-plan-time" disabled={disabled} primary onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>Let time pass</Button>
             </div>
         </Section>
     </div>;

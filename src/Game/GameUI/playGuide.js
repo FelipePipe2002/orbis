@@ -21,7 +21,7 @@ const life = [
     },
     {
         to: "history", label: "Events", icon: "book", title: "Step into a scene",
-        text: "Read My days in Events. When Step in appears, you can speak or act on that page. Choose End this scene when you are done.",
+        text: "Read My days in Events. Choose Step in to speak or act. When you are done, choose What do you do next? to finish the scene and open Actions.",
         example: "The baker points at the sacks. I roll up my sleeves and ask where the flour goes.",
     },
     {

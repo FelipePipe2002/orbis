@@ -43,7 +43,7 @@ export function panelControls({ person, espionage }) {
 }
 
 export const prerequisites = {
-    "life-end-scene": "Open My days after the turn ends. Choose a recent scene that is still open.",
+    "life-end-scene": "Go to the last event in My days to finish the scene and open Actions.",
     "gov-edit-goal": "Set a standing goal in Actions first. You can edit it between turns.",
     "time-return": "Select an earlier round number with a full save. You can review the changes before confirming.",
 };
