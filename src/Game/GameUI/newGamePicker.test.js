@@ -45,6 +45,65 @@ const from = "2026-04-01";
 const cast = [{ id: "cast-1", value: { name: "Rae", is: "clerk", play: { town: "Port", age: 27 } } }];
 const { life } = lifePatch(undefined, { cast, story: [] }, from);
 
+test("desktop opens Somebody new alongside the cast while a phone asks whom to play first", () => {
+  const desktop = render(Cast, { life, isMobile: false });
+  const phone = render(Cast, { life, isMobile: true });
+  for (const [html, selected] of [[desktop, true], [phone, false]]) {
+    const create = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g)?.find(button => button.includes("Somebody new"));
+    assert.ok(create);
+    assert.ok(create.includes(`aria-pressed="${selected}"`));
+    assert.match(html, /data-cast="cast-1"/);
+  }
+  assert.match(desktop, /<form\b[\s\S]*Your name/);
+  assert.equal(ready(desktop), false);
+  assert.doesNotMatch(phone, /<form\b|data-cast-detail|Begin this life/);
+});
+
+test("a world without playable characters goes straight to the editor on either screen", () => {
+  for (const isMobile of [false, true]) {
+    for (const cast of [{}, { guide: { name: "Marin", is: "guide" } }]) {
+      const html = render(Cast, { life: { ...life, cast }, isMobile });
+      assert.match(html, /<form\b[\s\S]*Your name/);
+      assert.equal(ready(html), false);
+      assert.doesNotMatch(html, /Somebody new|data-cast-list|data-cast-detail|Marin/);
+    }
+  }
+});
+
+test("a cast with several playable characters offers search alongside the choices", () => {
+  const several = structuredClone(life);
+  several.cast["cast-2"] = { ...several.cast["cast-1"], name: "Marin" };
+  for (const isMobile of [false, true]) {
+    assert.doesNotMatch(render(Cast, { life, isMobile }), /<input\b[^>]*type="search"/);
+    const html = render(Cast, { life: several, isMobile });
+    assert.match(html, /<input\b[^>]*type="search"/);
+    assert.match(html, /data-cast="cast-1"/);
+    assert.match(html, /data-cast="cast-2"/);
+  }
+});
+
+test("a school already named in the stage appears once while a distinct detail stays visible", () => {
+  const school = structuredClone(life);
+  school.stages = { day: "04-01", names: ["first year at River College"] };
+  school.sheet = [{ key: "School" }, { key: "Course" }];
+  Object.assign(school.cast["cast-1"].play, { entered: from, sheet: { School: "River College", Course: "Navigation" } });
+  const draft = new Map([["selected", "cast-1"]]);
+  const detail = () => render(Cast, { life: school, draft, isMobile: true });
+  const html = detail();
+  assert.match(html, /First year at River College/);
+  assert.equal(html.match(/River College/gi)?.length, 1);
+  school.sheet.reverse();
+  assert.match(detail(), /First year at River College · Navigation/);
+});
+
+test("starting stats preserve an explicit zero beside other numeric ratings", () => {
+  const gauges = [{ name: "Focus", usual: 0 }, { name: "Stamina", usual: 73 }];
+  const html = render(Person, { life: { ...life, gauges } });
+  assert.match(html, /class="creator-stats"/);
+  assert.match(html, /Focus[\s\S]*\b0\/100\b/);
+  assert.match(html, /Stamina[\s\S]*\b73\/100\b/);
+});
+
 test("an editor life without a country lets either kind of person choose from the scenario", () => {
   assert.equal(lifeForPicker({ life }), life);
   for (const isMobile of [false, true]) {

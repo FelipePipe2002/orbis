@@ -12,7 +12,7 @@
 .start-top .orb-tab { font-size: var(--orb-small); min-height: 38px; }
 .new-game .oh-tap-row:hover:not(:disabled), .new-game .nation-choice:focus-visible { background: var(--orb-hover) !important; }
 .new-game .oh-tap-row[aria-pressed=true] { box-shadow: inset 0 -2px var(--orb-brass-lit); }
-.new-game :is(input,textarea):not([type=checkbox],[type=radio],[type=color],[type=file]) {
+.new-game :is(input,textarea):not([type=checkbox],[type=radio],[type=color],[type=file],.oh-skill input[type=range],.cast-search input) {
   background: var(--orb-paper) !important; color: var(--orb-ink) !important;
   border-color: var(--orb-paper-edge) !important; font-size: var(--orb-read) !important;
 }
@@ -51,12 +51,4 @@
   .new-game button, .country-atlas .ol-zoom button { min-height: 44px; min-width: 44px; }
 }
 
-.new-game[data-kind=person] form { max-width: 960px; margin-inline: auto; }
-.new-game[data-kind=person] form > p { max-width: 76ch; }
-.new-game[data-kind=person] form details { border-top: 1px solid var(--orb-line); padding-top: 12px; }
-.new-game[data-kind=person] form summary { color: var(--orb-brass-bright) !important; }
 .new-game .start-levels button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--orb-line-chosen); }
-@media (min-width: 980px) {
-  .new-game[data-kind=person] form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .new-game[data-kind=person] form > :not(label) { grid-column: 1 / -1; }
-}

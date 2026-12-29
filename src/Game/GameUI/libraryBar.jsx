@@ -3649,6 +3649,9 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   // Step two of the new-game dialog: the chosen country waits here while the
   // player picks a difficulty.
   const [difficultyPick, setDifficultyPick] = useState(null);
+  // Give the character editor a definite height so only the fields scroll
+  // between the tabs and the actions, even on a phone.
+  const pickerHeight = isMobile ? (pickerTab === "person" ? SCREEN_HEIGHT : undefined) : "min(940px, 90vh)";
   // Which opening of the picker its loads belong to (handleScenarioPlay).
   const [pickerRequest] = useState(createLatestRequest);
 
@@ -4314,7 +4317,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
             style={{
               width: difficultyPick ? "min(920px, 94vw)" : isMobile ? "min(640px, 94vw)" : "min(1420px, 94vw)",
               maxHeight: isMobile ? `calc(${SCREEN_HEIGHT} - 1.5rem - ${SAFE_TOP} - ${SAFE_BOTTOM})` : "94dvh",
-              height: isMobile || difficultyPick ? undefined : "min(940px, 90vh)",
+              height: difficultyPick ? undefined : pickerHeight,
               marginTop: isMobile ? "0.75rem" : undefined,
               display: "flex",
               flexDirection: "column",

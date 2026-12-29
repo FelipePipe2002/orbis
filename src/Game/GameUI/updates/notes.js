@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-character-creation",
+    kind: "minor",
+    date: "2027-01-13",
+    banners: [{
+      title: "Creating a character",
+      items: [
+        "Use the full width of the larger editor to write your character’s biography and opening scene.",
+        "The date picker and your starting stats are easier to read.",
+        "Search the cast by name to find someone to play.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-starting-school",
     kind: "minor",
     date: "2027-01-12",
