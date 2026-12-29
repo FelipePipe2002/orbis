@@ -56,6 +56,37 @@ test("how a point ended is as it was written unless something is told to differ"
   assert.deepEqual([ended(turned.enum[0]), ended(turned.enum[1])], [0, 1]);
 });
 
+test("a pending plan and the outcome of a story are settled separately", () => {
+  const point = { id: "ferry", date: page.date, title: "The lost parcel", truth: "Ina finds the parcel and earns a place on the crew.", otherwise: ["Ina did not join the crew"] };
+  const played = { ...page, plan: "I ask the captain for a rope.", hangs: { went: "done" }, went: "", lines: [
+    { me: true, says: "Please throw me a rope." }, { who: "Captain", says: "There are none left." }, { says: "Ina sets off after the parcel." },
+  ] };
+  const request = buildSettleRequest(mara, point, played);
+  const fields = request.tool.schema.properties;
+  assert.match(request.userMessage, /Ina sets off after the parcel/);
+  assert.match(fields.turned.description, /unfinished attempt/);
+  assert.match(fields.went.description, /I ask the captain for a rope/);
+  assert.equal(fields.turned.enum[0], point.truth);
+  assert.equal(fields.ended, undefined);
+  assert.ok(request.userMessage.lastIndexOf(point.truth) > request.userMessage.indexOf("Ina sets off after the parcel"));
+  assert.match(fields.told.description, /no new decisions/);
+  assert.equal(buildSettleRequest(mara, point, page).tool.schema.properties.went, undefined);
+  assert.match(reportOf([played], mara.name)[0], /still undecided/);
+  const same = { turned: fields.turned.enum[0], told: "Ina fished the parcel out of the water. The captain invited her aboard." };
+  for (const [index, went] of ["done", "part", "refused"].entries()) {
+    const result = readSettled({ ...same, went: fields.went.enum[index] }, point);
+    assert.deepEqual(result, { went, how: AS_WRITTEN, changes: [], dead: [], told: same.told });
+  }
+  assert.equal(readSettled({ ...same, went: "missing" }, point).went, undefined);
+  assert.equal(readSettled({ ...same, ended: "otherwise, by what was done", turned: "The parcel is out of sight", differs: "It sank." }, point).how, AS_WRITTEN);
+  // A named turn from the author is decisive even if a second label
+  // disagrees. A free-form recap cannot substitute a different change.
+  const altered = readSettled({ ...same, ended: AS_WRITTEN, turned: point.otherwise[0], differs: "It rained.", told: "The captain refused to let Ina aboard.", went: fields.went.enum[0] }, point);
+  assert.equal(altered.how, point.otherwise[0]);
+  assert.equal(altered.went, "done");
+  assert.deepEqual(altered.changes, ['"The lost parcel": Ina did not join the crew']);
+});
+
 test("what a page settles is what is called out on it, and what was meant where the player left it alone", () => {
   const settles = { key: "Hall", of: ["Oak", "Ash"], meant: "Oak" };
   assert.equal(settledOn(settles, { lines: [{ who: "Orr", says: "Somebody goes to Ash." }] }), "Oak");
@@ -125,6 +156,8 @@ test("how it ended is asked by the end of the page they played, and what fell by
   const fallen = [{ fact: "Nobody has destroyed the diary", words: "the sword goes through it" }];
   const { userMessage } = buildSettleRequest(mara, point, page, { fallen });
   assert.match(userMessage, /The sword goes through it, and it is gone/);
+  assert.match(userMessage, /Never restore what the player has already undone/);
+  assert.doesNotMatch(userMessage, /Bridge from the last played action to this result/);
   assert.match(userMessage, /no longer so, and what was written of it does not come\]\n- Nobody has destroyed the diary/);
   assert.match(reportOf([page], "Nell").join(""), /and it is gone/);
   assert.equal(readSettled({ told: "They went back to bed." }, point, { fallen }).how, "They went back to bed.");

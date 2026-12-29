@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CALLED_UP, alsoPlanned, bornIn, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
+import { CALLED_UP, alsoPlanned, bornIn, ballotOf, canPay, describePerson, inTheirWords, livesAsPerson, moneyText, normalizePerson, overlooked, paidThrough, planFor, pursuitPlan, pursuitsDue, purseOf, sizeOf, splitWords, stoppedAt, canStepIn, leanFor, luckOf, wordsAsRead, withSceneBeat, withSceneClosed, withHangSettled, withStoryEnding, hangingPages, stepsBack, withTalk, sumNamed, usualPay, whoActs, withBallot, withDaysLived, worldDue, worldWithPerson } from "./person.js";
 
 const carlos = (more = {}) => normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, age: 34, work: "Electrician", lives: "A flat with Ana", health: 80, mood: 60, worldSince: "2026-07-15",
@@ -215,6 +215,28 @@ test("what is done again and again brings its money each time, and a new job is 
   const cook = normalizePerson({ name: "Lucia", ready: true, work: "Line cook at a busy restaurant", money: { unit: "$", inHand: 1, usual: 800, pay: 500 }, people: [{ name: "Mateo Ruiz", is: "her boss", feels: 50 }] });
   const said = withTalk(cook, { who: "Mateo Ruiz", said: "Yes.", reply: { says: "Good.", feels: "closer", work: "Keep cooking as line cook at the restaurant", pay: "the same", beside: true }, sum: 0 }, { date: "2026-07-15" });
   assert.deepEqual([said.work, said.money.pay], [cook.work, 500]);
+});
+
+test("one ending for an open story and the player's action within it, even across reload", () => {
+  const open = "rescue";
+  const id = "story-" + open;
+  const entry = { id, date: "2026-01-02", round: 1, kind: "story", title: "The crossing", text: "The rope caught on a rock.",
+    hangs: { went: "refused", comes: "You cannot untie the rope." }, could: ["I get help"] };
+  const separate = { ...entry, id: "another", kind: "plan", title: "Another plan" };
+  const user = { me: true, who: "Sam", says: "I run to fetch help." };
+  for (const played of [false, true]) {
+    const person = normalizePerson({ name: "Sam", ready: true, diary: [{ ...entry, lines: played ? [user] : [] }, separate] });
+    assert.deepEqual(hangingPages(person, open).map(page => page.id), [separate.id]);
+    assert.equal(hangingPages(person).length, 2);
+    const end = { went: "done", told: "A rescuer got everyone to shore.", turned: "They reached the bank." };
+    const next = withStoryEnding(person, id, end);
+    const saved = normalizePerson(JSON.parse(JSON.stringify(next)));
+    const page = saved.diary[0];
+    assert.deepEqual([page.over, page.turned, page.went, page.hangs], [true, end.turned, played ? "done" : "refused", undefined]);
+    assert.deepEqual(hangingPages(saved).map(other => other.id), [separate.id]);
+    assert.equal(withStoryEnding(saved, id, end).mood, saved.mood);
+    assert.equal(saved.diary.length, 2);
+  }
 });
 
 test("a match stops where it can still go either way, and ends by itself where it is left alone", () => {

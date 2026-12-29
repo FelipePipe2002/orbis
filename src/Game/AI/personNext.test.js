@@ -21,6 +21,13 @@ test("the next page begins where the other one ends, with whoever can be near", 
   assert.ok(tool.schema.properties.minds);
 });
 
+test("a continuation sees the outcome at the end of a long settlement", () => {
+  const turned = "The chase continued past the river. ".repeat(12) + "The watch is back with its owner.";
+  const { userMessage } = buildNextRequest(person, { ...entry, turned });
+  assert.ok(userMessage.includes(turned));
+  assert.match(userMessage, /supersedes earlier uncertainty/);
+});
+
 test("a page has others who speak, and never the player", () => {
   const answer = { title: "The green table", opens: "The table claps, slowly.", talk: [{ who: "Draco Malfoy", does: "moves aside", says: "A second-year? Since when?" }, { who: "Michael Ashdown", says: "Hello." }, { who: "A prefect", says: "Quiet. Sit, Pendragon." }], closes: "Everybody looks.", who: "Hermione Granger", feels: "colder", ask: "Why only now?", could: [] };
   const next = readNext(answer, person, entry);

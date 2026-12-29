@@ -8,7 +8,7 @@
 // news of the week (buildPaperRequest). Whoever tells a page is given what can be
 // seen there and never what lies behind it, so nothing is given away.
 
-import { pageTold, splitWords } from "../../runtime/person.js";
+import { pageTold, splitWords, WENT } from "../../runtime/person.js";
 import { AS_WRITTEN, changesTold } from "../../runtime/lifeWorld.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { dayName, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
@@ -22,7 +22,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 const saidOf = (entry, kinds = null) => (entry.plan ? splitWords(entry.plan).filter((part) => !kinds || kinds(part.kind)).map((part) => part.text).join(" ") : "");
 // (What the player has settled between braces has happened, whatever the page made of it.)
 const settledIn = (entry) => saidOf(entry, (kind) => kind === "note");
-const pageOf = (entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `(Set out to: ${text(saidOf(entry), 200)}; ${entry.went}.) ` : ""}${pageTold(entry, 420)}${entry.turned ? ` ${entry.turned}` : ""}`;
+const pageOf = (entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `(Set out to: ${text(saidOf(entry), 200)}; ${entry.hangs ? "outcome pending" : entry.went}.) ` : ""}${pageTold(entry, 420)}${entry.turned ? ` ${entry.turned}` : ""}`;
 const fold = (value) => String(value ?? "").trim().toLowerCase();
 const NOTHING = /^(?:nothing|none|no\b)/i;
 
@@ -66,7 +66,7 @@ const playedTold = (entry) => {
   const said = list(entry.lines).map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ").replace(/\s+/g, " ").trim();
   return `${entry.title}. ${said.length > PLAYED_READ + 300 ? `${said.slice(0, 300)} … ${said.slice(-PLAYED_READ)}` : said}`;
 };
-export const reportOf = (pages, name) => pages.map((entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `${name} set out to (in ${name}'s own words): "${text(saidOf(entry, (kind) => kind !== "note"), 240)}". It is ${entry.went === "part" ? "done in part" : entry.went === "done" ? "done" : "not done"}. ` : ""}${settledIn(entry) ? `This has really happened: ${text(settledIn(entry), 300)}. ` : ""}${isPlayed(entry) ? playedTold(entry) : pageTold(entry, 700)}${entry.turned ? ` ${entry.turned}` : ""}`);
+export const reportOf = (pages, name) => pages.map((entry) => `- ${entry.date}: ${entry.title}. ${entry.plan ? `${name} set out to (in ${name}'s own words): "${text(saidOf(entry, (kind) => kind !== "note"), 240)}". It is ${entry.hangs ? "still undecided" : entry.went === "part" ? "done in part" : entry.went === "done" ? "done" : "not done"}. ` : ""}${settledIn(entry) ? `This has really happened: ${text(settledIn(entry), 300)}. ` : ""}${isPlayed(entry) ? playedTold(entry) : pageTold(entry, 700)}${entry.turned ? ` ${entry.turned}` : ""}`);
 
 // One of them once more, by itself, and by the ways it could have come to an end, in the author's own words (`undone`): which of
 // them has happened? (Asked whether a statement can still be so, the 9B had a man in the Highlands be dead; asked for all the ways
@@ -133,6 +133,9 @@ export const readInstead = (answer, point, fallen) => {
 
 const AS_MEANT = AS_WRITTEN;
 const DIFFERENT = "otherwise, by what was done";
+const PLAN_RESULTS = ["done", "done in part", "turned down"];
+const alternatives = point => list(point.otherwise).map(way => text(way, 140)).filter(Boolean);
+const writtenEnding = point => text(point.now?.how && point.now.how !== AS_MEANT ? point.now.how : point.truth, 900);
 // What a page itself settles of the sheet: the one of its `of` that is named most after the player stepped in, the last of them where
 // it is a tie. (Read by the model, a boy whom three people had welcomed to Hufflepuff was a Slytherin.) Where they left it alone, it is
 // as it was meant.
@@ -145,34 +148,47 @@ export const settledOn = (settles, page) => {
   const counted = settles.of.map((one) => ({ one, times: said.split(one.toLowerCase()).length - 1, last: said.lastIndexOf(one.toLowerCase()) })).filter((entry) => entry.times).sort((a, b) => b.times - a.times || b.last - a.last);
   return counted[0]?.one ?? "";
 };
+const conclusion = (point, fallen) => fallen.length
+  ? `[Earlier ending, before the changes above]\n${writtenEnding(point)}\n\nFind an ending consistent with the changes. Never restore what the player has already undone.`
+  : `[As it is written. Final result to reach unless impossible]\n${writtenEnding(point)}\n\nBridge from the last played action to this result. What happened next, through the very end?`;
 // `settles`: { key, of, meant, is? }: what it settles of what is set down of them (lifeWorld.js); `is`, where that is known.
 // `fallen`: what of the story ahead is no longer so by this very page: [{ fact, words }].
 export const buildSettleRequest = (person, point, page, { settles = null, fallen = [], storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     did: words(4, 220, `What ${person.name} did in it, by the page. "Nothing" if they did not act.`),
     ...(settles?.of?.length && !settles.is ? { settled: pick(settles.of, `${settles.key}: what it comes to for ${person.name}, by who they are and what they said there.`) } : {}),
-    ended: pick([AS_MEANT, DIFFERENT], `As written, unless what ${person.name} did makes that impossible. Where they did nothing, or the page stops before the end, it goes on from there and ends as written, with ${person.name} doing in it what is written of them: that somebody was afraid, objected or was slow is no reason for another end. What has been done on the page has been done, and stays so to the end.`),
+    ...(page?.hangs ? { went: pick(PLAN_RESULTS, `Judge only ${person.name}'s own plan, independently of the story outcome. What did they achieve by their actual actions? Choose turned down for no success. Plan: ${text(saidOf(page, kind => kind !== "note"), 300)}`) } : {}),
+    // Put the actual result, not the phrase "as written", directly before
+    // the continuation. A chase still underway on the last line otherwise
+    // became a permanent loss even when the author had specified a catch.
+    ...(list(point.otherwise).length ? {
+      turned: pick([fallen.length ? NONE : writtenEnding(point) || NONE, ...alternatives(point)], "Private final result. Choose the first unless established actions require an alternative. A delay, a different route or an unfinished attempt does not rule out the first result."),
+    } : {}),
+    ...(!list(point.otherwise).length || list(point.dead).length ? {
+      ended: pick([AS_MEANT, DIFFERENT], "As written unless established events rule it out. Keep what already happened and continue beyond it. Not yet does not mean never."),
+      ...askDying(point),
+      differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
+    } : {}),
     // (It told the page over again, and broke off before the end: a girl drank cat hair, and nobody read what became of her.)
     title: words(8, 90, "A headline from this life for what comes after the page."),
-    told: words(80, 620, `What came after the last line of the page, up to the end of it, as ${person.name} saw it or was told of it: three to five sentences in the past tense. Nothing of the page is told again. It says what became of those who were in it, by name. Nothing ${person.name} could not know, and no hint that there is more to it.`),
-    differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
-    ...(list(point.otherwise).length ? { turned: pick([NONE, ...point.otherwise.map((way) => text(way, 140))], "Which of these it has come to, by the page. Mostly none.") } : {}),
-    ...askDying(point),
+    told: words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[As it is written, ${point.date}: ${text(point.title, 120)}]\n${text(point.now?.how || point.truth, 900)}\n\n[Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\nWhat came after its last line?`,
+  userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}`,
 });
-// { told, how, settled?, dead: [name], changes }, or null.
+// { told, how, settled?, went?, dead: [name], changes }, or null.
 export const readSettled = (answer, point, { settles = null, fallen = [] } = {}) => {
   const told = whole(answer?.told, 620, 680);
   if (!told) return null;
   // (Said by it to have ended otherwise, a death that was written was "otherwise" too, in other words, and compared again it was no
   // surer: it is otherwise where somebody lives or dies who was not to, or where one of the author's own turns has come about.)
   const dead = readDying(answer, point);
-  const turned = list(point.dead).length ? dead.length !== list(point.dead).slice(0, 9).length : Boolean(text(answer?.turned)) && answer.turned !== NONE;
-  const differs = answer.ended === DIFFERENT && turned ? whole(answer.differs, 260, 300) || text(answer.turned, 160) : "";
+  const turned = alternatives(point).find(way => way === answer.turned && way !== NONE && way !== writtenEnding(point));
+  const deathChanged = dead.length !== list(point.dead).slice(0, 9).length;
+  const differs = turned || (answer.ended === DIFFERENT && deathChanged ? whole(answer.differs, 260, 300) : "");
+  const plan = PLAN_RESULTS.includes(answer.went) ? { went: WENT[answer.went] } : {};
   const did = whole(answer.did, 220, 260);
-  return { told, ...(text(answer.title, 90) ? { title: text(answer.title, 90) } : {}), ...(did.length > 12 && !NOTHING.test(did) ? { did } : {}), ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || (fallen.length ? whole(told, 300) : AS_MEANT), dead: differs ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
+  return { told, ...plan, ...(text(answer.title, 90) ? { title: text(answer.title, 90) } : {}), ...(did.length > 12 && !NOTHING.test(did) ? { did } : {}), ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || (fallen.length ? whole(told, 300) : AS_MEANT), dead: differs && answer.ended === DIFFERENT ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
 };
 
 // ---- The paper ------------------------------------------------------------------------------------------------------

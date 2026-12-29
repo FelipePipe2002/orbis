@@ -83,7 +83,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
       reactionsTo(person),
       `Never what ${name} feels, thinks, answers or decides: that is the player's. Nobody says again what the page has, and nobody knows what is hidden.`, inLanguage(language),
     ].filter(Boolean).join("\n\n")),
-    userMessage: asPublic(person, `[The page, ${dayName(entry.date)}: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}${entry.turned ? `\n(So it ended: ${text(entry.turned, 300)})` : ""}${after.length ? `\n\n[Later, and written already: nothing here goes against it or tells it]\n${after.map((title) => `- ${text(title, 90)}`).join("\n")}` : ""}${wish ? `\n\nWhat the player wants to see now, and it is so: ${text(wish, 300)}` : ""}\n\nWhat happens next?`),
+    userMessage: asPublic(person, `[The page, ${dayName(entry.date)}: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}${entry.turned ? `\n(So it ended: ${text(entry.turned, 680)})\nContinue after this result. It supersedes earlier uncertainty on the page. Do not undo it or replay the attempt.` : ""}${after.length ? `\n\n[Later, and written already: nothing here goes against it or tells it]\n${after.map((title) => `- ${text(title, 90)}`).join("\n")}` : ""}${wish ? `\n\nWhat the player wants to see now, and it is so: ${text(wish, 300)}` : ""}\n\nWhat happens next?`),
   };
 };
 

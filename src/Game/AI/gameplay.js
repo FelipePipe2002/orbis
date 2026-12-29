@@ -587,7 +587,7 @@ import { applyLifeSetup, setupContext, updateEnrollment } from "../../runtime/li
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, missedDisclosure, readEnd, readPlay, readScene, spokenByPlayer, urgentWords } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, withSceneReminder, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
-import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
+import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, withStoryEnding, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNextLeader } from "../../runtime/leaders.js";
 import { WORLD_FIGURES_TASK, buildEffectsRequest, buildJudgingRequest, readEffects, readJudging } from "./worldFiguresRequest.js";
@@ -20710,7 +20710,9 @@ const withStorySettled = async (person, storyNow, context, { date, apart = false
   if (!settled) throw new Error("How that ended could not be told. Try again.");
   logDebugEvent("turn", `The story, ${point.id}: ${settled.how}`, settled.changes, { verbose: true });
   const known = settled.settled ? withSheet(context.life, person, sheet.key, settled.settled) : person;
-  const next = page ? { ...known, diary: person.diary.map((entry) => (entry === page ? { ...entry, over: true, turned: apart ? settled.did ?? whole(settled.told, 260) : settled.told } : entry)) } : known;
+  const next = page ? withStoryEnding(known, page.id, {
+    went: settled.went, told: settled.told, turned: apart ? settled.did ?? whole(settled.told, 260) : settled.told,
+  }) : known;
   const changed = settled.changes.length > 0;
   const event = publicEvent(changed ? { ...point, public: "" } : point);
   return { person: withLost(changed && !point.returns ? next : withLeft(context.life, point, next), settled.dead, { date }), storyNow: withStory(storyNow, { points: [{ id: point.id, standing: "done", how: settled.how, ...(changed ? { dead: settled.dead } : {}) }], open: "", changes: settled.changes }, { date }), events: event ? [event] : [], ending: { id: point.id, title: settled.title ?? page?.title ?? point.title, text: settled.told } };
@@ -20727,9 +20729,9 @@ const writeEnding = async (person, entry, context, signal) => {
 };
 // What still hung in the balance ends now: by what they did in it, or, where they left it alone, as it would have.
 // `pages`: how each of them ended, as a page, by its id.
-const withHangsSettled = async (person, context, { pages = new Map(), signal } = {}) => {
+const withHangsSettled = async (person, context, { pages = new Map(), hung = hangingPages(person), signal } = {}) => {
   let next = person;
-  for (const entry of hangingPages(person)) {
+  for (const entry of hung) {
     let end = null;
     const played = normalizeArray(entry.lines).some((line) => line.me);
     try { end = await writeEnding(person, entry, { ...context, played }, signal); } catch (error) {
@@ -20862,7 +20864,13 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   person = await withOdd(person, personContextOf(bundle), { date: from, signal });
   // (How what stood open has ended opens the new days.)
   const endings = [];
-  if (hangingPages(person).length) { phases.enter("living", { label: "Seeing how it ended" }); const hung = hangingPages(person); const pages = new Map(); person = await withHangsSettled(person, personContextOf(bundle), { pages, signal }); endings.push(...hung.map(({ id, title }) => ({ id, title, text: pages.get(id) ?? toYou(person.diary.find((entry) => entry.id === id)?.turned ?? "", person) }))); }
+  const hung = hangingPages(person, storyNow?.open);
+  if (hung.length) {
+    phases.enter("living", { label: "Seeing how it ended" });
+    const pages = new Map();
+    person = await withHangsSettled(person, personContextOf(bundle), { hung, pages, signal });
+    endings.push(...hung.map(({ id, title }) => ({ id, title, text: pages.get(id) ?? toYou(person.diary.find((entry) => entry.id === id)?.turned ?? "", person) })));
+  }
   // (The first days begin with the day itself; and where it began, they are only until they go on: runtime/person.js `back`.)
   // (So they do where time stood still for them.)
   // (Some hours are of the day they are in: from a fresh morning they were dated tomorrow.)
@@ -21724,7 +21732,7 @@ export const tellNext = async ({ entryId, wish = "", replace, signal } = {}) => 
     const settled = await withStorySettled(person, storyNow, context, { date, signal });
     ({ person, storyNow } = settled);
     news.push(...settled.events);
-  } else if (page.hangs) person = await withHangsSettled(person, context, { signal });
+  } else if (page.hangs) person = await withHangsSettled(person, context, { hung: hangingPages(person, storyNow?.open), signal });
   else if (!page.over) person = withSceneClosed(person, entryId);
   person = await withOdd(person, personContextOf({ ...bundle, world: { ...bundle.world, person, storyNow } }), { date, signal });
   const entry = person.diary.find((one) => one.id === entryId);

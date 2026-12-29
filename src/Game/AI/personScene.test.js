@@ -115,6 +115,18 @@ test("whoever stands on a told page can answer, named or not, and somebody who i
   assert.equal(readScene({ scene: [{ who: "Ana Lopez", says: "Here I am." }], stands: "it goes on" }, carlos, "Ana?", told, { absent: ["Ana Lopez"] }), null);
 });
 
+test("a settled story is retold through its final consequence without deciding again", () => {
+  const comes = "The boat returned to the quay. ".repeat(17) + "The captain invited Ina aboard.";
+  assert.ok(comes.length > 500);
+  const entry = { ...page(), hangs: { comes } };
+  const retelling = buildEndRequest(carlos, entry, { hidden: true, played: false });
+  assert.match(retelling.userMessage, /The captain invited Ina aboard/);
+  assert.match(retelling.systemPrompt, /already decided/);
+  assert.match(retelling.systemPrompt, /no new actions or words/);
+  assert.doesNotMatch(retelling.systemPrompt, /You decide how/);
+  assert.match(buildEndRequest(carlos, entry).systemPrompt, /You decide how/);
+});
+
 test("what hangs in the balance says how it stands, moves with the player, and is decided soon", () => {
   const match = { ...page(), title: "The match", hangs: { went: "refused", comes: "They lose by a goal." }, lines: [{ who: "", says: "One to two, and a minute left." }, { who: "Ana Lopez", says: "Shoot!" }] };
   const { tool, systemPrompt } = buildSceneRequest(carlos, match, "*shoots*", {});

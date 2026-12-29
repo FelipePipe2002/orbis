@@ -11,9 +11,46 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
+### P2. Give non-playable characters an editable personality and calendar
+
+Nell Calder's 1991 school campaign uses a preset with 52 named people. Only 24 have a playable start. The editor already lets an author add a person without making them playable, but the form leaves out much of the characterization in the imported records. A name and a role leave the model to guess how a teacher or classmate speaks and what they know.
+
+- In `LifeWorldEditor.jsx` and `runtime/lifeEditor.js`, expose manner, voice, forms of address, aliases, dated public background, private knowledge, affiliation and absences for anyone in the cast. A boarding house, team or department should work without a playable start. Let an author preview what a stranger and a friend would know on a given date.
+- Done when an author can create a non-playable teacher or teammate, export and reopen the preset, then meet them in two fresh games. Verify their voice, whereabouts, relationships and knowledge against the record. A private motive stays private and an absent person cannot walk into a scene.
+
+### P3. Check a character's opening against what the player actually chose
+
+On 31 August 1991 Nell's mother picked up Nell's bicycle bell and claimed she needed it to keep a chain from slipping. The opening then made Nell promise to fetch it before offering the same promise as a response. The premise only established that Nell wanted to take something from home.
+
+- Review opening notes, speaker attribution and suggested responses in `personChain.js` and `gameplay.js`. Keep an object's ownership and purpose with the right person. Leave an unanswered request open and suppress suggestions already carried out on the page.
+- Done when a character can accept or refuse a parent's request on the first page and the next scene remembers that choice. Repeat with unrelated characters sharing a tool at work.
+
+### P4. Carry introductions and invitations across the end of a scene
+
+Nell and Neville exchanged names on the train. Only the person speaking at the end of the next page became a contact. That person then suggested sending an owl to the very hall where the conversation was taking place to arrange a study session that evening.
+
+- Use the whole sequence when identifying a mutual introduction. Match a first name to the people present on that page if unambiguous. Let the player follow up with a classmate, colleague or neighbour they actually met. Keep people seen across the room out of the address book.
+- Preserve the place, time and participants of a proposal through the answer. Distinguish an invitation accepted for tonight from a general intention to meet later. Check a shared room, a remote conversation and two people with the same first name. Verify both direct chat and the next scheduled action.
+
+### P5. Connect classroom scenes to what the student has actually learned
+
+On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.
+
+- Let authors define optional lesson milestones, equipment access, teachers and assessment styles by stage. Track having seen, attempted and mastered a technique separately. Include the player's own partial successes in revision, practical exams and ordinary practice. Apply equally to a trade or a training course.
+- Check the headline against the completed action. Test a failed exercise, an improved attempt, an advanced technique tried early and a different student with prior experience. Keep invention in the classroom without promoting every experiment to an established lesson.
+
+### P6. Verify that each exchange advances the scene and follows its ending
+
+In the first flying lesson on 12 September, two challenges received the same taunt and warning with the ball moving a little higher each time. Walking away finally changed the situation. A later page reported both that the object was gone and that it had been recovered. The recorded outcome was a recovery.
+
+- Compare new dialogue against what the speaker just said, and check the closing sentence against the resolved outcome. Preserve deliberate refusals. When a player tries a different tactic, show a reaction or consequence that fits it. Let a witness be mistaken without the narrator making mutually exclusive claims.
+- Test a pursuit, a negotiation and a classroom incident with an object changing hands. Verify both taking an action and watching, then continue, advance, reload and ask a witness what happened.
+
 ### M1. Check the latest handoff before a character says who has an item
 
 In the matched 90-day games, a person accepted the same links several times. The next question included a dated note about a new transfer on the last day with no supporting page that day. In the other game a friend handed over a pencil, then appeared to claim it in the final conversation. The pencil scene was available to the reply.
+
+In Nell's game on 1 September 1991 the train page ended with her bell under a prefect's trunk. The Sorting Hat immediately commented on the same bell in her pocket. The player supplied the missing retrieval in the next interaction. Check adjacent pages within a single advance too, including a change of location. Let the writer show a plausible retrieval or leave the object where it was.
 
 - Check the original scene date and both parties when updating an existing ownership fact. Trace the evidence through `personFacts.js`, `runtime/facts.js` and the witness notes used by `personTalk.js`. Keep a promise to lend something separate from a completed handoff. Keep temporary possession distinct from ownership.
 - Done when asking about an item a month later keeps its last supported transfer date, recipient and owner straight. A recap must not create another transfer. Cover return, loan, gift, refusal and a witness who was absent. Try both local models on synthetic stories.

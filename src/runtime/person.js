@@ -1282,7 +1282,9 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
   return withChanges(person, changed, date || entry.date, entry.title);
 };
 // What still hung in the balance has ended: { went, told } (AI/personScene.js readEnd), or, where they left it alone, as it would have.
-export const hangingPages = (person) => list(person?.diary).filter((entry) => entry.hangs);
+// A plan attached to an open story is decided there. Otherwise the same
+// incident would get two incompatible outcomes and two ending pages.
+export const hangingPages = (person, open = "") => list(person?.diary).filter(entry => entry.hangs && (!open || entry.id !== `story-${open}`));
 export const withHangSettled = (person, entryId, { went = "", told = "", winner = "" } = {}) => {
   const entry = person.diary.find((one) => one.id === entryId && one.hangs);
   if (!entry) return person;
@@ -1290,6 +1292,14 @@ export const withHangSettled = (person, entryId, { went = "", told = "", winner 
   const ended = { ...rest, ...decidedMatch(person, entry, went ? winner : hangs.point, went || hangs.went), over: true, went: went || hangs.went, turned: clean(told || hangs.comes, 300) };
   return withChanges(person, normalizePerson({ ...person, ...afterMatches(person, [ended], entry.date), diary: person.diary.map((one) => (one === entry ? ended : one)), people: heard(person.people, entry.who, { date: entry.date, text: ended.turned }), mood: person.mood + (ended.went === "done" ? 6 : ended.went === "part" ? 0 : -5) }), entry.date, entry.title);
 };
+export const withStoryEnding = (person, id, { went, told, turned }) => {
+  const page = person.diary.find(entry => entry.id === id);
+  if (!page) return person;
+  const played = page.lines?.some(line => line.me);
+  const next = page.hangs ? withHangSettled(person, id, { went: played ? went : "", told }) : person;
+  return { ...next, diary: next.diary.map(entry => entry.id === id ? { ...entry, over: true, turned: turned || told } : entry) };
+};
+
 // The player has had enough of it: it stands as it is, and nobody waits for a word of theirs there any more.
 export const withSceneClosed = (person, entryId) => {
   const entry = person.diary.find((one) => one.id === entryId);
