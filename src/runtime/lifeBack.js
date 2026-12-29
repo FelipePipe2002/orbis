@@ -7,6 +7,7 @@
 //   each of them changed, as it was before (keepBack), and taking one back takes back those after it too (withTakenBack). It is there
 //   until time passes.
 //   A page of the days that have just passed: these end with it, and what came after never was (cutDays; AI/gameplay.js goBackTo).
+import { keepFieldEdits, lastCorrection } from "./characterEditor.js";
 import { compareGameDates } from "./gameDates.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -49,7 +50,7 @@ const withMore = (undo, more) => {
 // `of`: { page, line } — the page it is on, and which of its lines the player's words became; a page added has no line.
 export const keepBack = (world, next, { page, line = -1, round = 0 }) => ({
   ...next, lifeBack: [...list(world?.lifeBack).filter((one) => one.round === round), {
-    page, line, round, person: undoOf(world?.person, next.person),
+    page, line, round, ...(lastCorrection(world?.person) ? { corrected: lastCorrection(world.person) } : {}), person: undoOf(world?.person, next.person),
     ...(same(world?.storyNow, next.storyNow) ? {} : { storyNow: world?.storyNow ?? null }),
     ...(same(world?.lifeNews, next.lifeNews) ? {} : { lifeNews: world?.lifeNews ?? null }),
     ...(world?.kept ? { kept: world.kept } : {}),
@@ -87,7 +88,7 @@ export const withTakenBack = (world, { page, line = -1 }) => {
   for (const one of records.slice(at).reverse()) {
     next = { ...next, person: withUndone(next.person, one.person), ...("storyNow" in one ? { storyNow: one.storyNow ?? undefined } : {}), ...("lifeNews" in one ? { lifeNews: one.lifeNews ?? undefined } : {}), ...(one.kept ? { kept: priorRecords(next.kept, one.kept) } : {}) };
   }
-  return { ...next, lifeBack: records.slice(0, at) };
+  return { ...next, person: keepFieldEdits(next.person, world.person, records[at].corrected ?? 0), lifeBack: records.slice(0, at) };
 };
 
 // The point where a player can change their mind. An added page closed the one

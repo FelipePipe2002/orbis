@@ -48,6 +48,7 @@
 // date } }, open, scenes, fallen: [{ fact, words, date }], changes }. A point is reached once, as written or, where the
 // player has changed what it needs, otherwise or not at all.
 
+import { castRows, profileRows, startStats } from "./lifeProfile.js";
 import { isFamily } from "./lore.js";
 import { standingsOf } from "./standings.js";
 import { addGameDays, astronomicalYear, compareGameDates, diffGameDays, formatGameDate, isGameDate, parseGameDate, shiftGameYear } from "./gameDates.js";
@@ -157,9 +158,9 @@ export const personFromCast = (life, id) => {
   const pay = Number(play.pay) || 0;
   return {
     name: one.name, about: clean(play.about, 1200), town: play.town, ready: true, born: one.born ?? "", age: ageOn(one.born, date) ?? play.age ?? 0, work: play.work, lives: play.lives, trouble: play.trouble ?? "", health: play.health ?? 90, mood: play.mood ?? 60,
-    tags: list(play.tags), entered: play.entered ?? "", ...(isRecord(play.meant) ? { meant: play.meant } : {}), sheet: Object.entries(play.sheet ?? {}).map(([key, value]) => ({ key, value: String(value) })),
+    tags: list(play.tags), entered: play.entered ?? "", ...(isRecord(play.meant) ? { meant: play.meant } : {}), sheet: castRows(life, play),
     money: { unit: life.money?.unit ?? "$", usual: life.money?.usual ?? 800, pay, costs: Math.round(pay * 0.7), inHand: Number(play.purse) || 0 },
-    people, skills: asTaught(life, skillsFrom({ ...one.skills, ...play.skills }, { ...one.general, ...play.general }), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: gaugesOf(life) } : {}), followers: play.followers ?? 0, castId: id,
+    people, skills: asTaught(life, skillsFrom({ ...one.skills, ...play.skills }, { ...one.general, ...play.general }), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: startStats(life, play.gauges) } : {}), followers: play.followers ?? 0, castId: id,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: play.work, text: [play.lives, play.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }], worldSince: date, newsSince: date, othersSince: date, wantsSince: addGameDays(date, 1) || date,
   };
 };
@@ -172,7 +173,7 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
   const inactive = enrollment === "eligible" || enrollment === "none";
   const tags = inactive ? [] : list(chosen.tags);
   const unknown = list(setupFacts?.unknownFields);
-  const lines = list(life?.sheet).filter((line) => !unknown.includes(line.key) && (!list(line.for).length || line.for.some((tag) => tags.includes(tag)))).map(({ key }) => ({ key, value: clean(sheet[key], 160) })).filter((line) => line.value);
+  const lines = profileRows(life, sheet, { unknown, tags });
   const day = parseGameDate(date);
   const [month, first] = String(life?.stages?.day ?? "01-01").split("-").map(Number);
   // (The last time that day came, or, in the holidays, the next: the year they are said to be in is the one they begin.
@@ -204,7 +205,7 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
     ...(list(life?.gauges).length ? { gauges: gaugesOf(life) } : {}), sheet: lines, paid: chosen.paid !== false,
   };
 };
-export const gaugesOf = (life) => Object.fromEntries(list(life?.gauges).map((one) => [one.name, one.usual ?? 80]));
+export const gaugesOf = life => startStats(life);
 // Lesson time is independent of a routine the player can start or stop.
 export const asTaught = (life, skills, tags) => {
   const taught = new Set(list(life?.subjects).map(one => fold(one.name)));

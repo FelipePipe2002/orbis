@@ -13,6 +13,7 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { GuidePreview } from "./GuideButton.jsx";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
+import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { CALLED_UP, canStepIn, canContinuePage, sceneClosed, moneyText, normalizePerson, withSceneClosed, splitWords } from "../../runtime/person.js";
 import { FLY_TO } from "../../runtime/flyTo.js";
 import { keepReading, markOf, pagesForRound, readingAt } from "../../runtime/lifeReading.js";
@@ -275,6 +276,7 @@ const SceneControls = ({ path, step, again, disabled, onPage, onBusy, undo }) =>
 };
 
 export const DiaryEntry = ({ entry, unit, disabled, past, controls = null }) => {
+    const showFollowers = useFollowersEnabled() && !!entry.followers;
     // What was taken back, to be said otherwise.
     const [again, setAgain] = useState({ said: "", count: 0 });
     const [error, setError] = useState("");
@@ -305,12 +307,12 @@ export const DiaryEntry = ({ entry, unit, disabled, past, controls = null }) => 
     {entry.lines ? <Scene lines={entry.lines} disabled={disabled} onTakeBack={controls && !controls.path.replace.length ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
     {entry.turned && <p data-no-translate className="journal-outcome">{entry.turned}</p>}
     </Prose>
-    {(entry.went || entry.money || entry.followers || entry.skill || entry.feels || entry.what || entry.match?.team) && (
+    {(entry.went || entry.money || showFollowers || entry.skill || entry.feels || entry.what || entry.match?.team) && (
         <div className="journal-notes">
         {!entry.hangs && entry.went && <Tag data-went={entry.went}>{WENT_TOLD[entry.went]}</Tag>}
         {entry.what && TOUCH_TOLD[entry.what] && <Tag data-touch={entry.what}>{TOUCH_TOLD[entry.what]}</Tag>}
         {entry.money ? <span data-no-translate>{entry.money > 0 ? "+" : ""}{moneyText(entry.money, unit)}</span> : null}
-        {entry.followers ? <span><span data-no-translate>{entry.followers > 0 ? "+" : "−"}{Math.abs(entry.followers).toLocaleString("en-US")}</span>{" "}<span>followers</span></span> : null}
+        {showFollowers ? <span><span data-no-translate>{entry.followers > 0 ? "+" : "−"}{Math.abs(entry.followers).toLocaleString("en-US")}</span>{" "}<span>followers</span></span> : null}
         {entry.skill ? <span data-no-translate>{entry.skill} +{entry.grew}</span> : null}
         {entry.match?.team && !entry.hangs ? <span><span>Point for</span>{" "}<b data-no-translate>{entry.match.team}</b></span> : null}
         {entry.feels && entry.who ? <span><span data-no-translate>{entry.who}</span>{": "}<span>{entry.feels > 0 ? "closer to you" : "colder to you"}</span></span> : null}

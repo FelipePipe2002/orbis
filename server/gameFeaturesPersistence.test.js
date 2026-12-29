@@ -89,7 +89,7 @@ test("a scenario stores a complete configuration and a game only its overrides",
       untouchedName: scenario.name,
     }`)}
   `);
-  assert.deepEqual(result.scenario, { espionage: { enabled: false }, idleDiplomacy: { enabled: true, averageMinutes: 30 }, groups: GROUPS_DEFAULTS, fronts: FRONTS_DEFAULTS, socialMedia: SOCIAL_MEDIA_DEFAULTS, pregameHistory: { enabled: false }, worldDirection: WORLD_DIRECTION_DEFAULTS, playerFocus: PLAYER_FOCUS_DEFAULTS });
+  assert.deepEqual(result.scenario, { espionage: { enabled: false }, idleDiplomacy: { enabled: true, averageMinutes: 30 }, groups: GROUPS_DEFAULTS, fronts: FRONTS_DEFAULTS, socialMedia: SOCIAL_MEDIA_DEFAULTS, followers: { enabled: true }, pregameHistory: { enabled: false }, worldDirection: WORLD_DIRECTION_DEFAULTS, playerFocus: PLAYER_FOCUS_DEFAULTS });
   assert.deepEqual(result.game, { idleDiplomacy: { enabled: false } });
   assert.deepEqual(result.gameScenario, result.scenario);
   assert.deepEqual(result.catalog, result.game);
@@ -110,7 +110,7 @@ test("a save that does not mention features keeps them, and a fresh install read
       game: store.getGameDetails("campaign").game.features,
     }`)}
   `);
-  assert.deepEqual(result.before, { espionage: { enabled: true }, idleDiplomacy: { enabled: true, averageMinutes: 8 }, groups: GROUPS_DEFAULTS, fronts: FRONTS_DEFAULTS, socialMedia: SOCIAL_MEDIA_DEFAULTS, pregameHistory: PREGAME_HISTORY_DEFAULTS, worldDirection: WORLD_DIRECTION_DEFAULTS, playerFocus: PLAYER_FOCUS_DEFAULTS });
+  assert.deepEqual(result.before, { espionage: { enabled: true }, idleDiplomacy: { enabled: true, averageMinutes: 8 }, groups: GROUPS_DEFAULTS, fronts: FRONTS_DEFAULTS, socialMedia: SOCIAL_MEDIA_DEFAULTS, followers: { enabled: true }, pregameHistory: PREGAME_HISTORY_DEFAULTS, worldDirection: WORLD_DIRECTION_DEFAULTS, playerFocus: PLAYER_FOCUS_DEFAULTS });
   assert.equal(result.scenario.espionage.enabled, false);
   assert.deepEqual(result.game, { espionage: { enabled: true } });
 });
@@ -118,7 +118,7 @@ test("a save that does not mention features keeps them, and a fresh install read
 test("bundles carry the configuration, and a game cloned from a game keeps its overrides", () => {
   const root = buildDataDir();
   const result = runStore(root, `
-    store.updateScenario("hand-drawn", { features: { idleDiplomacy: { enabled: false }, pregameHistory: { enabled: false } } });
+    store.updateScenario("hand-drawn", { features: { idleDiplomacy: { enabled: false }, pregameHistory: { enabled: false }, followers: false } });
     store.updateGame("campaign", { features: { espionage: { enabled: false } } });
     const scenarioBundle = store.exportScenarioBundle("hand-drawn");
     const gameBundle = store.exportGameBundle("campaign");
@@ -135,6 +135,8 @@ test("bundles carry the configuration, and a game cloned from a game keeps its o
   `);
   assert.equal(result.scenarioBundle.idleDiplomacy.enabled, false);
   assert.equal(result.scenarioBundle.pregameHistory.enabled, false);
+  assert.equal(result.scenarioBundle.followers.enabled, false);
+  assert.equal(result.scenarioBundle.socialMedia.enabled, true);
   assert.deepEqual(result.gameBundle, { espionage: { enabled: false } });
   assert.deepEqual(result.imported, { espionage: { enabled: false } });
   assert.deepEqual(result.cloned, { espionage: { enabled: false } });

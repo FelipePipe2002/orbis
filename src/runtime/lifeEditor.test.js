@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addLifeRow, lifeDraft, lifePatch, lifeProblem, linkedInLife, skillsIn } from "./lifeEditor.js";
 import { factsAhead, livesInWorld, personFromCast, storyDue, storyHolds, thereIn } from "./lifeWorld.js";
+import { castRows, startStats, withProfileChanges } from "./lifeProfile.js";
 
 const start = "2026-05-01";
 test("the author's object list reaches the real check for future conditions on save and reopen", () => {
@@ -167,5 +168,138 @@ test("invalid names, unfinished choices and inconsistent timelines are caught be
         const draft = newsroom();
         edit(draft);
         assert.throws(() => lifePatch(undefined, draft, start));
+    }
+});
+
+function festival() {
+    const draft = lifeDraft();
+    draft.sheet = [
+        { key: "Prize year", type: "number", when: { key: "Winner", value: "Yes" }, dynamic: true },
+        { key: "Winner", type: "choice", of: ["Yes", " No ", ""], initial: "No", dynamic: true, asks: "A victory at the festival changes this." },
+        { key: "District", type: "text", initial: "Riverbank" },
+    ];
+    draft.gauges = [{ name: "Energy", usual: "70", what: "Rest helps." }, { name: "Fatigue", usual: "0" }];
+    draft.cast = [
+        { id: "lou", value: { name: "Lou", is: "painter", play: { town: "Port", age: 18, sheet: { Winner: "yes", "Prize year": "2025" }, gauges: { Energy: "0" } } } },
+        { id: "mar", value: { name: "Mar", is: "writer", play: { town: "Port", age: 45 } } },
+    ];
+    return draft;
+}
+
+test("conditional fields, AI instructions, stat defaults and individual overrides survive reopening", () => {
+    const draft = festival();
+    const { life } = JSON.parse(JSON.stringify(lifePatch(undefined, draft, start)));
+    assert.deepEqual(life.cast.lou.play.gauges, { Energy: 0 });
+    assert.equal(life.cast.lou.play.sheet.Winner, "Yes");
+    assert.deepEqual(life.sheet[1].of, ["Yes", "No"]);
+    assert.deepEqual(castRows(life, life.cast.lou.play), [
+        { key: "Prize year", value: "2025" }, { key: "Winner", value: "Yes" }, { key: "District", value: "Riverbank" },
+    ]);
+    assert.deepEqual(castRows(life, life.cast.mar.play), [{ key: "Winner", value: "No" }, { key: "District", value: "Riverbank" }]);
+    assert.deepEqual(startStats(life, life.cast.lou.play.gauges), { Energy: 0, Fatigue: 0 });
+    assert.deepEqual(startStats(life, life.cast.mar.play.gauges), { Energy: 70, Fatigue: 0 });
+    assert.equal(life.sheet[1].asks, draft.sheet[1].asks);
+    assert.equal(life.sheet[1].dynamic, true);
+    assert.equal(life.gauges[0].what, draft.gauges[0].what);
+    assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+});
+
+test("character definitions alone do not create empty cast or story records and can be cleared", () => {
+    const draft = addLifeRow(addLifeRow(lifeDraft(), "sheet"), "gauges");
+    assert.ok(lifeProblem(undefined, draft, start));
+    draft.sheet[0].key = " School ";
+    draft.gauges[0].name = "Will";
+    const { life } = lifePatch(undefined, draft, start);
+    assert.deepEqual(life, { sheet: [{ key: "School", type: "text" }], gauges: [{ name: "Will", usual: 50 }] });
+    assert.deepEqual(lifePatch(life, lifeDraft(), start), { life: {} });
+    assert.deepEqual(lifePatch(life, { cast: [], story: [] }, start), {});
+    assert.deepEqual(lifePatch({ ...life, world: "Old town" }, lifeDraft(), start), { life: { world: "Old town" } });
+});
+
+test("a running total starts at zero unless the preset or cast member specifies another whole number", () => {
+    const draft = festival();
+    const goals = { key: "Goals", type: "number", dynamic: true, additive: true, initial: "" };
+    draft.sheet.push(goals);
+    draft.cast[0].value.play.sheet.Goals = "12";
+    const saved = lifePatch(undefined, draft, start).life;
+    assert.deepEqual(saved.sheet.at(-1), { ...goals, initial: "0" });
+    assert.deepEqual(castRows(saved, saved.cast.mar.play).at(-1), { key: "Goals", value: "0" });
+    assert.deepEqual(castRows(saved, saved.cast.lou.play).at(-1), { key: "Goals", value: "12" });
+    const lou = personFromCast(saved, "lou");
+    const scored = withProfileChanges(lou, saved, [{ key: "Goals", value: "2" }, { key: "Prize year", value: "2026" }]);
+    assert.deepEqual(scored.sheet.at(-1), { key: "Goals", value: "14" });
+    assert.deepEqual(scored.sheet[0], { key: "Prize year", value: "2026" });
+    assert.equal(lou.sheet.at(-1).value, "12");
+    assert.deepEqual(lifePatch(saved, lifeDraft(saved), start), {});
+    goals.initial = "121";
+    assert.equal(lifePatch(undefined, draft, start).life.sheet.at(-1).initial, "121");
+    for (const invalid of ["-1", "0.25", "9007199254740992"]) {
+        goals.initial = invalid;
+        draft.cast[0].value.play.sheet.Goals = "0";
+        assert.throws(() => lifePatch(undefined, draft, start), /Totals/);
+        goals.initial = "0";
+        draft.cast[0].value.play.sheet.Goals = invalid;
+        assert.throws(() => lifePatch(undefined, draft, start), /Totals/);
+    }
+});
+
+test("leaving the running total mode clears the flag and restores ordinary number behavior", () => {
+    const draft = lifeDraft();
+    const total = { key: "Balance", type: "number", dynamic: true, additive: true };
+    draft.sheet.push(total);
+    const saved = lifePatch(undefined, draft, start).life;
+    for (const changed of [{ dynamic: false }, { additive: false }, { type: "text" }, { type: "choice", of: ["-2.5", "2"] }]) {
+        draft.sheet[0] = { ...total, ...changed, initial: "-2.5" };
+        const field = lifePatch(saved, draft, start).life.sheet[0];
+        assert.equal(Object.hasOwn(field, "additive"), false);
+        assert.equal(field.initial, "-2.5");
+    }
+});
+
+test("a field or stat in use remains linked to cast, conditions, residences and story decisions", () => {
+    const { life } = lifePatch(undefined, festival(), start);
+    life.story = [{ id: "award", sets: { key: "School" } }];
+    life.stages = { place: { lives: "A cottage in {District}." } };
+    life.sheet.push({ key: "School", of: ["None", "Hill"], unset: "None", for: ["student"], custom: true });
+    const original = structuredClone(life);
+    const draft = lifeDraft(life);
+    for (const row of draft.sheet) assert.ok(linkedInLife(draft, life, "sheet", row));
+    assert.ok(linkedInLife(draft, life, "gauges", draft.gauges[0]));
+    draft.gauges.shift();
+    assert.throws(() => lifePatch(life, draft, start), /links/);
+    draft.cast[0].value = { ...draft.cast[0].value, play: { ...draft.cast[0].value.play, gauges: {} } };
+    const saved = lifePatch(life, draft, start).life;
+    assert.equal(saved.cast.lou.play.gauges, undefined);
+    assert.deepEqual(saved.sheet, original.sheet);
+    assert.deepEqual(life, original);
+    draft.sheet[3] = { ...draft.sheet[3], key: "Department" };
+    assert.throws(() => lifePatch(life, draft, start), /links/);
+});
+
+test("the editor blocks invalid definitions, choices, cycles and overrides before saving", () => {
+    for (const edit of [
+        d => { d.sheet[0].key = "__proto__"; },
+        d => { d.sheet[0].key = "Constructor"; },
+        d => { d.sheet[0].key = "A".repeat(31); },
+        d => { d.sheet[0].key = "district "; },
+        d => { d.sheet[0].initial = "next year"; },
+        d => { d.sheet[0].when.key = "Absent"; },
+        d => { d.sheet[0].when.value = "Maybe"; },
+        d => { d.sheet[1].when = { key: "Prize year", value: "2018" }; },
+        d => { d.sheet[1].of = []; },
+        d => { d.sheet[1].of.push("yes"); },
+        d => { d.sheet[1].initial = "Maybe"; },
+        d => { d.gauges[0].name = "Mood"; },
+        d => { d.gauges[0].name = "District"; },
+        d => { d.gauges[1].usual = ""; },
+        d => { d.gauges[1].usual = 101; },
+        d => { d.gauges = Array.from({ length: 6 }, (_, i) => ({ name: String(i), usual: 20 })); },
+        d => { d.sheet = Array.from({ length: 15 }, (_, i) => ({ key: String(i), type: "text" })); },
+        d => { d.cast[0].value.play.gauges.Energy = "-1"; },
+        d => { d.cast[0].value.play.sheet.Winner = "Maybe"; },
+    ]) {
+        const draft = festival();
+        edit(draft);
+        assert.throws(() => lifePatch(undefined, draft, start), Error, String(edit));
     }
 });

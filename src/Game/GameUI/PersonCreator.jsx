@@ -4,11 +4,12 @@
 // the game is open (life.jsx, runtime/person.js), so nothing is asked of the AI here.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isTouchPrimary } from "../../runtime/mobileUi.js";
+import { fieldActive, fieldType, fieldsOf, MAX_VALUE, profileRows, sheetValues, startStats } from "../../runtime/lifeProfile.js";
 import { LORE_MOST } from "../../runtime/lore.js";
 import { copyToClipboard } from "../../runtime/clipboard.js";
 import { compareGameDates, formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
 import { ABOUT_MOST, OPENING_MOST } from "../../runtime/person.js";
-import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, personFromJson } from "../../runtime/personImport.js";
+import { DROPPED_FIELD, MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, creatorFields, personExample, personFromJson } from "../../runtime/personImport.js";
 import { readCharacterText } from "../AI/gameplayLazy.js";
 import { RULES_EXAMPLE, RULES_TOLD } from "./keptRules.jsx";
 import { SkillEditor, editedSkills } from "./skills.jsx";
@@ -28,6 +29,7 @@ const PROBLEM_TOLD = Object.freeze({
   [ODD_DATE]: "Its day could not be used: choose one.",
   [TOO_LONG]: "Something in it was too long and has been cut.",
   [MANY_SKILLS]: "It has more skills than there is room for: the last ones were left out.",
+  [DROPPED_FIELD]: "Some fields were left out. Check their labels, choices and conditions.",
 });
 // (Read by the AI, the other way than by its brackets: AI/personText.js.)
 const TEXT_PROBLEM = Object.freeze({
@@ -38,7 +40,7 @@ const TEXT_MOST = 60000;
 const isJson = (text) => /^\s*(?:```\w*\s*)?\{/.test(text);
 // The whole form out of what the player has written: a character as text, however long and in whatever form, or a JSON; and what to give
 // another AI so that it writes one (runtime/personImport.js).
-const FromText = ({ life, world, first, busy, onRead, draft }) => {
+const FromText = ({ life, profile, world, first, busy, onRead, draft }) => {
   const [pasted, setPasted] = useDraft(draft, "pasted", "");
   const [open, setOpen] = useState(Boolean(pasted));
   const [told, setTold] = useState([]);
@@ -54,7 +56,7 @@ const FromText = ({ life, world, first, busy, onRead, draft }) => {
     setOpen(false);
   };
   const read = async (text) => {
-    if (isJson(text)) { const { person, problems } = personFromJson(text, { first }); done(person, problems, PROBLEM_TOLD); return; }
+    if (isJson(text)) { const { person, problems } = personFromJson(text, { first, profile }); done(person, problems, PROBLEM_TOLD); return; }
     asking.current?.abort();
     const own = asking.current = new AbortController();
     setTold([]);
@@ -69,7 +71,7 @@ const FromText = ({ life, world, first, busy, onRead, draft }) => {
     } finally { if (asking.current === own) { asking.current = null; setStep(""); } }
   };
   const stop = () => { asking.current?.abort(); asking.current = null; setStep(""); };
-  const copy = async () => setCopied(await copyToClipboard(personExample({ life, world })) ? "Copied. Paste it to any AI and write your idea at the end." : "That could not be copied.");
+  const copy = async () => setCopied(await copyToClipboard(personExample({ life, profile, world })) ? "Copied. Paste it to any AI and write your idea at the end." : "That could not be copied.");
   return (
     <div data-person-text="" style={{ background: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", padding: "0.35rem 0.8rem 0.45rem" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.4rem" }}>
@@ -101,7 +103,34 @@ export const PersonCountry = ({ options, chosen, onChoose }) => (
 );
 
 // A scenario may supply its own country, money and days to begin on.
-const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, world = "", draft = null, onCreate, onCancel, busy }) => {
+function ProfileInputs({ profile, values, setValues }) {
+  const fields = creatorFields(profile);
+  const stats = Object.entries(startStats(profile));
+  if (!fields.length && !stats.length) return null;
+  return (
+    <section style={{ display: "grid", gap: "0.6rem" }}>
+      {!!fields.length && <div style={PAIR}>
+        {fields.filter(field => fieldActive(field, fields, values)).map(field => {
+          const props = {
+            style: FIELD, value: values[field.key] ?? "",
+            onChange: event => setValues({ ...values, [field.key]: event.target.value }),
+          };
+          return <label key={field.key}>
+            <span style={LABEL} data-no-translate>{field.key}</span>
+            {fieldType(field) === "choice"
+              ? <select {...props}>{!field.initial && <option value="">—</option>}{field.of.map(value => <option key={value} value={value} data-no-translate>{value}</option>)}</select>
+              : <input {...props} type={field.type === "number" ? "number" : "text"} step={field.type === "number" ? "any" : undefined} maxLength={MAX_VALUE} placeholder={field.initial || (field.asks ? "Let the story decide" : "")} />}
+          </label>;
+        })}
+      </div>}
+      {!!stats.length && <div><span style={LABEL}>Starting stats</span>
+        <span data-no-translate>{stats.map(([key, value]) => key + " " + value + "/100").join(" · ")}</span>
+      </div>}
+    </section>
+  );
+}
+
+const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, profile = life, world = "", draft = null, onCreate, onCancel, busy }) => {
   const [start, setStart] = useDraft(draft, "start", life?.starts?.[0]?.date ?? "");
   const [name, setName] = useDraft(draft, "name", "");
   const [about, setAbout] = useDraft(draft, "about", "");
@@ -113,6 +142,8 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const [town, setTown] = useDraft(draft, "town", "");
   const [pay, setPay] = useDraft(draft, "pay", "");
   const [unit, setUnit] = useDraft(draft, "unit", "");
+  const [fields, setFields] = useDraft(draft, "fields", {});
+  const values = { ...Object.fromEntries(fieldsOf(profile).map(field => [field.key, field.initial ?? ""])), ...fields };
   const [skills, setSkills] = useDraft(draft, "skills", []);
   const options = useMemo(() => [...countryOptions].sort((a, b) => a.name.localeCompare(b.name)), [countryOptions]);
   const chosen = countryForPerson({ life, options, country, defaultCountry });
@@ -122,6 +153,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   const isDay = !life || !first || (isGameDate(start) && compareGameDates(start, first) >= 0);
   const ready = Boolean(name.trim() && chosen && isDay) && !busy;
   const fill = (person) => {
+    setFields(person.fields ?? {});
     setName(person.name); setAbout(person.about); setLoreText(person.loreText); setTrueName(person.trueName); setTown(person.town); setRules(person.rules); setOpening(person.opening); setSkills(person.skills);
     if (person.date && life) setStart(person.date);
     if (!life) { setPay(person.pay); setUnit(person.unit); }
@@ -131,14 +163,14 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
   };
   const submit = (event) => {
     event.preventDefault();
-    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), rules: rules.trim(), opening: opening.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(start ? { date: start } : null) });
+    if (ready) onCreate({ name: name.trim(), about: about.trim(), loreText: loreText.trim(), trueName: trueName.trim(), rules: rules.trim(), opening: opening.trim(), country: chosen, town: town.trim(), pay: amount, unit: unit.trim(), skills: editedSkills(skills), ...(fieldsOf(profile).length ? { fields: sheetValues(profileRows(profile, values)) } : {}), ...(start ? { date: start } : null) });
   };
   return (
     <form onSubmit={submit} style={{ display: "grid", gap: "0.9rem" }}>
       {!life && <p style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: 1.5, margin: 0 }}>
         Live an ordinary life while the world goes on around you. You decide what you set out to do; other people, your money and the news do the rest. Governing the country is somebody else&apos;s work.
       </p>}
-      <FromText life={life} world={world} first={first} busy={busy} onRead={fill} draft={draft} />
+      <FromText life={life} profile={profile} world={world} first={first} busy={busy} onRead={fill} draft={draft} />
       <div style={PAIR}>
         <label><span style={LABEL}>Your name</span><input autoFocus={!isTouchPrimary()} value={name} maxLength={60} onChange={(event) => setName(event.target.value)} placeholder={life ? "" : "Carlos Gomez"} style={FIELD} /></label>
         {!life?.country && <PersonCountry options={options} chosen={chosen} onChoose={setCountry} />}
@@ -155,6 +187,7 @@ const PersonCreator = ({ countryOptions = [], defaultCountry = "", life = null, 
         <textarea value={about} rows={4} maxLength={ABOUT_MOST} onChange={(event) => setAbout(event.target.value)} placeholder={life ? life.example : "34, an electrician at a small firm. Married to Ana, a nurse. I dream of a workshop of my own."} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Age, work, family, what you want. Whatever you leave out, the AI fills in.</span>
       </label>
+      <ProfileInputs profile={profile} values={values} setValues={setFields} />
       <label><span style={LABEL}>Where it begins (optional)</span>
         <textarea value={opening} rows={3} maxLength={OPENING_MOST} onChange={(event) => setOpening(event.target.value)} placeholder={life?.stages?.place ? "I sit alone in the last compartment of the train to school. It is raining, and somebody opens the door…" : "I stand at the counter of the bank. It is Monday morning, and the clerk has just read my letter…"} style={{ ...FIELD, lineHeight: 1.45, resize: "vertical" }} />
         <span style={{ ...HINT, display: "block" }}>Where you are, who is there, what is about to happen. It becomes your first scene, and you step into it.</span>

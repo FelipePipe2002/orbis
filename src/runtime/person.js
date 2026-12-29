@@ -20,6 +20,8 @@
 //   life (`matter`, `own`: AI/personOthers.js, weekly since `othersSince`); what the two agreed on is
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
+import { characterExtras, trackingChanges } from "./characterEditor.js";
+import { hasProfile, profileRows, startStats, statsOf } from "./lifeProfile.js";
 import { normalizeSetupFacts, setupContext } from "./lifeSetup.js";
 import { recentChanges, withChanges } from "./lifeChanges.js";
 import { withRules } from "./kept.js";
@@ -30,6 +32,7 @@ import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, seemsOf, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
+import { isActiveFeatureEnabled } from "./activeFeatures.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
@@ -236,6 +239,7 @@ const normalizeEntry = (raw, standings) => {
     ...(raw.kind === "days" && clean(raw.dayKind, 24) ? { dayKind: clean(raw.dayKind, 24) } : {}),
     ...(joke ? { joke } : {}),
     ...keptMatch(raw.match, standings, hangs),
+    ...(raw.tracking?.length ? { tracking: list(raw.tracking).map(trackingChanges).filter(changes => changes.length).slice(-80) } : {}),
     ...(clean(raw.plan, 300) ? { plan: clean(raw.plan, 300), ...(raw.again === true ? { again: true } : {}) } : {}), ...(Object.values(WENT).includes(raw.went) ? { went: raw.went } : {}),
     ...(raw.you === true ? { you: true } : {}), ...(normalizePlace(raw.at) ? { at: normalizePlace(raw.at) } : {}), ...(clean(raw.who, 60) ? { who: clean(raw.who, 60) } : {}), ...(sum(raw.feels) ? { feels: sum(raw.feels) } : {}), ...(sum(raw.money) ? { money: sum(raw.money) } : {}),
     ...(clean(raw.what, 80) ? { what: clean(raw.what, 80) } : {}), ...(sum(raw.followers) ? { followers: sum(raw.followers) } : {}),
@@ -281,6 +285,7 @@ export const normalizePerson = (raw) => {
     ...cups, ...(setupFacts ? { setupFacts } : {}), ...(changes.length ? { changes } : {}),
     // (By the player's own words first: "born on 17 February 1980" had his birthday in October, and was twelve in his first term.)
     ...(bornIn(raw.about) || clean(raw.born, 20) ? { born: bornIn(raw.about) || clean(raw.born, 20) } : {}), ...(list(raw.tags).length ? { tags: list(raw.tags).map((tag) => clean(tag, 40)).filter(Boolean).slice(0, 12) } : {}), ...(clean(raw.entered, 20) ? { entered: clean(raw.entered, 20) } : {}), ...(clean(raw.term?.town, 60) ? { term: { town: clean(raw.term.town, 60), lives: clean(raw.term.lives, 160) } } : {}), ...(list(raw.company?.with).length ? { company: { with: list(raw.company.with).map((name) => clean(name, 60)).filter(Boolean).slice(0, 8), home: clean(raw.company.home, 200) } } : {}), ...(raw.meant && typeof raw.meant === "object" && Object.keys(raw.meant).length ? { meant: Object.fromEntries(Object.entries(raw.meant).slice(0, 5).map(([key, value]) => [clean(key, 30), clean(value, 80)])) } : {}), ...(clean(raw.castId, 60) ? { castId: clean(raw.castId, 60) } : {}),
+    ...characterExtras(raw),
     ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ ...privacyOf(line), key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),
@@ -423,10 +428,10 @@ const behindDay = (life, date) => {
 // The world of a game begun as somebody: what was typed about them, to be
 // filled in when the game is opened. The scenario is not touched.
 // `castId`: somebody of the scenario's own cast (lifeWorld.js), who is all written already.
-export const worldWithPerson = (world, { castId = "", name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [], rules = "", opening = "" } = {}, { date = "" } = {}) => ({
+export const worldWithPerson = (world, { castId = "", fields = {}, name, about = "", loreText = "", trueName = "", town = "", pay = 0, unit = "", skills = [], rules = "", opening = "" } = {}, { date = "" } = {}) => ({
   ...(world ?? {}), ...behindDay(livesInWorld(world), date), ...(clean(rules) ? { kept: withRules(world?.kept, rules) } : {}),
   person: normalizePerson({
-    ...((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, opening, town, skills, typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
+    ...((castId && personFromCast(livesInWorld(world), castId)) || { name, about, loreText, trueName, opening, town, skills, ...(hasProfile(world?.life) ? { sheet: profileRows(world.life, fields), gauges: startStats(world.life) } : {}), typedPay: pay, money: { unit }, worldSince: date, newsSince: date }),
     ...standingsOf(livesInWorld(world)?.standings, { start: true, date }),
   }),
 });
@@ -557,10 +562,21 @@ export const inTheirWords = (person, most = ABOUT_MOST) => {
 };
 // A public page sees only the assumed identity and unmarked biography.
 export const publicProfile = person => publicText(person.trueName || person.setupFacts?.isolated ? seemsOf(person) : inTheirWords(person));
+const recognition = (person) => {
+  if (!isActiveFeatureEnabled("followers")) return "";
+  const rank = fameOf(person.followers);
+  if (!isActiveFeatureEnabled("socialMedia")) {
+    if (rank === "local") return `${person.name} has a name in their town and trade.`;
+    if (rank === "known") return `${person.name} is known throughout the country.`;
+  }
+  return FAME_SAID[rank] ? `${person.name} ${FAME_SAID[rank]}.` : "";
+};
+
 export const describePerson = (person, { diary = 5, asks = true, only = null, lore = [] } = {}) => [
   setupContext(person),
   `[${person.name}]`, nameTold(person),
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Term address: ${person.term.lives || person.term.town}.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Home town: ${person.town}.` : ""].filter(Boolean).join(" "),
+  person.gauges ? Object.entries(person.gauges).map(([name, value]) => name + " " + value + "/100").join(", ") : "",
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
   inTheirWords(person),
   lore.length ? `\n[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${lore.some((one) => one.known !== "all") ? `${SECRETS_KEPT}\n` : ""}` : "",
@@ -568,7 +584,7 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
   `Now ${healthWord(person.health)} and ${moodWord(person.mood)}; ${moneyWord(person.money)}.${person.trouble ? ` What weighs on them: ${person.trouble}` : ""}`,
   hasSkills(person.skills) ? `\n[What ${person.name} is good at, and bad at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}\n` : "",
-  FAME_SAID[fameOf(person.followers)] ? `${person.name} ${FAME_SAID[fameOf(person.followers)]}.` : "",
+  recognition(person),
   person.people.some((one) => !only || only.includes(one.name)) ? `\n[The people ${person.name} knows]\n${person.people.filter((one) => !only || only.includes(one.name)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}: ${feelingWord(one.feels)}.${one.far ? " Not there now: only letters go between them." : ""}${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${one.note}` : ""}${bestOf(one)} Wants: ${one.wants || "nothing in particular"}${one.memory.length ? ` Remembers: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""}${one.lasting?.length ? ` Never forgets: ${lastingTold(one)}` : ""}${one.own?.length && !one.own.at(-1).secret ? ` In their own life, lately: ${one.own.at(-1).text}` : ""}`).join("\n")}` : "",
   person.lost?.length ? `\n[Dead]\n${person.lost.map((one) => `- ${one.name}, ${one.is}, since ${one.date}`).join("\n")}` : "",
   asks && person.asks.length ? `\n[Waiting for an answer]\n${person.asks.map((ask) => `- ${ask.who}: ${ask.text}`).join("\n")}` : "",
@@ -919,7 +935,8 @@ export const practiceFor = (person, lived, days, lessonDays) => withPractice(per
   learned: list(lived?.plans).filter(plan => plan.learned && !["impossible", "turned down"].includes(plan.went)).map(plan => ({ ...plan.learned, id: plan.id })),
   taught: name => Boolean(teacherOf(person, name)),
 });
-export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays } = {}) => {
+export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays, profile } = {}) => {
+  const customStats = new Set(statsOf(profile).map(stat => stat.name));
   let money = paidThrough(person.money, from, to, { inflation });
   let { people, archive } = withOwnLives(person, lived?.others);
   const after = lived?.after ?? {};
@@ -1041,7 +1058,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     // a father who had been asked for some free mornings could not stand his son a month later.)
     ...(passed ? { people: people.map((other) => settled(other, passed)).map((one) => (one.skills ? { ...one, skills: withPractice(one.skills.map((skill) => ({ ...skill, practice: skill.general ? "" : "some" })), { days: passed, earn: false }).skills.map((skill) => ({ ...skill, practice: "" })) } : one)) } : {}),
     skills, skillsOpen: hasSkills(person.skills) ? false : person.skillsOpen, ...(person.born ? { age: ageOn(person.born, to) ?? person.age } : {}),
-    ...(person.gauges ? { gauges: Object.fromEntries(Object.entries(person.gauges).map(([name, value]) => [name, mark(drift(value, 80) + (MOVES[after.gauges?.[name]] ?? 0), value)])) } : {}),
+    ...(person.gauges ? { gauges: Object.fromEntries(Object.entries(person.gauges).map(([name, value]) => [name, mark((customStats.has(name) ? value : drift(value, 80)) + (MOVES[after.gauges?.[name]] ?? 0), value)])) } : {}),
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
     agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
@@ -1066,11 +1083,11 @@ const settled = (one, days) => {
 const keptUp = (plan) => plan.learned?.keeps && !["once", "not at all"].includes(plan.learned.hours);
 // Of what they did in these days, what others talk of most: something that was settled, for good or ill.
 const FARTHEST = Object.keys(TALKED).reverse();
-export const deedOf = (lived) => list(lived?.plans).filter((plan) => TALKED[plan.talked] && !["under way", "impossible"].includes(plan.went)).sort((one, other) => FARTHEST.indexOf(one.talked) - FARTHEST.indexOf(other.talked))[0] ?? null;
+export const deedOf = (lived) => list(isActiveFeatureEnabled("followers") ? lived?.plans : null).filter((plan) => TALKED[plan.talked] && !["under way", "impossible"].includes(plan.went)).sort((one, other) => FARTHEST.indexOf(one.talked) - FARTHEST.indexOf(other.talked))[0] ?? null;
 
 // What a paper would print of them: what they did that won them many followers, as events are written.
 const PRINTED = 4000;
-export const inThePapers = (person) => list(person?.diary).filter((entry) => entry.kind === "plan" && Math.abs(entry.followers ?? 0) >= PRINTED && clean(entry.title)).map((entry) => ({
+export const inThePapers = (person) => list(isActiveFeatureEnabled("followers") ? person?.diary : null).filter((entry) => entry.kind === "plan" && Math.abs(entry.followers ?? 0) >= PRINTED && clean(entry.title)).map((entry) => ({
   id: entry.id, date: entry.date, title: entry.title, notable: true, playerRelated: true,
   description: `${person.name}, ${person.work}. ${[entry.text, ...list(entry.lines).filter((line) => !line.who).map((line) => line.says)].filter(Boolean).join(" ")}`.slice(0, 900),
 }));
@@ -1078,6 +1095,7 @@ export const inThePapers = (person) => list(person?.diary).filter((entry) => ent
 // ---- Known by others ---------------------------------------------------------------------------------
 
 export const withFame = (person, by, { date = "", about = "", post = "" } = {}) => {
+  if (!isActiveFeatureEnabled("followers") || !by) return person;
   const followers = Math.max(5, person.followers + Math.round(by || 0));
   const change = followers - person.followers;
   return change ? { ...person, followers, fame: [...person.fame, { date, by: change, to: followers, about: clean(about, 140), ...(post ? { post } : {}) }].slice(-FAME_MOST) } : person;
@@ -1086,6 +1104,12 @@ export const withFame = (person, by, { date = "", about = "", post = "" } = {}) 
 // The person once a post of theirs has been read (AI/personPost.js). `gain`, in followers; `saw`: [{ who, feels }],
 // those of their people who answered it; `offer`, a brand that writes to them; `paid`, that the post was the one a brand paid for.
 export const withPosted = (person, { id = "", words = "", gain = 0, saw = [], offer = null, paid = false } = {}, { date = "" } = {}) => {
+  // A pending paid post can finish after the switch changes. Keep the saved
+  // offer intact and still let friends react to the post.
+  if (!isActiveFeatureEnabled("followers")) {
+    paid = false;
+    offer = null;
+  }
   const known = withFame(person, gain, { date, about: splitWords(words).filter(({ kind }) => kind !== "note").map((part) => part.text).join(" "), post: id });
   let { people, money } = person;
   for (const one of saw) people = heard(people, one.who, { date, feels: Math.round((FEELS[one.feels] ?? 0) / 2), // i18n-ignore: as the AI reads it.

@@ -1,5 +1,6 @@
 /*! Open Historia — cheats panel © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { usePanelMove } from "./orbis/MapPanel.jsx";
+import { CharacterEditor } from "./characterEditor.jsx";
 import "./orbis/admin.css";
 import { Icon } from "./orbis/parts.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -153,6 +154,7 @@ const transferWholeCountry = async (source, owner, game) => {
 
 const TOOLS = [
     { id: "master-ai", title: "GM Console", subtitle: "Describe a change to the world and review the proposed edits", icon: "console" },
+    { id: "edit-character", title: "Character Editor", subtitle: "Edit your stats and fields or ask the AI to suggest new fields", icon: "person" },
     { id: "reminders", title: "Simulation Reminders", subtitle: "Review the reminders the AI receives each turn", icon: "bell" },
     { id: "roll-back-turn", title: "Roll Back Turn", subtitle: "Restore the game to the start of an earlier turn", icon: "undo" },
     { id: "your-country", title: "Play As Country", subtitle: "Change which country you're currently controlling", icon: "flag" },
@@ -176,7 +178,7 @@ const TOOL_GROUPS = [
     {
         id: "gm-history",
         title: "GM & History",
-        tools: ["master-ai", "reminders", "events", "interactive-event", "history-document", "roll-back-turn"],
+        tools: ["master-ai", "edit-character", "reminders", "events", "interactive-event", "history-document", "roll-back-turn"],
     },
     {
         id: "countries-territory",
@@ -341,6 +343,7 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
     const isMobile = useIsMobile();
     // The Groups tool exists only while the game has groups switched on.
     const groupsOn = useActiveFeatures().groups?.enabled !== false;
+    const hasCharacter = useRuntimeState("world", world => Boolean(world?.person?.name));
 
     const refresh = async () => {
         try {
@@ -421,6 +424,7 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
                 return { id, title: "Force Manager", subtitle: "Deploy, inspect and edit forces on the map", icon: "swords" };
             }
             if (id === "groups" && !groupsOn) return null;
+            if (id === "edit-character" && !hasCharacter) return null;
             return TOOLS.find((entry) => entry.id === id);
         }).filter((entry) => entry && [group.title, entry.title, entry.subtitle].some((text) => text.toLocaleLowerCase().includes(search))),
     })).filter((group) => group.tools.length);
@@ -472,7 +476,7 @@ const CheatsPanel = ({ open, onClose, onOpenForces }) => {
             position: "fixed",
             right: `calc(0.65rem + ${SAFE_RIGHT})`,
             top: `calc(${PANEL_TOP} + ${SAFE_TOP})`,
-            width: !tool ? "48rem" : ["edit-country", "master-ai", "events", "history-document", "edit-feature", "add-feature"].includes(tool) ? "42rem" : "33rem",
+            width: !tool || tool === "edit-character" ? "48rem" : ["edit-country", "master-ai", "events", "history-document", "edit-feature", "add-feature"].includes(tool) ? "42rem" : "33rem",
             "--room-width": `calc(100vw - 1.3rem - ${SAFE_RIGHT} - ${SAFE_LEFT})`,
             maxWidth: "var(--room-width)",
             zIndex: 10045,
@@ -3379,6 +3383,10 @@ const ToolView = ({ tool, header, busy, status, game, polities, refresh, runBusy
     const nameOf = (code) => politiesByCode.get(code)?.name || code || "unclaimed land";
 
     // ----- individual tools -----
+
+    if (tool === "edit-character") {
+        return <CharacterEditor key={getLibraryState()?.activeGameId} {...{ header, meta, busy, runBusy, status, setStatus }} />;
+    }
 
     if (tool === "groups" && !groupsOn) {
         return (

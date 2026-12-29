@@ -6,7 +6,7 @@ import { Button, Figure, Icon, Paper, Prose } from "./orbis/parts.jsx";
 import { useMemo, useState } from "react";
 import { confirmSheetResult, sheetResults } from "../../runtime/sheetResults.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
-import { isActiveFeatureEnabled } from "../../runtime/gameFeatures.js";
+import { isActiveFeatureEnabled, useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { fameOf } from "../../runtime/fame.js";
 import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDates.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
@@ -103,7 +103,7 @@ const Skills = ({ person, life, date, attributes, disabled }) => {
 const TIME_TOLD = Object.freeze({ 1: "People talk of it", 2: "It has changed your days", 3: "Life is upside down" });
 const TIME_COLOR = Object.freeze({ 1: "var(--orb-muted)", 2: "var(--orb-watch)", 3: "var(--orb-risk)" });
 // (What a scenario shows beside health and mood, runtime/lifeWorld.js gauges, in the words of its own.)
-const GAUGE_TOLD = [[20, "Spent"], [40, "Low"], [60, "Strained"], [80, "Good"], [101, "Strong"]];
+const GAUGE_TOLD = [[20, "Very low"], [40, "Low"], [60, "Moderate"], [80, "High"], [101, "Very high"]];
 const Words = ({ person, disabled }) => {
     const [open, setOpen] = useState(false);
     const writing = useLifeWriting();
@@ -209,9 +209,9 @@ const Profile = ({ person, life, date }) => {
         ["Nationality", setup.nationality],
         ["Ancestry", setup.ancestry],
         ["Occupation", person.work || setup.occupation],
-        ["School", school.stage || (school.starts && <><span>Starts</span>{" "}{formatGameDateReadable(school.starts, "D MMMM YYYY")}</>)
+        [person.sheet?.some(row => row.key.toLowerCase() === "school") ? "Enrolment" : "School", school.stage || (school.starts && <><span>Starts</span>{" "}{formatGameDateReadable(school.starts, "D MMMM YYYY")}</>)
             || (school.eligible && <span>Eligible to enrol</span>) || (school.attending && <span>Attending</span>)],
-        ...person.sheet.map(({ key, value }) => [key, value]),
+        ...(person.sheet ?? []).map(({ key, value }) => [<span data-no-translate>{key}</span>, value]),
     ].filter(([, value]) => value);
     if (!facts.length) return null;
     return (
@@ -228,7 +228,7 @@ const Profile = ({ person, life, date }) => {
     );
 };
 
-const Life = ({ person, life, date, disabled }) => (
+const Life = ({ person, life, date, disabled, followersEnabled }) => (
     <>
     <div className="personal-gauges">
         <Gauge label="Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
@@ -255,8 +255,8 @@ const Life = ({ person, life, date, disabled }) => (
         ))}
     </Section>}
     <Section title="Your life">
-    <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
-    <EconomyCard label={isActiveFeatureEnabled("socialMedia") ? "Followers" : "Know your name"} value={person.followers.toLocaleString("en-US")} sub={RANK_TOLD[fameOf(person.followers)]} />
+    <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: followersEnabled ? "1fr 1fr" : "1fr" }}>
+    {followersEnabled && <EconomyCard label={isActiveFeatureEnabled("socialMedia") ? "Followers" : "Know your name"} value={person.followers.toLocaleString("en-US")} sub={RANK_TOLD[fameOf(person.followers)]} />}
     <EconomyCard label="Where you are" value={locationOf(person)} />
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem", padding: "0.3rem 0.48rem 0" }}>
@@ -425,6 +425,7 @@ export const PersonDossier = ({ active, onClose }) => {
 };
 
 const Sheet = ({ person, date, life, disabled, onClose }) => {
+    const followersEnabled = useFollowersEnabled();
     const touch = useTouchPrimary();
     // Each visited section owns its scroll position and drafts. Switching to
     // a short section can't push another section back to the top.
@@ -442,7 +443,7 @@ const Sheet = ({ person, date, life, disabled, onClose }) => {
     }), [person]);
     const common = { person: shown, date, life, disabled };
     const sections = {
-        life: <Life {...common} />,
+        life: <Life {...common} followersEnabled={followersEnabled} />,
         attributes: <Skills {...common} attributes />,
         skills: <Skills {...common} />,
         people: <People {...common} />,

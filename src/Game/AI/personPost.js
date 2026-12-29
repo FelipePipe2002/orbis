@@ -10,6 +10,7 @@
 // The same people speak where a deed is talked of beyond those who saw it.
 
 import { seemsOf } from "../../runtime/lore.js";
+import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { FAME_SAID, LANDS, fameOf, isAtLeast } from "../../runtime/fame.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { FEELS, meansThem, splitWords, whatTheyAre } from "../../runtime/person.js";
@@ -31,17 +32,18 @@ const STRANGERS = Object.freeze({ unknown: [], local: [FAN], known: [FAN, CRITIC
 // Who answers a post: [{ key, name?, role, mind, known? }]. `roll`, 0 to 1; `spreads`, that it may go
 // round; `quoted`, whom they quote ({ name, role, followers }): the great do not answer somebody unknown.
 export const repliers = (person, { roll = 0.5, spreads = false, quoted = null } = {}) => {
-  const rank = fameOf(person.followers);
+  const tracked = isActiveFeatureEnabled("followers");
+  const rank = tracked ? fameOf(person.followers) : "unknown";
   const slots = [];
   const friends = person.people.filter((one) => one.feels >= 45 && !one.animal).sort((one, other) => other.feels - one.feels);
   const quotedKnown = quoted && person.people.find((one) => fold(one.name) === fold(quoted.name));
-  if (quoted && (quotedKnown || quoted.followers <= Math.max(3000, person.followers * 30))) slots.push(quotedKnown ? { name: quotedKnown.name, role: quotedKnown.is, mind: "whom they quote", known: true } : { name: quoted.name, role: quoted.role, mind: "whom they quote", tones: ["sharp", "friendly", "joking", "sober"] });
+  if (quoted && (!tracked || quotedKnown || quoted.followers <= Math.max(3000, person.followers * 30))) slots.push(quotedKnown ? { name: quotedKnown.name, role: quotedKnown.is, mind: "whom they quote", known: true } : { name: quoted.name, role: quoted.role, mind: "whom they quote", tones: ["sharp", "friendly", "joking", "sober"] });
   const shy = { unknown: 0.3, local: 0.45, known: 0.6, famous: 0.8, star: 0.9 }[rank];
   if (friends.length && roll >= shy) {
     const one = friends[Math.floor(((roll - shy) / (1 - shy)) * Math.min(4, friends.length) * 0.999)];
     if (!slots.some((slot) => slot.name === one.name)) slots.push({ name: one.name, role: one.is, mind: "who knows them", known: true });
   }
-  slots.push(...(spreads && !isAtLeast(person.followers, "known") ? [FAN, CRITIC, PRESS] : STRANGERS[rank]));
+  if (tracked) slots.push(...(spreads && !isAtLeast(person.followers, "known") ? [FAN, CRITIC, PRESS] : STRANGERS[rank]));
   return slots.map((slot, index) => ({ key: `reply${index + 1}`, ...slot }));
 };
 
@@ -67,11 +69,11 @@ const voices = (slots, person, about) => Object.fromEntries(slots.map((slot) => 
 
 // (Told of all their days, a stranger wrote of a visa nobody but he knew was refused.)
 const whoTheyAre = (person, slots) => {
-  const rank = fameOf(person.followers);
-  const known = person.diary.filter((entry) => entry.followers).slice(-3).map((entry) => text(entry.title, 90));
+  const rank = isActiveFeatureEnabled("followers") ? fameOf(person.followers) : null;
+  const known = (rank ? person.diary : []).filter((entry) => entry.followers).slice(-3).map((entry) => text(entry.title, 90));
   return [
     `[${person.name}]`, [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", seemsOf(person) ? `${person.lore || person.trueName ? "What people take them for" : "In their own words"}: ${text(seemsOf(person), 260)}` : ""].filter(Boolean).join(" "),
-    rank === "unknown" ? "Hardly anybody knows them but the people around them." : `${person.name} ${FAME_SAID[rank]}.`,
+    !rank ? "" : rank === "unknown" ? "Hardly anybody knows them but the people around them." : `${person.name} ${FAME_SAID[rank]}.`,
     ...describeSkills(person.skills.filter((skill) => !skill.general).map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 60 }),
     known.length ? `What everybody has heard of them lately: ${known.join("; ")}.` : "",
     ...slots.filter((slot) => slot.known).map((slot) => { const one = person.people.find((other) => other.name === slot.name); return one?.memory.length ? `Only ${one.name} knows, and does not tell it in public: ${one.memory.slice(-2).map((entry) => entry.text).join(" / ")}` : ""; }),
@@ -81,9 +83,10 @@ const HOW = "Each writes in one voice of their own, as people type on a phone: s
 
 // `poll`: the choices of one. `offer`: whether a brand writes to them now. `paid`: the brand it is for.
 export const buildPostRequest = (person, post, slots, { spreads = false, quoted = null, poll = null, offer = false, paid = "", country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+  const tracked = isActiveFeatureEnabled("followers");
   const said = splitWords(post);
   const notes = said.filter(({ kind }) => kind === "note").map((part) => part.text).join("; ");
-  const lands = Object.keys(LANDS).filter((one) => spreads || LANDS[one] !== "spread");
+  const lands = Object.keys(LANDS).filter((one) => (tracked && spreads) || LANDS[one] !== "spread");
   return {
     tool: { name: "submit_reactions", description: "How the post is taken.", schema: record({
       ...(notes ? { so: pick([text(notes, 200)], `This has come true ${meansThem(person.name)}. All that follows agrees with it.`) } : {}),
@@ -91,13 +94,13 @@ export const buildPostRequest = (person, post, slots, { spreads = false, quoted 
       sums_up: words(10, 150, "What people make of it, in one sentence."),
       ...voices(slots, person, `answers the post in public.`),
       ...(poll ? { poll: record(Object.fromEntries(poll.map((choice, index) => [`choice${index + 1}`, { type: "integer", minimum: 0, maximum: 100, description: `Per cent who chose: ${text(choice, 60)}` }]))) } : {}),
-      ...(offer ? { offer: record({ brand: words(2, 40, "A made-up firm that sells something to those who follow them."), wants: words(10, 120, "What they are to show or say in one post, in one line. Not what they get for it.") }) } : {}),
+      ...(tracked && offer ? { offer: record({ brand: words(2, 40, "A made-up firm that sells something to those who follow them."), wants: words(10, 120, "What they are to show or say in one post, in one line. Not what they get for it.") }) } : {}),
     }) },
     systemPrompt: [
       `Rostra is the social network of a life-simulation game. A player is ${person.name} and has posted something; you are everybody who sees it. Never write for ${person.name}.`, worldLine({ country, date, facts, rules }), whoTheyAre(person, slots), HOW, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     userMessage: [
-      quoted ? `[Quoting ${quoted.name}, ${quoted.role}: "${text(quoted.text, 260)}"]` : "", `[${person.name} posts${paid ? `, paid by ${paid}` : ""}]\n${postAsRead(post)}`, poll ? `[A poll: ${poll.join(" / ")}]` : "",
+      quoted ? `[Quoting ${quoted.name}, ${quoted.role}: "${text(quoted.text, 260)}"]` : "", `[${person.name} posts${tracked && paid ? `, paid by ${paid}` : ""}]\n${postAsRead(post)}`, poll ? `[A poll: ${poll.join(" / ")}]` : "",
       slots.length ? `[Who answers]\n${slots.map((slot) => `${slot.key}. ${slot.name ? `${slot.name}, ${slot.role}, ${slot.mind}` : `Somebody ${slot.mind}`}`).join("\n")}` : "",
     ].filter(Boolean).join("\n\n"),
   };
@@ -125,12 +128,13 @@ export const readVoices = (answer, slots, person) => {
 
 // { lands, sumsUp, replies, shares, offer }, or null.
 export const readPost = (answer, slots, person, { poll = null } = {}) => {
-  const lands = LANDS[answer?.lands];
+  const result = LANDS[answer?.lands];
+  const lands = result === "spread" && !isActiveFeatureEnabled("followers") ? "many" : result;
   if (!lands) return null;
   return {
     lands, sumsUp: whole(answer.sums_up, 150, 200), replies: readVoices(answer, slots, person),
     ...(poll ? { shares: poll.map((_, index) => Number(answer.poll?.[`choice${index + 1}`]) || 0) } : {}),
-    ...(text(answer.offer?.brand, 50) && text(answer.offer?.wants) ? { offer: { who: text(answer.offer.brand, 50), wants: text(answer.offer.wants, 160) } } : {}),
+    ...(isActiveFeatureEnabled("followers") && text(answer.offer?.brand, 50) && text(answer.offer?.wants) ? { offer: { who: text(answer.offer.brand, 50), wants: text(answer.offer.wants, 160) } } : {}),
   };
 };
 // What a post comes to that nobody has to be asked about: words of somebody unknown, whom no one answers.

@@ -8,7 +8,7 @@ import { livesInWorld } from "../../runtime/lifeWorld.js";
 export function lifeForPicker(world) {
   const life = livesInWorld(world);
   if (life && (life.story?.length || Object.keys(life.cast ?? {}).length
-      || Object.keys(life).some(key => !["cast", "story", "things"].includes(key)))) return life;
+      || Object.keys(life).some(key => !["cast", "story", "things", "gauges", "sheet"].includes(key)))) return life;
   return null;
 }
 

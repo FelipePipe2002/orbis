@@ -2534,6 +2534,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
     setPickerTab("country");
     setPickerGroups([]);
     setPickerLife(null);
+    setPickerProfile(null);
     setBypassWarning(null);
     setCountryPicker(scenario);
     // A community basemap the import could not download is tried again (once a
@@ -2561,6 +2562,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
         // A scenario made to be lived in opens on its people (runtime/lifeWorld.js).
         const life = lifeForPicker(details?.data?.world);
         setPickerLife(life);
+        setPickerProfile(details?.data?.world?.life ?? null);
         if (life) setPickerTab("person");
         // Load custom region geometry so the map renders the scenario's actual
         // boundaries instead of the stock world seed.
@@ -3637,6 +3639,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   const [pickerTab, setPickerTab] = useState("country"); // "country" | "faction" | "group" | "person"
   const [pickerGroups, setPickerGroups] = useState([]);
   const [pickerLife, setPickerLife] = useState(null);
+  const [pickerProfile, setPickerProfile] = useState(null);
   // "Play as a group" only for a scenario with groups switched on
   // (server/gameFeatures.js): a game made from one with them off has none.
   const pickerOffersGroups = isFeatureEnabled(normalizeFeatureSettings(countryPicker?.features), "groups");
@@ -4395,6 +4398,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                     ) : (
                       <PersonCreator
                         draft={drafts?.person}
+                        profile={pickerProfile}
                         countryOptions={countryOptions}
                         busy={isBusy}
                         onCreate={(person) => setDifficultyPick({ person })}

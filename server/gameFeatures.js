@@ -98,6 +98,12 @@ export const FEATURE_DEFINITIONS = Object.freeze([
     settings: Object.freeze([]),
   }),
   Object.freeze({
+    key: "followers",
+    label: "Followers",
+    description: "Track how many people know your character. Turn this off to hide follower counts and stop changes in fame and offers for paid posts. Social media has its own switch.",
+    settings: Object.freeze([]),
+  }),
+  Object.freeze({
     key: "idleDiplomacy",
     label: "Idle diplomacy",
     description: "While the game sits open between turns, a polity with a live reason to speak may send the player an unprompted note. Every attempt is an AI request nobody pressed a button for, so it stops at the day's cap of such requests, and while less than a tenth of the player's daily request limit is left.",

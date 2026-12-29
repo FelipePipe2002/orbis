@@ -106,6 +106,7 @@ export const TEMPLATE_WORLD_OVERRIDE_KEYS = [
   "simulationRules",
   // How a life is told there (src/runtime/lifeGuide.js).
   "lifeGuide",
+  "life",
   "startingTimelineText",
   // The scenario's pre-history (src/runtime/scenarioPrehistory.js): applied by
   // the game the first time it is opened, then dropped from its world.

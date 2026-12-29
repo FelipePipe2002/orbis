@@ -54,6 +54,85 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-character-presets",
+    kind: "major",
+    date: "2027-01-11",
+    banners: [
+      {
+        theme: "characterPresets",
+        scene: "quill",
+        title: "Design a character sheet",
+        lead: "Open Lives and stories in the scenario editor to choose what each character sees in Myself.",
+        sections: [
+          {
+            heading: "Fields for your world",
+            icon: "book",
+            items: [
+              "Name a field and choose text, a number or a list of options.",
+              "Give a student a school and house, or a competitor a home district.",
+            ],
+          },
+          {
+            heading: "Starting values",
+            icon: "people",
+            items: [
+              "In Stats, add a measure like stamina and set its starting value from 0 to 100.",
+              "In Cast, give each playable character their own starting stats and field values.",
+            ],
+          },
+        ],
+      },
+      {
+        theme: "characterPresets",
+        scene: "victory",
+        title: "After the victory",
+        lead: "A character sheet can change with the story. You decide when a new detail belongs on it.",
+        sections: [
+          {
+            heading: "When to show a field",
+            icon: "star",
+            items: [
+              "Show the year of a victory only when the character is a winner.",
+              "Choose which fields the AI can update and tell it when to change them.",
+            ],
+          },
+          {
+            heading: "Playing without a following",
+            icon: "phone",
+            items: [
+              "Turn off Followers in Features to remove audience counts and paid post offers.",
+              "Keep Social media on if you still want to post and reply.",
+            ],
+          },
+        ],
+      },
+      {
+        theme: "characterPresets",
+        scene: "tally",
+        title: "Edit your character",
+        lead: "Open the Game menu and choose Cheats under Tools. Then open Character Editor.",
+        sections: [
+          {
+            heading: "In your current game",
+            icon: "gear",
+            items: [
+              "Edit your character’s values or add new fields by hand.",
+              "You can also describe a field to the AI and review its suggestion before saving.",
+            ],
+          },
+          {
+            heading: "Running totals",
+            icon: "flag",
+            items: [
+              "For number fields like Goals and Assists, enable AI updates and choose “Add to the total”.",
+              "Each goal or assist in a match adds to your totals in Myself alongside your other fields.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2027-01-character-journal",
     kind: "major",
     date: "2027-01-10",

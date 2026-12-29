@@ -23,6 +23,7 @@
 // no ids of its own and is shown no other.
 //
 // The plain data and rules, no React and no AI, so node can test them.
+import { isActiveFeatureEnabled } from "./activeFeatures.js";
 import { countsOf } from "./fame.js";
 import { compareGameDates, gameDateDayNumber, isGameDate } from "./gameDates.js";
 import { derivePoliticalDecisionAuthority, getPoliticalProfile } from "./politicalActors.js";
@@ -314,7 +315,7 @@ export const withPlayerPost = (world, { by = "", text = "", quote = "", date = "
     round,
     kind: "player",
     by: country,
-    quote: quoted, paid,
+    quote: quoted, paid: isActiveFeatureEnabled("followers") ? paid : "",
     ...(asked?.poll ? { poll: asked.poll } : {}),
   });
   return { world: { ...(isRecord(world) ? world : {}), socialFeed: normalizeSocialFeed([...feed, post]) }, post };

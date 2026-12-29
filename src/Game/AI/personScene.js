@@ -16,7 +16,7 @@ import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { quotedIn } from "./recordEvidence.js";
 import { actsHere, fitsScene, introduction, reactionsTo, sceneLore } from "./personPresence.js";
-import { inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
+import { characterResults, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 const contest = (person, entry) => entry?.hangs && entry.match && person.standings?.find(cup => cup.id === entry.match.id);
 const result = answer => ["side", "other"].includes(answer?.winner) ? { winner: answer.winner } : {};
@@ -45,7 +45,7 @@ export const spokenByPlayer = (value) => splitWords(value).filter((part) => part
 const publicPage = (person, entry, how) => asPublic(person, `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry, how)}`);
 
 // (`again`: it has said what stands there already; it is not shown the last lines of the others then, only how things stand.)
-export const buildSceneRequest = (person, entry, said, { again = false, luck = "even", behind = "", setup = "", story = null, others = [], absent = [], played = "", lore = [], life, country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildSceneRequest = (person, entry, said, { again = false, luck = "even", behind = "", setup = "", story = null, others = [], absent = [], played = "", lore = [], life, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // The dialogue writer and the consequences pass have different jobs.
   // A newcomer in an isolated life must not receive the private history
@@ -118,6 +118,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       ask: words(0, 200, `The question that is left for ${name} to answer now, only the words they say. Else empty.`),
     }) },
     systemPrompt: [
+      characterResults(person, profile),
       `You lead a scene of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", privateStart ? person.seems : person.work ? `Work: ${person.work}` : "", privateStart ? "" : inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       relevant.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
@@ -182,7 +183,7 @@ export const readPlay = (answer, person, entry, { said = "", near = [], absent =
 
 // How what hung in the balance ended, where the player acted in it and then let it go its way.
 export const PERSON_END_TASK = "personEnd";
-export const buildEndRequest = (person, entry, { played = true, hidden = false, country = "", facts = "", rules = "", language = "" } = {}) => ({
+export const buildEndRequest = (person, entry, { profile, played = true, hidden = false, country = "", facts = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     ...matchWinner(contest(person, entry)),
     did: words(4, 220, `What ${person.name} did in it that counted, by the page.`),
@@ -191,7 +192,7 @@ export const buildEndRequest = (person, entry, { played = true, hidden = false, 
     // (Told in those words, a lost game was a report: "you, lacking experience, makes a reckless move".)
     page: words(90, 480, `The same as the page a player reads: to ${person.name} as "you", in the present tense, in three to five plain sentences that go on from where the page stopped, with something somebody says between quotation marks.`),
   }) },
-  systemPrompt: [`You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ person, entry, country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [characterResults(person, profile), `You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ person, entry, country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `${publicPage(person, entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\nHow did it end?`,
 });
 export const readEnd = (answer, person = null) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { ...result(answer), went, told: asPublic(person, text(answer.told, 300)), ...(text(answer.page).length > 60 ? { page: asPublic(person, whole(answer.page, 480, 520)) } : {}) } : null; };

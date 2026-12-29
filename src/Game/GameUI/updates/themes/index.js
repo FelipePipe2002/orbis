@@ -19,6 +19,7 @@ import { lazy } from "react";
 import { AI_OVERHAUL_CHROME } from "./aiOverhaulChrome.js";
 import { AIR_RAID_CHROME } from "./airRaidChrome.js";
 import { JOURNAL_CHROME } from "./characterJournalChrome.js";
+import { PRESETS_CHROME } from "./characterPresetsChrome.js";
 import { CHRONICLE_CHROME } from "./chronicleChrome.js";
 import { ESPIONAGE_2_CHROME } from "./espionage2Chrome.js";
 import { FIELD_GUIDE_CHROME } from "./fieldGuideChrome.js";
@@ -32,6 +33,7 @@ import { THEMES_CHROME } from "./themesChrome.js";
 import { WARS_AND_FRONTS_2_CHROME } from "./warsAndFronts2Chrome.js";
 
 export const THEMES = Object.freeze({
+  characterPresets: { Page: lazy(() => import("./CharacterPresets.jsx")), chrome: PRESETS_CHROME },
   characterJournal: { Page: lazy(() => import("./CharacterJournal.jsx")), chrome: JOURNAL_CHROME },
   fieldGuide: { Page: lazy(() => import("./FieldGuide.jsx")), chrome: FIELD_GUIDE_CHROME },
   mapmakersDesk: { Page: lazy(() => import("./MapmakersDesk.jsx")), chrome: DESK_CHROME },

@@ -58,6 +58,7 @@ import RostraSearch from "./rostraSearch.jsx";
 import { onRostraPlace, takeRostraPlace } from "./rostraOpen.js";
 import EmptyFeedRefresh from "./rostraRefresh.jsx";
 import { PictureIcon, PostWords, ProfileView, Thread } from "./rostraProfile.jsx";
+import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { livesAsPerson } from "../../runtime/person.js";
 import { letThemRead } from "./rostraReaders.js";
 
@@ -435,12 +436,14 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
   const country = toCountryName(game.country) || game.country;
   const [author, role, leader] = useRuntimeState("world", accountOf(country), country).split("\u0000");
   const life = useRuntimeState("world", selectLife);
+  const tracked = useFollowersEnabled();
   const names = useMemo(() => (life ? [author] : null), [life, author]);
   // Whose profile is open, and the post people are reading just now.
   const [viewing, setViewing] = useState(null);
   const [reading, setReading] = useState("");
   // The brand the post in the box is for.
-  const [paidFor, setPaidFor] = useState(null);
+  const [sponsor, setPaidFor] = useState(null);
+  const paidFor = tracked ? sponsor : null;
   const turnRunning = useTurnRunning(isOpen);
   const isTouch = useTouchPrimary();
   const [tab, setTab] = useState("all");
@@ -616,7 +619,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
         flags={flags}
         mine={mine}
         life={Boolean(life)}
-        followers={life?.followers ?? null}
+        followers={tracked ? life?.followers ?? null : life?.people?.length ?? 0}
         reading={reading === post.id}
         thread={mine && (Boolean(life) || tab === "mine")}
         onQuote={startQuote}
@@ -672,7 +675,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                 disabled={!canPost}
                 onChange={(event) => { setDraft(event.target.value); setPosted(false); }}
                 onKeyDown={onKeyDown}
-                placeholder={!canPost ? "You can post again once the time skip has ended." : paidFor ? paidFor.wants : choices ? (life ? "Ask your followers a question" : "Ask the public a question") : life ? "What is going on?" : "What would you like to tell the world?"}
+                placeholder={!canPost ? "You can post again once the time skip has ended." : paidFor ? paidFor.wants : choices ? (life && tracked ? "Ask your followers a question" : "Ask the public a question") : life ? "What is going on?" : "What would you like to tell the world?"}
                 rows={isTouch ? 2 : 3}
                 enterKeyHint="enter"
                 style={{
@@ -724,7 +727,7 @@ const SocialPanel = ({ isOpen, onClose, onSeen }) => {
                         Add a choice
                       </button>
                     ) : <span />}
-                    <span style={{ color: INK_FAINT, fontSize: "var(--orb-meta)" }}>{life ? "Your followers vote as soon as it is posted." : "The public votes until the next time skip."}</span>
+                    <span style={{ color: INK_FAINT, fontSize: "var(--orb-meta)" }}>{life ? (tracked ? "Your followers vote as soon as it is posted." : "People vote as soon as you post.") : "The public votes until the next time skip."}</span>
                   </div>
                 </div>
               )}

@@ -12,6 +12,8 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
+import { characterProfile } from "../../runtime/characterEditor.js";
+import { additiveEnabled, fieldDefault, fieldValue, fieldsOf, profileRows, sheetValues, statsOf, MAX_VALUE, writableFields } from "../../runtime/lifeProfile.js";
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
@@ -19,6 +21,7 @@ import { sceneSetting } from "./personSetting.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
+import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { enrollmentDecision, normalizeSetupFacts } from "../../runtime/lifeSetup.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
@@ -225,7 +228,7 @@ const readSetup = (answer, person, life) => {
   const facts = Object.fromEntries(Object.keys(literalFields).map(key => [key, given(setup[key])]));
   for (const field of ["inventory", "knowledge"]) facts[field] = list(setup[field]).map(given).filter(Boolean);
   const sheet = list(life?.sheet);
-  facts.unknownFields = sheet.filter((line, i) => !line.unset && (answer["sheet" + (i + 1)] === "unknown" || given(setup["unknown" + i]).length >= 3)).map(line => line.key);
+  facts.unknownFields = sheet.filter((line, i) => !line.type && !line.unset && (answer["sheet" + (i + 1)] === "unknown" || given(setup["unknown" + i]).length >= 3)).map(line => line.key);
   // A first-person account of prolonged total isolation can be split
   // across the opening and biography, so no single model quote survives.
   if (given(setup.isolation).length >= 8 || isolatedStart(person)) facts.isolated = true;
@@ -240,7 +243,7 @@ const readSetup = (answer, person, life) => {
   if (facts.isolated) {
     for (const [i, line] of sheet.entries()) {
       const value = normalized(answer["sheet" + (i + 1)]);
-      if (line.of && !line.unset && !sources.some(source => value && source.toLowerCase().includes(value.toLowerCase()))) facts.unknownFields.push(line.key);
+      if (!line.type && line.of && !line.unset && !sources.some(source => value && source.toLowerCase().includes(value.toLowerCase()))) facts.unknownFields.push(line.key);
     }
   }
   // A labelled field is an explicit player choice. Keep all items even
@@ -261,7 +264,31 @@ const readSetup = (answer, person, life) => {
   });
   return normalizeSetupFacts({ ...facts, ...person.setupFacts });
 };
-export const buildBornRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", people = person.loreText ? 7 : 5, life = null, cast = [], staff = [] } = {}) => ({
+// A field the player or author filled in is a fact, never a question for the model.
+function profileQuestions(profile, person) {
+  const values = sheetValues(person.sheet);
+  return Object.fromEntries(fieldsOf(profile).flatMap((line, index) => {
+    const key = "sheet" + (index + 1);
+    if (!line.type) return [[key, line.of
+      ? pick([...new Set([...line.of, "none", "unknown"])], line.asks + " Use unknown for an unknown origin or value, even when there is a default.")
+      : words(0, 90, line.asks + " Empty where it does not apply or is unknown.")]];
+    if (!line.asks || values[line.key] || fieldDefault(line)) return [];
+    const condition = line.when ? " Only when " + line.when.key + " is " + line.when.value + "." : "";
+    const guidance = line.key + ". " + line.asks + condition + (line.type === "number" ? " Number only." : "") + " Leave empty unless supported.";
+    return [[key, line.of ? pick(["", ...line.of], guidance) : words(0, MAX_VALUE, guidance)]];
+  }));
+}
+
+function bornValues(profile, person, answer) {
+  const values = sheetValues(person.sheet);
+  return Object.fromEntries(fieldsOf(profile).map((line, index) => {
+    const raw = answer["sheet" + (index + 1)];
+    if (line.type) return [line.key, fieldValue(line, values[line.key]) || fieldDefault(line) || (line.asks ? fieldValue(line, raw) : "")];
+    return [line.key, /^(?:none|n\/a|empty|unknown)[.!]?$/i.test(text(raw)) ? "" : line.unset && answer.before === COMES_NEW ? line.unset : whole(raw, 90, 120)];
+  }));
+}
+
+export const buildBornRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", people = person.loreText ? 7 : 5, life = null, profile = life, cast = [], staff = [] } = {}) => ({
   tool: {
     name: "submit_person", description: "Who this person is.",
     schema: record({
@@ -269,7 +296,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       ...setupQuestions(person, life),
       ...(life?.roles?.length ? { role: pick(life.roles.map((role) => role.says), "What they are there, by what the player wrote. Where nothing says otherwise, the first.") } : {}),
       ...(life?.stages?.names?.length ? { stage: pick(["none of these", ...life.stages.names], "Which of these they are in on this day, by their age and by what the player wrote; none, if they are not one of them."), ...((life.sheet ?? []).some((line) => line.unset) ? { before: pick([BEEN, COMES_NEW], "Whether they have been there in an earlier year, by what the player wrote. Whoever is in the first year, or is said to be new there, comes for the first time.") } : {}) } : {}),
-      ...Object.fromEntries((life?.sheet ?? []).map((line, index) => [`sheet${index + 1}`, line.of ? pick([...new Set([...line.of, "none", "unknown"])], line.asks + " Use unknown for an unknown origin or value, even when there is a default.") : words(0, 90, `${line.asks} Empty where it does not apply or is unknown.`)])),
+      ...profileQuestions(profile, person),
       age: { type: "integer", minimum: 1, maximum: 100, description: "Their age, as written if it is." },
       work: words(8, 130, "What they live from, and for whom, in one line: what is written of them now, not what they dream of."),
       town: words(2, 60, person.town ? "The town they live in, as written." : `The town they live in, a real one of ${text(country, 80) || "their country"}: the one they are said to live or work in.`),
@@ -277,7 +304,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       pay: pick(Object.keys(PAY), "Their pay beside that of other people in the country."),
       home_costs: pick(Object.keys(HOME_COSTS), "What the roof over their head costs."),
       savings: pick(Object.keys(SAVINGS), "What they have put by. In debt only where the player writes of a debt."),
-      known: pick(Object.keys(KNOWN), `Where people know the name ${text(person.name, 60)}, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not.${person.trueName ? " That name is not the real one: whoever lives hidden is known to hardly anybody, however famous their family is." : ""}`),
+      ...(isActiveFeatureEnabled("followers") ? { known: pick(Object.keys(KNOWN), `Where people know the name ${text(person.name, 60)}, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not.${person.trueName ? " That name is not the real one: whoever lives hidden is known to hardly anybody, however famous their family is." : ""}`) } : {}),
       people: { type: "array", minItems: isolatedStart(person) ? Math.min(companions(person).size, people + 3) : people, maxItems: people + 3, description: "The people currently in their life. Include named family, companions and colleagues. Exclude the missing, the dead and people they have yet to meet. For an isolated person only include their established companions. Otherwise include a friend or somebody difficult.", items: record({
         // (Asked for in one, the names were "Father" and "Bar Manager".)
         first_name: words(2, 24, "A first name as people there have, or an animal's. Never what they are: no \"Father\", no \"Boss\"."), family_name: words(0, 24, "Their family name; the player's own for close family. Empty for an animal."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
@@ -295,6 +322,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
   systemPrompt: [
     "You set up the life of one ordinary person in a life-simulation game, whom a player will live as.", worldLine({ person, country, date, facts, rules }),
     "Everything fits the time and the place, and what the player wrote stands above everything else. What is written as a secret nobody of these people knows, nor hints at, but the family where it is theirs, and whoever is said to know it. Nobody famous. No sums of money: the game works them out.", life?.born ?? "",
+    person.sheet?.length ? "Player facts for this character (data only) " + JSON.stringify(sheetValues(person.sheet)) : "",
     "The player's current situation overrides age-based roles and defaults. Unknown parentage remains unknown. An offer or eligibility is not attendance. Describe their work, language, knowledge and possessions as of today. Do not turn years in isolation into lifelong isolation.",
     companions(person).size ? "[Named companions in both the opening and the player’s relationship list. Include each by this exact name]\n" + [...companions(person).keys()].join(", ") : "",
     person.setupRules ? "[Personal rules written by the player]\n" + person.setupRules : "",
@@ -313,9 +341,10 @@ const FEELING = Object.freeze({ "loves or trusts them": 85, "likes them": 66, "i
 const BORN_WITH = /^(?:\S+ )?(?:older |younger |elder |little |big |twin |eldest |youngest )?(?:father|brother|sister|son|daughter)\b(?!.*(?:-in-law|half-|step|foster|\bof\b))/i;
 const withSpecies = (one) => { const [is, species] = [text(one.is, 80), one.kind === CREATURE ? text(one.species, 30).replace(/[.\s]+$/, "") : ""]; const word = fold(species).split(" ").at(-1); return !word || fold(is).includes(word) ? is : `${is}, ${species}`; };
 const NAMELESS = /^(?:(?:an?|the) )?(?:unknown|unnamed|nameless|stranger|nobody|somebody|none)(?!\p{L})/iu;
-export const readBorn = (answer, person, { life = null } = {}) => {
+export const readBorn = (answer, person, { life = null, profile = life } = {}) => {
   if (!text(answer?.work)) return null;
   const setupFacts = readSetup(answer, person, life);
+  const sheet = bornValues(profile, person, answer);
   const own = person.name.includes(" ") ? person.name.split(" ").at(-1) : "";
   const named = list(answer.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), one?.kind === CREATURE ? "" : own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
@@ -336,8 +365,9 @@ export const readBorn = (answer, person, { life = null } = {}) => {
   const setup = setupFacts ? { setupFacts } : {};
   return {
     ...setup, age: Number(answer.age) || 0, work: setupFacts?.occupation || opening(text(answer.work, 160)), town: person.town || text(answer.town, 80), lives: opening(text(answer.lives, 200)), trouble: setupFacts?.trouble || opening(text(answer.trouble, 340)), people,
-    ...(life ? { place: { ...setup, role: answer.role, stage: Math.max(0, (life.stages?.names ?? []).indexOf(answer.stage) + 1), sheet: Object.fromEntries((life.sheet ?? []).map((line, index) => [line.key, /^(?:none|n\/a|empty|unknown)[.!]?$/i.test(text(answer[`sheet${index + 1}`])) ? "" : line.unset && answer.before === COMES_NEW ? line.unset : whole(answer[`sheet${index + 1}`], 90, 120)])), meant: answer.before === COMES_NEW ? Object.fromEntries((life.sheet ?? []).flatMap((line, index) => (line.unset && line.of?.includes(answer[`sheet${index + 1}`]) && answer[`sheet${index + 1}`] !== line.unset ? [[line.key, answer[`sheet${index + 1}`]]] : []))) : {} } } : {}),
-    known: answer.known, purse: { pay: answer.pay, home: answer.home_costs, savings: answer.savings },
+    ...(!life && fieldsOf(profile).length ? { sheet: profileRows(profile, sheet) } : {}),
+    ...(life ? { place: { ...setup, role: answer.role, stage: Math.max(0, (life.stages?.names ?? []).indexOf(answer.stage) + 1), sheet, meant: answer.before === COMES_NEW ? Object.fromEntries((life.sheet ?? []).flatMap((line, index) => (line.unset && line.of?.includes(answer[`sheet${index + 1}`]) && answer[`sheet${index + 1}`] !== line.unset ? [[line.key, answer[`sheet${index + 1}`]]] : []))) : {} } } : {}),
+    ...(isActiveFeatureEnabled("followers") ? { known: answer.known } : {}), purse: { pay: answer.pay, home: answer.home_costs, savings: answer.savings },
   };
 };
 
@@ -366,9 +396,19 @@ const endsFor = plan => {
 // train had two boys on it who came by a flying car.)
 const aheadTold = (ahead) => (ahead.length ? `[What comes about in these days by itself. It is told elsewhere: nobody speaks of it before it is so, and nothing you write goes against it]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "");
 const justTold = (page) => (page ? `[How the last hours ended, earlier on this same day. Some hours have passed since: it is another place or another matter now, told in other words]\n${text(page, 900)}` : "");
+// The scene must establish the result before it can be recorded. Keep
+// personal totals out of dialogue and do not force a subject into a scene.
+export function characterResults(person, profile) {
+  const fields = writableFields(characterProfile(person, profile));
+  if (!fields.length) return "";
+  const subjects = fields.map(field => field.key + (additiveEnabled(field) ? " (count)" : ""));
+  return "For the narrator only. When the event naturally concerns " + subjects.join(", ") +
+    ", establish the player's own outcome in the narration. For counts, say how many they personally achieved in this event, separately from other people or a group result. Do not recite a character sheet, force an outcome or decide a pending player choice.";
+}
+
 const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")} ${elsewhere.length > 1 ? "are" : "is"} somewhere else in these days, and people wonder where: where a plan or a visit is told, they are not there, not seen and not heard.` : "");
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
-export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
+export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
   const known = [...person.people, ...named].map((one) => one.name);
@@ -418,7 +458,7 @@ export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", just
             : `What they can do alone is done. What is out of their reach is impossible or turned down. What takes longer than these days is under way.${plan.luck === "even" ? " Done in part: they have something of it, and know what is still asked of them." : ""}`),
           ...(atStake(plan) ? { opening: words(setback(plan) ? 12 : 0, 120, "What new opportunity did this setback create? A concrete offer or lead specific to this attempt, different from earlier offers." + (setback(plan) ? "" : " Empty on success.")) } : {}),
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
-          talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`),
+          ...(isActiveFeatureEnabled("followers") ? { talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`) } : {}),
           day: plan.day ? pick([dayName(plan.day)]) : when.schema,
           who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
@@ -439,12 +479,13 @@ export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", just
           where: words(0, 80, stop ? `Where ${name} is in that very moment, as "town, country": the town or castle itself, never a train or a street.` : `Where ${name} is on the last day, as "town, country", if it is not ${person.place?.name || person.town || "their town"}: a journey, a visit, a move. Else empty.`),
           home: pick(["the same home", "moved"]), home_now: words(0, 150, "The new home. Else empty."),
           health: pick(MOVE_WORDS), mood: pick(MOVE_WORDS),
-          ...(person.gauges ? Object.fromEntries(Object.keys(person.gauges).map((gauge, index) => [`gauge${index + 1}`, pick(MOVE_WORDS, `${gauge}, by what these plans asked of it.`)])) : {}),
+          ...(person.gauges ? Object.fromEntries(Object.keys(person.gauges).map((gauge, index) => [`gauge${index + 1}`, pick(MOVE_WORDS, `${gauge} (${person.gauges[gauge]}/100). ${statsOf(profile).find(stat => stat.name === gauge)?.what || "By what these plans asked of it."} Leave unchanged unless the events warrant a change.`)])) : {}),
           met: words(0, 60, `The first name and surname of somebody not named above, if ${name} will meet them again. Else empty.`), met_is: words(0, 60, "Who that is to them. Else empty."),
         }, `${name} on the last day, by what these plans did.`),
       }),
     },
     systemPrompt: [
+      characterResults(person, profile),
       `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
@@ -493,7 +534,7 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
       && enrollmentDecision({ ...plan, went, enrollment: one.enrollment });
     return {
       ...(enrollment ? { enrollment } : {}),
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(isActiveFeatureEnabled("followers") && TALKED[one.talked] ? { talked: one.talked } : {}),
       ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
       ...(plan.cup && one.others !== "refuse" && !["impossible", "under way"].includes(went) && !(Number(one.times) > 1) ? {
         match: { id: plan.cup.id, point: one.winner === "side" && went === "done" ? "side" : one.winner === "other" && went !== "done" ? "other" : "" },
@@ -584,7 +625,7 @@ const nearestOf = (person) => { const near = person.people.filter((one) => !one.
 
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { profile, stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // A scene, not a summary: "they show as summary of what happened, like no conversation" (a player, 2026-12-23).
   // Asked for one list of lines, the 9B put the whole family in one room and let them recite what they want.
@@ -682,6 +723,7 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   return {
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
+      characterResults(person, profile),
       `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ person, country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
       justTold(justNow), elsewhereTold(elsewhere), styleDirection(person),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",

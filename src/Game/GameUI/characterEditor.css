@@ -1,0 +1,90 @@
+/* Orbis — the player's character in the Cheats desk, AGPL-3.0-or-later (see LICENSE). */
+.character-editor {
+    container: character / inline-size;
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    text-align: start;
+    font: 400 var(--orb-small)/1.5 var(--orb-body);
+    color: var(--orb-text);
+}
+.character-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline-end: var(--orb-2);
+}
+.character-editor fieldset {
+    margin: 0;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+}
+.character-editor .orb-label {
+    margin: var(--orb-4) 0 var(--orb-2);
+    font-size: var(--orb-read);
+}
+.character-editor .orb-label:first-child { margin-top: var(--orb-1); }
+.character-editor .orb-figure { color: var(--orb-muted); font: 400 var(--orb-small)/1.4 var(--orb-body); }
+.character-editor label {
+    display: grid;
+    align-content: start;
+    gap: var(--orb-1);
+    min-width: 0;
+}
+.character-editor .orb-field { min-width: 0; }
+.character-editor .orb-field[readonly] { color: var(--orb-muted); }
+.character-editor small {
+    display: block;
+    color: var(--orb-muted);
+    font-size: var(--orb-meta);
+    line-height: 1.55;
+}
+.character-editor [role="alert"] { color: var(--orb-risk); margin: 0; }
+.character-editor [role="status"] { color: var(--orb-brass-bright); }
+.character-editor textarea.orb-field {
+    background: var(--orb-paper);
+    color: var(--orb-ink);
+    border-color: var(--orb-paper-edge);
+    font: 400 var(--orb-read)/1.65 var(--orb-body);
+    padding: var(--orb-2);
+    resize: vertical;
+    min-height: 4.5rem;
+}
+.character-editor textarea.orb-field::placeholder { color: var(--orb-ink-muted); opacity: 1; }
+.character-stats, .character-preset, .character-values, .character-suggest {
+    display: grid;
+    gap: var(--orb-2) var(--orb-3);
+    margin-block: var(--orb-2);
+}
+.character-stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.character-preset { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.character-values { grid-template-columns: 1fr minmax(7rem, .6fr) 1fr; }
+.character-suggest { grid-template-columns: minmax(0, 1fr); }
+.character-personal {
+    padding-block: var(--orb-2);
+    border-top: 1px solid var(--orb-line-soft);
+}
+.character-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--orb-1) var(--orb-3);
+    padding-block: var(--orb-2);
+}
+.character-editor .character-check {
+    display: flex;
+    align-items: center;
+    gap: var(--orb-1);
+    min-height: 34px;
+}
+.character-check input { accent-color: var(--orb-brass-lit); margin: 0; width: 1rem; height: 1rem; flex: none; }
+.character-personal .character-actions .orb-button { margin-inline-start: auto; }
+.character-footer { flex: none; border-top: 1px solid var(--orb-line); padding-bottom: 0; }
+.character-footer small { flex: 1 1 12rem; }
+@container character (max-width: 30rem) {
+    .character-values { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .character-values > :last-child { grid-column: 1 / -1; }
+    .character-editor .character-check, .character-editor .orb-button { min-height: 44px; }
+    .character-footer { max-height: 22vh; overflow-y: auto; }
+}

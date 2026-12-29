@@ -10,6 +10,7 @@ import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
+import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { getLibraryState } from "../../runtime/library.js";
@@ -216,10 +217,11 @@ const TimeOn = ({ person, date, turnRunning }) => (
 
 // What a page changed for them, as an order's result says what it changed for the country.
 const Changes = ({ entry, unit }) => {
+    const followersEnabled = useFollowersEnabled();
     const parts = [
         entry.money ? { key: "money", numbers: `${entry.money > 0 ? "+" : ""}${moneyText(entry.money, unit)}`, way: Math.sign(entry.money) } : null,
         entry.skill ? { key: "skill", name: entry.skill, numbers: `+${entry.grew}`, way: 1 } : null,
-        entry.followers ? { key: "followers", label: "Followers", numbers: `${entry.followers > 0 ? "+" : "−"}${Math.abs(entry.followers).toLocaleString("en-US")}`, way: Math.sign(entry.followers) } : null,
+        followersEnabled && entry.followers ? { key: "followers", label: "Followers", numbers: `${entry.followers > 0 ? "+" : "−"}${Math.abs(entry.followers).toLocaleString("en-US")}`, way: Math.sign(entry.followers) } : null,
         entry.who && entry.feels ? { key: "feels", name: entry.who, word: entry.feels > 0 ? "closer to you" : "colder to you", way: Math.sign(entry.feels) } : null,
     ].filter(Boolean);
     if (!parts.length) return null;

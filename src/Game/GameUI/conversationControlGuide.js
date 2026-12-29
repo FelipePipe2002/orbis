@@ -51,7 +51,7 @@ export const conversationControlGuide = {
     "social-refresh": { label: "Refresh posts", text: "Request fresh posts from the storyteller. This uses a generation and can take a moment." },
     "social-draft": { label: "Draft a post", text: "Write what everyone should hear. Check whether you are quoting someone or asking a poll question." },
     "social-image": { label: "Add a picture", text: "Describe what the picture shows between asterisks in your post." },
-    "social-poll": { label: "Poll", text: "Ask followers to choose between answers. Switching the poll off removes the choices." },
+    "social-poll": { label: "Poll", text: "Ask the public a question" },
     "social-like": { label: "Like", text: "React to this post without writing a reply." },
     "social-quote": { label: "Quote", text: "Attach this post to a new draft so readers know what you are responding to." },
     "social-unquote": { label: "Remove quote", text: "Detach the source post from the draft before publishing." },

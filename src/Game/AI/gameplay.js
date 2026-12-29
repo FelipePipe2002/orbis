@@ -557,6 +557,8 @@ import { PERSON_POST_TASK, buildPostRequest, buildTalkedRequest, passedOver, rea
 import { OFFER_EVERY, canSpread, countsOf, followersFrom, followersOfRole, isAtLeast, offerSum } from "../../runtime/fame.js";
 import { LORE_AT_ONCE, PERSON_LORE_TASK, isSaidHidden, TOLD_AT_ONCE, buildLoreRequest, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
 import { isFamily, isShortLore, knowTrueName, knowsOf, knowsTrueName, loreKnownTo, passagesOf, saysTrueName, withKnowingShown, withSecretsPassed, withSecretsTold } from "../../runtime/lore.js";
+import { buildFieldsRequest, readFieldSuggestions, recordTracking, trackPages } from "./personTracking.js";
+import { keepFieldEdits, withTrackedEvents } from "../../runtime/characterEditor.js";
 import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping, readSort } from "./keptRequest.js";
 import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
@@ -11182,8 +11184,8 @@ const applySimulationResult = async ({
     worldWithImpacts = { ...worldWithImpacts, socialFeed: withPostsLanded(worldWithImpacts.socialFeed, result.postsLanded) };
     const points = normalizeArray(result.postsLanded).reduce((sum, entry) => sum + (Number(entry?.points) || 0), 0);
     // (One of the people wins followers by them, or loses some; no government stands or falls by it.)
-    if (worldWithImpacts.person) worldWithImpacts = { ...worldWithImpacts, person: { ...worldWithImpacts.person, followers: Math.max(5, Math.round((worldWithImpacts.person.followers || 80) * (1 + points * 0.35)) + (points > 0 ? 12 : 0)) } };
-    else if (points) worldWithImpacts = withGovernmentSupport(worldWithImpacts, normalizeString(baseGame.country), points) ?? worldWithImpacts;
+    if (worldWithImpacts.person && isActiveFeatureEnabled("followers")) worldWithImpacts = { ...worldWithImpacts, person: { ...worldWithImpacts.person, followers: Math.max(5, Math.round((worldWithImpacts.person.followers || 80) * (1 + points * 0.35)) + (points > 0 ? 12 : 0)) } };
+    else if (!worldWithImpacts.person && points) worldWithImpacts = withGovernmentSupport(worldWithImpacts, normalizeString(baseGame.country), points) ?? worldWithImpacts;
   }
   // A decision nobody took before time moved on, and the new one, if any (runtime/decisions.js).
   if (result.mode === "jump" || result.mode === "auto") {
@@ -19876,6 +19878,19 @@ const locationsOn = async (bundle, person, pages, options = {}) => {
   }
 };
 
+// Tracking is optional. A model outage must not discard an otherwise completed scene.
+const trackingFor = (person, context, pages, signal) => trackPages(person, context.profile, pages, {
+  language: context.language,
+  ask: async request => {
+    try { return await askLocalModel(KEPT_TASK, { ...request, signal }); }
+    catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "Could not update character fields.", error, { problem: true });
+      return null;
+    }
+  },
+});
+
 const personContextOf = ({ world, game }, latitude = normalizePerson(world?.person)?.latitude ?? null) => {
   const country = normalizeString(game?.country);
   const date = normalizeString(game?.gameDate);
@@ -19893,7 +19908,7 @@ const personContextOf = ({ world, game }, latitude = normalizePerson(world?.pers
   const known = life ? [waits, stageTold(life, own?.entered, date) ? `${own.name} is ${stageTold(life, own.entered, date)}.` : "", factsAt(life, date, tagsOn(life, own, date), world?.storyNow)].filter(Boolean).join(" ") : "";
   return {
     country, language: normalizeString(world?.language || game?.language), rules: normalizeString(world?.simulationRules) || normalizeString(life?.world), near: [season, sceneFacts(known, life, own, date, world?.storyNow)].filter(Boolean).join(" "), life,
-    season, inflation: inflation ?? 0, unemployment,
+    profile: world?.life, season, inflation: inflation ?? 0, unemployment,
     facts: life ? [season, known, normalizeString(life.money?.prices)].filter(Boolean).join(" ") : [
       season,
       inflation === null ? "" : `Prices ${inflation < 0 ? "fall" : "rise"} by ${Math.abs(inflation)}% a year.`, unemployment === null ? "" : `${unemployment}% are without work.`, leader ? `${leader} governs the country.` : "",
@@ -20102,7 +20117,7 @@ const secretsHeard = ({ page = "", ...heardNow }, context) => {
 const withOdd = async (person, context, { date, signal } = {}) => {
   if (!oddDue(person)) return person;
   // A private life has no public gossip until word actually gets out.
-  if (person.setupFacts?.isolated && !person.followers && !person.fame.length) return person;
+  if (person.setupFacts?.isolated && (!isActiveFeatureEnabled("followers") || (!person.followers && !person.fame.length))) return person;
   try {
     const request = buildOddRequest(person, { ...context, facts: context.near, date });
     const asked = async () => readOdd(await askLocalModel(PERSON_ODD_TASK, { ...request, signal }), person);
@@ -20261,7 +20276,7 @@ const writeLife = async ({ about = null, signal } = {}) => {
   const cast = life ? castNamed(life, `${person.about} ${person.loreText ?? ""}`, date, bundle.world?.storyNow).filter((one) => one.name.toLowerCase() !== person.name.toLowerCase()) : [];
   const staff = life ? Object.values(life.cast ?? {}).filter((one) => !cast.includes(one) && one.school && !one.play?.entered && !one.apart && atSchool(one, date) && isAlive(one, date, bundle.world?.storyNow) && one.name.toLowerCase() !== person.name.toLowerCase()).slice(0, 14) : [];
   const authored = { ...person, setupRules: normalizeKept(bundle.world?.kept).rules.map(rule => rule.what).join("\n") };
-  const born = readBorn(await askLocalModel(PERSON_BORN_TASK, { ...buildBornRequest(authored, { ...context, facts: context.facts, date, cast, staff }), signal }), authored, { life });
+  const born = readBorn(await askLocalModel(PERSON_BORN_TASK, { ...buildBornRequest(authored, { ...context, facts: context.facts, date, cast, staff }), signal }), authored, { life, profile: context.profile });
   if (!born) throw new Error("The AI could not tell who this is. Try again.");
   const { purse, place: there = null, ...who } = born;
   const placed = life ? placeInWorld(life, there ?? {}, date) : null;
@@ -20272,7 +20287,7 @@ const writeLife = async ({ about = null, signal } = {}) => {
   }
   const money = purseOf(placed && !placed.paid ? { ...purse, pay: "no pay of their own" } : purse, { typed: known.typedPay, unit: known.money.unit === "$" && life?.money?.unit ? life.money.unit : known.money.unit, usual: life?.money?.usual ?? usualPay(bundle.world, context.country, date) });
   const somebody = normalizePerson({
-    ...person, ...who, ...(placed ? { tags: placed.tags, entered: placed.entered, meant: placed.meant, sheet: placed.sheet, gauges: placed.gauges, term: termAt(life, placed, date) } : {}), ...(await (async () => { const term = placed ? termAt(life, placed, date) : null; if (term) who.town ||= person.town; const home = term ? await placeOf(bundle.world, country, term.town) : person.town || !who.town ? at : await placeOf(bundle.world, country, who.town); return { latitude: home?.lat ?? null, place: home ? { ...home, name: term?.town || who.town || home.name } : null }; })()), ready: true, money, followers: followersFrom(who.known, hash(`${person.name}:${date}:followers`)), worldSince: known.worldSince || date, newsSince: known.newsSince || date,
+    ...person, ...who, ...(placed ? { tags: placed.tags, entered: placed.entered, meant: placed.meant, sheet: placed.sheet, gauges: placed.gauges, term: termAt(life, placed, date) } : {}), ...(await (async () => { const term = placed ? termAt(life, placed, date) : null; if (term) who.town ||= person.town; const home = term ? await placeOf(bundle.world, country, term.town) : person.town || !who.town ? at : await placeOf(bundle.world, country, who.town); return { latitude: home?.lat ?? null, place: home ? { ...home, name: term?.town || who.town || home.name } : null }; })()), ready: true, money, followers: isActiveFeatureEnabled("followers") ? followersFrom(who.known, hash(`${person.name}:${date}:followers`)) : 0, worldSince: known.worldSince || date, newsSince: known.newsSince || date,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: who.work, text: isOwnPage(person.opening) ? person.opening : [who.lives, who.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }],
   });
   moveLifeProgress("skills");
@@ -20365,7 +20380,7 @@ const cabinetOrders = async ({ bundle, days, targetDate, signal, phases }) => {
 const placedPerson = async (bundle, person) => {
   if (person.place) return person;
   const home = await placeOf(bundle.world, normalizeString(bundle.game?.country), person.town);
-  return home ? { ...person, place: { ...home, name: person.town || home.name }, latitude: home.lat, followers: person.followers || 40 + person.age * 3 } : person;
+  return home ? { ...person, place: { ...home, name: person.town || home.name }, latitude: home.lat, followers: person.followers || (isActiveFeatureEnabled("followers") && !person.setupFacts?.isolated ? 40 + person.age * 3 : 0) } : person;
 };
 export const locatePerson = async () => {
   if (isSimulationBusy()) return;
@@ -20433,6 +20448,7 @@ const talkOfDeed = async ({ bundle, person, lived, context, signal, phases }) =>
 // A post of the player's person, read by those who follow them as soon as it is written (personPost.js).
 // Nobody is asked about the words of somebody nobody knows, unless somebody they know answers.
 export const reactToPost = async ({ postId, signal } = {}) => {
+  if (!isActiveFeatureEnabled("socialMedia")) return null;
   const campaign = activeCampaignId();
   const bundle = await readGameStateBundle({ force: true });
   const person = normalizePerson(bundle.world?.person);
@@ -20444,18 +20460,20 @@ export const reactToPost = async ({ postId, signal } = {}) => {
   const date = normalizeString(bundle.game?.gameDate);
   const round = Number(bundle.game?.round) || 0;
   const other = post.quote ? feed.find((one) => one.id === post.quote) : null;
-  const quoted = other && other.kind !== "player" ? { name: other.author, role: other.role, text: other.text, followers: followersOfRole(other.role, hash(other.author)) } : null;
+  const tracked = isActiveFeatureEnabled("followers");
+  const quoted = other && other.kind !== "player" ? { name: other.author, role: other.role, text: other.text, followers: tracked ? followersOfRole(other.role, hash(other.author)) : 0 } : null;
   const asksForMore = /\{[^}]+\}/.test(post.text);
-  const spreads = asksForMore || canSpread(person.followers, roll("spreads"));
+  const spreads = tracked && (asksForMore || canSpread(person.followers, roll("spreads")));
   const slots = repliers(person, { roll: roll("who"), spreads, quoted });
-  const offer = !post.paid && !person.offer && isAtLeast(person.followers, "known") && (!person.offered || (diffGameDays(person.offered, date) ?? 0) >= OFFER_EVERY) && roll("offer") < 0.5;
+  const offer = tracked && !post.paid && !person.offer && isAtLeast(person.followers, "known") && (!person.offered || (diffGameDays(person.offered, date) ?? 0) >= OFFER_EVERY) && roll("offer") < 0.5;
   const poll = post.poll && !post.poll.results ? post.poll.choices : null;
   const answer = slots.length || spreads || poll || offer
     ? readPost(await askLocalModel(PERSON_POST_TASK, { ...buildPostRequest(person, post.text, slots, { ...context, facts: context.near, date, spreads, quoted, poll, offer, paid: post.paid }), signal }), slots, person, { poll })
     : passedOver(roll("lands"));
   if (!answer) throw new Error("Nobody has read it yet. Try again.");
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before anybody could answer.");
-  const counts = countsOf({ followers: person.followers, lands: answer.lands, roll: roll("likes"), other: roll("seen") });
+  const counts = countsOf({ followers: tracked ? person.followers : person.people.length, lands: answer.lands, roll: roll("likes"), other: roll("seen") });
+  if (!tracked) counts.gain = 0;
   const heardFrom = answer.replies.length;
   // (Whoever answers has seen it, and as a rule likes it.)
   const reach = { ...counts, likes: Math.max(counts.likes, answer.replies.filter((reply) => reply.known && reply.feels !== "colder").length), seen: Math.max(counts.seen, heardFrom + 2), replies: Math.max(counts.replies, heardFrom), lands: answer.lands, sumsUp: answer.sumsUp };
@@ -20465,14 +20483,14 @@ export const reactToPost = async ({ postId, signal } = {}) => {
     if (!now || !normalizeArray(latest.socialFeed).some((one) => one?.id === postId && !one.reach)) return null;
     next = withPosted(now, {
       id: postId, words: post.text, gain: counts.gain, saw: answer.replies.filter((reply) => reply.known).map((reply) => ({ who: reply.author, feels: reply.feels })), paid: Boolean(post.paid) && normalizeString(now.offer?.who) === post.paid,
-      offer: answer.offer ? { ...answer.offer, sum: offerSum(now.followers, now.money.usual) } : null,
+      offer: offer && answer.offer ? { ...answer.offer, sum: offerSum(now.followers, now.money.usual) } : null,
     }, { date });
     return {
       ...latest, person: next,
       socialFeed: withReactions(latest.socialFeed, { id: postId, reach, replies: answer.replies, shares: answer.shares, votes: Math.max(heardFrom + 1, Math.round(reach.seen * 0.06)), country: context.country }, { date, round }),
     };
   });
-  logDebugEvent("turn", `${person.name} posted on Rostra: ${answer.lands}, ${reach.likes} like(s), ${counts.gain} follower(s).`, undefined, { verbose: true });
+  logDebugEvent("turn", `${person.name} posted on Rostra: ${answer.lands}, ${reach.likes} like(s)${tracked ? `, ${counts.gain} follower(s)` : ""}.`, undefined, { verbose: true });
   return { reach, person: next };
 };
 
@@ -21194,7 +21212,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   // (Nothing follows yet from what is still open.)
   if (normalizeArray(lived.plans).some((plan) => plan.hangs)) lived.after = { health: lived.after?.health, mood: lived.after?.mood };
   const participant = updateEnrollment(stop ? before : person, life, to, lived.plans);
-  let after = withDaysLived(participant, lived, { ...landing, to, lessonDays: lessonDays(life, participant, from, to) });
+  let after = withDaysLived(participant, lived, { ...landing, to, profile: context.profile, lessonDays: lessonDays(life, participant, from, to) });
   // Locate just the pages that survived a stop, in their final reading order.
   const pages = after.diary.filter((page) => page.round === round && !participant.diary.some((old) => old.id === page.id));
   const pins = await locationsOn(bundle, participant, pages, { where: lived.after?.where, names: [...mute, ...Object.values(life?.cast ?? {}).map((one) => one.name)] });
@@ -21251,6 +21269,8 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const { stopped: _, clock: __, ...goesOn } = withSecretsPassed(after, to);
   const part = stop ? "" : hold ? hold.part || (hours ? partAfter(person).part : "") : halt?.part ?? "";
   after = normalizePerson({ ...goesOn, ...(waits.length ? { plans: waits } : {}), ...(halt && !stop && !halt.hours ? { stopped: { date: to, until: halt.until } } : {}), ...(isPart(part) && part !== PARTS[0] ? { clock: part } : {}) });
+  const fresh = after.diary.filter(entry => entry.round === round && !participant.diary.some(old => old.id === entry.id));
+  after = recordTracking(after, context.profile, await trackingFor(after, context, fresh, signal));
   const next = await withLongMemory(after, context, { date: to, signal, phases });
   // (Their pages are read while the model writes on, so that the next talk finds them at once.)
   void vectors.read(pagesAbout(next).slice(-300).map((page) => page.text), { signal }).catch(() => {});
@@ -21457,6 +21477,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
   if (beat.introduced && person.term) beat.introduced.at = "school";
   if (own) beat.introduced = person.people.some((one) => one.name === own.name) ? undefined : { ...asKnown(own, { to: person.name, date }), was: beat.introduced.was };
   const [spot] = await locationsOn(bundle, person, [{ lines: beat.lines }], { start: entry.at ?? person.place, names: mute });
+  const tracking = await trackingFor(person, context, [{ id: entryId, date, lines: [{ me: true, says: words }, ...beat.lines] }], signal);
   if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before they could answer. Try again.");
   let next = null;
   await save((latest) => {
@@ -21464,6 +21485,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
     if (!now) return null;
     next = withSceneBeat(now, { entryId, said: words, beat }, { date });
     if (next === now) throw new Error("That moment has passed.");
+    next = recordTracking(next, context.profile, tracking);
     if (spot && spot !== (entry.at ?? person.place)) next = withPersonPoint(next, spot, entryId);
     // (What it settles of them stands with them as soon as it has been said: the Hat had called out a House, and they were "Not sorted yet"
     // until time passed. Called out otherwise a line later, it is that.)
@@ -21548,10 +21570,15 @@ export const tellNext = async ({ entryId, wish = "", replace, signal } = {}) => 
   }
   const feels = Math.round((FEELS[told.feels] ?? 0) / 2);
   const written = { id, date: page.date, round: page.round, kind: "next", ...(spot ? { at: spot } : {}), title: told.title, text: "", lines: told.lines, could: told.could, ...(told.who ? { who: told.who, feels } : {}) };
-  const next = normalizePerson({
+  // A pending plan can be resolved just before the follow-up begins.
+  const settled = page.hangs && entry.turned && entry.turned !== page.turned
+    ? [{ id: entryId, date: page.date, text: entry.turned }] : [];
+  const tracking = await trackingFor(person, context, [...settled, written], signal);
+  if (activeCampaignId() !== campaign || isSimulationBusy()) throw new Error("Time moved on before it could be written. Try again.");
+  const next = recordTracking(normalizePerson({
     ...withPersonPoint(person, spot), diary: person.diary.flatMap((one) => (one.id === entryId ? [one, written] : [one])), people: person.people.map((one) => (one.name === told.who ? { ...one, feels: one.feels + feels } : one)),
     asks: told.ask && told.who ? [...person.asks.filter((ask) => ask.who !== told.who), { who: told.who, text: told.ask, date }] : person.asks,
-  });
+  }), context.profile, tracking);
   await save((latest) => {
     const current = normalizePerson(latest?.person);
     if (!canContinuePage(current, current?.diary.find((one) => one.id === entryId))) throw new Error("That moment has passed.");
@@ -21588,7 +21615,7 @@ const withDaysCut = async (now, cut, page, { life, world, country }) => {
   const earlier = now.diary.filter((entry) => entry.round !== days.round || kept.has(entry.id));
   const before = normalizePerson({ ...days.before, diary: now.diary.filter((entry) => entry.round < days.round), chapters: now.chapters.filter((chapter) => earlier.some((entry) => entry.id === chapter.through)), ...(now.loreText ? { loreText: now.loreText } : {}), ...(now.lore ? { lore: now.lore.map((passage) => (passage.told ? { ...passage, told: stays(passage.told) } : passage)) } : {}), ...(now.nameTo ? { nameTo: stays(now.nameTo) } : {}) });
   const participant = updateEnrollment(before, life, date, days.lived.plans);
-  let after = withDaysLived(participant, days.lived, { ...days, lessonDays: lessonDays(life, participant, days.from, days.to) });
+  let after = withDaysLived(participant, days.lived, { ...days, profile: world?.life, lessonDays: lessonDays(life, participant, days.from, days.to) });
   let storyNow = null;
   if (life) {
     const open = days.points.find((point) => `story-${point.id}` === page.id && point.near === "mine" && point.opens)?.id ?? "";
@@ -21605,6 +21632,10 @@ const withDaysCut = async (now, cut, page, { life, world, country }) => {
     if (feels && entry.who) people = people.map((one) => (one.name === entry.who ? { ...one, feels: one.feels + feels } : one));
     if (sum) money = { ...money, inHand: money.inHand + sum };
   }
+  // Replay only the evidence from the pages that survived the cut.
+  after = withTrackedEvents(after, world?.life, played.flatMap(entry =>
+    normalizeArray(entry.tracking).map(updates => ({ updates }))));
+  after = keepFieldEdits(after, now);
   // Keep the location of the page the player returned to, before any later trip.
   const { stopped: _, clock: __, ...rest } = withPersonPoint(after, page.at);
   const part = days.points.find((point) => `story-${point.id}` === page.id)?.part;
@@ -21612,6 +21643,13 @@ const withDaysCut = async (now, cut, page, { life, world, country }) => {
 };
 
 // A character written down as text, read into the form of a new life (personText.js). There is no game yet: only the AI is asked.
+export const suggestCharacterFields = async ({ text, signal } = {}) => {
+  if (!normalizeString(text)) return [];
+  const { world, game } = await readGameStateBundle();
+  const request = buildFieldsRequest(text, normalizeString(world?.language || game?.language));
+  return readFieldSuggestions(await askLocalModel(KEPT_TASK, { ...request, signal }));
+};
+
 export const readCharacterText = async (written, { life = null, first = "", language = "", signal, onStep } = {}) => personFromText(written, {
   life, first, language, onStep,
   ask: { form: (request) => askLocalModel(PERSON_SORT_TASK, { ...request, signal }), words: (request) => askLocalText(PERSON_WHO_TASK, { ...request, signal }) },

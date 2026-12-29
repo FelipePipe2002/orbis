@@ -8,6 +8,7 @@ import React, { useMemo, useState } from "react";
 
 import { almanacFigure } from "../../runtime/almanac.js";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
+import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { fameOf, followersOfRole } from "../../runtime/fame.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
@@ -103,7 +104,8 @@ export const ProfileView = ({ who, life, date, posts, face, flagUrl, canPost, re
   const person = useMemo(() => (who.mine && life ? normalizePerson(life) : null), [who.mine, life]);
   const knows = useMemo(() => (!who.mine && life ? normalizePerson(life)?.people.find((one) => one.name === who.author) ?? null : null), [who.mine, who.author, life]);
   const leads = who.mine && !person;
-  const followers = person ? person.followers : leads ? leaderFollowers(world, who.country, who.author, date) : followersOfRole(who.role, hash(who.author));
+  const tracked = useFollowersEnabled();
+  const followers = !tracked ? 0 : person ? person.followers : leads ? leaderFollowers(world, who.country, who.author, date) : followersOfRole(who.role, hash(who.author));
   const likes = posts.reduce((all, post) => all + (post.reach?.likes ?? 0), 0);
   const standing = leads ? governmentStanding(world, who.country).voters : null;
   const near = person ? person.people.filter((one) => one.feels >= 40) : [];
@@ -112,23 +114,23 @@ export const ProfileView = ({ who, life, date, posts, face, flagUrl, canPost, re
     <div className="oh-profile" data-rostra-profile={who.author}>
       <div className="oh-profile-banner">{flagUrl && <img src={bundledFlagUrl(flagUrl)} alt="" />}{onBack && <button type="button" className="oh-profile-back" onClick={onBack}>Back</button>}</div>
       <div className="oh-profile-who">
-        <div className="oh-profile-face"><span>{face}</span>{person && <span className="oh-profile-rank">{RANK_TOLD[fameOf(followers)]}</span>}</div>
+        <div className="oh-profile-face"><span>{face}</span>{tracked && person && <span className="oh-profile-rank">{RANK_TOLD[fameOf(followers)]}</span>}</div>
         <h3 data-no-translate>{who.author}</h3>
         <p className="oh-profile-role" data-no-translate>{[who.role, who.country !== who.author ? who.country : ""].filter(Boolean).join(" · ")}</p>
         {person?.about && <p className="oh-profile-bio" data-no-translate>{person.about.length > 180 ? `${person.about.slice(0, 180).trimEnd()}…` : person.about}</p>}
         {knows && <p className="oh-profile-bio"><span>You know them:</span>{" "}<span data-no-translate>{whatTheyAre(knows)}</span></p>}
         {person && <div className="oh-profile-where">{person.place?.name && <span data-no-translate>{person.place.name}</span>}{began && <span><span>Here since</span>{" "}<span data-no-translate>{formatGameDateReadable(began, "MMMM YYYY")}</span></span>}</div>}
         <dl>
-          <div><dt>followers</dt><dd data-no-translate title={followers.toLocaleString("en-US")}>{compactCount(followers)}</dd></div>
-          {person && <div><dt>following</dt><dd data-no-translate>{person.people.length + 20 + Math.floor(hash(person.name) * 180)}</dd></div>}
+          {tracked && <div><dt>followers</dt><dd data-no-translate title={followers.toLocaleString("en-US")}>{compactCount(followers)}</dd></div>}
+          {tracked && person && <div><dt>following</dt><dd data-no-translate>{person.people.length + 20 + Math.floor(hash(person.name) * 180)}</dd></div>}
           <div><dt>posts</dt><dd data-no-translate>{posts.length}</dd></div>
           {person && <div><dt>likes</dt><dd data-no-translate>{compactCount(likes)}</dd></div>}
           {standing !== null && standing !== undefined && <div><dt>behind your government</dt><dd data-no-translate>{standing}%</dd></div>}
         </dl>
-        {near.length > 0 && <p className="oh-profile-by"><span>Followed by people you know:</span>{" "}<span data-no-translate>{near.slice(0, 3).map((one) => one.name).join(", ")}{near.length > 3 ? ` +${near.length - 3}` : ""}</span></p>}
+        {tracked && near.length > 0 && <p className="oh-profile-by"><span>Followed by people you know:</span>{" "}<span data-no-translate>{near.slice(0, 3).map((one) => one.name).join(", ")}{near.length > 3 ? ` +${near.length - 3}` : ""}</span></p>}
       </div>
-      {person && <PaidOffer person={person} canPost={canPost} onWrite={onWrite} />}
-      {person && <Following person={person} />}
+      {tracked && person && <PaidOffer person={person} canPost={canPost} onWrite={onWrite} />}
+      {tracked && person && <Following person={person} />}
       {posts.length ? posts.map(renderPost) : <p className="oh-profile-none">{who.mine ? "You have not posted yet." : "Nothing posted lately."}</p>}
     </div>
   );

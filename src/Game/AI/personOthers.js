@@ -17,6 +17,7 @@
 // generator stood in every house. What it leaves behind: withOwnLives.
 
 import { diffGameDays } from "../../runtime/gameDates.js";
+import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { countsOf, followersOfRole } from "../../runtime/fame.js";
 import { AREAS, YOUNG_AREAS, hash, newsCanTravel, voiceTold, wasThere, whatTheyAre } from "../../runtime/person.js";
 import { confidences, saysTrueName } from "../../runtime/lore.js";
@@ -113,7 +114,7 @@ export const readMatter = (answer, move, peers = []) => {
 // `move`, with the `matter` it belongs to. A step that nobody hears of needs no words.
 const speaks = move => {
   const allowed = newsCanTravel(move);
-  return { tells: allowed && move.tells === true, posts: allowed && move.posts === true };
+  return { tells: allowed && move.tells === true, posts: allowed && move.posts === true && isActiveFeatureEnabled("socialMedia") };
 };
 export const needsWords = (move) => Object.values(speaks(move)).some(Boolean);
 export const buildNewsOfRequest = (person, move, { country = "", rules = "", language = "", keeps = "" } = {}) => {
@@ -162,6 +163,7 @@ export const readLife = (answer, move, person, { keeps = "" } = {}) => {
 // What they put on Rostra, as posts others have written (runtime/socialFeed.js withTalkOf): read by those who follow them.
 export const postsOf = (person, lives, to) => list(lives).filter((one) => newsCanTravel(one) && one.post && !saysTrueName(person, one.post) && !confidences(person, one.who).reveals(one.post) && (diffGameDays(one.date, to) ?? 0) >= 0).map((one) => {
   const role = whatTheyAre(oneOf(person, one.who));
-  const { gain: _gain, ...reach } = countsOf({ followers: followersOfRole(role, hash(one.who)), lands: "many", roll: hash(`${one.who}:${one.date}`), other: hash(`${one.date}:${one.who}`) });
+  const followers = isActiveFeatureEnabled("followers") ? followersOfRole(role, hash(one.who)) : person.people.length;
+  const { gain: _gain, ...reach } = countsOf({ followers, lands: "many", roll: hash(`${one.who}:${one.date}`), other: hash(`${one.date}:${one.who}`) });
   return { author: one.who, role, text: one.post, date: one.date, reach };
 });

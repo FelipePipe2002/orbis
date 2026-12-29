@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a person written down as JSON © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, personFromJson } from "./personImport.js";
+import { DROPPED_FIELD, MANY_SKILLS, NO_JSON, NO_NAME, ODD_DATE, TOO_LONG, personExample, personFromJson } from "./personImport.js";
 import { ABOUT_MOST, worldWithPerson } from "./person.js";
 
 const whole = {
@@ -47,4 +47,54 @@ test("the example another AI is given can be read back", () => {
   }
   assert.match(personExample({ life }), /Charms[\s\S]*1991-08-31|1991-08-31[\s\S]*Charms/);
   assert.match(personExample({ life }), /school year begins on 09-01/);
+});
+
+const profile = {
+  sheet: [
+    { key: "Year", type: "number", initial: "1985", when: { key: "Winner", value: "Yes" } },
+    { key: "Winner", type: "choice", of: ["Yes", "No"], initial: "No" },
+    { key: "Quartier", type: "text", initial: "Port", asks: "Private instructions" },
+    { key: "Hidden role", type: "text", for: ["guard"] },
+    { key: "Hidden outcome", type: "choice", of: ["Locked", "Open"], unset: "Locked" },
+    { key: "Hidden tag", type: "text", tag: true },
+    { key: "Hidden legacy", of: ["None", "Navy"] },
+    { key: "Hidden verdict", type: "text" },
+    { key: "Hidden condition", type: "text", when: { key: "Hidden verdict", value: "Guilty" } },
+  ],
+  gauges: [{ name: "Energy", usual: 85 }],
+  story: [{ sets: { key: "Hidden verdict" } }],
+};
+
+test("JSON imports use only eligible preset fields, honor conditions and leave stats to the preset", () => {
+  const read = fields => personFromJson(JSON.stringify({ name: "Lou", fields }), { profile });
+  const { person, problems } = read({ Year: 2025, winner: "yes", " Quartier ": " South " });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(person.fields, { Winner: "Yes", Year: "2025", Quartier: "South" });
+  const { person: begun } = worldWithPerson({ life: profile }, person);
+  assert.deepEqual(begun.gauges, { Energy: 85 });
+  assert.deepEqual(begun.sheet, [{ key: "Year", value: "2025" }, { key: "Winner", value: "Yes" }, { key: "Quartier", value: "South" }]);
+  assert.deepEqual(read({ Year: 0, Winner: "YES" }).person.fields, { Year: "0", Winner: "Yes" });
+  assert.deepEqual(read({ Year: 1998, Winner: "No" }).person.fields, { Winner: "No" });
+  for (const bad of [
+    { Year: "2025" }, { Winner: "maybe" }, { Quartier: "A".repeat(161) }, { Energy: 0 }, { Unknown: "ignored" },
+    ...profile.sheet.slice(3).map(field => ({ [field.key]: "Open" })),
+  ]) {
+    const imported = read(bad);
+    assert.deepEqual(imported.person.fields, {});
+    assert.deepEqual(imported.problems, [DROPPED_FIELD]);
+  }
+});
+
+test("the JSON example explains editable fields without disclosing hidden decisions or model instructions", () => {
+  for (const options of [{ profile }, { life: profile }]) {
+    const example = personExample(options);
+    assert.match(example, /one of "Yes", "No"/);
+    assert.match(example, /"Year" only when "Winner" equals "Yes"/);
+    assert.doesNotMatch(example, /Hidden|Guilty|Private instructions|Energy|1985/);
+    const { person, problems } = personFromJson(example, { profile });
+    assert.deepEqual(problems, []);
+    assert.deepEqual(person.fields, { Winner: "No", Quartier: "Port" });
+  }
+  assert.doesNotMatch(personExample(), /"fields"/);
+  assert.equal(personFromJson('{"name":"Lee","fields":{"Year":2000}}').person.fields, undefined);
 });

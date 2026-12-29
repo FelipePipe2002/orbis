@@ -10,7 +10,7 @@ import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, publicProfile } from "../../runtime/person.js";
 import { fitsScene, introduction, namedLines, reactionsTo, sceneLore } from "./personPresence.js";
 import { couldField, readCould } from "./personDeeds.js";
-import { dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
+import { characterResults, dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 import { sceneSoFar } from "./personScene.js";
 
 export const PERSON_ODD_TASK = "personOdd";
@@ -49,17 +49,21 @@ export const readOdd = (answer, person) => {
 };
 
 // `there`: those of the scenario's own who can be near; `after`: titles of pages that come later already; `wish`: what the player wants to see.
-export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], life, country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], life, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const known = person.people.filter((one) => !one.far);
   // A wish for a follow-up is a direction to the narrator, never a public disclosure.
   const publicLore = sceneLore(lore.filter(one => one.known === "all"), life, entry, wish);
+  const results = characterResults(person, profile);
   return {
     tool: { name: "submit_next", description: "What happens next.", schema: record({
-      settled: words(12, 260, `What stands since the end of that page, as a plain fact: what was decided, said or done, and where ${name} is now.`),
+      // With tracked fields, put the event itself first. A result written
+      // only in the private planning summary would never reach the diary.
+      ...(results ? { opens: words(60, 320, "Start the new event in visible narration. Say exactly what you achieve in this event, including your own counts if applicable. No previous totals.") }
+        : { settled: words(12, 260, `What stands since the end of that page, as a plain fact: what was decided, said or done, and where ${name} is now.`) }),
       minds: { type: "array", minItems: 1, maxItems: 4, description: "Who can witness this or hear about it now, and what each does as a result. Keep the actual company, even a single person.", items: record({ who: words(2, 60, "Who: a name, or a few people by what they are there."), does: words(8, 140, "What they do about it, as it is seen.") }) },
       title: words(8, 90, "A headline for this page."),
-      opens: words(60, 320, "How it begins, right after the last line of that page: one or two sentences with what is seen and heard in the place."),
+      ...(!results ? { opens: words(60, 320, "How it begins, right after the last line of that page: one or two sentences with what is seen and heard in the place.") } : {}),
       talk: { type: "array", minItems: 2, maxItems: 8, description: `What is said by those present. Let their last exchange matter. ${name} has said nothing beyond what is already on the page.`, items: record({
         who: words(1, 40, `Who speaks: a name, or what they are there. Never ${name}.`), does: words(0, 120, "What they do with it, as it is seen, in ten words at most. Empty most of the time."), says: words(4, 260, "Their very words, without quotation marks."),
       }) },
@@ -69,6 +73,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
       ...couldField(name, language),
     }) },
     systemPrompt: asPublic(person, [
+      results && results + " Put any completed result in opens, the first visible paragraph, using you for the player. Do not leave it only in background notes or another character’s speech.",
       `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), publicProfile(person), privateIdentity(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
       publicLore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(publicLore).join("\n")}` : "",

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { addGameDays, compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { addLifeRow, lifeDraft, lifeProblem, linkedInLife, skillsIn } from "../../runtime/lifeEditor.js";
+import { additiveEnabled, fieldActive, fieldDefault, fieldType, MAX_FIELDS, MAX_GAUGES, MAX_LABEL, MAX_VALUE, validLabel } from "../../runtime/lifeProfile.js";
 import "./lifeWorldEditor.css";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -20,7 +21,65 @@ const Check = ({ label, on, change, ...props }) => (
     </label>
 );
 
-function CastFields({ row, edit, linked, original }) {
+function Choose({ label, field, value, set, children, ...props }) {
+    return <label className="oh-author-field">
+        <span>{label}</span>
+        <select data-life-field={field} value={value ?? ""} onChange={event => set(event.target.value)} {...props}>
+            {children}
+        </select>
+    </label>;
+}
+
+const choices = row => [...new Set(list(row?.of).filter(item => typeof item === "string").map(item => item.trim()).filter(Boolean))];
+const labeled = (rows, label) => rows.filter(row => validLabel(row[label])).map(row => ({ ...row, [label]: row[label].trim() }));
+function ValueField({ row, fallback = "", ...props }) {
+    const kind = fieldType(row);
+    const total = additiveEnabled(row);
+    if (kind !== "choice") return <Field {...props} type={kind} min={total ? 0 : undefined} step={total ? 1 : kind === "number" ? "any" : undefined}
+        placeholder={fallback || (total ? "0" : "")} maxLength={MAX_VALUE} />;
+    const options = choices(row);
+    return <Choose {...props}>
+        <option value="">{fallback || "No default"}</option>
+        {props.value && !options.includes(props.value) && <option data-no-translate value={props.value}>{props.value}</option>}
+        {options.map(value => <option key={value} data-no-translate value={value}>{value}</option>)}
+    </Choose>;
+}
+
+// A cast member inherits defaults. Store only overrides so the author can
+// still change one shared starting value for every other character.
+function StartingValues({ draft, play, set }) {
+    const fields = labeled(draft.sheet, "key");
+    const gauges = labeled(draft.gauges, "name");
+    if (!fields.length && !gauges.length) return null;
+    const change = (kind, key, value) => {
+        const overrides = { ...play[kind] };
+        if (value === "") delete overrides[key];
+        else overrides[key] = value;
+        set({ play: { ...play, [kind]: overrides } });
+    };
+    const values = Object.fromEntries(fields.map(row => [row.key, play.sheet?.[row.key] ?? fieldDefault(row)]));
+    return <details className="oh-author-start">
+        <summary>Starting fields and stats</summary>
+        <small>Leave a value blank to use the scenario default.</small>
+        <div className="oh-author-pair">
+            {fields.map((row, index) => {
+                const active = fieldActive(row, fields, values);
+                const value = play.sheet?.[row.key];
+                if (!active && value === undefined) return null;
+                return <div key={index}>
+                    <ValueField label={<span data-no-translate>{row.key}</span>} field="starting-field" row={row}
+                        fallback={fieldDefault(row)} value={value} set={text => change("sheet", row.key, text)} />
+                    {!active && <small>Hidden until its condition is met.</small>}
+                </div>;
+            })}
+            {gauges.map(({ name, usual }, index) => <Field key={index} label={<span data-no-translate>{name}</span>}
+                field="starting-stat" type="number" min="0" max="100" value={play.gauges?.[name]}
+                placeholder={usual ?? 80} set={value => change("gauges", name, value)} />)}
+        </div>
+    </details>;
+}
+
+function CastFields({ row, edit, linked, original, draft }) {
     const { value } = row;
     const set = changes => edit({ ...row, value: { ...value, ...changes } });
     const field = name => ({ field: name, value: value[name], set: text => set({ [name]: text }) });
@@ -39,6 +98,7 @@ function CastFields({ row, edit, linked, original }) {
             <Field label="Starting town" field="town" value={value.play.town} maxLength={60} set={town => set({ play: { ...value.play, town } })} />
             {!value.born && <Field label="Starting age" field="age" type="number" min="1" max="120" value={value.play.age} set={age => set({ play: { ...value.play, age } })} />}
         </div>}
+        {value.play && <StartingValues draft={draft} play={value.play} set={set} />}
         <div className="oh-author-line">
             <strong>Skills</strong>
             <button type="button" data-add-skill="" onClick={() => changeSkills([...skills, { name: "", value: 20 }])}>Add skill</button>
@@ -48,6 +108,61 @@ function CastFields({ row, edit, linked, original }) {
             <Field label="Level" type="number" data-skill-level="" min="0" max="100" step="0.01" value={skill.value} set={value => change(index, { value })} />
             <button type="button" aria-label="Remove skill" title="Remove skill" onClick={() => changeSkills(skills.filter((_, i) => i !== index))}>×</button>
         </div>)}
+    </>;
+}
+
+function StatFields({ row, edit, linked }) {
+    return <>
+        <div className="oh-author-pair">
+            <Field label="Stat label" field="name" readOnly={linked} maxLength={MAX_LABEL}
+                value={row.name} set={name => edit({ ...row, name })} placeholder="Stamina" />
+            <Field label="Starting value (0–100)" field="usual" type="number" min="0" max="100"
+                value={row.usual ?? 80} set={usual => edit({ ...row, usual })} />
+        </div>
+        <Field area rows={4} label="What affects this stat" field="what" value={row.what} maxLength={600}
+            placeholder="Rest restores stamina. Long journeys and illness reduce it." set={what => edit({ ...row, what })} />
+        <small>The AI uses these instructions when time passes. Set individual starting values in Cast.</small>
+    </>;
+}
+
+function ProfileFields({ row, edit, linked, draft }) {
+    const kind = fieldType(row);
+    const fields = labeled(draft.sheet.filter(field => field !== row), "key");
+    const parent = fields.find(field => field.key === row.when?.key);
+    const scripted = row.unset || row.tag || draft.story.some(event => event.sets?.key === row.key && row.key);
+    const changeType = type => edit({ ...row, type, of: type === "choice" ? [] : undefined, initial: "", additive: undefined });
+    return <>
+        <div className="oh-author-pair">
+            <Field label="Field label" field="key" maxLength={MAX_LABEL} readOnly={linked}
+                value={row.key} set={key => edit({ ...row, key })} placeholder="District" />
+            <Choose label="Field type" field="type" value={kind} disabled={linked || Boolean(scripted)} set={changeType}>
+                <option value="text">Text</option>
+                <option value="number">Number</option>
+                <option value="choice">Choice</option>
+            </Choose>
+        </div>
+        {kind === "choice" && <Field label="Choices, one per line" field="of" area rows={3} readOnly={Boolean(scripted)} value={list(row.of).join("\n")}
+            set={text => edit({ ...row, of: text.split("\n") })} />}
+        <ValueField label="Default value" field="initial" row={row} value={row.initial} set={initial => edit({ ...row, initial })} />
+        <div className="oh-author-pair">
+            <Choose label="Show when" field="when" value={row.when?.key}
+                set={key => edit({ ...row, when: key ? { key, value: "" } : undefined })}>
+                <option value="">Always</option>
+                {fields.map((field, index) => <option key={index} data-no-translate value={field.key}>{field.key}</option>)}
+            </Choose>
+            {parent && <ValueField label="Equals" field="equals" row={parent} fallback="Choose a value" value={row.when.value}
+                set={value => edit({ ...row, when: { ...row.when, value } })} />}
+        </div>
+        <Field label="Instructions for the AI" field="asks" area rows={3} maxLength={600}
+            value={row.asks} set={asks => edit({ ...row, asks })} />
+        {scripted ? <small>The scenario controls changes to this field.</small>
+            : <Check label="Allow the AI to update this field as events unfold" data-life-field="dynamic"
+                on={Boolean(row.dynamic)} change={dynamic => edit({ ...row, dynamic, additive: undefined })} />}
+        {!scripted && kind === "number" && row.dynamic && <Check label="Add to the total" data-life-field="additive"
+            on={additiveEnabled(row)} change={additive => edit({ ...row, additive })} />}
+        {additiveEnabled(row)
+            ? <small>The AI adds only what happened in a completed event. Scoring two goals in a match adds 2 to your total. Leave the default blank to start at 0.</small>
+            : <small>The AI can fill a blank field from a new character’s story when you give it instructions. Set individual starting values in Cast.</small>}
     </>;
 }
 
@@ -92,33 +207,40 @@ function EventFields({ row, edit, draft, original, onChange }) {
     </>;
 }
 
-const tabs = [["cast", "Cast"], ["story", "Story events"]];
+const tabs = [["cast", "Cast"], ["story", "Story events"], ["sheet", "Fields"], ["gauges", "Stats"]];
 export function LifeWorldEditor({ original, start, value, onChange, cardStyle, titleStyle }) {
     const [kind, setKind] = useState("cast");
     const [selected, setSelected] = useState("");
     const [confirm, setConfirm] = useState(false);
     const draft = value ?? lifeDraft(original);
-    const rows = draft[kind], cast = kind === "cast";
-    const row = rows.find(one => one.id === selected) ?? rows[0];
-    const linked = row && linkedInLife(draft, original, kind, row);
+    const rows = draft[kind], cast = kind === "cast", field = kind === "sheet", stat = kind === "gauges";
+    const full = field && rows.length >= MAX_FIELDS || stat && rows.length >= MAX_GAUGES;
+    const rowId = (one, index) => field || stat ? String(index) : one?.id;
+    const row = rows.find((one, index) => rowId(one, index) === selected) ?? rows[0];
+    const label = one => field ? one.key : one.name;
+    // A new label can briefly match an existing one as it is typed. Keep
+    // the duplicate editable so the author can finish typing.
+    const duplicate = row && (field || stat) && rows.find(one => label(one) === label(row)) !== row;
+    const linked = row && !duplicate && linkedInLife(draft, original, kind, row);
     const select = id => { setSelected(id); setConfirm(false); };
     const edit = next => onChange({ ...draft, [kind]: rows.map(one => one === row ? next : one) });
     const add = () => {
         const last = rows.at(-1)?.date;
         const date = isGameDate(last) ? last : start;
         const next = addLifeRow(draft, kind, isGameDate(date) ? addGameDays(date, 1) : "", original);
-        select(next[kind].at(-1).id);
+        select(rowId(next[kind].at(-1), next[kind].length - 1));
         onChange(next);
     };
     const del = () => {
         const left = rows.filter(one => one !== row);
-        select(left.at(Math.max(0, rows.indexOf(row) - 1))?.id ?? "");
+        const index = Math.max(0, rows.indexOf(row) - 1);
+        select(rowId(left[index], index) ?? "");
         onChange({ ...draft, [kind]: left });
     };
     const problem = lifeProblem(original, value, start);
     return <section data-life-builder="" style={cardStyle}>
         <div style={titleStyle}>Lives and stories</div>
-        <p>Create people to play or meet, then give their story a place on the calendar.</p>
+        <p>Create people and events. Choose which fields and stats appear on each character’s sheet.</p>
         <div className="oh-author-line">
             <div className="oh-author-tabs">
                 {tabs.map(([id, label]) => <button key={id} type="button" data-life-tab={id} aria-pressed={kind === id}
@@ -126,18 +248,33 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                     <span>{label}</span> <b>{draft[id].length}</b>
                 </button>)}
             </div>
-            <button data-life-add={kind} type="button" className="oh-author-add" onClick={add}>{cast ? "Add person" : "Add event"}</button>
+            <button data-life-add={kind} type="button" className="oh-author-add" disabled={full} onClick={add}>
+                {field ? "Add field" : stat ? "Add stat" : cast ? "Add person" : "Add event"}
+            </button>
         </div>
-        {!row && <p className="oh-author-empty"><span>{cast ? "No cast yet" : "No events yet"}</span>{" · "}<span>Choose an entry or add one to get started.</span></p>}
+        {!row && <p className="oh-author-empty">
+            {field ? "Add fields for details like a district, school or rank. You can show a victory year only for winners."
+                : stat ? "Add stats like stamina or morale. Each appears alongside health and mood and can change over time."
+                    : <><span>{cast ? "No cast yet" : "No events yet"}</span>{" · "}<span>Choose an entry or add one to get started.</span></>}
+        </p>}
         {row && <div className="oh-author-pane">
             <div className="oh-author-list">
-                {rows.map(one => <button key={one.id} type="button" data-life-select={one.id} aria-pressed={row === one} onClick={() => select(one.id)}>
-                    {(cast ? one.value.name : one.title) ? <strong data-no-translate>{cast ? one.value.name : one.title}</strong> : <strong>{cast ? "New person" : "New event"}</strong>}
-                    <small data-no-translate>{cast ? one.value.is : [one.date, one.where].filter(Boolean).join(" · ")}</small>
-                </button>)}
+                {rows.map((one, index) => {
+                    const id = rowId(one, index);
+                    const name = field ? one.key : stat ? one.name : cast ? one.value.name : one.title;
+                    return <button key={id} type="button" data-life-select={id} aria-pressed={row === one} onClick={() => select(id)}>
+                        {name ? <strong data-no-translate>{name}</strong> : <strong>{field ? "New field" : stat ? "New stat" : cast ? "New person" : "New event"}</strong>}
+                        {field ? <small>
+                            <span>{fieldType(one) === "choice" ? "Choice" : fieldType(one) === "number" ? "Number" : "Text"}</span>
+                            {one.when && <span data-no-translate> · {one.when.key} = {one.when.value}</span>}
+                        </small> : <small data-no-translate>{stat ? (one.usual ?? 80) + "/100" : cast ? one.value.is : [one.date, one.where].filter(Boolean).join(" · ")}</small>}
+                    </button>;
+                })}
             </div>
-            <div key={kind + row.id} className="oh-author-fields">
-                {cast ? <CastFields row={row} edit={edit} linked={linked} original={original?.cast?.[row.id]} />
+            <div key={kind + rowId(row, rows.indexOf(row))} className="oh-author-fields">
+                {field ? <ProfileFields row={row} edit={edit} linked={linked} draft={draft} />
+                    : stat ? <StatFields row={row} edit={edit} linked={linked} />
+                    : cast ? <CastFields row={row} edit={edit} linked={linked} original={original?.cast?.[row.id]} draft={draft} />
                     : <EventFields row={row} edit={edit} draft={draft} onChange={onChange} original={original?.story?.find(one => one.id === row.id)} />}
                 {linked ? <small>Used elsewhere in this scenario. Remove those links first.</small> : confirm ? (
                     <div className="oh-author-line">
@@ -145,7 +282,9 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                         <button type="button" onClick={() => setConfirm(false)}>Cancel</button>
                         <button type="button" onClick={del}>Remove</button>
                     </div>
-                ) : <button className="oh-author-delete" type="button" onClick={() => setConfirm(true)}>{cast ? "Remove person" : "Remove event"}</button>}
+                ) : <button className="oh-author-delete" type="button" onClick={() => setConfirm(true)}>
+                    {field ? "Remove field" : stat ? "Remove stat" : cast ? "Remove person" : "Remove event"}
+                </button>}
             </div>
         </div>}
         {problem && <p role="alert">{problem}</p>}

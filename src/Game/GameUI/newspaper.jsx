@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { bundledFlagUrl } from "../../runtime/countryFlags.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
 import { newsSince } from "../../runtime/newspaper.js";
+import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
 import { inThePapers } from "../../runtime/person.js";
 import { getNationFlags } from "../../runtime/assets.js";
 import { SAFE_BOTTOM } from "../../runtime/mobileUi.js";
@@ -164,7 +165,8 @@ const Newspaper = ({ world, game, onClose, onSeen }) => {
     const editions = useMemo(() => (paper?.editions ?? []).filter((edition) => !edition.eventIds.some((id) => unseen.has(id))), [paper, unseen]);
     const index = Math.min(at ?? editions.length - 1, editions.length - 1);
     const edition = editions[index] ?? null;
-    const fresh = useMemo(() => newsSince([...(events ?? []), ...inThePapers(world?.person)], paper, { player: game.country, hidden: unseen }).length, [events, paper, game.country, unseen, world?.person]);
+    const followersEnabled = useFollowersEnabled();
+    const fresh = useMemo(() => newsSince([...(events ?? []), ...(followersEnabled ? inThePapers(world?.person) : [])], paper, { player: game.country, hidden: unseen }).length, [events, paper, game.country, unseen, world?.person, followersEnabled]);
     const reader = useRef(null);
     useLayoutEffect(() => {
         const dialog = reader.current;

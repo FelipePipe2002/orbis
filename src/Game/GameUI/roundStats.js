@@ -1,6 +1,7 @@
 /*! Orbis — changes on the player's sheets, AGPL-3.0-or-later (see LICENSE). */
 import { livesInWorld, stageTold } from "../../runtime/lifeWorld.js";
 import { formatMilitaryPower, militaryProfile } from "../../runtime/militaryPower.js";
+import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { livesAsPerson, moneyText, normalizePerson, sharedNews } from "../../runtime/person.js";
 import { resolvePolityIdentity } from "../../runtime/polityIdentity.js";
 import { intelligenceOf } from "../../runtime/spycraft.js";
@@ -37,7 +38,7 @@ function personal({ game, world }, add) {
     add("Health", score(person.health));
     add("Mood", score(person.mood));
     add("Story style", styleLabel(person));
-    add("Know your name", amount(person.followers));
+    if (isActiveFeatureEnabled("followers")) add("Know your name", amount(person.followers));
     add("School", stageTold(livesInWorld(world), person.entered, game.gameDate));
     add("Where you live now", person.term?.lives || person.term?.town);
     add("Home", person.lives);

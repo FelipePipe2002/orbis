@@ -33,7 +33,12 @@
     border-color: var(--orb-brass-bright);
     color: var(--orb-brass-bright);
 }
-[data-life-builder] :is(input, textarea, button):focus-visible {
+[data-life-builder] button:disabled, [data-life-builder] select:disabled {
+    cursor: default;
+    color: var(--orb-muted);
+    border-color: var(--orb-line-soft);
+}
+[data-life-builder] :is(input, textarea, button, select):focus-visible {
     outline: 2px solid var(--orb-brass-bright);
     outline-offset: 2px;
 }
@@ -42,6 +47,18 @@
     border-color: var(--orb-act-edge);
     color: var(--orb-act-ink);
     font-weight: 600;
+}
+.oh-author-tabs { gap: 0; }
+.oh-author-tabs button {
+    background: var(--orb-panel);
+    border-radius: 0;
+    border-inline-end-width: 0;
+}
+.oh-author-tabs button:last-child { border-inline-end-width: 1px; }
+.oh-author-tabs button[aria-pressed="true"] {
+    border-color: var(--orb-line-soft);
+    background: var(--orb-raised);
+    box-shadow: inset 0 -2px var(--orb-brass);
 }
 .oh-author-tabs b { margin-inline-start: .45em; font-variant-numeric: tabular-nums; }
 .oh-author-pane {
@@ -64,7 +81,7 @@
     letter-spacing: .04em;
     text-transform: uppercase;
 }
-.oh-author-field input, .oh-author-field textarea {
+.oh-author-field input, .oh-author-field textarea, .oh-author-field select {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
@@ -76,6 +93,10 @@
     font: inherit;
     resize: vertical;
 }
+.oh-author-field select { cursor: pointer; text-overflow: ellipsis; }
+.oh-author-start { border-block: 1px solid var(--orb-line-soft); padding-block: .6rem; }
+.oh-author-start summary { cursor: pointer; color: var(--orb-brass-bright); }
+.oh-author-start .oh-author-pair { margin-block: .5rem; }
 .oh-author-field input[readonly] { color: var(--orb-muted); }
 .oh-author-pair, .oh-author-skill {
     display: grid;
@@ -101,4 +122,14 @@
 @container life-builder (max-width: 42rem) {
     .oh-author-pane, .oh-author-pair { grid-template-columns: minmax(0, 1fr); }
     .oh-author-list { max-height: 12rem; }
+    .oh-author-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+    .oh-author-tabs button { height: 100%; padding-inline: .25rem; }
+    .oh-author-tabs button:nth-child(even) { border-inline-end-width: 1px; }
+    .oh-author-line .oh-author-add { width: 100%; }
+    .oh-author-check { align-items: flex-start; }
+    .oh-author-check input { flex-shrink: 0; margin-top: .2rem; }
 }

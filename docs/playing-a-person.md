@@ -354,6 +354,25 @@ The facts table reads that day's conversations. It asks for the exact words that
 
 ## A world to live in
 
+### Give characters fields and stats
+
+Open **Lives and stories** in the scenario editor. You can add fields and stats without creating a cast or a storyline. The preset will still offer its usual game modes.
+
+- **Fields** supports up to 14 named facts. Pick text for a school, a choice for a house or a number for a district. To record a victory year, make a Winner choice with Yes and No, then add a numeric Year won field. Under **Show when**, choose Winner and set **Equals** to Yes. The year stays off the character sheet until the condition is met.
+- **Stats** supports up to five measures from 0 to 100. Give each a starting value and describe what raises or lowers it. The simulation uses those instructions when resolving plans. A stat with no change stays at its current value.
+- **Cast** lets a playable character start with their own values. A player creating a new character can fill in the fields or import them from the form’s JSON example. Their choices take priority over defaults. A blank field with AI instructions can be filled during setup. Turn on automatic updates for a field if later events should change it.
+- **Features → Followers** controls audience counts, changes in recognition and offers for paid posts independently of social media. Turning it off preserves existing counts. Presets made before the switch keep it on by default.
+
+### Edit a character during play
+
+In a character game, choose **Game menu → Tools → Cheats → Character Editor**. Change Health, Mood, preset stats or field values. Add your own fields by hand or describe what you want to record and review the AI’s suggestions. Save the changes to see them alongside the other fields in **Myself → Overview**. They belong to this save. The original scenario and other characters keep their own values.
+
+For a football career, add two number fields named Goals and Assists. Enable AI updates and **Add to the total** for each. Start at zero or enter your existing totals. Tell the AI what counts, for example “Count goals I score in competitive matches. Exclude training and penalty shootouts.” A match where you score twice adds two to Goals. The total carries over to the next match. The same setting is available in the scenario editor under **Fields**.
+
+Use an ordinary number field for a value that changes by replacement, such as the year of a victory. Use a text field for the current club. Leave AI updates off to control a field yourself.
+
+Automatic updates use an extra AI request for new events. The game checks quoted evidence against the narration or completed player actions and accepts only configured fields. Correct any missed or misread results in the Character Editor. Taking back a response also undoes its automatic changes. Returning to a previous event replays only retained changes, without asking the model to count them again.
+
 ### Make a cast and a story
 
 If the scenario leaves the country open, both a new person and a member of the cast can choose one. A country specified for the role takes priority over the scenario country. Removing the last cast member and event in a simple scenario restores the usual choice of modes. Switching tabs while creating a new person or group keeps the draft until you start or cancel.
