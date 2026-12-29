@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildBornRequest, readBorn, readPlans } from "../Game/AI/personRequest.js";
 import { readGifts } from "../Game/AI/personSkills.js";
 import { applyLifeSetup, normalizeSetupFacts, setupContext, updateEnrollment } from "./lifeSetup.js";
-import { lessonDays, placeInWorld, schoolWork, tagsOn, termAt, withLeft } from "./lifeWorld.js";
+import { lessonDays, nearness, personFromCast, placeInWorld, schoolWork, tagsOn, termAt, withLeft, withSheet } from "./lifeWorld.js";
 import { normalizeSkills, withPractice } from "./skills.js";
 
 const life = {
@@ -163,6 +163,63 @@ test("an isolated life keeps its people, possessions and private history when ge
   const alone = readBorn({ work: "Keeper", people: [] }, source, { life });
   assert.deepEqual(alone.people, []);
   assert.equal(alone.setupFacts.isolated, true);
+});
+
+const academy = {
+  ...life,
+  sheet: [
+    { key: "Academy", type: "text", initial: "No school", unset: "No school", onEnrollment: "Navigation College" },
+    { key: "Crew", initial: "Undecided", unset: "Undecided", of: ["North", "South", "Undecided"], tag: true, requiresEnrollment: true },
+  ],
+};
+const ceremony = { date: "2012-09-01", for: ["student"], own: true, sets: { key: "Crew" } };
+const waiting = [{ key: "Academy", value: "No school" }, { key: "Crew", value: "Undecided" }];
+
+test("a guessed role or predicted choice cannot enrol someone in a bound school or preselect their group", () => {
+  const player = { name: "Sam", about: "Eleven years old. I live on the coast." };
+  const born = readBorn({ role: "Apprentice", work: "Fisher", stage: "First year", sheet1: "Navigation College", sheet2: "North", people: [{ name: "Ren" }] }, player, { life: academy });
+  assert.equal(born.setupFacts.enrollment, "eligible");
+  const first = placeInWorld(academy, { ...born.place, meant: { Crew: "South" } }, date);
+  assert.deepEqual(first.sheet, waiting);
+  assert.equal(first.meant, undefined);
+  assert.equal(first.entered, undefined);
+  assert.deepEqual(first.tags, []);
+  assert.equal(nearness(ceremony, first, academy), "far");
+  assert.equal(withSheet(academy, first, "Crew", "North"), first);
+});
+
+test("joining and a later group assignment are separate decisions, including over a calendar jump", () => {
+  const initial = { ...person, sheet: waiting, tags: [], setupFacts: { enrollment: "eligible" }, entered: "" };
+  const text = "I accept my place at the college.";
+  const accept = { date, went: "done", text, enrollment: { choice: "accept", evidence: text } };
+  const scheduled = updateEnrollment(initial, academy, "2012-08-31", [accept]);
+  assert.deepEqual(scheduled.sheet, waiting);
+  assert.equal(withSheet(academy, scheduled, "Crew", "South"), scheduled);
+  assert.equal(nearness({ ...ceremony, date: "2012-08-31" }, scheduled, academy), "far");
+  const declined = updateEnrollment(scheduled, academy, ceremony.date, [{ ...accept, text: "I decline.", enrollment: { choice: "decline", evidence: "I decline." } }]);
+  assert.deepEqual(declined.sheet, waiting);
+  assert.equal(nearness(ceremony, declined, academy), "far");
+  const joined = updateEnrollment(scheduled, academy, ceremony.date);
+  assert.deepEqual(joined.sheet, [{ key: "Academy", value: "Navigation College" }, waiting[1]]);
+  assert.equal(nearness(ceremony, joined, academy), "mine");
+  assert.deepEqual(updateEnrollment(initial, academy, "2012-10-01", [accept]).sheet, joined.sheet);
+  assert.equal(withSheet(academy, joined, "Crew", "West"), joined);
+  const assigned = withSheet(academy, joined, "Crew", "South");
+  assert.equal(assigned.sheet[1].value, "South");
+  assert(assigned.tags.includes("south"));
+  assert.equal(withSheet(academy, assigned, "Crew", "North"), assigned);
+  assert.deepEqual(updateEnrollment(assigned, academy, "2013-09-01").sheet, assigned.sheet);
+});
+
+test("a preset cast start uses the date of entry and preserves an established group", () => {
+  const settings = { ...academy, cast: {
+    starter: { name: "Mika", play: { from: date, entered: "2012-09-01", tags: ["student"] } },
+    veteran: { name: "Jo", play: { from: date, entered: "2011-09-01", tags: ["student"], sheet: { Crew: "North" } } },
+  } };
+  const newStudent = personFromCast(settings, "starter");
+  assert.deepEqual(newStudent.sheet, waiting);
+  assert.equal(updateEnrollment(newStudent, settings, ceremony.date).sheet[0].value, "Navigation College");
+  assert.deepEqual(personFromCast(settings, "veteran").sheet.map(row => row.value), ["Navigation College", "North"]);
 });
 
 test("named companions present at the start survive an incomplete generated roster", () => {

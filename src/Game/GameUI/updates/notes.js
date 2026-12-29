@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-starting-school",
+    kind: "minor",
+    date: "2027-01-12",
+    banners: [{
+      title: "Starting school",
+      items: [
+        "A scenario can now fill in the school field on your character sheet when you start attending.",
+        "Being eligible or receiving an invitation leaves both your school and group unassigned.",
+        "Your group appears only when a separate event, like a sorting ceremony, assigns it.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-character-presets",
     kind: "major",
     date: "2027-01-11",

@@ -12,8 +12,9 @@
 //             those days of every year. `by`: a point of the story it comes of, without which it is not so
 //   money     { unit, usual, prices }: what an ordinary month's work brings
 //   paper     { name, about, kinds, places, never }: the newspaper, which has its small news weekly
-//   sheet     [{ key, asks, of?, unset? }]: what is set down of a person there; `unset`,
-//             what stands there until a point of the story settles it (its `sets`)
+//   sheet     [{ key, asks, of?, unset? }]: what is set down of a person there. `unset`
+//             stands until a story point assigns a value. An `onEnrollment` value
+//             follows attendance. A `requiresEnrollment` choice waits for both.
 //   subjects  [{ name, what }]: what everybody learns there; `caps`, how far by stage
 //   stages    { names, day, caps, tags, before, after }: years of a school or the like, moved
 //             up on that day; `place` { town, lives, from, to }, where they are in those days; `tags`, what only those have who are there now
@@ -148,6 +149,37 @@ const grownSkills = (one, date) => {
 const GENERAL_USUAL = Object.freeze({ Strength: 50, Agility: 50, Intelligence: 50, Charisma: 50, Willpower: 50, Creativity: 50 });
 export const skillsFrom = (skills = {}, general = {}) => [...Object.entries({ ...GENERAL_USUAL, ...general }).map(([name, value]) => ({ name, value })), ...Object.entries(skills).map(([name, value]) => (isRecord(value) ? { name, ...value } : { name, value }))];
 
+// A preset may bind a field to the actual start of attendance. The date
+// belongs to the student. The term calendar by itself never enrols anyone.
+// A second field can wait for its own story event after admission.
+export function withEnrollmentFields(person, life, date) {
+  const bound = list(life?.sheet).filter(field => field.unset && (field.onEnrollment || field.requiresEnrollment));
+  if (!bound.length) return person;
+  const status = person.setupFacts?.enrollment;
+  const attending = isGameDate(person.entered)
+    ? (!status || status === "attending") && stageAt(life, person.entered, date) > 0
+    : status === "attending";
+  const sheet = [...list(person.sheet)];
+  const meant = { ...person.meant };
+  let tags = list(person.tags);
+  for (const field of bound) {
+    const i = sheet.findIndex(one => one.key === field.key);
+    // Authored cast members can have a history before this scenario.
+    if (!status && !person.entered && person.castId && i >= 0) continue;
+    const active = attending && field.onEnrollment ? clean(field.onEnrollment, 160) : "";
+    const value = active || (attending && field.requiresEnrollment && sheet[i]?.value) || field.unset;
+    if (i < 0) sheet.push({ key: field.key, value });
+    else if (sheet[i].value !== value) sheet[i] = { ...sheet[i], value };
+    if (value === field.unset && field.tag) {
+      const options = list(field.of).map(fold);
+      tags = tags.filter(tag => !options.includes(tag));
+    }
+    if (!person.castId && field.requiresEnrollment) delete meant[field.key];
+  }
+  const { meant: _old, ...rest } = person;
+  return { ...rest, sheet, ...(person.tags ? { tags } : {}), ...(Object.keys(meant).length ? { meant } : {}) };
+}
+
 // The record of a person begun as one of the cast, ready to live. (Their pay and purse are in the world's own money.)
 export const personFromCast = (life, id) => {
   const one = life?.cast?.[id];
@@ -156,13 +188,13 @@ export const personFromCast = (life, id) => {
   const date = play.from;
   const people = list(play.people).map((entry) => { const other = life.cast?.[entry.id]; return other ? asKnown(other, { ...entry, to: one.name, date }) : entry.name ? { ...entry, since: date, met: date } : null; }).filter(Boolean);
   const pay = Number(play.pay) || 0;
-  return {
+  return withEnrollmentFields({
     name: one.name, about: clean(play.about, 1200), town: play.town, ready: true, born: one.born ?? "", age: ageOn(one.born, date) ?? play.age ?? 0, work: play.work, lives: play.lives, trouble: play.trouble ?? "", health: play.health ?? 90, mood: play.mood ?? 60,
     tags: list(play.tags), entered: play.entered ?? "", ...(isRecord(play.meant) ? { meant: play.meant } : {}), sheet: castRows(life, play),
     money: { unit: life.money?.unit ?? "$", usual: life.money?.usual ?? 800, pay, costs: Math.round(pay * 0.7), inHand: Number(play.purse) || 0 },
     people, skills: asTaught(life, skillsFrom({ ...one.skills, ...play.skills }, { ...one.general, ...play.general }), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: startStats(life, play.gauges) } : {}), followers: play.followers ?? 0, castId: id,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: play.work, text: [play.lives, play.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }], worldSince: date, newsSince: date, othersSince: date, wantsSince: addGameDays(date, 1) || date,
-  };
+  }, life, date);
 };
 
 // Somebody new in that world, by what was picked for them (AI/personRequest.js readBorn): { tags, entered, gauges, sheet }.
@@ -190,8 +222,13 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
   // (Only where the story comes to it soon: whoever begins in October has been put somewhere in September.)
   const soon = (key, sheet) => pointsBetween(life, addGameDays(date, -1) || date, addGameDays(date, HOLIDAYS + 20)).some((point) => point.sets?.key === key && nearness(point, { tags: chosen.tags, entered, sheet }, life) !== "far");
   for (const line of lines) {
-    const { unset } = list(life.sheet).find((one) => one.key === line.key);
+    const { unset, requiresEnrollment } = list(life.sheet).find((one) => one.key === line.key);
     if (!unset) continue;
+    if (requiresEnrollment && (picked[line.key] || !stageAt(life, entered, date))) {
+      line.value = unset;
+      delete meant[line.key];
+      continue;
+    }
     if (inactive || enrollment === "scheduled") { line.value = unset; continue; }
     if (!entered) continue;
     if (line.value === unset) { if (picked[line.key] && !soon(line.key, [line])) { line.value = picked[line.key]; delete meant[line.key]; } continue; }
@@ -199,11 +236,13 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
     meant[line.key] = line.value;
     line.value = unset;
   }
-  return {
+  const placed = {
     ...(Object.keys(meant).length ? { meant } : {}),
     tags: [...new Set([...tags, ...lines.filter((line) => list(life.sheet).find((one) => one.key === line.key)?.tag && line.value !== list(life.sheet).find((one) => one.key === line.key).unset).map((line) => fold(line.value))])], ...(entered ? { entered } : {}),
     ...(list(life?.gauges).length ? { gauges: gaugesOf(life) } : {}), sheet: lines, paid: chosen.paid !== false,
   };
+  const { setupFacts: _facts, ...result } = withEnrollmentFields({ ...placed, setupFacts }, life, date);
+  return result;
 };
 export const gaugesOf = life => startStats(life);
 // Lesson time is independent of a routine the player can start or stop.
@@ -249,6 +288,8 @@ const named = (point, person) => ({ ...point, ...Object.fromEntries(["seen", "op
 // How near somebody is to a point: "mine", one of those it is about; "near", where it can be seen; "far".
 export const isUnsettled = (life, person, key) => { const { unset } = list(life?.sheet).find((line) => line.key === key) ?? {}; return Boolean(unset) && list(person?.sheet).some((line) => line.key === key && line.value === unset); };
 export const nearness = (point, person, life = null) => {
+  if (point.sets && list(life?.sheet).some(field => field?.key === point.sets.key && field.requiresEnrollment)
+      && (!stageAt(life, person?.entered, point.date) || ["none", "eligible"].includes(person?.setupFacts?.enrollment))) return "far";
   const isOf = (names) => list(names).some((name) => fold(name) === fold(person?.name));
   if (isOf(point.who)) return "mine";
   // (Whoever comes to the school in a later year has still to be settled there as the first-years are.)
@@ -258,7 +299,12 @@ export const nearness = (point, person, life = null) => {
 // What is set down of somebody, with a line of it settled: their tags go with it.
 export const withSheet = (life, person, key, value) => {
   const line = list(life?.sheet).find((one) => one.key === key);
-  if (!line || !clean(value)) return person;
+  if (!line || !clean(value) || line.onEnrollment) return person;
+  if (line.requiresEnrollment) {
+    const school = list(life.sheet).find(field => field.onEnrollment);
+    if (!school || !list(person.sheet).some(row => row.key === school.key && row.value === school.onEnrollment)) return person;
+    if (!isUnsettled(life, person, key) || !list(line.of).includes(value) || value === line.unset) return person;
+  }
   const { meant = {}, ...rest } = person;
   const { [key]: _, ...others } = meant;
   const old = list(line.of).map(fold);

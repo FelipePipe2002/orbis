@@ -363,6 +363,8 @@ Open **Lives and stories** in the scenario editor. You can add fields and stats 
 - **Cast** lets a playable character start with their own values. A player creating a new character can fill in the fields or import them from the form’s JSON example. Their choices take priority over defaults. A blank field with AI instructions can be filled during setup. Turn on automatic updates for a field if later events should change it.
 - **Features → Followers** controls audience counts, changes in recognition and offers for paid posts independently of social media. Turning it off preserves existing counts. Presets made before the switch keep it on by default.
 
+For a school with a calendar, a preset author can link two fields in the scenario data. Set `onEnrollment` on the first field to the school’s name. Give the second field `requiresEnrollment: true` and link its key to the story event that assigns a group. Give each field an `unset` value and use that same value as its `initial` value. A role with `prospective: true` can receive a place later. An invitation or a future start date leaves both fields unassigned. When attendance starts, the school appears. The group waits for its event.
+
 ### Edit a character during play
 
 In a character game, choose **Game menu → Tools → Cheats → Character Editor**. Change Health, Mood, preset stats or field values. Add your own fields by hand or describe what you want to record and review the AI’s suggestions. Save the changes to see them alongside the other fields in **Myself → Overview**. They belong to this save. The original scenario and other characters keep their own values.

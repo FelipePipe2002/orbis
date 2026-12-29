@@ -1,7 +1,7 @@
 /*! Orbis — what a player established before the first day, AGPL-3.0-or-later (see LICENSE). */
 // Run the tests: node --test src/runtime/lifeSetup.test.js
 import { compareGameDates, isGameDate, normalizeGameDate } from "./gameDates.js";
-import { ageOn, asTaught, nextEnrollmentDate, schoolWork } from "./lifeWorld.js";
+import { ageOn, asTaught, nextEnrollmentDate, schoolWork, withEnrollmentFields } from "./lifeWorld.js";
 import { startingTalent } from "./skills.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -81,7 +81,7 @@ const placeStudent = (person, life, date, start) => {
 // someone they met, a talent learned later or a new job on every load.
 export const applyLifeSetup = (person, life, { date, facts = person.setupFacts } = {}) => {
   const setupFacts = normalizeSetupFacts(facts);
-  if (!setupFacts) return person;
+  if (!setupFacts) return withEnrollmentFields(person, life, date);
   let next = { ...person, setupFacts, age: ageOn(person.born, date) ?? person.age };
   if (setupFacts.occupation) next.work = setupFacts.occupation;
   if (setupFacts.trouble) next.trouble = setupFacts.trouble;
@@ -109,7 +109,7 @@ export const applyLifeSetup = (person, life, { date, facts = person.setupFacts }
       next = placeStudent(next, life, date, start);
     }
   }
-  return next;
+  return withEnrollmentFields(next, life, date);
 };
 
 // A model can classify a decision in any language. Require the player's
@@ -122,7 +122,8 @@ export const enrollmentDecision = plan => {
 };
 export const updateEnrollment = (person, life, date, plans = []) => {
   const status = person.setupFacts?.enrollment;
-  if (!life?.stages?.day || !["eligible", "scheduled"].includes(status) || !isGameDate(date)) return person;
+  if (!life?.stages?.day || !isGameDate(date)) return person;
+  if (!["eligible", "scheduled"].includes(status)) return withEnrollmentFields(person, life, date);
   let start = status === "scheduled" ? person.setupFacts.startsOn || person.entered : "";
   let declined = false;
   const choices = list(plans).filter(plan => enrollmentDecision(plan) && (!plan.date || (isGameDate(plan.date) && compareGameDates(plan.date, date) <= 0)))
@@ -135,10 +136,10 @@ export const updateEnrollment = (person, life, date, plans = []) => {
   }
   if (declined) {
     const { startsOn, ...facts } = person.setupFacts;
-    return removeSchool({ ...person, setupFacts: { ...facts, enrollment: "none" } }, life);
+    return withEnrollmentFields(removeSchool({ ...person, setupFacts: { ...facts, enrollment: "none" } }, life), life, date);
   }
-  if (!start || (status === "scheduled" && start === person.entered && compareGameDates(date, start) < 0)) return person;
-  return placeStudent(person, life, date, start);
+  if (!start || (status === "scheduled" && start === person.entered && compareGameDates(date, start) < 0)) return withEnrollmentFields(person, life, date);
+  return withEnrollmentFields(placeStudent(person, life, date, start), life, date);
 };
 
 // Only for private referee / player context. Other people must discover

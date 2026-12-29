@@ -238,6 +238,10 @@ const readSetup = (answer, person, life) => {
   }
   if (life?.stages?.day && !["attending", "scheduled", "none"].includes(facts.enrollment) &&
     /\b(?:prospective (?:student|pupil)|eligible to (?:attend|enrol|begin))\b/iu.test(person.setupRules)) facts.enrollment = "eligible";
+  // An age-based guess must not grant a place in an opt-in school.
+  const role = list(life?.roles).find(one => one.says === answer.role || one.id === answer.role);
+  if ((role?.prospective || role?.stage) && sheet.some(field => field.onEnrollment)
+      && !["attending", "scheduled", "none"].includes(facts.enrollment)) facts.enrollment = "eligible";
   // In a private start an invented category can quietly become a tag or
   // an ability. An explicit unset value (e.g. an unassigned group) is safe.
   if (facts.isolated) {
