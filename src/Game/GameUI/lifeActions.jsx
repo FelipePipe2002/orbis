@@ -3,7 +3,7 @@
 // orderResults.jsx): their plans where a government has its orders, what came
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
 // saying who they are and the ballot. Time passes from the Timeline (time.jsx).
-import { Panel } from "./orbis/parts.jsx";
+import { Button, Icon, Label, Panel, Write } from "./orbis/parts.jsx";
 import { GuidePreview } from "./GuideButton.jsx";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
@@ -11,22 +11,22 @@ import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
 import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
-import { PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords } from "../../runtime/person.js";
+import { GOAL_MOST, PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { getLibraryState } from "../../runtime/library.js";
 import { suggestDeeds, suggestStakes } from "../AI/gameplayLazy.js";
-import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
+import { OrderComposer, OrderRow, OrdersTabIcon, PanelButton, PanelEmpty, PanelHeading, PanelTabs, ResultsTabIcon, SuggestionCard, ensureActionsStyles, useActionsPanel } from "./actions.jsx";
 import { Launcher, LET_TIME_PASS, WENT_TOLD, Words, changePerson, openLife, selectCountry, selectDate, selectWorld, useLife, useLifeOpened } from "./life.jsx";
 import { RESULT_COLORS, ResultRow, resultsHeading, resultsStyle } from "./orderResults.jsx";
-import { ComingList, DoNotForget, useLifeCalendar } from "./lifeComing.jsx";
+import { ComingList, useLifeCalendar } from "./lifeComing.jsx";
 import { PART_TOLD, partTold } from "./lifeTime.jsx";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
-import { underWay } from "./lifeChoices.js";
+import { ideaContext, underWay } from "./lifeChoices.js";
 import { keepPlanDraft, setPlanDraft, usePlanDraft } from "./planDraft.js";
 import { chooseApproach, editQueued } from "./queuedEdit.js";
 import { LifeProgress } from "./lifeProgress.jsx";
 import { LifeRewrite, useFirstWriting } from "./lifeRewrite.jsx";
-import { ProjectsTabIcon } from "./projects.jsx";
+import { assertNoTurnRunning, isSimulationBusy } from "../AI/simulationStatus.js";
 
 const linkStyle = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.1rem 0" };
 // (A word to the storyteller is no part of what they set out to do.)
@@ -88,17 +88,112 @@ const Beginning = ({ person }) => {
     );
 };
 
-// Things to do at a press: what the scenario's author has thought of for these days (runtime/lifeWorld.js todoAt), and what the AI
-// thinks of when it is asked.
-const Ideas = ({ ideas, thinking, disabled, onPick, onAsk }) => (
-    <div data-life-ideas={ideas.length}>
-    <PanelHeading>You could…</PanelHeading>
-    <div style={{ display: "grid", gap: "0.35rem" }}>
-    {ideas.map((idea) => <button data-guide-control="life-choose-plan" key={idea} type="button" className="oh-tap-row oh-life-line" data-no-translate disabled={disabled} onClick={() => onPick(idea)}>{idea}</button>)}
-    </div>
-    <button data-guide-control="life-plan-ideas" type="button" className="oh-tap-row" style={{ ...linkStyle, marginTop: "0.35rem" }} disabled={disabled || thinking} onClick={onAsk}>{thinking ? "Thinking of what you could do…" : ideas.length ? "Other ideas" : "Ask the AI for ideas"}</button>
-    </div>
-);
+// A private direction for the story. Keep it out of the action draft and
+// the queue, including when a turn starts while a save is waiting its turn.
+function PersonalGoal({ goal = "", disabled, edit, onEdit, onSave }) {
+    if (edit === null) return (
+        <section className="personal-goal">
+            <Label><Icon name="flag" />Short-term goal</Label>
+            <Button className="goal-choice" disabled={disabled} onClick={() => onEdit(goal)}>
+                {goal ? <span data-no-translate>{goal}</span> : <span>Set a goal (optional)</span>}
+                <Icon name="edit" />
+            </Button>
+        </section>
+    );
+    return (
+        <section className="personal-goal">
+            <Label><Icon name="flag" />Short-term goal</Label>
+            <Write aria-label="Short-term goal" rows={2} maxLength={GOAL_MOST} autoFocus value={edit}
+                placeholder="What do you want to achieve next?" disabled={disabled}
+                onChange={event => onEdit(event.target.value)}
+                onKeyDown={event => {
+                    if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); onEdit(null); }
+                }} />
+            <p className="life-guidance">Your goal can inspire ideas and occasional events. You still choose what to do.</p>
+            <div className="goal-tools">
+                {goal && <Button quiet disabled={disabled} onClick={() => onSave("")}>Clear goal</Button>}
+                <Button disabled={disabled} onClick={() => onEdit(null)}>Cancel</Button>
+                <Button disabled={disabled || !edit.trim() || edit.trim() === goal} onClick={() => onSave(edit.trim())}>Save goal</Button>
+            </div>
+        </section>
+    );
+}
+
+// No request on open. A reading belongs only to the life and moment that
+// asked for it. Keep it across tab changes, including while a plan is edited.
+function usePlanIdeas(person, life, date, turnRunning) {
+    const game = getLibraryState()?.activeGameId;
+    const [topics, setTopics] = useState([]);
+    const [thinking, setThinking] = useState(false);
+    const [failure, setFailure] = useState("");
+    const request = useRef(null);
+    const context = useMemo(() => ideaContext(person), [person]);
+    const stop = () => {
+        request.current?.abort();
+        request.current = null;
+        setThinking(false);
+    };
+    useEffect(() => {
+        setTopics([]);
+        setFailure("");
+        setThinking(false);
+        return () => {
+            request.current?.abort();
+            request.current = null;
+        };
+    }, [game, date, turnRunning, context]);
+    const known = useMemo(() => {
+        if (!person?.ready || (isFirstTurn(person) && person.opening)) return [];
+        const done = new Set([...person.plans.map(plan => plan.text), ...person.diary.map(entry => entry.plan)]);
+        return todoAt(life, person, date).filter(idea => !done.has(idea)).slice(0, 3);
+    }, [person, life, date]);
+    const ask = async () => {
+        if (!person?.ready || request.current || turnRunning || isSimulationBusy()) return;
+        const controller = new AbortController();
+        request.current = controller;
+        setFailure("");
+        setThinking(true);
+        try {
+            const ideas = [...known, ...topics.flatMap(topic => topic.actions.map(action => action.text))];
+            const result = await suggestDeeds({ analysis: true, ideas, signal: controller.signal });
+            if (controller.signal.aborted || game !== getLibraryState()?.activeGameId) return;
+            if (result?.length) setTopics(result);
+            else setFailure("The AI had nothing to suggest.");
+        } catch (error) {
+            if (!controller.signal.aborted) setFailure(error?.message || "The AI had nothing to suggest.");
+        } finally {
+            if (request.current === controller) { request.current = null; setThinking(false); }
+        }
+    };
+    return { ask, stop, topics, thinking, failure, known };
+}
+
+function Ideas({ analysis, person, disabled, onPick, onAsk }) {
+    const { topics, known, thinking, failure, stop } = analysis;
+    const queued = new Set(person.plans.map(plan => plan.text));
+    return (
+        <section className="plan-ideas" data-life-ideas={topics.length + known.length}>
+            <div className="idea-toolbar">
+                <Label>Ideas for your next move</Label>
+                {thinking ? <Button onClick={stop}><Icon name="close" />Stop</Button>
+                    : <Button data-guide-control="life-plan-ideas" onClick={onAsk} disabled={disabled}>
+                        <Icon name="refresh" />{topics.length ? "Refresh" : "Ask the AI for ideas"}
+                    </Button>}
+            </div>
+            {thinking && <div className="idea-thinking" role="status"><Icon name="time" />Reviewing your situation…</div>}
+            {failure && <p role="alert" className="oh-life-error">{failure}</p>}
+            {topics.length ? <>
+                <p className="life-guidance">Open a topic and choose a response to edit it in your plan box.</p>
+                {topics.map(topic => <SuggestionCard key={topic.id} topic={topic} person disabled={disabled}
+                    onPick={action => onPick(action.text)} queuedIds={queued} />)}
+            </> : !thinking && <p className="life-guidance">Ask for options based on your goal, recent events and commitments.</p>}
+            {known.length > 0 && <>
+                <Label>From this scenario</Label>
+                {known.map(idea => <button data-guide-control="life-choose-plan" key={idea} type="button" className="oh-tap-row oh-life-line" data-no-translate disabled={disabled} onClick={() => onPick(idea)}>{idea}</button>)}
+            </>}
+        </section>
+    );
+}
 
 const approaches = [
     ["careful", "Careful", "A safer attempt with a smaller reward."],
@@ -164,11 +259,8 @@ const PlanApproach = ({ plan, disabled, onSave, hint }) => {
     );
 };
 
-const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSave, onAll, previews }) => (
-    <div style={{ display: "flex", flex: 1, flexDirection: "column", gap: "0.875rem", minHeight: 0, overflowY: "auto", padding: "0.875rem 1.25rem", scrollbarWidth: "thin" }}>
-    {!hasLived(person) && <Beginning person={person} />}
-    {person.ready && (
-        <>
+const Plans = ({ person, turnRunning, ballot, parties, onSave, previews }) => (
+    <>
         {ballot && parties.length > 1 && <Ballot parties={parties} day={ballot} vote={person.vote} disabled={turnRunning} onChange={(vote) => onSave((now) => ({ ...now, vote }))} />}
         <div>
         <PanelHeading>What you set out to do</PanelHeading>
@@ -176,7 +268,7 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
             <p className="oh-plan-scope">Choose how much to risk on this plan. Everyday actions and practice stay the same.</p>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-        {person.plans.length === 0 && <PanelEmpty>Write a plan or pick an idea below. You can also let time pass without a plan.</PanelEmpty>}
+        {person.plans.length === 0 && <PanelEmpty>Write a plan or choose a response in Ideas. You can also let time pass without a plan.</PanelEmpty>}
         {person.plans.map(plan => <div key={plan.id} className="oh-plan-entry">
         <OrderRow person entry={plan} locked={turnRunning}
             footer={canChooseApproach(plan.text) && <PlanApproach plan={plan} disabled={turnRunning} onSave={onSave} hint={previews.hints[plan.id]} />}
@@ -195,23 +287,20 @@ const Plans = ({ person, date, turnRunning, ballot, parties, ideas = null, onSav
         </div>)}
         </div>
         </div>
-        <DoNotForget person={person} date={date} disabled={turnRunning} onAll={onAll} />
-        {ideas}
+        {!hasLived(person) && <Beginning person={person} />}
         <details className="life-guidance">
             <summary data-guide-control="life-plan-help">How to write a plan</summary>
             <p>Describe what you try to do. Choose Add plan to queue it, then Let time pass to choose how long. A draft still in the box counts too.</p>
             <p>{"Put directions for the storyteller in braces. For example, write {stop when I arrive} to play the next scene yourself."}</p>
         </details>
-        </>
-    )}
-    </div>
+    </>
 );
 
 // The way on, under the box the plans are written in: time passes from the Timeline (time.jsx).
-const TimeOn = ({ person, date, turnRunning }) => (
+const TimeOn = ({ person, date, turnRunning, saving }) => (
     <div className="oh-life-on">
     <p><CalendarDay day={date} pattern="D MMMM YYYY" />{", "}<span>{partTold(person)}</span></p>
-    <button data-guide-control="life-plan-time" type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
+    <button data-guide-control="life-plan-time" type="button" className="oh-tap-row oh-life-main" data-life-time-on disabled={turnRunning || saving} onClick={() => window.dispatchEvent(new CustomEvent(LET_TIME_PASS))}>{turnRunning ? "Time is passing…" : <><span>Let time pass</span>{" "}<span aria-hidden="true">»</span></>}</button>
     </div>
 );
 
@@ -267,7 +356,9 @@ const Results = ({ person, onPlan }) => {
 };
 
 const Going = ({ person, date, world, tasks, disabled, onSave }) => {
-    const { open, weekly, count } = tasks;
+    const { open, weekly, agreed, count } = tasks;
+    const dated = open.filter(one => one.day || one.pastDue);
+    const requests = open.filter(one => !one.day && !one.pastDue);
     const calendar = useLifeCalendar();
     const contacts = new Set([...person.people, ...(person.archive ?? [])].map(one => one.name));
     const change = (one, next) => onSave((now) => ({ ...now, agreed: (now.agreed ?? []).flatMap((entry) => (entry.id !== one.id ? [entry] : next ? [next] : [])) }));
@@ -275,10 +366,10 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
     const words = { color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700, lineHeight: 1.4 };
     return (
         <div style={resultsStyle}>
-        {open.length > 0 && (
+        {dated.length > 0 && (
             <section>
-            <h3 style={resultsHeading}>Open</h3>
-            <ComingList items={open} disabled={disabled} />
+                <Label>Due dates</Label>
+                <ComingList items={dated} disabled={disabled} />
             </section>
         )}
         {!count && <div className="life-guidance">
@@ -287,7 +378,7 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
         </div>}
         {weekly.length > 0 && (
             <section>
-                <h3 style={resultsHeading}>Weekly meetings</h3>
+                <Label>Weekly meetings</Label>
                 <p className="life-guidance">To move or end a meeting, talk to the person you arranged it with.</p>
                 <ul style={{ margin: 0, padding: 0 }}>
                     {weekly.map(hour => (
@@ -307,14 +398,15 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
                 </ul>
             </section>
         )}
-        {person.agreed.length > 0 && (
+        {agreed.length > 0 && (
             <section>
-            <h3 style={resultsHeading}>Agreed</h3>
+            <Label>Agreed</Label>
             <ul style={{ margin: 0, padding: 0 }}>
-            {person.agreed.map((one) => (
+            {agreed.map((one) => (
                 <li key={one.id} data-life-agreed={one.day || "open"} style={item}>
                 <div data-no-translate style={{ ...words, ...(one.broken ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>{one.text}</div>
                 <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[calendar.date(one.day), one.who].filter(Boolean).join(" · ")}</div>
+                {one.day && !one.broken && <span className="life-attend">You will be there</span>}
                 {one.day
                     ? <button data-guide-control={one.broken ? "life-restore-promise" : "life-break-promise"} type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>
                     : <button data-guide-control="life-drop-agreement" type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, null)}>Let it drop</button>}
@@ -323,9 +415,15 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
             </ul>
             </section>
         )}
+        {requests.length > 0 && (
+            <section>
+                <Label>Open requests</Label>
+                <ComingList items={requests} disabled={disabled} />
+            </section>
+        )}
         {person.pursuits.length > 0 && (
             <section>
-            <h3 style={resultsHeading}>Under way</h3>
+            <Label>Under way</Label>
             <ul style={{ margin: 0, padding: 0 }}>
             {person.pursuits.map((one) => (
                 <li key={one.id} data-life-pursuit={one.id} style={item}>
@@ -357,7 +455,7 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     useEffect(() => { ensureActionsStyles(); }, []);
     const { write, offer, prompt } = useDraftChoice(draft, setPlanDraft, input);
     useLifeOpened("actions", (detail) => {
-        setTab(["going", "results"].includes(detail.tab) ? detail.tab : "actions");
+        setTab(["going", "results", "ideas"].includes(detail.tab) ? detail.tab : "actions");
         if (detail.draft) offer(detail.draft);
     });
     const ballot = ballotOf(world, country, date);
@@ -376,38 +474,66 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         if (!draft.trim() || turnRunning || full) return;
         await attempt(async () => { void previews.ask(await keepPlanDraft()); });
     };
-    // (What the scenario offers for these days, but where the player has written themselves where it begins; and nothing done already.)
-    const [thought, setThought] = useState([]);
-    const [thinking, setThinking] = useState(false);
-    useEffect(() => { setThought([]); }, [date]);
-    const life = world?.life;
-    const offered = useMemo(() => {
-        if (!person?.ready || full) return [];
-        const done = new Set([...person.plans.map((plan) => plan.text), ...person.diary.map((entry) => entry.plan)]);
-        const known = isFirstTurn(person) && person.opening ? [] : todoAt(life, person, date);
-        return (thought.length ? thought : known).filter((idea) => !done.has(idea)).slice(0, 3);
-    }, [person, life, date, thought, full]);
-    const think = async () => {
-        setThinking(true);
+    const analysis = usePlanIdeas(person, world?.life, date, turnRunning);
+    const [editing, setEditing] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const saveGoal = async text => {
+        if (saving || turnRunning) return;
         setError("");
-        try { setThought(await suggestDeeds({ ideas: offered })); } catch (failure) { setError(failure?.message || "The AI had nothing to suggest."); } finally { setThinking(false); }
+        setSaving(true);
+        try {
+            const result = await changePerson(now => {
+                assertNoTurnRunning();
+                const next = { ...now, goal: text };
+                if (!text) delete next.goal;
+                return next;
+            });
+            if (result === null) throw new Error("No current character");
+            setEditing(null);
+        } catch {
+            setError("The goal could not be saved. Try again.");
+        } finally {
+            setSaving(false);
+        }
     };
     const tasks = useMemo(() => person ? underWay(person, date) : null, [person, date]);
+    const showIdeas = () => {
+        setTab("ideas");
+        if (!analysis.topics.length && !analysis.thinking) void analysis.ask();
+    };
+    const blocked = full || turnRunning || saving || (tab === "actions" && editing !== null);
     return (
         <>
         {person && (
-            <Panel as="section" engraved className="orders-panel" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
+            <Panel as="section" engraved className="orders-panel personal-actions" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
             {grips}
-            <PanelTabs person tabs={[["actions", "Actions", <OrdersTabIcon key="a" />, person.plans.length], ["results", "Results", <ResultsTabIcon key="r" />, 0], ["going", "Under way", <ProjectsTabIcon key="g" />, tasks.count]]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" isTouch={isTouch} />
-            {error && <div role="alert" className="oh-life-error" style={{ padding: "var(--orb-2) var(--orb-4)" }}>{error}</div>}
+            <PanelTabs person tabs={[
+                ["actions", "Plans", <OrdersTabIcon key="a" />, person.plans.length],
+                ["ideas", "Ideas", <Icon name="book" key="i" />, analysis.topics.length],
+                ["going", "Schedule", <Icon name="time" key="g" />, tasks.count],
+                ["results", "Results", <ResultsTabIcon key="r" />, 0],
+            ]} tab={tab} onTab={setTab} onClose={onToggle} closeLabel="Close panel" />
+            {error && <div role="alert" className="oh-life-error">{error}</div>}
             {tab === "results" ? <Results person={person} onPlan={() => setTab("actions")} /> : tab === "going" ? <Going person={person} date={date} world={world} tasks={tasks} disabled={turnRunning} onSave={save} /> : (
                 <>
-                <Plans person={person} previews={previews} date={date} onAll={() => setTab("going")} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} ideas={full || turnRunning ? null : <Ideas ideas={offered} thinking={thinking} disabled={turnRunning} onPick={offer} onAsk={think} />} />
+                <div className="plan-scroll" key={tab}>
+                    {tab === "actions" && person.ready && <PersonalGoal goal={person.goal} disabled={saving || turnRunning} edit={editing} onEdit={setEditing} onSave={saveGoal} />}
+                    {!person.ready ? <Beginning person={person} /> : tab === "ideas" ? (
+                        <Ideas analysis={analysis} person={person} disabled={blocked} onPick={offer} onAsk={analysis.ask} />
+                    ) : (
+                        <>
+                            {!full && <Button className="plan-brainstorm" data-guide-control="life-plan-ideas" disabled={blocked} onClick={showIdeas}>
+                                <Icon name="book" />{analysis.thinking ? "Reviewing your situation…" : analysis.topics.length ? "Review ideas" : "Brainstorm actions"}<Icon name="next" />
+                            </Button>}
+                            <Plans person={person} previews={previews} turnRunning={turnRunning} ballot={ballot} parties={parties} onSave={save} />
+                        </>
+                    )}
+                </div>
                 {person.ready && !turnRunning && !full && prompt}
                 {person.ready && <OrderComposer person boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
-                    placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Ask my boss for a raise, visit my mother on Sunday…"}
+                    placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Write a plan"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
-                {person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} />}
+                {tab === "actions" && person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} saving={saving} />}
                 </>
             )}
             </Panel>

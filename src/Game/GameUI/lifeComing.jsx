@@ -71,7 +71,7 @@ export const BeforeThen = ({ late, due }) => {
         <Section className="coming coming-before" role="status" data-life-before={count}>
             {late.length > 0 && <><Label>Overdue</Label><ComingList items={late} /></>}
             {due.length > 0 && <><Label>Not planned yet</Label><ComingList items={due} /></>}
-            {count > 2 && <Button data-guide-control="life-review-reminders" quiet onClick={() => openLife("actions")}>Show everything that is open</Button>}
+            {count > 2 && <Button data-guide-control="life-review-reminders" quiet onClick={() => openLife("actions", { tab: "going" })}>Show everything that is open</Button>}
         </Section>
     );
 };

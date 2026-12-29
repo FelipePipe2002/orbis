@@ -26,7 +26,8 @@ test("an example writes only a draft, and choosing time opens the ordinary durat
     assert.match(example, /inputRef\.current\?\.focus\(\)/);
     assert.doesNotMatch(example, /handleSubmit|persistActions|refinePlayerAction|generateActionSuggestions|dispatchEvent/);
     assert.match(source, /onClick=\{\(\) => window\.dispatchEvent\(new CustomEvent\(LET_TIME_PASS\)\)\}/);
-    assert.match(source, /<GuideButton topic=\{tab\} \/>/);
+    // Personal ideas share the plan guide. Every government tab still opens its own topic.
+    assert.match(source, /<GuideButton topic=\{tab === "ideas" \? "actions" : tab\} \/>/);
     assert.match(source, /Choose duration/);
 });
 

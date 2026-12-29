@@ -20,7 +20,7 @@ import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { readCould } from "./personDeeds.js";
-import { publicPages } from "./personVariety.js";
+import { goalDue, goalHint, publicPages } from "./personVariety.js";
 import { rightDays } from "./personSlips.js";
 import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -187,6 +187,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const hours = hoursIn(person, laid, { had: had + meetings.length, roll });
   const upcoming = comingUp(person, { date: from }).filter(one => one.kind === "agreed" && one.left > 1);
   let prepared = recent.includes("prepare");
+  let offerGoal = !partial && goalDue(person);
   return laid.map((one, index) => {
     if (one.of) return one;
     const hour = hours.get(index);
@@ -199,6 +200,12 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
         recent.push("prepare");
         return { ...one, dayKind: "prepare", goes: `A small preparation for ${dayName(soon.day)}${soon.who ? ` with ${soon.who}` : ""}: ${text(soon.what, 180)}. The appointment itself is still ahead. Leave the outcome open.` };
       }
+    }
+    // At most one unscheduled incident per skip. Keep the actual wording
+    // off the event so a page writer or a retry cannot copy that note.
+    if (offerGoal && !hour) {
+      offerGoal = false;
+      return { ...one, dayKind: "goal", goes: "An unexpected opportunity arises in the course of the day. Leave the choice to the player." };
     }
     const late = HOURS.indexOf(one.hour) >= 3;
     const order = [...kinds].sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b));
@@ -257,7 +264,7 @@ export const buildIdeasRequest = (person, events, { variety = "", settled = [], 
     reactionsTo(person), styleDirection(person), variety,
     `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most, and a room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it. Animals do not speak. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
-  userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
+  userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : event.dayKind === "goal" && person.goal ? goalHint(person) : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
 });
 // The items of a numbered list, by their number.
 const itemsOf = (answer, mark) => {

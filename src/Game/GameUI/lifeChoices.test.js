@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { PEOPLE_MOST, normalizePerson, withMet, withTalk } from "../../runtime/person.js";
 import { withMeeting } from "../../runtime/week.js";
 import { beginSimulation, endSimulation } from "../AI/simulationStatus.js";
-import { contactList, underWay, withContactPin } from "./lifeChoices.js";
+import { contactList, ideaContext, underWay, withContactPin } from "./lifeChoices.js";
 
 const friday = "2026-07-10";
 const life = {
@@ -83,7 +83,19 @@ test("the seventeenth contact still enters the active cast and a pinned reunion 
     assert.deepEqual(withContactPin(unpinned, "Émile", true), back);
 });
 
-test("Under way includes only arranged meetings, ordered across the weekend, and follows a change or an end", () => {
+test("idea context follows changed commitments and scenes but survives queuing and reloading a plan", () => {
+    const person = normalizePerson({ ...life, diary: [{ id: "one", date: friday, title: "Training", text: "A draw." }] });
+    const key = ideaContext(person);
+    assert.ok(key);
+    assert.equal(ideaContext(null), "");
+    assert.equal(ideaContext(normalizePerson({ ...person, plans: [{ id: "p", text: "Practise." }] })), key);
+    assert.notEqual(ideaContext({ ...person, goal: "Win the cup" }), key);
+    assert.notEqual(ideaContext({ ...person, diary: [{ ...person.diary[0], text: "A win." }] }), key);
+    assert.notEqual(ideaContext(withMeeting(person, "Ada", { meeting: "Practice", weekday: "Monday" })), key);
+    assert.notEqual(ideaContext({ ...person, asks: [] }), key);
+});
+
+test("Schedule includes only arranged meetings, ordered across the weekend, and follows a change or an end", () => {
     let person = normalizePerson({ ...life, week: { hours: [{ days: [5], what: "Work", with: "Ada" }] } });
     const arts = { meeting: "Art club", where: "Cafe", weekday: "Monday" };
     person = withMeeting(person, "Ada", arts);
@@ -105,6 +117,19 @@ test("the tab badge matches the rows, including a cancelled appointment the play
     assert.equal(tasks.count, 4);
     assert.deepEqual(tasks.open.map(row => row.kind), ["asked"]);
     assert.deepEqual(tasks.weekly, []);
+});
+
+test("Schedule orders appointments by date and still lets you restore a cancelled promise", () => {
+    const agreed = [
+        { id: "none", text: "Bring my notebook" },
+        { id: "later", text: "Visit my aunt", day: "2026-07-20" },
+        { id: "next", text: "See a play", day: "2026-07-12", broken: true },
+    ];
+    const schedule = underWay({ ...life, agreed, pursuits: [] }, friday);
+    assert.deepEqual(schedule.agreed.map(one => one.id), ["next", "later", "none"]);
+    assert.equal(schedule.agreed[0].broken, true);
+    assert.equal(agreed[0].id, "none");
+    assert.ok(!schedule.open.some(one => one.kind === "agreed"));
 });
 
 test("plans, talks and scenes ask before replacing a draft and each meeting opens its own conversation", () => {

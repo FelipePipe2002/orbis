@@ -1,5 +1,6 @@
 /*! Open Historia — portions (panel sizing on small screens) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import "./orders.css";
+import "./planIdeas.css";
 import { Button, Field, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import { GuideButton, GuidePreview } from "./GuideButton.jsx";
@@ -371,57 +372,35 @@ const SectionHeader = ({ title, count, open, onToggle }) => (
     </button>
 );
 
-const SuggestionCard = ({ topic, onQueue, queuedIds }) => (
-    <div
-    style={{
-        background: "var(--orb-raised)",
-                                                border: "1px solid var(--orb-line-soft)",
-                                                borderRadius: "var(--orb-radius-in)",
-                                                display: "flex",
-                                                flexDirection: "column",
-                                                gap: "0.55rem",
-                                                padding: "0.7rem 0.8rem",
-    }}
-    >
-    <div>
-    <div style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", fontWeight: 700 }}>{topic.title}</div>
-    <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: "1.5", marginTop: "0.2rem" }}>
-    {topic.description}
-    </div>
-    </div>
-    <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-    {topic.actions.map((action) => {
-        const isQueued = queuedIds?.has(action.id);
-        return (
-            <button
-            key={action.id}
-            type="button"
-            className="oh-tap-row"
-            disabled={isQueued}
-            data-guide-control="gov-pick"
-            onClick={() => onQueue(action)}
-            style={{
-                background: isQueued ? "var(--orb-good-bg)" : "var(--orb-raised)",
-                border: isQueued ? "1px solid var(--orb-line-chosen)" : "1px solid var(--orb-line-soft)",
-                borderRadius: "var(--orb-radius-in)",
-                color: "var(--orb-text)",
-                cursor: isQueued ? "default" : "pointer",
-                fontFamily: "var(--orb-body)",
-                padding: "0.55rem 0.7rem",
-                textAlign: "start",
-            }}
-            >
-            <div style={{ fontSize: "var(--orb-small)", fontWeight: 700 }}>
-            {isQueued ? `✓ Queued — ${action.title}` : action.title}
-            </div>
-            <div style={{ color: "var(--orb-muted)", fontSize: "var(--orb-small)", lineHeight: "1.45", marginTop: "0.18rem" }}>
-            {action.text}
-            </div>
-            </button>
-        );
-    })}
-    </div>
-    </div>
+// The same analysis can offer an editable personal draft or a government
+// order. Only the latter is queued immediately, through the regular checks.
+export const SuggestionCard = ({ topic, onPick, queuedIds, person = false, disabled = false }) => (
+    <details className="action-topic" onToggle={event => {
+        if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: "nearest" });
+    }}>
+        <summary>
+            <span data-no-translate>
+                {topic.category && <span className="action-category">{topic.category}</span>}
+                <strong>{topic.title}</strong>
+            </span>
+            <Icon name="down" />
+        </summary>
+        <div className="action-options">
+            {topic.description && <p data-no-translate>{topic.description}</p>}
+            <Label>Possible responses</Label>
+            {topic.actions.map(action => {
+                const queued = queuedIds?.has(person ? action.text : action.id);
+                return (
+                    <button key={action.id} type="button" disabled={disabled || queued}
+                        data-guide-control={person ? "life-choose-plan" : "gov-pick"}
+                        onClick={() => onPick(action)}>
+                        <span data-no-translate><b>{action.title}</b><span>{action.text}</span></span>
+                        {queued ? <span className="action-queued">Queued</span> : <Icon name={person ? "edit" : "go"} />}
+                    </button>
+                );
+            })}
+        </div>
+    </details>
 );
 
 const goalButtonStyle = (enabled, tone = "neutral") => ({
@@ -742,7 +721,7 @@ const actionsPanelStyle = ({ isOpen, panelHeight = null, width = panelSizeCss("a
 // The same tab bar serves two roles. Use its stable keys, independent of
 // translated labels and badges. An empty Results tab still explains when
 // the player can expect to see an outcome.
-const planTabs = { actions: "life-actions", results: "life-results", going: "life-going" };
+const planTabs = { actions: "life-actions", ideas: "life-plan-ideas", results: "life-results", going: "life-going" };
 const orderTabs = { actions: "gov-actions", results: "gov-results", projects: "gov-projects" };
 const tabControl = (person, key, tab) => {
     if (person) return planTabs[key];
@@ -753,7 +732,8 @@ const tabControl = (person, key, tab) => {
 
 export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel, person = false }) => (
     <header className="orders-head">
-        <Tabs role="group" aria-label="Orders">
+        {person && <h2><Icon name="orders" />Actions</h2>}
+        <Tabs role="group" aria-label={person ? "Actions" : "Orders"}>
             {tabs.map(([key, label, icon, count]) => (
                 <Tab role="button" key={key} aria-pressed={tab === key} onClick={() => onTab(key)} data-guide-control={tabControl(person, key, tab)}>
                     <span aria-hidden="true">{icon}</span>
@@ -762,7 +742,7 @@ export const PanelTabs = ({ tabs, tab, onTab, onClose, closeLabel, person = fals
                 </Tab>
             ))}
         </Tabs>
-        <GuideButton topic={tab} />
+        <GuideButton topic={tab === "ideas" ? "actions" : tab} />
         <Button quiet onClick={onClose} title={closeLabel} aria-label={closeLabel} data-guide-control="shared-close"><Icon name="close" /></Button>
     </header>
 );
@@ -969,6 +949,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     // the same shape as the timeline jump's cancel (time.jsx jumpAbortRef).
     const improveAbortRef = React.useRef(null);
     const [isSuggesting, setIsSuggesting] = React.useState(false);
+    const suggestionRequest = React.useRef(null);
+    React.useEffect(() => () => suggestionRequest.current?.abort(), [game.country, game.gameDate, game.round, turnRunning]);
     // Which order list is open, and whether the standing goal card is: one
     // state, because opening a list minimizes the card (actionsPanelLayout.js).
     // The card's state is kept for the next opening of the panel.
@@ -1162,24 +1144,30 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     };
 
     const refreshSuggestions = async () => {
-        if (isSuggesting) {
+        if (suggestionRequest.current) {
+            suggestionRequest.current.abort();
             return;
         }
-
+        if (isSimulationBusy()) return;
+        const controller = new AbortController();
+        suggestionRequest.current = controller;
         setHasRequestedSuggestions(true);
         dispatchLayout({ type: "open", section: "suggested", showSuggested });
         setIsSuggesting(true);
         setSuggestionError("");
         try {
             // Saved on the world, which is where the list above reads it from.
-            const result = await generateActionSuggestions({ force: true });
+            const result = await generateActionSuggestions({ force: true, signal: controller.signal });
+            if (controller.signal.aborted) return;
             setSuggestionFallback(result?.source === "fallback"
                 ? { reason: result.fallbackReason, rawResponse: result.rawResponse }
                 : null);
         } catch (error) {
+            if (controller.signal.aborted) return;
             console.error("Failed to generate suggestions:", error);
             setSuggestionError(error?.message || String(error));
         } finally {
+            suggestionRequest.current = null;
             setIsSuggesting(false);
         }
     };
@@ -1191,8 +1179,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
         }
     };
 
-    // One name whatever it is doing: the spinner beside it says it is working.
-    const suggestionButtonLabel = "AI Suggestions";
+    const suggestionButtonLabel = isSuggesting ? "Stop" : "AI Suggestions";
     const step = orderStep({ draft: inputValue, queued: submittedActions.length, busy: isSubmitting, improving: isImproving, turnRunning, saveError });
     const tryExample = () => {
         // An example only fills an empty draft. It must never spend a request
@@ -1234,7 +1221,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
             is the more direct route into the same plan-the-turn workflow the AI
             suggestions above offer. */}
         <PanelButton strong data-guide-control="gov-brainstorm" onClick={() => onOpenAdvisor(uiString("Let's brainstorm a plan of concrete actions for this round. Ask me what I'm trying to accomplish, then propose specific ones we can queue."))}>Brainstorm</PanelButton>
-        <PanelButton data-guide-control="gov-suggest" onClick={refreshSuggestions} disabled={isSuggesting} aria-busy={isSuggesting}>
+        <PanelButton data-guide-control="gov-suggest" onClick={refreshSuggestions} disabled={turnRunning && !isSuggesting} aria-busy={isSuggesting}>
         {isSuggesting && <SpinnerRing size={14} />}
         <span>{suggestionButtonLabel}</span>
         </PanelButton>
@@ -1278,7 +1265,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
                             </AiFailureNote>
                         )}
                         {suggestions.map((topic) => (
-                            <SuggestionCard key={topic.id} topic={topic} onQueue={handleQueueSuggestion} queuedIds={queuedSuggestionIds} />
+                            <SuggestionCard key={topic.id} topic={topic} onPick={handleQueueSuggestion} disabled={turnRunning} queuedIds={queuedSuggestionIds} />
                         ))}
                         </div>
                     )}

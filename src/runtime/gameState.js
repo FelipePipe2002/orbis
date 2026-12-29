@@ -4028,6 +4028,7 @@ const normalizeActionSuggestions = (value) =>
 
     return {
       actions: normalizeArray(topic.actions).map((entry, index) => normalizeActionEntry(entry, index)).filter(Boolean),
+      ...(normalizeOptionalString(topic.category) ? { category: normalizeOptionalString(topic.category).slice(0, 32) } : {}),
       description: normalizeOptionalString(topic.description),
       id: normalizeOptionalString(topic.id) || generateId("topic"),
       title,

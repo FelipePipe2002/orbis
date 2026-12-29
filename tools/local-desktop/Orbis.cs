@@ -7,6 +7,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Orbis")]
@@ -15,6 +16,7 @@ using System.Windows.Forms;
 static class Orbis {
     static readonly string Local = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "Orbis", "Local");
+    static volatile string status = "Checking game files…";
 
     [STAThread]
     static void Main() {
@@ -24,7 +26,16 @@ static class Orbis {
             Directory.CreateDirectory(Local);
             using (var gate = new Mutex(false, @"Local\OrbisCheckoutLauncher")) {
                 try { if (!gate.WaitOne(0)) return; } catch (AbandonedMutexException) {}
-                try { Launch(); } finally { gate.ReleaseMutex(); }
+                try {
+                    // The build finishing doesn't mean the player can see the game.
+                    // Keep one responsive progress window through both processes,
+                    // including the time Windows spends starting Electron itself.
+                    var elapsed = Stopwatch.StartNew();
+                    var launch = Task.Run((Action)Launch);
+                    if (!SpinWait.SpinUntil(() => launch.IsCompleted, 350))
+                        ShowProgress(launch, elapsed);
+                    launch.GetAwaiter().GetResult();
+                } finally { gate.ReleaseMutex(); }
             }
         } catch (Exception error) {
             MessageBox.Show(error.Message, "Orbis", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -53,6 +64,7 @@ static class Orbis {
             }
         }
         if (!running) Prepare(root, node);
+        status = "Opening Orbis…";
         var start = new ProcessStartInfo(executable, "--user-data-dir=\"" + Path.Combine(Local, "Profile") + "\" .") {
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true
         };
@@ -61,8 +73,17 @@ static class Orbis {
         start.EnvironmentVariables["ORBIS_PROJECT_LIBRARY"] = "1";
         start.EnvironmentVariables["ORBIS_LOCAL_LAUNCHER"] = Application.ExecutablePath;
         start.EnvironmentVariables["OH_CHANNEL"] = "stable";
+        var opening = Stopwatch.StartNew();
         using (var game = Process.Start(start)) {
-            if (game.WaitForExit(1800) && game.ExitCode != 0)
+            // A second launch exits when it hands control to the first. A new
+            // instance stays alive, with its main window hidden until it paints.
+            while (!game.WaitForExit(120)) {
+                game.Refresh();
+                if (game.MainWindowHandle != IntPtr.Zero) return;
+                if (opening.Elapsed.TotalMinutes >= 2)
+                    throw new TimeoutException("Orbis has not shown a window yet. Check server\\data\\logs\\app.log in the project.");
+            }
+            if (game.ExitCode != 0)
                 throw new Exception("Orbis could not open. Check server\\data\\logs\\app.log in the project.");
         }
     }
@@ -77,8 +98,6 @@ static class Orbis {
         check.EnvironmentVariables["NODE_OPTIONS"] = "--max-old-space-size=6144";
         using (var writer = new StreamWriter(log, false, new UTF8Encoding(false)))
         using (var task = new Process { StartInfo = check }) {
-            var elapsed = Stopwatch.StartNew();
-            string status = "Checking game files…";
             writer.AutoFlush = true;
             DataReceivedEventHandler append = (sender, e) => {
                 if (e.Data == null) return;
@@ -96,14 +115,13 @@ static class Orbis {
             task.Start();
             task.BeginOutputReadLine();
             task.BeginErrorReadLine();
-            if (!task.WaitForExit(900)) ShowProgress(task, elapsed, () => { lock (writer) return status; });
             task.WaitForExit(); // Flush both asynchronous log streams before disposing the writer.
             if (task.ExitCode != 0)
                 throw new Exception("Orbis could not prepare the latest version. See " + log);
         }
     }
 
-    static void ShowProgress(Process task, Stopwatch elapsed, Func<string> status) {
+    static void ShowProgress(Task task, Stopwatch elapsed) {
         using (var window = new Form())
         using (var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath))
         using (var timer = new System.Windows.Forms.Timer { Interval = 80 })
@@ -130,7 +148,7 @@ static class Orbis {
             // A travelling mark shows activity. Only the clock measures progress.
             Action refresh = () => {
                 var now = elapsed.Elapsed;
-                stage.Text = status();
+                stage.Text = status;
                 clock.Text = ((int)now.TotalMinutes).ToString("00") + ":" + now.Seconds.ToString("00");
                 if (SystemInformation.IsMenuAnimationEnabled) {
                     int span = track.Width - marker.Width;
@@ -140,7 +158,7 @@ static class Orbis {
             };
             refresh();
             timer.Tick += (sender, e) => {
-                if (task.HasExited) window.Close();
+                if (task.IsCompleted) window.Close();
                 else refresh();
             };
             timer.Start();

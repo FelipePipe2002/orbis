@@ -563,6 +563,7 @@ import { KEPT_TASK, buildKeepingRequest, buildSortRequest, inPieces, readKeeping
 import { beginLifeProgress, endLifeProgress, moveLifeProgress } from "../../runtime/lifeProgress.js";
 import { normalizeKept, recordsOf, withKeptNews, withRecordChanged, withRuleChanged, withRuleSorted, withRules, withoutNews } from "../../runtime/kept.js";
 import { PERSON_DEEDS_TASK, PERSON_NOTES_TASK, PERSON_STAKES_TASK, buildDeedsRequest, buildNextPlansRequest, buildNotesRequest, buildStakesRequest, hasNotes, readDeeds, readNextPlans, readNotes, readStakes } from "./personDeeds.js";
+import { buildAdviceRequest, readAdvice } from "./personAdvice.js";
 import { calendarChanges, personOnDate, todayForTalk } from "./personDates.js";
 import { PARTS, hasCome, isPart, pageInterval, partAfter } from "../../runtime/lifeClock.js";
 import { ANIMAL_TURN, animalSafeStories, fillMissing, silentNames } from "./personAnimals.js";
@@ -11632,25 +11633,33 @@ const readSeenGameStateBundle = async (options) => {
   return { ...saved, world: seen.world, events: seen.events, chats: seen.chats, game: seen.game, savedGame: saved.game, unseen: seen.unseen };
 };
 
-export const generateActionSuggestions = async ({ force = true } = {}) => {
+export const generateActionSuggestions = async ({ force = true, signal } = {}) => {
   // Stamped before the read: a switch to another save while the model answers
   // must not file these suggestions in that save's world.
   const campaign = activeCampaignId();
   // Suggestions answer the moment the player is looking at (readSeenGameStateBundle).
+  throwIfAborted(signal);
   const bundle = await readSeenGameStateBundle({ force });
+  const goal = playerGoalOf(bundle.world, bundle.game?.country);
   const variables = await buildTemplateVariables(bundle, { taskKey: "actions", lookups: true });
+  throwIfAborted(signal);
+  assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
   const { payload, generation } = await runJsonTask("actions", {
+    signal,
     lookups: buildTaskLookups(bundle),
     fallback: () => fallbackActionSuggestions(bundle),
     // The direction the suggestions serve (runtime/playerGoal.js), when the
     // player has set one.
     userMessage: [
-      describeGoalForSuggestions(playerGoalOf(bundle.world, bundle.game?.country)),
+      describeGoalForSuggestions(goal),
+      "Give each topic a short category and a distinct title. In the description, explain which current event, agreement or recorded condition creates a decision now. Do not invent facts.",
+      "Offer contrasting possible responses per issue. Give each a short title and concrete, editable action text. Respect the player's actual authority, resources and commitments. Avoid repeating queued orders. Nothing here is approved, executed or guaranteed.",
       "Generate current strategic action suggestions as JSON only.",
     ].filter(Boolean).join("\n\n"),
     variables,
   });
 
+  throwIfAborted(signal);
   const normalizeTopics = (raw) =>
     normalizeArray(raw)
       .map((topic, topicIndex) => {
@@ -11664,11 +11673,15 @@ export const generateActionSuggestions = async ({ force = true } = {}) => {
         }
 
         return {
+          // Only accept the fields in the suggestion contract. No proposed
+          // action can bring an authorization or an effect along with it.
           actions: normalizeArray(topic.actions)
+            .filter(action => normalizeString(action?.text) && normalizeString(action?.title))
             .map((action, actionIndex) =>
               normalizeActionEntry(
                 {
-                  ...action,
+                  id: action.id, title: action.title, text: action.text, kind: action.kind,
+                  invitees: action.invitees, chatStarter: action.chatStarter,
                   source: "suggested",
                   suggestionTopic: title,
                 },
@@ -11676,12 +11689,13 @@ export const generateActionSuggestions = async ({ force = true } = {}) => {
               ),
             )
             .filter(Boolean),
+          ...(normalizeString(topic.category) ? { category: normalizeString(topic.category).slice(0, 32) } : {}),
           description: normalizeString(topic.description),
           id: normalizeString(topic.id) || `topic-${topicIndex}`,
           title,
         };
       })
-      .filter(Boolean);
+      .filter(topic => topic?.actions.length);
 
   // Models told "JSON only" mislabel or wrap the list — accept the common
   // shapes (top-level array, topics, suggestions) before giving up.
@@ -11707,7 +11721,16 @@ export const generateActionSuggestions = async ({ force = true } = {}) => {
   if (fallbackReason) topics = topics.map((topic) => ({ ...topic, source }));
 
   assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
-  await mutateWorldState((latest) => ({ ...latest, actionSuggestions: topics }));
+  await mutateWorldState(async (latest) => {
+    const current = await readGameData();
+    throwIfAborted(signal);
+    assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
+    if (isSimulationBusy() || current.gameDate !== bundle.savedGame.gameDate || current.round !== bundle.savedGame.round
+        || current.country !== bundle.savedGame.country || playerGoalOf(latest, current.country) !== goal) {
+      throw new Error("The game changed. Ask for ideas again.");
+    }
+    return { ...latest, actionSuggestions: topics };
+  });
 
   return { topics, source, fallbackReason, rawResponse: fallbackReason ? normalizeString(generation?.rawResponse) : "" };
 };
@@ -21677,14 +21700,33 @@ export const suggestNextPlans = async ({ person, date, automatic, signal }) => {
   return readNextPlans(answer);
 };
 
-// Three things the player's person could set out to do.
-export const suggestDeeds = async ({ ideas = [], signal } = {}) => {
+// The Actions panel asks for several responses per situation. Callers that
+// only want three short plans still get the original list of strings.
+export const suggestDeeds = async ({ ideas = [], signal, analysis = false } = {}) => {
+  throwIfAborted(signal);
   if (isSimulationBusy()) throw new Error("Time is passing. Ask again when it stands still.");
-  const bundle = await readGameStateBundle({ force: true });
-  const person = normalizePerson(bundle.world?.person);
+  const campaign = activeCampaignId();
+  const [game, world] = await Promise.all([readGameData({ force: true }), readWorldStateView({ force: true })]);
+  throwIfAborted(signal);
+  assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
+  const person = world?.person;
   if (!person?.ready) return [];
-  const context = { ...personContextOf(bundle), date: normalizeString(bundle.game?.gameDate) };
-  const could = readDeeds(await askLocalModel(PERSON_DEEDS_TASK, { ...buildDeedsRequest(person, { ...context, ideas: [...person.plans.map((plan) => plan.text), ...ideas], lore: await loreFor(person.lore, person.trouble || person.about, { most: 3, signal }) }), signal }));
+  const context = { ...personContextOf({ game, world }), date: normalizeString(game?.gameDate) };
+  const forPlayer = { ...context, ideas, language: readingLanguageName(context.language) };
+  const request = analysis ? buildAdviceRequest(person, forPlayer)
+    : buildDeedsRequest(person, { ...context, ideas: [...person.plans.map(plan => plan.text), ...ideas], lore: await loreFor(person.lore, person.trouble || person.about, { most: 3, signal }) });
+  const answer = await askLocalModel(PERSON_DEEDS_TASK, { ...request, signal });
+  throwIfAborted(signal);
+  assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
+  const [now, latest] = await Promise.all([readGameData(), readWorldStateView()]);
+  throwIfAborted(signal);
+  assertCampaignUnchanged(campaign, activeCampaignId(), "set of suggestions");
+  if (isSimulationBusy() || now.gameDate !== game.gameDate || now.round !== game.round || now.country !== game.country
+      || !latest.person?.ready || latest.person.name !== person.name || latest.person.goal !== person.goal
+      || (analysis && buildAdviceRequest(latest.person, forPlayer).userMessage !== request.userMessage)) {
+    throw new Error("The game changed. Ask for ideas again.");
+  }
+  const could = analysis ? readAdvice(answer, person, ideas) : readDeeds(answer);
   if (!could.length) throw new Error("The AI had nothing to suggest.");
   return could;
 };

@@ -13,12 +13,12 @@ export function watchCheckout({ app, launcher, log }) {
   const { dir } = JSON.parse(fs.readFileSync(path.join(root, "node_modules/.cache/orbis-local.json"), "utf8"));
   if (!slots.includes(dir)) throw new Error("No local Orbis build");
   const watchers = [];
-  let worker, timer, dirty = false, stopping = false;
+  let worker, timer, dirty = false, stopping = false, started = false;
   let state = "idle";
   const warn = error => log("warn", "local.update", String(error));
 
   function schedule(delay = 5000) {
-    if (stopping) return;
+    if (!started || stopping) return;
     dirty = true;
     if (state === "ready") state = "idle";
     clearTimeout(timer);
@@ -72,9 +72,16 @@ export function watchCheckout({ app, launcher, log }) {
     worker?.kill();
     for (const watcher of watchers) watcher.close();
   });
-  rescan();
   return {
     dist: path.join(root, dir),
+    // Reading the whole checkout competes with Chromium and the server for
+    // disk on a cold start. One scan after the window appears also catches
+    // edits made before the watcher started.
+    start() {
+      if (started || stopping) return;
+      started = true;
+      rescan();
+    },
     status: () => ({ local: true, state }),
     download: rescan,
     restart() {

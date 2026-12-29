@@ -1,10 +1,12 @@
 // Orbis local checkout launcher tests, AGPL-3.0-or-later (see LICENSE).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 // The worker resolves the checkout relative to itself and changes cwd. Run a
 // copy in a tiny checkout, with no access to the real build or npm installer.
@@ -18,6 +20,7 @@ function checkout(t) {
   };
   const worker = "tools/local-desktop/prepare.mjs";
   write(worker, fs.readFileSync(new URL("./prepare.mjs", import.meta.url)));
+  write("tools/local-desktop/watch.mjs", fs.readFileSync(new URL("./watch.mjs", import.meta.url)));
   write("package.json", "{}");
   write("package-lock.json", "{}");
   write("src/main.js", "first");
@@ -38,10 +41,12 @@ function checkout(t) {
   `);
   write("stub.mjs", `
     import childProcess from "node:child_process";
+    import fs from "node:fs";
     import { syncBuiltinESMExports } from "node:module";
     childProcess.spawnSync = (_, args) => {
       if (process.argv[2] || args[0] !== "node_modules/electron/install.js")
         throw new Error("Unexpected install: " + args);
+      fs.appendFileSync("checks", "install ");
       return { status: 0 };
     };
     syncBuiltinESMExports();
@@ -56,8 +61,54 @@ function checkout(t) {
   };
   const latest = () => JSON.parse(read("node_modules/.cache/orbis-local.json")).dir;
   prepare();
-  return { read, write, run, prepare, latest, running: latest() };
+  return { root, read, write, run, prepare, latest, running: latest() };
 }
+
+test("launch skips the installer only for a matching Windows runtime on disk", t => {
+  const { read, write, prepare } = checkout(t);
+  write("node_modules/electron/package.json", '{"version":"42.1.0"}');
+  write("node_modules/electron/dist/version", "v42.1.0");
+  write("node_modules/electron/path.txt", "electron.exe");
+  assert.equal(prepare(), "idle"); // no binary yet
+  assert.equal(read("checks"), "install install ");
+  write("node_modules/electron/dist/electron.exe", "binary");
+  assert.equal(prepare(), "idle");
+  assert.equal(read("checks"), "install install ");
+  write("node_modules/electron/dist/version", "42.0.0");
+  assert.equal(prepare(), "idle");
+  assert.equal(read("checks"), "install install install ");
+});
+
+test("the window gets the last build before the first scan, then updates still run", async t => {
+  const { root, running, read, write, latest } = checkout(t);
+  const { watchCheckout } = await import(pathToFileURL(path.join(root, "tools/local-desktop/watch.mjs")));
+  write("src/main.js", "changed-before-first-paint");
+  const app = new EventEmitter();
+  t.mock.method(os, "freemem", () => 8 * 1024 ** 3);
+  // Observe the scheduling boundary without relying on an elapsed delay.
+  const schedule = t.mock.method(global, "setTimeout", () => {});
+  const ready = (level, event) => { if (level === "info" && event === "local.update") app.emit("built"); };
+  const watcher = watchCheckout({ app, launcher: "", log: ready });
+  try {
+    assert.equal(watcher.dist, path.join(root, running));
+    app.emit("second-instance");
+    assert.equal(schedule.mock.callCount(), 0);
+    schedule.mock.restore();
+    const done = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("No automatic update after launch")), 10000);
+      app.once("built", () => { clearTimeout(timeout); resolve(); });
+    });
+    watcher.start();
+    watcher.start();
+    await done;
+    assert.deepEqual(watcher.status(), { local: true, state: "ready" });
+    assert.equal(read("builds"), "first changed-before-first-paint ");
+    assert.notEqual(latest(), running);
+    assert.equal(read(running + "/index.html"), "first");
+  } finally {
+    app.emit("before-quit");
+  }
+});
 
 test("a failed background build preserves both the running and pending versions", t => {
   const { read, write, run, prepare, latest, running } = checkout(t);

@@ -1350,6 +1350,7 @@ export const ACTIONS_SCHEMA = {
         type: "object",
         properties: {
           id: textSchema("Optional stable topic identifier."),
+          category: textSchema("A short subject label in one or two words, in the player's language."),
           title: textSchema("Short title naming the concern."),
           description: textSchema("Why the concern matters now."),
           actions: {

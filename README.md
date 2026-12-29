@@ -102,7 +102,7 @@ Open **http://localhost:3000**, [choose your AI](#choose-an-ai) and select **New
 
 Your games live in `server/data` (or the folder in `OH_DATA_DIR`). Back that folder up, and never commit it.
 
-**On Windows**, run `.\tools\local-desktop\create.ps1` once in PowerShell from the project folder to put **Orbis.exe** on your desktop. It uses this folder’s games and watches for local changes, including edits you haven’t committed. It never pulls from Git. After the first build, Orbis opens the last complete version and prepares updates in the background. It restarts automatically at an idle Games or Scenarios menu before you open a game. Once you’ve played, save first and choose **Restart now** in that menu, or let the update take effect on your next launch.
+**On Windows**, run `.\tools\local-desktop\create.ps1` once in PowerShell from the project folder to put **Orbis.exe** on your desktop. It uses this folder’s games and watches for local changes, including edits you haven’t committed. It never pulls from Git. After the first build, the launcher stays visible until Orbis opens the last complete version. Orbis then checks the project for updates in the background. It restarts automatically at an idle Games or Scenarios menu before you open a game. Once you’ve played, save first and choose **Restart now** in that menu, or let the update take effect on your next launch.
 
 > The installers, the website and the Android app of Open Historia are made by the original project. **They do not contain what is described here as new.** To play Orbis, build it as above. Playing from other devices, on a server without a screen, or as an app of your own: [docs/install.md](docs/install.md).
 

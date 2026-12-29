@@ -1,0 +1,97 @@
+/*! Orbis — personal plans and action ideas, AGPL-3.0-or-later (see LICENSE). */
+.personal-actions .orders-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 4px; padding: 6px var(--orb-4) 12px; border: 0;
+}
+.personal-actions .orders-head h2 {
+    display: flex; align-items: center; gap: 9px; margin: 0;
+    font: 600 var(--orb-page)/1.25 var(--orb-display); color: var(--orb-brass-bright);
+}
+.personal-actions .orders-head .orb-tabs { grid-column: 1 / -1; grid-row: 2; }
+.personal-actions .orders-head .orb-tab { min-height: 38px; padding-inline: 6px; }
+.personal-actions .orders-head .orb-tab .orb-figure { font-size: var(--orb-meta); color: var(--orb-brass-lit); }
+.personal-actions .orders-head > button { width: 36px; }
+.personal-actions > .oh-life-error { padding-inline: var(--orb-4); }
+.plan-scroll {
+    display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 16px;
+    padding: 4px var(--orb-4) 16px; overflow-y: auto; overscroll-behavior: contain;
+}
+.plan-scroll > * { flex: none; min-width: 0; }
+.plan-scroll .personal-goal .orb-label { margin-bottom: 6px; }
+.personal-goal .goal-choice {
+    width: 100%; padding: 10px 12px; min-height: 44px; line-height: 1.55; text-align: start;
+    justify-content: space-between; gap: 14px; background: var(--orb-sunken); border-color: var(--orb-line);
+}
+.personal-goal .goal-choice:enabled:hover { background: var(--orb-hover); border-color: var(--orb-brass-lit); }
+.goal-choice span:not([data-no-translate]) { color: var(--orb-muted); font-style: italic; }
+.goal-choice span[data-no-translate] { font-size: var(--orb-base); white-space: pre-wrap; }
+.personal-goal .life-guidance { margin-block: 6px; }
+.goal-tools, .idea-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
+}
+.goal-tools { justify-content: flex-end; }
+.goal-tools .is-quiet { margin-inline-end: auto; }
+.personal-actions .plan-brainstorm { min-height: 44px; gap: 10px; }
+.plan-ideas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.plan-ideas .orb-label { margin: 0; }
+.idea-toolbar > .orb-label { flex: 1 1 auto; }
+.idea-thinking {
+    display: flex; align-items: center; gap: 10px; padding-block: 6px;
+    color: var(--orb-brass-bright); font-size: var(--orb-small);
+}
+.personal-actions .order-editor .orb-write { height: 4.5rem; }
+.life-attend { font-size: var(--orb-small); color: var(--orb-good); margin-inline-end: 14px; }
+.personal-actions .goal-choice span, .action-options > button > span, .action-topic summary > span {
+    min-width: 0; overflow-wrap: anywhere; white-space: normal;
+}
+.personal-actions .oh-life-on { padding-block: 8px; }
+.personal-actions .order-send .orb-act { min-height: 38px; }
+.personal-actions .oh-life-glimpse { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.action-topic { border-bottom: 1px solid var(--orb-line-soft); }
+.action-topic summary {
+    display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    background: var(--orb-raised); padding: 10px 12px; gap: 10px; min-height: 44px;
+    border-inline-start: 2px solid transparent; list-style: none;
+}
+.action-topic summary::-webkit-details-marker { display: none; }
+.action-topic summary:hover, .action-options button:enabled:hover { background: var(--orb-hover); }
+.action-topic summary:focus-visible { outline: 2px solid var(--orb-brass-bright); outline-offset: -2px; }
+.action-topic[open] summary { border-inline-start-color: var(--orb-brass-lit); }
+.action-topic[open] summary .orb-icon { transform: rotate(180deg); }
+.action-topic strong { display: block; font: 600 19px/1.25 var(--orb-display); color: var(--orb-text); }
+.action-topic[open] strong { color: var(--orb-brass-bright); }
+.action-category { display: block; line-height: 1.5; font-size: var(--orb-meta); color: var(--orb-brass-lit); }
+.action-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 2px 14px; }
+.action-options > p { font-size: var(--orb-small); line-height: 1.65; margin: 0 0 6px; }
+.action-options .orb-label { margin: 0 0 2px; }
+.action-options > button {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    border: 1px solid var(--orb-line-soft); border-radius: var(--orb-radius-in);
+    background: var(--orb-sunken); padding: 10px 12px; text-align: start;
+    font: 400 var(--orb-small)/1.55 var(--orb-body); color: var(--orb-text); cursor: pointer; overflow-wrap: anywhere;
+}
+.action-options b { display: block; margin-bottom: 3px; color: var(--orb-brass-bright); }
+.action-options button:enabled:hover { border-color: var(--orb-brass-lit); }
+.action-options button:disabled { cursor: default; color: var(--orb-muted); }
+.action-queued { color: var(--orb-good); font-size: var(--orb-meta); }
+@container orders (max-width: 30rem) {
+    .personal-actions .orders-head, .plan-scroll, .personal-actions .oh-life-on { padding-inline: 10px; }
+    .personal-actions .orders-head .orb-tab { min-height: 44px; padding-inline: 4px; }
+    .personal-actions .orders-head .orb-tab [aria-hidden] { display: none; }
+}
+@container orders (max-width: 21rem) {
+    .personal-actions .orders-head .orb-tab { padding-inline: 3px; gap: 2px; }
+    .personal-actions .orders-head .orb-tab .orb-figure { display: none; }
+}
+@media (pointer: coarse) {
+    .personal-actions .orders-head .orb-tab, .personal-actions .order-send .orb-act { min-height: 44px; }
+}
+@media (max-height: 680px) {
+    .personal-actions .order-editor .orb-write:not(:focus) { height: 3.5rem; }
+    .personal-actions .order-editor, .personal-actions .oh-life-on { padding-block: 5px; }
+    .personal-actions .order-send { padding-top: 4px; }
+}
+@media (max-height: 580px) {
+    .personal-actions .plan-scroll { flex: none; min-height: 0; overflow: visible; }
+}

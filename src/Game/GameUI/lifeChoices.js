@@ -1,12 +1,29 @@
 /*! Orbis — the player's plans and contacts, AGPL-3.0-or-later (see LICENSE). */
 import { comingUp } from "../../runtime/comingUp.js";
+import { compareGameDates } from "../../runtime/gameDates.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { whatTheyAre } from "../../runtime/person.js";
 import { weekdayAt } from "../../runtime/week.js";
 import { assertNoTurnRunning } from "../AI/simulationStatus.js";
 
+// Keep the other alternatives while the player queues one. Clear the
+// reading after a new scene, changed appointment or edit to the character,
+// even if the calendar has not moved. Use values because a save normalizes
+// the entire person again, including unchanged lists.
+export function ideaContext(person) {
+    if (!person?.ready) return "";
+    const { name, age, work, town, place, clock, goal, health, mood, money, gauges, sheet, skills,
+        agreed, asks, threads, pursuits, week, people, diary, facts, times } = person;
+    return JSON.stringify([
+        name, age, work, town, place, clock, goal, health, mood, money, gauges, sheet, skills,
+        agreed, asks, threads, pursuits, week?.hours, facts, times?.slice(0, 3),
+        people.map(one => [one.name, one.is, one.away, one.far, one.talk?.at(-1)]),
+        diary.slice(-5).map(page => [page.id, page.title, page.text, page.lines?.length, page.lines?.slice(-3)]),
+    ]);
+}
+
 // The timetable contains the rest of an ordinary week too. Only the
-// arrangements the player made in conversations belong in Under way.
+// arrangements the player made in conversations belong on the schedule.
 export function underWay(person, date) {
     const open = comingUp(person, { date }).filter(one => one.kind !== "agreed");
     const today = weekdayAt(date);
@@ -15,8 +32,10 @@ export function underWay(person, date) {
         .sort((a, b) => distance(a) - distance(b) || PARTS.indexOf(a.part) - PARTS.indexOf(b.part));
     // Agreed includes arrangements marked for cancellation. Their row
     // still appears, so the player can change their mind before the skip.
-    const count = weekly.length + open.length + person.agreed.length + person.pursuits.length;
-    return { open, weekly, count };
+    const agreed = [...(person.agreed ?? [])].sort((a, b) => Number(!a.day) - Number(!b.day)
+        || (a.day && b.day ? compareGameDates(a.day, b.day) : 0));
+    const count = weekly.length + open.length + agreed.length + person.pursuits.length;
+    return { open, weekly, agreed, count };
 }
 
 const fold = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");

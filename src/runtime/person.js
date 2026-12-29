@@ -66,6 +66,7 @@ const sum = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value
 export const ABOUT_MOST = 4000;
 export const PEOPLE_MOST = 16;
 export const PLANS_MOST = 4;
+export const GOAL_MOST = 300;
 // Normal is the original roll, including in saves made before this choice.
 export const canChooseApproach = text => !!text && !/[{}]/.test(text);
 const planChoice = plan => canChooseApproach(plan?.text) && ["careful", "bold"].includes(plan.approach) ? { approach: plan.approach } : {};
@@ -269,8 +270,12 @@ export const normalizePerson = (raw) => {
   const cups = standingsOf(raw.standings);
   const changes = recentChanges(raw.changes);
   const setupFacts = normalizeSetupFacts(raw.setupFacts);
+  const goal = typeof raw.goal === "string" ? clean(raw.goal, GOAL_MOST) : "";
   return {
     name, about: clean(raw.about, ABOUT_MOST), town: clean(raw.town, 80), ready: raw.ready === true,
+    // Private direction for occasional free hours. Never an action, a
+    // settled fact or part of the description other people receive.
+    ...(goal ? { goal } : {}),
     ...(styleOf(raw) ? { storyStyle: styleOf(raw) } : {}),
     // How far north they live, for the season (null: not known).
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
@@ -1023,7 +1028,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...matchOnPage(person, one.plan, one.point.date), ...(one.hangs ? { hangs: { ...(one.plan.match?.point ? { point: one.plan.match.point } : {}), went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
   for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind } : {}) });
-  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story });
+  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind } : {}) });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };

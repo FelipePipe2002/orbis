@@ -913,7 +913,14 @@ const createMainWindow = () => {
   });
   attachEditingContextMenu(win);
   win.webContents.on("render-process-gone", (_event, details) => handlePageGone(win, details, { quitting }));
-  win.once("ready-to-show", () => {
+  return win;
+};
+
+const revealWhenReady = (win) => {
+  const reveal = () => {
+    if (win.isDestroyed() || quitting) return;
+    win.removeListener("ready-to-show", reveal);
+    win.webContents.removeListener("did-finish-load", reveal);
     // The display mode chosen last time (installDesktopDisplayMode).
     if (currentDisplayMode !== "windowed") applyDisplayMode(win, currentDisplayMode);
     win.show();
@@ -924,8 +931,12 @@ const createMainWindow = () => {
     // together, that is what says they start (electron/bootstrap.cjs counts a
     // start that never gets here, and gives the set up after two).
     globalThis.__ohPayload?.confirm?.();
-  });
-  return win;
+    globalThis.__ohLocalDesktop?.start();
+  };
+  win.once("ready-to-show", reveal);
+  // The local shell can have its renderer running before the server is
+  // ready. A loaded page must not stay hidden if its first paint was missed.
+  if (localLauncher) win.webContents.once("did-finish-load", reveal);
 };
 
 // --- boot -------------------------------------------------------------------
@@ -1012,7 +1023,10 @@ const startServer = async () => {
   }
   // Both server.js and the loadURL below read this, so they cannot disagree.
   process.env.PORT = String(port);
-  await import(`file://${path.join(APP_ROOT, "server", "server.js").replace(/\\/g, "/")}`);
+  const { httpServer } = await import(`file://${path.join(APP_ROOT, "server", "server.js").replace(/\\/g, "/")}`);
+  // listen() is asynchronous. The renderer can be ready before the bind
+  // completes, especially when the host must first be resolved.
+  if (!httpServer.listening) await require("node:events").once(httpServer, "listening");
 };
 
 // An unsigned Mac app opened where it was downloaded, rather than from the
@@ -1124,8 +1138,12 @@ const boot = async () => {
     const { watchCheckout } = await import("../tools/local-desktop/watch.mjs");
     globalThis.__ohLocalDesktop = watchCheckout({ app, launcher: localLauncher, log: logMain });
   }
+  // Let Chromium bring up the local renderer while the server modules load.
+  // A second launch must not bring an empty window forward during that wait.
+  const openingWindow = localLauncher && createMainWindow();
   await startServer();
-  mainWindow = createMainWindow();
+  mainWindow = openingWindow || createMainWindow();
+  revealWhenReady(mainWindow);
   const port = process.env.PORT || 3000;
   // Not awaited: these are other origins than the one about to load, and
   // deleting gigabytes must not hold the window up.
@@ -1150,6 +1168,9 @@ const boot = async () => {
 // act on. "It does not launch" is what that looks like from outside. Whatever
 // went wrong, say it and stop.
 const reportFatalBootError = (error) => {
+  // server.js can already have reported a failed bind through __ohFatal
+  // before the awaited 'listening' event rejects with that same failure.
+  if (quitting) return;
   const message = String((error && error.message) || error || "Unknown error");
   logMain("error", "main.bootFailed", message, { code: error && error.code });
   const name = APP_NAME;

@@ -54,6 +54,42 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-personal-goals",
+    kind: "major",
+    date: "2027-01-14",
+    banners: [{
+      theme: "personalGoals",
+      title: "Your next move",
+      lead: "Want to become your team’s top scorer? Set a private short-term goal in Actions. It can inspire occasional events while you decide how to pursue it.",
+      sections: [
+        {
+          heading: "Make a plan",
+          icon: "flag",
+          items: [
+            "Choose Brainstorm actions for ideas based on your goal, recent events and commitments.",
+            "In Ideas, open a topic and pick a response to edit before adding it to Plans.",
+          ],
+        },
+        {
+          heading: "Follow through",
+          icon: "book",
+          items: [
+            "Find meetings, deadlines and promises in Schedule, then check Results to see how your plans went.",
+            "When you govern, expand an AI suggestion to compare possible orders.",
+          ],
+        },
+        {
+          heading: "Opening Orbis",
+          icon: "gear",
+          items: [
+            "The desktop launcher stays visible until the game window appears.",
+            "Some update checks now run after the window opens.",
+          ],
+        },
+      ],
+    }],
+  },
+  {
     id: "2027-01-character-creation",
     kind: "minor",
     date: "2027-01-13",

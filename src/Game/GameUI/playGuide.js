@@ -26,7 +26,7 @@ const life = [
     },
     {
         to: "chat", label: "Talk", icon: "chat", title: "Keep in touch",
-        text: "Choose someone you know in Talk. A conversation takes no game time. If you agree to meet regularly, check Actions → Under way for the day and place.",
+        text: "Choose someone you know in Talk. A conversation takes no game time. If you agree to meet regularly, check Actions → Schedule for the day and place.",
         example: "Could we meet here every Monday morning for a baking lesson?",
     },
 ];
@@ -71,7 +71,7 @@ export function guideTools({ person, social, fronts, espionage }) {
         ["viewer", "undo", "Events / Timeline", "Browse your history, compare stats and chats or preview a return to an earlier round."],
         ["results", "check", "Results", person ? "See which plans worked, failed or need more time." : "Check which orders took effect and why others failed."],
         ...(person ? [
-            ["going", "time", "Under way", "Find ongoing plans, appointments and weekly meetings."],
+            ["going", "time", "Schedule", "Find ongoing plans, appointments and weekly meetings."],
             ["me", "person", "Myself", "Check your stats, money and relationships, choose a skill to practise or review your story and rules."],
             ["chat", "chat", "Talk", "Find friends, reply to a request or arrange a meeting. Search old chats by name."],
         ] : [

@@ -49,7 +49,7 @@ const sheet = {
     "life-profile": { label: "See your profile", text: "Open your public Rostra profile. Use Talk for anything you only want one person to hear." },
     "life-confirm-result": { label: "Confirm result", text: "Copy this result from the diary to your character sheet. Check that the event really settled it before confirming." },
     "life-older-contacts": { label: "Older contacts", text: "Open Conversations and search for a person from earlier in your life. You can still read a conversation if the person is unreachable." },
-    "life-weekly": { label: "See weekly meetings", text: "Open Under way to see regular appointments, including the day, place and company." },
+    "life-weekly": { label: "See weekly meetings", text: "Open Schedule to see regular appointments, including the day, place and company." },
     "life-start-talk": { label: "Contact this person", text: "Open your conversation to answer a request, speak nearby or write to someone far away. You choose what to send." },
     "life-outing": {
         label: "Plan an outing",
@@ -75,7 +75,7 @@ const edit = {
 
 const actions = {
     // Plans and promises
-    "life-actions": { label: "Actions", text: "Plan what to try next. You can have up to four plans ready for a round." },
+    "life-actions": { label: "Plans", text: "Plan what to try next. You can have up to four plans ready for a round." },
     "life-write": {
         label: "Write a plan",
         text: "Say what you try, where you go and who is involved. Put directions for the storyteller in braces.",
@@ -97,7 +97,7 @@ const actions = {
         order: 30,
     },
     "life-going": {
-        label: "Under way",
+        label: "Schedule",
         text: "Check requests, promises, longer pursuits and regular meetings. Discuss a weekly meeting with the person involved to change it.",
         example: "Look here for that Monday lesson after the baker agrees.",
         order: 40,
@@ -132,7 +132,7 @@ const skip = {
 const reminders = {
     "life-answer": { label: "Answer a request", text: "Open the conversation with the person who asked. You can ask a question before agreeing to anything." },
     "life-plan-reminder": { label: "Plan it", text: "Turn a reminder into an editable draft. Check the date and add how you plan to follow through." },
-    "life-all-reminders": { label: "All open matters", text: "Open the Under way tab to see all your requests and commitments." },
+    "life-all-reminders": { label: "All open matters", text: "Open the Schedule tab to see all your requests and commitments." },
     "life-review-reminders": { label: "Check what is due", text: "Go back to Actions to review commitments that could fall inside this time skip." },
     "life-keep-draft": { label: "Keep my draft", text: "Dismiss the suggestion and keep the words you already wrote." },
     "life-replace-draft": { label: "Replace draft", text: "Put the suggested wording in the box in place of your draft. You can edit it before sending." },
@@ -157,7 +157,7 @@ const chat = {
     },
     "life-send": {
         label: "Send message",
-        text: "Send your words to this person and wait for a reply. Check Actions → Under way for any meeting you settle.",
+        text: "Send your words to this person and wait for a reply. Check Actions → Schedule for any meeting you settle.",
         example: "You can send with Enter or start a new line with Shift+Enter.",
         order: 30,
     },

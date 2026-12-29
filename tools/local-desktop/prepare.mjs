@@ -57,6 +57,18 @@ export function playable(previous) {
     previous.output.every(file => fs.existsSync(file));
 }
 
+// The installer loads the download client even to decide that an installed
+// runtime is current. Check the Windows runtime the EXE actually launches
+// first. A missing or mismatched installation still goes through install.js.
+function electronReady() {
+  const read = file => fs.readFileSync("node_modules/electron/" + file, "utf8");
+  try {
+    return read("path.txt") === "electron.exe" &&
+      read("dist/version").replace(/^v/, "") === JSON.parse(read("package.json")).version &&
+      fs.existsSync("node_modules/electron/dist/electron.exe");
+  } catch { return false; }
+}
+
 export async function prepare(running) {
   process.chdir(root);
   const npm = path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
@@ -78,7 +90,7 @@ export async function prepare(running) {
       run(npm, "install", "--no-save", "--include=dev", "--include=optional", "--no-audit", "--no-fund");
     }
     console.log("Checking Electron.");
-    run("node_modules/electron/install.js");
+    if (!electronReady()) run("node_modules/electron/install.js");
     if (previous.dependencies === dependencies && playable(previous)) {
       console.log("Opening the last complete build.");
       return "idle";

@@ -116,6 +116,13 @@ export function saveCharacter(world, original, draft) {
 
 export const lastCorrection = person => Math.max(0, ...list(person?.corrections).map(one => one.at));
 export function keepFieldEdits(rewound, current, since = lastCorrection(rewound)) {
+  // Both a scene takeback and a shorter replay of the last turn keep the
+  // player's current direction, even if they have since cleared it.
+  if (current && current.goal !== rewound.goal) {
+    rewound = { ...rewound };
+    if (current.goal) rewound.goal = current.goal;
+    else delete rewound.goal;
+  }
   const edits = list(current?.corrections).filter(edit => edit.at > since);
   if (!edits.length && !current?.customFields && !rewound?.customFields) return rewound;
   const person = { ...rewound, customFields: list(current.customFields), corrections: list(current.corrections) };
