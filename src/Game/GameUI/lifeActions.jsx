@@ -3,15 +3,15 @@
 // orderResults.jsx): their plans where a government has its orders, what came
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
 // saying who they are and the ballot. Time passes from the Timeline (time.jsx).
-import { Button, Icon, Label, Panel, Write } from "./orbis/parts.jsx";
+import { Button, Figure, Icon, Label, Meta, Panel, Tag, Write } from "./orbis/parts.jsx";
 import { GuidePreview } from "./GuideButton.jsx";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { isComposerSendKey } from "../../runtime/composerKeys.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
 import { useFollowersEnabled } from "../../runtime/gameFeatures.js";
-import { GOAL_MOST, PLANS_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords } from "../../runtime/person.js";
+import { GOAL_MOST, PLANS_MOST, ROUTINE_MOST, ballotOf, canChooseApproach, hasLived, isFirstTurn, moneyText, pageTold, sceneClosed, splitWords, withRoutine } from "../../runtime/person.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { getLibraryState } from "../../runtime/library.js";
 import { suggestDeeds, suggestStakes } from "../AI/gameplayLazy.js";
@@ -88,33 +88,62 @@ const Beginning = ({ person }) => {
     );
 };
 
-// A private direction for the story. Keep it out of the action draft and
-// the queue, including when a turn starts while a save is waiting its turn.
-function PersonalGoal({ goal = "", disabled, edit, onEdit, onSave }) {
-    if (edit === null) return (
-        <section className="personal-goal">
-            <Label><Icon name="flag" />Medium-term goal</Label>
-            <Button className="goal-choice" disabled={disabled} onClick={() => onEdit(goal)}>
-                {goal ? <span data-no-translate>{goal}</span> : <span>Set a goal (optional)</span>}
-                <Icon name="edit" />
-            </Button>
-        </section>
-    );
+// These two preferences share one editor. A player can leave a plan in
+// the composer and change either one without adding it to that plan.
+function PersonalDirection({ field, person, disabled, editing, onEdit, onSave }) {
+    const hint = useId();
+    const routine = field === "routine";
+    const label = routine ? "My routine" : "Medium-term goal";
+    const limit = routine ? ROUTINE_MOST : GOAL_MOST;
+    const value = person[field] || "";
+    const paused = routine && person.routinePaused;
+    const editingHere = editing?.field === field;
+    const text = editingHere ? editing.text : "";
+    const canSave = !disabled && text.trim() && text.trim() !== value;
+    const save = () => onSave(field, text.trim(), paused);
+    const choice = useRef(null);
+    const wasEditing = useRef(false);
+    useEffect(() => {
+        if (!editingHere && wasEditing.current) choice.current?.focus();
+        wasEditing.current = editingHere;
+    }, [editingHere]);
     return (
-        <section className="personal-goal">
-            <Label><Icon name="flag" />Medium-term goal</Label>
-            <Write aria-label="Medium-term goal" rows={2} maxLength={GOAL_MOST} autoFocus value={edit}
-                placeholder="What would you like to work toward?" disabled={disabled}
-                onChange={event => onEdit(event.target.value)}
-                onKeyDown={event => {
-                    if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); onEdit(null); }
-                }} />
-            <p className="life-guidance">Your character occasionally takes small steps toward this goal in their free time. Success is uncertain. Big decisions stay yours.</p>
-            <div className="goal-tools">
-                {goal && <Button quiet disabled={disabled} onClick={() => onSave("")}>Clear goal</Button>}
-                <Button disabled={disabled} onClick={() => onEdit(null)}>Cancel</Button>
-                <Button disabled={disabled || !edit.trim() || edit.trim() === goal} onClick={() => onSave(edit.trim())}>Save goal</Button>
+        <section className="personal-direction" data-life-direction={field}>
+            <div className="direction-head">
+                <Label><Icon name={routine ? "refresh" : "flag"} />{label}</Label>
+                {paused && <Tag tone="watch">Paused</Tag>}
+                {editingHere && <Meta><Figure>{text.length}/{limit}</Figure></Meta>}
+                {routine && value && !editingHere && (
+                    <Button quiet disabled={disabled || !!editing} onClick={() => onSave(field, value, !paused)}
+                        aria-label={paused ? "Resume routine" : "Pause routine"}>{paused ? "Resume" : "Pause"}</Button>
+                )}
             </div>
+            {editingHere ? <>
+                <Write aria-label={label} aria-describedby={hint} rows={routine ? 5 : 2} maxLength={limit}
+                    autoFocus value={text} disabled={disabled} dir="auto"
+                    placeholder={routine ? "On school days I go to class. After school I run or meet my friends." : "What would you like to work toward?"}
+                    onChange={event => onEdit({ field, text: event.target.value })}
+                    onKeyDown={event => {
+                        if (event.nativeEvent.isComposing) return;
+                        if (event.key === "Escape") { event.stopPropagation(); onEdit(null); }
+                        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (canSave) save(); }
+                    }} />
+                <p id={hint} className="life-guidance">{routine
+                    ? "Describe what you usually do and when. Your diary can show these moments when there’s time. Your plans come first."
+                    : "Your character occasionally takes small steps toward this goal in their free time. Success is uncertain. Big decisions stay yours."}</p>
+                <div className="goal-tools">
+                    {value && <Button quiet disabled={disabled} onClick={() => onSave(field, "")}>{routine ? "Clear routine" : "Clear goal"}</Button>}
+                    <Button disabled={disabled} onClick={() => onEdit(null)}>Cancel</Button>
+                    <Button disabled={!canSave} onClick={save}>{routine ? "Save routine" : "Save goal"}</Button>
+                </div>
+            </> : (
+                <Button ref={choice} className="goal-choice" disabled={disabled || !!editing} onClick={() => onEdit({ field, text: value })}
+                    data-guide-control={routine ? "life-routine" : "life-personal-goal"}
+                    aria-label={routine && value ? "Edit routine" : undefined} aria-describedby={routine && value ? hint : undefined}>
+                    {value ? <span id={hint} data-no-translate dir="auto">{value}</span> : <span>{routine ? "Describe your routine (optional)" : "Set a goal (optional)"}</span>}
+                    <Icon name="edit" />
+                </Button>
+            )}
         </section>
     );
 }
@@ -475,23 +504,31 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         await attempt(async () => { void previews.ask(await keepPlanDraft()); });
     };
     const analysis = usePlanIdeas(person, world?.life, date, turnRunning);
-    const [editing, setEditing] = useState(null);
+    const game = getLibraryState()?.activeGameId;
+    const [direction, setDirection] = useState(null);
+    const editing = direction?.game === game ? direction : null;
     const [saving, setSaving] = useState(false);
-    const saveGoal = async text => {
+    const edit = next => {
+        setError("");
+        setDirection(next && { ...next, game });
+    };
+    const saveDirection = async (field, text, paused = false) => {
         if (saving || turnRunning) return;
         setError("");
         setSaving(true);
         try {
             const result = await changePerson(now => {
                 assertNoTurnRunning();
+                if (getLibraryState()?.activeGameId !== game) throw new Error("No current character");
+                if (field === "routine") return withRoutine(now, text, paused);
                 const next = { ...now, goal: text };
                 if (!text) delete next.goal;
                 return next;
             });
             if (result === null) throw new Error("No current character");
-            setEditing(null);
+            setDirection(null);
         } catch {
-            setError("The goal could not be saved. Try again.");
+            setError(field === "routine" ? "The routine could not be saved. Try again." : "The goal could not be saved. Try again.");
         } finally {
             setSaving(false);
         }
@@ -501,7 +538,8 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
         setTab("ideas");
         if (!analysis.topics.length && !analysis.thinking) void analysis.ask();
     };
-    const blocked = full || turnRunning || saving || (tab === "actions" && editing !== null);
+    const writing = tab === "actions" && editing !== null;
+    const blocked = full || turnRunning || saving || writing;
     return (
         <>
         {person && (
@@ -517,7 +555,8 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
             {tab === "results" ? <Results person={person} onPlan={() => setTab("actions")} /> : tab === "going" ? <Going person={person} date={date} world={world} tasks={tasks} disabled={turnRunning} onSave={save} /> : (
                 <>
                 <div className="plan-scroll" key={tab}>
-                    {tab === "actions" && person.ready && <PersonalGoal goal={person.goal} disabled={saving || turnRunning} edit={editing} onEdit={setEditing} onSave={saveGoal} />}
+                    {tab === "actions" && person.ready && ["goal", "routine"].map(field =>
+                        <PersonalDirection key={field} field={field} person={person} disabled={saving || turnRunning} editing={editing} onEdit={edit} onSave={saveDirection} />)}
                     {!person.ready ? <Beginning person={person} /> : tab === "ideas" ? (
                         <Ideas analysis={analysis} person={person} disabled={blocked} onPick={offer} onAsk={analysis.ask} />
                     ) : (
@@ -529,11 +568,11 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
                         </>
                     )}
                 </div>
-                {person.ready && !turnRunning && !full && prompt}
-                {person.ready && <OrderComposer person boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
+                {person.ready && !writing && !turnRunning && !full && prompt}
+                {person.ready && !writing && <OrderComposer person boxRef={input} value={draft} onChange={write} maxLength={300} isTouch={isTouch} disabled={turnRunning || full} submitLabel="Add plan" onSubmit={add}
                     placeholder={full ? "Four plans are enough for now. Let some time pass." : world?.life?.ideas || "Write a plan"}
                     onKeyDown={(event) => { if (isComposerSendKey(event, { touch: isTouch })) { event.preventDefault(); void add(); } }} />}
-                {tab === "actions" && person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} saving={saving} />}
+                {tab === "actions" && person.ready && <TimeOn person={person} date={date} turnRunning={turnRunning} saving={saving || writing} />}
                 </>
             )}
             </Panel>

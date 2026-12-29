@@ -68,6 +68,18 @@ export const ABOUT_MOST = 4000;
 export const PEOPLE_MOST = 16;
 export const PLANS_MOST = 4;
 export const GOAL_MOST = 300;
+export const ROUTINE_MOST = 1200;
+// A player can put one habit on each line. Keep the boundaries when the
+// save is opened again. A cleared routine has no lingering pause flag.
+const routineFields = (text, paused) => {
+  const routine = typeof text === "string" ? text.trim().replace(/[ \t]+/g, " ").replace(/ *[\r\n]+ */g, "\n")
+    .slice(0, ROUTINE_MOST).replace(/[\uD800-\uDBFF]$/, "").trimEnd() : "";
+  return routine ? { routine, ...(paused === true ? { routinePaused: true } : {}) } : {};
+};
+export const withRoutine = (person, text, paused = false) => {
+  const { routine, routinePaused, ...rest } = person;
+  return { ...rest, ...routineFields(text, paused) };
+};
 // Normal is the original roll, including in saves made before this choice.
 export const canChooseApproach = text => !!text && !/[{}]/.test(text);
 const planChoice = plan => canChooseApproach(plan?.text) && ["careful", "bold"].includes(plan.approach) ? { approach: plan.approach } : {};
@@ -240,6 +252,7 @@ const normalizeEntry = (raw, standings) => {
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(raw.kind === "days" && clean(raw.dayKind, 24) ? { dayKind: clean(raw.dayKind, 24) } : {}),
     ...(raw.kind === "days" && raw.dayKind === "goal" && clean(raw.goalQuestion, 240) ? { goalQuestion: clean(raw.goalQuestion, 240) } : {}),
+    ...(raw.kind === "days" && raw.dayKind === "routine" && typeof raw.routineKey === "string" && /^[\w:.-]{1,64}$/.test(raw.routineKey) ? { routineKey: raw.routineKey } : {}),
     ...(joke ? { joke } : {}),
     ...keptMatch(raw.match, standings, hangs),
     ...(raw.tracking?.length ? { tracking: list(raw.tracking).map(trackingChanges).filter(changes => changes.length).slice(-80) } : {}),
@@ -278,6 +291,7 @@ export const normalizePerson = (raw) => {
     // Private direction for occasional free hours. Never an action, a
     // settled fact or part of the description other people receive.
     ...(goal ? { goal } : {}),
+    ...routineFields(raw.routine, raw.routinePaused),
     ...(styleOf(raw) ? { storyStyle: styleOf(raw) } : {}),
     // How far north they live, for the season (null: not known).
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
@@ -945,6 +959,23 @@ export const TOUCHES = Object.freeze({
 });
 export const CALLED_UP = "the army calls them up";
 
+// A saved preference alone earns nothing. A long skip can contain more
+// than one session, but replaying an incident or writing an extra page on
+// the same date never earns more practice. Only existing public skills fit.
+const routineSessions = (person, lived) => {
+  if (!person.routine || person.routinePaused) return [];
+  const sessions = new Map();
+  for (const page of [...list(lived?.between), lived?.days]) {
+    if (page?.dayKind !== "routine" || !visibleRecord(page) || !clean(page.title) || !clean(page.story)) continue;
+    const since = diffGameDays(lived.interruptedFrom, page.date);
+    if (since !== null && since >= 0 && since < lived.interruptedDays) continue;
+    if (!sessions.has(page.date) && list(person.skills).some(skill => visibleRecord(skill) && skill.name === page.routineSkill)) {
+      sessions.set(page.date, page.routineSkill);
+    }
+  }
+  return [...sessions.values()];
+};
+
 // The person after the days that passed. `lived`: { plans: [{ id, text, date,
 // went, who, feels, wants, paid, earned, named, title, story, comes, ask }], acts: [{
 // who, date, title, story, ask, wants, feels }], news: [{ date, title, story, does, mood }],
@@ -952,7 +983,8 @@ export const CALLED_UP = "the army calls them up";
 // (AI/personRequest.js). Money first: what falls due, then what each plan took.
 // `inflation` of the country, for pay and costs in its own money.
 export const practiceFor = (person, lived, days, lessonDays) => withPractice(person.skills, {
-  days, lessonDays, abilities: lived?.abilities,
+  days, lessonDays, abilities: lived?.abilities, sessions: routineSessions(person, lived),
+  interruptedDays: lived?.interruptedDays, interruptedLessons: lived?.interruptedLessons,
   learned: list(lived?.plans).filter(plan => plan.learned && !["impossible", "turned down"].includes(plan.went)).map(plan => ({ ...plan.learned, id: plan.id })),
   taught: name => Boolean(teacherOf(person, name)),
 });
@@ -1043,8 +1075,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...matchOnPage(person, one.plan, one.point.date), ...(one.hangs ? { hangs: { ...(one.plan.match?.point ? { point: one.plan.match.point } : {}), went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
-  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, week: one.week, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind } : {}) });
-  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind } : {}) });
+  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, week: one.week, ...chained(one), dayKind: one.dayKind, routineKey: one.routineKey });
+  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, dayKind: lived.days.dayKind, routineKey: lived.days.routineKey });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };
@@ -1057,14 +1089,14 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   // What they practised: by themselves, day by day, and by what they set out to do and were let do.
   const passed = Math.max(0, diffGameDays(from, to) ?? 0);
-  const { skills, grew } = practiceFor(person, lived, passed, lessonDays);
+  const { skills, grew, practiceDays } = practiceFor(person, lived, passed, lessonDays);
   for (const one of grew) {
     const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
     if (at >= 0 && one.extra > 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.extra });
     if (one.rose) entries.push({ id: `life-${round}-s${entries.length}`, date: to, round, kind: "skill", title: one.name, what: one.word });
   }
   // (Who does nothing else day and night pays for it.)
-  const driven = person.skills.some((skill) => skill.practice === "all") ? Math.min(4, passed / 7) : 0;
+  const driven = person.skills.some((skill) => skill.practice === "all") ? Math.min(4, practiceDays / 7) : 0;
   // (Hard times weigh on everybody: spirits come back to less.)
   const heavy = Math.min(26, hardTimes(person).reduce((all, time) => all + (time.level === 3 ? 14 : 6), 0));
   const calm = Math.min(1, Math.max(0, diffGameDays(from, to) ?? 0) / 30);

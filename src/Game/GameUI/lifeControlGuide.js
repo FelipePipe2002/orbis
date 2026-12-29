@@ -76,6 +76,8 @@ const edit = {
 const actions = {
     // Plans and promises
     "life-actions": { label: "Plans", text: "Plan what to try next. You can have up to four plans ready for a round." },
+    "life-personal-goal": { label: "Medium-term goal", text: "Choose something to work toward. Your character can take small steps in free moments." },
+    "life-routine": { label: "My routine", text: "Describe your usual activities once. They take no plan slots. Pause your routine to set it aside without losing your words." },
     "life-write": {
         label: "Write a plan",
         text: "Say what you try, where you go and who is involved. Put directions for the storyteller in braces.",

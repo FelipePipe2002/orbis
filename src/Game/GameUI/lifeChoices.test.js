@@ -90,6 +90,10 @@ test("idea context follows changed commitments and scenes but survives queuing a
     assert.equal(ideaContext(null), "");
     assert.equal(ideaContext(normalizePerson({ ...person, plans: [{ id: "p", text: "Practise." }] })), key);
     assert.notEqual(ideaContext({ ...person, goal: "Win the cup" }), key);
+    const training = { ...person, routine: "I practise after work." };
+    assert.notEqual(ideaContext(training), key);
+    assert.notEqual(ideaContext({ ...training, routinePaused: true }), ideaContext(training));
+    assert.equal(underWay(training, friday).count, underWay(person, friday).count);
     assert.notEqual(ideaContext({ ...person, diary: [{ ...person.diary[0], text: "A win." }] }), key);
     assert.notEqual(ideaContext(withMeeting(person, "Ada", { meeting: "Practice", weekday: "Monday" })), key);
     assert.notEqual(ideaContext({ ...person, asks: [] }), key);

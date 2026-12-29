@@ -15,7 +15,7 @@ export function ideaContext(person) {
     const { name, age, work, town, place, clock, goal, health, mood, money, gauges, sheet, skills,
         agreed, asks, threads, pursuits, week, people, diary, facts, times } = person;
     return JSON.stringify([
-        name, age, work, town, place, clock, goal, health, mood, money, gauges, sheet, skills,
+        name, age, work, town, place, clock, goal, person.routine, person.routinePaused, health, mood, money, gauges, sheet, skills,
         agreed, asks, threads, pursuits, week?.hours, facts, times?.slice(0, 3),
         people.map(one => [one.name, one.is, one.away, one.far, one.talk?.at(-1)]),
         diary.slice(-5).map(page => [page.id, page.title, page.text, page.lines?.length, page.lines?.slice(-3)]),

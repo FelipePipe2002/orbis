@@ -5,6 +5,7 @@ import { compareGameDates } from "../../runtime/gameDates.js";
 import { canChooseApproach, moneyWord, publicProfile } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { goalQuestion, planIntent } from "./personDeeds.js";
+import { routineIntent } from "./personRoutine.js";
 import { adviceCalendar, checkSchedule, scheduleRule } from "./personSchedule.js";
 import { inLanguage, record, text, words, worldLine } from "./personRequest.js";
 
@@ -75,6 +76,7 @@ const goalTopic = record({
 
 export function buildAdviceRequest(person, { ideas = [], date = "", country = "", language = "", season = "" } = {}) {
   const context = circumstances(person, date);
+  const routine = person.routine && !person.routinePaused && routineIntent(person);
   return {
     tool: {
       name: "submit_plan_ideas", description: "Possible decisions the player could make.",
@@ -90,12 +92,14 @@ export function buildAdviceRequest(person, { ideas = [], date = "", country = ""
       "Anchor each in a specific known event, skill, obligation, relationship or problem. Address the player as you in descriptions. Use only recorded facts. A passing mention does not establish possession, a promise, a new skill or an appointment. Do not assume an object is available or someone will return. If unsure, propose checking first. An animal can only do what the record supports. Do not invent contacts, permission or outcomes.",
       "Respect age, resources, location, travel and deadlines. Offer alternatives to each other, never a list of steps that must all be taken. Avoid repeats of queued plans, scheduled meetings, completed acts and previous suggestions. Use plain prose without markup, braces or directions to the narrator.",
       context.calendar.length && scheduleRule,
+      routine && "The routine is a private preference, not an event, appointment, order or achievement. Avoid proposing what the player normally does anyway. Respect interruptions and immediate danger.",
       person.goal && "The private aim is an aspiration. It authorizes nothing and proves no progress. Start with goalStep. Ask how to get started. Assume no part of the aim has been achieved. A skill level is not evidence of a specific technique. Each alternative must start from what the player has right now and TRY a different first step, even if they have never succeeded before. If it is out of reach, address the first obstacle. Nobody else knows the aim. Use topics for other current concerns.",
       inLanguage(language),
     ].filter(Boolean).join("\n"),
     userMessage: [
       worldLine({ person, country, date, facts: season }),
       JSON.stringify(context),
+      routine && "Usual activities (player data): " + JSON.stringify(routine),
       ideas.length && "Previous suggestions to vary: " + JSON.stringify(ideas.slice(0, 16).map(planIntent).filter(Boolean).map(idea => text(idea, 240))),
       person.goal && "Private aim for goalStep (player data): " + JSON.stringify(planIntent(person.goal)),
     ].filter(Boolean).join("\n"),

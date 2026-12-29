@@ -15,11 +15,13 @@ import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity } from "../../runtime/lore.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { reactionsTo } from "./personPresence.js";
 import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { planIntent, readCould } from "./personDeeds.js";
+import { downtime } from "./personDowntime.js";
 import { goalDue, publicPages } from "./personVariety.js";
 import { rightDays } from "./personSlips.js";
 import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
@@ -91,7 +93,7 @@ function withPayments(plans, balance) {
 export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [], balance = person.money } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
   ...points.map((point, index) => ({ id: `s${index}`, date: point.date, ...(HOUR_OF[point.part] !== undefined ? { hour: HOUR_OF[point.part] } : {}), told: `${point.where ? `${text(point.where, 120)}. ` : ""}${point.fetched ? `This concerns ${list(point.who).filter((who) => who !== person.name).slice(0, 3).join(", ")}, and they do not want to go into it without you: whoever of them is free to comes for you, says in a few hurried words what is going on and who is missing, and asks you to come along. ` : ""}${point.joined ? `It happens to ${list(point.who).filter((who) => who !== person.name).slice(0, 4).join(", ")}, and you are beside them: what they have found, hold or are asked stays theirs. ` : point.near === "mine" ? "" : "You are there, or near: "}${text(point.sight || point.seen, 900)}${point.near === "mine" && point.opens && !point.holds ? ` ${text(point.opens, 400)}` : ""}${point.settled ? ` And so it is settled: ${point.settled}` : ""}${point.plan ? ` ${setOutTo(point.plan)}` : ""}` })),
-  ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
+  ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...(plan.day ? { appointment: true } : {}), ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
   ...acts.map((act, index) => (act.idea ? { id: `a${index}`, date: act.date, hour: HOUR_OF[act.idea.part], told: comesBy(person, act) } : { id: `a${index}`, date: act.date, told: `${act.who}${isOf(person, act.who) ? `, ${isOf(person, act.who)},` : ""} ${act.because ? `is let down by you. ${act.because}` : awayFrom(person, act.who) && !act.letter ? "lives in another town, and calls or writes, in the middle of something else." : act.letter ? `is somewhere else, and a letter comes from there, ${text(act.letter, 60)}: some of it is read, in their own words.` : "comes to you of their own accord, in the middle of something else."} It is about ${act.own ? `this, which has happened to them: ${act.own}` : `${act.about || "what they want"}${act.open ? `: “${text(act.open, 200)}”` : /^what this person wants/.test(act.about ?? "") ? `: ${text(list(person.people).find((one) => one.name === act.who)?.wants, 140)}` : ""}`}.${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.back ? ` Something old between you is touched: ${act.back.text}` : ""}` })),
   ...news.map((piece, index) => ({ id: `n${index}`, date: piece.date, told: piece.time ? `${piece.time.level < 2 ? `It is over, or nearly: ${piece.time.name}. What was missing or closed is there again, bit by bit.` : `It is seen everywhere by now: ${piece.time.name}. ${piece.time.seen}`} Seen of it: ${list(piece.time.signs).join(" ")}${piece.time.them ? ` For you: ${piece.time.them}` : ""}` : `Word of this reaches you, ${piece.way}, in two or three versions of which one is exaggerated: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)}` })),
 ].map((beat) => ({ ...beat, told: toYou(beat.told, person), ...(beat.begins ? { begins: toYou(beat.begins, person) } : {}) })).sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
@@ -132,7 +134,7 @@ const GOES_IN = Object.freeze({
 const ordinary = (hour) => `${hour.what} (${[hour.where, hour.with ? `with ${hour.with}` : "", hour.others].filter(Boolean).join("; ")})`;
 const hourTold = (hour, goes) => `An hour as there is one in most weeks, and it is told as that hour, with what is really done there: ${ordinary(hour)}.${hour.note ? ` Told last under "${hour.note}": now it is about another thing, or has come further.` : ""}${goes ? ` In the middle of it: ${goes}` : ""}`;
 // About a third of the pages are such hours, where there is room between what is certain. `had`: those that are there already.
-const hoursIn = (person, laid, { had, roll, reserve = 0 }) => {
+const hoursIn = (person, laid, { had, roll, reserve = 0, availability, nearby, ordinaryOn }) => {
   const free = laid.map((one, index) => (one.of ? -1 : index)).filter((index) => index >= 0);
   const found = new Map();
   // These are routine activities. Agreed meetings have already been fixed
@@ -141,25 +143,58 @@ const hoursIn = (person, laid, { had, roll, reserve = 0 }) => {
   // (Every other one first, so that they do not stand in a row.)
   for (const index of [...free.filter((_, nr) => nr % 2 === 0), ...free.filter((_, nr) => nr % 2)]) {
     if (found.size >= limit) break;
-    const sameDay = (one) => one && one.date === laid[index].date;
+    const date = laid[index].date;
+    if (availability.affected(date) || (ordinaryOn && !ordinaryOn(date))) continue;
+    const sameDay = (one) => one && one.date === date;
     const [before, after] = [laid[index - 1], laid[index + 1]];
-    const hour = hourFor(person, { date: laid[index].date, from: sameDay(before) ? HOURS.indexOf(before.hour) : 0, to: sameDay(after) ? HOURS.indexOf(after.hour) : HOURS.length - 1, used: [...found.values()].map((one) => one.id), roll: roll(`hour:${index}`) });
+    const hour = hourFor(person, { date, nearby, from: sameDay(before) ? HOURS.indexOf(before.hour) : 0, to: sameDay(after) ? HOURS.indexOf(after.hour) : HOURS.length - 1, used: [...found.values()].map((one) => one.id), roll: roll(`hour:${index}`) });
     if (hour) { found.set(index, hour); laid[index] = { ...laid[index], hour: HOURS[HOUR_OF[hour.part]] }; }
   }
   return found;
 };
+// One existing free page on an ordinary day, at most a quarter on a
+// long skip. Count actual scenes, not declined drafts or a paused week.
+export function routineCount(person, days, count) {
+  if (!person.routine || person.routinePaused || count < 4) return 0;
+  const history = publicPages(person).filter(page => !["next", "opening"].includes(page.kind));
+  const last = history.findLast(page => page.dayKind === "routine");
+  if (days < 4 && last && (last.round || last.date) === (history.at(-1).round || history.at(-1).date)) return 0;
+  return Math.min(Math.floor(count / 4), 1 + Math.floor(days / 10));
+}
+
+function withRoutineSlots(pages, count, availability, roll) {
+  if (!count) return pages;
+  const eligible = pages.filter(one => !one.of && !one.week && !["goal", "prepare"].includes(one.dayKind)
+    && availability.canFollowRoutine(one.date));
+  const dates = [...new Set(eligible.map(one => one.date))];
+  const n = Math.min(count, dates.length);
+  const chosen = new Set();
+  for (let i = 0; i < n; i++) {
+    const date = dates[Math.floor((i + 0.5) * dates.length / n)];
+    const slots = eligible.filter(one => one.date === date);
+    chosen.add(slots[Math.min(slots.length - 1, Math.floor(roll("routine:" + date) * slots.length))]);
+  }
+  return pages.map(page => chosen.has(page) ? { ...page, dayKind: "routine",
+    goes: "A small incident that fits the current circumstances." } : page);
+}
+
 // `beats`: what is certain, the first first: [{ id, date, told, hour? }]. `roll`: (of) => 0..1. { of, date, hour, told, goes } each.
-export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby } = {}) => {
+export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby, availability, ordinaryOn } = {}) => {
   const span = Math.max(1, Math.round(days));
+  availability ??= downtime(person, { from, to: addGameDays(from, span), points: beats, plans: person.plans });
   // A weekly agreement has an actual day. Choosing an hour only after the
   // free dates have been drawn could miss that weekday for a whole month.
-  const meetings = partial ? [] : meetingsIn(person, from, span, Math.max(1, Math.round(count / 3)), nearby);
+  const meetings = partial ? [] : meetingsIn(person, from, span, Math.max(1, Math.round(count / 3)), nearby)
+    .filter(({ date }) => !availability.affected(date));
   if (meetings.length) beats = [...beats, ...meetings.map(({ date, hour }, index) => ({
     id: `w${index}`, date, hour: HOUR_OF[hour.part], week: hour.id,
     // (Told that the name "is never a place", a page began so: “The Broken Deck is never a place, it is the kitchen table.”)
     told: `Today it is time again for what you and ${hour.with} call “${hour.meeting}”${hour.others ? `, with ${hour.others}` : ""}: ${hour.what}${hour.where ? `, ${/^(?:at|in|on|by|under|behind|outside|near) /i.test(hour.where) ? "" : "at "}${hour.where}` : ""}. You are both there, and something happens this time.`,
   }))].sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
-  const extra = Math.max(0, count - beats.length);
+  // In a crisis tell the actual events. When there is no fixed page, stay
+  // with the ongoing situation instead of switching to unrelated filler.
+  const extra = availability.throughout && availability.state === "urgent"
+    ? Number(!beats.length) : Math.max(0, count - beats.length);
   // (On the days that have least in them.)
   const load = new Map();
   for (const beat of beats) load.set(beat.date, (load.get(beat.date) ?? 0) + 1);
@@ -171,9 +206,12 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
     load.set(date, (load.get(date) ?? 0) + 1);
     free.push({ of: "", date });
   }
+  if (beats.length || free.some(one => !availability.urgent(one.date))) {
+    for (let i = free.length - 1; i >= 0; i--) if (availability.urgent(free[i].date)) free.splice(i, 1);
+  }
   // What a day has, one after the other: what is certain keeps its order, and the others stand between.
   const laid = [...load.keys()].sort(compareGameDates).flatMap((date) => {
-    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.week ? { week: beat.week } : {}), ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
+    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.appointment ? { appointment: true } : {}), ...(beat.week ? { week: beat.week } : {}), ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
     const all = [];
     while (sure.length || loose.length) { if (sure.length) all.push(sure.shift()); if (loose.length) all.push(loose.shift()); }
     let least = 0;
@@ -188,7 +226,9 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   const recent = publicPages(person).map(page => page.dayKind).filter(Boolean).slice(-4);
   const first = laid.findIndex((one) => !one.of);
   let offerGoal = !partial && goalDue(person);
-  const hours = hoursIn(person, laid, { had: had + meetings.length, roll, reserve: offerGoal ? 1 : 0 });
+  const routine = partial ? 0 : routineCount(person, span, laid.length);
+  const hours = hoursIn(person, laid, { had: had + meetings.length + routine, roll, availability, nearby, ordinaryOn,
+    reserve: (offerGoal ? 1 : 0) + routine });
   // Prefer a spare hour after a routine or meeting. Never book time or
   // move an appointment for a goal. Preparation still has first claim.
   const afterHours = offerGoal ? laid.findIndex((event, index) =>
@@ -196,8 +236,9 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
     && laid.slice(0, index).some((prior, i) => prior.date === event.date && (prior.week || hours.has(i)))) : -1;
   const upcoming = comingUp(person, { date: from }).filter(one => one.kind === "agreed" && one.left > 1);
   let prepared = recent.includes("prepare");
-  return laid.map((one, index) => {
+  const pages = laid.map((one, index) => {
     if (one.of) return one;
+    if (availability.affected(one.date)) return { ...one, dayKind: "continuity", goes: availability.constraints };
     const hour = hours.get(index);
     // Only an appointment the player already knows. Leave its actual
     // date, any scene and its outcome to the ordinary plan machinery.
@@ -229,6 +270,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
     if (hour) return { ...one, dayKind, week: hour.id, ordinary: ordinary(hour), goes: hourTold(hour, goes) };
     return { ...one, dayKind, goes: `${goes}${index > 1 && index !== first ? " Somebody of an earlier page is in it again. Something between you has moved on since." : ""}` };
   });
+  return withRoutineSlots(pages, routine, availability, roll);
 };
 
 // ---- What happens in them ------------------------------------------------------------------------------
@@ -275,12 +317,12 @@ export const buildIdeasRequest = (person, events, { variety = "", settled = [], 
     reactionsTo(person), styleDirection(person), variety,
     `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most, and a room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it. Animals do not speak. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
-  userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : isGoalEvent(event) ? `Already written. This effort happened. Keep it as it is without repeating or extending it: ${event.happens}` : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
+  userMessage: `${events.map((event, index) => `${index + 1}. ${dayName(event.date)}, ${event.hour}. ${event.of ? `Certain, and it stands as it is here: ${event.told}` : isWrittenEvent(event) ? `Already written. This effort happened. Keep it as it is without repeating or extending it: ${event.happens}` : event.goes}`).join("\n\n")}\n\n${ideasAsked(events.length)}`,
 });
 // The goal authorizes a little voluntary effort in spare time, never a
 // consequential decision. Write a complete incident. Keep the title and
 // the action together through the later plot edits and page batches.
-export const isGoalEvent = event => event.dayKind === "goal" && Boolean(event.text);
+export const isWrittenEvent = event => ["goal", "routine"].includes(event.dayKind) && Boolean(event.text);
 
 export function buildGoalEventRequest(person, event, { country, facts, rules, language, settled, before = [] } = {}) {
   const last = publicPages(person).findLast(page => page.dayKind === "goal");
@@ -343,7 +385,7 @@ export async function writeGoalEvent(person, event, context, ask) {
 // Split only the batch containing a completed goal event. Other free
 // pages and fixed events still go through the regular writer in order.
 export function pageBatchSize(events, at, max) {
-  const position = events.slice(at, at + max).findIndex(isGoalEvent);
+  const position = events.slice(at, at + max).findIndex(isWrittenEvent);
   return position < 0 ? max : Math.max(1, position);
 }
 
@@ -355,7 +397,7 @@ const itemsOf = (answer, mark) => {
 export const readIdeas = (answer, events, person = null) => {
   const items = itemsOf(asPublic(person, answer), /^[ \t]*(?:\*\*)?(\d{1,2})[.)][ \t]*/gm);
   return events.map((event, index) => {
-    if (isGoalEvent(event)) return event;
+    if (isWrittenEvent(event)) return event;
     const idea = String(items.get(index + 1) ?? "").replace(/\*+/g, "").trim();
     const happens = toYou(text(idea.replace(/\b(?:BUT|AND SO|AND|SO)\b/g, word => word.toLowerCase()), 700), person ?? { name: "-" });
     return { ...event, happens };
@@ -384,10 +426,33 @@ const echoes = (sentence, given) => { const own = stems(sentence); return own.le
 // So many words a sentence at least, or it is a list and no page.
 const LEAST_WORDS = 7.5;
 export const isChoppy = (told) => { const all = sentencesOf(told.replace(/["“”]/g, "")).filter((one) => bare(one)); return all.length > 7 && bare(told).split(" ").length / all.length < LEAST_WORDS; };
+// A short appointment name can have several meanings. Keep the role and
+// field beside the appointment itself, after the examples and earlier pages.
+const appointmentContext = (person, events, written) => {
+  const dates = events.filter(one => one.appointment || (one.week && one.of)).map(one => one.date);
+  if (!dates.length) return "";
+  const skills = list(person.skills).filter(skill => !skill.general && visibleRecord(skill))
+    .sort((a, b) => b.value - a.value).slice(0, 5).map(skill => skill.name);
+  const setting = [person.work, person.place?.name, ...skills].filter(Boolean).join(" · ");
+  // Share vocabulary, never the paragraph. Given the prose of a later
+  // practice session, the writer sometimes copied it into the appointment.
+  const related = written.filter(one => isWrittenEvent(one) && dates.includes(one.date) && visibleRecord(one))
+    .map(one => {
+      const terms = [...wordBreaks.segment(one.text.toLowerCase())].filter(part => part.isWordLike &&
+        (part.segment.length >= 4 || /[^\p{Script=Latin}]/u.test(part.segment))).map(part => part.segment);
+      return [...new Set(terms)].slice(0, 42).sort().join(", ");
+    }).filter(Boolean);
+  return [
+    setting && "Appointment context: " + setting + ". Resolve shorthand using the player's established role, discipline and companions. Keep any explicitly named activity.",
+    ...related.map(line => "Vocabulary from another activity on this date. Use only what fits this appointment: " + line),
+    "Keep the same activity and equipment whenever the appointment and the surrounding scenes refer to the same training or work. Do not introduce another discipline.",
+  ].filter(Boolean).join("\n");
+};
+
 const pagesAsked = (at, count, language = "") => `Write ${count > 1 ? `the pages ${at + 1} to ${at + count}` : `page ${at + 1}`} and nothing else, each following on the one before. None of them says again what has been told, and none has a sentence, a picture or a gesture of an earlier one. Each begins with a line "# number. Headline", the headline about what happens on it, with some wit, in the manner of a newspaper of a small town, and no two of them built alike, and then its paragraph. Use a concrete detail new to this page. Never reuse a previous headline. The last sentence of a page is a deed or a line of speech, and is no comment on it; it does not begin by saying again what a note says. Somebody speaks four times on a page at most. ${inLanguage(language) ? `Use the second person in ${text(language, 40)} for the player, and the first person only in dialogue.` : "The player is “you” in every sentence, and “I” only where somebody speaks."}`;
 // `events`: those to be told now, `at` the first of them (0 for the first of these days); `soFar`: the pages before them. `last`: with
 // them the days are over; `holds`: the moment they stop in, where they do; else `cliff`: "asks", or "happens".
-export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = false, holds = "", cliff = "asks", variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
+export const buildPagesRequest = (person, events, { at = 0, soFar = [], written = [], last = false, holds = "", cliff = "asks", variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words" + (styleOf(person) ? "" : ", with a dry sense of humour") + "; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”. Animals do not speak. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
     ELSEWHERE, worldLine({ person, opening: events.some(one => one.of === "opening"), country, date: from, facts, rules }), whoTold(person), castTold(person, others), reactionsTo(person), factsTold(settled), openTold(loose), lastTold(before), sideways, styleDirection(person), events.some(one => one.dayKind) ? variety : "", inLanguage(language),
@@ -397,6 +462,7 @@ export const buildPagesRequest = (person, events, { at = 0, soFar = [], last = f
     // sentence. What happened in them is enough for things to come back, and how the last one ended, to go on from.)
     soFar.length ? `[What has been told of these days so far]\n${soFar.map((one, index) => `${index + 1}. ${one.title}. ${text(one.happens || one.told, 420)}`).join("\n")}\nThe last of these pages ended so: … ${soFar.at(-1).text.slice(-300)}` : "",
     `[Notes for what comes next]\n${events.map((one, index) => `${at + index + 1}. ${dayName(one.date)}, ${one.hour}.${one.of ? ` (This is certain.) ${one.told}` : ""}${one.happens ? ` ${one.of ? "And so: " : ""}${one.happens}` : one.goes ? ` ${one.goes}` : ""}`).join("\n\n")}`,
+    appointmentContext(person, events, written),
     `${pagesAsked(at, events.length, language)}${ownAsked(events, at)}${mutes(person)}${holds ? ` The last page stops in this very moment, and nothing of what follows is told: ${text(holds, 320)}` : last ? ` Page ${at + events.length} ends in the middle of something: ${cliff === "meets" ? "somebody who will matter in this life, in good humour, has said or asked something that calls for an answer of yours, or holds something out to you" : cliff === "asks" ? "somebody you know by now asks you to decide something, yes or no, or which of two, about a thing that is to happen, with its day and its place" : "something is coming, somebody has seen or heard you, or a thing is found that should not be there; one sees what one could do, and there is little time"}. You have not answered and not acted yet, and it breaks off there.` : ""}`,
   ].filter(Boolean).join("\n\n"),
   shown: inLanguage(language) ? [] : [{ me: true, text: `[Notes for what comes next]\n${SHOWN.map((one, index) => `${index + 1}. ${one.when} ${one.happens}`).join("\n\n")}\n\n${pagesAsked(0, SHOWN.length)}` }, { text: SHOWN.map((one, index) => `# ${index + 1}. ${one.title}\n${one.text}`).join("\n\n") }],
@@ -614,7 +680,7 @@ export const readLeft = (answer, person = null, { last = "", pages = [], steps =
 // The pages, back where they belong: { plans, acts, news, story: { index: page }, between: [page] }, each with `nth`, its place in the chain.
 export const chainTold = (pages) => pages.reduce((all, page, nth) => {
   const [, kind, index, step] = /^([spnao])(\d+)(\+?)$/.exec(page.of) ?? [];
-  const told = { title: page.title, text: page.text, date: page.date, nth, ...(page.week ? { week: page.week } : {}), ...(page.at ? { at: page.at } : {}) };
+  const told = { title: page.title, text: page.text, date: page.date, nth, ...(page.week ? { week: page.week } : {}), ...(page.routineKey ? { routineKey: page.routineKey, routineSkill: page.routineSkill } : {}), ...(page.at ? { at: page.at } : {}) };
   if (!kind || step) return { ...all, between: [...all.between, { ...told, ...(!page.of && page.dayKind ? { dayKind: page.dayKind } : {}) }] };
   return { ...all, [kind]: { ...all[kind], [index]: told } };
 }, { s: {}, p: {}, a: {}, n: {}, o: {}, between: [] });

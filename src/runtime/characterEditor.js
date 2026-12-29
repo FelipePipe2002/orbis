@@ -118,10 +118,13 @@ export const lastCorrection = person => Math.max(0, ...list(person?.corrections)
 export function keepFieldEdits(rewound, current, since = lastCorrection(rewound)) {
   // Both a scene takeback and a shorter replay of the last turn keep the
   // player's current direction, even if they have since cleared it.
-  if (current && current.goal !== rewound.goal) {
+  const preferences = ["goal", "routine", "routinePaused"];
+  if (current && preferences.some(key => current[key] !== rewound[key])) {
     rewound = { ...rewound };
-    if (current.goal) rewound.goal = current.goal;
-    else delete rewound.goal;
+    for (const key of preferences) {
+      if (current[key]) rewound[key] = current[key];
+      else delete rewound[key];
+    }
   }
   const edits = list(current?.corrections).filter(edit => edit.at > since);
   if (!edits.length && !current?.customFields && !rewound?.customFields) return rewound;

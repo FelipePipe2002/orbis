@@ -25,6 +25,7 @@ import { ESPIONAGE_2_CHROME } from "./espionage2Chrome.js";
 import { FIELD_GUIDE_CHROME } from "./fieldGuideChrome.js";
 import { DESK_CHROME } from "./mapmakersDeskChrome.js";
 import { MUSIC_CHROME } from "./musicChrome.js";
+import { MY_ROUTINE_CHROME } from "./myRoutineChrome.js";
 import { ORDINARY_LIFE_CHROME } from "./ordinaryLifeChrome.js";
 import { PERSONAL_GOALS_CHROME } from "./personalGoalsChrome.js";
 import { ROSTRA_CHROME } from "./rostraChrome.js";
@@ -34,6 +35,7 @@ import { THEMES_CHROME } from "./themesChrome.js";
 import { WARS_AND_FRONTS_2_CHROME } from "./warsAndFronts2Chrome.js";
 
 export const THEMES = Object.freeze({
+  myRoutine: { Page: lazy(() => import("./MyRoutine.jsx")), chrome: MY_ROUTINE_CHROME },
   personalGoals: { Page: lazy(() => import("./PersonalGoals.jsx")), chrome: PERSONAL_GOALS_CHROME },
   characterPresets: { Page: lazy(() => import("./CharacterPresets.jsx")), chrome: PRESETS_CHROME },
   characterJournal: { Page: lazy(() => import("./CharacterJournal.jsx")), chrome: JOURNAL_CHROME },

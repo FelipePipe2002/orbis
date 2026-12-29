@@ -288,6 +288,17 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **`else` is told to nobody else.** In view of whoever writes the pages it would happen on the next one.
 - A day by its name alone was a week late: each is named with how far off it is, "Sunday 26 July (in 2 days)".
 
+## My routine
+
+In **Actions → Plans**, **My routine** accepts up to 1,200 characters. Describe ordinary activities, the people involved and any conditions. For example, “On school days I attend my lessons. After school I run with friends. During holidays I practise the violin at home.” You can edit, pause, resume or clear the routine. A goal describes what you hope to achieve. A routine describes what you usually do. A plan sets out something you want the character to try on this turn.
+
+Orbis considers the routine when you advance time. A suitable moment may become a diary scene showing the activity and what happens during it. The writer can work a small discovery or conversation into that scene. It sees recent activities and the rest of the day so it can vary them. The saved paragraph stays private. A character who normally keeps a habit can still miss it. An unreported activity earns no credit simply because you wrote it in the box.
+
+- The routine uses spare room in the diary. It takes no plan slot and creates no appointment, debt or backlog. Short advances within a day skip routine scenes. A typical full day can show one, with a break after a round that already showed one. Longer jumps can sample several dates, at most a quarter of the available pages.
+- Existing commitments, story events and your plans keep priority. During a local emergency the usual week, informal visits, automatic goal practice and optional scenes wait. A distant war alone does not interrupt ordinary life. Recovery or travel can leave room for an activity that fits the restrictions. The simulator checks the situation again on the next advance.
+- The game checks dates, availability and simple calendar conditions. The AI interprets more complex conditions. Use a direct plan for a specific action or arrange a meeting for a fixed day.
+- A narrated practice session can count toward an existing skill. The same session cannot award a second gain on top of lessons, a training plan or automatic practice. Blocked days do not count toward automatic practice. Taking back a scene keeps your current routine and pause setting while removing credit for discarded practice.
+
 ## An ordinary week
 
 "Add everyday life events, to fill in the middle … while focusing on what the player wants and the lore develops, fill in the gaps to make it more immersive" (a player, 2026-12-25), and of any life, not of one. `runtime/week.js`, `AI/personWeek.js`; `hoursIn` in `AI/personChain.js`.
@@ -295,7 +306,7 @@ A key was still a riddle two weeks after its door had been opened, and a dragon 
 - **Each life has a week** (`person.week`): sixteen hours of it, each with what is done, where and with whom. The game names the hours ("Tuesday, in the evening", `HOURS_ASKED`), and the AI says what is done then: left to say the days itself, the 35B put a pupil's lessons on seven Wednesdays, and then everything on every working day. It thinks the week up from who they are, when and where; nothing in the code knows of lessons or shifts. Tried on a pupil, a repairer in Buenos Aires, a farmer of the year 1200 and a mother in Naples.
 - **It is asked once,** some 15 seconds, and again after four weeks or when the life is another (`weekKey`: work, home, town, and where a scenario's own world has them: a school year, the holidays). The last pages are in view then, so that new habits come into it, and what still fits stays.
 - **The game says which hour comes when** (`hourFor`): one that fits the day and the time of day, told longest ago, and with nobody who is away.
-- **About a third of the pages** are such hours, in the place of free ones, and two pages are always free (`FREE_LEAST`): in one week of Tomás seven of eight were owed, asked for or broken, and he wept over a floor. What is certain keeps its place, and the player's own plans stay the fullest. A scenario's everyday scenes (`scenesFor`) count among them.
+- **About a third of the pages** are such hours, in the place of free ones, and two pages are always free (`FREE_LEAST`): in one week of Tomás seven of eight were owed, asked for or broken, and he wept over a floor. What is certain keeps its place, and the player's own plans stay the fullest. A scenario's everyday scenes (`scenesFor`) count among them. The planner also reserves space for eligible player routines. During an emergency it can omit all optional pages.
 - **The hour is where, and something happens in it:** one line of `GOES_IN` goes into its middle. Without that a lesson was a description of a lesson.
 - **It remembers** what its last page was called, so that the next one is about another thing or has come further.
 

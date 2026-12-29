@@ -117,9 +117,9 @@ export const withWeek = (person, hours, { date, stage = "" }) => {
 // The hour of their week that fits into a day between two parts of it (`from` and `to`, places in PARTS), the one that was told longest
 // ago first; or null. `used`: ids. (With somebody who is not there now, it does not come.)
 const isThere = (person, one) => !one.with || person.people.some((other) => other.name === one.with && !other.far && !other.away);
-export const hourFor = (person, { date, from = 0, to = PARTS.length - 1, used = [], roll = 0 }) => {
+export const hourFor = (person, { date, from = 0, to = PARTS.length - 1, used = [], roll = 0, nearby }) => {
   const day = weekdayAt(date);
-  const free = list(person.week?.hours).filter((one) => !one.meeting && !used.includes(one.id) && one.days.includes(day) && PARTS.indexOf(one.part) >= from && PARTS.indexOf(one.part) <= to && isThere(person, one));
+  const free = list(person.week?.hours).filter((one) => !one.meeting && !used.includes(one.id) && one.days.includes(day) && PARTS.indexOf(one.part) >= from && PARTS.indexOf(one.part) <= to && isThere(person, one) && (!nearby || !one.with || nearby(person.people.find(other => other.name === one.with), date)));
   if (!free.length) return null;
   const oldest = [...free].sort((a, b) => (a.last && b.last ? compareGameDates(a.last, b.last) : Number(Boolean(a.last)) - Number(Boolean(b.last))))[0].last;
   const open = free.filter((one) => one.last === oldest);

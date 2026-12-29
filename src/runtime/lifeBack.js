@@ -8,7 +8,7 @@
 //   until time passes.
 //   A page of the days that have just passed: these end with it, and what came after never was (cutDays; AI/gameplay.js goBackTo).
 import { keepFieldEdits, lastCorrection } from "./characterEditor.js";
-import { compareGameDates } from "./gameDates.js";
+import { compareGameDates, diffGameDays } from "./gameDates.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
@@ -146,6 +146,13 @@ export const cutDays = (days, pages, { upTo }) => {
   const { lived } = days;
   const ids = {};
   const next = { ...lived };
+  // A later emergency must not cancel the earlier lessons on a shorter
+  // replay. Only the part of its date range still in the story is kept.
+  const since = diffGameDays(lived.interruptedFrom, date);
+  if (since !== null && lived.interruptedDays > 0) {
+    next.interruptedDays = Math.max(0, Math.min(lived.interruptedDays, since + 1));
+    if (Number.isFinite(lived.interruptedLessons)) next.interruptedLessons = Math.min(next.interruptedDays, lived.interruptedLessons);
+  }
   for (const key of ["plans", "acts", "news", "others", "between"]) {
     // A plan played on a story page has no page of its own. On a day with
     // several pages, the date alone can keep a plan the player just undid.

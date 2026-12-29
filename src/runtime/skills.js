@@ -144,7 +144,13 @@ export const leanOfGap = (gap) => (gap === null ? 0 : within(gap / 55, -0.42, 0.
 const TAUGHT = 1.4;
 // The ordinary timetable divides the day among several subjects.
 const LESSON = 0.12;
-export const withPractice = (skills, { days = 0, lessonDays = days, learned = [], taught = () => false, abilities = [], earn = true } = {}) => {
+export const withPractice = (skills, { days = 0, lessonDays = days, interruptedDays = 0, interruptedLessons, sessions = [], learned = [], taught = () => false, abilities = [], earn = true } = {}) => {
+  // A crisis suspends the ordinary timetable, including the strain of
+  // training day and night. Plans that actually took place keep their time.
+  const blocked = Number.isFinite(interruptedDays) ? within(Math.floor(interruptedDays), 0, days) : 0;
+  const missed = Number.isFinite(interruptedLessons) ? within(Math.floor(interruptedLessons), 0, blocked) : blocked;
+  const practiceDays = days - blocked;
+  const rehearsed = sessions.slice(0, practiceDays);
   const all = [...list(skills)];
   for (const one of learned) {
     const name = clean(one.name, SKILL_NAME_MOST);
@@ -156,12 +162,17 @@ export const withPractice = (skills, { days = 0, lessonDays = days, learned = []
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
     const now = found ? { ...skill, talent: startingTalent(skill, found.talent) } : skill;
-    const lessons = skill.lesson ? LESSON * within(lessonDays, 0, days) : 0;
-    const routine = (PRACTICE[skill.practice] ?? 0) * days;
+    const lessons = skill.lesson ? LESSON * within(lessonDays - missed, 0, practiceDays) : 0;
+    const [plan] = plans.sort((a, b) => daysOfPractice(b.hours, days) - daysOfPractice(a.hours, days));
+    const planned = daysOfPractice(plan?.hours, days);
+    // One narrated session counts once however long the skip was. A class
+    // that was already credited cannot also earn a second dose of practice,
+    // and the diary still attributes a planned session's gain to the plan.
+    const scene = !lessons && !planned ? PRACTICE.some * rehearsed.filter(name => name === skill.name).length : 0;
+    const routine = Math.max(scene, (PRACTICE[skill.practice] ?? 0) * practiceDays);
     const guidance = taught(skill.name) ? TAUGHT : 1;
     const gain = effort => practised(now, (lessons + effort) * guidance);
-    const [plan] = plans.sort((a, b) => daysOfPractice(b.hours, days) - daysOfPractice(a.hours, days));
-    const value = gain(Math.max(routine, daysOfPractice(plan?.hours, days)));
+    const value = gain(Math.max(routine, planned));
     if (value > skill.value) {
       const [before, after] = [levelOf(skill.value, skill.general).word, levelOf(value, skill.general).word];
       grew.push({ name: skill.name, by: round2(value - skill.value), value, word: after, rose: before !== after, ...(plan?.id ? { id: plan.id, extra: round2(value - gain(routine)) } : {}) });
@@ -175,5 +186,5 @@ export const withPractice = (skills, { days = 0, lessonDays = days, learned = []
     });
     return { ...now, value, was: skill.value, ...(earned.length ? { abilities: [...list(now.abilities), ...earned] } : {}), ...(kept && !skill.practice ? { practice: kept.hours === "now and then" ? "some" : "daily" } : {}) };
   });
-  return { skills: normalizeSkills(next), grew, crossed };
+  return { skills: normalizeSkills(next), grew, crossed, practiceDays };
 };

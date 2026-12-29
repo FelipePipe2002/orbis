@@ -17,15 +17,21 @@
     padding: 4px var(--orb-4) 16px; overflow-y: auto; overscroll-behavior: contain;
 }
 .plan-scroll > * { flex: none; min-width: 0; }
-.plan-scroll .personal-goal .orb-label { margin-bottom: 6px; }
-.personal-goal .goal-choice {
+.direction-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--orb-1); margin-bottom: var(--orb-1); }
+.direction-head .orb-label { flex: 1 1 auto; margin: 0; }
+.direction-head > .orb-button { padding-inline: var(--orb-2); }
+.personal-direction .goal-choice {
     width: 100%; padding: 10px 12px; min-height: 44px; line-height: 1.55; text-align: start;
     justify-content: space-between; gap: 14px; background: var(--orb-sunken); border-color: var(--orb-line);
 }
-.personal-goal .goal-choice:enabled:hover { background: var(--orb-hover); border-color: var(--orb-brass-lit); }
+.personal-direction .goal-choice:enabled:hover { background: var(--orb-hover); border-color: var(--orb-brass-lit); }
 .goal-choice span:not([data-no-translate]) { color: var(--orb-muted); font-style: italic; }
 .goal-choice span[data-no-translate] { font-size: var(--orb-base); white-space: pre-wrap; }
-.personal-goal .life-guidance { margin-block: 6px; }
+.personal-direction .life-guidance { margin-block: 6px; }
+.personal-direction .orb-write { line-height: 1.65; max-height: min(35vh, 18rem); }
+[data-life-direction="routine"] .goal-choice span[data-no-translate] {
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line;
+}
 .goal-tools, .idea-toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
 }

@@ -54,6 +54,34 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-my-routine",
+    kind: "major",
+    date: "2027-01-17",
+    banners: [{
+      theme: "myRoutine",
+      title: "Your everyday life",
+      lead: "A lesson, a morning run or an evening with friends can become a story in your diary.",
+      sections: [
+        {
+          heading: "My routine",
+          icon: "book",
+          items: [
+            "Open Plans in Actions and describe what you usually do, when and with whom.",
+            "Your routine leaves all four plan slots free. Edit, pause or clear it whenever you like.",
+          ],
+        },
+        {
+          heading: "When life gets busy",
+          icon: "sun",
+          items: [
+            "Your plans come first. Familiar activities can fill quieter moments.",
+            "If you’re caught in a battle, your routine waits until it’s safe again.",
+          ],
+        },
+      ],
+    }],
+  },
+  {
     id: "2027-01-goal-reminders",
     kind: "minor",
     date: "2027-01-16",
