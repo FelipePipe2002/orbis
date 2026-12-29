@@ -4,6 +4,7 @@ import { ROUTINE_MOST, hash, publicProfile, splitWords } from "../../runtime/per
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
+import { sceneTail } from "./personVariety.js";
 import { animalGuide, animalPassage } from "./animalIdentity.js";
 import { factsTold, readGoalEvent } from "./personChain.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
@@ -97,7 +98,8 @@ export function buildRoutineRequest(person, event, context = {}) {
     systemPrompt: asPublic(person, brief),
     userMessage: asPublic(person, [
       [dayName(event.date), event.hour].filter(Boolean).join(", "),
-      before.length && "Recently: " + before.filter(visibleRecord).slice(-3).map(page => text(publicText(page.text), 220)).join(" "),
+      before.length && "Already happened, most recent last. Respect the outcome and do not repeat it:\n" + before.filter(visibleRecord).slice(-3)
+        .map(page => publicText(page.ending) || sceneTail(publicText(page.text), 220)).join("\n"),
       occupied.length && "Already covered, do not repeat: " + occupied.map(one => text(publicText(one), 220)).join(" / "),
       last.length && "Vary these recent routine scenes: " + last.map(page => text(publicText(page.title), 90)).join(" / "),
       "Private routine: " + JSON.stringify(routineIntent(person)),

@@ -1,11 +1,28 @@
 /*! Orbis — variety in the free hours of a life, AGPL-3.0-or-later (see LICENSE). */
-import { visibleRecord } from "../../runtime/recordVisibility.js";
-import { hash } from "../../runtime/person.js";
+import { asPublic } from "../../runtime/lore.js";
+import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { hash, pageTold } from "../../runtime/person.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const prose = new Set(["plan", "people", "story", "opening", "days", "next", "heard"]);
 export const publicPages = person => list(person.diary).filter(page =>
   visibleRecord(page) && prose.has(page.kind) && page.text && list(page.lines).every(visibleRecord));
+
+export const sceneTail = (text, limit) => text.length <= limit ? text : "… " + text.slice(-limit).replace(/^\S{1,32}\s+/, "");
+
+// A page can start with a problem the player solved by stepping in. Keep
+// the last exchange together, even when the opening or the reply was long.
+export const recentPages = person => publicPages(person).slice(-6).map(entry => {
+  const lines = list(entry.lines).map(line => ({ ...line, says: publicText(line.says) }));
+  const title = publicText(entry.title);
+  const page = { ...entry, title, text: publicText(entry.text), lines, turned: publicText(entry.turned) };
+  const at = lines.findLastIndex(line => line.me);
+  const text = pageTold(page, 1400);
+  if (at < 0) return { date: entry.date, title, text };
+  const outcome = lines.slice(at + 1).map(line => line.who && line.says ? `${line.who}: ${line.says}` : line.says).concat(page.turned).filter(Boolean).join(" ");
+  const ending = ["Player: " + lines[at].says.slice(0, 600), outcome && "Outcome: " + sceneTail(outcome, 420)].filter(Boolean).join("\n");
+  return { date: entry.date, title, text, ending: asPublic(person, ending) };
+});
 
 // Count distinct turns in the visible diary. Ten events in a busy round,
 // a continued conversation and a discarded draft cannot hurry the next

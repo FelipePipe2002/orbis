@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlay, SCENE_MOST, buildEndRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar, spokenByPlayer } from "./personScene.js";
+import { readPlay, SCENE_MOST, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar, spokenByPlayer } from "./personScene.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildNextRequest, readNext } from "./personNext.js";
 
@@ -128,6 +128,46 @@ test("what hangs in the balance says how it stands, moves with the player, and i
   assert.match(buildEndRequest(carlos, match, {}).userMessage, /would have ended so: They lose/);
   assert.deepEqual(readEnd({ stands: "it ends well for them", told: "They won by one goal, which was his." }), { went: "done", told: "They won by one goal, which was his." });
   assert.equal(readEnd({ stands: "x" }), null);
+});
+
+test("the draft and the referee ask about the situation, reserving the score for a match", () => {
+  const lesson = { ...page(), hangs: { went: "part" } };
+  const ask = entry => {
+    const request = buildSceneRequest(carlos, entry, "Stop!", { story: { along: [] } });
+    return [buildPlayRequest(carlos, entry, request).userMessage, request.tool.schema.properties.stand.description];
+  };
+  for (const prompt of ask(lesson)) {
+    assert.match(prompt, /visible change/);
+    assert.doesNotMatch(prompt, /the score|the lead|time left/);
+  }
+  for (const prompt of ask({ ...lesson, match: { id: "cup" } })) assert.match(prompt, /the score/);
+  assert.match(buildSceneRequest(carlos, lesson, "Stop!", { played: "The ladder falls." }).systemPrompt, /Never announce a pause/);
+});
+
+test("a pause announcement reaches neither the second request nor the scene or its memory", () => {
+  const lesson = { ...page(), hangs: { went: "part" } };
+  const draft = readPlay("The game is paused. A glass ball rolls free.\nAna Lopez: Catch it!\nThe game is paused, the ball still rolls downhill.", carlos, lesson);
+  assert.equal(draft.comes, "A glass ball rolls free.");
+  assert.equal(draft.stand, "The ball still rolls downhill.");
+  const beat = readScene({
+    ...draft, comes: "The game is paused. A glass ball rolls free.",
+    scene: [...draft.scene, { who: "-", says: "The game is paused, awaiting your next move." }],
+    stand: "The game is paused. Ana holds the ball above her head.",
+    changed: "Ana paused the lesson. The game is paused. She caught the ball.",
+  }, carlos, "Stop!", lesson);
+  assert.deepEqual(beat.lines.map(line => line.says), ["A glass ball rolls free.", "Catch it!", "Ana holds the ball above her head."]);
+  assert.equal(beat.changed, "Ana paused the lesson. She caught the ball.");
+  assert.equal(readPlay("[Game paused]", carlos, lesson), null);
+  assert.equal(readScene({ scene: [{ who: "-", says: "The scene is paused." }] }, carlos, "Stop!", lesson), null);
+});
+
+test("a character can discuss a paused game, and an actual match can stop", () => {
+  const draft = readPlay("Ana Lopez: The game is paused. You can put the controller down.\nThe game is paused for an injury.", carlos, page());
+  const beat = readScene(draft, carlos, "What happened?", page());
+  assert.deepEqual(beat.lines.map(line => line.says), ["The game is paused. You can put the controller down.", "The game is paused for an injury."]);
+  const cup = { ...page(), hangs: { went: "part" }, match: { id: "cup" } };
+  const match = readPlay("Ana Lopez: Time out!\nThe game is paused. The score is two to one.", carlos, cup);
+  assert.equal(readScene(match, carlos, "What happened?", cup).lines.at(-1).says, "The game is paused. The score is two to one.");
 });
 
 test("a great moment goes where the player goes, and whoever is far away does not speak in it", () => {

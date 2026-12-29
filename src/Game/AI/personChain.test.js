@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStuck, entersMeetingName, beatsOf, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { isStuck, entersMeetingName, beatsOf, buildGoalEventRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 import { buildSaidRequest } from "./personTalk.js";
 
@@ -88,6 +88,23 @@ test("a day is not one page, and a month not thirty", () => {
   assert.deepEqual([0.5, 1, 2, 7, 30, 90].map((days) => eventsFor(days)), [2, 5, 7, 8, 9, 11]);
   assert.ok(eventsFor(1, 6) >= 8, "what is certain has something between");
   assert.equal(eventsFor(90, 30), 12);
+});
+
+test("an opening evening followed by a day in transit leaves no room for extra practice at either end", () => {
+  const person = { ...eli, goal: "Practise diving with a coach", routine: "I swim laps",
+    place: { name: "Hill Farm" }, diary: [{ date: "2031-03-02", kind: "opening", text: "It is night. You pack your bag." }] };
+  const departure = { id: "s0", date: "2031-03-03", hour: 0, told: "The ferry leaves." };
+  const arrival = { id: "s1", date: "2031-03-03", hour: 3, told: "The team checks in." };
+  const order = { id: "p0", date: "2031-03-02", told: "You leave a note for the caretaker." };
+  const beats = [order, departure, arrival];
+  const interval = { from: "2031-03-01", days: 2, count: 8, roll };
+  assert.deepEqual(layDays(person, beats, interval).map(page => page.of), ["p0", "s0", "s1"]);
+  const later = layDays(person, beats, { ...interval, days: 4 });
+  assert(later.some(page => !page.of));
+  assert(later.filter(page => !page.of).every(page => page.date > arrival.date));
+  const same = layDays(person, [], { ...interval, days: 1, partial: true });
+  assert(same.length && same.every(page => page.date === order.date));
+  assert.match(buildGoalEventRequest(person, { date: order.date }).userMessage, /Current location: Hill Farm/);
 });
 
 test("what is certain keeps its day and its order, and the rest stands on the days that have least", () => {
@@ -203,6 +220,24 @@ test("a list of small sentences is asked for once more, and taken the second tim
 test("the plan as it was put is no part of the page", () => {
   const [page] = readPages("# 1. The Copper\nYou set out to do this, in your own words: “I do my detention, and read every name on the cups.” The silver is cold, and Filch leans in the door with a rag of his own. “You’re missing a spot,” he says, and takes the cloth out of your hand to show you how one does it.", [{ date: "2001-02-01" }]);
   assert.match(page.text, /^The silver is cold/);
+});
+
+test("an attached plan cannot spill instructions into the middle of a story, even on retry", () => {
+  const instruction = "You have set out to do this, in your own words: “I ask for a lower starting height.”";
+  const pending = "It goes up to the moment on which it hangs, and how it ends is not known.";
+  const event = { of: "s0", date: "2001-02-01", told: instruction + " " + pending };
+  const request = buildPagesRequest(eli, [event]).userMessage;
+  assert.match(request, /lower starting height/);
+  assert.doesNotMatch(request, /moment on which it hangs|in your own words/);
+  const beginning = "# 1. A short drop\nYou check the strap on the harness. The instructor takes the rope in both hands.";
+  const end = "She points to a platform halfway up the wall and offers you the end of the rope. “How about that one?”";
+  for (const again of [true, false]) {
+    for (const note of [instruction, pending, instruction + " " + pending]) {
+      assert.deepEqual(readPages([beginning, note, end].join(" "), [event], { again }), []);
+    }
+    const [page] = readPages([beginning, "“Can I start lower?” you ask.", end].join(" "), [event], { again });
+    assert.match(page.text, /start lower/);
+  }
 });
 
 test("Mr. and Mrs. end no sentence", () => {

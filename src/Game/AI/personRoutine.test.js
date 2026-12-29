@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
+import { recentPages } from "./personVariety.js";
+import { buildGoalEventRequest } from "./personChain.js";
 import { buildRoutineRequest, writeRoutineEvent } from "./personRoutine.js";
 
 const mira = normalizePerson({
@@ -37,6 +39,24 @@ test("only a saved, active preference can prompt a scene", async () => {
   assert.match(request.userMessage, /At school I attend lessons/);
   assert.doesNotMatch(JSON.stringify(request), /SECRET|Grant me|Helena/);
   assert.deepEqual(request.tool.schema.properties.companions.items.enum, ["Rei Ito"]);
+});
+
+test("the routine and goal see the player's latest intervention and the outcome, not just the opening", () => {
+  const date = "2001-01-02";
+  const lines = [{ says: "Look for the missing bow. ".repeat(60) },
+    { me: true, says: "I find my bow and put it in my violin bag. [Internal] SECRET" },
+    { says: "She nods. ".repeat(90) + "Rei shuts the bag." }];
+  const before = recentPages({ diary: [
+    { kind: "story", date, text: "SECRET", lines: [{ me: true, says: "SECRET", hidden: true }] },
+    { kind: "story", date, text: "An old problem", title: "Music", lines },
+  ] });
+  assert.equal(before.length, 1);
+  for (const request of [buildRoutineRequest(mira, hour, { before }), buildGoalEventRequest(mira, hour, { before })]) {
+    const prompt = request.systemPrompt + request.userMessage;
+    assert.match(prompt, /put it in my violin bag/);
+    assert.match(prompt, /Rei shuts the bag/);
+    assert.doesNotMatch(prompt, /SECRET|Look for the missing/);
+  }
 });
 
 test("the whole preference reaches the writer, even a condition after the first 600 characters", async () => {

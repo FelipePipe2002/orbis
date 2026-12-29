@@ -44,6 +44,37 @@ const quoteText = (value) => text(value, 2600).normalize("NFKC").replace(/’/g,
 // accept that continuous spoken sentence as well as the literal passage.
 // Leave questions and complete sentences (often different speakers) apart.
 const speechOf = value => value.replace(/([,，])(?:”|")\s+[\p{L}\p{M} '’-]{1,48}[,，]\s+(?:“|")/gu, "$1 ");
+const inEnglish = language => !language || /^en(?:glish|[-_].*)?$/i.test(language);
+// A finder or courier can handle an item without acquiring it. A transfer
+// needs stronger evidence than the title of an item already owned.
+const acquisition = /\b(?:buys?|bought|purchases?|purchased|wins?|won|inherits?|inherited|gifts?|gifted|gives?|gave|given|sells?|sold|awards?|awarded|to keep|transfers?|transferred|belongs?|owns?|owned|owner)\b/;
+const ownerRecords = (person, pages, talks) => [
+  ...pages.filter(visibleRecord).flatMap(page => {
+    if (!page.lines?.length) return [{ text: page.text, listener: person.name }];
+    const lines = page.lines.filter(visibleRecord);
+    const others = new Set(lines.filter(line => !line.me && line.who).map(line => line.who));
+    const listener = others.size === 1 ? [...others][0] : undefined;
+    return [...lines.map(line => ({ text: line.says, speaker: line.me ? person.name : line.who,
+      listener: line.me ? listener : person.name })), { text: page.turned, listener: person.name }];
+  }),
+  ...talks.filter(line => visibleRecord(line) && !line.declined),
+].flatMap(({ text, speaker, listener }) => (speechOf(quoteText(text)).match(/[^.!?。！？]+[.!?。！？]*/gu) ?? [])
+  .filter(body => !/[?？]/.test(body)).map(body => ({ body, speaker, listener })));
+const ownerSource = (records, item, evidence, owner, intent, language) => {
+  const quote = quoteText(evidence);
+  if (!quote || /[?？]/.test(quote)) return false;
+  const names = wordsOf(item);
+  // A quotation can replace the opening article of an introduction.
+  const passage = quote.replace(/^(?:an?|the)\s+(?=\S+\s+\S+\s+\S+)/, "");
+  return records.some(({ body, speaker, listener }) => {
+    if (!body.includes(passage) || (names.length && !wordsOf(body).some(word => names.includes(word)))) return false;
+    if (!inEnglish(language)) return true;
+    if (intent !== "known owner") return acquisition.test(quote) || !/\b(?:find|finds|found|carry|carries|carried|hold|holds|held)\b/.test(quote);
+    if (/\byours?\b/.test(quote)) return listener === owner;
+    if (/\b(?:my|mine)\b/.test(quote)) return !speaker || speaker === owner;
+    return acquisition.test(quote) || /'s\b|\b(?:his|hers?|theirs?|ours?)\b/.test(quote);
+  });
+};
 const committed = /\b(?:i|we)(?:'ll| (?:will|shall)| (?:promise|swear|undertake|pledge|agree)(?: you)? to)\s+/;
 const narrated = /\b(?:promised|promises|agreed|agrees|undertook) to\s+/;
 const declined = /\b(?:will not|shall not|won't|can't|cannot|don't|do not|never|refus(?:e|ed|es)|declin(?:e|ed|es)|if|unless)\b/i;
@@ -70,7 +101,7 @@ const promiseSource = (row, line, pages, language) => {
   // always identify its source in the actual pages being read.
   if (!quote && (!line || row.evidence !== undefined)) return null;
   const verb = quoteText(row.of).replace(/^to\s+/, "").match(/^\p{L}+/u)?.[0];
-  const english = !language || /^en(?:glish|[-_].*)?$/i.test(language);
+  const english = inEnglish(language);
   const records = line ? [line] : pages.map((page) => ({ text: pageTold(page, 2400), date: page.date }));
   return records.find((record) => quoteText(record.text).match(/[^.!?。！？]+[.!?。！？]*/gu)?.some((sentence) => {
     if ((quote && !sentence.includes(quote)) || /[?？]/.test(sentence)) return false;
@@ -113,7 +144,7 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
         owner: words(0, 60, "Full name of the owner now. A loan changes possession only. Empty if ownership is unclear."),
         borrower: words(0, 60, "Who still has it on loan at the end. Empty after a return or if unknown."),
       } : {}),
-      is: words(4, 150, "How it is at the end of them: who has it, where it is, in what state. Or, of somebody, what is so of them."),
+      is: words(4, 150, "What still holds at the end. Keep lasting custody, storage or damage. Omit temporary locations and poses."),
     })]))),
     ...(only === "old" ? {} : {
       lasting: { type: "array", minItems: 0, maxItems: 5, description: "New or changed names, promises and permissions only. Skip calendar entries, ordinary payments and passing states. Put belongings in the thing fields.", items: record({
@@ -130,10 +161,10 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
         thing: words(3, 60, `${index ? "Another lasting object" : "First, a durable item " + person.name + " bought, won, received or lent"}. A particular item somebody could speak of next month. Item alone, two to six words, no person's name. "Nothing" if none. Skip coins, food eaten and paper of the day.`),
         duration,
         intent: pick(["possession only", ...ownership], "How was ownership established? A later loan leaves this unchanged. Possession only if unknown."),
-        evidence: words(0, 150, "Copy one short continuous phrase showing the purchase, prize, gift, ownership or loan from any page or talk. Empty if unknown."),
+        evidence: words(0, 150, "Quote one clause naming the item and establishing purchase, prize, gift, ownership or loan. For possession only, quote the lasting change itself, e.g. damage or storage. No speaker label."),
         owner: words(0, 60, "Who bought, won or owns it? For an item due back give the lender. Full name or empty."),
         borrower: words(0, 60, "Who has it on loan and still owes it back? Full name or empty."),
-        is: words(4, 150, "At the very end of the pages: who has it or where it is, and in what state."),
+        is: words(4, 150, "At the end of the LAST page, who keeps it and in what lasting condition? Omit temporary locations."),
       })])),
       ...Object.fromEntries(Array.from({ length: LIVES_ASKED }, (_, index) => [`life${index + 1}`, record({
         who: pick([NOBODY, ...person.people.filter((one) => !one.animal).map((one) => one.name), person.name], "Of whom something is so since these pages that was not so before, and that will last: an illness, a debt and to whom, work or a home that is lost or found, a falling out, something they have found out. Mostly nobody."),
@@ -143,6 +174,7 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
   }) },
   systemPrompt: [`You keep the facts of a life game, so that nobody tells them wrongly later. In narration "you" is ${person.name}. In dialogue "I" is the speaker and "you" the listener. Write full names, including ${person.name}, instead of pronouns. Never turn a request, refusal, declined invitation or passing state into a fact. Appointments already have a calendar. Leave them out of promises. It is ${dayName(date)}.`,
     "Follow each item from the first page to the last. Use one thing field per item. If A buys it and B takes it away to return later, owner = A, borrower = B. Quote the purchase. Once returned, owner = A, borrower is empty. A handoff alone never changes ownership.",
+    "Finding or carrying an item proves neither ownership nor a loan. In dialogue 'your' refers to the listener, 'my' to the speaker. If ownership is unclear choose possession only and use the original words for a lasting change. Picking up or holding an item is passing. Skip momentary positions and one-off permission to collect an item.",
     person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", COMPACT_FORM, inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: (only === "new" ? previousGrants(touched) : touched.length ? `[So it was]\n${touched.map((one, index) => `${index + 1}. ${factText(asAgreed(person, one))}`).join("\n")}\n\n` : "")
     + (talks.length ? `[Talk before these pages]\n${speakerAt(talks).map((label, i) => `${label}: ${talks[i].text}${talks[i].declined ? " [Declined or undecided. No promise.]" : ""}`).join("\n")}\n\n` : "")
@@ -211,6 +243,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
       const by = text(said.owner, 60);
       // A free-text update alone can contradict the owner in the heading.
       if (nothing(by) || /^unknown\b/i.test(by)) return;
+      if (linked && by !== one.by && inEnglish(language) && !acquisition.test(quoteText(said.did))) return;
       const borrower = text(said.borrower, 60);
       return change(one, { by, to: nothing(borrower) || borrower === by ? "" : borrower, is }, said.did);
     }
@@ -240,6 +273,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
       else if (fact.kind === "owner" && fact.by === fresh[previous].by) fresh[previous] = fact;
     }
   };
+  const records = ownerRecords(person, pages, talks);
   for (const row of list(answer.lasting)) {
     if (!["name", "promise", "owner", "permission"].includes(row?.kind)) continue;
     const line = talks[speakerAt(talks).indexOf(row.source)];
@@ -262,6 +296,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     const parties = (promise || permission) && line;
     // The giver of a prize is not its owner. Older responses only had by.
     const by = parties ? line.speaker : text(row.kind === "owner" ? row.owner ?? row.by : row.by, 60);
+    if (title && !ownerSource(records, row.of, row.evidence, by, row.intent, language)) continue;
     const recipient = parties ? line.listener : text(row.to, 60);
     const back = row.kind === "owner" && (by === recipient || quoteText(row.is) === quoteText(by));
     const to = back ? "" : recipient;
@@ -275,30 +310,37 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
   // Read an item's acquisition and whereabouts together. When both were
   // separate answers a full list of promises left no room for ownership,
   // and a second note often named the borrower as the owner.
-  const records = [...pages.map(page => pageTold(page, 2400)), ...talks.filter(line => !line.declined).map(line => line.text)].map(quoteText);
   for (let index = 1; index <= THINGS_ASKED; index += 1) {
     const one = answer[`thing${index}`];
     if (!one || !lasting(one)) continue;
     const item = text(one.thing, 60);
     const is = text(one.is, 150);
     const by = text(one.owner, 60);
-    const quote = quoteText(one.evidence);
-    const names = wordsOf(item);
-    // The reader sometimes uses the definite article when quoting an
-    // introduction. Keep the entire rest of the clause in its original order.
-    const passage = quote.replace(/^(?:an?|the)\s+(?=\S+\s+\S+\s+\S+)/, "");
-    const supports = record => (record.includes(passage) || speechOf(record).includes(passage))
-      && (!names.length || wordsOf(record).some(word => names.includes(word)));
-    if (ownership.includes(one.intent) && !nothing(by) && quote && !/[?？]/.test(quote) && records.some(supports)) {
+    if (ownership.includes(one.intent)) {
+      // A rejected claim must not sneak back as an untyped location note.
+      if (nothing(by) || !ownerSource(records, item, one.evidence, by, one.intent, language)) continue;
       const borrower = text(one.borrower, 60);
       const to = nothing(borrower) || borrower === by ? "" : borrower;
       add(item, is, { kind: "owner", by, to }, one.evidence);
       continue;
     }
+    const state = toPlayer(whole(one.is ?? "", 150));
+    // A person who picks something up on a page may hand it back a moment
+    // later. Even a note without an owner needs evidence of the lasting
+    // state, beyond the names of the object and the people handling it.
+    if (one.intent === "possession only") {
+      const quote = plain(one.evidence);
+      const names = wordsOf(item);
+      const labels = new Set([...names, ...wordsOf(by), ...wordsOf(one.borrower)]);
+      const claim = wordsOf(state);
+      const said = wordsOf(quote);
+      if (!claim.some(word => !labels.has(word)) || !claim.every(word => said.includes(word)) || !names.some(word => said.includes(word))
+        || !records.some(record => plain(record.body).includes(quote))) continue;
+    }
     const duplicate = fact => fact?.kind === "owner" && typeof fact.of === "string"
       && sameFact(fact, { kind: "owner", of: item }) && quoteText(is) === quoteText(fact.is);
     if ([...fresh, ...list(person.facts), ...list(answer.lasting)].some(duplicate)) continue;
-    add(toPlayer(item).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), toPlayer(whole(one.is ?? "", 150)), {}, one.evidence);
+    add(toPlayer(item).replace(/[.\s]+$/, "").replace(/^You (?=\S)/, "Your "), state, {}, one.evidence);
   }
   for (let index = 1; index <= LIVES_ASKED; index += 1) {
     const one = answer[`life${index}`];

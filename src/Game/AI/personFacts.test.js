@@ -389,6 +389,86 @@ test("property evidence can omit a speech tag but cannot join two sentences or i
   assert.ok(!owner("This is, my purchase."));
 });
 
+test("finding another person's property neither confers title nor saves an unsupported location", () => {
+  const thing1 = { thing: "brass bell", intent: "known owner", owner: "Pim Holt", borrower: mara.name,
+    evidence: "I found your bell", is: "Mara Lund has it under a trunk." };
+  const pages = [{ ...first, text: "“I found your bell,” says Pim Holt. The bell rolls under a trunk." },
+    { ...second, text: "You put the bell in your bag." }];
+  const read = (text, evidence) => readFacts({ thing1: { ...thing1, evidence } },
+    mara, { pages: [{ ...first, text }] }).fresh;
+  assert.deepEqual(readFacts({ thing1 }, mara, { pages }).fresh, []);
+  assert.deepEqual(read("Pim Holt finds a brass bell.", "Pim Holt finds a brass bell"), []);
+  assert.deepEqual(read("Pim owns the keys. You carry a bell.", "Pim owns the keys"), []);
+  assert.deepEqual(read("Is that Pim's brass bell?", "Pim's brass bell"), []);
+  const previous = { id: "b", kind: "owner", of: thing1.thing, by: mara.name, is: "In her shop." };
+  const transfer = { now: "it is otherwise now", did: "Pim Holt finds the brass bell", owner: "Pim Holt", is: "Pim Holt finds the brass bell" };
+  assert.deepEqual(readFacts({ fact1: transfer }, mara, { pages: [{ ...first, text: transfer.did }], touched: [previous] }).old, {});
+});
+
+test("the player's words in a scene have a speaker even when the scene title mentions a different owner", () => {
+  const evidence = "Here is your blue bicycle.";
+  const pages = [{ ...first, title: "Pim gives Mara a bicycle", lines: [
+    { me: true, who: mara.name, says: evidence }, { who: "Pim Holt", says: "Thank you." },
+  ] }];
+  const thing = { thing: "blue bicycle", intent: "known owner", evidence, is: "Needs a repair." };
+  const read = (owner, overrides) => readFacts({ thing1: { ...thing, owner, ...overrides } }, mara, { pages }).fresh.map(fact => fact.by);
+  assert.deepEqual(read(mara.name), []);
+  assert.deepEqual(read("Pim Holt"), ["Pim Holt"]);
+  assert.deepEqual(read(mara.name, { evidence: pages[0].title, intent: "permanent gift" }), []);
+});
+
+test("possessives in a conversation belong to the right party", () => {
+  const read = (evidence, owner) => {
+    const talks = [{ speaker: "Pim Holt", listener: mara.name, text: evidence }];
+    const thing1 = { thing: "blue bicycle", intent: "known owner", owner, evidence, is: "Needs a repair." };
+    return readFacts({ thing1 }, mara, { talks }).fresh.map(fact => fact.by);
+  };
+  assert.deepEqual(read("I found your blue bicycle.", "Pim Holt"), []);
+  assert.deepEqual(read("I found your blue bicycle.", mara.name), [mara.name]);
+  assert.deepEqual(read("That is my blue bicycle.", mara.name), []);
+  assert.deepEqual(read("That is my blue bicycle.", "Pim Holt"), ["Pim Holt"]);
+  assert.deepEqual(read("You found Pim Holt's blue bicycle.", "Pim Holt"), ["Pim Holt"]);
+});
+
+test("an ownership quote and item stay together in the original language", () => {
+  const evidence = "Mara a acheté le vélo rouge.";
+  const thing = { thing: "vélo rouge", intent: "bought or won", owner: mara.name, evidence, is: "Elle le garde." };
+  const read = item => readFacts({ thing1: { ...thing, thing: item } }, mara,
+    { pages: [{ ...first, text: evidence + " Pim a perdu sa valise." }], language: "French" }).fresh.map(fact => fact.by);
+  assert.deepEqual(read("vélo rouge"), [mara.name]);
+  assert.deepEqual(read("valise"), []);
+});
+
+test("momentary handling cannot become lasting custody through a possession note", () => {
+  const text = "A glass ball rolls away and Pim Holt picks it up. He is holding a crumpled card in his hand.";
+  const read = (thing, evidence, is) => readFacts({
+    thing1: { thing, evidence, is, owner: "Pim Holt", intent: "possession only", duration: "still worth knowing next month" },
+  }, mara, { pages: [{ ...first, text }] }).fresh;
+  assert.deepEqual(read("glass ball", "Pim Holt picks it up", "Pim Holt keeps the glass ball."), []);
+  assert.deepEqual(read("glass ball", text.split(".")[0], "Pim Holt has the glass ball."), []);
+  assert.deepEqual(read("crumpled card", "holding a crumpled card", "Pim Holt keeps the crumpled card."), []);
+  assert.deepEqual(read("crumpled card", "The crumpled card is torn.", "Torn."), []);
+});
+
+test("a supported condition survives independently of ownership and the reader's language", () => {
+  const read = (thing, text, is, language = "English") => {
+    const thing1 = { thing, evidence: text, is, owner: "", intent: "possession only" };
+    const page = { ...first, text };
+    return reload(withFacts(mara, readFacts({ thing1 }, mara, { pages: [page], language }), page)).facts.find(fact => fact.of === thing);
+  };
+  for (const [item, source, state, language] of [
+    ["glass ball", "The glass ball is cracked.", "Cracked."],
+    ["blue bicycle", "Pim Holt stores the blue bicycle in the shed.", "In the shed."],
+    ["silver watch", "You repaired the silver watch.", "Mara Lund repaired the silver watch."],
+    ["carte", "La carte est déchirée.", "Déchirée.", "French"],
+  ]) {
+    const fact = read(item, source, state, language);
+    assert.equal(fact.of, item);
+    assert.equal(fact.kind, undefined);
+    assert.deepEqual(fact.origin, { page: first.id, date: first.date });
+  }
+});
+
 test("a return can make an old location note redundant without dropping news of damage", () => {
   const owner = { kind: "owner", of: "coat", by: mara.name, is: "At home" };
   const person = normalizePerson({ ...mara, facts: [owner, { of: "the coat", is: "In storage" }, { of: "coat", is: "Stained" }] });

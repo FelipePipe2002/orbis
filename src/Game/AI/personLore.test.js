@@ -116,7 +116,8 @@ test("a life is set up from all that was written", () => {
   const told = readStories({ story1: { title: "Tuesday. Mara set out to (in her own words:", opens: "Rain.", talk: [{ who: "A teacher", says: "Vance, Mara." }] }, story2: { title: "The hall", opens: "Rain falls on the lake.", talk: [{ who: "A teacher", says: "Vance, Mara." }] } }, { points: [{ id: "a", title: "The quay" }, { id: "b" }] }, person).story;
   assert.deepEqual(told.map((one) => [one.title, one.lines.at(-1).says]), [["The quay", "Reed, Mara."], ["The hall", "Reed, Mara."]], "in the scenario's own story, too, nobody says the name; and a question is no headline");
   assert.match(userMessage, /The real name is Mara Vance: a secret/);
-  assert.equal(tool.schema.properties.people.minItems, 7);
+  assert.equal(tool.schema.properties.people.minItems, 0);
+  assert.equal(tool.schema.properties.people.maxItems, 10, "long biographies still have room for a large household");
 });
 
 test("in a page, a letter and a talk the name nobody knows is not said by who does not know it", () => {

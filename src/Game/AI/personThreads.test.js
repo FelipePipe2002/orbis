@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson, pageTold } from "../../runtime/person.js";
-import { dueThreads, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
+import { dueThreads, quietThread, threadLines, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { buildDueRequest, buildThreadsRequest, readDue, readThreads, separateAppointments, threadBeats } from "./personThreads.js";
 
 const mara = normalizePerson({
@@ -106,6 +106,11 @@ test("a booking cannot invent an extra duty or put a deadline on an unrelated re
   assert.deepEqual(found("Keep it low. [Internal] Bring an apron to pottery class."), []);
   assert.deepEqual(found("Bring the blue apron to pottery class.").map(item => item.what), [task]);
   assert.deepEqual(found("Return the borrowed book on Tuesday 6 February.").map(item => item.what), ["You owe Ida Lund a borrowed book."]);
+  const evidence = "Bring the blue apron to pottery class.";
+  const status = buildThreadsRequest(person, unreadOf(person), { date: "2001-02-05" }).tool.schema.properties.new1.properties.status.enum[0];
+  const direct = readThreads({ new1: { ...due, evidence, status, what: task } },
+    { ...person, diary: [{ ...person.diary[0], text: evidence }] }, { date: "2001-02-05" });
+  assert.equal(direct.fresh[0].due, "2001-02-06");
 });
 
 test("the same person can have other tasks due at a meeting, or meet again another day", () => {
@@ -149,6 +154,38 @@ test("an unchanged deadline stays put even when the same thread comes back among
   const read = readThreads({ open2: { did: "Nothing", now: untouched, day }, new1: { what: mara.threads[1].what, who: "Ida Lund", day } }, mara, { date: "2001-02-09" });
   assert.deepEqual(read.fresh, []);
   assert.equal(read.old.b.due, "");
+});
+
+test("relative deadlines and reminders agree and count from the day the words were spoken", () => {
+  const date = "2001-02-06";
+  const source = "2001-02-05";
+  const status = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum[0];
+  const read = (when, day = "Wednesday 7 February (tomorrow)") => {
+    const evidence = "You must return the gloves " + when + ".";
+    const p = { ...mara, threads: [], diary: [{ ...mara.diary[0], date: source, text: evidence }] };
+    const [one] = readThreads({ new1: { status, source, evidence, what: evidence, day } }, p, { date }).fresh;
+    return [one.due, one.what];
+  };
+  for (const when of ["the day after tomorrow", "in two days", "in 2 days"]) {
+    assert.deepEqual(read(when), ["2001-02-07", "You must return the gloves on Wednesday 7 February."]);
+  }
+  assert.deepEqual(read("by the day after tomorrow", "no day"), ["2001-02-07", "You must return the gloves by Wednesday 7 February."]);
+  assert.deepEqual(read("in four days"), ["2001-02-09", "You must return the gloves on Friday 9 February."]);
+});
+
+test("a fragment of a refusal or another speaker's plans cannot bind the player", () => {
+  const date = "2001-02-05";
+  const status = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum[0];
+  const read = (says, me = true) => {
+    const lines = [{ says, me }];
+    const p = { ...mara, threads: [], diary: [{ ...mara.diary[0], lines }] };
+    return readThreads({ new1: { status, what: "You promised to paint the door tomorrow.",
+      evidence: "paint the door tomorrow", day: "Tuesday 6 February (tomorrow)" } }, p, { date }).fresh;
+  };
+  assert.deepEqual(read("I won’t paint the door tomorrow."), []);
+  assert.deepEqual(read("I will not paint the door tomorrow."), []);
+  assert.deepEqual(read("I'll paint the door tomorrow.", false), []);
+  assert.equal(read("I'll paint the door tomorrow.")[0].due, "2001-02-06");
 });
 
 test("a missed deadline cannot be renewed by a title, old reminder, second mention, or unrelated date", () => {
@@ -256,4 +293,117 @@ test("a weekday quoted on an earlier page belongs to that week", () => {
   assert.ok(request.tool.schema.properties.new1.properties.source.enum.includes(page.date));
   const read = readThreads({ new1: { what: page.text, who: "Pim Holt", source: page.date, day: "Friday 16 February (in 4 days)" } }, person, { date });
   assert.equal(read.fresh[0].due, "2001-02-09");
+});
+
+test("stepping in can finish tomorrow's task now, without turning advice or a question into new duties", () => {
+  const date = "2001-02-05";
+  const day = "Tuesday 6 February (tomorrow)";
+  const lines = [
+    { says: "You promise to retrieve the medal tomorrow morning." },
+    { who: "Mara", me: true, says: "*I fetch a pole.* Can I catch the ferry tomorrow?" },
+    { says: "You pull the medal out of the water." },
+    { who: "Ida", says: "Walk carefully on the steps." },
+    { who: "Ida", says: "The harbour light is still flashing." },
+    { who: "Ida", private: true, says: "Take the secret route tomorrow." },
+  ];
+  const p = { ...mara, threads: [], diary: [{ ...mara.diary[0], lines, text: "Earlier account" }] };
+  const request = buildThreadsRequest(p, unreadOf(p), { date });
+  const [open, unsettled, settled, advice] = request.tool.schema.properties.new1.properties.status.enum;
+  assert.match(request.userMessage, /retrieve the medal[\s\S]*after the player stepped in[\s\S]*I fetch a pole[\s\S]*pull the medal out/);
+  assert.doesNotMatch(request.userMessage, /secret route|Earlier account/);
+  const row = (i, status, what) => ({ what, status, day, who: "Ida", evidence: lines[i].says });
+  const fetch = row(0, settled, "You must retrieve the medal tomorrow morning.");
+  const found = readThreads({
+    new1: fetch,
+    new2: row(3, advice, "You must walk carefully on the steps."),
+    new3: { ...row(1, open, "You must catch the ferry tomorrow."), evidence: "catch the ferry tomorrow" },
+    new4: row(5, open, "You must take the secret route tomorrow."),
+    new5: row(4, unsettled, "The harbour light is still flashing."),
+  }, p, { date });
+  assert.deepEqual(found.fresh.map(one => [one.what, one.due]), [["The harbour light is still flashing.", ""]]);
+  assert.deepEqual(readThreads({ new1: { what: fetch.what, day } }, p, { date }).fresh, []);
+  const stale = { ...fetch, status: open };
+  for (const after of [undefined, "", "You failed to retrieve the medal.", lines[3].says]) {
+    assert.deepEqual(readThreads({ new1: { ...stale, after } }, p, { date }).fresh, []);
+  }
+  assert.deepEqual(dueThreads(withThreadsRead(p, found, { date, round: 1 }), { from: date, to: "2001-02-06" }), []);
+});
+
+test("a failed attempt, an untouched debt and a separate new promise survive an intervention", () => {
+  const date = "2001-02-05";
+  const lines = [
+    { says: "You must repair the window tomorrow. You owe the tailor ten coins by Friday." },
+    { me: true, says: "*I try to fit the window pane.*" },
+    { says: "The window frame splits before you can fix it." },
+    { me: true, says: "I will take the window measurements to the glazier on Wednesday." },
+  ];
+  const p = { ...mara, threads: [], diary: [{ ...mara.diary[0], lines }] };
+  const fields = buildThreadsRequest(p, unreadOf(p), { date }).tool.schema.properties.new1.properties;
+  assert.ok(fields.after);
+  const [status] = fields.status.enum;
+  const read = readThreads({
+    new1: { status, what: "You have to repair the window.", evidence: "You must repair the window tomorrow.", after: lines[2].says, day: "Tuesday 6 February (tomorrow)" },
+    new2: { status, what: "You owe the tailor ten coins.", evidence: "You owe the tailor ten coins by Friday.", after: "", day: "Friday 9 February (in 4 days)" },
+    new3: { status, what: "You must take measurements to the glazier.", evidence: lines[3].says, after: "", day: "Wednesday 7 February (in 2 days)" },
+  }, p, { date });
+  assert.deepEqual(read.fresh.map(one => one.due), ["2001-02-06", "2001-02-09", "2001-02-07"]);
+});
+
+test("a still-open task takes its day from the visible commitment even when a later conversation has another date", () => {
+  const date = "2001-02-06";
+  const day = "Wednesday 7 February (tomorrow)";
+  const promise = "I will return the book tomorrow.";
+  const other = "I will finish the sketches.";
+  const talk = [
+    { date: "2001-02-05", me: true, text: promise },
+    { date, me: false, declined: true, text: "I will bring the frame tomorrow." },
+    { date, me: true, text: other },
+    { date, me: false, text: "Entregue la llave el viernes." },
+  ];
+  const p = { ...mara, threads: [], threadsRead: { date: "2001-02-05", round: 1 }, people: [{ ...mara.people[0], talk }] };
+  const request = buildThreadsRequest(p, unreadOf(p), { date });
+  assert.match(request.userMessage, /Pim Holt \(declined\)/);
+  const status = request.tool.schema.properties.new1.properties.status.enum[0];
+  const found = readThreads({
+    new1: { status, what: "You owe Pim the book tomorrow.", evidence: promise, day },
+    new2: { status, what: "Pim will bring the frame.", evidence: talk[1].text, day },
+    new3: { status, what: "You will finish the sketches.", evidence: other, day },
+    new4: { status, what: "Entregue la llave el viernes.", evidence: talk[3].text, day: "Friday 9 February (in 3 days)" },
+  }, p, { date, language: "Spanish" });
+  assert.deepEqual(found.fresh.map(one => one.due), ["2001-02-06", "", "2001-02-09"]);
+});
+
+test("the due check sees the latest played outcome even after it was read, and only explicit failures have consequences", () => {
+  const date = "2001-02-05";
+  const person = { ...mara, threadsRead: { date, round: 1, played: true },
+    diary: [{ ...mara.diary[0], lines: [
+      { me: true, who: "Mara", says: "*I take the handle off.*" },
+      { says: "The latch comes free." }, { private: true, says: "Hidden decision" },
+    ] }],
+    people: [{ name: "Ida", talk: [
+      { date, me: true, text: "The latch is off." }, { date, text: "Leave it alone. [Internal] Hidden note" },
+      { date: "2001-02-06", text: "Tomorrow's response" },
+    ] }],
+  };
+  const due = [{ ...mara.threads[1], on: "2001-02-08", opened: date }];
+  const request = buildDueRequest(person, due, { date });
+  assert.match(request.userMessage, /take the handle off[\s\S]*latch comes free[\s\S]*Leave it alone/);
+  assert.doesNotMatch(request.userMessage, /Hidden|Tomorrow's response|Nothing has been told/);
+  const [, , missed, over] = request.tool.schema.properties.due1.properties.is.enum;
+  const beats = answer => threadBeats(person, { due: readDue(answer, due) });
+  for (const answer of [null, {}, { due1: { is: "unclear" } }, { due1: { is: over } }]) assert.deepEqual(beats(answer), []);
+  assert.equal(beats({ due1: { is: missed } }).length, 1);
+});
+
+test("the due verdict that nothing remains removes the thread even after a save and weeks of quiet", () => {
+  const date = "2001-02-08";
+  const p = { ...mara, threads: [mara.threads[1], { ...mara.threads[0], due: "2001-02-12" }] };
+  const due = dueThreads(p, { from: "2001-02-07", to: date });
+  const over = buildDueRequest(p, due, { date }).tool.schema.properties.due1.properties.is.enum[3];
+  const seen = readDue({ due1: { is: over } }, due);
+  const next = normalizePerson(JSON.parse(JSON.stringify(withDayTold(p, seen.map(one => one.id), date, seen))));
+  assert.deepEqual(next.threads, [p.threads[1]]);
+  assert.doesNotMatch(threadLines(next).join(" "), /painted door/);
+  assert.equal(quietThread(next, { date: "2001-04-01" }), null);
+  assert.deepEqual(withDayTold(p, [], date, readDue({}, due)).threads, p.threads);
 });

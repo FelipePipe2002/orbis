@@ -61,9 +61,15 @@ export const dueThreads = (person, { from, to }) => list(person?.threads).filter
 // The one that has been left alone for longest, long enough to come up again; or null.
 export const quietThread = (person, { date }) => list(person?.threads).filter((one) => !one.due && one.touched && ((diffGameDays(one.touched, date) ?? 0) >= QUIET_DAYS || (diffGameDays(one.opened, date) ?? 0) >= OLD_DAYS)).sort((a, b) => compareGameDates(a.touched, b.touched))[0] ?? null;
 
-// Those whose day has been told of have it no longer. (Of five that came in one week two were told, and a match went by without a word:
-// the others keep theirs, and come with the next days.)
-export const withDayTold = (person, ids, date) => ({ ...person, threads: list(person.threads).map((one) => (ids.includes(one.id) ? { ...one, ...(one.due ? { pastDue: one.due } : {}), due: "", else: "", opened: date, touched: date } : one)) });
+// A settled matter is gone for good. Others whose day was told can still
+// have consequences. Those left out keep their day for the next turn.
+export const withDayTold = (person, ids, date, verdicts = []) => {
+  const over = new Set(verdicts.filter(one => one.is === "over").map(one => one.id));
+  const threads = list(person.threads).filter(one => !over.has(one.id)).map(one => ids.includes(one.id)
+    ? { ...one, ...(one.due ? { pastDue: one.due } : {}), due: "", else: "", opened: date, touched: date }
+    : one);
+  return { ...person, threads };
+};
 
 // `found` (AI/personThreads.js readThreads): { old: { id: { over, moved, stands, due, else? } }, fresh: [{ what, who, due, else }] }, or null
 // where nothing could be read: then they stay as they are, and are gone through the next time. `round`, `date`: up to where was read.

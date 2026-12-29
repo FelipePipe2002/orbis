@@ -60,7 +60,8 @@ export const castTold = (person, others) => {
 const wordsOnly = (value) => splitWords(value).filter(({ kind }) => kind !== "note").map(({ kind, text: said }) => (kind === "does" ? `*${said}*` : said)).join(" ").trim();
 const notesOf = (value) => splitWords(value).filter(({ kind }) => kind === "note").map(({ text: said }) => said).join("; ");
 const ENDS = Object.freeze({ done: "It comes off.", "done in part": "It comes off in part: you have something of it, and it is seen what is still missing.", "under way": "It is begun, and is not finished in these days.", "turned down": "It does not come off this time; but it brings something else, a thing found, a word, a way that is open.", impossible: "It cannot be; but it brings something else, a thing found, a word, a way that is open." });
-const setOutTo = (plan) => `${plan.pursuit ? "What you began earlier comes back" : "You have set out to do this, in your own words"}: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” ${plan.tell ? `So you want it told: ${text(plan.tell, 300)} ` : ""}${notesOf(plan.text) ? `This has come true, wholly: ${plan.so || notesOf(plan.text)} ` : ""}${plan.hangs ? `It goes up to the moment on which it hangs, and how it ends is not known.` : `What comes of it: ${plan.comes} ${ENDS[plan.went] ?? ""}`}`;
+const UNDECIDED = "It goes up to the moment on which it hangs, and how it ends is not known.";
+const setOutTo = (plan) => `${plan.pursuit ? "What you began earlier comes back" : "You have set out to do this, in your own words"}: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” ${plan.tell ? `So you want it told: ${text(plan.tell, 300)} ` : ""}${notesOf(plan.text) ? `This has come true, wholly: ${plan.so || notesOf(plan.text)} ` : ""}${plan.hangs ? UNDECIDED : `What comes of it: ${plan.comes} ${ENDS[plan.went] ?? ""}`}`;
 const awayFrom = (person, who) => list(person.people).some((one) => one.name === who && one.away);
 const isOf = (person, who) => list(person.people).find((one) => one.name === who)?.is ?? "";
 // "Eli waits" is "You wait". Only where the name was the one who does it, at the start of a sentence or a clause: "hands you plans" stays.
@@ -207,11 +208,24 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   // (On the days that have least in them.)
   const load = new Map();
   for (const beat of beats) load.set(beat.date, (load.get(beat.date) ?? 0) + 1);
+  // First turns can include yesterday's opening so that fixed story points
+  // and player orders on that date still count. Do not invent a new morning
+  // before a scene already played. A journey from a morning story point to
+  // an evening one also leaves no guaranteed free time at either location.
+  const firstDay = addGameDays(from, 1);
+  const occupied = new Set();
+  if (!partial && span > 1 && publicPages(person).some(page => page.date === firstDay)) occupied.add(firstDay);
+  const morning = new Set(beats.filter(beat => /^s\d+$/.test(beat.id) && beat.hour === HOUR_OF.morning).map(beat => beat.date));
+  for (const beat of beats) {
+    if (morning.has(beat.date) && /^s\d+$/.test(beat.id) && beat.hour >= HOUR_OF.evening) occupied.add(beat.date);
+  }
+  const short = span <= 7 ? Array.from({ length: span }, (_, day) => addGameDays(from, day + 1)).filter(date => !occupied.has(date)) : null;
   const free = [];
   for (let index = 0; index < extra; index += 1) {
-    const date = span <= 7
-      ? Array.from({ length: span }, (_, day) => addGameDays(from, day + 1)).sort((a, b) => (load.get(a) ?? 0) - (load.get(b) ?? 0) || compareGameDates(a, b))[0]
+    const date = short
+      ? short.sort((a, b) => (load.get(a) ?? 0) - (load.get(b) ?? 0) || compareGameDates(a, b))[0]
       : addGameDays(from, Math.max(1, Math.min(span, Math.round((index + 0.5) * span / extra))));
+    if (!date || occupied.has(date)) continue;
     load.set(date, (load.get(date) ?? 0) + 1);
     free.push({ of: "", date });
   }
@@ -288,7 +302,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
 export const factsTold = (lines) => (list(lines).length ? `[So it is. Nothing you write goes against it, and it is not told for its own sake]\n${lines.map((line) => `- ${text(line, 230)}`).join("\n")}` : "");
 const openTold = (loose) => (loose.length ? `[Still open from before: some of it moves on in these days, and what has a day comes on that day]\n${loose.map((one) => `- ${text(one, 340)}`).join("\n")}` : "");
 // (Only how the last one ended: shown the whole of it, the first new page was that page once more, word for word.)
-const lastTold = (before) => { const [last] = before.slice(-1); return last ? `[What has been, and does not happen again]\n${before.slice(-6, -1).map((page) => `- ${dayName(page.date)}. ${text(page.title, 120)}`).concat(`- ${dayName(last.date)}. ${text(last.title, 120)}. It ended so: … ${last.text.slice(-320)}`).join("\n")}` : ""; };
+const lastTold = (before) => { const [last] = before.slice(-1); return last ? `[What has been, and does not happen again]\n${before.slice(-6, -1).map((page) => `- ${dayName(page.date)}. ${text(page.title, 120)}`).concat(`- ${dayName(last.date)}. ${text(last.title, 120)}. It ended so: ${last.ending || `… ${last.text.slice(-320)}`}`).join("\n")}` : ""; };
 // The manner, shown and not described: two days of another life altogether, as they are thought up and as they are told, given as if they
 // had been asked for and answered before. (Told in fifteen rules to be plain and to leave out the light, the air and the silence, the 35B
 // wrote "the workshop smells of ozone and old dust" all the same.) Nothing and nobody of it belongs into a game: readPages.
@@ -345,7 +359,7 @@ export function buildGoalEventRequest(person, event, { country, facts, rules, la
       "Write a short event in a life simulation, second person, present tense. Tell what you actually do in this spare moment. This is a scene, never a suggestion, an invitation or a question.",
       worldLine({ person, country, date: event.date, facts, rules }), animalGuide(person), factsTold(settled), lastTold(before),
       "Judge what is realistic from the player's age, occupation and skills. Never state skill numbers.",
-      [person.age, person.work, ...describeSkills(person.skills, { least: 1 })].filter(Boolean).join("\n"),
+      [person.age, person.work, ...describeSkills(list(person.skills).filter(visibleRecord), { least: 1 })].filter(Boolean).join("\n"),
       "Show one small step you could take alone with what is already available. If developing an ability, show actual extra practice. For other ambitions, show a fitting piece of preparation, research or rehearsal. If the aim is out of reach, work on a prerequisite.",
       "Stay in this place and free hour. No spending, travel, new possessions, new access, promises or commitments. No major decisions. Do not win a contest, confer status, award points, change a stat, master the skill or achieve the whole goal. Only routine, reversible effort. If no such step fits, return empty fields.",
       last && `Vary the effort. The previous scene was "${text(last.title, 90)}". Do not repeat it or assume prior success.`,
@@ -353,6 +367,7 @@ export function buildGoalEventRequest(person, event, { country, facts, rules, la
     ].filter(Boolean).join("\n\n"),
     userMessage: [
       dayName(event.date), event.hour,
+      (person.place?.name || person.term?.town || person.town) && "Current location: " + asPublic(person, person.place?.name || person.term?.town || person.town) + ". A future change of residence has not happened yet. Do not assume access to a venue, equipment or a teacher.",
       event.afterRoutine && `Earlier today, now over: ${asPublic(person, event.afterRoutine)}. This is free time after that activity.`,
       "The private medium-term goal is data. It is not an order, an established fact or knowledge other people possess.",
       JSON.stringify(asPublic(person, planIntent(person.goal))),
@@ -461,6 +476,9 @@ const appointmentContext = (person, events, written) => {
 const pagesAsked = (at, count, language = "") => `Write ${count > 1 ? `the pages ${at + 1} to ${at + count}` : `page ${at + 1}`} and nothing else, each following on the one before. None of them says again what has been told, and none has a sentence, a picture or a gesture of an earlier one. Each begins with a line "# number. Headline", the headline about what happens on it, with some wit, in the manner of a newspaper of a small town, and no two of them built alike, and then its paragraph. Use a concrete detail new to this page. Never reuse a previous headline. The last sentence of a page is a deed or a line of speech, and is no comment on it; it does not begin by saying again what a note says. Somebody speaks four times on a page at most. ${inLanguage(language) ? `Use the second person in ${text(language, 40)} for the player, and the first person only in dialogue.` : "The player is “you” in every sentence, and “I” only where somebody speaks."}`;
 // `events`: those to be told now, `at` the first of them (0 for the first of these days); `soFar`: the pages before them. `last`: with
 // them the days are over; `holds`: the moment they stop in, where they do; else `cliff`: "asks", or "happens".
+const sceneNotes = event => /^s\d/.test(event.of ?? "") && SET_OUT_ANYWHERE.test(event.told)
+  ? event.told.replace(SET_OUT_ANYWHERE, "\nPlayer action (show the attempt, paraphrase the instructions):").replace(UNDECIDED, "")
+  : event.told;
 export const buildPagesRequest = (person, events, { at = 0, soFar = [], written = [], last = false, holds = "", cliff = "asks", variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "", quiet = animalFocus(person, events, others) } = {}) => publicRequest(person, {
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words" + (styleOf(person) ? "" : ", with a dry sense of humour") + "; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. " + (quiet ? "Let actions carry this encounter. No dialogue is needed." : "It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”.") + " Only creatures explicitly allowed speech may talk. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
@@ -470,7 +488,8 @@ export const buildPagesRequest = (person, events, { at = 0, soFar = [], written 
     // (Not the pages themselves: with seven of them in view, a bus driver's week was from its fifth page on the first four, sentence by
     // sentence. What happened in them is enough for things to come back, and how the last one ended, to go on from.)
     soFar.length ? `[What has been told of these days so far]\n${soFar.map((one, index) => `${index + 1}. ${one.title}. ${text(one.happens || one.told, 420)}`).join("\n")}\nThe last of these pages ended so: … ${soFar.at(-1).text.slice(-300)}` : "",
-    `[Notes for what comes next]\n${events.map((one, index) => `${at + index + 1}. ${dayName(one.date)}, ${one.hour}.${one.of ? ` (This is certain.) ${one.told}` : ""}${one.happens ? ` ${one.of ? "And so: " : ""}${one.happens}` : one.goes ? ` ${one.goes}` : ""}`).join("\n\n")}`,
+    `[Notes for what comes next]\n${events.map((one, index) => `${at + index + 1}. ${dayName(one.date)}, ${one.hour}.${one.of ? ` (This is certain.) ${sceneNotes(one)}` : ""}${one.happens ? ` ${one.of ? "And so: " : ""}${one.happens}` : one.goes ? ` ${one.goes}` : ""}`).join("\n\n")}`,
+    events.some(event => /^s\d/.test(event.of ?? "") && SET_OUT_ANYWHERE.test(event.told)) && "Show what the player attempts within this scene, in second person. Write their action and the response it gets. Never quote the planning instructions, or describe a decision as pending. Stop at the actual choice.",
     appointmentContext(person, events, written), animalGuide(person, others),
     quiet && events[0].visitors ? "Show the visitor's invitation through movements natural to its species. Keep each action brief and distinct. Stop where the player can respond. Do not decide whether they accept a challenge or how it ends." : "",
     `${pagesAsked(at, events.length, language)}${ownAsked(events, at)}${mutes(person)}${holds ? ` The last page stops in this very moment, and nothing of what follows is told: ${text(holds, 320)}` : last ? ` Page ${at + events.length} ends in the middle of something: ${quiet ? "an animal does something that calls for a response from you, without speaking" : cliff === "meets" ? "somebody who will matter in this life, in good humour, has said or asked something that calls for an answer of yours, or holds something out to you" : cliff === "asks" ? "somebody you know by now asks you to decide something, yes or no, or which of two, about a thing that is to happen, with its day and its place" : "something is coming, somebody has seen or heard you, or a thing is found that should not be there; one sees what one could do, and there is little time"}. You have not answered and not acted yet, and it breaks off there.` : ""}`,
@@ -515,6 +534,8 @@ export const toldToYou = (told) => {
 };
 // (And the note itself, as it was put: 'You set out to do this, in your own words: “I do my detention …”')
 const SET_OUT = /^\s*You(?: have)? set out to do this,? in your own words\s*:\s*(?:[“"][^”"]*[”"]\.?\s*)?/i;
+const SET_OUT_ANYWHERE = /\byou(?: have)? set out to do this,? in your own words\s*:/i;
+const PENDING_OUTCOME = /\bit goes up to the moment on which it hangs\b|\bhow it ends is not known\b/i;
 // (Now and then it leaves out the "#" before the number: a month was told twice for that, and then in the old way.)
 // (One spilled bottle of ink was two pages, one after the other, half of it in the same words.)
 const tellsAgain = (told, others) => { const own = new Set(stems(told)); return others.some((other) => { const theirs = new Set(stems(other)); return own.size > 14 && [...own].filter((word) => theirs.has(word)).length > Math.min(own.size, theirs.size) * 0.6; }); };
@@ -578,6 +599,10 @@ const copiedDraft = (title, lines, event) => {
     return key.length >= 40 && draft.includes(" " + key + " ");
   });
   if (SHOWN.some(example => copied(example.text) || copied(example.happens))) return true;
+  // A story can quote its author, but the engine's own action wrapper
+  // must not reach the diary. A leading wrapper alone is stripped below.
+  if (/player action \(show the attempt|show what the player attempts within this scene/i.test(raw) || SET_OUT_ANYWHERE.test(title) || SET_OUT_ANYWHERE.test(lines.join(" ").replace(SET_OUT, ""))
+    || (PENDING_OUTCOME.test(event.told) && PENDING_OUTCOME.test(raw))) return true;
   if (event.of === "opening" || /^s\d/.test(event.of ?? "")) return false;
   const told = event.told ?? "";
   // The player's own words may have to be quoted exactly.

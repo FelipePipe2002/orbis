@@ -165,6 +165,7 @@ test("what begins for one of the scenario's own people has those in it who are t
   const about = { date: "2026-07-15", stays: true, place: "The Island", around: [{ name: "Cy Marsh", is: "a student" }] };
   const asked = buildMatterRequest(carlos(), { who: "Nico Paz", date: "2026-07-15", area: "quarrel" }, about);
   assert.match(asked.systemPrompt, /lives in or near The Island[\s\S]*Cy Marsh, a student/);
+  assert.match(asked.systemPrompt, /does not establish a friendship or a family tie/);
   assert.match(asked.userMessage, /Nobody new is in it/);
   assert.match(buildMatterRequest(carlos(), { who: "Nico Paz", date: "2026-07-15", area: "quarrel" }, {}).userMessage, /first names begin with/);
 });

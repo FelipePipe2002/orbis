@@ -541,7 +541,7 @@ import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest
 import { afterMatches } from "../../runtime/standings.js";
 import { assessDowntime, downtime } from "./personDowntime.js";
 import { writeRoutineEvent } from "./personRoutine.js";
-import { goalDue, publicPages, varietyHint } from "./personVariety.js";
+import { goalDue, recentPages, varietyHint } from "./personVariety.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, pageBatchSize, readChosen, readIdeas, readLeft, readPages, isWrittenEvent, routineCount, writeGoalEvent } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
@@ -20661,7 +20661,8 @@ const threadsNow = async (person, plans, { from, to, round, context, others = 0,
   let seen = [];
   if (due.length) {
     try {
-      seen = readDue(await askLocalModel(PERSON_DUE_TASK, { ...buildDueRequest(person, due, { ...context, plans, date: from }), signal }), due);
+      // The search window can start yesterday to include today's deadlines. Keep today's played scenes in the evidence.
+      seen = readDue(await askLocalModel(PERSON_DUE_TASK, { ...buildDueRequest(person, due, { ...context, plans, date: context.from }), signal }), due);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "Whether what was open has been seen to could not be asked; its day passes.", error, { problem: true });
@@ -20672,7 +20673,7 @@ const threadsNow = async (person, plans, { from, to, round, context, others = 0,
   const quiet = seen.some((one) => one.is !== "planned") ? null : quietThread(person, { date: from });
   const beats = threadBeats(person, { due: seen, quiet, on: addGameDays(from, 1 + Math.min(days - 1, Math.floor(hash(`${round}:${quiet?.id}`) * days))) || to });
   if (seen.length || quiet) logDebugEvent("turn", "What was open comes up in these days.", [...seen.map((one) => `${one.on} ${one.is}: ${one.what}`), ...(quiet ? [`(quiet) ${quiet.what}`] : [])]);
-  return { beats, told: [...seen, ...(quiet ? [quiet] : [])].map((one) => one.id) };
+  return { beats, told: [...seen, ...(quiet ? [quiet] : [])].map((one) => one.id), verdicts: seen };
 };
 
 // Whether those they know have got what they wanted (personWants.js): by what was done, whoever was there.
@@ -21194,9 +21195,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     if (value) chosen.push({ id: point.id, key: sheet.key, value });
   }
   // What was open and has its day now, and what nobody has spoken of for weeks (personThreads.js).
-  const { beats: open, told: openTold } = isHours ? { beats: [], told: [] } : await threadsNow(person, judged.plans, { from: since, to: targetDate, round, context, others: coming.length, signal });
+  const { beats: open, told: openTold, verdicts: openVerdicts } = isHours ? { beats: [], told: [] } : await threadsNow(person, judged.plans, { from: since, to: targetDate, round, context, others: coming.length, signal });
   const openBefore = person.threads;
-  person = withDayTold(person, openTold, from);
+  person = withDayTold(person, openTold, from, openVerdicts);
   // The days as one chain, each page with those before it in view (personChain.js). Where that cannot be told, page by page, below.
   const tellAsChain = async () => {
     phases.enter("living", { label: "Writing your days" });
@@ -21221,7 +21222,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const nearby = life ? (one, date) => !isFar(life, person, one, date, storyNow) && !isLost(life, person, one, date, storyNow) : undefined;
     const laid = layDays(writer, beats, { partial: isHours, nearby, availability,
       ordinaryOn: date => termOn(date) === termOn(targetDate), count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: interval.from, days: interval.days, others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
-    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: context.near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: publicPages(person).slice(-6).map((entry) => ({ date: entry.date, title: entry.title, text: pageTold(entry, 1400) })) };
+    const there = { country: context.country, language: context.language, rules: context.rules, from, facts: context.near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...person.threads.map((one) => one.what)].join(" ") }), loose: threadLines(person, { day: dayName, date: from }), others: cast, before: recentPages(person) };
     if (availability.constraints) there.settled.unshift(availability.constraints);
     const calendar = calendarChanges(writer, { life, from, to: targetDate });
     if (calendar) there.settled = [calendar, ...there.settled];

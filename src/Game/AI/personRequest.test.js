@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { actAbout, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest, isTold, linesOf, newsFor, readBorn, readNews, readPlans, readStories, saysLater, weekdayOf } from "./personRequest.js";
-import { normalizePerson, stoppedAt } from "../../runtime/person.js";
+import { normalizePerson, planMoney, stoppedAt, withDaysLived } from "../../runtime/person.js";
 
 const carlos = normalizePerson({
   name: "Carlos Gomez", town: "Rosario", ready: true, work: "Electrician", money: { unit: "pesos", inHand: 1000000, pay: 1450000, usual: 1500000 },
@@ -53,6 +53,39 @@ test("a birth keeps the town the player gave and turns feelings into points", ()
   const born = readBorn({ age: 34, work: "Electrician", town: "Villa Ballester", lives: "A flat", trouble: "Rent", pay: "about the average wage", home_costs: "half of the pay", savings: "in debt", people: [{ name: "Ana Ruiz", is: "his wife", wants: "a home", feels: "loves or trusts them" }, { name: "Carlos", is: "himself" }] }, carlos);
   assert.deepEqual([born.town, born.people.length, born.people[0].feels], ["Rosario", 1, 85]);
   assert.equal(readBorn({ work: "", people: [] }, carlos), null);
+});
+
+test("a short family roster stays small despite an anecdote and hopes of meeting friends", () => {
+  const player = { name: "Iris Bell", about: "I am a girl. I live with Mum and Dad. I once helped a younger boy past some bullies. I hope to make friends at college." };
+  const { tool, systemPrompt } = buildBornRequest(player);
+  const { people } = tool.schema.properties;
+  assert.equal(people.minItems, 0);
+  assert.equal(people.maxItems, 8);
+  assert.match(people.description, /past encounters/);
+  assert.match(systemPrompt, /pronouns/);
+  assert.doesNotMatch(people.items.properties.is.description, /his wife|her foreman/);
+  const [current, group, passing, future] = people.items.properties.contact.enum;
+  const roster = [
+    { first_name: "Mum", is: "mother", contact: current },
+    { first_name: "Dad", is: "father", contact: current },
+    { first_name: "younger boy", contact: passing },
+    { first_name: "bullies", contact: group },
+    { first_name: "friends", contact: future },
+    { first_name: "Kit", family_name: "Hahn", contact: future },
+  ];
+  const born = readBorn({ work: "Student", people: roster }, player);
+  assert.deepEqual(born.people.map(one => [one.name, one.is]), [["Mum", "mother"], ["Dad", "father"]]);
+  assert(!born.people.some(one => "contact" in one));
+});
+
+test("a connected newcomer may have no contacts yet, and a missing list still signals a broken reply", () => {
+  const player = { name: "Sam", about: "I moved here today and want to meet people." };
+  assert.deepEqual(readBorn({ work: "Baker", people: [] }, player).people, []);
+  assert.deepEqual(readBorn({ work: "Baker", people: [{ name: "Unknown" }] }, player).people, []);
+  assert.equal(readBorn({ work: "Baker" }, player), null);
+  const { contact, kind } = buildBornRequest(player).tool.schema.properties.people.items.properties;
+  const animal = { first_name: "Stranger", kind: kind.enum[1], contact: contact.enum[0], species: "mountain fox", is: "companion" };
+  assert.equal(readBorn({ work: "Baker", people: [animal] }, player).people[0].name, "Stranger");
 });
 
 test("news of their own country is asked about first, and the nearest of what reaches them is kept", () => {
@@ -194,6 +227,76 @@ test("in a month, a trial they set out for stops there; what is done every week 
   // (With somebody else, and about something else, it is not told there.)
   const with_ = (text, who = []) => { const one = { ...nell, people: [{ name: "Filius Flitwick", is: "a teacher" }], plans: [{ id: "a", text }] }; return readPlans({ plan1: { comes: "x", went: "done", times: 1, is_at: at.enum[1], turns: turns.enum[1], day: "12 September" }, after: {} }, one, { attend: [{ ...attend[0], who }], from: "1992-08-13", days: 32 }).plans[0].at; };
   assert.deepEqual([with_("I bring my broken knight to Flitwick"), with_("I ask Flitwick to come to the trials"), with_("I go with Flitwick", ["Filius Flitwick"])], [undefined, "trials", "trials"]);
+});
+
+test("a personal action on a scheduled journey belongs to that journey, with its real transport", () => {
+  const journey = { id: "trip", title: "The crossing", date: "2026-07-17", where: "Queen’s Quay and the North Star",
+    seen: "Families wave as the ferry takes on bicycles. The upper deck is full.", truth: "The captain is an impostor." };
+  const context = { from: "2026-07-15", days: 2, attend: [journey, { ...journey, id: "arrival", title: "Dinner", where: "The Old Lodge" }] };
+  const actor = { ...carlos, plans: [{ id: "trip-plan", text: "I go to Queen's Quay with Ana. I help the children with their bicycles and offer them a seat." }] };
+  const request = buildPlansRequest(actor, context);
+  const at = request.tool.schema.properties.plan1.properties.is_at;
+  assert.match(request.userMessage, /Queen’s Quay and the North Star.*ferry/);
+  assert(!request.userMessage.includes(journey.truth));
+  assert.match(request.systemPrompt, /route, transport/);
+  const result = extra => readPlans({ plan1: plan({ is_at: at.enum[0], ...extra }), after: same }, actor, context).plans[0];
+  assert.equal(result({}).at, journey.id);
+  assert.equal(result({ day: "Thursday 16 July" }).at, undefined);
+  assert.equal(result({ day: "unknown" }).at, undefined);
+  assert.equal(result({ times: 3 }).at, undefined);
+  assert.equal(result({ is_at: at.enum[1] }).at, journey.id);
+  assert.equal(result({}).date, journey.date);
+  assert.equal(readPlans({ plan1: plan({ is_at: at.enum[0] }), after: same }, actor, { ...context, attend: [] }).plans[0].at, undefined);
+  assert.equal(readPlans({ plan1: plan({ is_at: at.enum[0] }), after: same }, actor,
+    { ...context, attend: [journey, { ...journey, id: "another", title: "The return trip" }] }).plans[0].at, undefined);
+  const both = { ...actor, plans: [...actor.plans, { id: "b", text: "I board the North Star for the crossing." }] };
+  const readBoth = is_at => readPlans({ plan1: plan({ is_at: at.enum[0] }), plan2: plan({ is_at }), after: same }, both, context).plans;
+  assert.deepEqual(readBoth(at.enum[1]).map(item => item.at), [undefined, journey.id]);
+  assert.deepEqual(readBoth(at.enum[0]).map(item => item.at), [journey.id, undefined]);
+  const shared = readPlans({ plan1: plan({ is_at: at.enum[1] }), plan2: plan({ is_at: at.enum[1] }), after: same }, both, context);
+  assert.deepEqual(shared.plans.map(item => item.at), [journey.id, undefined]);
+  const written = withDaysLived(both, shared, { from: context.from, to: journey.date });
+  assert.ok(written.diary.some(entry => entry.plan === both.plans[1].text));
+});
+
+test("the same place alone, a refusal, and a separate purpose do not put an action on the event page", () => {
+  const event = { id: "show", date: "2026-07-17", title: "The concert", where: "the park and North Plaza", seen: "The musicians greet the crowd." };
+  const context = { from: "2026-07-15", days: 2, attend: [event] };
+  const [none, concert] = buildPlansRequest(carlos, context).tool.schema.properties.plan1.properties.is_at.enum;
+  const read = (text, extra = {}, is_at = none) => readPlans({ plan1: plan({ is_at }), after: same },
+    { ...carlos, plans: [{ id: "a", text, ...extra }] }, context).plans[0];
+  assert.equal(read("I watch the concert at North Plaza.").at, event.id);
+  assert.equal(read("I watch the concert at North Plaza.", { day: "2026-07-16" }).at, undefined);
+  assert.equal(read("I'm not going to the concert at North Plaza.", {}, concert).at, undefined);
+  assert.equal(read("I avoid the concert at North Plaza.", {}, concert).at, undefined);
+  assert.equal(read("I go to the concert at North Plaza but avoid the crowd.", {}, concert).at, event.id);
+  for (const action of [
+    "I go to the park with my own musicians.", "I meet Ana at North Plaza to return the keys.",
+    "I repair the musicians' van at North Plaza.", "I go to North Plaza to repair the musicians' van.",
+    "I go to North Plaza to buy a book before the concert.", "I don't go to the concert at North Plaza.",
+    "I skip the concert at North Plaza.", "I visit the concert at North Plaza Eastside.",
+  ]) assert.equal(read(action).at, undefined, action);
+});
+
+test("a scheduled event cannot absorb a payment, a series of visits or an ongoing project", () => {
+  const event = { id: "show", date: "2026-07-17", title: "The concert", where: "North Plaza", seen: "The musicians greet the crowd." };
+  const context = { from: "2026-07-15", days: 2, attend: [event] };
+  const actor = { ...carlos, plans: [{ id: "a", text: "I pay the musicians 100 pesos at North Plaza to repair their van." }] };
+  const { is_at, sum, lasts } = buildPlansRequest(actor, context).tool.schema.properties.plan1.properties;
+  for (const label of is_at.enum) {
+    const read = (more, change) => readPlans({ plan1: plan({ is_at: label, ...more }), after: same },
+      { ...actor, plans: [{ ...actor.plans[0], ...change }] }, context).plans[0];
+    const payment = read({ sum: sum.enum[0] });
+    assert.equal(payment.named, "pays");
+    assert.equal(planMoney(actor.money, payment), -100);
+    const visit = { text: "I go to the concert at North Plaza." };
+    assert.ok(planMoney(actor.money, read({ paid: "pocket money" }, visit)) < 0);
+    assert.ok(planMoney(actor.money, read({ earned: "a day of pay" }, visit)) > 0);
+    assert.equal(read({ times: 2 }, visit).at, undefined);
+    assert.equal(read({ lasts: lasts.enum[1] }, visit).at, undefined);
+    assert.equal(read({ went: "under way" }, visit).at, undefined);
+    assert.equal(read({}, { ...visit, pursuit: true }).at, undefined);
+  }
 });
 
 test("a told page is up to the words, the words, and what is done on them", () => {

@@ -116,6 +116,7 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
 // Reactions depend on what this person can actually see or has heard.
 export const reactionsTo = person => [
   "World history and news are background. A name in them supplies no visitor, disappearance, mission or motive. A person mentioned in conversation is not necessarily here.",
+  "Continue from the last moment on the page. A person who left or was led away cannot act, hear or answer here unless a plausible return or a way to communicate is shown first. This holds even for someone listed in the cast or present at the start.",
   person.age > 0 && person.age < 18
     ? "When an adult discovers a child alone, hurt or in unusual circumstances, let that discovery change their priorities. Use simple words the child understands. Show a concrete response about safety or care before resuming an unrelated errand. A gesture or reassurance alone is not a response to long neglect. Respect existing caregivers and do not decide the child's answer."
     : "A discovery about someone's circumstances or vulnerability should change what a witness does next.",

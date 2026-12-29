@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-starting-contacts",
+    kind: "minor",
+    date: "2027-01-19",
+    banners: [{
+      title: "Familiar faces and better timing",
+      items: [
+        "You can start with just your named companions or no contacts, even if you mention crowds or hope to make friends.",
+        "Routine scenes recall what you said and did, and practice skips time already played and full days of travel.",
+        "Advice and things you’ve already done no longer become new tasks.",
+        "When your plan matches a scheduled event, the diary tells the story once.",
+        "Finding or carrying an item no longer makes it yours.",
+        "Scenes show how your actions play out without quoting your instructions or asking for a score outside a match.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-animal-companions",
     kind: "minor",
     date: "2027-01-18",
