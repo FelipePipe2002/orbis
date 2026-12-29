@@ -23,11 +23,12 @@ import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { learntField } from "./personLore.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
+import { sceneLocation } from "./personSetting.js";
 
 export const PERSON_TALK_TASK = "personTalk";
 export const PERSON_LINES_TASK = "personLines";
 
-const LINES_READ = 10;
+export const TALK_CONTEXT_LINES = 24;
 const DAYS_AHEAD = 10;
 const NO_DAY = "no day was named";
 const OFFER = Object.freeze({
@@ -60,14 +61,13 @@ const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index
 // Old pages can contain the narrator's private knowledge. A recollection
 // only includes the name this particular speaker knows.
 const rememberedBy = (person, one, words) => knowsTrueName(person, one) ? words : asPublic(person, words);
-const TURNS_READ = 14;
 // Keep the speakers attached when a page paraphrases an old conversation.
 // Consult only this contact's existing log, outside the current chat window.
 // Do this after retrieval so that other conversations never enter the index.
 export const scenesForTalk = (person, who, found) => {
   const one = person.people.find(entry => entry.name === who);
   if (!one || one.animal || !found.length) return [];
-  const past = one.talk.slice(0, -TURNS_READ);
+  const past = one.talk.slice(0, -TALK_CONTEXT_LINES);
   const used = new Set();
   return found.map(page => {
     const day = person.diary.find(entry => entry.id === page.id)?.date;
@@ -118,7 +118,7 @@ export const withSceneReminder = (request, scene) => {
 
 const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   `[What ${one.name} knows of ${person.name}]`,
-  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
+  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Term address: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
   // (What anybody sees of them: what they have hardly begun to learn, nobody.)
   ...describeSkills(person.skills.map((skill) => ({ ...skill, practice: "", talent: "" })), { least: 30 }),
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
@@ -134,7 +134,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
 // Day by day: without its date, "let us go to the firm right now" of a week ago was the last thing said, and a
 // mother asked how she was went on from there.
 const conversation = (person, one, said = "", date = "") => {
-  const lines = one.talk.slice(-LINES_READ);
+  const lines = one.talk.slice(-TALK_CONTEXT_LINES).filter(visibleRecord);
   const told = (line) => (line.me ? wordsAsRead(line.text, person.name) : `${one.name}: ${text(line.text, 500)}`);
   const before = lines.filter((line) => date && line.date && line.date !== date);
   const now = [...lines.filter((line) => !before.includes(line)).map(told), ...(said ? [wordsAsRead(said, person.name)] : [])];
@@ -175,13 +175,14 @@ const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these ve
 
 export const buildTalkRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  const remote = letters || one.away || one.far;
   if (one.animal) return {
     tool: { name: "submit_reply", description: "The animal’s reaction.", schema: record({
       ...(replied ? {} : { says: words(3, 242, ANIMAL_TURN) }),
       feels: pick(Object.keys(FEELS), "How much more or less at ease is the animal with this person now?"),
       remembers: words(0, 160, "Only an action or sensation the animal experienced. No words, intentions or plans."),
     }) },
-    systemPrompt: [one.name + ", " + one.is + ", is an animal. " + (replied ? "Read only the behaviour shown." : ANIMAL_TURN), inLanguage(language)].filter(Boolean).join("\n"),
+    systemPrompt: [one.name + ", " + one.is + ", is an animal. " + (replied ? "Read only the behaviour shown." : ANIMAL_TURN), remote ? "" : sceneLocation(person), inLanguage(language)].filter(Boolean).join("\n"),
     userMessage: person.name + ": " + wordsAsRead(said, person.name) + (replied ? "\n" + who + ": " + replied : ""),
   };
   const days = daysAhead(date);
@@ -229,7 +230,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
     },
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
-      worldLine({ country, date, facts, rules }),
+      worldLine({ person, remote, country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter, and neither sees what the other does.` : "",
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
@@ -257,9 +258,10 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
 // been cooked a dinner said: "It was acceptable.")
 export const buildSaidRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  const remote = letters || one.away || one.far;
   if (one.animal) return {
     systemPrompt: [`This is a life game: a player speaks for ${person.name}. You are an animal: you cannot speak. As ${one.name}, ${one.is}, react to the latest action or sound.`,
-      one.manner, ANIMAL_TURN, inLanguage(language)].filter(Boolean).join("\n"),
+      one.manner, remote ? "" : sceneLocation(person), ANIMAL_TURN, inLanguage(language)].filter(Boolean).join("\n"),
     turns: [...one.talk.slice(-4).filter(line => line.me || animalTurn(line.text)).map(line => ({ me: line.me, text: line.text })),
       { me: true, text: wordsAsRead(said, person.name) }],
   };
@@ -271,7 +273,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
   const related = pagesTouched(person, said);
   const absent = related.length && !related.some(page =>
     person.diary.some(entry => entry.id === page.id && wasThere(entry, who, person)));
-  const lines = one.talk.slice(-TURNS_READ);
+  const lines = one.talk.slice(-TALK_CONTEXT_LINES).filter(visibleRecord);
   const today = todayForTalk(person, one, { life, date });
   const earlier = previousTalk(lines, one, person.name, date);
   const turns = earlier ? [{ me: true, text: earlier }] : [];
@@ -288,7 +290,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
       one.voice?.way ? `You talk so: ${one.voice.way}` : "",
-      worldLine({ country, date, facts, rules }),
+      worldLine({ person, remote, country, date, facts, rules }),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
@@ -508,7 +510,7 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "" } = 
 // ---- What the player could say ------------------------------------------------------------------------
 
 // Three things to say, each another way to go; the player picks one, changes it or writes their own.
-export const buildLinesRequest = (person, who, { lore = [], country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildLinesRequest = (person, who, { lore = [], country = "", date = "", facts = "", rules = "", language = "", letters = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const line = (description) => words(8, 260, `${description} One or two sentences, as spoken to ${one.name}: "I" and "you".`);
   const answering = one.talk.at(-1) && !one.talk.at(-1).me;
@@ -516,7 +518,7 @@ export const buildLinesRequest = (person, who, { lore = [], country = "", date =
     tool: { name: "submit_lines", description: "Three things to say.", schema: record(answering
       ? { warm: line("Going along with what was just said, or part of it."), curious: line("Asking for more: why, how, on what terms."), firm: line("Saying no to it, or setting a limit.") }
       : { warm: line("Something for the other: about them, or what they want."), curious: line("A favour or a proposal of their own."), firm: line("Something difficult that should be said.") }) },
-    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ country, date, facts, rules }), whatTheyKnow(person, one, [], date), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ person, remote: letters || one.away || one.far, country, date, facts, rules }), whatTheyKnow(person, one, [], date), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: one.talk.length ? `${conversation(person, one, "", date)}\n\nWhat could ${person.name} say now?` : `Nothing has been said yet. How could ${person.name} begin?`,
   };
 };

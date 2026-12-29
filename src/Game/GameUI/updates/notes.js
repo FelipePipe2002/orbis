@@ -54,6 +54,19 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-scene-location",
+    kind: "minor",
+    date: "2027-01-10",
+    banners: [{
+      title: "Where your story takes place",
+      items: [
+        "Your opening sets the scene, even when your story starts abroad.",
+        "Your map pin follows your travels and stays put when someone mentions a town.",
+        "When you step in, conversations can draw on your full character description.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-diary-choices",
     kind: "minor",
     date: "2027-01-10",

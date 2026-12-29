@@ -104,7 +104,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       ask: words(0, 200, `The question that is left for ${name} to answer now, only the words they say. Else empty.`),
     }) },
     systemPrompt: [
-      `You lead a scene of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ country, date: entry.date, facts, rules }),
+      `You lead a scene of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       privateIdentity(person),
@@ -173,7 +173,7 @@ export const buildEndRequest = (person, entry, { played = true, hidden = false, 
     // (Told in those words, a lost game was a report: "you, lacking experience, makes a reckless move".)
     page: words(90, 480, `The same as the page a player reads: to ${person.name} as "you", in the present tense, in three to five plain sentences that go on from where the page stopped, with something somebody says between quotation marks.`),
   }) },
-  systemPrompt: [`You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ person, entry, country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `${publicPage(person, entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\nHow did it end?`,
 });
 export const readEnd = (answer, person = null) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { ...result(answer), went, told: asPublic(person, text(answer.told, 300)), ...(text(answer.page).length > 60 ? { page: asPublic(person, whole(answer.page, 480, 520)) } : {}) } : null; };
@@ -208,9 +208,24 @@ const sceneWords = (person, entry, said, lines, near, absent) => {
 // The lines of the others since the player's own last one, but for the first and the last of them, which is what they answer to: shown them
 // all, the 9B and the 35B gave them back as what happens next, every one, until nothing new was left. "brief": none of them at all.
 const saidLast = (lines, how) => { if (!how) return []; const mine = lines.map((line) => Boolean(line.me)).lastIndexOf(true); const theirs = mine < 0 ? [] : lines.slice(mine + 1).filter((line) => line.who); return how === "brief" ? theirs : theirs.slice(1, -1); };
-export const sceneSoFar = (person, entry, how = "") => (entry.lines?.length
-  ? [...entry.lines.filter((line) => !saidLast(entry.lines, how).includes(line)), ...(how && entry.now ? [{ who: "", says: entry.now }] : [])].slice(-14).map((line) => (line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says)).join("\n")
-  : text(entry.text, 1400));
+// Preserve the opening paragraph once even in a long exchange. Take
+// complete recent lines so a speaker is never separated from their words.
+export const sceneSoFar = (person, entry, how = "") => {
+  if (!entry.lines?.length) return text(entry.text, 1400);
+  const omit = new Set(saidLast(entry.lines, how));
+  const lines = entry.lines.filter(line => !omit.has(line));
+  if (how && entry.now) lines.push({ says: entry.now });
+  const recent = [];
+  let left = 8000;
+  for (const line of lines.slice(-28).reverse()) {
+    const said = line.me ? wordsAsRead(line.says, person.name) : line.who ? `${line.who}: ${line.says}` : line.says;
+    if (said.length > left) break;
+    recent.unshift(said);
+    left -= said.length + 1;
+  }
+  if (recent.length < lines.length && entry.text && lines[0]?.says === entry.text) recent.unshift(text(entry.text, 1400));
+  return recent.join("\n");
+};
 
 // { lines, ends: "" | "well" | "part" | "ill", changed, who, feels, work, pay, money, sum, ask }, or null.
 // `voice`: somebody was spoken to, and says something. (A girl asked her father for a promise, and he picked up his cap.)

@@ -5,9 +5,9 @@
 // new student in their house": one more page, which begins where another one ends (buildNextRequest). And "no intrigue in him entering
 // Hogwarts on second year when everyone gets in on first year": nobody had told those who write that this is odd. What is, there and
 // for somebody like them, is asked once, and again when their work or what is set down of them changes (buildOddRequest).
-import { asPublic, loreTold, privateIdentity, seemsOf } from "../../runtime/lore.js";
+import { asPublic, loreTold, privateIdentity } from "../../runtime/lore.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
-import { FEELS, inTheirWords } from "../../runtime/person.js";
+import { FEELS, publicProfile } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 import { sceneSoFar } from "./personScene.js";
@@ -32,9 +32,9 @@ export const buildOddRequest = (person, { country = "", date = "", facts = "", r
       what: words(0, 170, `The difference, in one plain sentence about ${name}. Empty if there is none.`),
       talk: words(0, 230, "What people there ask each other and suppose because of that difference, and who does not like it. One or two sentences. Empty if there is none."),
     }) },
-    systemPrompt: [`You know the customs of the place a life-simulation game is played in, and what would make people there look twice.`, worldLine({ country, date, facts, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`You know the customs of the place a life-simulation game is played in, and what would make people there look twice.`, worldLine({ person, country, date, facts, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: [
-      `[${name}] ${[person.age ? `${person.age} years old.` : "", person.work ? `${person.work}.` : "", person.term?.lives ? `Lives: ${person.term.lives}.` : person.lives ? `Home: ${person.lives}.` : ""].filter(Boolean).join(" ")}\n${text(person.seems, 420)} ${text(person.about, 900)}`.trim(),
+      `[${name}] ${[person.age ? `${person.age} years old.` : "", person.work ? `${person.work}.` : "", person.term?.lives ? `Lives: ${person.term.lives}.` : person.lives ? `Home: ${person.lives}.` : ""].filter(Boolean).join(" ")}\n${publicProfile(person)}`.trim(),
       hidden.length || person.trueName ? `[Hidden, and never in your answer] ${[person.trueName ? "the real name" : "", ...hidden.map((one) => text(one.title, 80))].filter(Boolean).join("; ")}` : "",
       `How do nearly all the others there come to be where ${name} is, in that school or that work: at what age, when, with whom? How did ${name}? Compare only that: no looks, no character, no habits, no talents. Most people came like the others, and whoever was born there, or of whom nothing else is written, did.`,
     ].filter(Boolean).join("\n\n"),
@@ -68,8 +68,8 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
       ...couldField(name, language),
     }) },
     systemPrompt: asPublic(person, [
-      `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ country, date: entry.date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), person.trueName ? seemsOf(person) : inTheirWords(person), privateIdentity(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
+      `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), publicProfile(person), privateIdentity(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
       publicLore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(publicLore).join("\n")}` : "",
       known.length ? `[People ${name} knows; each is there only if they can be]\n${known.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       there.length ? `[Others who can be near, and whom ${name} does not know yet: they stand under their full name]\n${there.map((one) => `- ${one.name}, ${one.is}. ${text(one.manner, 140)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",

@@ -7,7 +7,7 @@
 import { animalInScene, silentNames } from "./personAnimals.js";
 import { castTold, whoTold } from "./personChain.js";
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
-import { splitWords } from "../../runtime/person.js";
+import { OPENING_MOST, inTheirWords, splitWords } from "../../runtime/person.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { dayName, inLanguage, linesOf, pick, record, text, whole, words, worldLine } from "./personRequest.js";
@@ -15,6 +15,8 @@ import { dayName, inLanguage, linesOf, pick, record, text, whole, words, worldLi
 export const PERSON_OPENING_TASK = "personOpening";
 export const OPENING_ID = "life-opening";
 const NOBODY = "nobody in particular";
+// A single uninterrupted passage can fill the entire opening field.
+export const openingWords = opening => splitWords(text(opening, OPENING_MOST), { most: OPENING_MOST }).map(part => part.text).join(" ");
 
 // `named`: those of the scenario's cast whom the player puts there and does not know yet; `ahead`: what comes that day by itself.
 export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
@@ -34,8 +36,8 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       ...couldField(name, language),
     }) },
     systemPrompt: [
-      `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ country, date, facts, rules }),
-      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.about ? `In the player's words: ${text(person.about, 1200)}` : "", nameTold(person)].filter(Boolean).join(" "),
+      `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ person, opening: true, country, date, facts, rules }),
+      [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       describeSkills(person.skills, { least: 45 }).slice(0, 8).join("\n"),
       lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
       person.people.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}`).join("\n")}` : "",
@@ -44,7 +46,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       mute.length ? mute.join(", ") + ": show their movement or sounds in the narration. Give them no dialogue." : "",
       `Only those are there who belong there. People talk as people talk, each in their own way. Never what ${name} feels, thinks, answers or decides: that is the player's. Whoever has not met ${name} does not know the name.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${splitWords(person.opening).map((part) => part.text).join(" ") || text(person.opening, 1500) || "(Nothing was written of it.)"}`,
+    userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${openingWords(person.opening) || "(Nothing was written of it.)"}`,
   };
 };
 
@@ -53,11 +55,10 @@ export const OPENING_LONG = 420;
 export const isOwnPage = (opening) => (opening?.length ?? 0) > OPENING_LONG;
 // (Told as any other page, with an incident thought up for it first, the stranger before a bear's den was forgotten over a grey stone that
 // a bear cub collected. What the player's scene waits for is what has to come.)
-const sceneOf = (person) => splitWords(person.opening).map((part) => part.text).join(" ");
 const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "" }) => {
   const mute = silentNames(person, [...others, ...could]);
   return [
-    worldLine({ country, date, facts, rules }), whoTold(person), castTold(person, others),
+    worldLine({ person, opening: true, country, date, facts, rules }), whoTold(person), castTold(person, others),
     could.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${could.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
     lore.length ? `[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
     ahead.length ? `[For you alone: what comes about by itself on this day or the next. Nobody speaks of it yet]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
@@ -76,7 +77,7 @@ export const buildComesRequest = (person, given = {}) => ({
     asks: words(4, 160, `What they come to ask of ${person.name} or tell them, in their very words, as they would say it to somebody like that.`),
   }) },
   systemPrompt: [`A player has written the first scene of a life game. You settle what comes next. It is you who decide who and why, as it fits this world, this life and the player's scene.`, ...goesOnKnown(person, given), inLanguage(given.language)].filter(Boolean).join("\n\n"),
-  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${sceneOf(person)}\n\nWhat is the scene waiting for, and who or what is it?`,
+  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${openingWords(person.opening)}\n\nWhat is the scene waiting for, and who or what is it?`,
 });
 const ended = (line) => text(line, 230).replace(/[.\s]*$/, "");
 export const readComes = (answer) => (text(answer?.who).length > 2 && text(answer?.first).length > 9
@@ -96,7 +97,7 @@ export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
     "A player has written the first scene of a life game, and you tell what comes next. The player is \"you\", and all of it is told in the present tense, in plain and quick words, the way somebody with a good eye for people tells it. What the player wrote is so, and the player's scene decides the tone: where it is tense, it stays tense. Every sentence is something that is done, seen or said: no light, air, smell or silence, nothing that is \"heavy\", nobody's voice or gaze described, and never what it means. (What was asked and answered first is of another life: its manner is yours here, its people and things are not.)",
     ...goesOnKnown(person, given), inLanguage(given.language),
   ].filter(Boolean).join("\n\n"),
-  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${sceneOf(person)}\n\n${goesOnAsked(person.name, comes)}`,
+  userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${openingWords(person.opening)}\n\n${goesOnAsked(person.name, comes)}`,
   shown: [{ me: true, text: `[The first scene, in the player's words, where "I" is the player]\n${SHOWN.scene}\n\n${goesOnAsked("the player", SHOWN.comes)}` }, { text: `# 1. ${SHOWN.title}\n${SHOWN.text}` }],
 });
 

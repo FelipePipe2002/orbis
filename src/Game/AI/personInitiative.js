@@ -42,7 +42,7 @@ export const buildInitiativeRequest = (person, { others = [], lately = [], count
     })]))) },
     systemPrompt: [
       `You are all the others in the life of ${name}: everybody around them has a head of their own, plans, friends, likes and dislikes, and does not wait to be spoken to. You say who of them might come up to ${name} in these days of their own accord, and with what. It is what these very people would do, in this place and time and at their age, and to this very person. Some go about together, and ask ${name} in or leave them out. Not everybody is nice: there is who teases, provokes or despises, where ${name} or the world gives them a reason, and who does not say why.`,
-      worldLine({ country, date, facts, rules }), whoTold({ ...person, trouble: "" }),
+      worldLine({ person, country, date, facts, rules }), whoTold({ ...person, trouble: "" }),
       joint.length ? `[What friends have gone through together, already known to ${name}]\n${joint.slice(0, 4).join("\n")}\nIf they are still on good terms they may come together or invite ${name} along. Respect a quarrel or a loss of trust.` : "",
       // (In few words: with all that is known of them in view, everybody came with their own misery.)
       `[Whom they know]\n${near.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.manner || one.portrait ? ` ${text(one.manner || one.portrait, 170)}` : ""}${one.lasting?.length ? ` Has never forgotten: ${text(one.lasting.at(-1).text, 130)}` : ""}${one.animal ? " An animal: it shows what it wants, and says nothing." : ""}`).join("\n") || "Hardly anybody yet."}`,

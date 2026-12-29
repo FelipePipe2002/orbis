@@ -4,11 +4,18 @@ import { ageOn, stageTold, termAt } from "../../runtime/lifeWorld.js";
 
 // Only dates and public details of the player. A future plot point, even
 // one on the same day as a birthday, does not belong in this calendar.
-export const personOnDate = (person, life, date) => ({
-  ...person,
-  age: ageOn(person.born, date) ?? person.age,
-  ...(life?.stages ? { term: termAt(life, person, date) } : {}),
-});
+export const personOnDate = (person, life, date) => {
+  const term = life?.stages ? termAt(life, person, date) : person.term;
+  // Match withTermOf when projecting a page past the start or end of
+  // term. A trip during the same term keeps its actual map point.
+  const moved = life?.stages?.place && Boolean(term) !== Boolean(person.term);
+  return {
+    ...person,
+    age: ageOn(person.born, date) ?? person.age,
+    ...(life?.stages ? { term } : {}),
+    ...(moved ? { place: null } : {}),
+  };
+};
 
 const standing = (person, life, date, residence) => {
   const { age, term } = personOnDate(person, life, date);

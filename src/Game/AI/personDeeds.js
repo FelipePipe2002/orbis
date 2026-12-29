@@ -11,6 +11,7 @@ import { addGameDays } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { PARTS, isPart } from "../../runtime/lifeClock.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
+import { sceneLocation } from "./personSetting.js";
 
 export const PERSON_NOTES_TASK = "personNotes";
 export const PERSON_DEEDS_TASK = "personDeeds";
@@ -51,7 +52,7 @@ export const buildNotesRequest = (person, plans, { from = "", days = 1, date = "
       day: pick(daysFrom(from, days).map(dayName), "The day on which that comes: the first of these days, unless the plan takes longer. What may come on any day comes on one in the middle."),
       part: pick(PARTS, "And the part of that day in which it comes, by what is usual."),
     })]))) },
-    systemPrompt: [`In a life-simulation game a player says what ${person.name} sets out to do, and between braces a word to the one who tells the story. You say what kind of word it is.`, worldLine({ country, date, facts, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`In a life-simulation game a player says what ${person.name} sets out to do, and between braces a word to the one who tells the story. You say what kind of word it is.`, worldLine({ person, country, date, facts, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: all.map(({ at, said }, index) => `note${index + 1}. The plan: ${text(splitWords(plans[at].text).filter(({ kind }) => kind !== "note").map((part) => part.text).join(" "), 500)}\nThe word to the storyteller: ${text(said, 300)}`).join("\n\n"),
   };
 };
@@ -93,7 +94,7 @@ export const readCould = (value) => [...new Set((Array.isArray(value) ? value : 
 // For the next days, where the player asks.
 export const buildDeedsRequest = (person, { ideas = [], country = "", date = "", facts = "", rules = "", language = "", lore = [] } = {}) => ({
   tool: { name: "submit_deeds", description: "What they could set out to do.", schema: record({ could: { type: "array", minItems: 3, maxItems: 3, description: `Three things ${person.name} could set out to do in the next days, each another side of this life: something that is pressing, somebody to turn to, something of their own. With names and places, each to be done in a day or some days.`, items: deed(20, 200, "go down to the harbour and ask old Tom whether he has seen the boat.", language) } }) },
-  systemPrompt: [`A player lives as ${person.name} in a life-simulation game, and does not know what to do next.`, worldLine({ country, date, facts, rules }), describePerson(person, { lore }), "What you name fits the day, the place and their age, can really be done there, and has not been done yet. It says what they do, not what comes of it.", inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`A player lives as ${person.name} in a life-simulation game, and does not know what to do next.`, worldLine({ person, country, date, facts, rules }), describePerson(person, { lore }), "What you name fits the day, the place and their age, can really be done there, and has not been done yet. It says what they do, not what comes of it.", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `It is ${dayName(date)}. What could ${person.name} set out to do?${ideas.length ? `\n\n[Known already: something else than these]\n${ideas.map((one) => `- ${text(one, 160)}`).join("\n")}` : ""}`,
 });
 export const readDeeds = (answer) => readCould(answer?.could);
@@ -118,7 +119,7 @@ export const buildNextPlansRequest = (person, { date, language } = {}) => {
       playful: idea("An unexpected, funny gesture using a detail of the situation."),
     }) },
     systemPrompt: ["Offer three different things the player could try over the next few days. Tie each to a particular detail of the open matters, if any. Respect deadlines that have passed. Give concrete first steps, never outcomes, dialogue or directions to the narrator. Do not invent people or disclose hidden information.", inLanguage(language)].filter(Boolean).join(" "),
-    userMessage: [dayName(date), text(person.name, 60), text(person.work, 130), text(person.town, 80), ...open].filter(Boolean).join("\n"),
+    userMessage: [dayName(date), text(person.name, 60), text(person.work, 130), sceneLocation(person), ...open].filter(Boolean).join("\n"),
   };
 };
 

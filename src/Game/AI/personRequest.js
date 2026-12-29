@@ -15,6 +15,7 @@
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
+import { sceneSetting } from "./personSetting.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -147,9 +148,14 @@ export const daysOf = (from, days) => {
 
 // (Some seven hundred tokens: what a scenario's author has written of its world in five paragraphs.)
 const RULES_READ = 3400;
-export const worldLine = ({ country = "", date = "", facts = "", rules = "" }) => [
-  `It is ${[weekdayOf(date), formatGameDateReadable(date, "D MMMM YYYY") || date].filter(Boolean).join(", ")}${country ? `, in ${text(country, 80)}` : ""}.`, text(facts, 900), text(rules, RULES_READ) ? `This world: ${text(rules, RULES_READ)}` : "",
-].filter(Boolean).join(" ");
+export const worldLine = ({ country = "", date = "", facts = "", rules = "", person, entry, opening, remote }) => {
+  const setting = sceneSetting({ person, entry, opening, remote });
+  const where = !setting && !remote && country ? `, in ${text(country, 80)}` : "";
+  return [
+    `It is ${[weekdayOf(date), formatGameDateReadable(date, "D MMMM YYYY") || date].filter(Boolean).join(", ")}${where}.`,
+    text(facts, 900), text(rules, RULES_READ) ? `This world: ${text(rules, RULES_READ)}` : "", setting,
+  ].filter(Boolean).join(" ");
+};
 
 // ---- Somebody is born -------------------------------------------------------------------------
 
@@ -189,7 +195,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
     }),
   },
   systemPrompt: [
-    "You set up the life of one ordinary person in a life-simulation game, whom a player will live as.", worldLine({ country, date, facts, rules }),
+    "You set up the life of one ordinary person in a life-simulation game, whom a player will live as.", worldLine({ person, country, date, facts, rules }),
     "Everything fits the time and the place, and what the player wrote stands above everything else. What is written as a secret nobody of these people knows, nor hints at, but the family where it is theirs, and whoever is said to know it. Nobody famous. No sums of money: the game works them out.", life?.born ?? "",
     cast.length ? `[Those whom the player names, by their full names, as they really are]\n${cast.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "",
     staff.length ? `[Who works at the school. Somebody who works there too, or has been a pupil for a year or more, knows some of them; whoever has not been there yet knows none]\n${staff.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", inLanguage(language),
@@ -320,7 +326,7 @@ export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", just
       }),
     },
     systemPrompt: [
-      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
+      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
@@ -409,7 +415,7 @@ export const newsFor = (events, { country = "", since = "", most = NEWS_ASKED } 
 
 export const buildNewsRequest = (person, news, { country = "", date = "" } = {}) => ({
   tool: { name: "submit_news", description: "How each piece of news reaches this person.", schema: record(Object.fromEntries(news.map((_, index) => [`news${index + 1}`, pick(Object.values(WAYS))]))) },
-  systemPrompt: ["A life-simulation game follows one ordinary person while the world goes on.", worldLine({ country, date }), describePerson(person, { diary: 0 })].join("\n\n"),
+  systemPrompt: ["A life-simulation game follows one ordinary person while the world goes on.", worldLine({ person, country, date }), describePerson(person, { diary: 0 })].join("\n\n"),
   userMessage: `[The news]\n${news.map((event, index) => `${index + 1}. ${text(event.title, 160)}: ${text(event.description, 160)}`).join("\n")}\n\nFor each, how it would reach ${person.name} if they never read a paper: through their own work, where it is what they, their office or their trade deal with. Most news reaches nobody.`,
 });
 
@@ -554,7 +560,7 @@ export const buildStoriesRequest = (person, { stop = "", justNow = "", elsewhere
   return {
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
-      `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
+      `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ person, country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
       justTold(justNow), elsewhereTold(elsewhere), styleDirection(person),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",
       `Of ${name} tell only what they set out to do. Never what ${name} feels, thinks, answers, accepts, refuses or resolves: that is the player's. Others say and do what the facts give them. Stop where ${name} would have to choose. In each scene are only those it is about, in the place where it happens: an office has clerks, a street has strangers. No sums of money. Each story stands on its own and on its own day: what is told of a later day has not happened yet, and nobody speaks of it. Nobody knows of a plan they had no part in, nobody asks again for what they remember being shown or given, and who wanted something that has come about knows it and comes with something else.`, inLanguage(language),
@@ -673,5 +679,5 @@ export const buildPlaceRequest = (town, country) => ({
     latitude: { type: "number", minimum: -90, maximum: 90, description: "In decimal degrees, south of the equator below zero." }, longitude: { type: "number", minimum: -180, maximum: 180, description: "In decimal degrees, west of Greenwich below zero." },
   }) },
   systemPrompt: "You are an atlas. Answer with the place as it is on Earth.",
-  userMessage: `Where is ${text(town, 80)}, ${text(country, 80)}?`,
+  userMessage: `Where is ${text(town, 80)}? It is in ${text(country, 80)}. Respect the stated region or direction.`,
 });

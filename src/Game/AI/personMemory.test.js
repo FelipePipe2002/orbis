@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
-import { buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene, withSceneReminder } from "./personTalk.js";
+import { TALK_CONTEXT_LINES, buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene, withSceneReminder } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
 import { addGameDays } from "../../runtime/gameDates.js";
@@ -83,7 +83,7 @@ test("a shared scene keeps the two speakers and their promises distinct after th
   const person = carlos(6);
   const friend = person.people[0];
   const said = "Do you remember where we met and what we each promised?";
-  friend.talk = Array.from({ length: 22 }, (_, i) => ({ me: i % 2 === 0, text: i ? "More talk " + i : "The window is shut." }));
+  friend.talk = Array.from({ length: TALK_CONTEXT_LINES + 8 }, (_, i) => ({ me: i % 2 === 0, text: i ? "More talk " + i : "The window is shut." }));
   person.diary[0].text = "At the glassworks you promised Nico a print. Nico promised you a basket.";
   const recalled = [pagesAbout(person, { who: friend.name })[0].told];
   const evidence = sharedScene(person, friend, recalled);
@@ -134,9 +134,9 @@ test("only the old speakers on the recalled date can disambiguate a promise", ()
     { date, me: true, text: "I promise to fetch a bicycle. {GM: surprise him at the bridge.}" },
     { date, me: false, text: "*smiles* I promise to buy the helmets." },
     { date, me: false, text: "Something hidden.", private: true },
-    ...Array.from({ length: 14 }, () => ({ date, me: false, text: "Already in the window." })),
+    ...Array.from({ length: TALK_CONTEXT_LINES }, () => ({ date, me: false, text: "Already in the window." })),
   ];
-  other.talk = [{ date, me: true, text: "A private aside." }, ...friend.talk.slice(-14)];
+  other.talk = [{ date, me: true, text: "A private aside." }, ...friend.talk.slice(-TALK_CONTEXT_LINES)];
   const doc = pagesAbout(person, { who: friend.name })[0];
   const [first, repeat] = scenesForTalk(person, friend.name, [doc, doc]);
   assert.match(first, /Carlos Rivera told Nico Paz: “I promise to fetch a bicycle\.”/);

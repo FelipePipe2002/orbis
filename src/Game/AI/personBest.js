@@ -179,7 +179,7 @@ export const buildEditorRequest = (person, events, { settled = [], loose = [], b
     // (He asked for a blood oath behind a door, and for a letter from a small sister that foretold something dreadful.)
     "The story stays what it is, as light and as dark as its world. An ordinary life has no conspiracies, no curses and no signs; its suspense is whether somebody comes, says it, pays it back, finds out. In a world with secrets there may be one, and it stays small." + (styleOf(person) ? "" : " At least half of it is warm or funny."),
     styleDirection(person),
-    worldLine({ country, date: from, facts, rules }),
+    worldLine({ person, country, date: from, facts, rules }),
     person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 200)}` : ""}`).join("\n")}` : "",
     list(before).length ? `[What was before]\n${before.map((page) => `- ${page.date}, ${page.title}: ${text(page.text, 480)}`).join("\n")}` : "",
     factsTold(settled),

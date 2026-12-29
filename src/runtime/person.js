@@ -21,12 +21,12 @@
 //   in `agreed`, and comes to pass on its day (AI/personTalk.js).
 
 import { withRules } from "./kept.js";
-import { privacyOf, visibleRecord } from "./recordVisibility.js";
+import { privacyOf, publicText, visibleRecord } from "./recordVisibility.js";
 import { styleOf } from "./storyStyle.js";
 import { afterMatches, decidedMatch, keptMatch, matchOnPage, standingsOf } from "./standings.js";
 import { isPart } from "./lifeClock.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
-import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, withNothingTold } from "./lore.js";
+import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, seemsOf, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
@@ -206,7 +206,8 @@ const normalizeTime = (raw) => (clean(raw?.id) && clean(raw?.name) ? {
 // A point on the map: where they are now.
 const normalizePlace = (raw) => {
   const [lng, lat] = [Number(raw?.lng), Number(raw?.lat)];
-  return raw && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { name: clean(raw.name, 80), lng, lat } : null;
+  const country = clean(raw?.country, 80);
+  return raw && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90 ? { name: clean(raw.name, 80), ...(country ? { country } : {}), lng, lat } : null;
 };
 // A scene as it is read: who says or does what. No `who` is what happens; `me`, the player's own words.
 const normalizeLines = (raw) => list(raw).map((line) => ({ ...privacyOf(line), who: clean(line?.who, 60), says: clean(line?.says, line?.who ? 600 : 1400), ...(line?.me === true ? { me: true } : {}) })).filter((line) => line.says).slice(-LINES_MOST);
@@ -545,16 +546,18 @@ export const endedTold = (entry) => (entry.turned ? `: ${clean(entry.turned, 200
 // Who they are, as the player wrote it when the life began. (Read as true of today, "I start my first year" had teachers call a girl in
 // her second year a first-year.)
 const LONG_AGO = 120;
-export const inTheirWords = (person, most = 900) => {
+export const inTheirWords = (person, most = ABOUT_MOST) => {
   if (!person.about) return "";
   const [began, now] = [list(person.diary).find((entry) => entry.kind === "start")?.date, list(person.diary).at(-1)?.date];
   return `In the player's words${began && now && (diffGameDays(began, now) ?? 0) > LONG_AGO ? `, written on ${began}: what it says of that time is over by now` : ""}: ${clean(person.about, most)}`;
 };
+// A public page sees only the assumed identity and unmarked biography.
+export const publicProfile = person => publicText(person.trueName ? seemsOf(person) : inTheirWords(person));
 export const describePerson = (person, { diary = 5, asks = true, only = null, lore = [] } = {}) => [
   `[${person.name}]`, nameTold(person),
-  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Lives now, day and night, and has done for weeks: ${person.term.lives || person.term.town}. Whoever comes to them comes there.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Town: ${person.town}.` : ""].filter(Boolean).join(" "),
+  [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Term address: ${person.term.lives || person.term.town}.` : "", person.lives && !person.term ? `Home: ${person.lives}` : "", person.town && !person.term ? `Home town: ${person.town}.` : ""].filter(Boolean).join(" "),
   person.sheet?.length ? person.sheet.map((line) => `${line.key}: ${line.value}`).join(". ").replace(/\.\.+/g, ".") : "",
-  inTheirWords(person, 1200),
+  inTheirWords(person),
   lore.length ? `\n[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${lore.some((one) => one.known !== "all") ? `${SECRETS_KEPT}\n` : ""}` : "",
   oddTold(person, person.diary.at(-1)?.date) ? `\n${oddTold(person, person.diary.at(-1)?.date)}\n` : "",
   person.chapters.length ? `\n[The story of ${person.name} so far]\n${storyTold(person)}\n` : "",
@@ -580,12 +583,12 @@ export const describePerson = (person, { diary = 5, asks = true, only = null, lo
 // them asked for them again, twice ("the character can't prove anything", a
 // player, 2026-12-23). {He finds one} is a word to whoever tells the story, and
 // is so: "Still look for jobs in Europe {to the AI: he finds one}" found none.
-export const splitWords = (value) => {
+export const splitWords = (value, { most = 600 } = {}) => {
   const parts = [];
   const whole = String(value ?? "");
   const mark = /\*([^*]+)\*|\{([^{}]+)\}/g;
   let from = 0;
-  const push = (kind, text) => { const said = clean(text, 600); if (said) parts.push({ kind, text: said }); };
+  const push = (kind, text) => { const said = clean(text, most); if (said) parts.push({ kind, text: said }); };
   for (const found of whole.matchAll(mark)) {
     push("says", whole.slice(from, found.index));
     push(found[1] !== undefined ? "does" : "note", (found[1] ?? found[2]).replace(/^\s*(?:to the ai|ai|narrator|gm)\s*[:,]?\s*/i, ""));
