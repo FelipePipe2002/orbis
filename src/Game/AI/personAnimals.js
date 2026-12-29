@@ -34,9 +34,16 @@ export const animalTurn = value => {
 
 const attribution = "(?:says?|said|asks?|asked|repl(?:y|ies|ied)|answers?|answered|whispers?|whispered|mutters?|muttered|adds?|added|calls?|called|shouts?|shouted|speaks?|spoke|tells?|told|dice|dijo|pregunta|preguntó|responde|respondió|dit|demande|répond|sagt|sagte|diz|disse|говорит|сказал[аи]?)";
 const escaped = value => value.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
-export const animalSpeech = (value, mute) => {
-  if (!mute.length || !value) return false;
+// The player is addressed as "you". In a visit with only silent
+// companions, a third-person quote cannot be the player's reply.
+const third = "(?:he|she|it|él|ella|il|elle|er|sie|ele|ela|он|она|оно)";
+const speaker = "(?:" + third + "\\s+" + attribution + "|" + attribution + "\\s+" + third + ")";
+const thirdPersonQuote = new RegExp("[”»\"’」』—–][, .!?…]*\\s*" + speaker + "(?!\\p{L})|(?<!\\p{L})" + speaker + "[, :：]*[“«\"‘「『]", "iu");
+export const animalSpeech = (value, mute, silentVisit = false) => {
+  if (!value || (!mute.length && !silentVisit)) return false;
   const text = String(value).replace(/\*\*/g, "").replace(/^[\t >#-]+/gm, "");
+  if (silentVisit && thirdPersonQuote.test(text)) return true;
+  if (!mute.length) return false;
   const name = "(?<![\\p{L}\\p{N}])(?:" + mute.map(escaped).join("|") + ")(?![\\p{L}\\p{N}])";
   const verb = attribution + "(?!\\p{L})";
   // “Wait,” says Pip. Pip whispers, “Wait.” Pip: Wait. A person speaking

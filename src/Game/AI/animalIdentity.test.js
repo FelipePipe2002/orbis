@@ -5,7 +5,7 @@ import { normalizePerson } from "../../runtime/person.js";
 import { animalFocus, animalGuide, animalPassage, animalReader, checkedPlot } from "./animalIdentity.js";
 import { animalSafeStories, silentNames } from "./personAnimals.js";
 import { buildEditorRequest, firstGoodPage, forOnePage, withNotes } from "./personBest.js";
-import { buildIdeasRequest, buildPagesRequest, writeGoalEvent } from "./personChain.js";
+import { beatsOf, buildIdeasRequest, buildPagesRequest, layDays, readIdeas, writeGoalEvent } from "./personChain.js";
 import { writeRoutineEvent } from "./personRoutine.js";
 
 const cast = [
@@ -53,6 +53,46 @@ test("an animal encounter can stand on action alone, including a regular hour wi
   }
 });
 
+function visit(who, along = "", does = "Dawn nudges a loose stone down the hillside.", is = "") {
+  const acts = [{ who, date: slot.date, idea: { along, does, is, spirit: "contest", part: "midday" } }];
+  const events = layDays(person, beatsOf(person, { acts }), { count: 1, from: "2032-01-19" });
+  return readIdeas("1. The stone rolls past your feet.", events, person);
+}
+
+test("a visit from a silent creature stays physical through the plot, final page and retry instructions", async () => {
+  for (const along of ["", "Wing"]) {
+    const events = visit("Dawn", along);
+    assert.equal(events[0].of, "a0");
+    const quiet = animalFocus(person, events);
+    assert.equal(quiet, true);
+    const request = buildPagesRequest(person, events, { last: true, cliff: "asks" });
+    assert.doesNotMatch(request.systemPrompt, /two to four times somebody speaks/);
+    assert.doesNotMatch(request.userMessage, /asks you to decide/);
+    assert.match(request.userMessage, /without speaking/);
+    assert.match(request.userMessage, /Stop where the player can respond/);
+    assert.doesNotMatch(forOnePage(request, { quiet, attempt: 1 }).userMessage, /45 to 55 spoken/);
+    let tries = 0;
+    const written = { ...events[0], title: "A footrace", text: "Dawn darts up the slope and looks back at you." };
+    await firstGoodPage(() => { tries++; return [written]; }, { pages: [], elsewhere: [], quiet });
+    assert.equal(tries, 1);
+  }
+});
+
+test("visitors who can speak and other fixed events keep normal dialogue even if the plot only mentions an animal", () => {
+  for (const events of [
+    visit("Vale North"), visit("Ember"), visit("Someone new"), visit("Dawn", "a visitor"),
+    visit("Dawn", "", "Dawn walks up the hill.", "a new messenger"),
+    visit("Dawn", "Wing and Ember"), visit("Dawn", "Vale North"),
+    visit("Dawn", "", "Dawn looks to Vale North for help."),
+    [{ ...visit("Dawn")[0], happens: "Ember asks for a race." }],
+    [{ ...slot, of: "p0", told: "I call to Dawn." }], [{ ...slot, of: "a0", told: "A letter about Dawn." }],
+    [...visit("Dawn"), slot],
+  ]) {
+    assert.equal(animalFocus(person, events), false);
+    assert.match(buildPagesRequest(person, events).systemPrompt, /two to four times somebody speaks/);
+  }
+});
+
 test("only relevant visible animals trigger review, including aliases, archives and names in compact scripts", async () => {
   const archived = { name: "Dust", animal: true, is: "a grey owl" };
   const other = { name: "Asta", species: "winged eel", animal: true };
@@ -73,6 +113,27 @@ test("only relevant visible animals trigger review, including aliases, archives 
   assert(!animalGuide({ ...person, archive: [archived] }).includes("Dust"));
   assert(!silentNames(person).includes("Vale"));
   assert(!silentNames(person).includes("Ember"));
+});
+
+test("consecutive reviews reuse the instructions while binding each decision to its own cast and draft", async () => {
+  const requests = [];
+  const check = animalReader(person, [], async request => {
+    requests.push(request);
+    return { verdict: requests.length === 1 ? "consistent" : "wrong identity" };
+  });
+  const second = "Wing lands at your feet. The parrot folds its wings.";
+  assert.deepEqual(await check.filter([good, second], text => text), [good]);
+  const [a, b] = requests;
+  assert.equal(a.systemPrompt, b.systemPrompt);
+  assert(!a.systemPrompt.includes("Dawn"));
+  assert.deepEqual(a.tool.schema.properties.named.enum, ["Dawn"]);
+  assert.deepEqual(b.tool.schema.properties.named.enum, ["Vale Grey"]);
+  assert(a.userMessage.includes(good));
+  assert.match(a.userMessage, /Dawn.*Cloud Fox.*cannot speak/);
+  assert(!a.userMessage.includes("Vale Grey"));
+  assert(b.userMessage.includes(second));
+  assert.match(b.userMessage, /Vale Grey.*Wing.*winter glider.*cannot speak/);
+  assert(!b.userMessage.includes("Dawn"));
 });
 
 test("a bad editorial suggestion falls back first to the draft, then the original slot without losing another event", async () => {

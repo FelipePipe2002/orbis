@@ -74,6 +74,23 @@ const fixed = second.replace("“I can open it,” says Pip.", "Pip paws at the 
 const events = [4, 5, 6].map(nr => ({ date, nr, told: "A visitor arrives." }));
 const guard = { strictAnimals: true, mute, you: person };
 
+test("a silent visit rules out quotes attributed to a third person even on a relaxed retry", () => {
+  const visit = [{ ...events[1], of: "a0", visitors: ["Pip"], told: "Pip waits for you to open the gate." }];
+  for (const line of ['"Wait," he says.', 'She replies, “Wait.”', '«Espera», dijo él.']) {
+    const draft = second.replace("“I can open it,” says Pip.", line);
+    for (const again of [false, true]) {
+      const options = { ...guard, at: 5, again, quiet: true };
+      assert.deepEqual(readPages(draft, visit, options), []);
+      assert.equal(readPages(draft, visit, { ...options, quiet: false }).length, 1);
+      assert.equal(readPages(draft, events.slice(1, 2), options).length, 1);
+    }
+  }
+  for (const line of ['“Wait,” you tell Pip.', 'He answers with a bark.', 'You say, “Wait for me.”']) {
+    const draft = second.replace("“I can open it,” says Pip.", line);
+    assert.equal(readPages(draft, visit, { ...guard, at: 5, quiet: true }).length, 1);
+  }
+});
+
 test("only the offending page needs rewriting, and a relaxed reread still checks it", async () => {
   const draft = [first, second, third].join("\n");
   const kept = readPages(draft, events, { ...guard, at: 4 });

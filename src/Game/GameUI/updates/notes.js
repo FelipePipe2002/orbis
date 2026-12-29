@@ -63,6 +63,7 @@ const NEW_UPDATES = [
         "Fixed a mix-up that could turn a familiar animal into a different species between scenes.",
         "Animals that cannot talk respond with movements and sounds.",
         "Creatures that can speak in your story can still join the conversation.",
+        "Days with several animal encounters can now take less time to simulate.",
       ],
     }],
   },

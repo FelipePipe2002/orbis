@@ -21294,7 +21294,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const slot = some[0].week && writer.week?.hours.find((hour) => hour.id === some[0].week);
       const meeting = slot?.meeting;
       const drafts = [];
-      const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute, strictAnimals: true, you: person, earlier: there.before.map((one) => one.text), again });
+      const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute, strictAnimals: true, quiet, you: person, earlier: there.before.map((one) => one.text), again });
       const ask = async (again = false, feedback = "") => {
         const asked = careful ? forOnePage(request, { language: there.language, meeting, where: slot?.where, hour: some[0].hour, number: at + 1, attempt: drafts.length, feedback, quiet }) : request;
         const answer = await askLocalText(PERSON_PAGES_TASK, { ...asked, signal });
@@ -21317,7 +21317,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
           const answer = await askLocalText(PERSON_PAGES_TASK, { ...retry, signal,
             userMessage: retry.userMessage + "\nStart over. Keep every named creature's species, body and abilities. Only those with speech can talk." });
           const page = readPages(answer, [event], { at: event.nr, soFar: options.soFar, names: [...known, ...cast.map(one => one.name)],
-            mute, strictAnimals: true, you: person, earlier: there.before.map(one => one.text), again: true })[0];
+            mute, strictAnimals: true, quiet: animalFocus(writer, [event], cast), you: person, earlier: there.before.map(one => one.text), again: true })[0];
           return page && await animals.accepts(animalPassage(page)) ? page : null;
         });
         pages.push(...completed);
