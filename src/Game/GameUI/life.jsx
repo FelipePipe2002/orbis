@@ -305,6 +305,7 @@ export const DiaryEntry = ({ entry, unit, disabled, past, controls = null }) => 
     <Prose>
     {entry.plan && <p className="journal-plan"><span>{entry.again ? "Begun earlier, and it goes on:" : "You set out to:"}</span>{" "}<span data-no-translate><Words text={entry.plan} /></span></p>}
     {entry.lines ? <Scene lines={entry.lines} disabled={disabled} onTakeBack={controls && !controls.path.replace.length ? back : null} /> : entry.text && <p data-no-translate>{entry.text}</p>}
+    {entry.goalQuestion && !entry.lines && !entry.turned && !entry.over && <p data-no-translate><em>{entry.goalQuestion}</em></p>}
     {entry.turned && <p data-no-translate className="journal-outcome">{entry.turned}</p>}
     </Prose>
     {(entry.went || entry.money || showFollowers || entry.skill || entry.feels || entry.what || entry.match?.team) && (

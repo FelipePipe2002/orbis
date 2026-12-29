@@ -238,6 +238,7 @@ const normalizeEntry = (raw, standings) => {
     ...privacyOf(raw),
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
     ...(raw.kind === "days" && clean(raw.dayKind, 24) ? { dayKind: clean(raw.dayKind, 24) } : {}),
+    ...(raw.kind === "days" && raw.dayKind === "goal" && clean(raw.goalQuestion, 240) ? { goalQuestion: clean(raw.goalQuestion, 240) } : {}),
     ...(joke ? { joke } : {}),
     ...keptMatch(raw.match, standings, hangs),
     ...(raw.tracking?.length ? { tracking: list(raw.tracking).map(trackingChanges).filter(changes => changes.length).slice(-80) } : {}),
@@ -343,7 +344,21 @@ export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|thei
 // A page of the diary in one piece, for whoever was there: since pages are scenes, their lines are
 // what is known of them. (Read for its text alone, a landlord knew that he had offered something and
 // no longer what: "the very delivery route you need to take to pay your rent", 2026-12-24.)
-export const pageTold = (entry, most = 600) => clean(entry?.you && !entry.lines?.length ? `(“You” is the player.) ${entry.text}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.lines?.length ? `${entry.title}. ${entry.lines.map((line) => (line.who ? `${line.who}: "${line.says}"` : line.says)).join(" ")}${entry.turned ? ` ${entry.turned}` : ""}` : entry?.text, most);
+export const pageTold = (entry, most = 600) => {
+  if (!entry?.lines?.length && !entry?.you) return clean(entry?.text, most);
+  const scene = entry.lines?.length
+    ? `${entry.title}. ${entry.lines.filter(visibleRecord).map(line => line.who ? `${line.who}: "${line.says}"` : line.says).join(" ")}`
+    : `(“You” is the player.) ${entry.text}`;
+  const full = clean(entry.turned ? `${scene} ${entry.turned}` : scene, Infinity);
+  if (full.length <= most) return full;
+  // Keep the most recent answer and resolution. The next round reads the
+  // end of this excerpt to learn which questions are still open.
+  if (most < 40) return clean(full, most);
+  const lead = Math.floor(most / 4);
+  const start = full.slice(0, lead).replace(/\s+\S*$/, "");
+  const end = full.slice(-(most - lead - 3)).replace(/^\S*\s+/, "");
+  return start + " … " + end;
+};
 
 // An explicit conversation belongs to its participants. Only prose without
 // a speaker or addressee needs the older name-based evidence of presence.
@@ -1027,8 +1042,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   if (lived?.ask) asked(lived.ask.who, lived.ask.text, lived.ask.date);
   for (const one of list(lived?.story)) entries.push({ id: `story-${one.point.id}`, date: one.point.date, round, kind: "story", ...chained(one), ...(one.plan ? { plan: one.plan.pursuit ? one.plan.origin : one.plan.text, ...(one.plan.pursuit ? { again: true } : {}), ...matchOnPage(person, one.plan, one.point.date), ...(one.hangs ? { hangs: { ...(one.plan.match?.point ? { point: one.plan.match.point } : {}), went: WENT[one.plan.went] ?? "part", comes: one.plan.comes } } : one.point.near === "mine" && one.point.opens ? {} : { went: WENT[one.plan.went] ?? "going" }) } : {}), title: one.title, text: one.story, lines: one.lines, ...(one.could ? { could: one.could } : {}) });
   // (What stands between: AI/personChain.js.)
-  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind } : {}) });
-  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind } : {}) });
+  for (const [index, one] of list(lived?.between).entries()) entries.push({ id: `life-${round}-b${index + 1}`, date: one.date, round, kind: "days", title: one.title, text: one.story, ...chained(one), ...(one.dayKind ? { dayKind: one.dayKind, goalQuestion: one.goalQuestion } : {}) });
+  if (lived?.days?.title && lived.days.story) entries.push({ id: `life-${round}-d`, date: lived.days.date || to, round, kind: "days", title: lived.days.title, text: lived.days.story, ...(lived.days.dayKind ? { dayKind: lived.days.dayKind, goalQuestion: lived.days.goalQuestion } : {}) });
   if (after.work === "lost") money = { ...money, pay: 0 };
   else if (after.pay && money.pay) money = { ...money, pay: round2(money.pay * (NEW_PAY[after.pay] ?? 1)) };
   else if (after.work === "new" && !money.pay) money = { ...money, pay: round2(money.usual * (NEW_PAY[after.pay] ?? 1)) };

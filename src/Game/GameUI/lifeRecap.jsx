@@ -33,7 +33,13 @@ function Summary({ changes }) {
 
 // Stay mounted while the player reads the pages. Only a local, unmetered
 // configuration may prepare ideas in the background.
-export function LifeRecap({ last, saved, person, date, round, show, active, plan, disabled }) {
+export function LifeRecap(props) {
+    // A revised or cleared goal makes both cached and pending ideas stale.
+    // Remounting also cancels the old request without replacing the queue.
+    return <Recap key={props.saved.goal ?? ""} {...props} />;
+}
+
+function Recap({ last, saved, person, date, round, show, active, plan, disabled }) {
     const changes = useMemo(() => recapOf(last, saved, round, date), [last, saved, round, date]);
     const [ideas, setIdeas] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -48,7 +54,7 @@ export function LifeRecap({ last, saved, person, date, round, show, active, plan
         setBusy(true);
         setError(false);
         try {
-            const suggestions = await suggestNextPlans({ person: nextPlanContext(saved), date, automatic, signal: request.signal });
+            const suggestions = await suggestNextPlans({ person: nextPlanContext(saved, date), date, automatic, signal: request.signal });
             if (!request.signal.aborted) {
                 setIdeas(suggestions);
                 if (!suggestions.length && !automatic) setError(true);
@@ -83,7 +89,7 @@ export function LifeRecap({ last, saved, person, date, round, show, active, plan
             await mutateWorldState(world => {
                 const now = world?.person;
                 assertNoTurnRunning();
-                if (campaign !== getLibraryState()?.activeGameId || now?.name !== saved.name) return null;
+                if (campaign !== getLibraryState()?.activeGameId || now?.name !== saved.name || now.goal !== saved.goal) return null;
                 const next = queueNext(now, { id: planId(), text });
                 return next !== now ? { ...world, person: next } : null;
             });

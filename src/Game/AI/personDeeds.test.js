@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { canStepIn, normalizePerson, withSceneBeat, withSceneClosed } from "../../runtime/person.js";
-import { readCould, buildDeedsRequest, couldField, buildNotesRequest, hasNotes, readDeeds, readNotes } from "./personDeeds.js";
+import { readCould, buildDeedsRequest, buildNextPlansRequest, couldField, buildNotesRequest, hasNotes, readDeeds, readNextPlans, readNotes } from "./personDeeds.js";
 import { buildPlansRequest, buildStoriesRequest, readStories } from "./personRequest.js";
 import { buildSceneRequest, readScene } from "./personScene.js";
 
@@ -65,4 +65,20 @@ test("a scene ends when the player says so, and it is known when nobody is left 
 
 test("what could be done is said in the first person, whatever came", () => {
   assert.deepEqual(readCould([{ i: "nods and begins to push the crate" }, { i: "watch her wand and tries again" }, { i: "press the button twice" }]), ["I nod and begin to push the crate", "I watch her wand and tries again", "I press the button twice"]);
+});
+
+test("a personal goal gets one concrete option, with or without an English first-person prefix", () => {
+  const goal = "Mejorar mi puntería";
+  const options = { date: "1999-04-12", language: "Spanish" };
+  const request = buildNextPlansRequest({ ...person, goal }, options);
+  assert.deepEqual(request.tool.schema.required, ["goalStep", "bold", "playful"]);
+  assert.equal(request.tool.schema.properties.goalStep.type, "string");
+  assert.match(request.systemPrompt, /Write every text in Spanish/);
+  assert.equal(JSON.parse(request.userMessage).privateAim, goal);
+  assert.doesNotMatch(request.userMessage, /stop the simulation|she waves back|tell it short/);
+  assert.deepEqual(readNextPlans({ goalStep: "Practico tiros libres.", bold: "{I win}" }), ["Practico tiros libres."]);
+  assert.deepEqual(readNextPlans({ goalStep: { i: "practise free kicks." } }), ["I practise free kicks."]);
+  const cleared = buildNextPlansRequest(person, options);
+  assert.deepEqual(cleared.tool.schema.required, ["practical", "bold", "playful"]);
+  assert.doesNotMatch(JSON.stringify(cleared), /goalStep|privateAim|private aim/);
 });

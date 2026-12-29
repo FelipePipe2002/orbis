@@ -81,6 +81,35 @@ test("the recap dates a missed deadline without scheduling it for the following 
     assert.match(userMessage, /Deadline passed on 2001-04-01/);
 });
 
+test("recap suggestions know the current place and recent public moments, even away from home", () => {
+    const person = normalizePerson({
+        ...prior, age: 14, work: "Apprentice", town: "Stavanger",
+        place: { name: "Workshop", country: "Denmark", lat: 55, lng: 12 },
+        goal: "Learn to build a mandolin", plans: [{ id: "a", text: "I return the saw. {Secret}" }],
+        diary: [
+            { id: "old", date: "2001-04-01", title: "Too old" },
+            { id: "one", date, title: "A new tool", text: "May lends a saw. [Internal] Secret" },
+            { id: "two", date, title: "Woodwork", text: "A broken bridge.", hangs: { comes: "Secret" } },
+            { id: "three", date, title: "The strings", lines: [
+                { who: "May", says: "Try a lighter string." }, { who: "May", says: "Secret", private: true },
+                { me: true, says: "*I nod* {Secret}" },
+            ] },
+            { id: "private", date, title: "Secret", private: true },
+            { id: "future", date: "2001-04-08", title: "Tomorrow's news" },
+        ],
+    });
+    const projected = nextPlanContext(person, date);
+    const request = buildNextPlansRequest(projected, { date });
+    const context = JSON.parse(request.userMessage);
+    assert.equal(context.location, "Workshop, Denmark");
+    assert.equal(context.privateAim, person.goal);
+    assert.equal(context.age, 14);
+    assert.deepEqual(context.queued, ["I return the saw."]);
+    assert.deepEqual(context.recent.map(one => one.title), ["A new tool", "Woodwork", "The strings"]);
+    assert.match(request.userMessage, /May lends a saw.*Try a lighter string.*I nod/);
+    assert.doesNotMatch(JSON.stringify([projected, request]), /Secret|Stavanger|Tomorrow's news|Too old/);
+});
+
 test("new plans use visible open matters and never copy secret instructions into the queue", () => {
     const person = { ...current, trouble: "Private", trueName: "Hidden", threads: [
         { id: "ferry", what: "Fix the ferry", who: "May Vale", due: date, else: "Private" },

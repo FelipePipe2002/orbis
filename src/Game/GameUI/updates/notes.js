@@ -54,6 +54,21 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-goal-ideas",
+    kind: "minor",
+    date: "2027-01-15",
+    banners: [{
+      title: "Ideas for your goal",
+      items: [
+        "Set a goal to see different ways to pursue it at the top of Ideas.",
+        "The round recap considers your goal, location and recent events.",
+        "Opportunities can come up during your usual routine. You choose how to respond.",
+        "The storyteller can see all your skills, including ones you added.",
+        "Your last replies in a long conversation still count when the game checks what needs doing.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-personal-goals",
     kind: "major",
     date: "2027-01-14",

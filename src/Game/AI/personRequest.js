@@ -18,7 +18,6 @@ import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
-import { goalDue, goalHint } from "./personVariety.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -724,7 +723,6 @@ export const buildStoriesRequest = (person, { profile, stop = "", justNow = "", 
   if (ordinary) {
     properties.days = record({ thing: words(30, 180, `The one thing in these days that was not as it always is, in ${ordinary.side}. What it is, who is in it, by what one notices it.`), title, ...chronicle(`These days as they went by, not one day alone and not day by day: what is always done is done, and that one thing runs through it, from how it is first noticed to how it stands on the last day.`, `${name} says nothing in it, and does nothing but the usual.`, true) });
     told.push(`[days] ${days <= 1 ? dayName(ordinary.date) : `${dayName(addGameDays(from, 1))} to ${dayName(ordinary.date)}`}${sky}. ${name} set out to do nothing in particular, and life went on: ${person.work}. The page looks at ${ordinary.side}.${ordinary.times ? ` What goes on there shows in it: ${ordinary.times}` : ""}${ordinary.talk?.length ? ` What the town talks of, by the way: ${ordinary.talk.map((line) => text(line, 120)).join(" / ")}` : ""}`);
-    if (goalDue(person)) told.push(goalHint(person));
   }
   return {
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
@@ -835,7 +833,7 @@ export const readStories = (answer, { stop = "", plans = [], acts = [], news = [
     // (What is nothing but talk is no page of their days: somebody else's singing cauldron stood between a unicorn and a broken wrist.)
     .filter((piece, index) => news[index]?.time || piece.does !== TALK_ONLY || news[index]?.event?.notable === true),
   ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; const hangs = Boolean(point.plan?.hangs && one?.moment); return { point, ...(point.plan ? { plan: point.plan, ...(hangs ? { hangs: true } : {}) } : {}), ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: hangs ? "" : chronicleOf(one, person), lines: (hangs ? [...linesOf(one), endsWith(one, "", person)] : linesOf(one)).filter((line) => line.who.toLowerCase() !== fold(person?.name) || (point.plan && !readsPlan(line, point.plan, person))).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
-  ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person), ...(goalDue(person) ? { dayKind: "goal" } : {}) } } : {}),
+  ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });
 
 // ---- Where a town is -----------------------------------------------------------------------------------

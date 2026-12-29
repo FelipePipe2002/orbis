@@ -1,21 +1,33 @@
 /*! Orbis — the last days in one look, AGPL-3.0-or-later (see LICENSE). */
 import { compareGameDates } from "../../runtime/gameDates.js";
-import { PLANS_MOST } from "../../runtime/person.js";
+import { asPublic } from "../../runtime/lore.js";
+import { PLANS_MOST, splitWords } from "../../runtime/person.js";
+import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { sceneLocation } from "../AI/personSetting.js";
 import { roundStatChanges } from "./roundStats.js";
-import { visibleRecord } from "./roundRows.js";
 
 const shown = list => Array.isArray(list) ? list.filter(visibleRecord) : [];
 
 // Keep private background, failure consequences and other people's aims
 // out of the optional request even before it reaches the prompt builder.
-export const nextPlanContext = person => ({
-    name: person.name, town: person.town, work: person.work,
-    people: shown(person.people).map(({ name }) => ({ name })),
-    threads: shown(person.threads).map(({ id, who, what, due, pastDue }) => ({ id, who, what, due, pastDue })),
-    asks: shown(person.asks).map(({ who, text, date }) => ({ who, text, date })),
-    agreed: shown(person.agreed).map(({ id, who, text, day, broken }) => ({ id, who, text, day, broken })),
-    plans: shown(person.plans).map(({ text }) => ({ text })),
-});
+export function nextPlanContext(person, date) {
+    const visible = (value, limit = 300) => asPublic(person, splitWords(publicText(value))
+        .filter(part => part.kind !== "note").map(part => part.text).join(" ")).slice(0, limit);
+    const known = day => !day || !date || compareGameDates(day, date) <= 0;
+    const recent = shown(person.diary).filter(page => known(page.date)).slice(-3).map(page => ({
+        date: page.date, title: visible(page.title, 90), text: visible(page.text, 200),
+        lastWords: shown(page.lines).slice(-2).map(line => [line.me ? person.name : visible(line.who, 60), visible(line.says, 120)]),
+    }));
+    return {
+        name: person.name, age: person.age, currentPlace: sceneLocation(person), work: visible(person.work, 130),
+        goal: visible(person.goal), recent,
+        people: shown(person.people).map(({ name }) => ({ name })),
+        threads: shown(person.threads).map(({ id, who, what, due, pastDue }) => ({ id, who: visible(who), what: visible(what), due, pastDue })),
+        asks: shown(person.asks).filter(one => known(one.date)).map(({ who, text, date }) => ({ who: visible(who), text: visible(text), date })),
+        agreed: shown(person.agreed).map(({ id, who, text, day, broken }) => ({ id, who: visible(who), text: visible(text), day, broken })),
+        plans: shown(person.plans).map(({ text }) => ({ text: visible(text) })).filter(plan => plan.text),
+    };
+}
 
 // The timeline and recap use the same displayed units and rounding.
 export function recapOf(last, saved, round, date) {

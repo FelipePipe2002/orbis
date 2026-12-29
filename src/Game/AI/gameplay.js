@@ -537,8 +537,8 @@ import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
 import { PERSON_BEST_TASK, PERSON_EDITOR_TASK, TRIES, bestOf, buildEditorRequest, firstGoodPage, forOnePage, readEditor, withNotes } from "./personBest.js";
 import { afterMatches } from "../../runtime/standings.js";
-import { publicPages, varietyHint } from "./personVariety.js";
-import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, readChosen, readIdeas, readLeft, readPages } from "./personChain.js";
+import { goalDue, publicPages, varietyHint } from "./personVariety.js";
+import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, pageBatchSize, readChosen, readIdeas, readLeft, readPages, writeOpportunity } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
 import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
@@ -21062,8 +21062,23 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     news: [...changed.map((time, index) => ({ time, date: interval.dateAfter(2 + index * 2) })), ...reached],
   };
   const mute = silentNames(meanwhile, Object.values(life?.cast ?? {}));
+  const opportunity = async (writer, event, options) => {
+    const who = life ? personOnDate(writer, life, event.date) : writer;
+    try {
+      return await writeOpportunity(who, event, { ...options, facts: nearOn(event.date), mute },
+        request => askLocalModel(PERSON_IDEAS_TASK, { ...request, signal }));
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      logDebugEvent("turn", "No opening for this goal today.", error, { problem: true });
+      return null;
+    }
+  };
   const tell = async (pages) => {
     phases.enter("living", { label: "Writing your days" });
+    if (pages.ordinary && !isHours && goalDue(person)) {
+      const page = await opportunity(meanwhile, { date: pages.ordinary.date, dayKind: "goal" }, context);
+      if (page) return { days: { date: page.date, dayKind: "goal", title: page.title, story: page.text, goalQuestion: page.goalQuestion } };
+    }
     try {
       const request = (pages) => askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...meanwhile, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, lore, facts: context.near, stop: halt?.until ?? "", justNow, elsewhere: busyElsewhere, ...pages, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal });
       return readStories(await animalSafeStories(pages, mute, request), { ...pages, stop: halt && !halt.hours ? halt.until : "" }, person);
@@ -21120,6 +21135,16 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const settled = calendar ? options.settled.slice(1) : options.settled;
       return buildPagesRequest(personOnDate(writer, life, date), some, { ...options, settled, from: date, facts: nearOn(date) });
     };
+    // An ambition does not authorize an attempt. Keep the optional
+    // opening out of both rounds of plot rewriting and the outcome judge.
+    const goalSlot = laid.findIndex(event => event.dayKind === "goal");
+    if (goalSlot >= 0) {
+      const event = laid[goalSlot];
+      const page = await opportunity(writer, event, there);
+      // A declined or malformed suggestion costs neither a day nor the
+      // cooldown. Give the ordinary writer the free incident instead.
+      laid[goalSlot] = page ?? { ...event, dayKind: "", goes: "A small incident in the ordinary course of the day." };
+    }
     there.variety = varietyHint(writer, laid, there);
     const asked = buildIdeasRequest(writer, laid, there);
     let events = readIdeas(await askLocalText(PERSON_IDEAS_TASK, { ...asked, signal }), laid, person);
@@ -21144,8 +21169,13 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const pages = [];
     const belong = !life ? [] : [...normalizeArray(life.sheet).filter((line) => line.tag && !isUnsettled(life, writer, line.key)).flatMap((line) => normalizeArray(writer.sheet).filter((one) => one.key === line.key).map((one) => `${person.name}, ${one.key}: ${one.value}`)), ...writer.people.filter((one) => one.belongs).map((one) => `${one.name}, ${one.belongs}`)];
     const stands = [there.settled.length ? `[So it is]\n${there.settled.join("\n")}` : "", elsewhere.length ? `[Not there in these days: ${elsewhere.join(", ")}]` : "", belong.length ? `[Who belongs where: ${belong.join("; ")}. A room that belongs to some of them is not for the others]` : ""].filter(Boolean).join("\n\n");
-    for (let at = 0; at < events.length; at += atOnce) {
-      const some = events.slice(at, at + atOnce).map((event, index) => ({ ...event, nr: at + index })), last = at + atOnce >= events.length;
+    for (let at = 0, size; at < events.length; at += size) {
+      size = pageBatchSize(events, at, atOnce);
+      if (events[at].goalQuestion) {
+        pages.push({ ...events[at], nr: at });
+        continue;
+      }
+      const some = events.slice(at, at + size).map((event, index) => ({ ...event, nr: at + index })), last = at + size >= events.length;
       phases.enter("living", { label: "Writing your days" });
       const request = onPage(some, { ...there, at, soFar: pages, last, holds: last ? holds : "", cliff });
       const slot = some[0].week && writer.week?.hours.find((hour) => hour.id === some[0].week);
@@ -21194,7 +21224,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       news: given.news.map((piece, index) => ({ date: piece.date, does: piece.time?.does, mood: piece.time ? "worse" : undefined, ...page(told.n[index], {}) })).filter((piece) => piece.story),
       story: given.points.map((point, index) => ({ point: seen[index], ...(point.plan ? { plan: point.plan, ...(point.plan.hangs ? { hangs: true } : {}) } : {}), ...page(told.s[index], { title: point.title, story: point.sight, lines: [] }) })),
       ...(left.abilities ? { abilities: left.abilities } : {}),
-      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...page(one, {}) })),
+      between: told.between.map((one) => ({ date: one.date, ...(one.week ? { week: one.week } : {}), ...(one.dayKind ? { dayKind: one.dayKind } : {}), ...(one.goalQuestion ? { goalQuestion: one.goalQuestion } : {}), ...page(one, {}) })),
       letters: Object.fromEntries(letters.map((one, index) => [one.at, page(told.o[index], null)])),
       bonds: left.bonds, met: left.met, ...(asker && left.ask ? { ask: { who: asker, text: left.ask, date: pages.at(-1).date } } : {}),
     };

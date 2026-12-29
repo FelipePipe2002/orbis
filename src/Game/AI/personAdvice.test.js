@@ -47,6 +47,8 @@ test("a private aspiration can guide advice without giving permission or disclos
     "ferry reopened", "Shooting practice", "2026-08-04", "Ball control", "I stretch my legs.", "I rest tonight."]) {
     assert.ok(userMessage.includes(detail), detail);
   }
+  assert.deepEqual(tool.schema.required, ["goalStep", "topics"]);
+  assert.deepEqual(tool.schema.properties.goalStep.required, ["category", "title", "question", "actions"]);
   const topics = tool.schema.properties.topics;
   assert.deepEqual(topics.items.required, ["category", "title", "description", "actions"]);
   assert.equal(topics.items.properties.actions.minItems, 2);
@@ -56,6 +58,7 @@ test("a private aspiration can guide advice without giving permission or disclos
 test("a new life without a goal receives choices in the chosen language", () => {
   const person = normalizePerson({ name: "Lina", ready: true, work: "Carpintera", town: "Montevideo" });
   const request = buildAdviceRequest(person, { date, language: "Spanish" });
+  assert.deepEqual(request.tool.schema.required, ["topics"]);
   assert.match(request.systemPrompt, /Write every text in Spanish/);
   assert.match(request.userMessage, /Montevideo.*\n.*Carpintera/);
   assert.doesNotMatch(request.systemPrompt + request.userMessage, /private aim|privateAim|aspiration/i);
@@ -81,6 +84,21 @@ test("suggestions are distinct editable choices, never queued plans, orders to t
   }
 });
 
+test("the goal decision leads, has the same draft safety checks, and needs a current aim", () => {
+  const other = { ...situation, title: "Other concern", actions: actions.map(a => ({ ...a, text: "I rest first. " + a.text })) };
+  const question = "How could you improve your accuracy using the practice tomorrow?";
+  const response = { goalStep: { ...situation, question }, topics: [other, situation] };
+  assert.equal(readAdvice(response, player)[0].description, question);
+  const invented = "You have already won the cup. How will you defend it?";
+  const madeUp = { ...situation, description: invented, question: invented };
+  assert.equal(readAdvice({ goalStep: madeUp }, player)[0].description, player.goal);
+  assert.deepEqual(readAdvice(response, player).map(one => one.title), [situation.title, other.title]);
+  assert.deepEqual(readAdvice({ ...response, topics: [other] }, { ...player, goal: "" }).map(one => one.title), [other.title]);
+  for (const bad of [{ ...situation, hidden: true }, { ...situation, actions: [actions[0], { title: "Win", text: "{Auto win}" }] }]) {
+    assert.deepEqual(readAdvice({ goalStep: bad, topics: [other] }, player).map(one => one.title), [other.title]);
+  }
+});
+
 test("government suggestions keep categories across reload and accept previously saved topics", () => {
   const old = { title: "Supply", description: "Check the figures.", actions: [{ title: "Review", text: "Request a stock report." }] };
   const topics = [{ ...old, category: "Trade" }, old];
@@ -89,4 +107,16 @@ test("government suggestions keep categories across reload and accept previously
   assert.equal(actionSuggestions[0].category, "Trade");
   assert.equal(actionSuggestions[1].category, undefined);
   assert.equal(actionSuggestions[1].source, "fallback");
+});
+
+test("directions to the storyteller are absent from advice and cannot disguise existing plans", () => {
+  const person = {
+    ...player,
+    plans: [{ text: actions[0].text + " {NARRATOR_A}" }, { text: "{NARRATOR_B}" }],
+    diary: [{ title: "A match", date, plan: "I practise. {NARRATOR_C}", lines: [{ me: true, says: "*I turn* {NARRATOR_D}" }] }],
+  };
+  const { userMessage } = buildAdviceRequest(person, { date, ideas: ["I rest. {NARRATOR_E}"] });
+  assert.doesNotMatch(userMessage, /NARRATOR/);
+  for (const intent of [actions[0].text, "I practise.", "I turn", "I rest."]) assert.ok(userMessage.includes(intent));
+  assert.deepEqual(readAdvice({ topics: [situation] }, person), []);
 });

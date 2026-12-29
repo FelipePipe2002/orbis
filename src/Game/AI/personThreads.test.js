@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizePerson } from "../../runtime/person.js";
+import { normalizePerson, pageTold } from "../../runtime/person.js";
 import { dueThreads, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { buildDueRequest, buildThreadsRequest, readDue, readThreads, threadBeats } from "./personThreads.js";
 
@@ -11,6 +11,26 @@ const mara = normalizePerson({
   diary: [{ id: "x", round: 1, date: "2001-02-05", kind: "days", title: "The Ladder", text: "You carry the ladder back over the fence. “At last,” says Pim." }],
 });
 const [untouched, moved, over] = buildThreadsRequest(mara, unreadOf(mara), { date: "2001-02-05" }).tool.schema.properties.open1.properties.now.enum;
+
+test("a long conversation still carries its last answer into the next round", () => {
+  const page = { id: "meeting", date: "2001-02-05", kind: "opening", title: "The delivery",
+    text: "An offer.", lines: [
+      { who: "Pim", says: "Can you bring it round tomorrow?" },
+      { says: "They discuss the journey. ".repeat(160) },
+      { who: "Mara", says: "No. I will bring it back right now." },
+      { who: "Pim", says: "Thanks for returning it. Goodbye." },
+      { private: true, says: "Secret intention" },
+    ], turned: "The delivery is complete." };
+  for (const budget of [600, 1200, 1400, 2400]) {
+    const excerpt = pageTold(page, budget);
+    assert.ok(excerpt.length <= budget);
+    assert.match(excerpt, /The delivery.*bring it round.*….*Thanks for returning it. Goodbye.*The delivery is complete\.$/);
+    assert.doesNotMatch(excerpt, /Secret intention/);
+  }
+  const { userMessage } = buildThreadsRequest(mara, { pages: [page], played: [], talks: [] }, { date: page.date });
+  assert.match(userMessage, /Thanks for returning it. Goodbye.*The delivery is complete/);
+  assert.equal(pageTold({ text: "A short page." }), "A short page.");
+});
 
 test("each thing that is open is asked of by itself, and first what was done with it", () => {
   const { tool, userMessage } = buildThreadsRequest(mara, unreadOf(mara), { date: "2001-02-05" });
