@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { LORE_MOST } from "../../runtime/lore.js";
 import { addLore, changeLore } from "../AI/gameplayLazy.js";
+import { Field, Paper, Prose } from "./orbis/parts.jsx";
 import { cardStyle } from "./statParts.jsx";
 
 const FIELD = { background: "var(--orb-paper)", border: "1px solid var(--orb-line)", borderRadius: "var(--orb-radius-in)", boxSizing: "border-box", color: "var(--orb-ink)", fontFamily: "var(--orb-body)", fontSize: "var(--orb-read)", lineHeight: 1.5, padding: "0.5rem 0.6rem", width: "100%" };
@@ -25,14 +26,12 @@ const Passage = ({ one, disabled, onChange }) => {
     const parts = (one.told ?? []).filter((entry) => entry.part && !entry.quiet);
     if (draft === null) {
         return (
-            <article data-life-lore={one.known} style={{ ...cardStyle, marginTop: "0.6rem" }}>
-            <div style={{ alignItems: "baseline", display: "flex", flexWrap: "wrap", gap: "0.1rem 0.7rem", justifyContent: "space-between", marginBottom: "0.3rem" }}>
-            <b data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)" }}>{one.title}</b><Known one={one} />
-            </div>
-            <p data-no-translate style={TEXT}>{one.text}</p>
+            <details data-life-lore={one.known} className="personal-passage">
+            <summary><b data-no-translate>{one.title}</b> <Known one={one} /></summary>
+            <Paper><Prose data-no-translate>{one.text}</Prose></Paper>
             {parts.map((entry) => <p key={entry.who} style={{ ...TEXT, color: "var(--orb-muted)", fontSize: "var(--orb-small)", marginTop: "0.3rem" }}><span data-no-translate>{entry.who}</span>{" "}<span>knows only this:</span>{" "}<span data-no-translate>{entry.part}</span></p>)}
             <button data-guide-control="life-edit-story" type="button" className="oh-tap-row" style={LINK} disabled={disabled} onClick={() => setDraft(one.text)}>Change it</button>
-            </article>
+            </details>
         );
     }
     const keep = async (text) => { if (await onChange({ id: one.id, text })) setDraft(null); };
@@ -53,7 +52,10 @@ export const LifeLore = ({ person, disabled }) => {
     const [writing, setWriting] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
     const lore = person.lore ?? [];
+    const needle = search.trim().toLowerCase();
+    const matches = lore.filter(one => !needle || [one.title, one.text].some(text => text.toLowerCase().includes(needle)));
     const knowing = (person.nameTo ?? []).filter((entry) => !entry.quiet).map((entry) => entry.who);
     const change = async (next) => {
         setError("");
@@ -76,7 +78,6 @@ export const LifeLore = ({ person, disabled }) => {
         <div style={{ padding: "0.2rem 0.25rem 0" }}>
         {person.trueName && <p style={{ ...TEXT, marginTop: "0.5rem" }}><span>Your real name, which few know:</span>{" "}<b data-no-translate>{person.trueName}</b>{knowing.length > 0 && <>{" "}<span>You have told it to:</span>{" "}<span data-no-translate>{knowing.join(", ")}</span></>}</p>}
         {person.seems && <p style={{ ...TEXT, color: "var(--orb-text)", marginTop: "0.5rem" }}><span style={{ color: "var(--orb-muted)" }}>What people take you for:</span>{" "}<span data-no-translate>{person.seems}</span></p>}
-        {lore.map((one) => <Passage key={one.id} one={one} disabled={disabled || busy} onChange={change} />)}
         {writing ? (
             <div style={{ marginTop: "0.8rem" }}>
             <label><span style={LABEL}>Your family, your past, your secrets. Say who knows a secret.</span><textarea data-guide-control="life-new-story" value={more} rows={7} maxLength={LORE_MOST} disabled={busy} style={{ ...FIELD, resize: "vertical" }} onChange={(event) => setMore(event.target.value)} /></label>
@@ -87,6 +88,13 @@ export const LifeLore = ({ person, disabled }) => {
             </div>
         ) : <button data-guide-control="life-open-story" type="button" className="oh-tap-row" style={{ ...LINK, marginTop: "0.4rem" }} disabled={disabled} onClick={() => setWriting(true)}>{lore.length ? "Write more of it" : "Write the story behind you"}</button>}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
+        {lore.length > 0 && <div className="life-contact-filter">
+            <Field data-guide-control="life-search-story" type="search" aria-label="Search your background" placeholder="Search your background" value={search} onChange={event => setSearch(event.target.value)} />
+            <span data-no-translate role="status">{matches.length} / {lore.length}</span>
+        </div>}
+        {lore.map(one => <div key={one.id} hidden={!matches.includes(one)}>
+            <Passage one={one} disabled={disabled || busy} onChange={change} />
+        </div>)}
         </div>
     );
 };

@@ -5,6 +5,7 @@
 // and how it begins becomes the first page of their diary, open for them to step into (personScene.js). It stops where they would act.
 
 import { animalInScene, silentNames } from "./personAnimals.js";
+import { actsHere, fitsScene, introduction, namedLines, reactionsTo, sceneLore } from "./personPresence.js";
 import { castTold, whoTold } from "./personChain.js";
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
 import { OPENING_MOST, inTheirWords, splitWords } from "../../runtime/person.js";
@@ -19,7 +20,8 @@ const NOBODY = "nobody in particular";
 export const openingWords = opening => splitWords(text(opening, OPENING_MOST), { most: OPENING_MOST }).map(part => part.text).join(" ");
 
 // `named`: those of the scenario's cast whom the player puts there and does not know yet; `ahead`: what comes that day by itself.
-export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], life, country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
+  const relevant = sceneLore(lore, life, { date, text: person.opening });
   const { name } = person;
   const mute = silentNames(person, named);
   const known = [...person.people, ...named];
@@ -39,7 +41,8 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ person, opening: true, country, date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       describeSkills(person.skills, { least: 45 }).slice(0, 8).join("\n"),
-      lore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
+      relevant.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
+      reactionsTo(person),
       person.people.length ? `[People ${name} knows]\n${person.people.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}`).join("\n")}` : "",
       named.length ? `[Others who are named, and whom ${name} has not met yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       ahead.length ? `[For you alone: what comes about by itself on this day or the next. It has not happened yet and nobody speaks of it; nothing you write goes against it, but for what the player wrote]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
@@ -55,12 +58,16 @@ export const OPENING_LONG = 420;
 export const isOwnPage = (opening) => (opening?.length ?? 0) > OPENING_LONG;
 // (Told as any other page, with an incident thought up for it first, the stranger before a bear's den was forgotten over a grey stone that
 // a bear cub collected. What the player's scene waits for is what has to come.)
-const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], country = "", date = "", facts = "", rules = "" }) => {
+const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], life, country = "", date = "", facts = "", rules = "" }) => {
   const mute = silentNames(person, [...others, ...could]);
+  const entry = { date, text: person.opening };
+  const possible = life && !person.term ? could.filter(one => actsHere(entry, one)) : could;
+  const relevant = sceneLore(lore, life, entry);
   return [
     worldLine({ person, opening: true, country, date, facts, rules }), whoTold(person), castTold(person, others),
-    could.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${could.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
-    lore.length ? `[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(lore).join("\n")}\n${SECRETS_KEPT}` : "",
+    possible.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${possible.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
+    relevant.length ? `[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
+    reactionsTo(person),
     ahead.length ? `[For you alone: what comes about by itself on this day or the next. Nobody speaks of it yet]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
     `Whoever has not met ${person.name} knows only what they can have heard. ${mute.length ? `${mute.join(", ")}: no word is ever said by ${mute.length > 1 ? "any of them" : "them"}; one sees and hears what they do.` : ""}`.trim(),
   ];
@@ -72,7 +79,7 @@ export const buildComesRequest = (person, given = {}) => ({
     seen: words(4, 160, "What is coming or about to happen at the end of the scene, exactly as the player has seen or heard it so far."),
     who: words(3, 120, "Who or what that is: for a person their name and what they are; for anything else what it is. It is just what the player has seen, and nothing instead of it."),
     looks: words(6, 140, "One or two particular things about them that one would remember. Nothing about eyes, gaze or voice."),
-    here: words(10, 220, "Why they are here, today, and how they found the place."),
+    here: words(10, 220, "Why they are here today, grounded in this place, their own business and what they could notice. Keep their reasons local unless the player established another connection."),
     first: words(10, 220, "What they do first, with everybody there as the scene has them."),
     asks: words(4, 160, `What they come to ask of ${person.name} or tell them, in their very words, as they would say it to somebody like that.`),
   }) },
@@ -103,7 +110,7 @@ export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
 
 // { where, entry }, or null. (Nothing the player's person is made to say; and what somebody asks there is answered there: put beside the
 // people to talk with, it was "a weird chat at the start, but we did not even start the year", a player, 2026-12-24.)
-export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
+export const readOpening = (answer, person, { date = "", named = [], life, storyNow } = {}) => {
   if (animalInScene(answer, silentNames(person, named))) return null;
   const own = person.name.toLowerCase();
   const lines = linesOf({ ...answer, closes: text(answer?.closes, 300) }).filter((line) => line.who.toLowerCase() !== own)
@@ -112,8 +119,10 @@ export const readOpening = (answer, person, { date = "", named = [] } = {}) => {
   const who = [...person.people, ...named].some((one) => one.name === answer.who) ? answer.who : "";
   // (What is seen first is longer than a line of a scene.)
   lines[0] = { who: "", says: whole(answer.opens, 620, 700) };
+  if (!fitsScene(lines, person, { date, text: person.opening }, { life, storyNow, there: named })) return null;
+  const introduced = introduction(person, lines);
   return {
-    where: text(answer.where, 80),
-    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines, could: readCould(answer.could), ...(who ? { who } : {}) },
+    where: text(answer.where, 80), ...(introduced ? { introduced } : {}),
+    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines: namedLines(lines, introduced), could: readCould(answer.could), ...(who ? { who } : {}) },
   };
 };

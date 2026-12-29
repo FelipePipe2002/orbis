@@ -59,7 +59,9 @@ test("rules written since stay, and a record goes back to what it was", () => {
   const noted = { ...one, kept: { rules: [{ what: "Who knows my name", now: "Gawain, the Hat" }], news: [] } };
   assert.equal(withTakenBack(noted, { page: "hat", line: 1 }).kept.rules[0].now, "Gawain");
   const more = { ...noted, kept: { rules: [...noted.kept.rules, { what: "No war" }], news: [] } };
-  assert.equal(withTakenBack(more, { page: "hat", line: 1 }).kept.rules.length, 2);
+  const restored = withTakenBack(more, { page: "hat", line: 1 }).kept;
+  assert.equal(restored.rules.length, 2);
+  assert.equal(restored.rules[0].now, "Gawain");
 });
 
 test("a scene from before this was kept is cut, and open again", () => {

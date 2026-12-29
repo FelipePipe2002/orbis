@@ -60,7 +60,17 @@ export const alsoBack = (world, next) => {
   return records.length ? { ...next, lifeBack: records.map((one, index) => (index === records.length - 1 ? { ...one, person: withMore(one.person, undoOf(world.person, next.person)) } : one)) } : next;
 };
 
-const rulesOf = (kept) => JSON.stringify(list(kept?.rules).map((rule) => rule.what));
+// Changing one instruction should not leave the memories from a
+// discarded conversation in every other record. Keep new rules, explicit
+// corrections and deletions while rolling back the unchanged instructions.
+const priorRecords = (kept, before) => {
+  const previous = new Map(list(before.rules).map(rule => [rule.id || rule.what, rule]));
+  const rules = list(kept?.rules).map(rule => {
+    const prior = previous.get(rule.id || rule.what);
+    return prior?.what === rule.what ? prior : rule;
+  });
+  return { ...before, rules };
+};
 // The world as it was before that line of that page was said (`line` -1: before the page was added), or null where there is no such
 // line. A scene from before this was kept has only its lines cut: what they changed stays.
 export const withTakenBack = (world, { page, line = -1 }) => {
@@ -75,7 +85,7 @@ export const withTakenBack = (world, { page, line = -1 }) => {
   }
   let next = { ...world };
   for (const one of records.slice(at).reverse()) {
-    next = { ...next, person: withUndone(next.person, one.person), ...("storyNow" in one ? { storyNow: one.storyNow ?? undefined } : {}), ...("lifeNews" in one ? { lifeNews: one.lifeNews ?? undefined } : {}), ...(one.kept && rulesOf(one.kept) === rulesOf(next.kept) ? { kept: one.kept } : {}) };
+    next = { ...next, person: withUndone(next.person, one.person), ...("storyNow" in one ? { storyNow: one.storyNow ?? undefined } : {}), ...("lifeNews" in one ? { lifeNews: one.lifeNews ?? undefined } : {}), ...(one.kept ? { kept: priorRecords(next.kept, one.kept) } : {}) };
   }
   return { ...next, lifeBack: records.slice(0, at) };
 };

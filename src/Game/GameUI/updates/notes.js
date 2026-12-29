@@ -54,6 +54,61 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-character-journal",
+    kind: "major",
+    date: "2027-01-10",
+    banners: [
+      {
+        theme: "characterJournal",
+        scene: "portrait",
+        title: "Your character journal",
+        lead: "Open Myself to see your life at a glance. On desktop, drag the edge of the panel to make more room.",
+        sections: [
+          {
+            heading: "Looking back",
+            icon: "book",
+            items: [
+              "Check Overview to see what changed your health, mood or skills.",
+              "Search Backstory to find out who knows each part of your past.",
+            ],
+          },
+          {
+            heading: "What to practise",
+            icon: "star",
+            items: [
+              "Open a skill to compare your level, talent and practice limit.",
+              "Choose how often to practise in Attributes or Skills.",
+            ],
+          },
+        ],
+      },
+      {
+        theme: "characterJournal",
+        scene: "voices",
+        title: "A life of your own",
+        lead: "Your backstory shapes what you own, who you know and what you’ve already learned.",
+        sections: [
+          {
+            heading: "Starting school",
+            icon: "leaf",
+            items: [
+              "You can accept or decline a school invitation in your plans.",
+              "You can have a talent for a subject you’ve never studied.",
+            ],
+          },
+          {
+            heading: "Who’s listening",
+            icon: "people",
+            items: [
+              "People can react to your age and what you choose to tell them.",
+              "Mentioning someone by name no longer makes them a witness.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: "2027-01-scene-location",
     kind: "minor",
     date: "2027-01-10",

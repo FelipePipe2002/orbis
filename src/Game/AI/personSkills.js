@@ -8,7 +8,8 @@
 
 import { seemsOf } from "../../runtime/lore.js";
 import { competitionFor } from "../../runtime/standings.js";
-import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, abilityList, describeSkills, normalizeSkills, valueOf } from "../../runtime/skills.js";
+import { GENERAL, GENERAL_WORDS, HOURS, LEVEL_WORDS, NEEDS, SKILL_NAME_MOST, TALENTS, abilityList, describeSkills, normalizeSkills, startingTalent, valueOf } from "../../runtime/skills.js";
+import { setupContext } from "../../runtime/lifeSetup.js";
 import { canChooseApproach, hash, personNamed, splitWords, sumNamed } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
@@ -38,8 +39,10 @@ export const buildGiftsRequest = (person, { country = "", date = "", facts = "",
       }) } }),
       ...Object.fromEntries(own.map((skill, index) => [`talent${index + 1}`, pick(Object.keys(TALENTS), `How gifted they are at ${text(skill.name, 40)}. Ordinary, unless what is written shows otherwise.`)])),
     }) },
-    systemPrompt: ["You set up one person of a life-simulation game: what they are good at.", worldLine({ country, date, facts, rules }), "What the player wrote is true. Somebody who has worked in a trade for years is a professional at it; whoever has just begun is a beginner; a hobby of some years is trained; what the player says they are good at is at least trained. Only the famous are world class.", inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: ["You set up one person of a life-simulation game: what they are good at.", worldLine({ country, date, facts, rules }), "What the player wrote is true. Somebody who has worked in a trade for years is a professional at it; whoever has just begun is a beginner; a hobby of some years is trained; what the player says they are good at is at least trained. Only the famous are world class.",
+      "Lack of lessons, literacy or a shared language says nothing about intelligence, charisma or talent. Give no classroom experience for age or eligibility alone. Count self-taught practical skills separately.", inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: [
+      setupContext(person),
       `${person.name}${person.age ? `, ${person.age}` : ""}. ${person.work}`, person.about ? `In the player's words: ${text(person.about, 1200)}` : "", person.lore?.length ? `The story behind them: ${text(person.lore.map((one) => one.text).join(" "), 3000)}` : "", person.lives ? `Home: ${person.lives}` : "",
       person.diary.length > 1 ? `[Lately]\n${person.diary.filter((entry) => entry.kind === "plan").slice(-8).map((entry) => `- ${text(entry.plan || entry.title, 140)}: ${text(entry.title, 90)}`).join("\n")}` : "",
       person.skills.length ? `[Known already]\n${describeSkills(person.skills).join("\n")}` : "",
@@ -52,9 +55,14 @@ export const readGifts = (answer, person, { subjects = [], cap = 100 } = {}) => 
   const known = new Map(person.skills.map((skill) => [fold(skill.name), skill]));
   const own = person.skills.filter((skill) => !skill.general);
   const general = Object.keys(GENERAL).map((name) => known.get(fold(name)) ?? { name, value: valueOf(answer?.[name.toLowerCase()], true, roll(name)), talent: "ordinary" });
-  const taught = subjects.filter((subject) => !known.has(fold(subject.name))).map((subject, index) => ({ name: subject.name, value: Math.min(cap, valueOf(answer?.[`subject${index + 1}`], false, roll(subject.name))), talent: "ordinary" }));
-  if (subjects.length) return [...general, ...taught, ...own.map((skill, index) => ({ ...skill, talent: answer?.[`talent${index + 1}`] ?? skill.talent }))];
-  if (own.length) return [...general, ...own.map((skill, index) => ({ ...skill, talent: answer?.[`talent${index + 1}`] ?? skill.talent }))];
+  const untrained = new Set(list(person.setupFacts?.untrained).map(fold));
+  const taught = subjects.filter((subject) => !known.has(fold(subject.name))).map((subject, index) => ({
+    name: subject.name, talent: "ordinary",
+    value: untrained.has(fold(subject.name)) ? 0 : Math.min(cap, valueOf(answer?.[`subject${index + 1}`], false, roll(subject.name))),
+  }));
+  if (subjects.length || own.length) return [...general, ...taught, ...own.map((skill, index) => ({
+    ...skill, talent: startingTalent(skill, answer?.[`talent${index + 1}`], untrained.has(fold(skill.name))),
+  }))];
   return [...general, ...list(answer?.skills).filter((one) => text(one?.name) && !known.has(fold(one.name)) && !Object.hasOwn(GENERAL, text(one.name))).map((one) => ({ name: text(one.name, SKILL_NAME_MOST).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase()), value: valueOf(one.level, false, roll(one.name)), talent: one.talent }))];
 };
 
@@ -133,7 +141,7 @@ export const buildNeedsRequest = (person, plans, { days = 1 } = {}) => {
       hours: pick(Object.keys(HOURS), `How much of these ${Math.max(1, Math.round(days))} days they really practise it.`),
       talent: pick(Object.keys(TALENTS), "How gifted they are at that. Ordinary, unless it is written that they are not."),
     }, text(splitWords(plan.text).map((part) => part.text).join(" "), 200))]))) },
-    systemPrompt: `You are the referee of a life-simulation game. ${person.name} sets out to do something; you say which ability each thing comes down to, and which it trains. You do not say how it ends.\n\n[What ${person.name} is good at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}${named.length ? `\n\n[Those it is about]\n${named.map((one) => `- ${one.name}, ${one.is}: ${one.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}`).join("\n")}` : ""}`,
+    systemPrompt: `You are the referee of a life-simulation game. ${person.name} sets out to do something; you say which ability each thing comes down to, and which it trains. You do not say how it ends. Match the task to the actual skill. Speaking or learning a language is separate from persuasion and intelligence.\n${setupContext(person)}\n\n[What ${person.name} is good at]\n${describeSkills(person.skills).join("\n") || "- Nothing out of the ordinary."}${named.length ? `\n\n[Those it is about]\n${named.map((one) => `- ${one.name}, ${one.is}: ${one.skills.filter((skill) => !skill.general).map((skill) => skill.name).join(", ")}`).join("\n")}` : ""}`,
     userMessage: plans.map((plan, index) => `${index + 1}. ${text(splitWords(plan.text).map((part) => part.text).join(" "), 400)}`).join("\n"),
   };
 };

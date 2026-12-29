@@ -97,12 +97,13 @@ const clampAdvisorWidth = (px) => {
   );
   return Math.round(Math.min(Math.max(px, Math.min(ADVISOR_MIN_WIDTH, max)), max));
 };
-const readAdvisorWidth = () => {
+const readAdvisorWidth = (life = false) => {
   try {
-    const saved = Number(localStorage.getItem("oh-advisor-width"));
+    const saved = Number(localStorage.getItem(life ? "oh-life-width" : "oh-advisor-width"));
     if (Number.isFinite(saved) && saved > 0) return clampAdvisorWidth(saved);
   } catch { /* private-mode storage — fall through to default */ }
-  return clampAdvisorWidth(ADVISOR_DEFAULT_WIDTH);
+  const desktop = typeof window === "undefined" ? 1280 : window.innerWidth;
+  return clampAdvisorWidth(life ? Math.min(704, Math.max(ADVISOR_DEFAULT_WIDTH, desktop * .47)) : ADVISOR_DEFAULT_WIDTH);
 };
 const LazyAdvisorPanel = lazy(() =>
   import("./advisor").then((module) => ({ default: module.AdvisorPanel })),
@@ -222,7 +223,8 @@ const Main = ({
   const [isCountryOpen, setIsCountryOpen] = useState(false);
   const [isWarRoomOpen, setIsWarRoomOpen] = useState(false);
   const [shouldLoadWarRoom, setShouldLoadWarRoom] = useState(false);
-  const [advisorWidth, setAdvisorWidth] = useState(readAdvisorWidth);
+  const [countryWidth, setCountryWidth] = useState(readAdvisorWidth);
+  const [personWidth, setPersonWidth] = useState(() => readAdvisorWidth(true));
   // A starter message queued for the advisor's input box — set when something
   // OUTSIDE the advisor panel (the Actions panel's "Help brainstorm actions"
   // button) opens it wanting to prime the conversation, rather than opening it
@@ -495,6 +497,8 @@ const Main = ({
     if (typeof seedPrompt === "string" && seedPrompt) setPendingAdvisorPrompt(seedPrompt);
   }, []);
 
+  const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
+  const advisorWidth = asPerson ? personWidth : countryWidth;
   // The drawer's width and the offset of the HUD beside it both read one CSS
   // variable, so they are always laid out from the same number in the same
   // frame. React state holds the width at rest; a drag writes the variable
@@ -520,13 +524,17 @@ const Main = ({
     const w = draggedAdvisorWidthRef.current;
     draggedAdvisorWidthRef.current = null;
     if (w === null) return;
-    setAdvisorWidth(w);
-    try { localStorage.setItem("oh-advisor-width", String(w)); } catch { /* ignore */ }
-  }, []);
+    if (asPerson) setPersonWidth(w);
+    else setCountryWidth(w);
+    try { localStorage.setItem(asPerson ? "oh-life-width" : "oh-advisor-width", String(w)); } catch { /* ignore */ }
+  }, [asPerson]);
 
   // Keep the saved width valid if the window shrinks below it.
   useEffect(() => {
-    const onResize = () => setAdvisorWidth((w) => clampAdvisorWidth(w));
+    const onResize = () => {
+      setCountryWidth(w => clampAdvisorWidth(w));
+      setPersonWidth(readAdvisorWidth(true));
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -583,7 +591,6 @@ const Main = ({
   const warFronts = useRuntimeState("world", (world) => playerFrontsKey(world?.battlefields, playerCountry, world?.wars), playerCountry);
   // Where the player is one person (runtime/person.js), what a government commands is out of sight: the
   // forces, the war room and the cabinet's advisor. Their life opens with the game.
-  const asPerson = useRuntimeState("world", livesAsPerson) === true && gameEntered;
   const rememberLesson = useCallback((index, control) => {
     setLesson({ gameId: activeGame?.id, person: asPerson, index, control });
   }, [activeGame?.id, asPerson]);

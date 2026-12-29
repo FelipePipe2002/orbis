@@ -1,0 +1,123 @@
+/*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
+import { castNamed, castOf } from "../../runtime/lifeWorld.js";
+import { asPublic } from "../../runtime/lore.js";
+import { visibleRecord } from "../../runtime/recordVisibility.js";
+
+const fold = s => String(s || "").trim().toLowerCase();
+const namesOf = one => [one.name, ...(one.aliases || [])].map(fold).filter(Boolean);
+const spoken = entry => (entry?.lines || []).filter(line => visibleRecord(line) && line.who && !line.me);
+const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => visibleRecord(line) && !line.who && !line.me).map(line => line.says)]
+  .filter(Boolean).join("\n").replace(/“[^”]*”|"[^"]*"|«[^»]*»|「[^」]*」/gu, " ");
+
+// A speaker or a person seen acting on this page. Cast indexes also match
+// aliases in dialogue, memories, a letter or a denial that someone is here.
+const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enters|arrives|nods|greets|hands|takes|points|opens|looks|asks|says|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
+const observed = /(?:^|\s)(?:(?:you|i|we) (?:meet|see|face|greet|sit beside|stand beside|run into|turn to)|(?:says|asks|replies|whispers|calls out|dice|pregunta|dit|sagt))\s*$/iu;
+const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|would|might|could|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
+export const actsHere = (entry, one) => {
+  const names = namesOf(one);
+  if (names.includes(fold(entry?.who)) || spoken(entry).some(line => names.includes(fold(line.who)))) return true;
+  return evidence(entry).split(/[\n.!?。！？]+/u).some(sentence => {
+    if (hearsay.test(sentence)) return false;
+    const words = " " + fold(sentence).replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
+    return names.some(name => {
+      const at = words.indexOf(" " + name + " ");
+      return at >= 0 && (acts.test(words.slice(at + name.length + 2)) || observed.test(words.slice(0, at)));
+    });
+  });
+};
+
+export const sceneCast = (life, entry, date, storyNow) => {
+  if (!life?.cast) return [];
+  const present = new Set();
+  const lines = [entry?.who, ...spoken(entry).map(line => line.who), ...evidence(entry).split("\n")];
+  for (const line of lines.filter(Boolean)) {
+    for (const one of castNamed(life, line, date, storyNow)) if (actsHere(entry, one)) present.add(one);
+  }
+  return [...present];
+};
+
+// The wider simulation keeps the full news. A conversation gets local
+// context and current conditions without a list of distant people.
+const relevantSentences = (text, life, date, storyNow, relevant) => String(text || "").split(/(?<=[.!?。！？])\s+/u)
+  .filter(line => castNamed(life, line, date, storyNow).every(relevant)).join(" ");
+export const sceneFacts = (facts, life, person, date, storyNow) => {
+  if (!life?.cast || !facts) return facts;
+  const latest = person?.diary?.findLast(visibleRecord);
+  const entry = !latest || latest.kind === "start" ? { text: person?.opening } : latest.date === date ? latest : null;
+  return relevantSentences(facts, life, date, storyNow, one => fold(one.name) === fold(person?.name) || actsHere(entry, one));
+};
+
+// Retrieval can bring back a true passage precisely because it mentions a
+// famous person. Keep the other facts without making that person the plot.
+export const sceneLore = (lore, life, entry, words = "") => {
+  if (!life?.cast || !lore.length) return lore;
+  const relevant = new Set(castNamed(life, words, entry.date));
+  return lore.flatMap(passage => {
+    const text = relevantSentences(passage.text, life, entry.date, null, one => relevant.has(one) || actsHere(entry, one));
+    return text ? [{ ...passage, text }] : [];
+  });
+};
+
+// The ordinary two-pass writer returns free dialogue without reply.name.
+// Only an introduction in that speaker's own words counts as a meeting.
+const declares = /(?:^|[.!?,;]\s+)(?:[Mm]y name is|[Cc]all me|[Tt]hey call me|[Nn]ame['’]s|I am|I['’]m|[Mm]e llamo|[Mm]eu nome é|[Jj]e m['’]appelle|[Ii]ch heiße|[Mm]i chiamo|Меня зовут)\s+(\p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+){0,3})(?=[.,!?;…]|$)/u;
+const introducedName = line => {
+  if (!line.who || line.who === "-" || line.me) return "";
+  const said = String(line.says || "").replace(/\*[^*]*\*/gu, "").trim();
+  const name = declares.exec(said)?.[1] || "";
+  return /^(?:Sorry|Alone|Here|Fine|Lost|Afraid|Ready|Safe|Nobody|Home|Tomorrow|OK|Okay|The|Not)$/iu.test(name) ? "" : name;
+};
+export const introduction = (person, lines) => {
+  for (const line of lines) {
+    const name = introducedName(line);
+    if (!name || name.length > 50 || fold(name) === fold(person.name) || asPublic(person, name) !== name) continue;
+    const known = person.people || [];
+    if (known.some(one => fold(one.name) === fold(line.who) || fold(one.name) === fold(name) || fold(one.name).split(" ")[0] === fold(name))) continue;
+    const was = line.who !== name ? line.who : "";
+    return { name, is: was ? was.replace(/^The /, "the ").replace(/^A /, "a ") : "somebody they have met", ...(was ? { was } : {}) };
+  }
+  return null;
+};
+export const namedLines = (lines, met) => !met?.was ? lines
+  : lines.map(line => fold(line.who) === fold(met.was) ? { ...line, who: met.name } : line);
+
+// In a scripted world, an unrelated cast member needs an actual way into
+// the scene. Ordinary locals are still free to arrive and introduce themselves.
+export const fitsScene = (lines, person, entry, { life, storyNow, near = [], there = [], absent = [], away = [], said = "", wish = "" } = {}) => {
+  const barred = new Set([...absent, ...away].map(fold));
+  const allowed = new Set([...near, ...there.map(one => one.name)].map(fold));
+  const date = entry?.date;
+  const requested = castNamed(life, wish, date, storyNow);
+  const narration = lines.filter(line => !line.who || line.who === "-").map(line => line.says).join("\n");
+  const witnesses = sceneCast(life, { text: narration }, date, storyNow);
+  const actors = [...lines.map(line => line.who), ...lines.map(introducedName), ...witnesses.map(one => one.name)].filter(name => name && name !== "-");
+  for (const name of actors) {
+    if (fold(name) === fold(person.name)) continue;
+    const one = castOf(life, name);
+    if (barred.has(fold(name)) || (one && barred.has(fold(one.name)))) return false;
+    if (!one || allowed.has(fold(one.name)) || actsHere(entry, one) || requested.includes(one)) continue;
+    const friend = person.people?.find(other => namesOf(one).includes(fold(other.name)));
+    if (friend && !friend.far && !friend.away) continue;
+    if (!actsHere({ text: said }, one)) return false;
+  }
+  if (!life?.cast) return true;
+  // Background news is no reason for a stranger to be searching for a
+  // missing person here. An established search or a player request stands.
+  const search = /\b(?:(?:look|search|hunt)(?:ing|ed|s)? for|seek(?:s|ing)?|sought|track(?:ing)? down|vanished|disappeared|(?:gone|went|is|was|a) missing|(?:must|to|help me) find|have you seen|busc(?:o|amos|ando)|en busca de|procuro|cherch(?:e|ons)|suche|cercando)\b/iu;
+  const claims = lines.map(line => String(line.says || ""));
+  // A search often spans turns or sentences ("He disappeared. His
+  // name is ..."). Check the whole answer, even if it only adds a name.
+  if (![...claims, ...spoken(entry).map(line => line.says)].some(line => search.test(line))) return true;
+  const mentioned = new Set([entry?.text, ...(entry?.lines || []).map(line => line.says), said, wish].flatMap(line => castNamed(life, line, date, storyNow)));
+  return claims.every(line => castNamed(life, line, date, storyNow).every(one => mentioned.has(one) || allowed.has(fold(one.name))));
+};
+
+// Reactions depend on what this person can actually see or has heard.
+export const reactionsTo = person => [
+  "World history and news are background. A name in them supplies no visitor, disappearance, mission or motive. A person mentioned in conversation is not necessarily here.",
+  person.age > 0 && person.age < 18
+    ? "When an adult discovers a child alone, hurt or in unusual circumstances, let that discovery change their priorities. Use simple words the child understands. Show a concrete response about safety or care before resuming an unrelated errand. A gesture or reassurance alone is not a response to long neglect. Respect existing caregivers and do not decide the child's answer."
+    : "A discovery about someone's circumstances or vulnerability should change what a witness does next.",
+  "People act from their own duties, limits, fears and interests. They may refuse, exploit, help or leave for a concrete reason. Let the player decide how to respond.",
+].join(" ");

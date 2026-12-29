@@ -186,7 +186,7 @@ export const nameTold = (person) => (person?.trueName ? `Everybody calls them ${
 export const LORE_WHOLE = 2600;
 export const isShortLore = (passages) => list(passages).reduce((all, one) => all + one.text.length, 0) <= LORE_WHOLE;
 // What anybody can be told of them, who does not know them.
-export const seemsOf = (person) => clean(person?.seems || (list(person?.lore).length || person?.trueName ? "" : person?.about), 400);
+export const seemsOf = (person) => clean(person?.seems || (list(person?.lore).length || person?.trueName || person?.setupFacts?.isolated ? "" : person?.about), 400);
 
 // A contact can acknowledge giving their word without repeating the name
 // or detail they were trusted with. Test against existing private notes,

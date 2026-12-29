@@ -20,6 +20,7 @@ import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
+import { enrollmentDecision, normalizeSetupFacts } from "../../runtime/lifeSetup.js";
 import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
 
 // Two independent local reads of the same material. Wait for both even on
@@ -164,14 +165,111 @@ const BEEN = "they have been there before";
 const COMES_NEW = "they come there for the first time";
 const HUMAN = "a human being, or one who speaks as they do";
 const CREATURE = "an animal or another creature, which does not speak in words";
+// Keep only facts anchored in the player's own material. The scenario's
+// defaults, the generated biography and its acquaintances are not evidence.
+const setupSources = person => [person.about, person.loreText, person.opening, person.setupRules].filter(value => typeof value === "string" && value.trim());
+const isolatedStart = person => {
+  if (typeof person.setupFacts?.isolated === "boolean") return person.setupFacts.isolated;
+  const cutOff = /\bI (?:have not|haven't|have never) (?:seen|met|spoken to) (?:another|any other|a single) (?:human(?: being)?|person|soul) (?:since\b|for [\p{L}\d-]+ (?:years|decades)\b)/iu;
+  return [person.about, person.opening].some(value => cutOff.test(value));
+};
+// A named companion in the player's relationship list who is also in the
+// opening is not optional. Long biographies sometimes drop a middle name
+// from the generated list even when the rest of the family is present.
+const companions = person => {
+  const friends = new Map();
+  const opening = new Set(String(person.opening ?? "").toLowerCase().split(/[^\p{L}\p{N}’'-]+/u));
+  for (const line of String(person.loreText ?? "").split(/\r?\n/u)) {
+    const group = /^(?:[^:]{1,60},\s*)?(?:family(?: and friends)?|friends|companions|relationships|allies)\s*:\s*(.*)/iu.exec(line);
+    if (!group) continue;
+    for (const [, name, description] of group[1].matchAll(/(?:^|[.!?]\s+)(\p{Lu}[\p{L}'’-]{1,30}):\s+([^:.!?]+)/gu)) {
+      if (opening.has(fold(name)) && !/\b(?:dead|missing|deceased|unknown)\b/iu.test(description)) friends.set(name, description);
+    }
+  }
+  return friends;
+};
+const literalFields = {
+  occupation: "Their current role or occupation, especially any Role rule. No future post or possible schooling.",
+  birthplace: "Where they were born.",
+  nationality: "Their explicitly stated citizenship, never inferred from birthplace or parents.",
+  ancestry: "Parentage or family background, including a statement that it is unknown.",
+  appearance: "Visible physical appearance only.",
+  language: "A sentence about their language, communication or literacy.",
+  trouble: "A current concern or fear.",
+};
+const quote = what => words(0, 300, what + " Copy the player's exact wording. Empty if not given.");
+// Free lists tend to stop after the first couple of details in a long
+// biography. Ask separately about each thing that changes the simulation.
+const setupQuestions = (person, life) => !setupSources(person).length ? {} : {
+  setup: record({
+    ...Object.fromEntries(Object.entries(literalFields).map(([key, what]) => [key, quote(what)])),
+    isolation: quote("Evidence they live completely cut off from society without commerce, savings or a public following. Empty for a quiet but connected life."),
+    inventory: { type: "array", maxItems: 24, items: quote("One possession or group of belongings they start with.") },
+    knowledge: { type: "array", maxItems: 8, items: quote("One fact about what they know or have never learned. Keep negations.") },
+    ...(life?.stages?.day ? {
+      enrollment: pick(["unspecified", "eligible", "scheduled", "attending", "none"], "Do not enroll someone just because they are old enough. Eligible means prospective only. Scheduled means an accepted future place."),
+      enrollmentEvidence: quote("The sentence establishing the enrollment status, including any negation."),
+      startsOn: quote("A stated YYYY-MM-DD for their first day."),
+    } : {}),
+    ...Object.fromEntries(list(life?.sheet).map((line, i) => ["unknown" + i, quote("A statement that " + line.key + " is unknown. Otherwise empty.")])),
+  }),
+};
+const readSetup = (answer, person, life) => {
+  const normalized = value => typeof value === "string" ? value.normalize("NFC").trim().replace(/\s+/gu, " ") : "";
+  const sources = setupSources(person).map(normalized);
+  const given = value => {
+    const excerpt = normalized(value);
+    return excerpt && sources.some(source => source.includes(excerpt)) ? excerpt : "";
+  };
+  const setup = answer.setup ?? {};
+  const facts = Object.fromEntries(Object.keys(literalFields).map(key => [key, given(setup[key])]));
+  for (const field of ["inventory", "knowledge"]) facts[field] = list(setup[field]).map(given).filter(Boolean);
+  const sheet = list(life?.sheet);
+  facts.unknownFields = sheet.filter((line, i) => !line.unset && (answer["sheet" + (i + 1)] === "unknown" || given(setup["unknown" + i]).length >= 3)).map(line => line.key);
+  // A first-person account of prolonged total isolation can be split
+  // across the opening and biography, so no single model quote survives.
+  if (given(setup.isolation).length >= 8 || isolatedStart(person)) facts.isolated = true;
+  if (life?.stages?.day && given(setup.enrollmentEvidence).length >= 3) {
+    facts.enrollment = setup.enrollment;
+    facts.startsOn = given(setup.startsOn);
+  }
+  if (life?.stages?.day && !["attending", "scheduled", "none"].includes(facts.enrollment) &&
+    /\b(?:prospective (?:student|pupil)|eligible to (?:attend|enrol|begin))\b/iu.test(person.setupRules)) facts.enrollment = "eligible";
+  // In a private start an invented category can quietly become a tag or
+  // an ability. An explicit unset value (e.g. an unassigned group) is safe.
+  if (facts.isolated) {
+    for (const [i, line] of sheet.entries()) {
+      const value = normalized(answer["sheet" + (i + 1)]);
+      if (line.of && !line.unset && !sources.some(source => value && source.toLowerCase().includes(value.toLowerCase()))) facts.unknownFields.push(line.key);
+    }
+  }
+  // A labelled field is an explicit player choice. Keep all items even
+  // when the model stops partway through a long list of possessions.
+  const rule = /^\s*(?:role|occupation|profession)\s*:\s*(.+?)\.?\s*$/imu.exec(person.setupRules ?? "");
+  if (rule) facts.occupation = rule[1];
+  const inventory = /(?:^|\s)(?:possessions|inventory|belongings)\s*:\s*(.+?)(?=\s+[\p{L} ]{2,30}:|$)/imu.exec(person.about ?? "");
+  if (inventory) facts.inventory = inventory[1].split(/(?<=[.!?])\s+|\s*;\s*/u);
+  // Several character editors put these topics on separate labelled
+  // lines. Use complete sentences, keeping the context of any denial.
+  const paragraphs = String(person.loreText ?? "").split(/\r?\n/u);
+  const firstSentence = passage => passage.slice(passage.indexOf(":") + 1).trim().split(/(?<=[.!?])\s+/u)[0];
+  const language = paragraphs.filter(line => /^languages?\b[^:]{0,60}:/iu.test(line));
+  if (!facts.language && language.length) facts.language = language.map(firstSentence).join(" ");
+  if (!facts.knowledge.length) facts.knowledge = paragraphs.filter(line => /^knowledge\b[^:]{0,60}:/iu.test(line)).flatMap(line => {
+    const [heading, ...parts] = line.split(":");
+    return parts.join(":").trim().split(/(?<=[.!?])\s+/u).map(sentence => heading + ": " + sentence);
+  });
+  return normalizeSetupFacts({ ...facts, ...person.setupFacts });
+};
 export const buildBornRequest = (person, { country = "", date = "", facts = "", rules = "", language = "", people = person.loreText ? 7 : 5, life = null, cast = [], staff = [] } = {}) => ({
   tool: {
     name: "submit_person", description: "Who this person is.",
     schema: record({
       // (What a person is in the scenario's own world: runtime/lifeWorld.js.)
+      ...setupQuestions(person, life),
       ...(life?.roles?.length ? { role: pick(life.roles.map((role) => role.says), "What they are there, by what the player wrote. Where nothing says otherwise, the first.") } : {}),
       ...(life?.stages?.names?.length ? { stage: pick(["none of these", ...life.stages.names], "Which of these they are in on this day, by their age and by what the player wrote; none, if they are not one of them."), ...((life.sheet ?? []).some((line) => line.unset) ? { before: pick([BEEN, COMES_NEW], "Whether they have been there in an earlier year, by what the player wrote. Whoever is in the first year, or is said to be new there, comes for the first time.") } : {}) } : {}),
-      ...Object.fromEntries((life?.sheet ?? []).map((line, index) => [`sheet${index + 1}`, line.of ? pick([...line.of, "none"], line.asks) : words(0, 90, `${line.asks} Empty where it does not apply.`)])),
+      ...Object.fromEntries((life?.sheet ?? []).map((line, index) => [`sheet${index + 1}`, line.of ? pick([...new Set([...line.of, "none", "unknown"])], line.asks + " Use unknown for an unknown origin or value, even when there is a default.") : words(0, 90, `${line.asks} Empty where it does not apply or is unknown.`)])),
       age: { type: "integer", minimum: 1, maximum: 100, description: "Their age, as written if it is." },
       work: words(8, 130, "What they live from, and for whom, in one line: what is written of them now, not what they dream of."),
       town: words(2, 60, person.town ? "The town they live in, as written." : `The town they live in, a real one of ${text(country, 80) || "their country"}: the one they are said to live or work in.`),
@@ -180,7 +278,7 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
       home_costs: pick(Object.keys(HOME_COSTS), "What the roof over their head costs."),
       savings: pick(Object.keys(SAVINGS), "What they have put by. In debt only where the player writes of a debt."),
       known: pick(Object.keys(KNOWN), `Where people know the name ${text(person.name, 60)}, by what the player wrote. Almost everybody is known only to the people around them; an actor, a boxer or a singer with a name is not.${person.trueName ? " That name is not the real one: whoever lives hidden is known to hardly anybody, however famous their family is." : ""}`),
-      people: { type: "array", minItems: people, maxItems: people + 3, description: "The people in their life. First every single one the player names or speaks of, at home, at work and in the family, also whom they are about to meet; then a friend or somebody difficult, up to the number.", items: record({
+      people: { type: "array", minItems: isolatedStart(person) ? Math.min(companions(person).size, people + 3) : people, maxItems: people + 3, description: "The people currently in their life. Include named family, companions and colleagues. Exclude the missing, the dead and people they have yet to meet. For an isolated person only include their established companions. Otherwise include a friend or somebody difficult.", items: record({
         // (Asked for in one, the names were "Father" and "Bar Manager".)
         first_name: words(2, 24, "A first name as people there have, or an animal's. Never what they are: no \"Father\", no \"Boss\"."), family_name: words(0, 24, "Their family name; the player's own for close family. Empty for an animal."), is: words(3, 60, "Who they are to this person: \"his wife\", \"her foreman\"."),
         // (Not asked, four bears of a boy raised by bears were people: the mother sat by the hearth and mended clothes.)
@@ -197,6 +295,10 @@ export const buildBornRequest = (person, { country = "", date = "", facts = "", 
   systemPrompt: [
     "You set up the life of one ordinary person in a life-simulation game, whom a player will live as.", worldLine({ person, country, date, facts, rules }),
     "Everything fits the time and the place, and what the player wrote stands above everything else. What is written as a secret nobody of these people knows, nor hints at, but the family where it is theirs, and whoever is said to know it. Nobody famous. No sums of money: the game works them out.", life?.born ?? "",
+    "The player's current situation overrides age-based roles and defaults. Unknown parentage remains unknown. An offer or eligibility is not attendance. Describe their work, language, knowledge and possessions as of today. Do not turn years in isolation into lifelong isolation.",
+    companions(person).size ? "[Named companions in both the opening and the player’s relationship list. Include each by this exact name]\n" + [...companions(person).keys()].join(", ") : "",
+    person.setupRules ? "[Personal rules written by the player]\n" + person.setupRules : "",
+    person.opening ? "[Player's opening]\n" + person.opening : "",
     cast.length ? `[Those whom the player names, by their full names, as they really are]\n${cast.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "",
     staff.length ? `[Who works at the school. Somebody who works there too, or has been a pupil for a year or more, knows some of them; whoever has not been there yet knows none]\n${staff.map((one) => `- ${one.name}, ${one.is}`).join("\n")}` : "", inLanguage(language),
   ].filter(Boolean).join("\n\n"),
@@ -212,18 +314,29 @@ const BORN_WITH = /^(?:\S+ )?(?:older |younger |elder |little |big |twin |eldest
 const withSpecies = (one) => { const [is, species] = [text(one.is, 80), one.kind === CREATURE ? text(one.species, 30).replace(/[.\s]+$/, "") : ""]; const word = fold(species).split(" ").at(-1); return !word || fold(is).includes(word) ? is : `${is}, ${species}`; };
 const NAMELESS = /^(?:(?:an?|the) )?(?:unknown|unnamed|nameless|stranger|nobody|somebody|none)(?!\p{L})/iu;
 export const readBorn = (answer, person, { life = null } = {}) => {
+  if (!text(answer?.work)) return null;
+  const setupFacts = readSetup(answer, person, life);
   const own = person.name.includes(" ") ? person.name.split(" ").at(-1) : "";
-  const named = list(answer?.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), one?.kind === CREATURE ? "" : own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
+  const named = list(answer.people).map((one) => ({ ...one, name: text(one?.name) || [text(one?.first_name, 24), one?.kind === CREATURE ? "" : own && text(one?.family_name) && BORN_WITH.test(text(one?.is)) && !fold(person.about).includes(fold(one.family_name)) ? own : text(one?.family_name, 24)].filter(Boolean).join(" ") }));
   const people = named.filter((one) => text(one.name) && !isThem(one.name, person))
+    .filter(one => !setupFacts?.isolated || (setupSources(person).some(source => source.toLowerCase().includes(fold(one.first_name || one.name))) &&
+      !/\b(?:missing|deceased|dead|disappeared|whereabouts unknown)\b/iu.test(one.is) && !/\b(?:missing|deceased|whereabouts unknown)\b/iu.test(one.wants)))
     .map((one) => ({ name: text(one.name, 60), is: withSpecies(one), wants: text(one.wants, 200), feels: FEELING[one.feels] ?? 50, ...(one.lives === "in another place, far away" ? { away: true } : {}), ...(one.at === AT_SCHOOL ? { at: "school" } : {}), ...(one.kind === CREATURE ? { animal: true } : {}) }))
     // (Whoever has no name yet is met when they come: "Unknown, the stranger" stayed so after he had said who he was.)
     .filter((one, index, all) => !NAMELESS.test(one.name) || all.length < 2)
     // (One husband twice, once with his family name: he stays with it.)
     .filter((one, index, all) => !all.some((other, at) => at !== index && fold(other.is) === fold(one.is) && fold(other.name).split(" ")[0] === fold(one.name).split(" ")[0] && (other.name.length > one.name.length || (other.name.length === one.name.length && at < index))));
-  if (!text(answer?.work) || !people.length) return null;
+  const species = named.filter(one => one.kind === CREATURE && text(one.species)).map(one => fold(one.species).replace(/^(?:a|an) /u, ""));
+  for (const [name, description] of companions(person)) {
+    if (isThem(name, person) || people.some(one => fold(one.name).split(" ")[0] === fold(name))) continue;
+    const animal = species.some(kind => kind && fold(description).includes(kind));
+    people.push({ name, is: text(description, 200), wants: "", feels: 50, ...(animal ? { animal: true } : {}) });
+  }
+  if (!people.length && !setupFacts?.isolated) return null;
+  const setup = setupFacts ? { setupFacts } : {};
   return {
-    age: Number(answer.age) || 0, work: opening(text(answer.work, 160)), town: person.town || text(answer.town, 80), lives: opening(text(answer.lives, 200)), trouble: opening(text(answer.trouble, 340)), people,
-    ...(life ? { place: { role: answer.role, stage: Math.max(0, (life.stages?.names ?? []).indexOf(answer.stage) + 1), sheet: Object.fromEntries((life.sheet ?? []).map((line, index) => [line.key, /^(?:none|n\/a|empty)[.!]?$/i.test(text(answer[`sheet${index + 1}`])) ? "" : line.unset && answer.before === COMES_NEW ? line.unset : whole(answer[`sheet${index + 1}`], 90, 120)])), meant: answer.before === COMES_NEW ? Object.fromEntries((life.sheet ?? []).flatMap((line, index) => (line.unset && line.of?.includes(answer[`sheet${index + 1}`]) && answer[`sheet${index + 1}`] !== line.unset ? [[line.key, answer[`sheet${index + 1}`]]] : []))) : {} } } : {}),
+    ...setup, age: Number(answer.age) || 0, work: setupFacts?.occupation || opening(text(answer.work, 160)), town: person.town || text(answer.town, 80), lives: opening(text(answer.lives, 200)), trouble: setupFacts?.trouble || opening(text(answer.trouble, 340)), people,
+    ...(life ? { place: { ...setup, role: answer.role, stage: Math.max(0, (life.stages?.names ?? []).indexOf(answer.stage) + 1), sheet: Object.fromEntries((life.sheet ?? []).map((line, index) => [line.key, /^(?:none|n\/a|empty|unknown)[.!]?$/i.test(text(answer[`sheet${index + 1}`])) ? "" : line.unset && answer.before === COMES_NEW ? line.unset : whole(answer[`sheet${index + 1}`], 90, 120)])), meant: answer.before === COMES_NEW ? Object.fromEntries((life.sheet ?? []).flatMap((line, index) => (line.unset && line.of?.includes(answer[`sheet${index + 1}`]) && answer[`sheet${index + 1}`] !== line.unset ? [[line.key, answer[`sheet${index + 1}`]]] : []))) : {} } } : {}),
     known: answer.known, purse: { pay: answer.pay, home: answer.home_costs, savings: answer.savings },
   };
 };
@@ -272,6 +385,12 @@ export const buildPlansRequest = (person, { asOf, calendar = "", stop = "", just
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
       schema: record({
         ...Object.fromEntries(person.plans.map((plan, index) => [`plan${index + 1}`, record({
+          ...(!plan.pursuit && ["eligible", "scheduled"].includes(person.setupFacts?.enrollment) ? {
+            enrollment: record({
+              choice: pick(["unchanged", "accept", "decline"], "Only a completed, explicit decision by the player to accept or decline a confirmed school place. Unchanged for an offer, question, application, visit, unrelated decision or a refusal by someone else."),
+              evidence: words(0, 1000, "For a decision copy the player's entire action verbatim. Otherwise empty."),
+            }),
+          } : {}),
           ...(!notesOf(plan) && !plan.day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
@@ -370,7 +489,10 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const practice = plan.trains || (went === "under way" && one.lasts === OVER_DAYS);
     const ongoing = practice && !plan.tried && !plan.cup && !attend.some((point) => attendTold(point) === one.is_at);
     const payment = atStake(plan) && plan.prepaid ? "upfront" : Object.hasOwn(payments, one.sum) && sumNamed(plan.text, person.money.unit) ? payments[one.sum] : null;
+    const enrollment = ["eligible", "scheduled"].includes(person.setupFacts?.enrollment) && ![IN_PART, "refuse", "have not answered yet"].includes(one.others)
+      && enrollmentDecision({ ...plan, went, enrollment: one.enrollment });
     return {
+      ...(enrollment ? { enrollment } : {}),
       id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(attend.some((point) => attendTold(point) === one.is_at && !isElsewhere(plan, point, [...person.people, ...named])) ? { at: attend.find((point) => attendTold(point) === one.is_at).id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: plan.day || when.dateOf(one.day), comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: unpriced(one.paid), ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(TALKED[one.talked] ? { talked: one.talked } : {}),
       ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
       ...(plan.cup && one.others !== "refuse" && !["impossible", "under way"].includes(went) && !(Number(one.times) > 1) ? {

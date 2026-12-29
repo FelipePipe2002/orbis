@@ -12,6 +12,7 @@ import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../../runtime/mobileUi.js";
 
 const COUNTRY_PANEL_WIDTH = "min(27rem, calc(100vw - 1rem))";
+const MYSELF_PANEL_WIDTH = "min(44rem, max(27rem, 47vw), calc(100vw - 1rem))";
 
 const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, requestedTarget = "", onConsumeTarget, showMyself = 0 }) => {
   const [isResizing, setIsResizing] = useState(false);
@@ -60,7 +61,7 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
       // clear of it (every inset is 0 on a desktop).
       ...(isMobile
         ? { left: 0, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box" }
-        : { width: `calc(${width || COUNTRY_PANEL_WIDTH} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid var(--orb-line-soft)" }),
+        : { width: `calc(${width || (life ? MYSELF_PANEL_WIDTH : COUNTRY_PANEL_WIDTH)} + ${SAFE_RIGHT})`, paddingTop: SAFE_TOP, paddingBottom: SAFE_BOTTOM, paddingRight: SAFE_RIGHT, boxSizing: "border-box", borderLeft: "1px solid var(--orb-line-soft)" }),
       zIndex: isMobile ? 10040 : 9997,
       boxShadow: open ? "var(--orb-shadow)" : "none",
       transition: `transform ${ADVISOR_SLIDE}, box-shadow ${ADVISOR_SLIDE}`,
@@ -97,7 +98,7 @@ const CountryPanel = ({ open, onClose, width, onResize, onResizeEnd, mapRef, req
       </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }}>
-        {shown === "me" && <PersonDossier active={open} />}
+        {shown === "me" && <PersonDossier active={open} onClose={onClose} />}
         {shown !== "me" && <StatsPane active={open} mapRef={mapRef} requestedTarget={requestedTarget} onConsumeTarget={onConsumeTarget} />}
       </div>
     </Panel>

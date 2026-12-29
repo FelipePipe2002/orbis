@@ -13,6 +13,8 @@ Timeline checks for a saved result when you open the campaign. Until you deal wi
 
 On desktop, **Myself** or **Country** opens your stats in the right-hand dock. The button keeps your initial or flag. On a phone use the name above the date.
 
+When you play a person, drag the edge of **Myself** to set its width separately from the government panel. **Overview** shows your current location and recent changes. Choose **Attributes** or **Skills** to set practice and see how talent affects progress. **People** lists relationships and requests. **Inventory** includes your money. Check **Knowledge** for what you know and **Backstory** to search and edit your story. Open **Rules** to correct records or change the story style.
+
 Scripted government events now check prerequisites in the order they actually occur after any date changes. A postponed vote cannot unlock an earlier budget, even if the skip covers both dates.
 
 ### How to play

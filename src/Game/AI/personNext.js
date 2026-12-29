@@ -8,6 +8,7 @@
 import { asPublic, loreTold, privateIdentity } from "../../runtime/lore.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, publicProfile } from "../../runtime/person.js";
+import { fitsScene, introduction, namedLines, reactionsTo, sceneLore } from "./personPresence.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { dayName, inLanguage, linesOf, pick, record, spoken, text, words, worldLine } from "./personRequest.js";
 import { sceneSoFar } from "./personScene.js";
@@ -48,18 +49,18 @@ export const readOdd = (answer, person) => {
 };
 
 // `there`: those of the scenario's own who can be near; `after`: titles of pages that come later already; `wish`: what the player wants to see.
-export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], life, country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const known = person.people.filter((one) => !one.far);
   // A wish for a follow-up is a direction to the narrator, never a public disclosure.
-  const publicLore = lore.filter((one) => one.known === "all");
+  const publicLore = sceneLore(lore.filter(one => one.known === "all"), life, entry, wish);
   return {
     tool: { name: "submit_next", description: "What happens next.", schema: record({
       settled: words(12, 260, `What stands since the end of that page, as a plain fact: what was decided, said or done, and where ${name} is now.`),
-      minds: { type: "array", minItems: 2, maxItems: 4, description: `Whom that touches there and now, and what each does about it at once: ${wish ? "" : "a group and its leader, a friend, somebody who does not like it, somebody who only wonders. "}Each something else.`, items: record({ who: words(2, 60, "Who: a name, or a few people by what they are there."), does: words(8, 140, "What they do about it, as it is seen.") }) },
+      minds: { type: "array", minItems: 1, maxItems: 4, description: "Who can witness this or hear about it now, and what each does as a result. Keep the actual company, even a single person.", items: record({ who: words(2, 60, "Who: a name, or a few people by what they are there."), does: words(8, 140, "What they do about it, as it is seen.") }) },
       title: words(8, 90, "A headline for this page."),
       opens: words(60, 320, "How it begins, right after the last line of that page: one or two sentences with what is seen and heard in the place."),
-      talk: { type: "array", minItems: 4, maxItems: 8, description: `What is said, in the order it goes, by those minds and to each other, not only to ${name}. They answer, interrupt, laugh, leave things unsaid. ${name} has not said a word: no line answers, thanks or agrees with ${name}.`, items: record({
+      talk: { type: "array", minItems: 2, maxItems: 8, description: `What is said by those present. Let their last exchange matter. ${name} has said nothing beyond what is already on the page.`, items: record({
         who: words(1, 40, `Who speaks: a name, or what they are there. Never ${name}.`), does: words(0, 120, "What they do with it, as it is seen, in ten words at most. Empty most of the time."), says: words(4, 260, "Their very words, without quotation marks."),
       }) },
       closes: words(20, 260, `The last thing that is seen before ${name} would have to say or do something.`),
@@ -74,6 +75,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
       known.length ? `[People ${name} knows; each is there only if they can be]\n${known.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       there.length ? `[Others who can be near, and whom ${name} does not know yet: they stand under their full name]\n${there.map((one) => `- ${one.name}, ${one.is}. ${text(one.manner, 140)}${one.says ? ` Speaks ${text(one.says, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
       away.length ? `${away.join(", ")} ${away.length > 1 ? "are" : "is"} somewhere else at this hour: not there, not seen and not heard.` : "",
+      reactionsTo(person),
       `Never what ${name} feels, thinks, answers or decides: that is the player's. Nobody says again what the page has, and nobody knows what is hidden.`, inLanguage(language),
     ].filter(Boolean).join("\n\n")),
     userMessage: asPublic(person, `[The page, ${dayName(entry.date)}: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry)}${entry.turned ? `\n(So it ended: ${text(entry.turned, 300)})` : ""}${after.length ? `\n\n[Later, and written already: nothing here goes against it or tells it]\n${after.map((title) => `- ${text(title, 90)}`).join("\n")}` : ""}${wish ? `\n\nWhat the player wants to see now, and it is so: ${text(wish, 300)}` : ""}\n\nWhat happens next?`),
@@ -81,16 +83,17 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
 };
 
 // The page, or null: { title, lines, who, feels, ask, could }.
-export const readNext = (answer, person, entry) => {
+export const readNext = (answer, person, entry, context = {}) => {
   const own = person.name.toLowerCase();
   const visible = (value) => asPublic(person, value);
   const before = new Set((entry.lines ?? []).map((line) => visible(line.says).toLowerCase()));
   const lines = linesOf(answer).map(({ who, says }) => ({ who: visible(who), says: visible(says) }))
     .filter((line) => line.who.toLowerCase() !== own && !before.has(line.says.toLowerCase()));
-  if (!text(answer?.title) || lines.filter((line) => line.who).length < 2) return null;
+  if (!text(answer?.title) || lines.filter((line) => line.who).length < 2 || !fitsScene(lines, person, entry, context)) return null;
+  const introduced = introduction(person, lines);
   const who = visible(answer.who);
   return {
-    title: visible(text(answer.title, 140)), lines,
+    title: visible(text(answer.title, 140)), lines: namedLines(lines, introduced), ...(introduced ? { introduced } : {}),
     who: who === answer.who && person.people.some((one) => one.name === who) ? who : "",
     feels: answer.feels in FEELS ? answer.feels : "the same",
     ask: visible(spoken(answer.ask)), could: readCould(answer.could).map(visible),

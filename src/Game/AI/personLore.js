@@ -4,7 +4,9 @@
 // What a player writes of their person's past stays in their words (runtime/lore.js). A model is asked two things of
 // it: who may know each passage, and what somebody would take this person for who knew none of the secrets.
 
+import { quotedIn } from "./recordEvidence.js";
 import { NAME_TOLD, hasSecrets, isFamily, saysTrueName } from "../../runtime/lore.js";
+import { splitWords } from "../../runtime/person.js";
 import { addGameDays } from "../../runtime/gameDates.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -26,23 +28,35 @@ export const buildLoreRequest = (person, passages, { hidden = false, before = ""
     title: words(3, 60, "What it is about, in two to six words."),
     // (Asked in one who knows it, the world, some or nobody, "the world believes the line has ended" was known to nobody, not to the
     // family whose line it is.)
-    secret: pick(hidden ? [HIDDEN] : [OPEN, HIDDEN], "Whether it is a secret, by what the player wrote, here or before. Whatever only makes sense together with a secret is one too."),
+    secret: pick(hidden || person.setupFacts?.isolated ? [HIDDEN] : [OPEN, HIDDEN], "Whether it is a secret, by what the player wrote, here or before. Whatever only makes sense together with a secret is one too."),
+    ...(person.setupFacts?.isolated ? { evidence: words(0, 300, "Copy the exact phrase in this passage showing who witnessed this or was told. Empty if nobody else is established to know.") } : {}),
     family: pick([FAMILY, ALONE], `What the family is, has done, owns or plans, the family knows, and what it has taught or told ${text(person.name, 40)}. Not even the family: only what ${text(person.name, 40)} hides from them as well.`),
     who: words(0, 200, "If some know it: who else but the family, by the names given, with commas between them. Only those of whom it is written that they know it or were told, or who did it together with them. Else empty."),
   })]))) },
   systemPrompt: [
+    person.setupFacts?.isolated ? "This person began in isolation. Memories are private. Even family may know only what they witnessed or were actually told." : "",
     `A player has written the story behind ${person.name}, the person they live as. You say of each passage who may know it. What is said in one passage holds for the others: a family that hides hides all that would give it away.`, worldLine({ country, date, rules }), person.trueName ? `${person.name} is not their real name: that is ${person.trueName}.` : "", inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: `${before ? `[Written before]\n${text(before, 5000)}\n\n` : ""}[The passages]\n${passages.map((passage, index) => `passage${index + 1}. ${passage.text}`).join("\n\n")}`,
 });
 // `nameOf(said)`: the full name of somebody the scenario knows, or what was said.
 const NOBODY = /^(?:none|nobody|no one|empty|n\/a|the family|his family|her family|their family|family)[.!]?$/i;
+// One-time correction for an old isolated start. Never discard individual
+// disclosures recorded during play, including partial knowledge.
+export const privateStartingLore = (person, passages = person.lore) => person.setupFacts?.isolated && Array.isArray(passages)
+  ? passages.map(passage => passage.known === "all" ? { ...passage, known: "none", family: false, who: [] } : passage)
+  : passages;
 // `own`: the names of the player's person, who knows it anyway.
-export const readLore = (answer, passages, { nameOf = (said) => said, own = [] } = {}) => passages.map((passage, index) => {
+export const readLore = (answer, passages, { person, nameOf = (said) => said, own = [] } = {}) => passages.map((passage, index) => {
   const one = answer?.[`passage${index + 1}`] ?? {};
-  const who = String(one.who ?? "").split(/,|;|\band\b/).map((name) => text(name, 60).replace(/^(?:only|also|the late)\s+/i, "")).filter((name) => name.length > 2 && !NOBODY.test(name)).map(nameOf).filter((name) => !own.some((mine) => mine && [mine, mine.split(" ")[0]].some((said) => said.toLowerCase() === name.toLowerCase())));
-  const known = one.secret !== HIDDEN ? "all" : one.family === ALONE && !who.length ? "none" : "some";
-  return { ...passage, title: text(one.title, 80) || text(passage.text, 40), known, who: known === "some" ? [...new Set(who)] : [], family: known === "some" && one.family !== ALONE };
+  const isolated = person?.setupFacts?.isolated;
+  const witnessed = !isolated || (one.secret === HIDDEN && quotedIn(one.evidence, passage.text));
+  const who = witnessed ? String(one.who ?? "").split(/,|;|\band\b/).map((name) => text(name, 60).replace(/^(?:only|also|the late)\s+/i, ""))
+    .filter((name) => name.length > 2 && !NOBODY.test(name) && (!isolated || quotedIn(name, one.evidence)))
+    .map(nameOf).filter((name) => !own.some((mine) => mine && [mine, mine.split(" ")[0]].some((said) => said.toLowerCase() === name.toLowerCase()))) : [];
+  const family = witnessed && one.family === FAMILY;
+  const known = !isolated && one.secret !== HIDDEN ? "all" : family || who.length ? "some" : "none";
+  return { ...passage, title: text(one.title, 80) || text(passage.text, 40), known, who: known === "some" ? [...new Set(who)] : [], family: known === "some" && family };
 });
 
 // ---- What of it has been told --------------------------------------------------------------------------
@@ -68,6 +82,7 @@ export const buildToldRequest = (person, { ears, passages, name = false, words: 
   tool: { name: "submit_told", description: "What has been given away.", schema: record({
     ...Object.fromEntries(passages.map((_passage, index) => [`secret${index + 1}`, record({
       by: words(0, 220, `The words or deeds that give away something of secret${index + 1}, copied from below. Empty if none do: to meet somebody, like them and learn ordinary things of them gives no secret away.`),
+      witnessed: pick(["neither", "spoken", "shown"], "Only the player's actual words spoken aloud or something visibly demonstrated. For a deed between asterisks, quote the entire deed. Thoughts, recollections, plans, narrator notes and other speakers are neither."),
       told: pick([NOT_A_WORD, HINTED, IN_PART, WHOLLY], `What these words and deeds have given away of secret${index + 1}.`),
     })])),
     ...(name ? { name: pick([NAME_NOT, NAME_SAID], `Whether they have learnt that the real name of ${text(person.name, 40)} is ${text(person.trueName, 60)}. That the name was spoken of is not enough.`) } : {}),
@@ -87,8 +102,14 @@ export const buildToldRequest = (person, { ears, passages, name = false, words: 
 });
 // [{ id, who, part, passes }] for runtime/lore.js withSecretsTold. `roll`: 0..1 by a word, for the day it is passed on.
 const sayings = (value) => [...new Set(String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 3))];
-export const readTold = (answer, { ears, passages, name = false, learnt = "", others = [] }, { date = "", roll = () => 0.5 } = {}) => {
-  const told = passages.map((passage, index) => ({ passage, ...answer?.[`secret${index + 1}`] })).filter((one) => text(one.by).length > 3);
+export const readTold = (answer, { ears, passages, words, byPlayer, name = false, learnt = "", others = [] }, { date = "", roll = () => 0.5 } = {}) => {
+  // Keep each speech or deed separate. Joining fragments across a private
+  // note can turn a denial into an apparent disclosure.
+  const direct = splitWords(byPlayer ?? words, { most: 5000 });
+  const told = passages.map((passage, index) => ({ ...answer?.[`secret${index + 1}`], passage }))
+    .filter(one => one.witnessed !== "neither" && quotedIn(one.by, words)
+      && direct.some(part => quotedIn(one.by, part.text) && (part.kind === "says"
+        || (part.kind === "does" && one.witnessed === "shown" && quotedIn(part.text, one.by)))));
   const whole = told.filter((one) => one.told === WHOLLY);
   // (What they know of a part is what they said they had learnt: whoever wrote it down knowing the rest told of the rest, too, "but not
   // that he is the heir". It stands with the one secret it is nearest to.)
@@ -110,12 +131,15 @@ export const buildSeemsRequest = (person, { language = "" } = {}) => ({
     hides: words(4, 200, "What nobody may notice, in a few words."),
     seems: words(60, 380, `What somebody who has just met ${person.name} takes them for: age, looks and manner, where they say they come from and what they say they do. Two or three sentences. Nothing of what is hidden, and no hint that something is.`),
   }) },
-  systemPrompt: [`You describe ${person.name} as strangers see them.${person.trueName ? ` That is the only name anybody hears; "${person.trueName}" is hidden.` : ""}`, inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[In the player's words] ${text(person.about, 2000)}\n\n[Of the story behind them, what is hidden]\n${(person.lore ?? []).filter((one) => one.known !== "all").map((one) => `- ${text(one.text, 260)}`).join("\n").slice(0, 5000) || "- Nothing"}\n\n[And what is not]\n${(person.lore ?? []).filter((one) => one.known === "all").map((one) => `- ${text(one.text, 260)}`).join("\n").slice(0, 3000) || "- Nothing more"}`,
+  systemPrompt: [`You describe ${person.name} as strangers see them.${person.age ? ` Age ${person.age} years. Keep this age even if appearance, confidence or physical ability seems unusual.` : ""}${person.trueName ? ` That is the only name anybody hears; "${person.trueName}" is hidden.` : ""}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+  userMessage: person.setupFacts?.isolated ? "[Visible appearance only] " + text(person.setupFacts.appearance, 340)
+    : `[In the player's words] ${text(person.about, 4000)}\n\n[Of the story behind them, what is hidden]\n${(person.lore ?? []).filter((one) => one.known !== "all").map((one) => `- ${text(one.text, 260)}`).join("\n").slice(0, 5000) || "- Nothing"}\n\n[And what is not]\n${(person.lore ?? []).filter((one) => one.known === "all").map((one) => `- ${text(one.text, 260)}`).join("\n").slice(0, 3000) || "- Nothing more"}`,
 });
 // (A name that must not be heard does not stand in it either.)
 export const readSeems = (answer, person) => {
-  const seems = whole(answer?.seems, 380, 420);
+  // Use only authored appearance for an isolated person. A generated age
+  // based on strength would also go stale as soon as a birthday passed.
+  const seems = person.setupFacts?.isolated ? text(person.setupFacts.appearance, 340) : whole(answer?.seems, 380, 420);
   const last = String(person.trueName ?? "").split(/\s+/).at(-1);
   return last && last.length > 2 && !person.name.includes(last) && seems.toLowerCase().includes(last.toLowerCase()) ? "" : seems;
 };

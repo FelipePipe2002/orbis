@@ -22,8 +22,8 @@ test("a record changes only by what was found, and loses nothing", () => {
   const [none, belongs] = tool.schema.properties.record1.properties.belongs.enum;
   const told = { words: "Mara told Pim.", belongs };
   assert.match(userMessage, /record1\. who knows the real name[\s\S]*It stands so: Orr[\s\S]*Mara told Pim\./);
-  assert.deepEqual(readKeeping({ record1: { ...told, found: "Pim was told.", now: "Orr\nPim" }, record2: { found: "", now: "Nothing" } }, records), [{ id: "a", now: "Orr\nPim" }]);
-  assert.deepEqual(readKeeping({ record1: { ...told, found: "Pim was told.", now: "" } }, records), [{ id: "a", now: "Orr\nPim was told." }]);
+  assert.deepEqual(readKeeping({ record1: { ...told, found: "Pim was told.", now: "Orr\nPim" }, record2: { found: "", now: "Nothing" } }, records, "Mara told Pim."), [{ id: "a", now: "Orr\nPim" }]);
+  assert.deepEqual(readKeeping({ record1: { ...told, found: "Pim was told.", now: "" } }, records, "Mara told Pim."), [{ id: "a", now: "Orr\nPim was told." }]);
   assert.deepEqual(readKeeping({ record1: { ...told, found: "Nothing new.", now: "nothing" } }, records), []);
   assert.deepEqual(readKeeping({ record1: { found: "Pim was there.", now: "Orr\nPim", words: "Hello, Pim.", belongs: none } }, records), [], "to have been there is nothing");
 });
@@ -31,4 +31,17 @@ test("a record changes only by what was found, and loses nothing", () => {
 test("much that has happened is read in pieces", () => {
   const pieces = inPieces(Array.from({ length: 5 }, (_, index) => ({ id: `${index}`, date: "2001-01-01", text: "x".repeat(3000) })));
   assert.deepEqual(pieces.map((one) => one.ids), [["0", "1"], ["2", "3"], ["4"]]);
+});
+
+test("a claimed discovery needs a real quote about the actual subject", () => {
+  const records = [{ id: "1", record: "Academy", what: "I have never heard of the Academy.", secret: true, now: "Unaware of the Academy." }];
+  const belongs = buildKeepingRequest(records, "").tool.schema.properties.record1.properties.belongs.enum[1];
+  const ask = (source, words) => readKeeping({ record1: { belongs, words, found: "Jo learns about the Academy.", now: "Jo learns about the Academy." } }, records, source);
+  assert.deepEqual(ask("Jo asks for a friend.", "Jo learns about the Academy."), []);
+  assert.deepEqual(ask("Jo asks for a friend.", "Jo asks for a friend."), []);
+  assert.deepEqual(ask("Where is the Academy?", "Where is the Academy?"), []);
+  assert.deepEqual(ask("You never visited the Academy.", "You never visited the Academy."), []);
+  assert.deepEqual(ask("Did Jo learn about the Academy?", "Academy"), []);
+  assert.deepEqual(ask("Do you think Jo learns about the Academy?", "Jo learns about the Academy"), []);
+  assert.deepEqual(ask("Today Jo learns about the Academy.", "Jo learns about the Academy."), [{ id: "1", now: "Jo learns about the Academy." }]);
 });

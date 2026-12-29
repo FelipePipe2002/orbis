@@ -1,0 +1,151 @@
+/* Orbis — Myself, AGPL-3.0-or-later (see LICENSE). */
+[data-life-dossier] {
+    --sheet-gutter: var(--orb-4);
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+    color: var(--orb-text);
+    font: 400 var(--orb-base)/1.45 var(--orb-body);
+}
+[data-life-dossier] .oh-country-hero {
+    display: flex;
+    flex: none;
+    gap: var(--orb-3);
+    margin: 0;
+    padding: var(--orb-3) var(--sheet-gutter);
+    max-height: 25vh;
+    overflow-y: auto;
+}
+[data-life-dossier] .oh-country-hero-title { font-weight: 600; line-height: 1.15; }
+[data-life-dossier] .personal-map { flex: none; margin-inline-start: auto; }
+.personal-location {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--orb-3);
+    margin-top: var(--orb-1);
+    font-size: var(--orb-small);
+}
+.personal-location strong, .personal-location svg { color: var(--orb-brass-lit); }
+.personal-location svg { width: 1em; height: 1em; vertical-align: -.15em; }
+[data-life-dossier] .oh-country-dossier-tabs {
+    margin: 0;
+    flex: none;
+    padding: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow-y: auto;
+    max-height: 34vh;
+}
+[data-life-dossier] .oh-country-dossier-tabs button[aria-pressed="true"] { font-weight: 700 !important; }
+[data-life-dossier] .oh-country-dossier-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--orb-2) var(--sheet-gutter) var(--orb-4);
+    scrollbar-gutter: stable;
+}
+[data-life-dossier] .oh-country-dossier-scroll:focus-visible, .personal-passage summary:focus-visible {
+    outline: 2px solid var(--orb-brass-lit);
+    outline-offset: -2px;
+}
+[data-life-dossier] .oh-country-ledger-section > p { margin-block: var(--orb-2); }
+[data-life-dossier] .oh-country-ledger-section:first-child { margin-top: 0; }
+.personal-list { margin-block: var(--orb-2); padding-inline-start: var(--orb-4); }
+.personal-list li { margin-block: var(--orb-1); }
+.personal-list li::marker { color: var(--orb-brass-lit); }
+[data-life-dossier] .personal-gauges {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.7rem), 1fr));
+    gap: var(--orb-2) var(--orb-3);
+    padding: var(--orb-2) 0;
+}
+.personal-gauges > div {
+    display: grid;
+    align-content: end;
+    gap: var(--orb-1);
+    font-size: var(--orb-small);
+}
+[data-life-dossier] .personal-gauges > div > div:first-child {
+    display: flex;
+    flex-flow: column;
+    justify-content: space-between;
+}
+.personal-gauges > div > span { color: var(--orb-muted); }
+[data-life-sheet] {
+    display: grid;
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    column-gap: var(--orb-4);
+    font-size: var(--orb-small);
+}
+[data-life-sheet] > div, .personal-change {
+    display: grid;
+    align-content: baseline;
+    grid-template-columns: minmax(4rem, 34%) 1fr;
+    gap: var(--orb-1) var(--orb-2);
+    padding-block: var(--orb-2);
+    border-bottom: 1px solid var(--orb-line-soft);
+}
+[data-life-sheet] dt, .personal-change > span:first-child { color: var(--orb-muted); }
+[data-life-sheet] dd { margin: 0; }
+.personal-change { grid-template-columns: auto 1fr auto; font-size: var(--orb-small); }
+.personal-change p { grid-column: 1 / -1; margin: 0; }
+.personal-passage { border-bottom: 1px solid var(--orb-line-soft); }
+.personal-passage summary {
+    color: var(--orb-brass-lit);
+    padding: var(--orb-2) 0;
+    cursor: pointer;
+}
+.personal-passage summary b { color: var(--orb-text); margin-inline-end: var(--orb-2); }
+.personal-passage summary:hover { background: var(--orb-hover); }
+.personal-passage .orb-prose, [data-life-unwritten] .orb-prose { white-space: pre-line; }
+[data-life-dossier] .oh-skills-list { padding-top: 0; gap: 0; }
+[data-life-dossier] .oh-skills-edit input[type="text"] { min-width: 0; }
+[data-life-dossier] .oh-skills,
+[data-life-dossier] .oh-skills-list,
+[data-life-dossier] .oh-skills > section { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+[data-life-dossier] .oh-skills-edit .is-edited:not(.is-general) {
+    grid-template: "name value reset" auto "bar bar bar" auto "level level level" auto / minmax(0, 1fr) auto max-content;
+}
+[data-life-dossier] .oh-skill.is-edited { min-width: 0; }
+[data-life-skill] { border-bottom: 1px solid var(--orb-line-soft); }
+[data-life-skill] .oh-skill { padding-inline: var(--orb-1); text-align: start; }
+[data-life-skill] .oh-skill:hover, [data-life-skill] .oh-skill[aria-expanded="true"] { background: var(--orb-hover); }
+[data-life-skill] .oh-skill-head b { font-size: var(--orb-base); }
+[data-life-skill] .oh-skill-head > span { flex-wrap: wrap; flex-shrink: 1; justify-content: end; }
+[data-life-skill] .oh-skill-head small, [data-life-skill] .oh-skill-more p { font-size: var(--orb-small); }
+[data-life-skill] .oh-skill > em {
+    display: flex;
+    gap: var(--orb-1) var(--orb-3);
+    flex-wrap: wrap;
+    font-size: var(--orb-small);
+    font-weight: 400;
+    color: var(--orb-muted);
+}
+[data-life-skill] .oh-skill b { color: var(--orb-text); }
+[data-life-skill] .oh-skill > em b { margin-inline-start: var(--orb-1); color: var(--orb-brass-lit); }
+@container dossier (max-width: 35rem) {
+    [data-life-dossier] .personal-map { min-width: 44px; min-height: 44px; padding: 0; }
+    [data-life-dossier] .personal-map span { display: none; }
+}
+@container dossier (max-width: 28rem) {
+    [data-life-dossier] { --sheet-gutter: var(--orb-2); }
+    [data-life-dossier] .oh-country-dossier-tabs button {
+        font-size: var(--orb-meta) !important;
+        padding-inline: 2px !important;
+        min-height: 44px !important;
+    }
+    [data-life-dossier] .oh-country-hero { gap: var(--orb-2); padding-block: var(--orb-2); }
+    [data-life-dossier] .oh-country-hero-title { font-size: var(--orb-read); }
+    [data-life-dossier] .personal-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    [data-life-dossier] .personal-gauges > div > div:first-child { flex-flow: row wrap; }
+}
+@media (pointer: coarse), (max-width: 30rem) {
+    [data-life-dossier] .oh-tap-row, .personal-passage summary { min-height: 44px; }
+}
+@media (max-height: 30rem) {
+    [data-life-dossier] .oh-country-hero { max-height: 18vh; padding-block: var(--orb-1); }
+    [data-life-dossier] .oh-country-dossier-tabs { max-height: 28vh; }
+}

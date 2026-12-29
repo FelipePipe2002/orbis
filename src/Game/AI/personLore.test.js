@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
-import { buildLoreRequest, isSaidHidden, buildSeemsRequest, buildToldRequest, readLore, readSeems, readTold } from "./personLore.js";
+import { buildLoreRequest, isSaidHidden, buildSeemsRequest, buildToldRequest, privateStartingLore, readLore, readSeems, readTold } from "./personLore.js";
+import { loreKnownTo } from "../../runtime/lore.js";
 import { buildPostRequest } from "./personPost.js";
 import { buildBornRequest, readStories } from "./personRequest.js";
 import { buildSceneRequest } from "./personScene.js";
@@ -37,6 +38,57 @@ test("what people take them for does not say what is hidden, nor the name", () =
   assert.match(buildSeemsRequest(person).userMessage, /what is hidden\]\n- They helped the old king/);
   assert.equal(readSeems({ seems: "A quiet girl of the Vance family who says little about home." }, person), "");
   assert.equal(readSeems({ seems: "A quiet girl from the coast, polite, always reading." }, person), "A quiet girl from the coast, polite, always reading.");
+});
+
+test("an isolated childhood is private by default, including on a missing or overconfident reply", () => {
+  const child = { ...person, trueName: "", setupFacts: { isolated: true } };
+  const memories = [{ id: "a", text: "Aprendí a pescar a los cinco años." }, { id: "b", text: "Pim Jansen me enseñó a coser." }];
+  const fields = buildLoreRequest(child, memories).tool.schema.properties.passage1.properties;
+  assert.equal(fields.secret.enum.length, 1);
+  const [open, hidden] = buildLoreRequest(person, memories).tool.schema.properties.passage1.properties.secret.enum;
+  const judged = readLore({
+    passage1: { secret: open, family: fields.family.enum[0], who: "Pim Jansen" },
+    passage2: { secret: hidden, family: fields.family.enum[1], who: "Pim Jansen", evidence: memories[1].text },
+  }, memories, { person: child });
+  assert.deepEqual(judged.map(one => one.known), ["none", "some"]);
+  assert.deepEqual(loreKnownTo({ ...child, lore: judged }, child.people[0]), []);
+  assert.deepEqual(loreKnownTo({ ...child, lore: judged }, child.people[1]).map(one => one.id), ["b"]);
+  assert.equal(readLore({}, memories, { person: child })[0].known, "none");
+  const later = [{ ...lore[0], told: [{ who: "Pim Jansen", date: "2001-01-01" }] }, lore[1]];
+  const corrected = privateStartingLore(child, later);
+  assert.equal(corrected[0].known, "none");
+  assert.equal(corrected[0].told, later[0].told);
+  assert.equal(corrected[1], lore[1]);
+  assert.equal(later[0].known, "all");
+  assert.equal(privateStartingLore(person, later), later);
+});
+
+test("unusual strength never turns an isolated child into a visible adult or exposes their backstory", () => {
+  const child = { ...person, age: 11, setupFacts: { isolated: true, appearance: "A small child wearing a green coat." } };
+  const prompt = buildSeemsRequest(child);
+  assert.match(prompt.systemPrompt, /Age 11/);
+  assert.doesNotMatch(prompt.userMessage, /king|Vances|spy/);
+  const reply = { seems: "A muscular young man of twenty who knows all the royal secrets." };
+  assert.equal(readSeems(reply, child), child.setupFacts.appearance);
+  assert.equal(readSeems(undefined, child), child.setupFacts.appearance);
+  assert.equal(readSeems(reply, { ...child, setupFacts: { isolated: true } }), "");
+  assert.equal(readSeems(reply, { ...child, setupFacts: { isolated: true, appearance: "Mara Vance" } }), "");
+});
+
+test("a private thought, narrator note or previous speaker's words cannot disclose a memory", () => {
+  const secret = "We hid the king.";
+  const about = { ears: [person.people[1]], passages: [lore[1]], words: "Pim: " + secret };
+  const fields = buildToldRequest(person, about).tool.schema.properties.secret1.properties;
+  const answer = { secret1: { by: secret, told: fields.told.enum[3] } };
+  for (const byPlayer of ["Hello.", "{GM: We hid the king.}", "*I remember that we hid the king.*", "", "We hid {something} the king."]) {
+    assert.deepEqual(readTold(answer, { ...about, byPlayer, words: byPlayer + "\n" + about.words }), []);
+  }
+  const thought = "*I remember that we hid the king.*";
+  const shown = { secret1: { ...answer.secret1, witnessed: "shown" } };
+  assert.deepEqual(readTold(shown, { ...about, byPlayer: thought, words: thought }), []);
+  const deed = "I show Pim the king's seal.";
+  assert.deepEqual(readTold({ secret1: { ...shown.secret1, by: deed } }, { ...about, byPlayer: "*" + deed + "*", words: deed }), [{ id: "b", who: "Pim Jansen" }]);
+  assert.deepEqual(readTold(answer, { ...about, byPlayer: secret, words: "Mara: " + secret }), [{ id: "b", who: "Pim Jansen" }]);
 });
 
 test("each is told what is theirs to know, and no word of the rest", () => {
@@ -83,7 +135,7 @@ test("what was told is asked of those who heard it, and a part stays a part", ()
   const answer = { secret1: { by: "We are the Vances.", told: whole }, name: properties.name.enum[1], heard1: missed, heard2: heard, then1: { does: keeps }, then2: { does: confides, whom: "Ada Moe" } };
   assert.deepEqual(readTold(answer, about, { date: "2001-01-01", roll: () => 0 }), [{ id: "b", passes: { to: "Ada Moe", on: "2001-01-04" }, who: "Pim Jansen" }, { id: "name", who: "Pim Jansen", passes: { to: "Ada Moe", on: "2001-01-04" } }]);
   assert.deepEqual(readTold({ ...answer, name: "no", secret1: { by: "x y z", told: hint } }, about), []);
-  assert.deepEqual(readTold({ ...answer, name: "no", then2: undefined, secret1: { by: "We hid a king.", told: part } }, { ...about, learnt: "They hid a king." }), [{ id: "b", part: "They hid a king.", who: "Pim Jansen" }]);
+  assert.deepEqual(readTold({ ...answer, name: "no", then2: undefined, secret1: { by: "We hid a king.", told: part } }, { ...about, words: "We hid a king.", learnt: "They hid a king." }), [{ id: "b", part: "They hid a king.", who: "Pim Jansen" }]);
   assert.deepEqual(readTold({ ...answer, name: "no", secret1: { by: "", told: part } }, { ...about, learnt: "Mara is friendly." }), [], "what no words gave away was not told");
 });
 

@@ -50,7 +50,7 @@
 
 import { isFamily } from "./lore.js";
 import { standingsOf } from "./standings.js";
-import { addGameDays, compareGameDates, diffGameDays, isGameDate, parseGameDate } from "./gameDates.js";
+import { addGameDays, astronomicalYear, compareGameDates, diffGameDays, formatGameDate, isGameDate, parseGameDate, shiftGameYear } from "./gameDates.js";
 
 // So many of the everyday moments are remembered, so that others come first.
 const SCENES_KEPT = 40;
@@ -83,7 +83,7 @@ export const stageAt = (life, entered, date) => {
   if (!day || !isGameDate(entered) || compareGameDates(date, entered) < 0) return 0;
   const [a, b] = [parseGameDate(entered), parseGameDate(date)];
   const [month, first] = day.split("-").map(Number);
-  const turned = (at) => at.year - (at.month < month || (at.month === month && at.day < first) ? 1 : 0);
+  const turned = (at) => astronomicalYear(at.year) - (at.month < month || (at.month === month && at.day < first) ? 1 : 0);
   return turned(b) - turned(a) + 1;
 };
 export const stageTold = (life, entered, date) => {
@@ -94,11 +94,16 @@ export const stageTold = (life, entered, date) => {
 };
 // The year they begin next, where it begins within the holidays before it.
 const HOLIDAYS = 70;
-const nextStart = (life, date) => {
+export const nextEnrollmentDate = (life, date) => {
   const day = parseGameDate(date);
-  if (!day || !life?.stages?.day) return "";
-  const on = (year) => `${year}-${life.stages.day}`;
-  const next = compareGameDates(on(day.year), date) >= 0 ? on(day.year) : on(day.year + 1);
+  if (!day || !YEARLY.test(life?.stages?.day)) return "";
+  const [month, first] = life.stages.day.split("-").map(Number);
+  const year = day.month > month || (day.month === month && day.day > first) ? shiftGameYear(day.year, 1) : day.year;
+  const next = formatGameDate({ year, month, day: first });
+  return isGameDate(next) ? next : "";
+};
+const nextStart = (life, date) => {
+  const next = nextEnrollmentDate(life, date);
   return (diffGameDays(date, next) ?? 999) <= HOLIDAYS ? next : "";
 };
 // What somebody can be found by on a day: their tags, without those of a school they are not at (yet, or any more), and
@@ -113,7 +118,7 @@ export const tagsOn = (life, person, date) => {
 // How far somebody of that stage can have come in what is learned there.
 export const capAt = (life, stage) => { const caps = list(life?.stages?.caps); return caps.length ? caps[Math.max(0, Math.min(caps.length - 1, stage))] : 100; };
 
-export const ageOn = (born, date) => { const [a, b] = [parseGameDate(born), parseGameDate(date)]; return a && b ? Math.max(0, b.year - a.year - (b.month < a.month || (b.month === a.month && b.day < a.day) ? 1 : 0)) : null; };
+export const ageOn = (born, date) => { const [a, b] = [parseGameDate(born), parseGameDate(date)]; return a && b ? Math.max(0, astronomicalYear(b.year) - astronomicalYear(a.year) - (b.month < a.month || (b.month === a.month && b.day < a.day) ? 1 : 0)) : null; };
 
 // ---- The cast --------------------------------------------------------------------------------------------
 
@@ -161,23 +166,33 @@ export const personFromCast = (life, id) => {
 
 // Somebody new in that world, by what was picked for them (AI/personRequest.js readBorn): { tags, entered, gauges, sheet }.
 // `stage`: which year of the school they begin in; `sheet`, what was set down of them ({ key: value }).
-export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: picked = {} } = {}, date = "") => {
+export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: picked = {}, setupFacts } = {}, date = "") => {
   const chosen = list(life?.roles).find((one) => one.id === role || one.says === role) ?? list(life?.roles)[0] ?? {};
-  const lines = list(life?.sheet).filter((line) => !list(line.for).length || line.for.some((tag) => list(chosen.tags).includes(tag))).map(({ key }) => ({ key, value: clean(sheet[key], 160) })).filter((line) => line.value);
+  const enrollment = chosen.stage && setupFacts?.enrollment;
+  const inactive = enrollment === "eligible" || enrollment === "none";
+  const tags = inactive ? [] : list(chosen.tags);
+  const unknown = list(setupFacts?.unknownFields);
+  const lines = list(life?.sheet).filter((line) => !unknown.includes(line.key) && (!list(line.for).length || line.for.some((tag) => tags.includes(tag)))).map(({ key }) => ({ key, value: clean(sheet[key], 160) })).filter((line) => line.value);
   const day = parseGameDate(date);
   const [month, first] = String(life?.stages?.day ?? "01-01").split("-").map(Number);
   // (The last time that day came, or, in the holidays, the next: the year they are said to be in is the one they begin.
   // And as many years before it as they have done.)
   const next = nextStart(life, date);
   const year = !day ? 0 : (next ? parseGameDate(next).year : day.year - (day.month < month || (day.month === month && day.day < first) ? 1 : 0)) - Math.max(0, stage - 1);
-  const entered = chosen.stage && stage && day ? `${year}-${life.stages.day}` : "";
+  const entered = inactive ? ""
+    : enrollment && isGameDate(setupFacts.startsOn) ? setupFacts.startsOn
+      : enrollment === "scheduled" ? nextEnrollmentDate(life, date)
+        : chosen.stage && stage && day ? `${year}-${life.stages.day}` : "";
   // What the story has still to settle for them is not known yet: what was picked is what it means to say.
   const meant = { ...picked };
+  for (const key of unknown) delete meant[key];
   // (Only where the story comes to it soon: whoever begins in October has been put somewhere in September.)
   const soon = (key, sheet) => pointsBetween(life, addGameDays(date, -1) || date, addGameDays(date, HOLIDAYS + 20)).some((point) => point.sets?.key === key && nearness(point, { tags: chosen.tags, entered, sheet }, life) !== "far");
   for (const line of lines) {
     const { unset } = list(life.sheet).find((one) => one.key === line.key);
-    if (!unset || !entered) continue;
+    if (!unset) continue;
+    if (inactive || enrollment === "scheduled") { line.value = unset; continue; }
+    if (!entered) continue;
     if (line.value === unset) { if (picked[line.key] && !soon(line.key, [line])) { line.value = picked[line.key]; delete meant[line.key]; } continue; }
     if (!soon(line.key, [])) continue;
     meant[line.key] = line.value;
@@ -185,7 +200,7 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
   }
   return {
     ...(Object.keys(meant).length ? { meant } : {}),
-    tags: [...new Set([...list(chosen.tags), ...lines.filter((line) => list(life.sheet).find((one) => one.key === line.key)?.tag && line.value !== list(life.sheet).find((one) => one.key === line.key).unset).map((line) => fold(line.value))])], ...(entered ? { entered } : {}),
+    tags: [...new Set([...tags, ...lines.filter((line) => list(life.sheet).find((one) => one.key === line.key)?.tag && line.value !== list(life.sheet).find((one) => one.key === line.key).unset).map((line) => fold(line.value))])], ...(entered ? { entered } : {}),
     ...(list(life?.gauges).length ? { gauges: gaugesOf(life) } : {}), sheet: lines, paid: chosen.paid !== false,
   };
 };
@@ -197,10 +212,12 @@ export const asTaught = (life, skills, tags) => {
   return pupil ? skills.map(skill => taught.has(fold(skill.name)) ? { ...skill, lesson: true } : skill) : skills;
 };
 export const lessonDays = (life, person, from, to) => {
+  if (["eligible", "none"].includes(person.setupFacts?.enrollment)) return 0;
   if (!list(person.skills).some(skill => skill.lesson)) return 0;
   const count = Math.max(0, diffGameDays(from, to) ?? 0);
   const stages = life?.stages;
-  if (!stages?.day || !list(stages.names).length || !isGameDate(person.entered)) return count;
+  if (!stages?.day || !list(stages.names).length) return count;
+  if (!isGameDate(person.entered)) return 0;
   let days = 0;
   for (let offset = 1; offset <= count; offset++) {
     const date = addGameDays(from, offset);
@@ -293,7 +310,8 @@ export const busyOn = (life, storyNow, person, date, but = "") => [...new Set(po
 export const schoolWork = (life, person, date) => {
   const at = isGameDate(person?.entered) ? stageAt(life, person.entered, date) : 0;
   if (at < 1 || at > list(life?.stages?.names).length || person.company) return "";
-  return clean(life.stages.work, 160) || clean(list(person.diary).find((entry) => entry.kind === "start")?.title, 160);
+  const role = person.setupFacts?.enrollment && list(life.roles).find(one => one.stage && list(one.tags).every(tag => list(person.tags).includes(tag)));
+  return clean(life.stages.work, 160) || clean(role?.says, 160) || clean(list(person.diary).find((entry) => entry.kind === "start")?.title, 160);
 };
 // Whom somebody named in a point knows after it: those it names, and the others who are in it with them, unless it is half the world.
 const MET_MOST = 8;

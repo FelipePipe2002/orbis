@@ -14,14 +14,14 @@ const queued = {
 const sheet = {
     // Your sheet
     "life-sheet-life": {
-        label: "Life",
-        text: "Check your health, mood and location before making plans. Scroll down to see which facts, secrets and rules shape your story.",
+        label: "Overview",
+        text: "Check your health, mood, location and recent changes before making plans.",
         example: "A fever can turn a dawn shift into a long day.",
         order: 10,
     },
     "life-sheet-money": {
-        label: "Money",
-        text: "In hand is what you can spend now. Pay after bills shows how much you gain or lose each month.",
+        label: "Inventory",
+        text: "Check your possessions, cash and monthly budget.",
         example: "One unpaid trial shift might be fine. Can you afford a second?",
         order: 20,
         challenge: "Rent is due tomorrow. Where can you check how much cash you have left?",
@@ -39,6 +39,12 @@ const sheet = {
         example: "Try bread making. A morning shift gives you a reason to practise.",
         order: 40,
     },
+    "life-sheet-attributes": { label: "Attributes", text: "Choose how often to practise each general ability." },
+    "life-sheet-knowledge": { label: "Knowledge", text: "Review what you know and what remains unknown." },
+    "life-sheet-background": { label: "Backstory", text: "Open a passage to edit it or see who knows it." },
+    "life-sheet-rules": { label: "Rules", text: "Choose a story style and review your rules and records." },
+    "life-review-records": { label: "Review rules and records", text: "Open Rules to correct your records." },
+    "life-search-story": { label: "Search your background", text: "Search passage titles and text." },
     "life-location": { label: "Show on the map", text: "Centre the map on your current location. Your character stays where they are." },
     "life-profile": { label: "See your profile", text: "Open your public Rostra profile. Use Talk for anything you only want one person to hear." },
     "life-confirm-result": { label: "Confirm result", text: "Copy this result from the diary to your character sheet. Check that the event really settled it before confirming." },

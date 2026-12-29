@@ -17,7 +17,7 @@ test("the controls and the person's explanations agree, including alternate stat
             const expression = node.value.expression;
             if (expression?.type === "TemplateLiteral") {
                 const prefix = expression.quasis[0].value.cooked;
-                if (prefix === "life-sheet-") for (const tab of ["life", "skills", "people", "money"]) keys.add(prefix + tab);
+                if (prefix === "life-sheet-") for (const tab of ["life", "attributes", "skills", "people", "money", "knowledge", "background", "rules"]) keys.add(prefix + tab);
                 if (prefix === "life-practice-") for (const level of ["none", "some", "daily", "all"]) keys.add(prefix + level);
             }
         }

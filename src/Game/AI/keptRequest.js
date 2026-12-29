@@ -4,6 +4,7 @@
 // Two questions (runtime/kept.js). Of a rule just written: does it only hold, or does it ask for something to be written
 // down, and what stands in that today? And of the records, after a talk or a turn: what of it belongs in them?
 
+import { supportedChange } from "./recordEvidence.js";
 import { RECORD_MOST, RULE_MOST } from "../../runtime/kept.js";
 import { inLanguage, pick, record, text, words } from "./personRequest.js";
 
@@ -57,17 +58,18 @@ export const buildKeepingRequest = (records, happened, { player = "", facts = ""
     found: words(0, 400, `What has happened that belongs in "${text(one.record, 120)}" and does not stand there yet, or makes something in it untrue. Only what is told below as having happened, or was said to somebody. Empty if there is nothing.`),
     now: words(0, 900, "Only if something was found: the whole record as it stands now, the old and the new. What still holds stays in it, word for word; each thing once, in few words. Else empty."),
   })]))) },
-  systemPrompt: [`You keep the records a player${player ? `, who plays ${text(player, 60)},` : ""} has asked for in their game. Most of what happens belongs in none of them.`, inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You keep the records a player${player ? `, who plays ${text(player, 60)},` : ""} has asked for in their game. Copy a continuous exact excerpt only from What has happened. No rule, background fact, silence, guess or character mention is evidence that a person learned anything. For private knowledge require actual disclosure to that person. Keep only the change to this subject, never a recap. Most events change no record.`, inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[The records]\n${records.map((one, index) => `record${index + 1}. ${one.record}\nThe player's rule: ${one.what}\nIt stands so: ${one.now || "nothing yet"}`).join("\n\n")}\n\n${facts ? `[What is certain, whatever is said below]\n${facts}\n\n` : ""}[What has happened]\n${happened}`,
 });
 // [{ id, now }]: only those that are another now.
-export const readKeeping = (answer, records) => records.map((one, index) => {
+export const readKeeping = (answer, records, happened) => records.map((one, index) => {
   const said = answer?.[`record${index + 1}`];
   const [found, now] = [lines(said?.found, 400), lines(said?.now, RECORD_MOST)];
   if (![SOME_WORDS, IS_OVER].includes(said?.belongs) || !lines(said?.words, 220) || !found || NOTHING.test(found)) return null;
   // (Something was found, and the whole not written: it is put at the end.)
   const next = now && !NOTHING.test(now) ? now : [one.now, found].filter(Boolean).join("\n").slice(-RECORD_MOST);
-  return next === one.now ? null : { id: one.id, now: next };
+  if (next === one.now || !supportedChange(one, { words: said.words, found, now: next }, happened)) return null;
+  return { id: one.id, now: next };
 }).filter(Boolean);
 
 // What has happened, in pieces that can be read at once.

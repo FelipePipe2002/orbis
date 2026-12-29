@@ -53,6 +53,13 @@ export const TALENTS = Object.freeze({ "no gift for it": { pace: 0.12, most: 48 
 const TALENT_WORDS = Object.keys(TALENTS);
 // (Whoever is an expert already has what it takes.)
 const talentFor = (value, talent) => { const least = value >= 88 ? 3 : value >= 70 ? 2 : value >= 47 ? 1 : 0; return TALENT_WORDS[Math.max(least, TALENTS[talent] ? TALENT_WORDS.indexOf(talent) : 1)]; };
+// A score supplied by the player (set) and an explicit aptitude (talentSet)
+// are separate. A beginner's lack of experience says nothing about their ceiling.
+export const startingTalent = (skill, proposed = skill.talent, untrained = false) => {
+  if (skill.talentSet || (skill.set && ["gifted", "a prodigy"].includes(skill.talent))) return skill.talent;
+  if (proposed === "no gift for it" && (untrained || (!skill.general && skill.value < 5))) return "ordinary";
+  return talentFor(skill.value, proposed);
+};
 
 // What a player has them do day by day, and what a plan of theirs came to, in days of real practice for each day that passes.
 export const PRACTICE = Object.freeze({ "": 0, some: 0.35, daily: 0.9, all: 1.3 });
@@ -100,7 +107,7 @@ const normalizeSkill = (raw) => {
   const value = Number(raw?.value);
   if (!name || !Number.isFinite(value)) return null;
   const kept = round2(within(value, 0, 100));
-  return { ...privacyOf(raw), name, value: kept, ...learnedAbilities(raw, kept), ...(raw.lesson === true && !isGeneral(name) ? { lesson: true } : {}), talent: talentFor(kept, raw.talent), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
+  return { ...privacyOf(raw), name, value: kept, ...learnedAbilities(raw, kept), ...(raw.lesson === true && !isGeneral(name) ? { lesson: true } : {}), talent: talentFor(kept, raw.talent), ...(raw.talentSet === true && Object.hasOwn(TALENTS, raw.talent) ? { talentSet: true } : {}), ...(isGeneral(name) ? { general: true } : {}), ...(raw.set === true ? { set: true } : {}), practice: Object.hasOwn(PRACTICE, raw.practice ?? "") ? raw.practice ?? "" : "", ...(Number.isFinite(Number(raw.was)) && raw.was !== null && raw.was !== undefined ? { was: round2(within(Number(raw.was), 0, 100)) } : {}) };
 };
 export const normalizeSkills = (raw) => {
   const seen = new Set();
@@ -141,14 +148,14 @@ export const withPractice = (skills, { days = 0, lessonDays = days, learned = []
   const all = [...list(skills)];
   for (const one of learned) {
     const name = clean(one.name, SKILL_NAME_MOST);
-    if (name && !all.some((skill) => fold(skill.name) === fold(name)) && all.filter((skill) => !skill.general).length < CUSTOM_MOST) all.push({ name, value: 0, talent: TALENTS[one.talent] ? one.talent : "ordinary", practice: "" });
+    if (name && !all.some((skill) => fold(skill.name) === fold(name)) && all.filter((skill) => !skill.general).length < CUSTOM_MOST) all.push({ name, value: 0, talent: startingTalent({ value: 0 }, one.talent), practice: "" });
   }
   const grew = [];
   const crossed = [];
   const next = all.map((skill) => {
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
-    const now = found ? { ...skill, talent: talentFor(skill.value, found.talent) } : skill;
+    const now = found ? { ...skill, talent: startingTalent(skill, found.talent) } : skill;
     const lessons = skill.lesson ? LESSON * within(lessonDays, 0, days) : 0;
     const routine = (PRACTICE[skill.practice] ?? 0) * days;
     const guidance = taught(skill.name) ? TAUGHT : 1;

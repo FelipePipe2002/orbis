@@ -24,6 +24,7 @@ import { describeSkills } from "../../runtime/skills.js";
 import { learntField } from "./personLore.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 import { sceneLocation } from "./personSetting.js";
+import { reactionsTo } from "./personPresence.js";
 
 export const PERSON_TALK_TASK = "personTalk";
 export const PERSON_LINES_TASK = "personLines";
@@ -230,7 +231,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
     },
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
-      worldLine({ person, remote, country, date, facts, rules }),
+      worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter, and neither sees what the other does.` : "",
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
@@ -290,7 +291,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       `You are ${one.name}, and are talking with ${person.name}, whom you call "${call}". To them you are: ${one.is}. This is a life game: a player speaks for ${person.name}, and you are yourself, a whole person with a day of your own.`,
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
       one.voice?.way ? `You talk so: ${one.voice.way}` : "",
-      worldLine({ person, remote, country, date, facts, rules }),
+      worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
       letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",

@@ -2,7 +2,7 @@
 // "Myself", beside "My country" (countryPanel.jsx): the same head, tabs, cards
 // and ledgers as the country's (stats.jsx, homeFront.jsx, countryDossier.css),
 // about a person. What others are good at is not shown: one does not see it.
-import { Button, Figure, Icon } from "./orbis/parts.jsx";
+import { Button, Figure, Icon, Paper, Prose } from "./orbis/parts.jsx";
 import { useMemo, useState } from "react";
 import { confirmSheetResult, sheetResults } from "../../runtime/sheetResults.js";
 import { mutateWorldState } from "../../runtime/gameState.js";
@@ -12,17 +12,18 @@ import { compareGameDates, formatGameDateReadable } from "../../runtime/gameDate
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { STORY_STYLES, styleOf } from "../../runtime/storyStyle.js";
-import { isFar, isLost, stageTold } from "../../runtime/lifeWorld.js";
+import { isFar, isLost } from "../../runtime/lifeWorld.js";
 import { forLife, hasLived, healthWord, moneyText, moodWord, sharedNews, whatTheyAre } from "../../runtime/person.js";
 import { hasSkills, normalizeSkills } from "../../runtime/skills.js";
 import { useRuntimeState } from "../../runtime/useRuntimeState.js";
 import { FIND_PERSON } from "../Map/PersonMarker.jsx";
+import { locationOf, schooling, startingItems, stillUnknown } from "./dossierData.js";
 import { StandingCard } from "./homeFront.jsx";
-import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectCountry, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
+import { Face, HEALTH_TOLD, MOOD_TOLD, changePerson, feelingColor, feelingTold, openLife, selectDate, selectLife, selectStory, useGifts, useLife } from "./life.jsx";
 import { KeptRules } from "./keptRules.jsx";
 import { LifeLore } from "./lifeLore.jsx";
 import { LifeProgress } from "./lifeProgress.jsx";
-import { lifeProperty } from "./lifeProperty.js";
+import { abilities, possessions } from "./lifeProperty.js";
 import { LifeRewrite, useLifeWriting } from "./lifeRewrite.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
@@ -30,29 +31,29 @@ import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
 import { Bar, cardStyle } from "./statParts.jsx";
 import { EconomyCard, statsSubtabStyle } from "./stats.jsx";
 import "./lifeChoices.css";
+import "./lifeDossier.css";
 
-const TABS = Object.freeze([["life", "Life"], ["skills", "Skills"], ["people", "People"], ["money", "Money"]]);
+const TABS = Object.freeze([
+    ["life", "Overview"], ["attributes", "Attributes"], ["skills", "Skills"], ["people", "People"],
+    ["money", "Inventory"], ["knowledge", "Knowledge"], ["background", "Backstory"], ["rules", "Rules"],
+]);
 const indexColor = (value) => (value < 25 ? "var(--orb-risk)" : value < 45 ? "var(--orb-watch)" : value < 65 ? "var(--orb-watch)" : "var(--orb-good)");
-const pillStyle = { backgroundColor: "var(--orb-watch-bg)", border: "1px solid var(--orb-line-chosen)", borderRadius: "var(--orb-radius-in)", color: "var(--orb-brass-bright)", flexShrink: 0, fontSize: "var(--orb-meta)", fontWeight: 700, padding: "0.14rem 0.5rem" };
 const textStyle = { color: "var(--orb-text)", fontSize: "var(--orb-base)", lineHeight: 1.5, margin: 0 };
 const linkStyle = { background: "none", border: "none", color: "var(--orb-brass-lit)", cursor: "pointer", fontFamily: "inherit", fontSize: "var(--orb-small)", fontWeight: 650, padding: "0.2rem 0", textAlign: "start" };
 
 const Section = ({ title, children, ...rest }) => <section className="oh-country-ledger-section" {...rest}><div className="oh-country-ledger-header">{title}</div>{children}</section>;
 const Link = ({ children, ...rest }) => <button type="button" className="oh-tap-row" style={linkStyle} {...rest}>{children}</button>;
 
-// As "National stability" stands over the country's economy.
 const Gauge = ({ label, word, value }) => (
-    <div style={{ ...cardStyle, marginTop: "1rem" }}>
-    <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "var(--orb-1)", justifyContent: "space-between", marginBottom: "0.45rem" }}>
-    <span style={{ color: "var(--orb-muted)", fontSize: "var(--orb-meta)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>{label}</span>
-    <span style={{ fontSize: "var(--orb-base)", fontWeight: 700 }}><span>{word}</span>{" "}<Figure data-no-translate>{Math.round(value)}/100</Figure></span>
-    </div>
-    <Bar value={value} color={indexColor(value)} />
+    <div>
+        <div><strong>{label}</strong><Figure data-no-translate>{Math.round(value)}/100</Figure></div>
+        <Bar value={value} color={indexColor(value)} />
+        <span>{word}</span>
     </div>
 );
 
 // What they are good at: the player's to set until days have passed with it, and to practise from then on.
-const Skills = ({ person, disabled }) => {
+const Skills = ({ person, life, date, attributes, disabled }) => {
     const [draft, setDraft] = useState(null);
     const [error, setError] = useState("");
     const save = async (change) => {
@@ -67,14 +68,16 @@ const Skills = ({ person, disabled }) => {
         const chosen = editedSkills(draft);
         if (await save(now => {
             const skills = normalizeSkills(now);
-            return [...skills.filter(one => one.private), ...chosen,
+            // A player may have changed practice under Attributes while editing.
+            const practice = new Map(skills.filter(visibleRecord).map(skill => [skill.name, skill.practice]));
+            return [...skills.filter(one => one.private), ...chosen.map(skill => ({ ...skill, practice: practice.get(skill.name) })),
                 ...skills.filter(one => !one.private && one.general && !chosen.some(other => other.name === one.name))];
         })) setDraft(null);
     };
     if (!hasSkills(person.skills)) return <p role="status" style={{ ...textStyle, marginTop: "1rem" }}>Finding out what you are good at…</p>;
     return (
         <div data-life-skills="">
-        {draft ? (
+        {draft && person.skillsOpen ? (
             <div style={{ marginTop: "1rem" }}>
             <SkillEditor life skills={draft} disabled={disabled} onChange={setDraft} />
             <div style={{ display: "flex", gap: "1rem", marginTop: "0.8rem" }}><button data-guide-control="life-save-skills" type="button" className="oh-tap-row oh-life-main" disabled={disabled} onClick={settle}>Keep these</button><Link data-guide-control="life-cancel-skills" onClick={() => setDraft(null)}>Cancel</Link></div>
@@ -82,10 +85,13 @@ const Skills = ({ person, disabled }) => {
         ) : (
             <>
             <div className="life-guidance">
-                <p>Choose a skill to set how much you practise it. To learn something new, add it under Custom skills.</p>
-                {person.skillsOpen && <Link data-guide-control="life-edit-skills" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
+                <p>Scores show what you can do now. Talent affects how quickly and how far you can improve. Select a row to set your practice.</p>
+                {!attributes && person.skillsOpen && <Link data-guide-control="life-edit-skills" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
             </div>
-            <SkillList skills={person.skills} disabled={disabled} onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))} onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
+            <SkillList attributes={attributes} subjects={life?.subjects} starts={schooling(person, life, date).starts}
+                skills={person.skills} disabled={disabled}
+                onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))}
+                onLearn={(name) => save((now) => [...now, { name, value: 0, practice: "some" }])} />
             </>
         )}
         {error && <div role="alert" className="oh-life-error">{error}</div>}
@@ -104,7 +110,7 @@ const Words = ({ person, disabled }) => {
     if (open) return <div style={{ padding: "0 0.48rem" }}><LifeRewrite about={person.about} writing={writing} onDone={() => setOpen(false)} /></div>;
     return (
         <>
-        <p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0", whiteSpace: "pre-line" }}>{person.about}</p>
+        <Paper><Prose data-no-translate>{person.about}</Prose></Paper>
         {!hasLived(person) && !person.castId && <div style={{ padding: "0 0.48rem" }}><Link data-guide-control="life-edit-character" disabled={disabled} onClick={() => setOpen(true)}>Change it and have your life written again</Link></div>}
         </>
     );
@@ -166,28 +172,75 @@ const MissedResults = ({ person, life, date, disabled }) => {
     ));
 };
 
-const Life = ({ person, life, date, disabled }) => {
-    const stage = life ? stageTold(life, person.entered, date) : "";
-    const facts = [...(stage ? [{ key: "School", value: stage }] : []), ...(person.sheet ?? [])];
+const Items = ({ title, items }) => items?.length > 0 && (
+    <Section title={title}>
+        <ul className="personal-list" data-no-translate>
+            {items.map((text, index) => <li key={index}>{text}</li>)}
+        </ul>
+    </Section>
+);
+
+const Changes = ({ entries }) => {
+    if (!entries.length) return null;
+    const rows = [...entries].reverse().map(({ date, label, before, after, reason }, index) => (
+        <div key={index} className="personal-change">
+            <span data-no-translate>{formatGameDateReadable(date, "D MMM YYYY")}</span>
+            <strong data-no-translate>{label}</strong>
+            <Figure data-no-translate>{before} → {after}</Figure>
+            {reason && <p data-no-translate>{reason}</p>}
+        </div>
+    ));
     return (
+        <Section title="Recent changes">
+            {rows.slice(0, 3)}
+            {rows.length > 3 && <details className="personal-passage">
+                <summary>Earlier changes</summary>{rows.slice(3)}
+            </details>}
+        </Section>
+    );
+};
+
+const Profile = ({ person, life, date }) => {
+    const setup = person.setupFacts ?? {};
+    const school = schooling(person, life, date);
+    const facts = [
+        ["Born", person.born && formatGameDateReadable(person.born, "D MMMM YYYY")],
+        ["Birthplace", setup.birthplace],
+        ["Nationality", setup.nationality],
+        ["Ancestry", setup.ancestry],
+        ["Occupation", person.work || setup.occupation],
+        ["School", school.stage || (school.starts && <><span>Starts</span>{" "}{formatGameDateReadable(school.starts, "D MMMM YYYY")}</>)
+            || (school.eligible && <span>Eligible to enrol</span>) || (school.attending && <span>Attending</span>)],
+        ...person.sheet.map(({ key, value }) => [key, value]),
+    ].filter(([, value]) => value);
+    if (!facts.length) return null;
+    return (
+        <Section title="Who you are">
+            <dl data-life-sheet="">
+                {facts.map(([key, value], index) => (
+                    <div key={index}>
+                        <dt>{key}</dt>
+                        <dd data-no-translate={typeof value === "string" ? "" : undefined}>{value}</dd>
+                    </div>
+                ))}
+            </dl>
+        </Section>
+    );
+};
+
+const Life = ({ person, life, date, disabled }) => (
     <>
     <div className="personal-gauges">
-    <Gauge label="Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
-    <Gauge label="Mood" word={MOOD_TOLD[moodWord(person.mood)]} value={person.mood} />
-    {Object.entries(person.gauges ?? {}).map(([name, value]) => <Gauge key={name} label={<span data-no-translate>{name}</span>} word={GAUGE_TOLD.find(([most]) => value < most)[1]} value={value} />)}
+        <Gauge label="Health" word={HEALTH_TOLD[healthWord(person.health)]} value={person.health} />
+        <Gauge label="Mood" word={MOOD_TOLD[moodWord(person.mood)]} value={person.mood} />
+        {Object.entries(person.gauges ?? {}).map(([name, value]) => <Gauge key={name} label={<span data-no-translate>{name}</span>} word={GAUGE_TOLD.find(([most]) => value < most)[1]} value={value} />)}
     </div>
-    {facts.length > 0 && (
-        <Section title="Who you are">
-        <dl data-life-sheet="" style={{ margin: 0 }}>
-        {facts.map(({ key, value }) => (
-            <div key={key} data-no-translate style={{ borderBottom: "1px solid var(--orb-line-soft)", display: "grid", fontSize: "var(--orb-small)", gap: "0.6rem", gridTemplateColumns: "5.2rem minmax(0, 1fr)", lineHeight: 1.45, padding: "0.45rem 0.48rem" }}>
-            <dt style={{ color: "var(--orb-muted)" }}>{key}</dt><dd style={{ color: "var(--orb-text)", margin: 0 }}>{value.charAt(0).toUpperCase() + value.slice(1)}</dd>
-            </div>
-        ))}
-        </dl>
-        <MissedResults person={person} life={life} date={date} disabled={disabled} />
-        </Section>
-    )}
+    <Profile person={person} life={life} date={date} />
+    <Changes entries={person.changes} />
+    <MissedResults person={person} life={life} date={date} disabled={disabled} />
+    {person.trouble && <Section title="What weighs on you"><p data-no-translate>{person.trouble}</p></Section>}
+    <Items title="Your plans" items={person.plans?.map(plan => plan.text)} />
+    <Items title="In progress" items={person.pursuits?.map(plan => plan.text)} />
     {person.standings?.length > 0 && <Section title="Standings">
         {person.standings.map(cup => (
             <div key={cup.id} data-life-standing={cup.id} style={{ marginBlockEnd: "0.6rem", overflowWrap: "anywhere" }}>
@@ -201,21 +254,13 @@ const Life = ({ person, life, date, disabled }) => {
             </div>
         ))}
     </Section>}
-    {lifeProperty(person).map(({ label, items }) => (
-        <Section key={label} title={label}>
-            <ul data-no-translate style={{ margin: 0, paddingInlineStart: "1.6rem", lineHeight: 1.6, overflowWrap: "anywhere" }}>
-                {items.map(item => <li key={item}>{item}</li>)}
-            </ul>
-        </Section>
-    ))}
     <Section title="Your life">
     <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
     <EconomyCard label={isActiveFeatureEnabled("socialMedia") ? "Followers" : "Know your name"} value={person.followers.toLocaleString("en-US")} sub={RANK_TOLD[fameOf(person.followers)]} />
-    <EconomyCard label="Where you are" value={person.place?.name || person.town} />
+    <EconomyCard label="Where you are" value={locationOf(person)} />
     </div>
     <div style={{ display: "flex", flexWrap: "wrap", gap: "0 1.2rem", padding: "0.3rem 0.48rem 0" }}>
     {isActiveFeatureEnabled("socialMedia") && <Link data-guide-control="life-profile" onClick={openRostraProfile}>See your profile</Link>}
-    {person.place && <Link data-guide-control="life-location" onClick={() => window.dispatchEvent(new CustomEvent(FIND_PERSON))}>Show on the map</Link>}
     </div>
     </Section>
     {person.times.length > 0 && (
@@ -234,16 +279,58 @@ const Life = ({ person, life, date, disabled }) => {
     )}
     {person.term && <Section title="Where you live now"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.term.lives || person.term.town}</p></Section>}
     {person.lives && <Section title={person.term ? "Home in the holidays" : "Home"}><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.lives}</p></Section>}
-    {person.trouble && <Section title="What weighs on you"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0" }}>{person.trouble}</p></Section>}
-    {person.about && <Section title="In your words"><Words person={person} disabled={disabled} /></Section>}
+    </>
+);
+
+const Background = ({ person, disabled }) => (
+    <>
+    {person.setupFacts?.appearance && <Section title="Appearance"><p data-no-translate>{person.setupFacts.appearance}</p></Section>}
+    {person.setupFacts?.history?.length > 0 && <Section title="Your past">
+        {person.setupFacts.history.filter(visibleRecord).map(({ date, text }, index) => (
+            <p key={index} data-no-translate><b>{formatGameDateReadable(date, "D MMM YYYY") || date}</b>{" · "}{text}</p>
+        ))}
+    </Section>}
+    {person.about && <details className="personal-passage">
+        <summary>In your words</summary>
+        <Words person={person} disabled={disabled} />
+    </details>}
     <Section title="The story behind you"><LifeLore person={person} disabled={disabled} /></Section>
+    </>
+);
+
+const Knowledge = ({ person, showRules }) => {
+    const setup = person.setupFacts ?? {};
+    const rules = useRuntimeState("world", world => world?.kept?.rules);
+    const records = rules?.filter(entry => visibleRecord(entry) && entry.record && entry.now);
+    return (
+        <>
+        {setup.language && <Section title="Languages"><p data-no-translate>{setup.language}</p></Section>}
+        <Items title="What you knew at the start" items={setup.knowledge} />
+        <Items title="Still unknown" items={stillUnknown(person)} />
+        <Items title="What you can do" items={abilities(person)} />
+        <Section title="Your records">
+            <p>Open Rules to correct your records.</p>
+            <Button data-guide-control="life-review-records" quiet onClick={showRules}>Review rules and records</Button>
+            {records?.map(entry => (
+                <details key={entry.id} className="personal-passage">
+                    <summary data-no-translate>
+                        <b>{entry.what}</b>
+                        {entry.date && <span>{formatGameDateReadable(entry.date, "D MMM YYYY")}</span>}
+                    </summary>
+                    <Paper><Prose data-no-translate>{entry.now}</Prose></Paper>
+                </details>
+            ))}
+        </Section>
+        </>
+    );
+};
+
+const Rules = ({ person, disabled }) => (
     <Section title="Your rules for this game">
         <StoryStyle person={person} disabled={disabled} />
         <KeptRules disabled={disabled} />
     </Section>
-    </>
-    );
-};
+);
 
 const RecentNews = ({ one }) => {
     const latest = one.own && one.own.findLast((entry) => entry.known && !entry.secret);
@@ -270,7 +357,7 @@ const People = ({ person, life, date }) => {
         {person.archive?.length > 0 && <Link data-guide-control="life-older-contacts" onClick={() => openLife("chat")}>Find older contacts in Conversations</Link>}
         {person.week?.hours.some(hour => hour.meeting) && <Link data-guide-control="life-weekly" onClick={() => openLife("actions", { tab: "going" })}>See weekly meetings</Link>}
         {[...person.people].sort((one, other) => Number(waiting.has(other.name)) - Number(waiting.has(one.name)) || one.feels - other.feels).map((one) => (
-            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={feelingTold(one.feels)} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
+            <StandingCard key={one.name} data-life-known={one.name} name={one.name} note={<span data-no-translate>{whatTheyAre(one)}</span>} mood={[feelingTold(one.feels), Math.round(one.feels) + "/100"].join(" · ")} color={feelingColor(one.feels)} value={one.feels} wants={person.asks.findLast(ask => ask.who === one.name)?.text}>
             {one.portrait && <p style={{ ...textStyle, color: "var(--orb-text)", fontSize: "var(--orb-small)" }} data-no-translate>{one.portrait}</p>}
             {visibleRecord(one.moment) && <div style={{ ...textStyle, marginBlock: "0.35rem", borderInlineStart: "2px solid var(--orb-muted)", paddingInlineStart: "0.55rem" }}>
                 <b>{one.moment.kind}</b>{" · "}<span data-no-translate>{formatGameDateReadable(one.moment.date, "D MMM YYYY")}</span>
@@ -301,6 +388,8 @@ const Money = ({ person, date }) => {
     const left = money.pay - money.costs;
     return (
         <>
+        <Items title="Starting possessions" items={startingItems(person)} />
+        {possessions(person).map(group => <Items key={group.label} title={group.label} items={group.items} />)}
         <Section title="Money">
         <div style={{ display: "grid", gap: "0 1rem", gridTemplateColumns: "1fr 1fr" }}>
         <EconomyCard label="In hand" value={moneyText(money.inHand, money.unit)} tone={money.inHand < 0 ? "var(--orb-risk)" : "var(--orb-good)"} />
@@ -326,48 +415,73 @@ const Money = ({ person, date }) => {
     );
 };
 
-export const PersonDossier = ({ active }) => {
+export const PersonDossier = ({ active, onClose }) => {
     const { person, turnRunning } = useLife(active);
     useGifts(active ? person : null, turnRunning);
-    const country = useRuntimeState("game", selectCountry) ?? "";
     const date = useRuntimeState("game", selectDate);
     const life = useRuntimeState("world", selectLife);
-    const touch = useTouchPrimary();
-    const [view, setView] = useState("life");
     if (!person) return null;
-    const shown = { ...person, ...Object.fromEntries(["skills", "people", "archive", "sheet", "lost", "asks", "times"]
-        .map(key => [key, person[key]?.filter(one => !one.private)])) };
+    return <Sheet key={person.name} person={person} date={date} life={life} disabled={turnRunning} onClose={onClose} />;
+};
+
+const Sheet = ({ person, date, life, disabled, onClose }) => {
+    const touch = useTouchPrimary();
+    // Each visited section owns its scroll position and drafts. Switching to
+    // a short section can't push another section back to the top.
+    const [visited, setVisited] = useState(["life"]);
+    const view = visited.at(-1);
+    const choose = key => setVisited(previous => [...previous.filter(item => item !== key), key]);
+    const find = () => {
+        onClose?.();
+        window.dispatchEvent(new CustomEvent(FIND_PERSON));
+    };
+    const shown = useMemo(() => ({
+        ...person,
+        ...Object.fromEntries(["skills", "people", "archive", "sheet", "lost", "asks", "times", "plans", "pursuits", "changes"]
+            .map(key => [key, (person[key] ?? []).filter(visibleRecord)])),
+    }), [person]);
+    const common = { person: shown, date, life, disabled };
+    const sections = {
+        life: <Life {...common} />,
+        attributes: <Skills {...common} attributes />,
+        skills: <Skills {...common} />,
+        people: <People {...common} />,
+        money: <Money {...common} />,
+        knowledge: <Knowledge {...common} showRules={() => choose("rules")} />,
+        background: <Background {...common} />,
+        rules: <Rules {...common} />,
+    };
     return (
-        <div style={{ display: "flex", flex: 1, flexDirection: "column", minHeight: 0 }} data-life-dossier="">
-        <div className="oh-country-dossier-scroll" style={{ flex: 1, overflowY: "auto", padding: "0 1rem 1.25rem", scrollbarWidth: "thin", textAlign: "start" }}>
-        <div className="oh-country-hero" style={{ alignItems: "flex-start", display: "flex", gap: "0.86rem" }}>
-        <Face name={person.name} size="3.6rem" />
-        <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ alignItems: "center", display: "flex", flexWrap: "wrap", gap: "0.35rem 0.5rem" }}>
-        <span data-no-translate className="oh-country-hero-title" style={{ flex: "1 1 10rem", fontWeight: 700, lineHeight: 1.16, minWidth: 0, overflowWrap: "anywhere" }}>{person.name}</span>
-        <span style={pillStyle}>You</span>
-        </div>
-        <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-small)", marginTop: "0.15rem" }}>{[person.age || "", person.place?.name || person.town, country].filter(Boolean).join(" · ")}</div>
-        <div data-no-translate style={{ color: "var(--orb-brass-bright)", fontSize: "var(--orb-small)", fontWeight: 650, marginTop: "0.1rem" }}>{person.work}</div>
-        </div>
-        </div>
-        {!person.ready && (
-            <div className="oh-country-content" data-life-unwritten="">
-            <Section title="The AI is writing your life"><div style={{ padding: "0.6rem 0.48rem 0" }}><LifeProgress /></div></Section>
-            {person.about && <Section title="In your words"><p data-no-translate style={{ ...textStyle, padding: "0.5rem 0.48rem 0", whiteSpace: "pre-line" }}>{person.about}</p></Section>}
+        <div data-life-dossier="">
+            <div className="oh-country-hero">
+                <Face name={person.name} size="3rem" />
+                <div>
+                    <div data-no-translate className="oh-country-hero-title">{person.name}</div>
+                    <div className="personal-location">
+                        {person.age > 0 && <strong><span>Age</span>{" "}<Figure data-no-translate>{person.age}</Figure></strong>}
+                        {locationOf(person) && <span data-no-translate><Icon name="pin" /> {locationOf(person)}</span>}
+                    </div>
+                </div>
+                {person.place && <Button quiet className="personal-map" data-guide-control="life-location"
+                    title="Show on the map" aria-label="Show on the map" onClick={find}>
+                    <Icon name="map" /><span>Show on the map</span>
+                </Button>}
             </div>
-        )}
-        {person.ready && (
-            <>
-            <div className="oh-country-dossier-tabs" role="navigation" aria-label="Myself" style={{ display: "flex", gap: 0, marginTop: 0 }}>
-            {TABS.map(([key, label]) => <button key={key} data-guide-control={`life-sheet-${key}`} type="button" aria-pressed={view === key} onClick={() => setView(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
-            </div>
-            <div className="oh-country-content" data-view={view}>
-            {view === "skills" ? <Skills person={shown} disabled={turnRunning} /> : view === "people" ? <People person={shown} life={life} date={date} /> : view === "money" ? <Money person={shown} date={date} /> : <Life person={shown} life={life} date={date} disabled={turnRunning} />}
-            </div>
-            </>
-        )}
-        </div>
+            {person.ready ? <>
+                <div className="oh-country-dossier-tabs" role="navigation" aria-label="Myself">
+                    {TABS.map(([key, label]) => <button key={key} data-guide-control={`life-sheet-${key}`} type="button" aria-pressed={view === key} onClick={() => choose(key)} style={statsSubtabStyle(view === key, touch)}>{label}</button>)}
+                </div>
+                {TABS.filter(([key]) => visited.includes(key)).map(([key, label]) => (
+                    <div key={key} className="oh-country-dossier-scroll" role="region" aria-label={label} hidden={view !== key} tabIndex={0}>
+                        <div className="oh-country-content" data-view={key}>{sections[key]}</div>
+                    </div>
+                ))}
+            </> : (
+                <div className="oh-country-dossier-scroll" data-life-unwritten="">
+                    <Section title="The AI is writing your life"><LifeProgress /></Section>
+                    {person.about && <Section title="In your words"><Paper><Prose data-no-translate>{person.about}</Prose></Paper></Section>}
+                </div>
+            )}
         </div>
     );
 };

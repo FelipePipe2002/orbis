@@ -24,7 +24,7 @@ const list = (value) => (Array.isArray(value) ? value : []);
 
 const MARKS = Object.freeze({
   talk: {
-    answers: "it really takes up what was said, and does not talk past it",
+    answers: "it takes up what was said. Talking past a major disclosure, ignoring vulnerability or acting on private knowledge earns 1 in every field",
     own_voice: "nobody else would say it so",
     between_them: "something passes between the two, tender, funny or sharp",
     gives: "it brings something particular the other did not have before: a memory, a thing, news, a question, an offer. Weather, traffic and being busy give nothing",

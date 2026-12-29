@@ -39,7 +39,7 @@ test("leaving an undecided event closes both ways back in across a save without 
   assert.equal(withSceneBeat(left, reply, { date }), left);
   const after = reload(withHangSettled(left, closed.id));
   const done = after.diary[0];
-  assert.deepEqual([done.over, done.went, done.turned, after.mood], [true, result.went, result.comes, before.mood + 1]);
+  assert.deepEqual([done.over, done.went, done.turned, after.mood], [true, result.went, result.comes, before.mood]);
   assert.equal(sceneClosed(done), true);
   assert.deepEqual(hangingPages(after), []);
   assert.equal(withHangSettled(after, done.id), after);
