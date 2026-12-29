@@ -6,23 +6,31 @@ import { visibleRecord } from "../../runtime/recordVisibility.js";
 const fold = s => String(s || "").trim().toLowerCase();
 const namesOf = one => [one.name, ...(one.aliases || [])].map(fold).filter(Boolean);
 const spoken = entry => (entry?.lines || []).filter(line => visibleRecord(line) && line.who && !line.me);
-const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => visibleRecord(line) && !line.who && !line.me).map(line => line.says)]
+// The ending is on the page too. Someone can arrive after the last line
+// the player wrote and before the next page begins.
+const ending = entry => visibleRecord(entry) ? entry.turned : "";
+const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => visibleRecord(line) && !line.who && !line.me).map(line => line.says), ending(entry)]
   .filter(Boolean).join("\n").replace(/“[^”]*”|"[^"]*"|«[^»]*»|「[^」]*」/gu, " ");
 
 // A speaker or a person seen acting on this page. Cast indexes also match
 // aliases in dialogue, memories, a letter or a denial that someone is here.
-const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enters|arrives|nods|greets|hands|takes|points|opens|looks|asks|says|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
+const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enter(?:s|ed)|arriv(?:es|ed)|appear(?:s|ed)(?! to\b)|nods|greets|hands|takes|points|opens|looks|asks|says|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
 const observed = /(?:^|\s)(?:(?:you|i|we) (?:meet|see|face|greet|sit beside|stand beside|run into|turn to)|(?:says|asks|replies|whispers|calls out|dice|pregunta|dit|sagt))\s*$/iu;
-const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|would|might|could|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
+const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
 export const actsHere = (entry, one) => {
   const names = namesOf(one);
   if (names.includes(fold(entry?.who)) || spoken(entry).some(line => names.includes(fold(line.who)))) return true;
   return evidence(entry).split(/[\n.!?。！？]+/u).some(sentence => {
     if (hearsay.test(sentence)) return false;
-    const words = " " + fold(sentence).replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
-    return names.some(name => {
-      const at = words.indexOf(" " + name + " ");
-      return at >= 0 && (acts.test(words.slice(at + name.length + 2)) || observed.test(words.slice(0, at)));
+    // "Before you could leave, the captain arrived." The first clause
+    // is uncertain, but the arrival is a fact.
+    return sentence.split(/[,;]+/u).some(clause => {
+      if (/\b(?:would|might|could)\b/iu.test(clause)) return false;
+      const words = " " + fold(clause).replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
+      return names.some(name => {
+        const at = words.indexOf(" " + name + " ");
+        return at >= 0 && (acts.test(words.slice(at + name.length + 2)) || observed.test(words.slice(0, at)));
+      });
     });
   });
 };
@@ -95,7 +103,7 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   for (const name of actors) {
     if (fold(name) === fold(person.name)) continue;
     const one = castOf(life, name);
-    if (barred.has(fold(name)) || (one && barred.has(fold(one.name)))) return false;
+    if (barred.has(fold(name)) || (one && namesOf(one).some(alias => barred.has(alias)))) return false;
     if (!one || allowed.has(fold(one.name)) || actsHere(entry, one) || requested.includes(one)) continue;
     const friend = person.people?.find(other => namesOf(one).includes(fold(other.name)));
     if (friend && !friend.far && !friend.away) continue;
@@ -109,7 +117,7 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   // A search often spans turns or sentences ("He disappeared. His
   // name is ..."). Check the whole answer, even if it only adds a name.
   if (![...claims, ...spoken(entry).map(line => line.says)].some(line => search.test(line))) return true;
-  const mentioned = new Set([entry?.text, ...(entry?.lines || []).map(line => line.says), said, wish].flatMap(line => castNamed(life, line, date, storyNow)));
+  const mentioned = new Set([entry?.text, ending(entry), ...(entry?.lines || []).map(line => line.says), said, wish].flatMap(line => castNamed(life, line, date, storyNow)));
   return claims.every(line => castNamed(life, line, date, storyNow).every(one => mentioned.has(one) || allowed.has(fold(one.name))));
 };
 

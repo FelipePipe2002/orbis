@@ -82,6 +82,27 @@ test("a scenario mention and a physical witness have different evidence", () => 
   assert.ok(!actsHere({ text: "Carolina smiles." }, life.cast.pilot));
 });
 
+test("a visible arrival in the settled ending permits the next speaker under a cast alias", () => {
+  const pilot = { ...life.cast.pilot, aliases: ["Vinci", "Captain Vinci"] };
+  const world = { cast: { ...life.cast, pilot } };
+  const ended = { ...entry, over: true, turned: "The gate swung shut, but before you could leave, Captain Vinci appeared at the far end of the hall." };
+  const answer = { title: "At the gate", talk: [
+    { who: "Captain Vinci", says: "Wait a minute!" }, { who: "The keeper", says: "We are closed." },
+  ] };
+  const read = (page, context = {}) => readNext(answer, person, page, { life: world, ...context });
+  assert.deepEqual(sceneCast(world, ended, date).map(one => one.name), [pilot.name]);
+  assert.ok(read(ended));
+  assert.ok(read({ ...entry, turned: "Lina Vinci arrived at the gate." }));
+  assert.equal(read(ended, { away: [pilot.name] }), null);
+  assert.equal(read(ended, { absent: ["Vinci"] }), null);
+  assert.equal(read(entry), null);
+  assert.equal(read({ ...ended, private: true }), null);
+  for (const turned of [
+    "The keeper said, “Captain Vinci appeared at the gate.”", "You remember how Captain Vinci arrived here.",
+    "If you shout, Captain Vinci appears.", "Captain Vinci could have appeared.", "Captain Vinci appeared to be missing.",
+  ]) assert.equal(read({ ...entry, turned }), null, turned);
+});
+
 test("local context retains background conditions without introducing distant names as participants", () => {
   const facts = "It has been a dry summer. Lina Vinci crossed the ocean years ago. The river is low.";
   const seen = { ...entry, lines: [{ who: "Lina", says: "Come here." }] };

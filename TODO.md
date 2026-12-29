@@ -18,6 +18,12 @@ Nell Calder's 1991 school campaign uses a preset with 52 named people. Only 24 h
 - In `LifeWorldEditor.jsx` and `runtime/lifeEditor.js`, expose manner, voice, forms of address, aliases, dated public background, private knowledge, affiliation and absences for anyone in the cast. A boarding house, team or department should work without a playable start. Let an author preview what a stranger and a friend would know on a given date.
 - Done when an author can create a non-playable teacher or teammate, export and reopen the preset, then meet them in two fresh games. Verify their voice, whereabouts, relationships and knowledge against the record. A private motive stays private and an absent person cannot walk into a scene.
 
+Two separate failures appeared on 13 September. Neville worried about what his parents would say despite the scene prompt correctly identifying his grandmother as his guardian. His guardian is safe to mention, his private family history is not. Separately, the preset makes Harry a Seeker **and** best friends with Hermione on 10 September. His first flying lesson is on 12 September. Ron and Hermione's records start the friendship on 1 November, after the Halloween incident.
+
+- In the editor, preview both sides of dated relationships and flag facts active before an event that establishes them. Separate the team and friendship milestones, point each at its own outcome and check a timeline where one does not happen. For dialogue, check public family, appearance and address against the active cast record even when the model received the right information. Test a character raised by a guardian without disclosing why.
+
+On Halloween a second-year student served as a prefect, and McGonagall questioned whether an eleven-year-old was worth teaching. Let authors specify qualifications and minimum years for roles, plus characteristic responses to danger and misconduct. Compare a frightened pupil asking about an injured friend with the same pupil caught breaking a minor rule.
+
 ### P3. Check a character's opening against what the player actually chose
 
 On 31 August 1991 Nell's mother picked up Nell's bicycle bell and claimed she needed it to keep a chain from slipping. The opening then made Nell promise to fetch it before offering the same promise as a response. The premise only established that Nell wanted to take something from home.
@@ -45,6 +51,13 @@ In the first flying lesson on 12 September, two challenges received the same tau
 
 - Compare new dialogue against what the speaker just said, and check the closing sentence against the resolved outcome. Preserve deliberate refusals. When a player tries a different tactic, show a reaction or consequence that fits it. Let a witness be mistaken without the narrator making mutually exclusive claims.
 - Test a pursuit, a negotiation and a classroom incident with an object changing hands. Verify both taking an action and watching, then continue, advance, reload and ask a witness what happened.
+
+### P7. Keep improvised details from granting access to a protected story location
+
+The 13 September scenario establishes a locked door, a guard dog and a trapdoor. The writer added an iron key to the trapdoor directly to Nell's hand. The object and a temporary instruction to stand guard both reached long-term memory. Neither came from an earlier discovery, a character who had a key, or a player action.
+
+- Give authors a way to mark important barriers, objects and access conditions. Check the outline, final page and lasting facts against them. Let the writer invent incidental objects. Require a source for an item that bypasses a barrier or changes a later plot point.
+- Play a locked room and an unrelated restricted workplace. Verify that a genuine handover can open a route and that walking away or returning the item ends temporary access.
 
 ### M1. Check the latest handoff before a character says who has an item
 

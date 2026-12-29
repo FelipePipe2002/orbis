@@ -22,12 +22,48 @@ test("whether what a point rests on has fallen is held against the report alone,
   assert.deepEqual(read(untrue, "She sank the lantern in the harbour"), [], "not in the report");
   assert.deepEqual(read("it is still true after that", "Take the lantern from Orr"), [], "nothing was found against it");
   const found = { fact1: { against: "Mara set out to take the lantern from Orr", now: "it is still true after that", words: "" } };
-  assert.equal(readTouchedFacts(found, fire.needs, report).length, 1, "it was let stand all the same: asked once more");
+  assert.deepEqual(readTouchedFacts(found, fire.needs, report), [], "an argument against a statement cannot reverse the verdict");
   assert.deepEqual(readTouchedFacts({ fact1: { ...found.fact1, now: "the report does not touch it" } }, fire.needs, report), []);
-  const { which: sure } = buildFallenRequest({ fact: "Orr has the lantern", words: "Take the lantern from Orr" }).tool.schema.properties;
-  assert.deepEqual([isFallen({ which: sure.enum[1] }), isFallen({ which: sure.enum[0] })], [true, false]);
+  const check = { fact: "Orr has the lantern", words: "Orr handed the lantern to Mara." };
+  const { which: sure } = buildFallenRequest(check).tool.schema.properties;
+  assert.deepEqual(sure.enum.map(which => isFallen({ which, happened: check.words }, check)), [false, true]);
   assert.deepEqual(buildFallenRequest({ fact: "Orr is free", words: "He is in the hills", undone: ["Orr has been caught", "Orr has died"] }).tool.schema.properties.which.enum, ["none of these", "Orr has been caught", "Orr has died"]);
   assert.equal(buildFallenRequest({ fact: "Orr is alive", words: "x", undone: "Orr has died" }).tool.schema.properties.which.enum[1], "Orr has died");
+});
+
+test("an appointment is not evidence of dismissal even when the verifier repeats an option twice", () => {
+  const fact = "Paz works at the clinic";
+  const words = "The clinic hired Paz as its new receptionist.";
+  const report = [words, "The post office dismissed its own clerk."];
+  const undone = ["Paz resigned", "The clinic dismissed Paz"];
+  const [silent, yes, no] = buildTouchedRequest(report, [fact]).tool.schema.properties.fact1.properties.now.enum;
+  for (const now of [yes, silent, "unknown", undefined]) {
+    assert.deepEqual(readTouchedFacts({ fact1: { now, against: words, words: "" } }, [fact], report), []);
+  }
+  const read = quote => readTouchedFacts({ fact1: { now: no, words: quote, against: words } }, [fact], report);
+  assert.deepEqual(read(""), []);
+  assert.deepEqual(read("The clinic dismissed Paz"), [], "the right words from two different events cannot be stitched into evidence");
+  const check = { fact, words, report, undone };
+  const invented = { which: undone[1], happened: undone[1] };
+  assert.equal(isFallen(invented, check), false);
+  assert.equal(isFallen({ which: undone[0] }, check), false);
+  assert.match(buildFallenRequest(check).userMessage, /Paz works at the clinic/);
+});
+
+test("explicit departures and missing property can still invalidate later events in the report's language", () => {
+  for (const [fact, words, way] of [
+    ["Paz works at the clinic", "Paz resigned from the clinic", "Paz left the job"],
+    ["Inés tiene el diario", "Inés entregó el diario a Juan", "Inés regaló el diario"],
+    ["阿云持有钥匙", "阿云把钥匙给了小华", "阿云交出了钥匙"],
+  ]) {
+    const report = ["“" + words + ".”"];
+    const now = buildTouchedRequest(report, [fact]).tool.schema.properties.fact1.properties.now.enum[2];
+    const found = readTouchedFacts({ fact1: { now, against: words, words } }, [fact], report);
+    assert.deepEqual(found, [{ fact, words }]);
+    const check = { ...found[0], report, undone: way };
+    assert.equal(isFallen({ which: way, happened: words + "." }, check), true);
+    assert.equal(isFallen({ which: "Some other outcome", happened: words }, check), false);
+  }
 });
 
 test("a point that has lost what it rested on does not come, or comes as its page was mended", () => {
@@ -54,6 +90,25 @@ test("how a point ended is as it was written unless something is told to differ"
   const { turned } = buildSettleRequest(mara, fair, page).tool.schema.properties;
   const ended = (which) => readSettled({ told: "So it was.", ended: schema.ended.enum[1], differs: "Orr wore a red hat.", turned: which }, fair).changes.length;
   assert.deepEqual([ended(turned.enum[0]), ended(turned.enum[1])], [0, 1]);
+});
+
+test("a fixed story point asks for the visible outcome, never a change it cannot record", () => {
+  const point = { title: "The spill", date: page.date, truth: "The mayor secretly ordered the leak. Ina closes the valve. Her crew gets a medal." };
+  const midRescue = { ...page, lines: [{ me: true, says: "Turn it left!" }, { who: "Ina", says: "The wheel is stuck!" }] };
+  const request = buildSettleRequest(mara, point, midRescue);
+  const fields = request.tool.schema.properties;
+  assert.deepEqual(request.tool.schema.required, ["did", "title", "told"]);
+  assert.ok(request.userMessage.indexOf("Fixed final outcome") > request.userMessage.indexOf("The wheel is stuck"));
+  assert.match(request.userMessage, /lasting visible consequence/);
+  assert.match(fields.told.description, /No hidden causes/);
+  assert.ok(fields.told.maxLength <= 360);
+  const told = "Ina used a wrench to close the valve. Her crew received a medal.";
+  assert.deepEqual(readSettled({ told }, point), { told, how: AS_WRITTEN, changes: [], dead: [] });
+  const blocked = buildSettleRequest(mara, point, midRescue, { fallen: [{ fact: "The valve exists", words: "It was removed." }] });
+  assert.doesNotMatch(blocked.userMessage, /Fixed final outcome/);
+  assert.match(blocked.userMessage, /Never restore/);
+  assert.ok(buildSettleRequest(mara, { ...point, otherwise: ["The harbour flooded."] }, midRescue).tool.schema.properties.turned);
+  assert.ok(buildSettleRequest(mara, { ...point, dead: ["Orr"] }, midRescue).tool.schema.properties.ended);
 });
 
 test("a pending plan and the outcome of a story are settled separately", () => {

@@ -38,25 +38,30 @@ const UNTRUE = "it is not true any more after that";
 export const buildTouchedRequest = (report, facts, { language = "" } = {}) => ({
   tool: { name: "submit_check", description: "Which of the statements are untrue now.", schema: record(Object.fromEntries(facts.map((fact, index) => [`fact${index + 1}`, record({
     // (Asked what the report says of it, it gave the statement back; asked for its opposite, it looks.)
-    against: words(4, 160, `The strongest thing the report has against the statement "${text(fact, 160)}": what was done, to whom or with what, and where that person or thing is now. "Nothing", if the report does not touch it.`),
+    against: words(4, 160, `The strongest evidence against "${text(fact, 160)}": what was done and what is true now. "Nothing" if the report leaves it true, confirms it or does not touch it.`),
     now: pick([SILENT, TRUE, UNTRUE], `"${text(fact, 160)}": how it is on the last day of the report. Whoever has given a thing away does not have it any more; whoever is bound, dead or gone is not free.`),
-    words: words(0, 160, "Where it is untrue now: the words of the report by which it is, copied. Else empty."),
+    words: words(0, 160, "Only when untrue now, copy the exact clause proving the change, in the original language. Else empty."),
   })]))) },
   systemPrompt: ["You hold statements against a report. Before the report, all of them were true. A statement is untrue now only if the report says in plain words that something has happened which makes it so. What somebody hopes, plans, asks, fears or believes makes nothing untrue; nor does what might come of it later; nor what the report does not speak of. Most reports make no statement untrue.", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[The report]\n${report.join("\n")}\n\n[The statements]\n${facts.map((fact, index) => `fact${index + 1}. ${text(fact, 160)}.`).join("\n")}`,
 });
 // (The words have to be the report's own: asked to copy them, it now and then gave the statement back.)
-const wordsIn = (value) => String(value ?? "").toLowerCase().match(/\p{L}{3,}/gu) ?? [];
+const passage = value => fold(value).normalize("NFKC").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 const isCopied = (said, report, fact) => {
-  const [mine, theirs, own] = [wordsIn(said), new Set(wordsIn(report.join(" "))), new Set(wordsIn(fact))];
-  return mine.length > 1 && mine.filter((word) => theirs.has(word)).length >= mine.length * 0.6 && mine.some((word) => !own.has(word));
+  const quote = passage(said);
+  if (!quote || (" " + passage(fact) + " ").includes(" " + quote + " ")) return false;
+  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(quote);
+  return report.some(page => unspaced
+    ? quote.length >= 3 && passage(page).includes(quote)
+    : quote.includes(" ") && (" " + passage(page) + " ").includes(" " + quote + " "));
 };
-// The facts that may have fallen: [{ fact, words }], each of which is asked about once more (buildFallenRequest). Also where
-// something was found against one and it was let stand: with a man bound in ropes, one time in four he was still free.
+// "Against" is a consideration, not a verdict. A report confirming an
+// appointment was once sent on as evidence of dismissal despite a TRUE
+// verdict. Keep the affirmative verdict and require the actual quotation.
 export const readTouchedFacts = (answer, facts, report) => facts.flatMap((fact, index) => {
   const one = answer?.[`fact${index + 1}`];
-  const said = [one?.now === UNTRUE ? text(one.words, 200) : "", one?.now === SILENT ? "" : text(one?.against, 200)].find((words) => words && !NOTHING.test(words) && isCopied(words, report, fact));
-  return said ? [{ fact, words: said }] : [];
+  const said = one?.now === UNTRUE && text(one.words, 200);
+  return said && isCopied(said, report, fact) ? [{ fact, words: said }] : [];
 });
 // A page they have stepped into is told by its end: by its first seven hundred letters, a girl had a diary burnt, and the story went on
 // with it, stolen.
@@ -72,16 +77,25 @@ export const reportOf = (pages, name) => pages.map((entry) => `- ${entry.date}: 
 // them has happened? (Asked whether a statement can still be so, the 9B had a man in the Highlands be dead; asked for all the ways
 // in one sentence with "or" between them, it said yes to a rat that had been fed.)
 const NONE = "none of these";
+const waysToFall = (fact, undone = []) => {
+  const ways = [undone].flat().map(way => text(way, 140)).filter(Boolean);
+  return ways.length ? ways : ["it is no longer so that " + text(fact, 140)];
+};
 // `report`: all that was done. (By the words it had found alone, which were now and then only half a sentence, it missed some.)
 export const buildFallenRequest = ({ fact, words: said, undone = [], report = [] }, { language = "" } = {}) => {
-  const ways = [undone].flat().map((way) => text(way, 140)).filter(Boolean);
   return {
-    tool: { name: "submit_answer", description: "What has happened.", schema: record({ happened: words(4, 140, "What has happened by these words, and to whom or to what."), which: pick([NONE, ...(ways.length ? ways : [`it is no longer so that ${text(fact, 140)}`])], "Which of these the words say has happened, or describe happening. A guess, a likelihood or something like it is none.") }) },
+    tool: { name: "submit_answer", description: "What has happened.", schema: record({
+      happened: words(0, 200, "Copy the exact clause in the report proving the statement false now. Use its original language. Leave empty if none. Do not copy an answer choice."),
+      which: pick([NONE, ...waysToFall(fact, undone)], "Only a change proved by the quote. Choose none if the statement is confirmed, the change is merely planned or the report does not prove it."),
+    }) },
     systemPrompt: ["You are given what was done, and are asked whether one of a few things has come about by it. Mostly none has.", inLanguage(language)].filter(Boolean).join(" "),
-    userMessage: `[What was done]\n${report.length ? report.join("\n") : said}`,
+    userMessage: `[What was done]\n${report.length ? report.join("\n") : said}\n\n[Statement to check]\n${text(fact, 160)}`,
   };
 };
-export const isFallen = (answer) => Boolean(text(answer?.which)) && answer.which !== NONE;
+// Repeating an answer option twice is no evidence that it occurred.
+export const isFallen = (answer, { fact, words: said, report = [], undone } = {}) =>
+  Boolean(fact) && answer?.which !== NONE && waysToFall(fact, undone).includes(answer?.which)
+  && isCopied(answer.happened, report.length ? report : [said], fact);
 
 // Who was to die in it: whether they do, where it goes otherwise.
 const DIES = "dies in it all the same";
@@ -148,9 +162,14 @@ export const settledOn = (settles, page) => {
   const counted = settles.of.map((one) => ({ one, times: said.split(one.toLowerCase()).length - 1, last: said.lastIndexOf(one.toLowerCase()) })).filter((entry) => entry.times).sort((a, b) => b.times - a.times || b.last - a.last);
   return counted[0]?.one ?? "";
 };
-const conclusion = (point, fallen) => fallen.length
-  ? `[Earlier ending, before the changes above]\n${writtenEnding(point)}\n\nFind an ending consistent with the changes. Never restore what the player has already undone.`
-  : `[As it is written. Final result to reach unless impossible]\n${writtenEnding(point)}\n\nBridge from the last played action to this result. What happened next, through the very end?`;
+// A paused scene is not, by itself, an alternative ending. Only offer a
+// choice that readSettled can carry into the next chapter.
+const fixedEnding = (point, fallen) => !fallen.length && !list(point.dead).length && !list(point.otherwise).length && Boolean(writtenEnding(point));
+const conclusion = (point, fallen) => {
+  if (fallen.length) return `[Earlier ending, before the changes above]\n${writtenEnding(point)}\n\nFind an ending consistent with the changes. Never restore what the player has already undone.`;
+  if (fixedEnding(point, fallen)) return `[Fixed final outcome. Private background included]\n${writtenEnding(point)}\n\nThis outcome happens. Start after the last played action. A setback changes how they get there. Finish with the actual result and its lasting visible consequence. Omit anything unseen or secret.`;
+  return `[As it is written. Final result to reach unless impossible]\n${writtenEnding(point)}\n\nBridge from the last played action to this result. What happened next, through the very end?`;
+};
 // `settles`: { key, of, meant, is? }: what it settles of what is set down of them (lifeWorld.js); `is`, where that is known.
 // `fallen`: what of the story ahead is no longer so by this very page: [{ fact, words }].
 export const buildSettleRequest = (person, point, page, { settles = null, fallen = [], storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
@@ -164,14 +183,16 @@ export const buildSettleRequest = (person, point, page, { settles = null, fallen
     ...(list(point.otherwise).length ? {
       turned: pick([fallen.length ? NONE : writtenEnding(point) || NONE, ...alternatives(point)], "Private final result. Choose the first unless established actions require an alternative. A delay, a different route or an unfinished attempt does not rule out the first result."),
     } : {}),
-    ...(!list(point.otherwise).length || list(point.dead).length ? {
+    ...(list(point.dead).length ? {
       ended: pick([AS_MEANT, DIFFERENT], "As written unless established events rule it out. Keep what already happened and continue beyond it. Not yet does not mean never."),
       ...askDying(point),
       differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
     } : {}),
     // (It told the page over again, and broke off before the end: a girl drank cat hair, and nobody read what became of her.)
     title: words(8, 90, "A headline from this life for what comes after the page."),
-    told: words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
+    told: fixedEnding(point, fallen)
+      ? words(40, 360, `Tell the fixed result in two or three complete sentences in the past tense. Show who did what and what changed afterwards. Only what ${person.name} saw or was told. No hidden causes, recap or new choices for ${person.name}.`)
+      : words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}`,

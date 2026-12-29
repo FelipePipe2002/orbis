@@ -4,10 +4,33 @@ import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildPlansRequest } from "./personRequest.js";
 import { buildIdeasRequest, layDays, readPages } from "./personChain.js";
-import { buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
+import { buildFactsRequest, changedItems, factTalks, factsTouched, readFacts, sceneItems } from "./personFacts.js";
 import { factLines, withFacts } from "../../runtime/facts.js";
 import { talkFacts } from "./personDeadlines.js";
 import { buildSaidRequest } from "./personTalk.js";
+
+test("a scene updates a misplaced item before the next pages, using just the accepted lines", () => {
+  const person = normalizePerson({ name: "Eva", ready: true, facts: [
+    { id: "a", of: "brass token", is: "You keep the brass token in your wallet." },
+    { id: "b", of: "school jacket", is: "The jacket is being mended." },
+  ] });
+  const entry = { id: "crossing", date: "2001-06-14" };
+  const request = { tool: { name: "scene", schema: { properties: { mood: { type: "string" } } } } };
+  const said = "I try to pay my fare.";
+  const played = "You put the brass token into the slot.";
+  assert.equal(sceneItems(person, said, { comes: "The train arrives." }, request).request, request);
+  const review = sceneItems(person, said, { comes: played }, request);
+  assert.deepEqual(review.request.tool.schema.properties.items.properties.fact1.properties.did.enum, ["Nothing", played]);
+  assert.deepEqual(review.touched.map(one => one.id), ["a"]);
+  assert.deepEqual(review.request.tool.schema.required, ["mood", "items"]);
+  const answer = { items: { fact1: { did: played } } };
+  const changes = lines => changedItems(answer, person, entry, said, lines, review.touched);
+  assert.equal(changes([{ says: "You do not pay." }]), null);
+  assert.equal(changes([{ who: "Liar", says: played }]), null);
+  const after = withFacts(person, changes([{ says: played }]), { round: 2, date: entry.date });
+  assert.equal(after.facts.find(f => f.id === "a").is, played);
+  assert.equal(after.facts.find(f => f.id === "b").is, person.facts[1].is);
+});
 
 test("the writer gets the current weekday for a named weekly promise and keeps unrelated dates", () => {
   const promise = { kind: "promise", by: "Jess", to: "Mai", of: "meet every Monday", is: "at the Reading Room" };
@@ -328,6 +351,27 @@ test("permission needs an actual grant on the page or in the cited talk", () => 
   assert.deepEqual(readFacts({ lasting: [{ ...row, source: "T1 (Pim Holt to Mara Lund)" }] }, mara, { talks }).fresh, []);
 });
 
+test("a command or a one-off return cannot grant continuing access, even when quoted exactly", () => {
+  const read = (evidence, talk, language = "English") => {
+    const row = { kind: "permission", of: "stay in the workshop", by: "Pim Holt", to: mara.name,
+      intent: "permission granted", evidence, is: "Pim's workshop.", source: talk ? "T1 (Pim Holt to Mara Lund)" : "on the pages" };
+    const source = talk ? { talks: [{ speaker: row.by, listener: row.to, text: evidence }] }
+      : { pages: [{ ...first, text: "“" + evidence + ",” says Pim Holt." }] };
+    return readFacts({ lasting: [row] }, mara, { ...source, language }).fresh;
+  };
+  for (const talk of [false, true]) {
+    for (const evidence of ["Stay here", "Wait outside", "Stay by the access gate", "Please fetch the spare key", "You can have it back after it leaves",
+      "You may not stay in the workshop", "You have no permission to stay", "You can stay just this once"]) {
+      assert.deepEqual(read(evidence, talk), [], evidence);
+    }
+    for (const evidence of ["You may stay in the workshop", "You have my permission to stay here",
+      "Stay in the workshop whenever you like", "You’re welcome to stay until June", "You have access to the workshop"]) {
+      assert.equal(read(evidence, talk).length, 1, evidence);
+    }
+    assert.equal(read("Tu peux rester ici", talk, "French").length, 1);
+  }
+});
+
 test("a prize belongs to the recipient even when the giver is named as the actor", () => {
   const row = { kind: "owner", source: "on the pages", by: "Pim Holt", owner: mara.name, to: mara.name,
     of: "toolbox", is: "The competition prize." };
@@ -448,6 +492,23 @@ test("momentary handling cannot become lasting custody through a possession note
   assert.deepEqual(read("glass ball", text.split(".")[0], "Pim Holt has the glass ball."), []);
   assert.deepEqual(read("crumpled card", "holding a crumpled card", "Pim Holt keeps the crumpled card."), []);
   assert.deepEqual(read("crumpled card", "The crumpled card is torn.", "Torn."), []);
+});
+
+test("a true account of a pose ends with the scene but keeping something for someone lasts", () => {
+  const read = (evidence, is = evidence, intent = "possession only") => {
+    const thing1 = { thing: "iron key", evidence, is, intent, owner: mara.name, duration: "still worth knowing next month" };
+    return readFacts({ thing1 }, mara, { pages: [{ ...first, text: evidence }] }).fresh;
+  };
+  assert.deepEqual(read("You hold the iron key in your palm", "Mara Lund holds the iron key in her palm"), []);
+  for (const text of ["Pim Holt picks up the iron key.", "Pim Holt grips the iron key.",
+    "The iron key is in your hand.", "You are holding the iron key."]) {
+    assert.deepEqual(read(text), [], text);
+  }
+  for (const text of ["Pim Holt holds the iron key for safekeeping.", "Pim Holt holds the iron key until June.",
+    "Pim Holt holds the iron key in trust.", "You store the iron key in your desk.", "Pim Holt repairs the iron key."]) {
+    assert.equal(read(text).length, 1, text);
+  }
+  assert.equal(read("You bought the iron key.", "For the safe.", "bought or won")[0].by, mara.name);
 });
 
 test("a supported condition survives independently of ownership and the reader's language", () => {

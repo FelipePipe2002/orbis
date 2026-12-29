@@ -20,7 +20,7 @@ const NOW = Object.freeze({ so: "it is still so", other: "it is otherwise now", 
 const nothing = (said) => /^\W*(?:nothing|none|nobody|no thing|n\/a|no more|no change)\b/i.test(said) || !said.trim();
 const LASTS = "still worth knowing next month";
 const ownership = ["bought or won", "permanent gift", "known owner", "loan to be returned"];
-const duration = pick(["passing or empty", LASTS], "A pose, a mood, an ordinary bodily state, or what someone is doing this moment passes. Only record lasting changes.");
+const duration = pick(["passing or empty", LASTS], "Holding an item in one's hand, poses, moods, ordinary bodily states and current activities pass. Only record lasting changes.");
 
 // Talks have no diary page. Keep the two sides on each line so an “I”
 // cannot quietly turn into the player when the other person said it.
@@ -45,6 +45,19 @@ const quoteText = (value) => text(value, 2600).normalize("NFKC").replace(/’/g,
 // Leave questions and complete sentences (often different speakers) apart.
 const speechOf = value => value.replace(/([,，])(?:”|")\s+[\p{L}\p{M} '’-]{1,48}[,，]\s+(?:“|")/gu, "$1 ");
 const inEnglish = language => !language || /^en(?:glish|[-_].*)?$/i.test(language);
+// A quotation can be accurate and still describe only one moment. A
+// command establishes no right of access. Returning a borrowed object
+// changes its custody, without granting a new, ongoing permission.
+const grantsAccess = quote => {
+  if (/\b(?:(?:may|can|must|do|are) not|cannot|can't|never|(?:no|without) (?:permission|access)|just this once|this time only)\b/.test(quote)) return false;
+  if (/\b(?:whenever|anytime|any time|as often as you like)\b/.test(quote)) return true;
+  if (/\b(?:have|get|take) (?:it|them) back\b/.test(quote)) return false;
+  return /\b(?:may|can|permission|access to|access granted|allow(?:s|ed)?|permit(?:s|ted)?|grant(?:s|ed)?|authori[sz](?:e|es|ed)|welcome to|free to|go ahead|yours to)\b/.test(quote);
+};
+const momentaryHandling = quote => {
+  if (/\b(?:safekeeping|custody|in trust|on behalf of|entrusted|on loan|until|indefinitely|permanently|for \w+ (?:day|week|month|year|term|season)s?)\b/.test(quote)) return false;
+  return /\b(?:hold(?:s|ing)?|held|grip(?:s|ped|ping)?|clutch(?:es|ed|ing)?|pick(?:s|ed|ing)? up|in (?:my|your|his|her|their|the) (?:hand|palm|fist)s?)\b/.test(quote);
+};
 // A finder or courier can handle an item without acquiring it. A transfer
 // needs stronger evidence than the title of an item already owned.
 const acquisition = /\b(?:buys?|bought|purchases?|purchased|wins?|won|inherits?|inherited|gifts?|gifted|gives?|gave|given|sells?|sold|awards?|awarded|to keep|transfers?|transferred|belongs?|owns?|owned|owner)\b/;
@@ -150,7 +163,7 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
       lasting: { type: "array", minItems: 0, maxItems: 5, description: "New or changed names, promises and permissions only. Skip calendar entries, ordinary payments and passing states. Put belongings in the thing fields.", items: record({
         kind: pick(["name", "promise", "permission"], "Permission means lasting access explicitly granted, still valid at the end. Mark a withdrawn permission as over in its old record."),
         source: pick([narrative, ...speakerAt(talks)], "Where established. For a promise in a talk, choose the line where the speaker personally commits."),
-        intent: pick(["other", "request, refusal or invitation", "the speaker commits", "permission granted"], "Classify the evidence."),
+        intent: pick(["other", "request, refusal or invitation", "the speaker commits", "permission granted"], "Classify the evidence. A command, advice or one-time leave is other. Permission must grant access beyond this scene."),
         evidence: words(0, 180, "For a promise or permission quote the speaker's commitment or grant. Use one exact clause in the original language."),
         by: words(0, 60, "Who gave the name, made the promise or granted access? Use their full name."),
         to: words(0, 60, "Who received permission or the promise, or shares the name? Full name or empty."),
@@ -181,6 +194,51 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
     + `[What was lived since]\n${pages.map((page) => `${dayName(page.date)}. ${page.title}\n${pageTold(page, 2400)}`).join("\n\n")}\n\n`
     + (only === "old" ? "How is each of these now?" : "What names, promises, permissions, ownership and lasting changes have been established?"),
 });
+// Stepping into an existing page can move an object before the next days
+// are written. Ask about just the items mentioned in this exchange, in
+// the existing scene verdict. Only the accepted exchange can change them.
+export const sceneItems = (person, said, play, request) => {
+  const names = new Set([person.name, "You", ...list(person.people).map(one => one.name)]);
+  const prose = [play.comes, play.stand].filter(Boolean).join(" ");
+  const sentences = [...new Set(prose.match(/[^.!?。！？]+[.!?。！？]*/gu)?.map(s => s.trim()))]
+    .filter(s => s.length <= 150 && !/[?？]/.test(s));
+  const choices = fact => {
+    const subject = wordsOf(fact.of);
+    return sentences.filter(s => wordsOf(s).some(word => subject.includes(word)));
+  };
+  const touched = factsTouched(person, [{ text: [said, prose].join(" ") }]).filter(one =>
+    visibleRecord(one) && (one.kind === "owner" || (!one.kind && !names.has(one.of) && choices(one).length))).slice(-3);
+  if (!touched.length) return { request, touched };
+  const items = buildFactsRequest(person, [], { touched, only: "old" }).tool.schema;
+  // "Still so" proved ambiguous: the object still existed but was no
+  // longer in hand. For ordinary items ask just for the supported change.
+  touched.forEach((fact, index) => {
+    if (fact.kind) return;
+    const key = "fact" + (index + 1);
+    items.properties[key] = record({ did: pick(["Nothing", ...choices(fact)], `Previously: ${factText(fact)}. Which sentence confirms a change to this item? Nothing for an attempt, a proposal, or no change.`) });
+  });
+  const schema = record({ ...request.tool.schema.properties, items });
+  return { request: { ...request, tool: { ...request.tool, schema } }, touched };
+};
+
+export const changedItems = (answer, person, entry, said, lines, touched, language) => {
+  if (!touched.length || !answer?.items) return null;
+  const page = { id: entry.id, date: entry.date, lines: [{ me: true, says: said }, ...lines] };
+  const outcomes = list(lines).filter(line => visibleRecord(line) && !line.who && !line.me);
+  const changes = {};
+  touched.forEach((fact, index) => {
+    const key = "fact" + (index + 1);
+    const one = answer.items[key];
+    if (!one || nothing(text(one.did))) return;
+    if (fact.kind) changes[key] = one;
+    else if (outcomes.some(line => plain(line.says).includes(plain(one.did)))) {
+      changes[key] = { did: one.did, now: NOW.other, is: one.did };
+    }
+  });
+  const found = readFacts(changes, person, { touched, pages: [page], language });
+  return found && Object.keys(found.old).length ? { old: found.old, fresh: [] } : null;
+};
+
 // Find the source ourselves. Never accept a guessed listener, a title,
 // an instruction to the writer, or a reply inventing its own correction.
 const sourcesFor = (person, pages, talks) => {
@@ -284,7 +342,8 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     if (row.kind === "owner" && row.intent && !title) continue;
     if (permission || title) {
       const quote = quoteText(row.evidence);
-      if ((permission && row.intent !== "permission granted") || line?.declined || !quote || /[?？]/.test(quote)) continue;
+      if (line?.declined || !quote || /[?？]/.test(quote)) continue;
+      if (permission && (row.intent !== "permission granted" || (inEnglish(language) && !grantsAccess(quote)))) continue;
       // A narrator's quotation can be attributed to the same character
       // in an earlier talk. For property only, check the pages too. A
       // permission still needs its exact speaker and listener.
@@ -330,6 +389,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     // state, beyond the names of the object and the people handling it.
     if (one.intent === "possession only") {
       const quote = plain(one.evidence);
+      if (inEnglish(language) && momentaryHandling(quote)) continue;
       const names = wordsOf(item);
       const labels = new Set([...names, ...wordsOf(by), ...wordsOf(one.borrower)]);
       const claim = wordsOf(state);

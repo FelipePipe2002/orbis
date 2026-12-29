@@ -545,7 +545,7 @@ import { goalDue, recentPages, varietyHint } from "./personVariety.js";
 import { FREE_LEAST, PAGES_AT_ONCE, PERSON_IDEAS_TASK, PERSON_LEFT_TASK, PERSON_PAGES_TASK, beatsOf, buildChosenRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, toYou, eventsFor, inSteps, jokeReminder, layDays, pageBatchSize, readChosen, readIdeas, readLeft, readPages, isWrittenEvent, routineCount, writeGoalEvent } from "./personChain.js";
 import { PERSON_SORT_TASK, PERSON_WHO_TASK, personFromText } from "./personText.js";
 import { PERSON_INITIATIVE_TASK, buildInitiativeRequest, readInitiative } from "./personInitiative.js";
-import { PERSON_FACTS_TASK, buildFactsRequest, factTalks, factsTouched, readFacts } from "./personFacts.js";
+import { PERSON_FACTS_TASK, buildFactsRequest, changedItems, factTalks, factsTouched, readFacts, sceneItems } from "./personFacts.js";
 import { withAwayMarked } from "./personSlips.js";
 import { PERSON_WEEK_TASK, buildWeekRequest, readWeek } from "./personWeek.js";
 import { PERSON_DUE_TASK, PERSON_THREADS_TASK, buildDueRequest, buildThreadsRequest, isSame, readDue, readThreads, separateAppointments, threadBeats } from "./personThreads.js";
@@ -20770,7 +20770,10 @@ const factsFallen = async (facts, report, about, { signal } = {}) => {
   try {
     const found = readTouchedFacts(await askLocalModel(STORY_TOUCHED_TASK, { ...buildStoryTouchedRequest(report, facts, about), signal }), facts, report);
     const sure = [];
-    const again = async (one) => isFallen(await askLocalModel(STORY_TOUCHED_TASK, { ...buildFallenRequest({ ...one, report, undone: about.life?.undone?.[one.fact] }, about), signal }));
+    const again = async (one) => {
+      const check = { ...one, report, undone: about.life?.undone?.[one.fact] };
+      return isFallen(await askLocalModel(STORY_TOUCHED_TASK, { ...buildFallenRequest(check, about), signal }), check);
+    };
     // (Twice: it takes a part of the story away, and tea with somebody had once taken him from the school.)
     for (const one of found) if (await again(one) && await again(one)) sure.push(one);
     return sure;
@@ -21637,6 +21640,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
   // What happens in plain words first, and then what it comes to (personScene.js buildPlayRequest).
   const mute = silentNames(person, Object.values(context.life?.cast ?? {}));
   const animals = checkAnimals(person, context.life, signal);
+  let items = null;
   let focus = urgentWords(person, words);
   const answered = async (voice, again = false, lastTry = false) => {
     const request = buildPlayRequest(met, entry, buildSceneRequest(met, entry, words, { ...scene, again, played: "" }), { focus });
@@ -21650,10 +21654,13 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
     const play = valid[await bestTry("talk", valid.map(playedAs), `${sceneSetting({ person, entry })}\n${person.age ? `Age ${person.age}. Prefer a response that acts on important disclosures and respects who is present.` : ""}\n[The page: ${entry.title}]\n${normalizeString(normalizeArray(entry.lines).slice(-10).map((line) => `${line.who || ""} ${line.says}`).join("\n") || entry.text).slice(-3600)}\n\n${person.name}: ${words}`, { signal })];
     if (!play || (voice && !play.scene.some((line) => line.who !== "-"))) return null;
     const played = playedAs(play);
-    const result = await askLocalModel(PERSON_SCENE_TASK, { ...buildSceneRequest(met, entry, words, { ...scene, again, played }), signal });
+    const review = sceneItems(person, words, play, buildSceneRequest(met, entry, words, { ...scene, again, played }));
+    const result = await askLocalModel(PERSON_SCENE_TASK, { ...review.request, signal });
     const missed = missedDisclosure(result, words, play, focus);
     if (missed && !lastTry) { focus = missed; return null; }
-    return readScene({ ...result, ...play }, person, words, entry, { ...presence, voice });
+    const response = readScene({ ...result, ...play }, person, words, entry, { ...presence, voice });
+    if (response) items = changedItems(result, person, entry, words, response.lines, review.touched, context.language);
+    return response;
   };
   const spoken = isSaid(words) && !entry.alone;
   const beat = await answered(spoken) ?? await answered(spoken, true) ?? await answered(false, true, true);
@@ -21673,6 +21680,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
     if (!now) return null;
     next = withSceneBeat(now, { entryId, said: words, beat }, { date });
     if (next === now) throw new Error("That moment has passed.");
+    if (items) next = normalizePerson(withFacts(next, items, { round: entry.round, date: entry.date }));
     next = recordTracking(next, context.profile, tracking);
     if (spot && spot !== (entry.at ?? person.place)) next = withPersonPoint(next, spot, entryId);
     // (What it settles of them stands with them as soon as it has been said: the Hat had called out a House, and they were "Not sorted yet"

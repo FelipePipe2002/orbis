@@ -60,12 +60,12 @@ const NEW_UPDATES = [
     banners: [{
       title: "Familiar faces and better timing",
       items: [
-        "You can start with just your named companions or no contacts, even if you mention crowds or hope to make friends.",
-        "Routine scenes recall what you said and did, and practice skips time already played and full days of travel.",
-        "Advice and things you’ve already done no longer become new tasks.",
-        "When your plan matches a scheduled event, the diary tells the story once.",
+        "You can start with just your named companions or no contacts, even if you hope to make friends.",
+        "Later scenes remember what you said and did, who arrived and who now has each item.",
         "Finding or carrying an item no longer makes it yours.",
-        "Scenes show how your actions play out without quoting your instructions or asking for a score outside a match.",
+        "Practice skips past scenes and full travel days, while advice and finished work stay off your task list.",
+        "Your plan and the scheduled event it belongs to now play out once, with one ending.",
+        "Scenes leave out your instructions and ask for scores only during matches.",
       ],
     }],
   },
