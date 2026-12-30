@@ -18,6 +18,7 @@ import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, REPLY_LENGTH, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
+import { isLost } from "../../runtime/lifeWorld.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -144,6 +145,25 @@ const conversation = (person, one, said = "", date = "") => {
   return `${days.map((day) => `[They talked on ${dayName(day)}. That is over. Keep unfinished promises. An old deadline does not renew itself.]\n${before.filter((line) => line.date === day).slice(-4).map(told).join("\n")}`).join("\n\n")}\n\n[Now, ${dayName(date)}, they meet again]\n${now.join("\n")}`;
 };
 
+// Headlines alone can miss a just-published change, especially when the
+// speaker has been away. Read only public copy that reached this game's
+// event log, never the private outcome or the rest of the preset calendar.
+export const publishedForTalk = (person, who, { life, date, storyNow, events } = {}) => {
+  if (!life || !date) return "";
+  const since = addGameDays(date, -6);
+  const printed = new Set(list(life.story).map(point => text(point?.public, 4096)).filter(Boolean));
+  const reports = list(events).filter(event => event?.source === "scenario" && event.date >= since && event.date <= date
+    && printed.has(text(event.description, 4096))).slice(-2);
+  if (!reports.length) return "";
+  const one = { name: who };
+  const back = isLost(life, person, one, addGameDays(date, -1), storyNow) && !isLost(life, person, one, date, storyNow);
+  return [
+    back ? `Today is the first day ${who} is available again after an absence. Do not invent an ordinary day or claim to have seen what happened while away.` : "",
+    "Recent public announcements. Answer personally in two or three short sentences. Where relevant, use one concrete fact. Do not recite a bulletin, claim you witnessed it, or introduce later headlines or events from outside this game.",
+    ...reports.map(event => `- ${event.date}: ${text(event.description, 480)}`),
+  ].filter(Boolean).join("\n");
+};
+
 // The papers are laid before somebody only where the talk is about what they write: with the headlines of the
 // day in his hand, a landlord explained the rent by a Chinese blockade.
 const spokenOf = (papers, one, said) => {
@@ -174,7 +194,7 @@ const inConfidence = personal => [
 const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
-export const buildTalkRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
+export const buildTalkRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const remote = letters || one.away || one.far;
   if (one.animal) return {
@@ -245,6 +265,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
       timesTold(person) ? `[What everybody there lives with, you too]\n${timesTold(person)}\nYou know it as one knows the weather: from your own shopping, work and street. It comes up where it touches what is spoken of or what you do today, with a thing you have seen yourself, and not in every answer.` : "",
       describeSkills(one.skills).length ? `[What you are good at, and bad at]\n${describeSkills(one.skills).join("\n")}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
+      published,
       `[What things cost here]\n${pricesTold(person.money)}`,
       `What stands in square brackets has really happened, here and before your eyes: what you were shown you have seen, opened and read with all it holds, what you were given you have. Say what you make of it. Never ask again for what you were given, and do not doubt it for the sake of doubting. What ${person.name} says of their work and skills is true, and shows in what you see.`,
       `Answer what was just said, as this one person would, with your own humour and temper. Say yes to what you would say yes to and no to what you would not; be hurt, tease, change the subject or end the talk as it comes. Small things are given freely; what is dear is not given only because it is asked. Of ${person.name} you know only what is written here. Of your own home, work, offers and plans you know everything: asked about them, tell it plainly, and where nothing is written, settle an ordinary detail yourself (what, where, when, how much, by the prices above) and stay with it. Whoever does not understand is not refusing: explain it in other words. Do not say again what was said already, and do not talk of prices and hard times unless ${person.name} does.`,
@@ -257,7 +278,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
 // What they say, by itself and in plain words, as in any talk: the turns are the talk so far. What it settles is read from it afterwards
 // (buildTalkRequest `said`). (Asked for in a form between "what goes through their head" and "which work was offered", a flatmate who had
 // been cooked a dinner said: "It was acceptable.")
-export const buildSaidRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
+export const buildSaidRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   const remote = letters || one.away || one.far;
   if (one.animal) return {
@@ -305,6 +326,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. You can choose small details of your own routine. When asked what happened, say only what you saw or were told here. If you have no evidence, say you don’t know and offer to find out. Never invent a visit, a witness, a cause or a date to fill a gap. Do not speak for ${person.name}, and use no quotation marks.`,
       recentScenes(person, one, date),
       sharedScene(person, one, recalled),
+      published,
       "If asked what you personally saw, use a concrete detail from a scene you took part in. For the last time, use the latest such scene in that place. Never turn gossip, an old claim or your knowledge of the setting into an eyewitness account. If none fits, admit you are unsure.",
       recalled.length ? `When asked about the past, answer each part from the matching scene before adding anything. Use the actual names and details. Speak as ${who}: “I” for what ${who} did or promised, “you” for what ${person.name} did or promised. Keep each promise with its maker. If a detail is missing, say you cannot remember it.` : "",
       absent ? "You were not there with the player for that. Unless your own notes above give you first-hand knowledge, you have none. Say so briefly. You can offer to ask. Give no invented observations or details." : "",

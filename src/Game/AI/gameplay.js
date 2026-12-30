@@ -586,7 +586,7 @@ import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTol
 import { applyLifeSetup, setupContext, updateEnrollment } from "../../runtime/lifeSetup.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
 import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, sceneOutcome, isSaid, missedDisclosure, readEnd, readPlay, readScene, spokenByPlayer, urgentWords } from "./personScene.js";
-import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, withSceneReminder, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
+import { PLAY, PAGES_LATELY, publishedForTalk, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, withSceneReminder, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, withStoryEnding, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
 import { governs, leadersDue, leadersToldByOperations, samePerson, seatNewLeaders, withNextLeader } from "../../runtime/leaders.js";
@@ -21502,7 +21502,8 @@ const talkOf = async (who) => {
   if (context.life && isLost(context.life, person, { name: who }, normalizeString(bundle.game?.gameDate), bundle.world?.storyNow)) throw new Error("Nobody knows how to reach them now.");
   // (Told of the country's figures, everybody talked of nothing but prices: the season is enough.)
   const one = context.life ? castNow(castOf(context.life, who), normalizeString(bundle.game?.gameDate), bundle.world?.storyNow) : null;
-  return { person, context: { ...context, ...(one ? { note: one.about, keeps: one.keeps } : {}), ...(context.life && isFar(context.life, person, person.people.find((other) => other.name === who), normalizeString(bundle.game?.gameDate)) ? { letters: normalizeString(context.life.letters) } : {}), facts: context.near, date: normalizeString(bundle.game?.gameDate), papers: papersOf(bundle, context.country) } };
+  const published = publishedForTalk(person, who, { life: context.life, date: bundle.game?.gameDate, storyNow: bundle.world?.storyNow, events: bundle.events });
+  return { person, context: { ...context, published, ...(one ? { note: one.about, keeps: one.keeps } : {}), ...(context.life && isFar(context.life, person, person.people.find((other) => other.name === who), normalizeString(bundle.game?.gameDate)) ? { letters: normalizeString(context.life.letters) } : {}), facts: context.near, date: normalizeString(bundle.game?.gameDate), papers: papersOf(bundle, context.country) } };
 };
 
 // One thing said to somebody they know, and the answer (personTalk.js). It takes
@@ -21544,13 +21545,14 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   }
   let all = await checked(freshAnswers(person, who, words, drafts, context));
   if (!all.length) {
-    const request = { ...asked, signal, systemPrompt: asked.systemPrompt + "\n\nAnswer the latest words in a new way. Never repeat an earlier reply. " + (other?.animal ? ANIMAL_TURN : PLAY) };
+    const concise = context.published && !other?.animal ? " Answer briefly in your own words. Leave out names, rumours and private details. Give only the most relevant public fact if asked about events." : "";
+    const request = { ...asked, signal, systemPrompt: asked.systemPrompt + "\n\nAnswer the latest words in a new way. Never repeat an earlier reply. " + (other?.animal ? ANIMAL_TURN : PLAY) + concise };
     const retry = await askLocalTalk(PERSON_TALK_TASK, request);
     all = await checked(freshAnswers(person, who, words, [readSaid(retry, person, who)], context));
   }
   let replied = all[0];
   if (all.length > 1) {
-    const evidence = [scenes, todayForTalk(person, other, context)].filter(Boolean).join("\n");
+    const evidence = [scenes, context.published, todayForTalk(person, other, context)].filter(Boolean).join("\n");
     const reference = evidence ? `${evidence}\nPrefer complete, accurate answers to the question. Mark down outdated ages or stages, swapped speakers, promises or objects, missing details and invented memories. If asked for a last sighting, prefer a detail from the latest relevant scene or honest uncertainty to an unsupported incident.\n\n` : "";
     replied = all[await bestTry(scenes ? "recall" : "talk", all, `${reference}[Today, ${context.date}] ${who}, ${other?.is ?? ""} of ${person.name}.${other?.portrait ? ` ${other.portrait}` : ""}\n${normalizeArray(other?.talk).filter((line) => line.date === context.date).slice(-4).map((line) => `${line.me ? person.name : who}: ${line.text}`).join("\n")}\n\n${person.name} says: ${words}`, { signal })] ?? replied;
   }

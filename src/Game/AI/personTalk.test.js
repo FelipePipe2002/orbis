@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
+import { publishedForTalk, checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
 import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
 import { layDays, chainTold } from "./personChain.js";
@@ -299,6 +299,29 @@ test("who was shown what they asked for wants something else", () => {
   const reply = readTalk(answer({ wants: "Him to start on Monday" }), carlos(), "Lucho Benitez", "*shows him the plans*", { date });
   assert.equal(withTalk(carlos(), { who: "Lucho Benitez", said: "x", reply }, { date }).people[1].wants, "Him to start on Monday");
   assert.match(buildTalkRequest(carlos(), "Lucho Benitez", "*shows him the plans*", { date }).userMessage, /has really happened before their eyes: shows him the plans/);
+});
+
+test("on return, a conversation can use a published outcome without reading private, stale or future news", () => {
+  const person = carlos();
+  const who = "Ana Ruiz";
+  const life = {
+    cast: { ana: { name: who, gone: [{ from: "2026-07-02", to: "2026-07-18", by: "storm" }] } },
+    story: [{ public: "The harbour reopened.", truth: "The captain forged a permit." },
+      { public: "The expedition vanished." }, { public: "The ferry docked." }, { public: "Rescue delayed." }],
+  };
+  const event = (day, description) => ({ date: day, description, source: "scenario" });
+  const events = [event("2026-07-01", "Rescue delayed."), event(date, "The harbour reopened."),
+    event("2026-07-20", "The expedition vanished."), event(date, "Unconfirmed rumour.")];
+  const published = publishedForTalk(person, who, { life, events, date });
+  assert.match(published, /first day Ana Ruiz is available again/);
+  for (const build of [buildSaidRequest, buildTalkRequest]) {
+    const request = build(person, who, "How are you?", { date, life, published });
+    assert.match(request.systemPrompt, /2026-07-19: The harbour reopened/);
+    assert.doesNotMatch(request.systemPrompt, /forged|expedition vanished|ferry docked|Rescue delayed|Unconfirmed rumour/);
+  }
+  assert.equal(publishedForTalk(person, who, { life, date, events: [] }), "");
+  const storyNow = { points: { storm: { standing: "off" } } };
+  assert.doesNotMatch(publishedForTalk(person, who, { life, date, events, storyNow }), /after an absence/);
 });
 
 test("a talk remembers the whole scene, keeps the papers out of it, and tells one day from another", () => {

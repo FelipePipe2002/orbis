@@ -64,7 +64,7 @@ const NEW_UPDATES = [
         "Plans keep the dates you set and account for birthdays, school holidays and who’s away.",
         "Routines skip past scenes, full travel days and the days an emergency actually disrupts.",
         "Scenes remember who arrived and what you did, and reveal fewer secrets when you follow up.",
-        "Chat summaries keep item names straight and scenes remember who carries or owns each item.",
+        "Chats use news already published, and scenes track item names and who holds or owns them.",
         "Only your new injuries cost health, once each, and skills name only techniques you’ve shown.",
       ],
     }],
