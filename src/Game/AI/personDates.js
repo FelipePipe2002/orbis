@@ -1,6 +1,7 @@
 /*! Open Historia — the date of a scene, plan or conversation. AGPL-3.0-or-later (see LICENSE). */
 import { addGameDays, diffGameDays, formatGameDate, formatGameDateReadable, isGameDate, parseGameDate, shiftGameYear } from "../../runtime/gameDates.js";
 import { ageOn, isFar, stageTold, termAt } from "../../runtime/lifeWorld.js";
+import { holidayForPlan } from "../../runtime/holidayCalendar.js";
 
 // An unambiguous date at the start of an order outranks the referee's
 // suggestion to postpone it. A date mentioned in a story or letter does not.
@@ -52,6 +53,15 @@ export const birthdayForPlan = (born, text, from, days) => {
   if (explicit && !["D MMMM", "MMMM D"].some(pattern => formatGameDateReadable(date, pattern).toLowerCase() === explicit)) return "";
   return date;
 };
+
+// The referee, the appointment matcher and a possible visit to another
+// character's scene all need the same boundaries before they join plans.
+export function planDates(plan, person, life, from, days) {
+  const day = plan.day || explicitPlanDay(plan.text, from, days) || birthdayForPlan(person.born, plan.text, from, days);
+  return day ? { from: day, to: day } : holidayForPlan(life, plan.text, from, days);
+}
+export const fitsPlan = (window, date) => !window || isGameDate(date)
+  && diffGameDays(window.from, date) >= 0 && diffGameDays(date, window.to) >= 0;
 
 // Only dates and public details of the player. A future plot point, even
 // one on the same day as a birthday, does not belong in this calendar.

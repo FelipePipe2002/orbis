@@ -533,7 +533,7 @@ import { FUTURE_TASK, asNews, buildStandingRequest, buildTouchedRequest, readSta
 import { asTheyStand, upcomingEvents, withJudgedEvents } from "../../runtime/futureEvents.js";
 import {
   PERSON_BORN_TASK, PERSON_NEWS_TASK, PERSON_PLACE_TASK, buildPlaceRequest, PERSON_PLANS_TASK, PERSON_STORIES_TASK, buildBornRequest, buildNewsRequest, buildPlansRequest, buildStoriesRequest,
-  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, whole, newsFor, readBorn, readChanges, readNews, callsOut, readPlans, readStories, sideOf,
+  ABOUT, TALKED_OF, actAbout, dayName, isEcho, isTold, whole, publishedByDay, newsFor, readBorn, readChanges, readNews, callsOut, readPlans, readStories, sideOf,
 } from "./personRequest.js";
 import { seasonOf } from "../../runtime/fronts/weather.js";
 import { LOCAL_CABINET_TASK, buildCabinetRequest, ordersWanted, readCabinet } from "./localCabinet.js";
@@ -20411,10 +20411,13 @@ const writeLife = async ({ about = null, signal } = {}) => {
   return next;
 };
 
+// Filter before taking a window. A restored turn can still have later
+// reports in storage, including later outcomes of this very story.
+const knownNews = bundle => publishedByDay(normalizeEvents(bundle.events), bundle.game?.gameDate, bundle.world?.storyNow);
 // The latest events of their own country, the last ones last.
 const homeNews = (bundle, country, most) => {
   const named = country.toLowerCase();
-  return normalizeEvents(bundle.events).filter((event) => event.playerRelated === true || `${event.title} ${event.description}`.toLowerCase().includes(named)).slice(-most);
+  return knownNews(bundle).filter((event) => event.playerRelated === true || `${event.title} ${event.description}`.toLowerCase().includes(named)).slice(-most);
 };
 
 // The orders of the government that rules where the player only lives
@@ -20594,7 +20597,7 @@ const withTimesLived = async (bundle, person, context, { date, seed, signal } = 
   const economy = world?.countryStats?.[context.country]?.economy;
   const home = normalizeHome(world?.home);
   const matters = mattersOf({
-    times: person.times, country: context.country, events: normalizeEvents(bundle.events), wars: normalizeArray(world?.wars), since: person.timesSince, date,
+    times: person.times, country: context.country, events: knownNews(bundle), wars: normalizeArray(world?.wars), since: person.timesSince, date,
     figures: { inflation: context.inflation || null, unemployment: context.unemployment, growth: Number.isFinite(Number(economy?.gdpGrowth ?? NaN)) ? Number(economy.gdpGrowth) : null },
     forces: home?.country === context.country ? home.forces : [],
   });
@@ -21079,7 +21082,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const orders = own.map((plan, index) => ({ ...plan, ...asks[index] })).map(plan => ({ ...plan, luck: luck(plan) }));
   const participantOf = name => person.people.find(one => one.name === name) ?? { name };
   const setOut = { ...person, plans: scheduledAppointments(person, due, orders, {
-    from, to: targetDate, hours: halt?.part || "", availability, dayName,
+    life, since, from, to: targetDate, hours: halt?.part || "", availability, dayName,
     available: (name, date) => !isLost(life, person, participantOf(name), date, storyNow),
     nearby: (name, date) => !isFar(life, person, participantOf(name), date, storyNow),
   }) };
@@ -21123,7 +21126,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   if (!hours && judged.plans.some((plan) => ["done", "done in part"].includes(plan.went))) person = await withWantsHeld(person, context, { date: targetDate, judged, before: beforeWishes, signal });
   // (A look at the news every few days: most of it reaches nobody.)
   const interval = pageInterval({ from, since, to: targetDate, hours });
-  const news = (diffGameDays(person.newsSince, targetDate) ?? 3) >= 3 ? newsFor(normalizeEvents(bundle.events).filter((event) => !hardTimes(person).some((time) => time.id === `event:${event.id}` || (event.warId && time.id === `war:${event.warId}`))), { country: context.country, since: person.newsSince }) : [];
+  const news = (diffGameDays(person.newsSince, targetDate) ?? 3) >= 3 ? newsFor(knownNews(bundle).filter((event) => !hardTimes(person).some((time) => time.id === `event:${event.id}` || (event.warId && time.id === `war:${event.warId}`))), { country: context.country, since: person.newsSince }) : [];
   let reached = [];
   let newsRead = false;
   if (news.length) {
@@ -21207,7 +21210,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   };
   const mute = silentNames(meanwhile, Object.values(life?.cast ?? {}));
   const animals = checkAnimals(meanwhile, life, signal);
-  const learningOn = (student, event) => [nearOn(event.date), sceneAdvice(life, student, event.date, event.goes || event.told)].filter(Boolean).join("\n");
+  const learningOn = (student, event) => [nearOn(event.date), sceneAdvice(life, student, event.date, event.goes || event.told, [], storyNow)].filter(Boolean).join("\n");
   const goalEvent = async (writer, event, options) => {
     const who = life ? personOnDate(writer, life, event.date) : writer;
     try {
@@ -21227,7 +21230,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       ...who.people.filter(one => life && isFar(life, person, one, event.date, storyNow)).map(one => one.name)];
     try {
       const page = await writeRoutineEvent(who, event, {
-        ...options, plans: judged.plans, unavailable, term: termOn(event.date), facts: learningOn(who, event), mute, animals,
+        ...options, storyNow, plans: judged.plans, unavailable, term: termOn(event.date), facts: learningOn(who, event), mute, animals,
         constraints: availability.constraintsFor([event]),
       }, request => askLocalModel(PERSON_IDEAS_TASK, { ...request, signal }));
       return absentOnPage(person, page, life, storyNow) || sceneProblem(life, who, page) ? null : page;
@@ -21302,7 +21305,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       changesPlace: date => termOn(date) !== termOn(addGameDays(date, -1)),
       ordinaryOn: date => termOn(date) === termOn(targetDate), count: isHours ? Math.max(2, beats.length) : Math.max(beats.length + Math.max(0, FREE_LEAST - everyday.length), eventsFor(Math.max(days, diffGameDays(since, targetDate) ?? 0), beats.length - open.length)), from: interval.from, days: interval.days, others: cast, talk: around, end, had: everyday.length, roll: (of) => hash(`${round}:${person.name}:${of}`) });
     const loose = threadLines(person, { day: dayName, date: from, on: targetDate, life, storyNow });
-    const there = { life, plans: judged.plans, country: context.country, language: context.language, rules: context.rules, from, resolved, facts: context.near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...loose].join(" ") }), loose, others: cast, before: recentPages(person) };
+    const there = { life, storyNow, plans: judged.plans, country: context.country, language: context.language, rules: context.rules, from, resolved, facts: context.near, settled: factLines(person, { to: [...laid.map((beat) => beat.told), ...loose].join(" ") }), loose, others: cast, before: recentPages(person) };
     const shared = availability.constraintsFor();
     if (shared) there.settled.unshift(shared);
     const calendar = calendarChanges(writer, { life, from, to: targetDate });
@@ -21330,7 +21333,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const previous = [];
     for (const [index, event] of laid.entries()) {
       if (event.dayKind !== "routine") continue;
-      const occupied = laid.filter(one => one.date === event.date && one !== event)
+      const occupied = laid.slice(0, index).filter(one => one.date === event.date)
         .flatMap(one => [one.told, one.ordinary, one.title]).filter(Boolean);
       const page = await routineEvent({ ...writer, diary: [...writer.diary, ...previous] }, event, { ...there, occupied });
       if (page) {
@@ -21358,7 +21361,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
         logDebugEvent("turn", "The editor could not read the plot; it stays as it was thought up.", error, { problem: true });
       }
     }
-    events = (await checkedPlot(animals, events, draft, laid)).map((event, _, batch) => checkedOutline(person, life, event, batch));
+    events = (await checkedPlot(animals, events, draft, laid)).map((event, _, batch) => checkedOutline(person, life, event, batch, storyNow));
     // (Who is somewhere else in these days, and speaks on no page but by a letter or a call.)
     const elsewhere = [...new Set([...writer.people.filter((one) => one.far || one.away).map((one) => one.name), ...missing, ...normalizeArray(person.lost).map((one) => one.name)])];
     events = withAwayMarked(events, elsewhere);
@@ -21505,7 +21508,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       phases.enter("living", { label: `Printing ${normalizeString(life.paper.name)}` });
       try {
         const span = Math.max(1, Math.min(28, diffGameDays(from, to) ?? 7));
-        storyEvents.push(...readPaper(await askLocalModel(STORY_PAPER_TASK, { ...buildPaperRequest(life, { ...context, from, days: span, facts: context.near, roll: (of) => hash(`${round}:${person.name}:paper:${of}`) }), signal }), { from, days: span, told: normalizeEvents(bundle.events).slice(-40).map((event) => event.title), never: life.paper.never }).map((event, index) => ({ ...event, id: `paper-${round}-${index + 1}` })));
+        storyEvents.push(...readPaper(await askLocalModel(STORY_PAPER_TASK, { ...buildPaperRequest(life, { ...context, from, days: span, facts: context.near, roll: (of) => hash(`${round}:${person.name}:paper:${of}`) }), signal }), { from, days: span, told: knownNews(bundle).slice(-40).map((event) => event.title), never: life.paper.never }).map((event, index) => ({ ...event, id: `paper-${round}-${index + 1}` })));
       } catch (error) {
         if (signal?.aborted) throw error;
         logDebugEvent("turn", "The paper did not come out.", error, { problem: true });
@@ -21545,7 +21548,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
 };
 
 // The titles somebody would have seen in the papers lately: their country's own before others.
-const papersOf = (bundle, country) => newsFor(normalizeEvents(bundle.events).slice(-12), { country, most: 3 }).map((event) => event.title);
+const papersOf = (bundle, country) => newsFor(knownNews(bundle).slice(-12), { country, most: 3 }).map((event) => event.title);
 const talkOf = async (who) => {
   if (isSimulationBusy()) throw new Error("Time is passing. Talk with them when it stands still.");
   const bundle = await readGameStateBundle({ force: true });
@@ -21565,7 +21568,7 @@ const talkOf = async (who) => {
   if (outOfReach(context.life, person, contact, date, storyNow)) throw new Error("Nobody knows how to reach them now.");
   const speaker = forCastPrompt(context.life, contact, date, storyNow, { trust: contact.feels });
   if (record) person = { ...person, people: person.people.map(one => one === contact ? speaker : one) };
-  const published = publishedForTalk(person, who, { life: context.life, date: bundle.game?.gameDate, storyNow: bundle.world?.storyNow, events: bundle.events });
+  const published = publishedForTalk(person, who, { life: context.life, date: bundle.game?.gameDate, storyNow: bundle.world?.storyNow, events: knownNews(bundle) });
   return { person, context: { ...context, published, storyNow, ...(record ? { note: speaker.note, keeps: castNow(record, date, storyNow, context.life).keeps } : {}), ...(setting.letters ? { letters: setting.letters } : {}), facts: context.near, date: normalizeString(bundle.game?.gameDate), papers: papersOf(bundle, context.country) } };
 };
 

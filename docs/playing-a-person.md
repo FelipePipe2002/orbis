@@ -323,6 +323,14 @@ Orbis considers the routine when you advance time. A suitable moment may become 
 - The game checks dates, availability and simple calendar conditions. The AI interprets more complex conditions. Use a direct plan for a specific action or arrange a meeting for a fixed day.
 - A narrated practice session can count toward an existing skill. The same session cannot award a second gain on top of lessons, a training plan or automatic practice. Blocked days do not count toward automatic practice. Taking back a scene keeps your current routine and pause setting while removing credit for discarded practice.
 
+## Calendar and recovery
+
+A scene uses the dates of its own day. A future match is distinct from an earlier training session. News is filtered on the current game date before selecting the latest reports, including when a previous turn is restored. Only a completed event can supply a scheduled headline.
+
+A preset may set `life.calendar.locale` (for example `en-GB`), `holidays` with a name, date and optional aliases, and `breaks` with a name, from and to. Use month and day (`12-25`) for annual entries or full dates for individual years. A break can cross New Year. Authored dates take precedence over built-in holidays. A named day in an order takes precedence over the start of the break.
+
+Visible dated accounts of admission, visiting limits, recovery and discharge inform later scenes. A visit alone does not release a patient. A passing reference to an aid such as a sling stops counting after a month without new evidence. A recent knockout needs recovery before active play. Without a stated duration, that extra check runs for a week and gives no invented return date. A continuing restriction or a lasting condition needs stronger evidence before it can end.
+
 ## An ordinary week
 
 "Add everyday life events, to fill in the middle … while focusing on what the player wants and the lore develops, fill in the gaps to make it more immersive" (a player, 2026-12-25), and of any life, not of one. `runtime/week.js`, `AI/personWeek.js`; `hoursIn` in `AI/personChain.js`.

@@ -90,6 +90,48 @@ test("a named date inside the turn wins over a contradictory postponement", () =
   assert.equal(readPlans(answer, person, { from: "2024-12-28", days: 12 }).plans[0].date, "2025-01-03");
 });
 
+test("a calendar day outranks a plausible but early story, while the break and preparations retain their windows", () => {
+  const life = { country: "United Kingdom", stages: { day: "09-01" },
+    scenes: [{ skip: ["12-19", "01-05"] }, { skip: ["12-19", "01-05"] }] };
+  const context = { life, from: "1992-12-17", days: 8, attend: [
+    { id: "leave", title: "The holidays begin", date: "1992-12-19", where: "School" },
+    { id: "meal", title: "Lunch", date: "1992-12-25", where: "School" },
+  ] };
+  const person = { ...pupil, plans: [
+    { id: "a", text: "On Christmas morning I take a card to the hospital wing." },
+    { id: "b", text: "During Christmas break I say goodbye at school." },
+    { id: "c", text: "Before Christmas I prepare a present." },
+  ] };
+  const fields = buildPlansRequest(person, context).tool.schema.properties;
+  const [on, during, before] = [1, 2, 3].map(i => fields["plan" + i].properties);
+  assert.deepEqual(on.day.enum, [dayName("1992-12-25")]);
+  assert.deepEqual(during.day.enum.slice(0, 2), [dayName("1992-12-19"), dayName("1992-12-20")]);
+  assert.equal(before.day.enum.at(-1), dayName("1992-12-24"));
+  assert.doesNotMatch(on.is_at.enum.join(" "), /holidays begin/);
+  assert.doesNotMatch(before.is_at.enum.join(" "), /Lunch/);
+  const [none, leave, meal] = during.is_at.enum;
+  const plans = readPlans({
+    plan1: { day: dayName("1992-12-19"), is_at: leave, comes: "The card rests beside the bed.", went: "done" },
+    plan2: { day: dayName("1992-12-21"), is_at: leave, comes: "My friends leave.", went: "done" },
+    plan3: { day: dayName("1992-12-25"), is_at: meal, comes: "The parcel is wrapped.", went: "done" },
+  }, person, context).plans;
+  assert.deepEqual(plans.map(plan => [plan.date, plan.at]), [
+    ["1992-12-25", undefined], ["1992-12-19", "leave"], ["1992-12-24", undefined],
+  ]);
+  const visit = { ...person, plans: [person.plans[0]] };
+  const short = { ...context, days: 6 };
+  assert.deepEqual(readPlans({ plan1: { comes: "A visit.", is_at: none } }, visit, short).plans, [{ id: "a", later: true }]);
+  assert.equal(readPlans({ plan1: { comes: "A visit.", is_at: none } }, visit, { ...context, from: "1992-12-23", days: 2 }).plans[0].date, "1992-12-25");
+});
+
+test("a calendar interval never spills into unrelated events when a long turn spreads duplicate dates", () => {
+  const life = { calendar: { breaks: [{ name: "Workshop shutdown", from: "06-28", to: "07-03" }] } };
+  const person = { ...pupil, plans: ["a", "b"].map(id => ({ id, text: "During the workshop shutdown I visit Fran." })) };
+  const one = { day: dayName("2026-06-29"), comes: "We meet.", went: "done" };
+  const context = { life, from: "2026-04-01", days: 150 };
+  assert.deepEqual(readPlans({ plan1: one, plan2: one }, person, context).plans.map(plan => plan.date), ["2026-06-29", "2026-06-29"]);
+});
+
 test("a future birthday plan waits through a shorter turn, then runs once", () => {
   const player = { ...pupil, plans: [{ id: "a", text: "I share the cake on my 18th birthday." }] };
   const first = { from: "2024-02-27", days: 3 };

@@ -58,6 +58,7 @@ export { AS_WRITTEN, belongsTo, castNow, castOf, isAlive, isGone, stageAt } from
 import { castRows, profileRows, startStats } from "./lifeProfile.js";
 import { courseChoices, courseConflict, enrolledAt, withCourseChoices } from "./courseChoices.js";
 import { learningRecord } from "./curriculum.js";
+import { sceneAllowed } from "./sceneCalendar.js";
 import { isFamily } from "./lore.js";
 import { privacyOf, publicText } from "./recordVisibility.js";
 import { standingsOf } from "./standings.js";
@@ -461,9 +462,11 @@ export const scenesFor = (life, storyNow, person, { from = "", to = "", roll = (
     const date = addGameDays(from, 1 + Math.min(days - 1, Math.floor(((index + roll(`day${index}`)) / most) * days)));
     const tags = tagsOn(life, person, date);
     const at = stageAt(life, person?.entered, date);
+    const available = sceneAllowed(life, person, date, storyNow);
     const free = list(life?.scenes).filter((scene) => within(scene, date) && !(scene.skip && within({ from: scene.skip[0], to: scene.skip[1] }, date)) && meant(scene, tags) && (!list(scene.stages).length || scene.stages.includes(at)) && !(scene.weekday && WEEKEND.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       && required.every(one => !one.requiredIn.includes(scene.id) || present(one, date))
       && (!scene.subject || enrolledAt(life, person, scene.subject, date))
+      && available(scene)
       && !courseConflict(life, person, date, [scene.seen, scene.opens].filter(Boolean).join(" "))
       && !found.some((one) => one.scene === scene.id)).map((scene) => ({ scene, with: list(scene.with).find((id) => {
         const one = life.cast?.[id];

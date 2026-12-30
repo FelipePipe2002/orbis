@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-calendar",
+    kind: "minor",
+    date: "2027-01-26",
+    banners: [{
+      title: "The right day for a visit",
+      items: [
+        "A holiday morning and the start of a break can fall on different days. Plans now follow the day you name.",
+        "Training can happen before the first fixture without a crowd turning up for a match.",
+        "A bedside visit keeps the patient in care until there’s evidence they can leave.",
+        "An old sling or a day off work needs fresh evidence to carry on.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-access",
     kind: "minor",
     date: "2027-01-25",

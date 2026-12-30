@@ -11,14 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P8. Keep ordinary scenes consistent with the calendar and recovery
-
-A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.
-
-- In second year, “On Christmas morning” put a bedside visit on 19 December because the story scheduled the start of the break then. Resolve a named holiday using the preset's locale and school calendar, distinguish a particular day from a whole break, and respect that date before merging the plan into another event. Check an action during the break, one on the day and one before it.
-- Give each scene the right stage of the term, weather, available venues and people on its own day. Keep future events out of the recent history used by routine writers. Distinguish a practice from a fixture and a hospital visit from discharge.
-- Store dated restrictions and recovery where supported by the story. Compare one multi-week advance to several short ones. Neither route should introduce a future emergency, a spectator at a closed venue or a bedridden companion outside without explaining their return. Check a mundane workplace and a sports season too.
-
 ### M1. Check the latest handoff before a character says who has an item
 
 In the matched 90-day games, a person accepted the same links several times. The next question included a dated note about a new transfer on the last day with no supporting page that day. In the other game a friend handed over a pencil, then appeared to claim it in the final conversation. The pencil scene was available to the reply.

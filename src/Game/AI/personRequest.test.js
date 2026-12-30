@@ -137,6 +137,15 @@ test("a connected newcomer may have no contacts yet, and a missing list still si
   assert.equal(readBorn({ work: "Baker", people: [animal] }, player).people[0].name, "Stranger");
 });
 
+test("reloading a past turn filters the headlines before picking the most recent ones", async () => {
+  const { publishedByDay } = await import("./personRequest.js");
+  const day = "2025-11-03";
+  const events = ["harbour", "story-open", "story-a", "story-b", "story-c", "story-d"].map(id => ({ id, date: day }));
+  events.push({ id: "future", date: "2027-07-30" }, { id: "undated" });
+  const storyNow = { open: "open", points: { a: { standing: "off" }, b: { standing: "done", observation: "unresolved" }, c: { standing: "done" } } };
+  assert.deepEqual(publishedByDay(events, day, storyNow).map(e => e.id), ["harbour", "story-c"]);
+});
+
 test("news of their own country is asked about first, and the nearest of what reaches them is kept", () => {
   const events = Array.from({ length: 14 }, (_, index) => ({ title: index === 2 ? "Argentina raises tariffs" : `Event ${index}`, description: "", date: "2026-07-16" }));
   const asked = newsFor(events, { country: "Argentina", since: "2026-07-15" });
@@ -359,16 +368,21 @@ test("a told page is up to the words, the words, and what is done on them", () =
 test("a plan for a day that comes after these is kept, and nobody's question ends a month that was to pass", () => {
   const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "On Halloween I go to the party" }] });
   const { when } = buildPlansRequest(nell, { days: 5, from: "1992-09-14" }).tool.schema.properties.plan1.properties;
-  assert.match(when.description, /19 September/);
-  assert.deepEqual(readPlans({ plan1: { when: when.enum[1], comes: "" }, after: {} }, nell, { from: "1992-09-14", days: 5 }).plans, [{ id: "a", later: true }]);
+  assert.equal(when.enum.length, 1);
+  assert.match(when.enum[0], /only later/);
+  assert.deepEqual(readPlans({ plan1: { when: "in these days", comes: "They dance." }, after: {} }, nell, { from: "1992-09-14", days: 5 }).plans, [{ id: "a", later: true }]);
+  const flexible = { ...nell, plans: [{ id: "a", text: "I visit my mother at Christmas, after the exam." }] };
+  assert.match(buildPlansRequest(flexible, { days: 5, from: "1992-09-14" }).tool.schema.properties.plan1.properties.when.description, /19 September/);
   const asks = { acts: [{ who: "Ana", date: "1992-09-16", ask: "Can you stay?", waits: true }] };
   assert.deepEqual([5, 48].map((asked) => stoppedAt(asks, { from: "1992-09-14", to: "1992-09-19", asked }).to), ["1992-09-16", ""]);
 });
 
 test("in a long period a day is its date, not its number", () => {
-  const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "On Halloween I go to the party" }] });
+  const nell = normalizePerson({ name: "Nell", ready: true, money: { unit: "$", inHand: 1, usual: 80 }, people: [], plans: [{ id: "a", text: "I go to the party" }] });
   const on = (day) => readPlans({ plan1: { comes: "They dance.", went: "done", day }, after: {} }, nell, { from: "1992-09-19", days: 43 }).plans[0].date;
   assert.deepEqual(["31 October", "Saturday 3 October", "20", "x"].map(on), ["1992-10-31", "1992-10-03", "1992-09-20", "1992-11-01"]);
+  nell.plans[0].text = "On Halloween I go to the party";
+  assert.deepEqual(["31 October", "Saturday 3 October", "20", "x"].map(on), Array(4).fill("1992-10-31"));
 });
 
 test("in a long period not everything they set out to do is on one day", () => {

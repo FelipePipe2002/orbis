@@ -3,6 +3,8 @@ import { asPublic } from "../../runtime/lore.js";
 import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { ROUTINE_MOST, hash, publicProfile, splitWords } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { historyOn, sceneConflict } from "../../runtime/sceneCalendar.js";
+import { breakAt } from "../../runtime/holidayCalendar.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { sceneTail } from "./personVariety.js";
@@ -72,8 +74,13 @@ function company(person, context) {
   return { near, absent };
 }
 
+// A pupil may still live at the school during a break. An open dormitory
+// says nothing about whether classes are running.
+const teaching = (context, date) => context.term && breakAt(context.life, date) ? false : context.term;
+
 export function buildRoutineRequest(person, event, context = {}) {
-  const { country, facts, rules, language, settled, term, constraints, occupied = [], before = [] } = context;
+  const { country, facts, rules, language, settled, constraints, occupied = [], before = [] } = historyOn(event.date, context);
+  const term = teaching(context, event.date);
   const { near } = company(person, context);
   const skills = (person.skills ?? []).filter(visibleRecord);
   const last = recent(person, event);
@@ -117,7 +124,8 @@ function readRoutine(answer, person, event, context) {
   if (![habit, title, activity, result].every(value => typeof value === "string" && value.trim()) || !Array.isArray(companions)) return null;
   const source = performed(habit, activity + " " + result);
   const routine = routineIntent(person);
-  if (!source || !contains(clean(routine), clean(habit)) || !fitsCalendar(routine, source, event, context.term)
+  const term = teaching(context, event.date);
+  if (!source || !contains(clean(routine), clean(habit)) || !fitsCalendar(routine, source, event, term)
       || context.occupied?.some(one => contains(clean(one), source))) return null;
   const { near, absent } = company(person, context);
   if (companions.some(name => !near.some(one => one.name === name))) return null;
@@ -127,10 +135,11 @@ function readRoutine(answer, person, event, context) {
   // Emergencies belong to dated events. A rejected suggestion must not
   // turn a free period into a second, premature rescue or attack.
   const action = activity + " " + result;
+  if (sceneConflict(context.life, person, event, action, context.storyNow)) return null;
   if (immediateDanger(action) || (/\b(?:panic|screaming|stampede)\b/iu.test(action)
     && /\b(?:lunges? at|attacks?|opens? fire|strikes? again|rush(?:es)? to (?:rescue|save))\b/iu.test(action)
     && !/\b(?:drill|rehearsal|simulation|game|mock|exercise)\b/iu.test(action))) return null;
-  if (context.term === false && /\b(?:attend(?:ing)? (?:my |your )?(?:school|class(?:es)?|lessons?)|in (?:the )?classroom|during (?:the )?(?:class|lesson))\b/i.test(prose)) return null;
+  if (term === false && /\b(?:attend(?:ing)? (?:my |your )?(?:school|class(?:es)?|lessons?)|in (?:the )?classroom|during (?:the )?(?:class|lesson))\b/i.test(prose)) return null;
   const page = readGoalEvent(answer, person, { ...event, dayKind: "routine" }, {
     language: context.language, mute: context.mute ?? near.filter(one => one.animal).map(one => one.name),
     earlier: (context.before ?? []).filter(page => occurred(page, event)).map(one => publicText(one.text)),

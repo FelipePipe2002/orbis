@@ -17,6 +17,21 @@ const meeting = (more = {}) => ({ id: "ok", date: from, day, who, text: "Study t
 const offer = { date: from, title: "Interrupted", story: 'Sam looks toward the library door. “Meet me there tomorrow,” he says. “I’ll bring the maps.”' };
 const book = (p, own = [], more = {}) => scheduledAppointments(p, p.agreed, own, { from, to, ...more });
 
+test("a dated holiday visit cannot become a meeting on the first day of the break", () => {
+  const life = { calendar: { holidays: [{ name: "Lantern Day", date: "02-03" }],
+    breaks: [{ name: "Lantern break", from: "01-31", to: "02-05" }] } };
+  const before = person({ agreed: [meeting(), meeting({ id: "later", day: "2026-02-03" })] });
+  const visits = time => book(before, [{ id: "visit", text: time + " I meet Sam at the library." }], { life });
+  assert.equal(visits("On Lantern Day")[0].appointment.id, "later");
+  assert.equal(visits("During the Lantern break")[0].appointment.id, "ok");
+  assert.equal(visits("Before Lantern Day")[0].appointment.id, "ok");
+  const first = { life, from: "2026-02-03", since: "2026-02-02" };
+  const today = book(before, [{ id: "visit", text: "On Lantern Day I meet Sam at the library." }], first);
+  assert.equal(today.length, 1);
+  assert.equal(today[0].appointment.id, "later");
+  assert.equal(book(before, [{ id: "visit", text: "Tomorrow I meet Sam at the library." }], first).length, 2);
+});
+
 test("a long advance crossing tomorrow leaves one unanswered invitation, without accepting or staging a meeting", () => {
   const before = person();
   const after = withDaysLived(before, { between: [offer, { date: to, title: "Saturday", story: "It is raining." }] },

@@ -7,7 +7,7 @@
 // Then it is theirs to act in, too.
 import { feelingWord, pageTold } from "../../runtime/person.js";
 import { castOf, isAlive, isFar, isLost } from "../../runtime/lifeWorld.js";
-import { explicitPlanDay, personOnDate } from "./personDates.js";
+import { fitsPlan, personOnDate, planDates } from "./personDates.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 import { sceneLocation } from "./personSetting.js";
 
@@ -55,8 +55,7 @@ const reachOf = (point, friends, person, { life, storyNow, from }) => {
   // An old diary entry about the same person or a letter is not a journey.
   const destinations = privateHome ? addresses : places;
   const visits = intentions(person).flatMap((plan, index) => {
-    const day = plan.day || explicitPlanDay(plan.text, from, 0);
-    return (!day || day === date) && destinations.some((place) => mentions(plan.text, place)) ? [index] : [];
+    return fitsPlan(planDates(plan, person, life, from, 0), date) && destinations.some((place) => mentions(plan.text, place)) ? [index] : [];
   });
   return nearby.length || visits.length ? { town: sceneLocation(then), nearby, visits } : null;
 };

@@ -53,6 +53,14 @@ const term = point("school", ["Jo"]);
 const context = { life, from: "1992-06-04" };
 const fields = (person, near) => buildJoinsRequest(person, near).tool.schema.properties.moment1.properties;
 
+test("a planned holiday visit cannot put the player in the same private room a week early", () => {
+  const calendar = { holidays: [{ name: "Port Day", date: "07-31" }] };
+  const visiting = { ...pupil, plans: [{ text: "On Port Day I visit Jo at Calle del Mar 5." }] };
+  const early = { ...home, date: "1992-07-24", id: "early" };
+  const near = joinable([early, home], visiting, { ...context, life: { ...life, calendar } });
+  assert.deepEqual(near.map(({ id }) => id), ["visit"]);
+});
+
 test("an advance crosses both residence changes, with no summer invitation from earlier help", () => {
   const summer = point("private", ["Jo"], { where: "an upstairs room", date: "1992-08-01" });
   const back = point("back", ["Jo"], { date: "1992-09-02" });
