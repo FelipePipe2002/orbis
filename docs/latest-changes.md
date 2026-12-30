@@ -4,6 +4,12 @@ From 24 to 25 December 2026: what the model is told, how long it may take, and h
 
 Everything was tried with `Qwen3.6-35B-A3B` on an RTX 3060, in Local AI Studio.
 
+## Transfers, meetings and project sites
+
+Replaying two local models on a workshop gift, loan and return kept the original date when asked the following month. One model needed another draft and still placed a returned compass nearby. A conversation agreeing to a Friday meeting left one weekly entry after a move. A declined invitation left none.
+
+In the two archived 90-day government games, rechecking the linked project against the approved site caught a conflicting audit before it could move the landing. Applying the recorded consequences to copies of both worlds kept the project and the map in the approved region. Hearings elsewhere, several approved sites and documented moves have separate tests.
+
 ## In short
 
 | | Before | Now |

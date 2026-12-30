@@ -96,7 +96,7 @@ test("the first clean page ends the search, without another generation or a vote
   const good = { title: "The roof", text: "“Which of us is going up first?” Pim props the ladder against the wall of the West Club." };
   const options = { pages: [{ title: "The gate" }], elsewhere: ["Ida Moss"], meeting: "West Club" };
   for (const first of [good, null, { ...good, title: "the GATE" }, { ...good, text: "“Look at the West Club,” says Ida." },
-    { ...good, text: "“Bring the ladder,” says Pim." }, { ...good, text: "Heavy shadows and silence descend upon the West Club." }]) {
+    { ...good, text: "Heavy shadows and silence descend upon the West Club." }]) {
     let calls = 0;
     const got = await firstGoodPage(async () => [calls++ ? good : first].filter(Boolean), options);
     assert.deepEqual(got, [good]);
@@ -117,6 +117,27 @@ test("a barely positive draft still competes with later ones and can be kept as 
   assert.deepEqual(await firstGoodPage(async () => [calls++ ? lively : quiet], options), [lively]);
   assert.equal(calls, 2);
   assert.deepEqual(await firstGoodPage(async () => [quiet], options), [quiet, quiet, quiet]);
+});
+
+test("a weekly visit can start with the activity, without announcing the club again", async () => {
+  const prior = { title: "Two maps", text: "“Welcome to the Maps Club. Which street shall we draw first?”" };
+  const options = { meeting: "Maps Club", where: "the bakery entrance", part: "afternoon", pages: [prior], elsewhere: [] };
+  const prompt = forOnePage({ userMessage: "They draw." }, options).userMessage;
+  assert.equal(prompt.split(options.meeting).length, 2);
+  assert.match(prompt, /bakery entrance/);
+  assert.doesNotMatch(prompt, /must stand|inside a line somebody speaks/);
+  const accepted = { title: "A shortcut", text: "“Look, the lane continues past the bakery!” Pia joins two lines in pencil." };
+  for (const repeated of [null, { title: "A hill", text: "“Should we bring this to the Maps Club?” Pia asks." },
+    { title: "A gate", text: prior.text }]) {
+    const requests = [];
+    const attempt = (_, feedback) => {
+      requests.push(feedback);
+      return [repeated && requests.length === 1 ? repeated : accepted];
+    };
+    assert.deepEqual(await firstGoodPage(attempt, options), [accepted]);
+    assert.equal(requests.length, repeated ? 2 : 1);
+    if (repeated) assert.match(requests[1], /earlier conversation/);
+  }
 });
 
 test("a weekly scene keeps its day and time without censoring speech about a different day", async () => {
@@ -150,7 +171,7 @@ test("recovery can reuse a draft after strict reads fail, and checks it just as 
   let asks = 0;
   const reread = () => {
     assert.equal(asks, 3);
-    return [{ ...page, text: "“Where is it?”" }, page];
+    return [{ ...page, title: "", text: "“Where is it?”" }, page];
   };
   const got = await firstGoodPage(async () => { asks += 1; return []; }, { ...options, reread });
   assert.deepEqual(got, [page]);

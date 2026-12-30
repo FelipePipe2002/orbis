@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { publishedForTalk, checkQualifiedWeek, isNovel, readSaid, buildLinesRequest, buildTalkRequest, readLines, readTalk, talkedSum, logUnchangedYes, buildSaidRequest, freshAnswers, repeatedAnswer, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, normalizePerson, withDaysLived, withTalk, withTalkBegunAnew } from "../../runtime/person.js";
-import { meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
+import { meetingsIn, meetingsWith, withMeeting, withWeek } from "../../runtime/week.js";
 import { layDays, chainTold } from "./personChain.js";
 
 const date = "2026-07-19";
@@ -125,6 +125,54 @@ test("a meeting has one identity across punctuation, articles, moves, reload and
   assert.deepEqual(meetingsWith(legacy, who)[0].days, [0]);
   const ended = step(legacy, { which: "‘river WALK’", settled: "they agree to end a weekly meeting" });
   assert.deepEqual(ended.week.hours.map((hour) => hour.with), ["Lucho Benitez"]);
+});
+
+const clubTalk = (person, said, fields) => {
+  const who = "Lucho Benitez";
+  const reply = readTalk(answer({ settled: "they agree to meet every week or change their weekly meeting",
+    says: "Yes, that works for me.", part: "afternoon", ...fields }), person, who, said, { date });
+  return normalizePerson(JSON.parse(JSON.stringify(withTalk(person, { who, said, reply }, { date }))));
+};
+
+test("an explicitly named group keeps its title after a move, even with the old venue in both reader answers", () => {
+  const who = "Lucho Benitez";
+  const first = clubTalk(carlos(), "Can we draw every Wednesday afternoon by the bench outside the shop? Let’s call it the Robin Club. I’ll bring a notebook.",
+    { meeting: "Robin Club at the bench", weekday: "Wednesday", where: "bench outside the shop", activity: "drawing together" });
+  const [club] = meetingsWith(first, who);
+  assert.equal(club.meeting, "Robin Club");
+  assert.deepEqual(meetingsIn(first, "2016-01-01", 39, 10).map(entry => entry.date),
+    ["2016-01-06", "2016-01-13", "2016-01-20", "2016-01-27", "2016-02-03"]);
+  const moved = clubTalk(first, "Can we move our weekly Robin Club to Friday afternoons by the bakery entrance instead?",
+    { which: "Robin Club at the bench", meeting: "Robin Club at the bench", weekday: "Friday", where: "the bakery entrance" });
+  assert.deepEqual(meetingsWith(moved, who), [{ ...club, where: "the bakery entrance", days: [5] }]);
+  const scenes = layDays(moved, [], { from: "2016-02-09", days: 50, count: 21 }).filter(event => event.week === club.id);
+  assert.deepEqual(scenes.map(event => event.date), ["2016-02-12", "2016-02-19", "2016-02-26", "2016-03-04", "2016-03-11", "2016-03-18", "2016-03-25"]);
+  for (const page of scenes) {
+    assert.match(page.told, /Robin Club/);
+    assert.match(page.told, /bakery entrance/);
+    assert.doesNotMatch(page.told, /bench|shop/);
+  }
+});
+
+test("a title containing a place survives a move, and only an explicit rename changes the chosen club", () => {
+  const who = "Lucho Benitez";
+  const first = clubTalk(carlos(), "Let’s call it “Music at the Mill”. Every Wednesday at the mill?", {
+    meeting: "Music", where: "the mill", weekday: "Wednesday", activity: "practice" });
+  const both = clubTalk(first, "Let’s call this club the Sketch Circle. Sunday mornings by the river?", {
+    meeting: "Sketch Circle by the river", which: "Music at the Mill", where: "the river", weekday: "Sunday", activity: "drawing" });
+  assert.deepEqual(meetingsWith(both, who).map(hour => hour.meeting), ["Music at the Mill", "Sketch Circle"]);
+  const moved = clubTalk(both, "Move Music at the Mill to the cafe on Friday?", {
+    meeting: "Music at the cafe", which: "Sketch Circle", weekday: "Friday", where: "the cafe" });
+  assert.deepEqual(meetingsWith(moved, who).map(hour => [hour.id, hour.meeting, hour.where]),
+    [["m2", "Sketch Circle", "the river"], ["m1", "Music at the Mill", "the cafe"]]);
+  const renamed = clubTalk(moved, "Can we rename Music at the Mill to “Friday’s Tunes”?", {
+    meeting: "Music at the Mill", which: "Music at the Mill" });
+  const [other, music] = meetingsWith(renamed, who);
+  assert.deepEqual(music, { ...meetingsWith(moved, who)[1], meeting: "Friday’s Tunes" });
+  assert.deepEqual(other, meetingsWith(moved, who)[0]);
+  const conflict = clubTalk(renamed, "Can we rename Friday’s Tunes to Sketch Circle?", {
+    which: "Friday’s Tunes", meeting: "Sketch Circle" });
+  assert.deepEqual(meetingsWith(conflict, who), meetingsWith(renamed, who));
 });
 
 test("changing only the order of two saved meetings is still an unchanged yes", () => {

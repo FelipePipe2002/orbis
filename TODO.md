@@ -11,31 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### M1. Check the latest handoff before a character says who has an item
-
-In the matched 90-day games, a person accepted the same links several times. The next question included a dated note about a new transfer on the last day with no supporting page that day. In the other game a friend handed over a pencil, then appeared to claim it in the final conversation. The pencil scene was available to the reply.
-
-In Nell's game on 1 September 1991 the train page ended with her bell under a prefect's trunk. The Sorting Hat immediately commented on the same bell in her pocket. The player supplied the missing retrieval in the next interaction. Check adjacent pages within a single advance too, including a change of location. Let the writer show a plausible retrieval or leave the object where it was.
-
-- Check the original scene date and both parties when updating an existing ownership fact. Trace the evidence through `personFacts.js`, `runtime/facts.js` and the witness notes used by `personTalk.js`. Keep a promise to lend something separate from a completed handoff. Keep temporary possession distinct from ownership.
-- Done when asking about an item a month later keeps its last supported transfer date, recipient and owner straight. A recap must not create another transfer. Cover return, loan, gift, refusal and a witness who was absent. Try both local models on synthetic stories.
-
-### M2. Keep a club name separate from its location and dialogue
-
-The player explicitly named a club, but the saved label added the old meeting place. The move updated the correct weekly entry. In the resulting game the full label appeared on 11 routine pages, including all six of the later Friday scenes. The location had to follow the dialogue and the schedule at once.
-
-- Check how `personTalk.js` extracts a name and how `runtime/week.js` updates the same meeting. In `personBest.js`, give the writer the meeting title as context without making characters announce it every time. Preserve a name that genuinely includes a place.
-- Done when a player can name a group, move it and get a single correct timetable entry. Across several scenes, check the dates, location and variety of dialogue. Test separately a club whose actual name contains a place and two different groups with the same person.
-
-### G1. Check a project's location across reports in the same round
-
-In the 90-day government playthrough, the audit writer had the original city in its request but invented a different terminal site. A second writer kept the original city in the same round. The inconsistent audit reached the consequences request, which proposed a port at the other site. The saved world has the new planned port marker in the wrong region. The final advisor still answered with the correct original city.
-
-- Compare the site of a linked order with the saved project and the same turn’s reports before applying map or building changes. Use existing project IDs, regions and dated decisions. A hearing in a second city or an explicitly approved relocation can be legitimate.
-- Done when a test with two cities catches a silent relocation before consequences are written, permits a documented move or genuine multi-site plan, and keeps the public event, project and advisor consistent. Check the full saved state as well as the generated words.
-
-On 15 February the game put the same injured student back in the hospital wing using a five-month-old statement. On the 18th he explicitly denied a fracture in chat. Compare the current condition used by the next scene to the latest reliable evidence. A minor injury need not become a lifetime diagnosis. A lasting condition should not disappear just because time passed.
-
 ### P9. Verify what happened in a scheduled event, separately from who saw it
 
 The cast calendar now gates linked facts on the recorded outcome. A recap can still contradict that outcome. In one archived ending the narrator called a destroyed object hidden. Check each consequence against the outcome without revealing its cause.
@@ -72,6 +47,8 @@ After the September pitch confrontation the recap said Nell insulted Draco, then
 - Separate an object being owned, carried or physically in use. Put props down between unrelated scenes. Check title repetitions inside a single title as well as across the diary. Include an actual contest, a misfired spell and an everyday workshop accident.
 
 ### P13. Track temporary conditions resulting from story events
+
+On 15 February the game put the same injured student back in the hospital wing using a five-month-old statement. On the 18th he explicitly denied a fracture in chat. Compare the current condition used by the next scene to the latest reliable evidence. A minor injury need not become a lifetime diagnosis. A lasting condition should not disappear just because time passed.
 
 The morning after Halloween the game made a petrified cat chase a drawing. Her owner's profile said she always accompanied him. The preset described the attack but only supplied a generic fact about pupils. The same year several named patients lack a recovery date, and Harry told Nell that Lockhart fixed his arm just after losing the bones.
 

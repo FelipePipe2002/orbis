@@ -3072,6 +3072,17 @@ const withMandateBrief = (request, context) => {
   return brief ? { ...request, systemPrompt: [request.systemPrompt, brief].join("\n\n") } : request;
 };
 
+// The map is needed only to check a proposed physical change. Names in
+// an audit can be reconciled even when this map isn't available.
+const projectGazetteer = async (world, events) => {
+  if (!normalizeArray(events).some(event => event?.impacts?.markerOps?.length || event?.impacts?.projectOps?.some(op => op?.patch?.focus || op?.project?.focus || op?.focus))) return;
+  try {
+    return buildPlacementGazetteer(await lazyLookupContext({ world })(), world);
+  } catch (error) {
+    logDebugEvent("turn", "Project sites checked by name only because the map was unavailable.", error, { problem: true });
+  }
+};
+
 const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   const prior = await readJson(JSON_URLS.events, { defaultValue: [] }).catch(() => []);
   const [world, game, colors] = await Promise.all([JSON_URLS.world, JSON_URLS.game, JSON_URLS.colors].map((url) => readJson(url, { defaultValue: {} }).catch(() => ({}))));
@@ -3105,8 +3116,15 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   if (!found.length) return payload;
   // In the order of their dates, as the answer's check puts them: everything
   // below names an event by its number, and so do the lines the skip wrote.
-  const events = [...await withOrderOfThings(found, { plan, period, signal })].sort((one, other) => compareGameDates(one.date, other.date));
-  const placeOf = (number) => events.indexOf(claimed[number - 1]) + 1;
+  const orderedEvents = [...await withOrderOfThings(found, { plan, period, signal })].sort((one, other) => compareGameDates(one.date, other.date));
+  // Reconcile the parallel reports before any reviewer reads them. Retain
+  // the original references for the renumbering of coded updates below.
+  const sites = checkMandates({
+    sitesOnly: true, events: orderedEvents, world, priorEvents: [...before, ...normalizeArray(plan?.earlier)],
+    actions: plan?.actions, player: game?.country, date: period.to, outcomes: plan?.outcomes,
+  });
+  const events = sites.events;
+  const placeOf = (number) => orderedEvents.indexOf(claimed[number - 1]) + 1;
   const renumbered = (lines, field) => normalizeString(lines) && String(lines).split(/\r?\n/).map((line) => {
     const fields = line.split("~");
     if (fields.length <= field) return line;
@@ -3131,6 +3149,7 @@ const withLocalConsequences = async (payload, { plan = null, signal } = {}) => {
   try {
     if (consequences.error) throw consequences.error;
     const { payload: merged, added } = mergeLocalConsequences(written, consequences.value, {
+      allowBuilding: sites.allowBuilding,
       relations: world?.relations, agreements: world?.agreements, markers: world?.markers, countries: Object.keys(colors ?? {}),
       refused: events.filter((event) => normalizeArray(event?.impacts?.actionIds).some((id) => plan?.outcomes?.[id] === "refused")).map((event) => event.title),
       blocs: Object.values(world?.institutions?.byId ?? {}).filter((institution) => normalizeString(institution?.status) !== "dissolved")
@@ -10240,6 +10259,7 @@ const applySimulationResult = async ({
   // Local, hosted, interactive and held turns all cross this boundary.
   // No release flags supplied by a response are trusted, including on retry.
   const mandates = checkMandates({
+    gazetteer: await projectGazetteer(baseWorld, canonicalEventIdentity.events),
     actions: baseActions, world: baseWorld, player: baseGame.country, priorEvents,
     events: canonicalEventIdentity.events, date: result.stopDate || baseGame.gameDate, outcomes: result.orderOutcomes,
   });
@@ -19227,6 +19247,7 @@ const runJumpSegments = async ({ context, onEvents, onProgress, signal, state })
       }
       // Wait for schema validation and placement before adding internal fields.
       payload.events = checkMandates({
+        gazetteer: await projectGazetteer(ledgerWorld, payload.events),
         events: normalizeArray(payload.events), actions: bundle.actions, player: bundle.game?.country,
         priorEvents: [...normalizeArray(bundle.events), ...state.generatedSoFar], world: ledgerWorld, outcomes: state.orderOutcomes,
       }).events;
@@ -21596,7 +21617,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   if (stops) asked.systemPrompt += `\n\n${stopsTold(person, stops)}`;
   const first = await askLocalTalk(PERSON_TALK_TASK, { ...asked, signal });
   const again = !other?.animal && isNovel(first) ? await askLocalTalk(PERSON_TALK_TASK, { ...asked, systemPrompt: `${asked.systemPrompt}\n\n${PLAY}`, signal }) : "";
-  const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who)];
+  const drafts = [readSaid(again && !isNovel(again) ? again : first, person, who, context.date)];
   const scenes = [recentScenes(person, other, context.date, 1), sharedScene(person, other, recalled)].filter(Boolean).join("\n");
   // (They have an answer more than once, and give the best: personBest.js.)
   if (isAnsweredLocally(PERSON_TALK_TASK) && !other?.animal) {
@@ -21605,7 +21626,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     for (let nth = 1; nth < TRIES.talk; nth += 1) {
       const draft = nth === 1 ? withSceneReminder(asked, scenes) : asked;
       const answer = await askLocalTalk(PERSON_TALK_TASK, { ...draft, signal });
-      const said = isNovel(answer) ? "" : readSaid(answer, person, who);
+      const said = isNovel(answer) ? "" : readSaid(answer, person, who, context.date);
       if (said) drafts.push(said);
     }
   }
@@ -21614,7 +21635,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
     const concise = context.published && !other?.animal ? " Answer briefly in your own words. Leave out names, rumours and private details. Give only the most relevant public fact if asked about events." : "";
     const request = { ...asked, signal, systemPrompt: asked.systemPrompt + "\n\nAnswer the latest words in a new way. Never repeat an earlier reply. " + (other?.animal ? ANIMAL_TURN : PLAY) + concise };
     const retry = await askLocalTalk(PERSON_TALK_TASK, request);
-    all = await checked(freshAnswers(person, who, words, [readSaid(retry, person, who)], context));
+    all = await checked(freshAnswers(person, who, words, [readSaid(retry, person, who, context.date)], context));
   }
   let replied = all[0];
   if (all.length > 1) {
@@ -23747,6 +23768,7 @@ export const applyGameMasterPreview = async (preview) => {
 
     const priorEvents = normalizeEvents(bundle.events);
     const { events } = checkMandates({
+      gazetteer: await projectGazetteer(liveWorld, transaction.events),
       actions: bundle.actions, world: liveWorld, priorEvents, player: bundle.game?.country,
       events: normalizeArray(transaction.events).map((event) => cloneValue(event)),
     });

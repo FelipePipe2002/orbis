@@ -95,6 +95,9 @@ export const factText = (one) => {
 // `found` (AI/personFacts.js readFacts): { old: { id: { gone } or { is } }, fresh: [{ of, is }] }, or null where nothing could be read.
 export const withFacts = (person, found, { round, date }) => {
   if (!found) return person;
+  // The batch may land weeks after the transaction. Witnesses and the
+  // property record use the date of the actual exchange.
+  const since = (one, origin) => one.kind === "owner" && isGameDate(origin?.date) ? origin.date : date;
   const kept = list(person.facts).flatMap((one) => {
     let now = found.old?.[one.id];
     // A played page may be reviewed again on the following advance.
@@ -110,12 +113,12 @@ export const withFacts = (person, found, { round, date }) => {
     if (!now?.is) return [one];
     // Repeating the same state does not erase which version a witness saw.
     // Never let an update inherit its predecessor's audience by spreading it.
-    const current = account({ ...one, ...now, origin: now.origin ?? null, since: date });
+    const current = account({ ...one, ...now, origin: now.origin ?? null, since: since(one, now.origin) });
     if (["is", "by", "to", "revoked", "saidOn"].every(key => current[key] === one[key])) return [one];
     return [{ id: one.id, ...current, previous: account(one) }];
   });
   // Older saves can lack dates. A new transfer still takes precedence.
-  const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: date }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
+  const all = [...kept, ...list(found.fresh).map((one, index) => ({ ...one, id: `f${round}-${index + 1}`, since: since(one, one.origin) }))].sort((a, b) => Number(!!a.since) - Number(!!b.since) || compareGameDates(a.since, b.since));
   // An older save may describe the same object both as property and
   // as an ordinary note. If both updates now say exactly the same
   // thing keep the ownership, without losing a distinct condition.

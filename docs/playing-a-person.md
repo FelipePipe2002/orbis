@@ -6,6 +6,10 @@ When a life uses another language, the diary writer omits the English sample pag
 
 What has to change so that a player can be somebody instead of a country: Carlos Gomez, an electrician in Rosario in 2026, or a first-year at Hogwarts. **Built so far: the first three parts** (`runtime/person.js`, `AI/personRequest.js`, `AI/personTalk.js`, `AI/localCabinet.js`, `GameUI/life.jsx`, `GameUI/PersonCreator.jsx`, and `livePersonDays` in `gameplay.js`). The rest is design. Written on 2026-12-23 after reading the turn's code and trying the questions on Qwen3.5 9B.
 
+A loan changes who holds an item. A gift can also change the owner. Conversations check the dated exchange, including a refusal or a return, and keep the last supported date when someone recounts it. A character who was away needs their own evidence. If a page leaves an object behind, the next page needs a retrieval before someone uses it elsewhere.
+
+A weekly club keeps its chosen name when it moves. The meeting place and time belong to the timetable entry. An explicit name that includes a place still works. The writer can use the meeting as context without having the group say its name at each visit.
+
 ## The main choice
 
 `game.country` stays a country: the one the person **lives in**. The person is a record of its own, `world.person`, and `governs` says whether the player also rules that country (an ordinary game: yes, and no person).

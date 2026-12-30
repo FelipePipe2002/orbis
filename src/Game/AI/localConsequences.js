@@ -204,7 +204,7 @@ const numbersIn = (lines, field) => new Set(lines.flatMap((line) => (line.split(
 // payload handed in is not touched. { payload, added } counts what was added.
 // `countries` are the names on the map: a party that is none of them
 // ("international partners") signs nothing. Empty, every name is taken.
-export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], blocs = [], refused = [] } = {}) => {
+export const mergeLocalConsequences = (payload, answer, { relations = [], agreements = [], markers = [], countries = [], blocs = [], refused = [], allowBuilding } = {}) => {
   // `refused`: the events of orders that came to nothing, by title: nothing is
   // built or signed by them (a base Congress had voted down stood on the map).
   const cameToNothing = (event) => list(refused).some((title) => fold(title) === fold(event?.title));
@@ -319,6 +319,7 @@ export const mergeLocalConsequences = (payload, answer, { relations = [], agreem
   for (const entry of list(answer?.buildings)) {
     const event = at(entry);
     if (!event || !countryOf(entry?.country) || !text(entry?.name) || !text(entry?.city)) continue;
+    if (allowBuilding && !allowBuilding(event, entry)) continue;
     if (cameToNothing(event) || NO_PLACE.test(text(entry.name))) continue;
     if (list(event.impacts.markerOps).length || standing(entry.kind, entry.city) || begun.has(siteKey(entry.kind, entry.city))) continue;
     begun.add(siteKey(entry.kind, entry.city));

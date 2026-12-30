@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-records",
+    kind: "minor",
+    date: "2027-01-27",
+    banners: [{
+      title: "Who has it now?",
+      items: [
+        "Friends remember when they borrowed something and when they gave it back.",
+        "A promise to hand something over leaves it with the person who still has it.",
+        "Move a weekly meeting and the club keeps its name and a single place on your timetable.",
+        "Reports and map markers keep a project at its agreed site unless a move is approved.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-calendar",
     kind: "minor",
     date: "2027-01-26",

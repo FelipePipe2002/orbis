@@ -4,7 +4,7 @@ import test from "node:test";
 import { firstGoodPage, forOnePage, plainness } from "./personBest.js";
 
 const clean = { date: "2026-07-12", title: "Sunday lunch", text: "“Who brought that much bread to the Book Circle?” asks Pia." };
-const options = { pages: [{ title: "The queue" }], elsewhere: ["Ida Moss"], meeting: "Book Circle", part: "midday" };
+const options = { pages: [{ title: "The queue", text: "“What happened to the last loaf?”" }], elsewhere: ["Ida Moss"], meeting: "Book Circle", part: "midday" };
 
 test("the next local draft gets the reason for a miss without seeing a rejected passage", async () => {
   const note = "The baker has three loaves left for the morning delivery.";
@@ -12,7 +12,7 @@ test("the next local draft gets the reason for a miss without seeing a rejected 
     [undefined, /one numbered headline/],
     [{ ...clean, title: " THE QUEUE " }, /headline was missing or used/],
     [{ ...clean, text: "“Who brought bread to the Book Circle?” says Ida." }, /away appeared/],
-    [{ ...clean, text: "“What happened to the last loaf?” asks Pia." }, /meeting name was missing/],
+    [{ ...clean, text: "“What happened to the last loaf?” asks Pia." }, /earlier conversation/],
     [{ ...clean, title: "Tuesday lunch" }, /date or time/],
     [{ ...clean, text: "It is evening. “Who brought bread to the Book Circle?” asks Pia." }, /date or time/],
     [{ ...clean, text: note + " " + clean.text }, /repeated the note/],
@@ -68,6 +68,8 @@ test("feedback never changes acceptance, relaxed recovery or the final absence r
   };
   assert.deepEqual(await firstGoodPage(ask(bare), { pages: [], elsewhere: [] }), [bare]);
   assert.equal(calls.length, 1);
+  assert.deepEqual(await firstGoodPage(ask(bare), options), [bare]);
+  assert.equal(calls.length, 2);
 
   calls.length = 0;
   const wrong = { ...clean, text: "“Who brought that much bread to the Book Circle?” says Ida." };
@@ -79,8 +81,8 @@ test("feedback never changes acceptance, relaxed recovery or the final absence r
   const result = await firstGoodPage(async (again, feedback) => {
     calls.push({ again, feedback });
     return again ? [clean] : [];
-  }, { ...options, reread: () => [bare] });
+  }, { ...options, reread: () => [{ ...bare, title: "The queue" }] });
   assert.deepEqual(result, [clean]);
   assert.deepEqual(calls.map(call => call.again), [false, false, false, true]);
-  assert.match(calls.at(-1).feedback, /meeting name was missing/);
+  assert.match(calls.at(-1).feedback, /headline was missing or used/);
 });

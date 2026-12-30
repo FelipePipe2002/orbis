@@ -2,10 +2,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson, withDaysLived } from "./person.js";
-import { hourFor, weekDue, weekKey, weekdayAt, withHoursTold, withWeek } from "./week.js";
+import { hourFor, namedMeeting, normalizeWeek, weekDue, weekKey, weekdayAt, withHoursTold, withWeek } from "./week.js";
 
 const hour = (what, days, part, more = {}) => ({ what, where: "the yard", with: "", others: "", days, part, ...more });
 const aldith = (more = {}) => normalizePerson({ name: "Aldith", ready: true, work: "Farmer", lives: "a cottage", town: "Ashdown", people: [{ name: "Godiva", is: "her neighbour", feels: 70 }], ...more });
+
+test("legacy club titles lose an appended venue only with a matching public naming statement", () => {
+  const title = "Drawing Circle at the station";
+  const old = { hours: [hour(title, [5], "evening", { id: "m3", with: "Godiva", meeting: title })] };
+  const invitation = { me: true, text: "Shall we meet by the station? Let's call it the Drawing Circle." };
+  const recover = (...talk) => normalizeWeek(old, [{ name: "Godiva", talk }]).hours[0];
+  assert.equal(recover().meeting, title);
+  for (const extra of [{ private: true }, { me: false }, { declined: true }, { text: "Let's call it the Drawing Circle." }])
+    assert.equal(recover({ ...invitation, ...extra }).meeting, title);
+  assert.equal(recover({ me: true, text: "Let's call it “Drawing Circle at the station”." }, invitation).meeting, title);
+  assert.deepEqual(recover(invitation), { ...recover(), meeting: "Drawing Circle", what: "Drawing Circle" });
+  assert.equal(old.hours[0].meeting, title);
+  assert.equal(namedMeeting("What do we call it, when and where do we meet?"), "");
+  assert.equal(namedMeeting("Shall we call it a day?"), "");
+  assert.equal(namedMeeting("Our club is called East Pier. Every Monday by the fountain?"), "East Pier");
+  assert.equal(namedMeeting("Could we call our group ‘Río en el Puerto’ and meet on Tuesdays?"), "Río en el Puerto");
+});
 
 test("weekdays hold in any century", () => {
   assert.deepEqual(["2026-07-12", "2026-07-13", "1991-10-30", "1200-10-15"].map(weekdayAt), [0, 1, 3, 0]);

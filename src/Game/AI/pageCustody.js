@@ -16,7 +16,9 @@ function recent(person, soFar, day) {
     if (then == null || then > day) return [];
     const lines = list(page.lines);
     const body = lines.length ? lines.filter(line => publicRecord(line) && !line.me && !line.who).map(line => line.says).join(". ") : page.text;
-    return [{ ago: day - then, body: prose(body) }];
+    const actions = lines.filter(line => publicRecord(line) && line.me).flatMap(line =>
+      [...publicText(line.says).matchAll(/\*([^*]+)\*/gu)].map(match => fold(match[1]))).join(". ");
+    return [{ ago: day - then, body: prose(body), actions }];
   }).sort((a, b) => a.ago - b.ago);
 }
 
@@ -70,6 +72,33 @@ function carried(body, told, history) {
   return false;
 }
 
+// A narrator can leave an object under another person's luggage, then
+// the very next speaker can put it in the player's pocket. Keep explicit
+// observations in dialogue for this check, but not questions, suggestions
+// or a request to look for the object. A retrieval must precede the claim.
+function leftUnder(text, told, history) {
+  const words = fold(text);
+  for (const claim of words.matchAll(/\b(?:the|your) ((?:[\p{L}-]+ ){1,4}?)(?:(?:is|still|now|heavy|cold) ){0,3}in your (?:pocket|hand|bag|satchel|coat|pack)\b/gu)) {
+    const start = words.slice(0, claim.index);
+    const sentence = start.split(/[.!?…“”]/u).at(-1) + words.slice(claim.index).split(/[.!…“”]/u)[0];
+    if (uncertain.test(sentence) || /[?？]|\b(?:look|looking|search|check|thought|guess|looks like|mistake|mistaken|maybe)\b/u.test(sentence)) continue;
+    const label = claim[1].trim();
+    const item = /\s/u.test(label) ? quote(label) : "(?:[\\p{L}-]+ ){0,2}" + quote(label);
+    const named = new RegExp("\\b(?:the|your|my|a|an) " + item + "\\b", "u");
+    const stranded = new RegExp("\\b(?:the|your) " + item + " (?:(?:rolls?|rolled|falls?|fell|slides?|slips?|slid) [^.!?]{0,90}?)?(?:is |lies |comes to rest |rests |remains |gets stuck |is trapped |is wedged )?(?:under|beneath|behind) (?!your (?:arm|coat|seat|shirt|jacket)\\b)[^.!?]{1,80}", "u");
+    const retrieved = new RegExp("\\b(?:(?:retrieve|recover|collect|pick up|fetch|take back|find|return|hand|give|pass)(?:s|ed)? (?:you |me |back )?(?:(?:the|your|my) " + item + "|it)\\b|(?:got|get|has|have|had) (?:it |(?:the|your|my) " + item + " )?back\\b|(?:another|replacement|a second) " + item + "\\b)", "u");
+    if (retrieved.test(prose(start)) || retrieved.test(prose(told))) continue;
+    for (const page of [{ body: prose(start) }, ...history]) {
+      if (retrieved.test(page.actions || "")) break;
+      if (!named.test(page.body)) continue;
+      const left = stranded.exec(page.body);
+      if (left && !retrieved.test(page.body.slice(left.index + left[0].indexOf(" ")))) return true;
+      break;
+    }
+  }
+  return false;
+}
+
 // Don't re-date an old, recorded return as yesterday's loan. The owner
 // having the object today, or recalling the original exchange, is fine.
 function redated(person, day, body, told, history) {
@@ -90,7 +119,7 @@ export function contradictsCustody(person, { date, told, text }, soFar = []) {
   const body = prose(text);
   if (body.includes("back") && reversed(body) || body.includes("empty") && emptied(body)) return true;
   const day = gameDateDayNumber(date);
-  if (day == null || !/\b(?:the (?:[\p{L}-]+ ){1,7}in your (?:hand|palm|fist|pocket|bag|satchel)|back from you[^.!?]{0,165}yesterday)\b/u.test(body)) return false;
+  if (day == null || !/\b(?:(?:the|your) (?:[\p{L}-]+ ){1,7}in your (?:hand|palm|fist|pocket|bag|satchel|coat|pack)|back from you[^.!?]{0,165}yesterday)\b/iu.test(text)) return false;
   const history = recent(person, soFar, day);
-  return carried(body, fold(told), history) || redated(person, day, body, fold(told), history);
+  return leftUnder(text, told, history) || carried(body, fold(told), history) || redated(person, day, body, fold(told), history);
 }

@@ -7,6 +7,7 @@
 // again when that changes. Which of them comes on which day is worked out here, and AI/personChain.js layDays lays them between the rest.
 import { PARTS, isPart } from "./lifeClock.js";
 import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
+import { publicRecord, publicText } from "./recordVisibility.js";
 
 const WEEK_MOST = 16;
 export const WEEKDAYS = Object.freeze(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]);
@@ -22,12 +23,50 @@ export const meetingKey = (value) => {
   return label.replace(/^(?:a|an|the|el|la|las|los|le|les|un|une|una|il|lo|gli|o|os|as|um|uma|der|die|das) /, "").replaceAll(" ", "");
 };
 const clean = (value, most) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, most).trim();
+
+// An expressly chosen title outranks a summary of the activity. Preserve
+// punctuation and venue words in the title itself, especially in quotes.
+export function namedMeeting(said) {
+  const words = publicText(said).replace(/\{[^}]*\}/gu, " ");
+  const proposal = /(?:^|[.!?;]\s*)(?:let['’]?s|let us|can we|could we|shall we|we (?:can|could|should)|i (?:want to|would like to))\s+(?:call|name|rename)\s+(?:(?:our|the|this) (?:club|group|meeting|circle|team)|it|this)\s+(?:to\s+)?(.+)/iu.exec(words)
+    || /\b(?:our|this|the) (?:group|club|circle|team|meeting) (?:is|will be) (?:called|named) (.+)/iu.exec(words)
+    || /\brename\s+[^.!?;]{1,80}?\s+to\s+(.+)/iu.exec(words);
+  if (!proposal) return "";
+  const rest = proposal[1].trim();
+  const quoted = /^(?:[“"]([^"”]+)["”]|‘(.+?)’(?=[\s.,!?;]|$)|'(.+?)'(?=[\s.,!?;]|$))/u.exec(rest);
+  if (!quoted && /^(?:a day|a night|quits)\b/iu.test(rest)) return "";
+  const title = quoted ? quoted[1] || quoted[2] || quoted[3]
+    : rest.split(/[.!?,;\n]|\s+and (?:meet|move|go|hold|bring|start|we|i)\b|\s+(?:on|every) (?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/iu)[0].replace(/^the /u, "");
+  return title.length <= 80 && meetingKey(title) ? clean(title, 80) : "";
+}
+
+// Older summaries sometimes appended the first venue to an explicit
+// name. Only repair one when the same speaker's saved conversation
+// establishes both the shorter title and the venue independently.
+function originalTitle(hour, people) {
+  const places = [...hour.meeting.matchAll(/\s+(?:at|in|by|near|outside|beside|on)\s+/giu)];
+  if (!places.length) return hour.meeting;
+  const other = list(people).find(one => publicRecord(one) && one.name === hour.with);
+  let found;
+  for (const line of list(other?.talk)) {
+    if (!publicRecord(line) || !line.me || line.declined) continue;
+    const title = namedMeeting(line.text);
+    if (!title) continue;
+    const key = meetingKey(title);
+    if (key === meetingKey(hour.meeting)) return hour.meeting;
+    if (places.some(match => {
+      const place = meetingKey(hour.meeting.slice(match.index + match[0].length));
+      return meetingKey(hour.meeting.slice(0, match.index)) === key && place && meetingKey(publicText(line.text)).includes(place);
+    })) found = title;
+  }
+  return found || hour.meeting;
+}
 // 0 is Sunday. (Reckoned from a Sunday, and not by the clock of the device: there are lives in 1200.)
 export const weekdayAt = (date) => { const days = parseGameDate(date) ? diffGameDays("2026-07-12", date) : null; return days === null || days === undefined ? -1 : ((days % 7) + 7) % 7; };
 
 // { key, since, hours: [{ id, what, where, with, others, days, part, last, note }] }, or null. `key`: of which life it is the week (weekKey);
 // `last`, `note`: when that hour was told last, and what the page was called.
-export const normalizeWeek = (raw) => {
+export const normalizeWeek = (raw, people) => {
   const all = list(raw?.hours).map((one, index) => ({
     ...(clean(one?.meeting, 80) ? { meeting: clean(one.meeting, 80) } : {}),
     id: clean(one?.id, 20) || `h${index + 1}`, what: clean(one?.what, 180), where: clean(one?.where, 90), with: clean(one?.with, 60), others: clean(one?.others, 100),
@@ -39,6 +78,11 @@ export const normalizeWeek = (raw) => {
   // agreement supersedes the first, which may still be on the old day.
   const meetings = new Map();
   for (const hour of all) {
+    if (hour.meeting && people) {
+      const title = originalTitle(hour, people);
+      if (hour.what === hour.meeting) hour.what = title;
+      hour.meeting = title;
+    }
     const key = meetingKey(hour.meeting);
     if (!key || !hour.with) continue;
     if (key === meetingKey(hour.where)) hour.where = "";
@@ -52,7 +96,11 @@ export const weekKey = (person, stage = "") => fold([person.work, person.lives, 
 export const weekDue = (person, { date, stage = "" }) => !person.week || person.week.key !== weekKey(person, stage) || (diffGameDays(person.week.since, date) ?? HOLDS_DAYS) >= HOLDS_DAYS;
 
 export const meetingsWith = (person, who) => list(person.week?.hours).filter((hour) => hour.meeting && hour.with === who);
-export const meetingTold = (hour) => `${hour.meeting} every ${WEEKDAYS[hour.days[0]]} ${hour.part} with ${hour.with}${hour.others ? ` and ${hour.others}` : ""}${hour.where ? ` at ${hour.where}` : ""}: ${hour.what}`;
+export const meetingTold = hour => {
+  const venue = hour.where && (/^(?:at|in|on|by|under|behind|outside|near) /iu.test(hour.where) ? hour.where : "at " + hour.where);
+  const activity = hour.what && meetingKey(hour.what) !== meetingKey(hour.meeting) ? ": " + hour.what : "";
+  return `${hour.meeting} every ${WEEKDAYS[hour.days[0]]} ${hour.part} with ${hour.with}${hour.others ? ` and ${hour.others}` : ""}${venue ? " " + venue : ""}${activity}`;
+};
 
 // A change refers to a meeting with this speaker only. Never replace an
 // unrelated hour just because it falls on the same day.
@@ -65,7 +113,11 @@ export const withMeeting = (person, who, change) => {
   if (change.which && !before) return person;
   if (change.end && !before) return person;
   const days = WEEKDAYS.includes(change.weekday) ? [WEEKDAYS.indexOf(change.weekday)] : before?.days;
-  const meeting = before && (!change.meeting || meetingKey(change.meeting) === key) ? before.meeting : change.meeting;
+  // Moving a meeting doesn't rename it. Nor can a rename quietly
+  // overwrite a second group that happens to have the same member.
+  const meeting = before && !change.rename ? before.meeting : change.meeting;
+  if (before && change.rename && meetingsWith(person, who).some(one => one !== before
+    && meetingKey(one.meeting) === meetingKey(meeting))) return person;
   if (!change.end && (!days || !meeting)) return person;
   const rest = hours.filter((one) => one !== before);
   if (!change.end) {
@@ -75,7 +127,7 @@ export const withMeeting = (person, who, change) => {
     while (reserved.some((one) => one.id === `m${n}`)) n += 1;
     rest.push({
       ...before, id: before?.id || `m${n}`, meeting, with: who, days,
-      what: change.what || before?.what || meeting,
+      what: change.what || (before?.what === before?.meeting ? meeting : before?.what) || meeting,
       where: change.where && meetingKey(change.where) !== meetingKey(meeting) ? change.where : before?.where,
       others: change.others || before?.others, part: isPart(change.part) ? change.part : before?.part || "evening",
     });

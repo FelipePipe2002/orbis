@@ -82,6 +82,19 @@ export const copied = (told, note) => { const runs = runsOf(told), there = new S
 // Use the same adjustment to accept a draft and to rank the fallbacks.
 // Eight points is one fifth dialogue on a page with no style penalties.
 const pageStyle = (told, note) => plainness(told) - copied(told, note) * 60;
+// Routine pages may share an activity and venue. What people say should
+// not be a recurring introduction or a line lifted from an earlier visit.
+const simpleLine = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+const spokenLines = text => [...String(text ?? "").matchAll(/["“]([^"”]+)["”]/gu)].map(match => simpleLine(match[1]));
+const variedMeeting = (meeting, pages) => {
+  if (!meeting) return () => true;
+  const previous = pages.slice(-6).flatMap(page => spokenLines(page.text));
+  const name = simpleLine(meeting);
+  const announces = line => name && wordsIn(name) > 1 && (" " + line + " ").includes(" " + name + " ");
+  const announced = previous.some(announces);
+  return page => !spokenLines(page.text).some(line => (announced && announces(line))
+    || (wordsIn(line) >= 5 && previous.includes(line)));
+};
 // The local writer sends one page at a time. readPages has already checked
 // shape, opening, repetition and speech. Apply the hard checks and the same
 // style measures used by bestOf before spending another request on a page.
@@ -89,7 +102,7 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
   const seen = new Set(pages.map((page) => page.title.trim().toLowerCase()));
   const fresh = (page) => page.title.trim() && !seen.has(page.title.trim().toLowerCase());
   const present = (page) => !thereWrongly(page.text, elsewhere).length;
-  const named = (page) => !meeting || page.text.toLowerCase().includes(meeting.toLowerCase());
+  const varied = variedMeeting(meeting, pages);
   // A headline dates the scene. Dialogue can refer to other days, so
   // check only explicit statements of the current time in the narration.
   const onTime = (page) => {
@@ -107,7 +120,7 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
     const fix = [];
     if (!fresh(page)) fix.push("The headline was missing or used before. Name a new detail of this event.");
     if (!present(page)) fix.push(absent);
-    if (!named(page)) fix.push("The meeting name was missing. Put its exact name in a participant’s words.");
+    if (!varied(page)) fix.push("This repeats an earlier conversation. Skip the group name and let someone react to a specific change in today's activity.");
     if (!onTime(page)) fix.push("The date or time drifted. Keep to the scheduled hour and omit weekdays from the headline.");
     const overlap = copied(page.text, note);
     const style = pageStyle(page.text, note);
@@ -118,7 +131,7 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
     }
     return fix.join(" ");
   };
-  const passes = (page) => fresh(page) && present(page) && named(page) && onTime(page)
+  const passes = (page) => fresh(page) && present(page) && varied(page) && onTime(page)
     && copied(page.text, note) <= 0.05 && (quiet || pageStyle(page.text, note) >= 8);
   const read = [];
   let feedback = "";
@@ -139,7 +152,7 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
   }
   for (let i = 0; !read.length && i < TRIES.page - 1; i += 1) read.push(...await ask(true, feedback));
   if (read.length && !read.some(present)) read.push(...(await ask(false, absent)).filter(present));
-  return [present, onTime, named, fresh].reduce((all, check) => {
+  return [present, onTime, varied, fresh].reduce((all, check) => {
     const better = all.filter(check);
     return better.length ? better : all;
   }, read);
@@ -151,7 +164,7 @@ export const forOnePage = (request, { meeting, where, hour, number, attempt = 0,
   ...request, userMessage: [request.userMessage,
     "Use a short, unused headline and one paragraph of about 130 words. Open with a concrete action. Keep names exact and retell the facts without copying phrases from the note.",
     quiet ? "Only you and the named animals are here. Write five to seven sentences of physical action and reaction. No invented voices, bystanders, quoted dialogue or answers for the player. Begin after the action in the note, without copying it." : "When other people can speak here, aim for 45 to 55 spoken words across two to four lines in double quotes. Give a specific request a reply or a visible consequence. Leave the player’s answer open. Make clear where everyone is and who holds each thing at the end.",
-    meeting ? `This scene takes place ${hour || "at the agreed time"}. Keep that time throughout. “${meeting}” is what they call their get-together${where ? `, and they meet here: ${where}` : ""}. The exact words “${meeting}” must stand once on this page, inside a line somebody speaks. Never begin the page with them. Keep weekdays out of the headline.` : "",
+    meeting ? `This meeting takes place ${hour || "at the agreed time"}.${where ? ` The current venue is ${where}. Keep the action there, even if they used to meet elsewhere.` : ""} The group's title “${meeting}” is background only. Skip introductions and announcements of the title or schedule. Start with the activity already under way. Let the conversation turn on something different this time. Keep weekdays out of the headline.` : "",
     number ? `Start the headline line with "# ${number}. " followed by the headline itself.` : "",
     attempt ? "Use a different opening and headline. Keep the same events." : "",
     attempt > 1 ? "Begin with what changes hands or what someone needs. End on an action or a line of speech." : "Use plain verbs. Skip scenery, comparisons, facial expressions, sounds of voices and adverbs of manner.",

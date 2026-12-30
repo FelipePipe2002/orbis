@@ -349,7 +349,7 @@ export const normalizePerson = (raw) => {
     // What the others have in mind for them, and what they came with (initiative.js).
     ...(normalizeIdeas(raw.ideas) ? { ideas: normalizeIdeas(raw.ideas) } : {}), ...(list(raw.approached).length ? { approached: normalizeApproached(raw.approached) } : {}),
     // What an ordinary week of theirs is made of (week.js).
-    ...(normalizeWeek(raw.week) ? { week: normalizeWeek(raw.week) } : {}),
+    ...(normalizeWeek(raw.week, raw.people) ? { week: normalizeWeek(raw.week, raw.people) } : {}),
     // What is still open and comes back one day (threads.js), and up to where they have been gone through. (`loose`: the lines of an older save.)
     threads: normalizeThreads(raw.threads, raw.loose),
     ...(raw.threadsRead && Number.isFinite(Number(raw.threadsRead.round)) ? { threadsRead: { round: Number(raw.threadsRead.round), date: clean(raw.threadsRead.date, 20), ...(raw.threadsRead.played === true ? { played: true } : {}) } } : {}),

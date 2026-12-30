@@ -2,6 +2,7 @@
 import { compareGameDates, isGameDate } from "./gameDates.js";
 import { uiString } from "./translator.js";
 import { publicRecord, publicText } from "./recordVisibility.js";
+import { projectSites } from "./projectSites.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const clean = (v, n = 200) => typeof v === "string" ? v.trim().slice(0, n) : "";
@@ -113,8 +114,9 @@ const finding = (plan, event, decisions) => {
 export const mandateBrief = ({ actions, world, events = [], date, player } = {}) => {
   const orders = ordersIn(actions, world).filter(a => publicRecord(a) && (!a.ownerCode || !player || a.ownerCode === player));
   const plans = planningOrders(orders);
-  if (!plans.length) return "";
   const asOf = date || list(events).at(-1)?.date || "9999-12-31";
+  const { brief } = projectSites({ orders, plans, world: world || {}, priorEvents: [], events: [], player, date: asOf });
+  if (!plans.length && !brief) return "";
   const lines = plans.slice(-10).map(plan => {
     const state = finding(plan, { date: asOf }, orders);
     const decisions = orders.filter(a => {
@@ -128,7 +130,8 @@ export const mandateBrief = ({ actions, world, events = [], date, player } = {})
     return [publicText(wordsOf(plan)).slice(0, 650), "Work " + (state.work ? "authorized" : "on hold"),
       "payments " + (state.payment ? "authorized" : "on hold"), state.receipt ? "see receipt" : "no confirmed payment", ...decisions].join(" | ");
   });
-  return ["Government decisions " + (player || "") + ". Apply only to the named proposals. Estimates, hearings, survey tenders, allegations and press reports cannot start construction, prove spending or grant consent. A breach is not approval.", ...lines].join("\n");
+  return ["Government decisions " + (player || "") + ". Apply only to the named proposals. Estimates, hearings, survey tenders, allegations and press reports cannot start construction, prove spending or grant consent. A breach is not approval.", ...lines,
+    ...(brief ? ["Keep the recorded sites below. A hearing, estimate, audit or proposal elsewhere never relocates a project.", brief] : [])].join("\n");
 };
 
 const safeFinances = (changes, player, allow) => list(changes).map(change => {
@@ -178,7 +181,7 @@ const checkedReport = (event, record, receipt) => {
 // Rebuild links from the saved orders and their own event/project history.
 // Text and story matches can extend restrictions to an unlabelled follow-up.
 // They never release a *different* project, even on the same board pass.
-export const checkMandates = ({ actions, world = {}, events = [], priorEvents = [], player, date, outcomes = {} } = {}) => {
+export const checkMandates = ({ actions, world = {}, events = [], priorEvents = [], player, date, outcomes = {}, gazetteer, sitesOnly = false } = {}) => {
   const orders = ordersIn(actions, world).filter(a => !a.ownerCode || !player || a.ownerCode === player);
   const plans = planningOrders(orders);
   const agreements = orders.filter(a => orderAuth(a) && !["refused", "failed", "rejected", "postponed"].includes(outcomes?.[a.id])).sort((a, b) => compareGameDates(decisionDate(a), decisionDate(b)));
@@ -233,11 +236,13 @@ export const checkMandates = ({ actions, world = {}, events = [], priorEvents = 
     }
   };
   const other = obj => player && obj?.ownerCode && obj.ownerCode !== player;
+  const sites = projectSites({ orders, plans, world, events, priorEvents, player, date, outcomes, gazetteer, planOf: forEvent });
+  if (sitesOnly) return sites;
   const stateOf = (plan, e) => finding(plan, e, agreements);
   const workBreach = s => s.breach && s.breach !== s.receipt;
   const projects = (ops, event = {}, pool = world.projects) => {
     const source = forEvent(event);
-    return list(ops).flatMap(raw => {
+    return sites.projects(ops, event).flatMap(raw => {
       if (!raw || typeof raw !== "object") return [];
       const op = stripRelease(raw);
       if (!plans.length) return op;
@@ -278,7 +283,7 @@ export const checkMandates = ({ actions, world = {}, events = [], priorEvents = 
     });
   };
   const posted = new Set(agreements.length ? list(priorEvents).flatMap(e => refs(e).filter(id => id === e.mandate?.receipt)) : []);
-  const checked = events.map(event => {
+  const checked = sites.events.map(event => {
     const { mandate: _claim, ...cleanEvent } = event;
     const imp = event.impacts || {};
     const plan = forEvent(event);

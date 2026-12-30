@@ -9,6 +9,7 @@ import { pageTold, splitWords } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { toYou } from "./personChain.js";
 import { confirmedChanges, injuryMatches } from "./factChanges.js";
+import { reviewHandoffs } from "./itemHandoffs.js";
 import { wordsOf } from "./personThreads.js";
 import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
 
@@ -587,6 +588,9 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
   }
   // Scene reviews have their own accepted-line check above. Across
   // whole pages a later return can be missing from the verdict entirely.
-  if (!scene && linked && inEnglish(language)) confirmedChanges(person, pages, talks, old, fresh);
+  if (!scene && linked && inEnglish(language)) {
+    reviewHandoffs(person, pages, talks, old, fresh);
+    confirmedChanges(person, pages, talks, old, fresh);
+  }
   return { old, fresh };
 };

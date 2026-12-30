@@ -10,11 +10,12 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
+import { contradictsHandoff, rememberedItems } from "./itemHandoffs.js";
 import { studyConflict, teacherAdvice, wrongLessonDate } from "./lessonScenes.js";
 import { ANIMAL_TURN, animalTurn } from "./personAnimals.js";
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { pagesTouched } from "./personMemory.js";
-import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
+import { meetingKey, meetingTold, meetingsWith, namedMeeting, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { invitationVenue, pendingInvitation } from "../../runtime/invitations.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
@@ -146,7 +147,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   one.lasting?.length ? `- Never forgotten: ${lastingTold(one)}` : "",
   visibleRecord(one.moment) ? `- Between you and ${person.name} on ${one.moment.date} (the page calls ${person.name} "you"): ${one.moment.kind}. ${rememberedBy(person, one, one.moment.text)}` : "",
   sharedScene(person, one, recalled),
-  ...one.memory.filter(visibleRecord).map((entry) => `- ${entry.date}: ${entry.text}`),
+  ...rememberedItems(person, one, date),
   recent ? recentScenes(person, one, date) : "",
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   arrangements(person, one, date),
@@ -257,7 +258,7 @@ export const buildTalkRequest = (person, who, said, { life, storyNow, country = 
         whenOffered: words(0, 90, `For a one-off date, quote the proposed timing from ${person.name}'s last words or from the earlier offer they now accept. Never from ${one.name}'s new reply. Otherwise empty.`),
         settled: pick(Object.values(SETTLED), "What both agree to NOW. A day is once only. Every week takes precedence over a single day or deed. A clear new weekly day accepted with a qualification still counts. A definite cancellation ends the named meeting. A question, reminder, refusal or undecided proposal alone changes nothing."),
         ...(meetings.length ? { which: pick(["none", ...meetings.map((one) => one.meeting)], "Which existing weekly agreement changes or ends? None for a new one.") } : {}),
-        meeting: words(0, 80, "For a weekly meeting, its exact name or a short activity if unnamed. Otherwise empty."),
+        meeting: words(0, 80, "Copy the chosen title of a weekly meeting exactly. Leave the venue and time in their own fields. A move keeps the title unless they explicitly rename it. For an unnamed meeting use a short activity. Otherwise empty."),
         activity: words(0, 120, "What they do at that weekly meeting and any exact hour agreed. Leave out its name, weekday and place. Empty if unchanged or unspecified."),
         weekday: pick(["none", ...WEEKDAYS], "The NEW weekday of a weekly meeting. Otherwise none."),
         part: pick(["none", ...PARTS], "Time of the weekly meeting if stated."),
@@ -372,7 +373,12 @@ const turnedRound = (answer) => {
     ? inside.map((part) => part.trim().replace(/,$/, ".")).filter(Boolean).join(" ") : "";
 };
 const asPlayed = (answer) => turnedRound(answer) || (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
-export const readSaid = (answer, person, who) => person?.people?.find(one => one.name === who)?.animal ? animalTurn(answer) : plain(asPlayed(String(answer ?? "")).replace(/\*I (?=\p{Ll})/gu, "*").replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
+export const readSaid = (answer, person, who, date = "") => {
+  const one = person?.people?.find(one => one.name === who);
+  if (one?.animal) return animalTurn(answer);
+  const words = plain(asPlayed(String(answer ?? "")).replace(/\*I (?=\p{Ll})/gu, "*").replace(/^\s*\[[^\]]{3,40}\]\s*/, "").replace(/(^|\*\s*)["“]|["”](?=\s*(?:\*|$))/g, "$1"), who);
+  return one && contradictsHandoff(person, one, date, words) ? "" : words;
+};
 
 // The sum the last words are about: the one just named, else the one the other named before.
 export const talkedSum = (person, one, said) => sumNamed(said, person.money.unit) || sumNamed([...list(one?.talk)].reverse().find((line) => !line.me)?.text ?? "", person.money.unit);
@@ -508,12 +514,34 @@ const timeOffered = (answer, one, said, date) => {
   return answer.commitment === OFFER.accepted && prior && !prior.me && !prior.declined && words(prior.text).includes(quote);
 };
 
+// A move can mention several names (the person, club and new place).
+// Prefer the group the player named over a label invented by the reader.
+function meetingChange(answer, person, who, said) {
+  const hours = meetingsWith(person, who);
+  const title = namedMeeting(said);
+  const rename = Boolean(title && /\b(?:rename|instead|from now on)\b/iu.test(said));
+  const target = title && !rename ? title : answer.which && answer.which !== "none" ? answer.which : answer.meeting;
+  let current = hours.find(hour => meetingKey(hour.meeting) === meetingKey(target));
+  if (rename || !title && /\b(?:move|reschedule|switch|instead|change|cancel|end)\b/iu.test(said)) {
+    const words = value => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+    const old = words(String(said).replace(/\b(?:rename|move|switch) (.+?) to .+/iu, "$1"));
+    const matches = hours.filter(hour => (" " + old + " ").includes(" " + words(hour.meeting).replace(/^the /u, "") + " "));
+    if (matches.length === 1) current = matches[0];
+    else if (!current && hours.length === 1 && /\b(?:move|rename|reschedule) (?:it|our meeting|the meeting)\b/iu.test(said)) current = hours[0];
+  }
+  const meeting = title || current?.meeting || text(answer.meeting, 80);
+  const which = current?.meeting ?? (!title && answer.which !== "none" ? answer.which : undefined);
+  const what = meetingKey(answer.activity) === meetingKey(answer.meeting) ? "" : text(answer.activity, 120);
+  return { which, meeting, what, ...(rename ? { rename: true } : {}) };
+}
+
 export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow, letters } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one?.animal && !animalTurn(answer?.says)) return null;
   const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
   const venue = invitationVenue(said);
   if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true, venue })) return null;
+  if (contradictsHandoff(person, one, date, told, said)) return null;
   if (wrongLessonDate(life, person, date, said, who, told)) return null;
   if (studyConflict(life, person, { date }, told, { focus: said, advice: true, who })) return null;
   if (wrongInvitation(told, talkSetting(person, one, { life, date, storyNow, letters }))) return null;
@@ -535,8 +563,8 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
   const conditional = answer.answer === "says yes on a condition";
   // A reminder is not a change. Resolve names against this speaker's own
   // agreements, so two people can have identically named meetings.
-  const target = answer.which && answer.which !== "none" ? answer.which : answer.meeting;
-  const which = meetingsWith(person, who).find((hour) => meetingKey(hour.meeting) === meetingKey(target))?.meeting;
+  const change = meetingChange(answer, person, who, said);
+  const { which } = change;
   const stopped = answer.stops ? meetingsWith(person, who).find((hour) => hour.meeting === answer.stops)?.meeting : "";
   const weekly = !stopped && answer.settled === SETTLED.weekly && (yes || (conditional && WEEKDAYS.includes(answer.weekday)));
   const ending = stopped || (answer.settled === SETTLED.end && which && (yes || conditional));
@@ -549,7 +577,7 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
     ...(refused ? { declined: true } : {}),
     says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported || reveals(answer.remembers) ? "" : text(answer.remembers, 180), wants: unsupported || reveals(answer.wants) || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && !reveals(answer.agreed) && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
-    ...(weekly && !reveals(answer.meeting, answer.activity, answer.where, answer.others) ? { meeting: { which, meeting: text(answer.meeting, 80), what: text(answer.activity, 120), weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
+    ...(weekly && !reveals(change.meeting, change.what, answer.where, answer.others) ? { meeting: { ...change, weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
     ...(ending ? { meeting: { which: stopped || which, end: true } } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${person.name} hands`) ? { money: "gives" } : {}),
     ...(named && !refused && String(answer.money ?? "").startsWith(`${one.name} hands`) ? { money: "gets" } : {}),
