@@ -180,6 +180,53 @@ const DIFFERENT = "otherwise, by what was done";
 const PLAN_RESULTS = ["done", "done in part", "turned down"];
 const alternatives = point => list(point.otherwise).map(way => text(way, 140)).filter(Boolean);
 const writtenEnding = point => text(point.now?.how && point.now.how !== AS_MEANT ? point.now.how : point.truth, 900);
+
+// Two different narrators handle an ending. Neither the keeper's private
+// outline nor a generated recap is evidence of the player's own words.
+// Check the original exchange, including the last action after it closed.
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+const speech = /\b(?:said|says?|saying|told|tell(?:s|ing)?|call(?:s|ed|ing)?|report(?:s|ed|ing)?|ask(?:s|ed|ing)?|warn(?:s|ed|ing)?|shout(?:s|ed|ing)?|accus(?:e[ds]?|ing)|nam(?:e[ds]?|ing)|reveal(?:s|ed|ing)?|announc(?:e[ds]?|ing)|admit(?:s|ted|ting)?|repl(?:y|ies|ied|ying)|whisper(?:s|ed|ing)?)\b/iu;
+const tokensOf = value => " " + passage(value) + " ";
+const namedWords = value => value.match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{M}]{2,}/gu) ?? [];
+export const endingReader = (person, page, { follow, point, approved = "" } = {}) => {
+  if (!person || !page) return value => value;
+  const lines = list(page.lines).filter(line => !line.secret);
+  const player = [person.name, ...lines.filter(line => line.me).map(line => line.says), page.plan, follow?.text];
+  const mine = player.map(value => tokensOf(splitWords(value).filter(part => part.kind !== "note").map(part => part.text).join(" ")));
+  const others = lines.filter(line => !line.me && line.who)
+    .flatMap(line => splitWords(line.says).filter(part => part.kind === "says").map(part => tokensOf(part.text)));
+  const visible = tokensOf([point?.opens, point?.seen, page.text, ...lines.filter(line => !line.me).flatMap(line => [line.who, line.says]), ...mine, approved].join(" "));
+  const actor = ["i", "you", passage(person.name), passage(person.name).split(" ")[0]].filter(Boolean);
+  const unknown = name => !visible.includes(tokensOf(name));
+  const hidden = point ? namedWords(writtenEnding(point)).filter(unknown).map(tokensOf) : [];
+  const safe = sentence => {
+    const quotes = [];
+    const prose = sentence.replace(/[“"][^”"]+[”"]|(?<!\p{L})['‘](?:[^'’]|['’](?=\p{L}))+['’](?!\p{L})/gu, quote => {
+      quotes.push(tokensOf(quote));
+      return " ";
+    });
+    const words = passage(prose);
+    if (!actor.some(name => words.startsWith(name + " "))) return true;
+    const verb = speech.exec(prose);
+    if (!verb || /\b(?:was|is|were|are|been|being|be|got)\s*$/iu.test(prose.slice(0, verb.index))) return true;
+    if (quotes.some(quote => !mine.some(line => line.includes(quote)))) return false;
+    const claim = prose.slice(verb.index + verb[0].length).split(/[,;]/u)[0];
+    // Someone becomes a named culprit. Even a name that later appears
+    // in the newspaper cannot be inserted into an earlier warning.
+    if (namedWords(claim).some(name => unknown(name) && (!point || hidden.includes(tokensOf(name))))) return false;
+    // A compound phrase spoken only by the other party can be repeated
+    // by the narrator, but not assigned to the player as an insult.
+    for (const [, pair] of claim.matchAll(/(?=(?<!\p{L})(\p{L}{4,}[ -]\p{Ll}{4,})(?!\p{L}))/gu)) {
+      const phrase = tokensOf(pair);
+      if (others.some(line => line.includes(phrase)) && !mine.some(line => line.includes(phrase))) return false;
+    }
+    return true;
+  };
+  return (value, titleFor = "") => {
+    if (titleFor && hidden.some(name => tokensOf(value).includes(name) && !tokensOf(titleFor).includes(name))) return "";
+    return Array.from(sentences.segment(value), ({ segment }) => safe(segment) ? segment : "").join("").trim();
+  };
+};
 // What a page itself settles of the sheet: the one of its `of` that is named most after the player stepped in, the last of them where
 // it is a tie. (Read by the model, a boy whom three people had welcomed to Hufflepuff was a Slytherin.) Where they left it alone, it is
 // as it was meant.
@@ -224,7 +271,7 @@ const afterExchange = page => isPlayed(page) && text(page.turned, 400)
 // `fallen`: what of the story ahead is no longer so by this very page: [{ fact, words }].
 export const buildSettleRequest = (person, point, page, { follow = null, settles = null, fallen = [], storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
-    did: words(4, 220, `What ${person.name} did in it, by the page. "Nothing" if they did not act.`),
+    did: words(4, 220, `Only what ${person.name} actually did or said on the page or in their final attempt. Keep the original speaker and the limits of their knowledge. "Nothing" if they did not act.`),
     ...(settles?.of?.length && !settles.is ? { settled: pick(settles.of, `${settles.key}: what it comes to for ${person.name}, by who they are and what they said there.`) } : {}),
     ...(follow ? { went: pick(PLAN_RESULTS, `Judge this last attempt by ${person.name} in the current scene. It can fail. ${text(follow.text, 300)}`) }
       : page?.hangs ? { went: pick(PLAN_RESULTS, `Judge only ${person.name}'s own plan, independently of the story outcome. What did they achieve by their actual actions? Choose turned down for no success. Plan: ${text(saidOf(page, kind => kind !== "note"), 300)}`) } : {}),
@@ -240,19 +287,22 @@ export const buildSettleRequest = (person, point, page, { follow = null, settles
       differs: words(0, 260, "Only where it ended otherwise: what is so now that was not to be, in one or two sentences with names, for the keeper of the story. Else empty."),
     } : {}),
     // (It told the page over again, and broke off before the end: a girl drank cat hair, and nobody read what became of her.)
-    title: words(8, 90, "A headline from this life for what comes after the page."),
+    title: words(8, 90, "A headline about a visible consequence. No private identities or hidden causes."),
     told: follow
       ? words(60, 500, "In three short sentences: the immediate result of the player's last attempt, how the affected people recovered or were helped, then the final result they could see or learn of. No recap, secrets or later celebrations.")
       : fixedEnding(point, fallen)
       ? words(40, 360, `Tell the fixed result in two or three complete sentences in the past tense. Show who did what and what changed afterwards. Only what ${person.name} saw or was told. No hidden causes, recap or new choices for ${person.name}.`)
       : words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
   }) },
-  systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`,
+    `The outline and its alternatives are private. For did, title and told, respect what ${person.name} could observe. Someone else's words stay theirs. Never give the player extra dialogue, a name they did not give in a warning or an accusation they did not make. If the final outcome happened elsewhere, tell only the immediate visible consequence.`,
+    worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}${afterExchange(page)}${follow ? `\n\n[Final attempt, while still here, before the ending]\n${person.name}: ${text(follow.text, 300)}\nResolve this attempt first, once. Include its visible outcome in the ending. Skip the stages already played. End with the result of the incident itself, leaving later scheduled events for their own dates. Allow no other choices on the player's behalf.` : ""}`,
 });
 // { told, how, settled?, went?, dead: [name], changes }, or null.
-export const readSettled = (answer, point, { settles = null, fallen = [] } = {}) => {
-  const told = whole(answer?.told, 620, 680);
+export const readSettled = (answer, point, { settles = null, fallen = [], person, page, follow } = {}) => {
+  const visible = endingReader(person, page, { point, follow });
+  const told = visible(whole(answer?.told, 620, 680));
   if (!told) return null;
   // (Said by it to have ended otherwise, a death that was written was "otherwise" too, in other words, and compared again it was no
   // surer: it is otherwise where somebody lives or dies who was not to, or where one of the author's own turns has come about.)
@@ -261,8 +311,9 @@ export const readSettled = (answer, point, { settles = null, fallen = [] } = {})
   const deathChanged = dead.length !== list(point.dead).slice(0, 9).length;
   const differs = turned || (answer.ended === DIFFERENT && deathChanged ? whole(answer.differs, 260, 300) : "");
   const plan = PLAN_RESULTS.includes(answer.went) ? { went: WENT[answer.went] } : {};
-  const did = whole(answer.did, 220, 260);
-  return { told, ...plan, ...(text(answer.title, 90) ? { title: text(answer.title, 90) } : {}), ...(did.length > 12 && !NOTHING.test(did) ? { did } : {}), ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || (fallen.length ? whole(told, 300) : AS_MEANT), dead: differs && answer.ended === DIFFERENT ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
+  const did = visible(whole(answer.did, 220, 260));
+  const title = visible(text(answer.title, 90), told);
+  return { told, ...plan, ...(title ? { title } : {}), ...(did.length > 12 && !NOTHING.test(did) ? { did } : {}), ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || (fallen.length ? whole(told, 300) : AS_MEANT), dead: differs && answer.ended === DIFFERENT ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
 };
 
 // ---- The paper ------------------------------------------------------------------------------------------------------

@@ -138,3 +138,12 @@ test("a structured fallback retries just the offending story and keeps unrelated
     assert.ok(!animalInScene(answer.plan2, mute));
   }
 });
+
+test("an anonymous non-speaking animal is not a ban on all speakers beginning with an article", () => {
+  const bird = { name: "The bird", animal: true, speaks: false };
+  const mute = silentNames({}, [bird]);
+  assert.deepEqual(mute, [bird.name]);
+  assert.ok(animalSpeech("“Come in,” says the bird.", mute));
+  assert.ok(!animalSpeech("“Come in,” says the messenger.", mute));
+  assert.ok(!animalSpeech("“Come in,” says the bird.", silentNames({}, [{ ...bird, speaks: true }])));
+});

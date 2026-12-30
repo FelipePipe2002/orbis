@@ -148,6 +148,39 @@ test("a first, immediate attempt beside an active speaker belongs to the end of 
   assert.equal(readSettled({ told: "The rescue team arrived in time.", went: "done in part" }, fire).went, "part");
 });
 
+test("a warning cannot name a culprit supplied only in the hidden ending", () => {
+  const point = { ...fire, truth: "The fire was started by Calder. Orr died getting the crew out.", public: "Calder was treated for burns." };
+  const played = { ...page, plan: "", lines: [
+    { me: true, says: "Someone set the fire!" }, { who: "Ina", says: "Call for help." },
+  ] };
+  const follow = { text: "Right here with Ina, I warn the first guard that someone started the fire." };
+  const request = buildSettleRequest(mara, point, played, { follow });
+  assert.match(request.systemPrompt, /outline and its alternatives are private/);
+  assert.match(request.tool.schema.properties.did.description, /original speaker/);
+  const answer = { did: "Mara named Calder as the culprit.", title: "Calder's Arson",
+    told: "The guard came running. I immediately tell her that Calder started the fire, and she gives chase. The crew reached safety.",
+    went: "done", ended: AS_WRITTEN };
+  const result = readSettled(answer, point, { person: mara, page: played, follow });
+  assert.deepEqual(result, { told: "The guard came running. The crew reached safety.", went: "done", how: AS_WRITTEN, dead: fire.dead, changes: [] });
+  const named = { text: "Right here with Ina, I warn the guard that Calder started the fire." };
+  assert.equal(readSettled(answer, point, { person: mara, page: played, follow: named }).told, answer.told);
+  const told = "You warned the guard that someone started the fire, prompting her to call Calder. You were told that Calder had been rescued.";
+  assert.equal(readSettled({ told }, point, { person: mara, page: played, follow }).told, told);
+});
+
+test("a story recap cannot put another speaker's accusation in the player's mouth", () => {
+  const played = { ...page, lines: [
+    { me: true, says: "What did you call her?" },
+    { who: "Edmund Orr", says: "You are a rotten cheat, Mara!" },
+  ] };
+  const visible = "Orr sneered at Mara, calling her a rotten cheat.";
+  const claimed = "Mara Voss stepped up beside her teammate, calling him a rotten cheat.";
+  const read = () => readSettled({ told: claimed + " " + visible }, fire, { person: mara, page: played }).told;
+  assert.equal(read(), visible);
+  played.lines.push({ me: true, says: "You are a rotten cheat yourself!" });
+  assert.equal(read(), claimed + " " + visible);
+});
+
 test("a closed exchange supplies its actual last state after the story outline", () => {
   const point = { title: "The harbour", date: page.date, truth: "Ina swims to the shore and calls for help." };
   const end = { ...page, lines: [{ me: true, says: "Catch the rope!" }], turned: "Ina is trapped under a beam." };

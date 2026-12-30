@@ -377,3 +377,13 @@ test("where the player has written the beginning, the first page may speak of it
   const [page] = readPages(answer, [{ of: "opening", date: "1991-05-15", told: opening }]);
   assert.match(page.text, /I mean no harm/);
 });
+
+test("an explicit preparation precedes the named event on that day only", () => {
+  const person = normalizePerson({ name: "Lee Reed" });
+  const date = "2001-06-04";
+  const order = (text, point) => beatsOf(person, { plans: [{ text, comes: "You do.", date }], points: [{ date, ...point }] }).map(beat => beat.id);
+  assert.deepEqual(order("Before I board, I fasten my belt and head for the ferry.", { seen: "The ferry runs aground." }), ["p0", "s0"]);
+  assert.deepEqual(order("Before the recital begins, I check the keys.", { part: "evening", title: "Recital", seen: "It begins." }), ["p0", "s0"]);
+  assert.deepEqual(order("Before I eat, I check the keys.", { title: "Recital", seen: "It begins." }), ["s0", "p0"]);
+  assert.deepEqual(order("Before boarding the ferry, I buy a ticket.", { date: "2001-06-03", seen: "The ferry runs." }), ["s0", "p0"]);
+});

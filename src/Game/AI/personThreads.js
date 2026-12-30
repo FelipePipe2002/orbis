@@ -24,6 +24,7 @@ const PAGES_MOST = 12;
 const NOW = Object.freeze({ same: "they do not touch it", moved: "it has moved on", over: "it is over: done, given back, answered, or come to nothing" });
 const OPEN = "an outstanding commitment or assigned task";
 const UNSETTLED = "another unresolved matter";
+const DEBT = "a debt still owed or a loan still held";
 const NO_DAY = "no day";
 const LATER = "later than these";
 const visiblePages = unread => [...unread.pages, ...unread.played].filter(visibleRecord).slice(-PAGES_MOST);
@@ -84,7 +85,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
         ...(pages.some(page => list(page.lines).some(line => visibleRecord(line) && line.me)) ? {
           after: words(0, 200, "In the later scene, what did the player actually do about this? Copy the LAST clause showing the result after the player stepped in. Look for the same object even if the action uses different words. Empty if untouched."),
         } : {}),
-        status: pick([OPEN, UNSETTLED, "completed, declined or answered", "advice, intention or speculation", "nothing"], "Classify the final outcome. If they get the result early it is completed, even if originally promised for later. A failed attempt can still leave a task outstanding."),
+        status: pick([OPEN, UNSETTLED, "completed, declined or answered", "advice, intention or speculation", DEBT, "only for that scene or day", "nothing"], "Classify at the end of the last day. Leave out passing directions, actions in progress and immediate danger. For an unresolved matter quote what makes it last beyond that scene. Skip elapsed arrangements, but keep debts still owed. An early result is completed. A failed attempt may still leave a task outstanding."),
         who: words(0, 60, "Who waits for it or is behind it, by name. Empty if nobody."),
         ...(sources.some((on) => on !== date) ? { source: pick(["", ...sources], "Which page or conversation first gives this task? Give the date it was said. Empty if unclear.") } : {}),
         day,
@@ -120,7 +121,7 @@ const spoken = unread => [
   ...visiblePages(unread).flatMap(page => {
     const lines = [...(page.lines?.length ? page.lines : [{ says: page.text }]), { says: page.turned }]
       .filter(line => visibleRecord(line) && !line.declined && line.says)
-      .map(line => ({ date: page.date, body: passage(publicText(line.says)), me: line.me }));
+      .map(line => ({ date: page.date, body: passage(publicText(line.says)), me: line.me, pending: Boolean(page.hangs || page.could?.length) }));
     const at = lines.findIndex(line => line.me);
     const after = at > 0 ? lines.slice(at) : [];
     return lines.map((line, index) => index < at ? { ...line, after } : line);
@@ -194,7 +195,7 @@ const verifiedChange = (one, words, unread, due, language, summary = "") => {
 // Keep the speaker's date. A generated summary cannot supply evidence for
 // its own deadline, and a question cannot become a promise by dropping '?'.
 const freshSource = (said, records, source, player, language) => {
-  if (![OPEN, UNSETTLED].includes(said.status)) return null;
+  if (![OPEN, UNSETTLED, DEBT].includes(said.status)) return null;
   const quote = unwrapped(passage(said.evidence));
   if (!quote) return null;
   const found = records.findLast(line => (!source || line.date === source) && line.body.split(/(?<=[.!?。！？]["»]?)\s+/u)
@@ -216,6 +217,35 @@ const statedDay = (quote, on, proposed, language) => {
   const weekday = dayName(proposed).split(" ")[0].toLowerCase();
   const named = days > 0 && days < 7 && quote.split(/[^\p{L}]+/u).includes(weekday);
   return named || dateIn(quote, on, proposed, language) ? proposed : "";
+};
+// A long skip can read an invitation for the first time weeks after it
+// expired. Only a real debt may outlive that date on first reading. Debts
+// already on the books are handled separately by verifiedChange.
+const stillOpen = (said, quote, line, date, due, language) => {
+  const earlier = line.date && date && compareGameDates(line.date, date) < 0;
+  const english = !language || /^en(?:glish|[-_].*)?$/i.test(language);
+  const debt = english ? /\b(?:owes?|debt|unpaid|repay(?:ment)?|pay (?:\w+ )?back|borrowed|lent|loaned|on loan|still outstanding)\b/.test(quote)
+    : said.status === DEBT;
+  if (debt) return true;
+  if (said.status === DEBT) return false;
+  if (due) return !date || compareGameDates(due, date) >= 0;
+  if (!english) return true;
+  if (earlier && /\b(?:today|tonight|this (?:morning|afternoon|evening))\b/.test(quote + " " + passage(said.what))) return false;
+  if (/\b(?:tomorrow|next (?:week|month|year|term|season)|every (?:day|week|month)|from now on)\b/.test(quote)) return true;
+  if (/\b(?:stay|wait|stand|remain) (?:right )?(?:here|there|back|still|put|outside|inside)\b/.test(quote)) return false;
+  // A pending page can stop in the middle of an action. The action
+  // belongs there, even when the writer predicts trouble afterwards.
+  if (said.status === UNSETTLED) {
+    // "Next time!" gives neither an object nor a reason for a dispute.
+    const incidental = wordsOf([said.who, "next time today tonight morning evening get take keep make give"].join(" "));
+    const topic = wordsOf(said.what);
+    const lasts = /\b(?:still|ongoing|unresolved|unknown|missing|lost|stolen|mystery|unsolved|unanswered|secret|invitation|invites?|please come|dispute|refuses?|promises?|agreed)\b/.test(quote);
+    if ((line.pending || earlier) && !lasts) return false;
+    // A note can say "please come" while the surrounding narration
+    // identifies who sent the invitation and where it was found.
+    return wordsOf(lasts ? line.body : quote).some(word => !incidental.includes(word) && topic.includes(word));
+  }
+  return true;
 };
 // The preset can name things the player hasn't encountered yet. Check
 // compound proper names without teaching the reader those names or
@@ -264,11 +294,9 @@ export const readThreads = (answer, person, { date = "", language = "", life } =
     // A legacy reply to an uninterrupted page can still be read. Once the
     // player has intervened, the old account alone can no longer bind them.
     const check = interacted || said.status !== undefined || said.evidence !== undefined;
-    if (check) {
-      const line = freshSource(said, records, source, person.name, language);
-      if (!line) continue;
-      source = line.date;
-    }
+    const line = check && freshSource(said, records, source, person.name, language);
+    if (check && !line) continue;
+    if (line) source = line.date;
     const what = toPlayer(whole(said.what, 180), source || date);
     if (nothing(what) || introducesItem(what)) continue;
     const proposed = dates.get(said.day) || "";
@@ -277,7 +305,10 @@ export const readThreads = (answer, person, { date = "", language = "", life } =
     if (check) {
       const booked = proposed && appointmentsOf(person).some(one => one.day === proposed
         && (!who || label(who) === label(one.who)) && label(said.evidence).includes(label(one.text)));
-      due = said.status === OPEN ? statedDay(passage(said.evidence), source || date, proposed, language) || (booked ? proposed : "") : "";
+      const quote = passage(said.evidence);
+      const when = statedDay(quote, source || date, proposed, language) || (booked ? proposed : "");
+      if (!stillOpen(said, quote, line, date, when, language)) continue;
+      due = said.status === UNSETTLED ? "" : when;
     }
     const next = { what, who, due, else: nothing(text(said.else)) || introducesItem(said.else) ? "" : toPlayer(whole(said.else, 220)) };
     if (next.due && !supportedAtAppointment(next, person, unread, language)) continue;

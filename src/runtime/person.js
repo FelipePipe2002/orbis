@@ -190,7 +190,7 @@ const normalizeKnown = (raw) => {
     // How much closer they have come on the last day they did (grownBy).
     ...(clean(raw.risen?.date, 20) ? { risen: { date: clean(raw.risen.date, 20), by: Math.max(0, sum(raw.risen.by)) } } : {}),
     // How they write and talk, and what they call the player's person.
-    ...(clean(raw.voice?.way) ? { voice: { way: clean(raw.voice.way, 230), calls: clean(raw.voice.calls, 40) } } : {}),
+    ...(clean(raw.voice?.way) || clean(raw.voice?.calls) ? { voice: { way: clean(raw.voice.way, 230), calls: clean(raw.voice.calls, 40) } } : {}),
     // What they are good at, asked with it; none until then.
     ...(list(raw.skills).length ? { skills: normalizeSkills(raw.skills) } : {}),
     // What has happened in their own life. `known`: the player's person has heard of it.
@@ -352,7 +352,16 @@ export const normalizePerson = (raw) => {
 };
 
 // As the AI is told how somebody writes and talks.
-export const voiceTold = (one, name) => (one?.voice ? ` You write and talk ${one.voice.way}.${one.voice.calls ? ` You call ${name} "${one.voice.calls}", now and then.` : ""}` : "");
+export const addressFor = (one, name) => {
+  const calls = one?.voice?.calls;
+  if (/^(?:by (?:the |their )?)?(?:surname|last name|family name)$/i.test(calls)) return name.split(" ").at(-1);
+  if (!calls || /^(?:by (?:the |their )?)?(?:first|given) name$/i.test(calls)) return name.split(" ")[0];
+  return calls;
+};
+export const voiceTold = (one, name) => [
+  one?.voice?.way ? ` You write and talk ${one.voice.way}.` : "",
+  one?.voice?.calls ? ` You call ${name} "${addressFor(one, name)}", now and then.` : "",
+].join("");
 
 // What somebody is to the player, on a screen: "neighbour" (Lucia had read "his neighbour").
 export const whatTheyAre = (one) => clean(one?.is, 80).replace(/^(?:his|her|their)\s+/i, "");

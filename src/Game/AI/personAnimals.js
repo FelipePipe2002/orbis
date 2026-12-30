@@ -18,7 +18,7 @@ export const silentNames = (person, cast = []) => {
   // A shortened name is safe only if it cannot also mean a human.
   for (const name of [...mute]) {
     const first = name.split(" ")[0];
-    if (first.length > 1 && !others.has(key(first))) mute.add(first);
+    if (first.length > 1 && !/^(?:the|an|la|el|le|les|los|las|der|die|das)$/iu.test(first) && !others.has(key(first))) mute.add(first);
   }
   return [...mute];
 };

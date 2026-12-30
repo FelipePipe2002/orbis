@@ -1,5 +1,5 @@
 /*! Orbis — edit a scenario's cast and story without rebuilding its world, AGPL-3.0-or-later (see LICENSE). */
-import { compareGameDates, isGameDate } from "./gameDates.js";
+import { compareGameDates, isGameDate, normalizeGameDate } from "./gameDates.js";
 import { additiveEnabled, fieldDefault, fieldType, fieldValue, MAX_FIELDS, MAX_GAUGES, MAX_VALUE, validLabel } from "./lifeProfile.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -32,32 +32,49 @@ export const addLifeRow = (draft, kind, date, original) => {
     return { ...draft, [kind]: [...draft[kind], row] };
 };
 
-// A name is a reference in some parts of a scenario. IDs are references
-// in others. Never silently detach a condition, a contact or a scene.
+const background = ["about", "keeps", "friends"];
+const calendar = ["gone", "school"];
+const dated = [...background, ...calendar, "affiliations", "relationships", "roles"];
+const spelling = name => fold(name).replace(/\s+/g, " ");
+
+// An ID-only link protects the person from deletion, but survives a
+// rename. Only lock the name when a rule actually uses that spelling.
+export const linkedCastName = (draft, original, name) => {
+    const key = spelling(name);
+    if (!key) return false;
+    const matches = value => spelling(value) === key;
+    const has = values => list(values).some(matches);
+    return draft.story.some(point => has(point.who) || has(point.but) || has(point.elsewhere)
+        || matches(point.leaves?.who) || matches(point.returns?.who) || has(point.leaves?.company)
+        || has(Object.keys(point.sets?.meant ?? {})))
+        || draft.cast.some(({ value }) => list(value.play?.people).some(contact => matches(contact?.name))
+            || has(Object.keys(value.feels ?? {}).filter(target => target !== "all")))
+        || list(original?.standings).some(cup => matches(cup.rival))
+        || list(original?.scenes).some(scene => has(scene.with));
+};
+
 export const linkedInLife = (draft, original, kind, row) => {
     if (kind === "sheet" || kind === "gauges") {
         const key = clean(kind === "sheet" ? row.key : row.name);
         if (!key) return false;
         if (draft.cast.some(({ value }) => Object.hasOwn(value.play?.[kind] ?? {}, key))) return true;
-        return kind === "sheet" && (draft.cast.some(({ value }) => Object.hasOwn(value.play?.meant ?? {}, key))
+        return kind === "sheet" && (draft.cast.some(({ value }) => Object.hasOwn(value.play?.meant ?? {}, key)
+            || row.tag && list(value.affiliations).some(entry => spelling(entry?.key) === spelling(key)))
             || draft.story.some(point => point.sets?.key === key)
             || list(draft.sheet).some(field => field.when?.key === key)
             || clean(original?.stages?.place?.lives).includes("{" + key + "}"));
     }
     if (kind === "story") {
         return draft.story.some(point => list(point.rests).includes(row.id))
-            || draft.cast.some(({ value }) => [value.until, value.by, ...list(value.gone).map(item => item.by)].includes(row.id))
+            || draft.cast.some(({ value }) => [value.until, value.by, value.diesIn].includes(row.id)
+                || dated.some(field => list(value[field]).some(item => clean(item?.by) === row.id)))
             || list(original?.facts).some(fact => fact.by === row.id);
     }
-    const name = clean(row.value.name);
-    if (!name) return false;
-    const has = values => list(values).includes(name);
-    return draft.story.some(point => has(point.who) || has(point.but) || has(point.elsewhere) || list(point.meets).includes(row.id)
-        || [point.leaves?.who, point.returns?.who].includes(name) || has(point.leaves?.company) || Object.hasOwn(point.sets?.meant ?? {}, name))
-        || draft.cast.some(({ value }) => list(value.play?.people).some(contact => contact.id === row.id || contact.name === name)
-            || Object.hasOwn(value.feels ?? {}, name))
-        || list(original?.standings).some(cup => cup.rival === name)
-        || list(original?.scenes).some(scene => list(scene.with).includes(row.id) || has(scene.with));
+    return draft.story.some(point => list(point.meets).includes(row.id))
+        || draft.cast.some(({ value }) => list(value.play?.people).some(contact => contact?.id === row.id)
+            || list(value.relationships).some(entry => clean(entry?.id) === row.id))
+        || list(original?.scenes).some(scene => list(scene.with).includes(row.id))
+        || [row.value.name, ...list(row.value.aliases)].some(name => linkedCastName(draft, original, name));
 };
 
 const skillsError = "Each skill needs a unique name and a level from 0 to 100.";
@@ -65,6 +82,136 @@ const different = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
 const level = value => (typeof value === "number" || clean(value)) && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
 const choicesOf = field => list(field.of).map(clean).filter(Boolean);
 const definitionName = (row, kind) => clean(kind === "sheet" ? row.key : row.name);
+
+const aliasError = "Give each person distinct aliases that differ from every full name in the cast.";
+const castLinksError = "Remove links to this person or alias before changing the name or deleting it.";
+const castDateError = "Check the dates in Cast. Use valid dates in order, or a pair of month and day values for a yearly period.";
+const feelingError = "Trust must be a whole number from 0 to 100.";
+const detailError = "Complete or remove each unfinished entry in Cast.";
+const blank = value => value == null || typeof value === "string" && !clean(value);
+const words = value => clean(value).replace(/\s+/g, " ");
+const put = (object, key, value) => {
+    if (blank(value)) delete object[key];
+    else object[key] = value;
+};
+const groups = { voice: ["way", "calls"], reactions: ["danger", "misconduct"], feels: ["all"] };
+
+// A range can cross New Year if it repeats every year. Full dates can
+// cross the BC/AD boundary, so never compare those as strings.
+const yearlyDay = date => /^\d\d-\d\d$/.test(date) && isGameDate("2000-" + date);
+const dateFields = (row, fields, yearly, old) => {
+    for (const key of fields) {
+        if (old && row[key] === old[key]) continue;
+        if (blank(row[key])) delete row[key];
+        else if (yearly && yearlyDay(clean(row[key]))) row[key] = clean(row[key]);
+        else if (isGameDate(clean(row[key]))) row[key] = normalizeGameDate(row[key]);
+        else return false;
+    }
+    const [first, last] = fields.map(key => row[key]);
+    if (yearlyDay(first) || yearlyDay(last)) return yearlyDay(first) && yearlyDay(last);
+    return !isGameDate(first) || !isGameDate(last) || compareGameDates(first, last) <= 0;
+};
+
+function checkEntry(entry, field, draft, id) {
+    if (!dateFields(entry, ["from", "to"], true)) return castDateError;
+    if (!blank(entry.by) && !draft.story.some(point => point.id === clean(entry.by))) return "Choose an existing story event for each link in Cast.";
+    put(entry, "by", clean(entry.by));
+    if (calendar.includes(field)) {
+        if (!entry.from && !entry.to && !entry.by) return "Give each attendance or absence a date or a story event.";
+    } else if (field === "affiliations") {
+        if (!clean(entry.key) || !clean(entry.value)) return "Give each affiliation a label and a value.";
+        entry.key = clean(entry.key);
+        entry.value = clean(entry.value);
+    } else {
+        if (!clean(entry.text)) return detailError;
+        entry.text = clean(entry.text);
+    }
+    if (field === "relationships") {
+        entry.id = clean(entry.id);
+        if (!entry.id || entry.id === id || !draft.cast.some(other => other.id === entry.id)) return "Choose another person in the cast for each relationship.";
+        if (!blank(entry.feels) && !level(entry.feels)) return feelingError;
+        put(entry, "feels", blank(entry.feels) ? undefined : Number(entry.feels));
+    }
+    if (field === "roles") {
+        if (!blank(entry.minStage) && (typeof entry.minStage !== "number" && !clean(entry.minStage)
+            || !Number.isSafeInteger(Number(entry.minStage)) || Number(entry.minStage) < 0)) return "The minimum stage must be a whole number of zero or more.";
+        if (!blank(entry.requires) && !clean(entry.requires)) return detailError;
+        put(entry, "minStage", Number(entry.minStage) || undefined);
+        put(entry, "requires", words(entry.requires));
+    }
+    return "";
+}
+
+// Validate and prepare the same copy. Imported rows may use extensions,
+// old date spellings or a plain string. Adding a sibling must leave those
+// rows intact, even if a deletion changed their position in the array.
+function checkPerson(person, old, draft, id) {
+    if (person.name !== old?.name || !old) {
+        person.name = clean(person.name);
+        if (draft.cast.some(other => other.id !== id && spelling(other.value.name) === spelling(person.name))) return "Use a different name for each person.";
+        if (draft.cast.some(other => list(other.value.aliases).some(alias => spelling(alias) === spelling(person.name)))) return aliasError;
+    }
+    if (person.from !== old?.from || person.born !== old?.born) {
+        if (!dateFields(person, ["born", "from"], false, old)) return castDateError;
+    }
+    for (const field of ["animal", "speaks"]) {
+        if (person[field] === old?.[field]) continue;
+        if (person[field] == null) delete person[field];
+        else if (typeof person[field] !== "boolean") return detailError;
+    }
+    for (const field of ["manner", "guardian", "appearance"]) {
+        if (person[field] === old?.[field]) continue;
+        if (!blank(person[field]) && !clean(person[field])) return detailError;
+        put(person, field, clean(person[field]));
+    }
+    for (const [key, fields] of Object.entries(groups)) {
+        if (!different(person[key], old?.[key])) continue;
+        if (person[key] != null && !record(person[key])) return detailError;
+        const group = { ...person[key] };
+        for (const field of fields) {
+            const value = group[field];
+            if (value === old?.[key]?.[field]) continue;
+            if (blank(value)) delete group[field];
+            else if (key === "feels") {
+                if (!level(value)) return feelingError;
+                group[field] = Number(value);
+            } else if (clean(value)) group[field] = clean(value);
+            else return detailError;
+        }
+        put(person, key, Object.keys(group).length ? group : undefined);
+    }
+    for (const field of ["aliases", "qualifications", ...dated]) {
+        if (!different(person[field], old?.[field])) continue;
+        if (person[field] != null && !Array.isArray(person[field])) return detailError;
+        const rows = list(person[field]);
+        if (field === "aliases" || field === "qualifications") {
+            if (rows.some(row => typeof row !== "string")) return detailError;
+            const names = new Map();
+            for (const name of rows.map(words).filter(Boolean)) {
+                const key = spelling(name);
+                if (field === "aliases" && (names.has(key) || draft.cast.some(other => spelling(other.value.name) === key))) return aliasError;
+                if (!names.has(key)) names.set(key, name);
+            }
+            put(person, field, names.size ? [...names.values()] : undefined);
+            continue;
+        }
+        const prior = new Set(list(old?.[field]).map(row => JSON.stringify(row)));
+        const next = [];
+        for (const row of rows) {
+            if (prior.has(JSON.stringify(row))) next.push(row);
+            else if (background.includes(field) && clean(row)) next.push(clean(row));
+            else {
+                if (!record(row)) return detailError;
+                const entry = { ...row };
+                const error = checkEntry(entry, field, draft, id);
+                if (error) return error;
+                next.push(entry);
+            }
+        }
+        put(person, field, next.length ? next : undefined);
+    }
+    return "";
+}
 
 // Preserve advanced fields, even ones from an older scenario format. The
 // author should be able to adjust one stat without changing other entries.
@@ -146,16 +293,49 @@ const profileProblem = (original, draft) => {
     return "";
 };
 
-export const lifeProblem = (original, draft, start) => {
+function checkLife(original, draft, start, prepared) {
     if (!draft) return "";
     const problem = profileProblem(original, draft);
     if (problem) return problem;
+    // Deleting a target changes none of the rows referring to it. Check
+    // the remaining links separately from validation of edited entries.
+    const cast = new Map(draft.cast.map(row => [row.id, row.value]));
+    for (const [id, value] of Object.entries(original?.cast ?? {})) {
+        const next = cast.get(id);
+        if (!next) {
+            if (linkedInLife(draft, original, "cast", { id, value })) return castLinksError;
+            continue;
+        }
+        if (clean(value.name) !== clean(next.name) && linkedCastName(draft, original, value.name)) return castLinksError;
+        if (different(next.aliases, value.aliases) && list(value.aliases).some(alias =>
+            !list(next.aliases).some(name => spelling(name) === spelling(alias)) && linkedCastName(draft, original, alias))) return castLinksError;
+    }
+    const events = new Set(draft.story.map(point => point.id));
+    for (const point of list(original?.story)) {
+        if (point.id && !events.has(point.id) && linkedInLife(draft, original, "story", point)) {
+            return "Remove the links to this story event before deleting it.";
+        }
+    }
     for (const { id, value, skills } of draft.cast) {
         const old = original?.cast?.[id];
         if (!skills && !different(value, old)) continue;
-        if (!clean(value.name) || !clean(value.is)) return "Name each person and give them a role.";
-        if (draft.cast.some(other => other.id !== id && fold(other.value.name) === fold(value.name))) return "Use a different name for each person.";
-        if (value.play && different(value.play, old?.play) && (!clean(value.play.town) || !value.born &&
+        if ((!old || value.name !== old.name) && !clean(value.name) || (!old || value.is !== old.is) && !clean(value.is)) return "Name each person and give them a role.";
+        const person = { ...value };
+        if (different(person.requiredIn, old?.requiredIn)) {
+            const ids = list(person.requiredIn);
+            if (person.requiredIn != null && !Array.isArray(person.requiredIn) ||
+                ids.some(key => !clean(key) || !list(original?.scenes).some(scene => scene.id === key))) return detailError;
+            put(person, "requiredIn", ids.length ? [...new Set(ids)] : undefined);
+        }
+        const error = checkPerson(person, old, draft, id);
+        if (error) return error;
+        prepared?.set(id, person);
+        const opening = old?.play ? person.play?.from || start : start;
+        if (person.play && isGameDate(opening) && ["born", "from"].some(key =>
+            (!old?.play || person[key] !== old[key]) && isGameDate(person[key]) && compareGameDates(person[key], opening) > 0)) {
+            return "A playable person must be born and available by their starting date.";
+        }
+        if (value.play && (different(value.play, old?.play) || old?.born && !person.born) && (!clean(value.play.town) || !person.born &&
             (!Number.isInteger(Number(value.play.age)) || Number(value.play.age) < 1 || Number(value.play.age) > 120))) {
             return "A playable person needs a starting town and an age from 1 to 120.";
         }
@@ -191,11 +371,14 @@ export const lifeProblem = (original, draft, start) => {
         }
     }
     return "";
-};
+}
+
+export const lifeProblem = (original, draft, start) => checkLife(original, draft, start);
 
 export function lifePatch(original, draft, start) {
     if (!draft) return {};
-    const problem = lifeProblem(original, draft, start);
+    const prepared = new Map();
+    const problem = checkLife(original, draft, start, prepared);
     if (problem) throw new Error(problem);
     const life = { ...original };
     for (const kind of ["sheet", "gauges"]) {
@@ -218,8 +401,8 @@ export function lifePatch(original, draft, start) {
     if (draft.cast.length || original?.cast) {
         life.cast = Object.fromEntries(draft.cast.map(({ id, value, skills }) => {
             const old = original?.cast?.[id];
-            if (!skills && !different(value, old)) return [id, value];
-            const person = { ...value, name: clean(value.name) };
+            if (!prepared.has(id)) return [id, value];
+            const person = prepared.get(id);
             if (skills) person.skills = Object.fromEntries(skills.map(({ name, value: level, raw }) =>
                 [clean(name), record(raw) ? { ...raw, value: Number(level) } : Number(level)]));
             if (person.play && different(person.play, old?.play)) {

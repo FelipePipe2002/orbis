@@ -11,21 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P2. Give non-playable characters an editable personality and calendar
-
-Nell Calder's 1991 school campaign uses a preset with 52 named people. Only 24 have a playable start. The editor already lets an author add a person without making them playable, but the form leaves out much of the characterization in the imported records. A name and a role leave the model to guess how a teacher or classmate speaks and what they know.
-
-- In `LifeWorldEditor.jsx` and `runtime/lifeEditor.js`, expose manner, voice, forms of address, aliases, dated public background, private knowledge, affiliation and absences for anyone in the cast. A boarding house, team or department should work without a playable start. Let an author preview what a stranger and a friend would know on a given date.
-- Done when an author can create a non-playable teacher or teammate, export and reopen the preset, then meet them in two fresh games. Verify their voice, whereabouts, relationships and knowledge against the record. A private motive stays private and an absent person cannot walk into a scene.
-
-Two separate failures appeared on 13 September. Neville worried about what his parents would say despite the scene prompt correctly identifying his grandmother as his guardian. His guardian is safe to mention, his private family history is not. Separately, the preset makes Harry a Seeker **and** best friends with Hermione on 10 September. His first flying lesson is on 12 September. Ron and Hermione's records start the friendship on 1 November, after the Halloween incident.
-
-- In the editor, preview both sides of dated relationships and flag facts active before an event that establishes them. Separate the team and friendship milestones, point each at its own outcome and check a timeline where one does not happen. For dialogue, check public family, appearance and address against the active cast record even when the model received the right information. Test a character raised by a guardian without disclosing why.
-
-On Halloween a second-year student served as a prefect, and McGonagall questioned whether an eleven-year-old was worth teaching. Let authors specify qualifications and minimum years for roles, plus characteristic responses to danger and misconduct. Compare a frightened pupil asking about an injured friend with the same pupil caught breaking a minor rule.
-
-On 5 March 1992 a student from the following intake appeared with his camera. The preset names him in a future event but has no dated cast entry for him. Let authors add a minor character without creating a playable start. Offer an audit of future participants missing an arrival, affiliation or absence. Test that a photographer can work at the school in March without bringing next September's class along.
-
 ### P3. Check a character's opening against what the player actually chose
 
 On 31 August 1991 Nell's mother picked up Nell's bicycle bell and claimed she needed it to keep a chain from slipping. The opening then made Nell promise to fetch it before offering the same promise as a response. The premise only established that Nell wanted to take something from home.
@@ -105,6 +90,8 @@ On 15 February the game put the same injured student back in the hospital wing u
 
 ### P9. Verify what happened in a scheduled event, separately from who saw it
 
+The cast calendar now gates linked facts on the recorded outcome. A recap can still contradict that outcome. In one archived ending the narrator called a destroyed object hidden. Check each consequence against the outcome without revealing its cause.
+
 On Christmas Day Harry looked into the mirror and saw only himself. On the 27th Nell revisited a bathroom instead of the empty classroom and still saw nothing. The world marked the mirror story complete as written, although the resolution never established the family encounter. At the next discovery, a book described a cure for death. A question to Hermione recovered the distinction between long life and resurrection.
 
 - Let authors give an event a short list of outcomes, the names and places that must stay consistent and conditions under which things can change. Distinguish a player who missed something from an event that ran differently. Do not put the hidden explanation in a witness's diary.
@@ -123,7 +110,7 @@ The local 35B run through 8 February took 46 prose calls for 14 pages. Replies t
 
 On 20 July an anonymous owl delivered a letter and held a conversation. A different draft kept the owl silent and let Dad speak. The preset describes the bird's behaviour but never makes it a contact. A holiday plan also got a reply from someone whose mail was being intercepted.
 
-- Let an author specify what a background creature can do in a particular world, including speech, without making it a contact. Use the same limits in the outline, page, follow-up, rewrite and any fallback. Test a regular bird, an established talking animal, a speaking device and an ordinary human messenger.
+- An author can mark a supporting character as a non-speaking animal. Scope generic descriptions like “the bird” to individual scenes when two creatures of the same kind have different abilities. Use the same limits in the outline, page, follow-up, rewrite and any fallback. Test a regular bird, an established talking animal, a speaking device and an ordinary human messenger.
 - Let ongoing events restrict delivery or availability without revealing why. If a message is intercepted it can be sent, but an answer from the intended recipient needs a viable route. Verify what each side can know across a long skip and in direct conversation.
 
 ### P12. Check recaps against the speakers and stop recycling props
@@ -142,7 +129,6 @@ The morning after Halloween the game made a petrified cat chase a drawing. Her o
 
 - Let an author link a participant's condition to a public outcome, with its own end event or date. Include named animals, bystanders and people without a playable start. Offer a preview of contradictory standing descriptions and missing participants. Let an injured student in a bed still receive a visitor when appropriate.
 - When someone returns, reconcile their own memories with the public news and the period they missed. A recovering student was caring for another patient in the library while both were immobilised. Her reply initially announced a prison escape two months early. A different draft was rejected for mentioning a teacher from the question and a headmaster named in that day's public news. Test fact by fact for confidentiality while still keeping actual private information out.
-- Declare everyone required by a recurring scene separately from its possible speakers. The January curfew scene described the caretaker's cat without naming her, and listed only the caretaker as a requirement. Test an absent secondary participant, a substitute and a later repeat after recovery. Let an author combine the usual holiday exclusions with a one-off absence.
 - Resolve a new condition only when the outcome happens, and only for those affected. Include the visible effect in relevant conversations, recaps and scenes, even on the day of the incident. Test a prevented attack, a visit, a conversation about the victim, a skip across the cure and undoing a rescue. Nobody should learn the hidden cause in the process.
 
 ### P14. Let concerns and temporary tasks end when the situation changes

@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-edit-cast",
+    kind: "minor",
+    date: "2027-01-20",
+    banners: [{
+      title: "Meet your cast",
+      items: [
+        "Edit anyone in your scenario, including people you can’t play as.",
+        "Describe how they act, how they speak and what others call them.",
+        "Choose what everyone knows about their past, what friends know and what stays private.",
+        "Set dates for relationships, group memberships and time away.",
+        "Pick a date to preview what a stranger or a friend would know.",
+        "Story endings reveal fewer secrets, and passing requests no longer linger as tasks.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-starting-contacts",
     kind: "minor",
     date: "2027-01-19",

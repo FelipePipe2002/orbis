@@ -17,6 +17,7 @@ import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity } from "../../runtime/lore.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { fitsCastQuotes } from "./castSpeech.js";
 import { absentOnPage, reactionsTo } from "./personPresence.js";
 import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
@@ -50,8 +51,8 @@ export const whoTold = (person) => asPublic(person, [
   describeSkills(person.skills).length ? `What they can do, as others would see it (never told as a level or a number):\n${describeSkills(person.skills).join("\n")}` : "",
 ].filter(Boolean).join("\n"));
 export const castTold = (person, others) => {
-  const known = person.people.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it says no word, and wears and carries nothing as people do." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
-  const rest = others.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}.${one.manner ? ` ${text(one.manner, 130)}` : ""}${one.says ? ` Speaks ${text(one.says, 90)}.` : ""}`);
+  const known = person.people.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}: ${feelingWord(one.feels)}.${one.portrait ? ` ${text(one.portrait, 400)}` : one.manner ? ` ${text(one.manner, 130)}` : ""}${one.voice?.way ? ` Talks: ${text(one.voice.way, 170)}` : ""}${one.note ? ` ${text(one.note, 640)}` : ""}${one.why?.text ? ` Lately: ${one.why.text}` : ""}${one.hides ? ` (For you alone, and on no page unless a note is about it. Hides: ${one.hides})` : ""}${one.animal ? " An animal: it says no word, and wears and carries nothing as people do." : ""}${one.far ? " Somewhere else in these days: writes at most." : one.away ? " Lives in another town: is there by phone or message, and in person only on a visit." : ""}`);
+  const rest = others.map((one) => `- ${one.name}, ${one.is}${one.belongs ? ` (${one.belongs})` : ""}.${one.manner ? ` ${text(one.manner, 130)}` : ""}${one.says ? ` Speaks ${text(one.says, 140)}.` : ""}${one.note || one.about ? ` ${text(one.note || one.about, 640)}` : ""}`);
   return asPublic(person, [known.length ? `[Whom you know. Include them only when they can be there]\n${known.join("\n")}` : "", rest.length ? `[Other people in this world. The event must explain who is present]\n${rest.join("\n")}` : ""].filter(Boolean).join("\n\n"));
 };
 
@@ -112,13 +113,29 @@ function withPayments(plans, balance) {
   });
 }
 
+// A dated event can be written before its own preparation when both
+// lack a time. Only order an explicit "before" tied to a same-day event.
+function beforeEvent(plan, points) {
+  const words = wordsOnly(plan.text || "");
+  const clause = words.match(/^before (?:I |we )?([^,.!?]{2,90})[,.:!]/iu)?.[1];
+  if (!clause) return {};
+  const travel = /^(?:board(?:ing)?|embark(?:ing)?|depart(?:ing)?|set(?:ting)? (?:off|out))\b/i.test(clause);
+  const anchors = (travel ? words : clause).toLowerCase().match(/\p{L}{4,}/gu) ?? [];
+  const event = points.find(point => {
+    if (point.date !== plan.date) return false;
+    const terms = new Set([point.title, point.where, point.sight || point.seen].join(" ").toLowerCase().match(/\p{L}+/gu));
+    return anchors.some(word => !/^(?:before|after|from|with|that|this|when|your|their|they|have|will|first|start|begin|starts|begins)$/.test(word) && terms.has(word));
+  });
+  return event ? { hour: HOUR_OF[event.part] ?? HOUR_OF.morning, preparation: true } : {};
+}
+
 export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [], balance = person.money } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
   ...points.map((point, index) => ({ id: `s${index}`, date: point.date, ...(HOUR_OF[point.part] !== undefined ? { hour: HOUR_OF[point.part] } : {}), told: `${point.where ? `${text(point.where, 120)}. ` : ""}${point.fetched ? `This concerns ${list(point.who).filter((who) => who !== person.name).slice(0, 3).join(", ")}, and they do not want to go into it without you: whoever of them is free to comes for you, says in a few hurried words what is going on and who is missing, and asks you to come along. ` : ""}${point.joined ? `It happens to ${list(point.who).filter((who) => who !== person.name).slice(0, 4).join(", ")}, and you are beside them: what they have found, hold or are asked stays theirs. ` : point.near === "mine" ? "" : "You are there, or near: "}${text(point.sight || point.seen, 900)}${point.near === "mine" && point.opens && !point.holds ? ` ${text(point.opens, 400)}` : ""}${point.settled ? ` And so it is settled: ${point.settled}` : ""}${point.plan ? ` ${setOutTo(point.plan)}` : ""}` })),
-  ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...(plan.day ? { appointment: true } : {}), ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
+  ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...beforeEvent(plan, points), ...(plan.day ? { appointment: true } : {}), ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
   ...acts.map((act, index) => (act.idea ? visitBeat(person, act, index) : { id: `a${index}`, date: act.date, told: `${act.who}${isOf(person, act.who) ? `, ${isOf(person, act.who)},` : ""} ${act.because ? `is let down by you. ${act.because}` : awayFrom(person, act.who) && !act.letter ? "lives in another town, and calls or writes, in the middle of something else." : act.letter ? `is somewhere else, and a letter comes from there, ${text(act.letter, 60)}: some of it is read, in their own words.` : "comes to you of their own accord, in the middle of something else."} It is about ${act.own ? `this, which has happened to them: ${act.own}` : `${act.about || "what they want"}${act.open ? `: “${text(act.open, 200)}”` : /^what this person wants/.test(act.about ?? "") ? `: ${text(list(person.people).find((one) => one.name === act.who)?.wants, 140)}` : ""}`}.${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.back ? ` Something old between you is touched: ${act.back.text}` : ""}` })),
   ...news.map((piece, index) => ({ id: `n${index}`, date: piece.date, told: piece.time ? `${piece.time.level < 2 ? `It is over, or nearly: ${piece.time.name}. What was missing or closed is there again, bit by bit.` : `It is seen everywhere by now: ${piece.time.name}. ${piece.time.seen}`} Seen of it: ${list(piece.time.signs).join(" ")}${piece.time.them ? ` For you: ${piece.time.them}` : ""}` : `Word of this reaches you, ${piece.way}, in two or three versions of which one is exaggerated: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)}` })),
-].map((beat) => ({ ...beat, told: toYou(beat.told, person), ...(beat.begins ? { begins: toYou(beat.begins, person) } : {}) })).sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9));
+].map((beat) => ({ ...beat, told: toYou(beat.told, person), ...(beat.begins ? { begins: toYou(beat.begins, person) } : {}) })).sort((a, b) => compareGameDates(a.date, b.date) || (a.hour ?? 9) - (b.hour ?? 9) || Number(Boolean(b.preparation)) - Number(Boolean(a.preparation)));
 
 // ---- How the days are laid out --------------------------------------------------------------------------
 
@@ -660,7 +677,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     if (strictAnimals && animalSpeech(items.get(at + index + 1), mute, quiet && Boolean(event.visitors?.length))) return [];
     if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
     const raw = pageToYou(toldToYou(rest.join("\n")), you);
-    if (absentOnPage(you, { date: event.date, text: raw }, life, storyNow)) return [];
+    if (absentOnPage(you, { date: event.date, text: raw, told: event.told }, life, storyNow) || !fitsCastQuotes(you, raw, { life, date: event.date, storyNow })) return [];
     if (event.correspondents && thereWrongly(raw, event.correspondents).length) return [];
     if (answersForYou(raw, event.told ?? "")) return [];
     const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;

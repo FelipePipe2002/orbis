@@ -1,7 +1,7 @@
 /*! Orbis — the world a scenario author edits, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addLifeRow, lifeDraft, lifePatch, lifeProblem, linkedInLife, skillsIn } from "./lifeEditor.js";
+import { addLifeRow, lifeDraft, lifePatch, lifeProblem, linkedCastName, linkedInLife, skillsIn } from "./lifeEditor.js";
 import { factsAhead, livesInWorld, personFromCast, storyDue, storyHolds, thereIn } from "./lifeWorld.js";
 import { castRows, startStats, withProfileChanges } from "./lifeProfile.js";
 
@@ -64,6 +64,169 @@ test("a five-person newsroom reaches the actual cast, calendar, visibility and p
     assert.deepEqual(due[1].rests, ["event-1"]);
     assert.equal(thereIn(life, due[0], person).some(one => one.name === "Mar Brown"), true);
     assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+});
+
+test("a non-playable editor can have a calendar, a voice, dated knowledge and a one-way relationship", () => {
+    const draft = newsroom();
+    Object.assign(draft.cast[4].value, {
+        manner: " Watches the door. ", voice: { way: " in clipped phrases ", calls: " kid " },
+        aliases: [" Chief  Dale ", "", "Flo"], born: "1982-1-1", from: " 2026-5-1 ",
+        guardian: " Her aunt ", appearance: " Green glasses ",
+        reactions: { danger: " Get everyone out. ", misconduct: " Ask for a correction. " },
+        qualifications: [" First  aid ", "first aid ", ""], feels: { all: "0", "Lou Lane": 24 },
+        about: [" Former photographer. ", { text: " Leads the desk. ", by: " event-1 ", from: "2026-5-2", to: "" }],
+        friends: [{ text: " She used to work nights. ", from: "", to: "2026-06-30" }],
+        keeps: [" Protected a source. "],
+        gone: [{ from: "12-20", to: "01-02" }], school: [{ from: start, to: "", by: "" }],
+        affiliations: [{ key: " Desk ", value: " City ", by: "event-1" }],
+        relationships: [{ id: "cast-2", text: " Her apprentice. ", feels: "75" }],
+        roles: [{ text: " Safety officer ", minStage: "2", requires: " First   aid ", by: "event-2" },
+            { text: " Pilot ", minStage: "0", requires: " Flight licence " }],
+    });
+    const before = structuredClone(draft);
+    const { life } = JSON.parse(JSON.stringify(lifePatch(undefined, draft, start)));
+    assert.deepEqual(draft, before);
+    assert.deepEqual(life.cast["cast-5"], {
+        name: "Flo Dale", is: "reporter", wants: "An interview with the mayor",
+        manner: "Watches the door.", voice: { way: "in clipped phrases", calls: "kid" },
+        aliases: ["Chief Dale", "Flo"], born: "1982-01-01", from: start, guardian: "Her aunt", appearance: "Green glasses",
+        reactions: { danger: "Get everyone out.", misconduct: "Ask for a correction." },
+        qualifications: ["First aid"], feels: { all: 0, "Lou Lane": 24 },
+        about: ["Former photographer.", { text: "Leads the desk.", by: "event-1", from: "2026-05-02" }],
+        friends: [{ text: "She used to work nights.", to: "2026-06-30" }], keeps: ["Protected a source."],
+        gone: [{ from: "12-20", to: "01-02" }], school: [{ from: start }],
+        affiliations: [{ key: "Desk", value: "City", by: "event-1" }],
+        relationships: [{ id: "cast-2", text: "Her apprentice.", feels: 75 }],
+        roles: [{ text: "Safety officer", minStage: 2, requires: "First aid", by: "event-2" },
+            { text: "Pilot", requires: "Flight licence" }],
+    });
+    assert.equal(life.cast["cast-2"].relationships, undefined);
+    assert.equal(personFromCast(life, "cast-5"), null);
+    assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+});
+
+test("a change preserves other imported cast details, including unknown attributes and old records", () => {
+    const original = { cast: {
+        lee: { name: " Lee ", is: "artist", voice: { way: " in rhyme ", calls: "dear", accent: "local" },
+            manner: " Reserved ", power: { source: "light" }, aliases: ["L", "L"], feels: { all: 101, Pat: 83 },
+            about: [{ text: "Old", by: "lost", source: 1 }, "  Former chef  "],
+            affiliations: [{ key: "Team", value: "Blue", code: 9 }], gone: [{ by: "lost" }] },
+        pat: { name: "Pat", role: "legacy" },
+    } };
+    const before = structuredClone(original);
+    const draft = lifeDraft(original);
+    const lee = original.cast.lee;
+    draft.cast[0].value = { ...lee, voice: { ...lee.voice, calls: " " }, guardian: " Aunt May ",
+        about: [...lee.about, { text: " Paints signs. " }],
+        affiliations: [{ ...lee.affiliations[0], value: " Red " }] };
+    draft.cast[1].value = { ...original.cast.pat, appearance: " Tall " };
+    const { life } = lifePatch(original, draft, start);
+    assert.deepEqual(original, before);
+    assert.deepEqual(life.cast.lee, { ...lee, voice: { way: " in rhyme ", accent: "local" }, guardian: "Aunt May",
+        about: [...lee.about, { text: "Paints signs." }], affiliations: [{ key: "Team", value: "Red", code: 9 }] });
+    assert.deepEqual(life.cast.pat, { ...original.cast.pat, appearance: "Tall" });
+    const clear = lifeDraft(life);
+    clear.cast[0].value = { ...life.cast.lee, guardian: "", feels: { ...lee.feels, all: "" }, gone: [] };
+    const saved = lifePatch(life, clear, start).life.cast.lee;
+    assert.equal("guardian" in saved, false);
+    assert.equal("gone" in saved, false);
+    assert.deepEqual(saved.feels, { Pat: 83 });
+});
+
+test("validate only changed details, including calendar ranges, numbers, aliases and event links", () => {
+    for (const changes of [
+        { born: "1999-02-29" }, { from: "2026-04-31" }, { born: "2026-07-01", from: start },
+        { aliases: ["Chief", "  ＣHIEF "] }, { aliases: ["Lou  lane"] }, { aliases: ["Flo Dale"] },
+        { feels: { all: "-1" } }, { feels: { all: "1.5" } },
+        { about: [{ text: " ", by: "event-1" }] }, { friends: [" "] }, { keeps: [{ text: "Fact.", by: "missing" }] },
+        { school: [{}] }, { gone: [{ from: "12-20" }] }, { school: [{ from: "02-30", to: "03-01" }] },
+        { gone: [{ from: "-0001-01-01", to: "-0002-01-01" }] },
+        { affiliations: [{ key: "Desk", value: "" }] }, { roles: [{ text: "Staff", minStage: "1.5" }] },
+        { roles: [{ text: "Staff", minStage: "-1" }] }, { roles: [{ text: "Staff", minStage: "soon" }] },
+        { relationships: [{ id: "cast-1", text: "Friend", feels: 101 }] },
+        { relationships: [{ id: "cast-5", text: "Friend" }] }, { relationships: [{ id: "lost", text: "Friend" }] },
+    ]) {
+        const draft = newsroom();
+        Object.assign(draft.cast[4].value, changes);
+        assert.ok(lifeProblem(undefined, draft, start), JSON.stringify(changes));
+        assert.throws(() => lifePatch(undefined, draft, start));
+    }
+    const draft = newsroom();
+    draft.cast[0].value.aliases = ["Scoop"];
+    draft.cast[4].value.aliases = ["Scoop"];
+    const life = lifePatch(undefined, draft, start).life;
+    const edited = lifeDraft(life);
+    edited.cast[4].value = { ...edited.cast[4].value, name: "Scoop" };
+    assert.match(lifeProblem(life, edited, start), /aliases/);
+});
+
+test("relationship IDs permit renames but protect their target, and rules keep names and aliases attached", () => {
+    const draft = newsroom();
+    draft.cast[0].value.relationships = [{ id: "cast-5", text: "Mentor" }];
+    draft.cast[4].value.aliases = ["Chief"];
+    const { life } = lifePatch(undefined, draft, start);
+    const edit = lifeDraft(life);
+    assert.ok(linkedInLife(edit, life, "cast", edit.cast[4]));
+    assert.equal(linkedCastName(edit, life, "Flo Dale"), false);
+    edit.cast[4].value = { ...edit.cast[4].value, name: "Flo Lea" };
+    assert.equal(lifePatch(life, edit, start).life.cast["cast-5"].name, "Flo Lea");
+    edit.cast.pop();
+    assert.throws(() => lifePatch(life, edit, start), /links/);
+    edit.cast[0].value = { ...edit.cast[0].value, relationships: [] };
+    assert.ok(lifePatch(life, edit, start).life);
+    const names = lifeDraft(life);
+    names.cast[1].value = { ...names.cast[1].value, name: "Jane" };
+    assert.ok(linkedCastName(names, life, "Mar Brown"));
+    assert.throws(() => lifePatch(life, names, start), /links/);
+    const aliases = lifeDraft(life);
+    aliases.story[0] = { ...aliases.story[0], who: ["Chief"] };
+    aliases.cast[4].value = { ...aliases.cast[4].value, aliases: ["Editor"] };
+    assert.throws(() => lifePatch(life, aliases, start), /links/);
+});
+
+test("a playable start needs a valid birth date or age and cannot precede arrival", () => {
+    const draft = newsroom();
+    const player = draft.cast[0].value;
+    delete player.play.age;
+    player.born = "1996-03-01";
+    player.from = "2026-05-02";
+    assert.throws(() => lifePatch(undefined, draft, start), /starting date/);
+    player.from = "";
+    const { life } = lifePatch(undefined, draft, start);
+    const edit = lifeDraft(life);
+    edit.cast[0].value = { ...life.cast["cast-1"], born: "" };
+    assert.throws(() => lifePatch(life, edit, start), /age/);
+    edit.cast[0].value.play = { ...player.play, town: "Portstown", age: "30" };
+    assert.equal(lifePatch(life, edit, start).life.cast["cast-1"].play.age, 30);
+});
+
+test("affiliations work independently and keep linked tagged fields intact", () => {
+    const draft = newsroom();
+    draft.sheet.push({ key: "Desk", tag: true });
+    draft.cast[3].value.affiliations = [{ key: "desk", value: "City" }];
+    const { life } = lifePatch(undefined, draft, start);
+    const edit = lifeDraft(life);
+    assert.ok(linkedInLife(edit, life, "sheet", edit.sheet[0]));
+    edit.sheet = [];
+    assert.throws(() => lifePatch(life, edit, start), /links/);
+    edit.cast[3].value = { ...edit.cast[3].value, affiliations: [{ key: "Group", value: "City" }] };
+    assert.equal(lifePatch(life, edit, start).life.sheet, undefined);
+});
+
+test("all dated details protect their story event until the link is removed", () => {
+    for (const field of ["about", "friends", "keeps", "school", "gone", "roles", "affiliations", "relationships"]) {
+        const draft = newsroom();
+        const entry = field === "affiliations" ? { key: "Desk", value: "City" }
+            : field === "relationships" ? { id: "cast-1", text: "Friend" } : { text: "Appointed" };
+        draft.cast[4].value[field] = [{ ...entry, by: "event-3" }];
+        const { life } = lifePatch(undefined, draft, start);
+        const edit = lifeDraft(life);
+        assert.ok(linkedInLife(edit, life, "story", edit.story.at(-1)), field);
+        edit.story.pop();
+        assert.throws(() => lifePatch(life, edit, start), /links/, field);
+        edit.cast[4].value = { ...edit.cast[4].value, [field]: [] };
+        assert.equal(lifePatch(life, edit, start).life.story.length, 2);
+    }
 });
 
 test("editing a playable role updates the inherited job and biography when the scenario is reopened", () => {
@@ -302,4 +465,16 @@ test("the editor blocks invalid definitions, choices, cycles and overrides befor
         edit(draft);
         assert.throws(() => lifePatch(undefined, draft, start), Error, String(edit));
     }
+});
+
+test("speech is an optional boolean override on supporting cast members", () => {
+    const draft = lifeDraft();
+    const one = { name: "The messenger", is: "A mechanical bird", animal: true, speaks: false };
+    draft.cast.push({ id: "post", value: one });
+    assert.deepEqual(lifePatch(null, draft, start).life.cast.post, one);
+    one.speaks = "yes";
+    assert.ok(lifeProblem(null, draft, start));
+    one.speaks = true;
+    delete one.animal;
+    assert.deepEqual(lifePatch(null, draft, start).life.cast.post, one);
 });

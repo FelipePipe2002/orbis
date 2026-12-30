@@ -409,6 +409,65 @@ test("a still-open task takes its day from the visible commitment even when a la
   assert.deepEqual(found.fresh.map(one => one.due), ["2001-02-06", "", "2001-02-09"]);
 });
 
+test("a long turn cannot add expired offers, deliveries or past choices to tomorrow's tasks", () => {
+  const source = "2001-02-05", date = "2001-02-19";
+  const [status, unsettled] = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum;
+  const row = (evidence, what, day = "no day") => ({ status, source, evidence, what, day });
+  const tuesday = "Tuesday 20 February (tomorrow)";
+  const rows = [
+    row("You can borrow it again, but bring it back by Tuesday.", "You must return the drill by Tuesday.", tuesday),
+    row("I’ll bring you the blueprints tomorrow.", "Pim will bring you the blueprints tomorrow.", tuesday),
+    row("You must choose one.", "You must choose your workshop today."),
+    row("The papers are due tonight.", "You must deliver the papers."),
+    { ...row("The wheels keep spinning.", "The wheels are spinning on their own."), status: unsettled },
+  ];
+  for (const new1 of rows) {
+    const p = { ...mara, threads: [], diary: [{ ...mara.diary[0], date: source, text: new1.evidence }] };
+    assert.deepEqual(readThreads({ new1 }, p, { date }).fresh, [], new1.what);
+  }
+  const evidence = "Please come, and tell nobody.";
+  const person = { ...mara, threads: [], diary: [{ ...mara.diary[0], date: source, text: "The courier gives you a letter. " + evidence }] };
+  const new1 = { ...row(evidence, "The courier brought you a secret invitation."), status: unsettled };
+  assert.equal(readThreads({ new1 }, person, { date }).fresh[0].what, new1.what);
+});
+
+test("a debt discovered after its deadline keeps the original day, including after a reload", () => {
+  const source = "2001-02-05", date = "2001-02-19";
+  const [open, , , , debt] = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum;
+  const day = "Tuesday 20 February (tomorrow)";
+  for (const status of [open, debt]) {
+    const evidence = "You owe Pim fifty coins by Tuesday.";
+    const p = { ...mara, diary: [{ ...mara.diary[0], date: source, text: evidence }] };
+    const answer = { new1: { status, evidence, what: evidence, source, day } };
+    const found = readThreads(answer, p, { date });
+    const saved = normalizePerson(JSON.parse(JSON.stringify(withThreadsRead(p, found, { date, round: 1 }))));
+    assert.equal(saved.threads.find(t => t.what === evidence).due, "2001-02-06");
+    assert.equal(saved.threads.find(t => t.id === "b").due, "2001-02-08");
+  }
+  const offered = "You can borrow this again, but bring it back by Tuesday.";
+  const p = { ...mara, diary: [{ ...mara.diary[0], date: source, text: offered }] };
+  assert.deepEqual(readThreads({ new1: { status: debt, evidence: offered, what: "You owe Pim a drill.", source, day } }, p, { date }).fresh, []);
+  const spanish = "Debes cincuenta monedas a Pim.";
+  const given = { ...mara, diary: [{ ...mara.diary[0], date: source, text: spanish }] };
+  const read = readThreads({ new1: { status: debt, evidence: spanish, what: spanish, source } }, given, { date, language: "es" });
+  assert.equal(read.fresh[0].what, spanish);
+});
+
+test("an open scene owns its immediate orders and threats while lasting matters can carry forward", () => {
+  const date = "2001-02-05";
+  const [open, unsettled] = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum;
+  const read = (status, evidence, what) => {
+    const person = { ...mara, threads: [], diary: [{ ...mara.diary[0], hangs: { went: "part" }, text: evidence }] };
+    return readThreads({ new1: { status, evidence, what, day: "no day" } }, person, { date }).fresh;
+  };
+  assert.deepEqual(read(open, "“Stay here,” says the guard.", "You must stay by the gate until the ferry arrives."), []);
+  assert.deepEqual(read(unsettled, "The dog is poised to attack.", "The dog remains loose at the docks."), []);
+  assert.deepEqual(read(unsettled, "I’ll keep it safe.", "The foreman has stolen your tools."), []);
+  assert.deepEqual(read(unsettled, "I’ll get it next time!", "The foreman intends to get your drill next time."), []);
+  assert.equal(read(unsettled, "The dog is still missing.", "The dog has gone missing.")[0].due, "");
+  assert.equal(read(open, "Wait here tomorrow.", "You promised to wait here tomorrow.")[0].due, "2001-02-06");
+});
+
 test("a common object in a chat cannot acquire a preset item's name in a thread", () => {
   const date = "2001-02-05";
   const life = { things: ["Harbourmaster's Lantern", "Ship", "bus stop"] };

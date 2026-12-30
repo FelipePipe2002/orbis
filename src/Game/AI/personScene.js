@@ -16,6 +16,7 @@ import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed,
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { quotedIn } from "./recordEvidence.js";
+import { endingReader } from "./personStory.js";
 import { actsHere, fitsScene, introduction, reactionsTo, sceneCast, sceneLore } from "./personPresence.js";
 import { characterResults, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -149,9 +150,9 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       story ? `This is a great moment. It moves with every line ${name} says or does: where they run, the scene runs with them, to the next place if they go there. If they go the way it would go by itself, whoever goes with them there comes along now, with a word of doubt at most; nobody holds them back, sends them to somebody else or asks them to wait. If they go another way, ${story.fixed ? "follow their own actions and their consequences while preserving the established world event" : "it goes that way, and has its price"}.${last ? "" : ` This is one step of it, some seconds: one thing happens, with what it does to those who are there, leaving ${name} room to act. The others start something, help, fail or get in the way; what decides it they do not do, and ${early ? "it is far from over" : `it is only over by what ${name} does`}.`}` : "",
       entry.hangs ? `This hangs in the balance, and ${name} is in the middle of it. Every line ${name} says or does moves it. What they do now ${COMES_OFF[luck] ?? COMES_OFF.even}; a clever idea that fits the place and what they can do makes more of it than that, a reckless one less. The others in it do not wait: they act, too.${last ? " Now it is decided: by how it stood, and by this." : " It is not over yet."}` : "",
       describeSkills(person.skills).join("\n"),
-      known.length ? `[People ${name} knows, and who know ${name}]\n${person.people.filter((one) => !elsewhere(one)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}: ${feelingWord(one.feels)}.${one.portrait && here.includes(one.name) ? ` ${text(one.portrait, 380)}` : one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 170).replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${text(one.note, 240)}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
+      known.length ? `[People ${name} knows, and who know ${name}]\n${person.people.filter((one) => !elsewhere(one)).map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}: ${feelingWord(one.feels)}.${one.portrait && here.includes(one.name) ? ` ${text(one.portrait, 380)}` : one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 170).replace(/[.\s]*$/, ".")}` : ""}${one.note ? ` ${text(one.note, 640)}` : ""} Wants: ${one.wants || "nothing in particular"}${one.name === entry.who && describeSkills(one.skills).length ? ` Good or bad at: ${describeSkills(one.skills).map((line) => line.slice(2)).join(" ")}` : ""}`).join("\n")}` : "",
       // (Not told who they were, a boy on his own first evening thanked her for the match of last year.)
-      others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.says ? `Speaks ${one.says}.` : "", one.about].filter(Boolean).join(" "), 400)}`).join("\n")}` : "",
+      others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.says ? `Speaks ${one.says}.` : "", one.about].filter(Boolean).join(" "), 740)}`).join("\n")}` : "",
       `The player's actions in square brackets have really happened. Others see only what is visible to them. Whoever was shown something has seen it, whoever was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. It is a matter of seconds, or of a minute: nothing leaves, ends or is over in that time without ${name}, unless what they do makes it so. The page was how it would have gone without this: now it can go another way.`,
       reactionsTo(person),
       known.length && `Acquaintances present on this page: ${here.filter(who => known.includes(who)).join(", ") || "none established"}. Other acquaintances are background only. When someone on the page has only a role or description, keep that label as their speaker name. Do not replace an unnamed person with a familiar one who has a similar job.`,
@@ -228,14 +229,30 @@ export const buildEndRequest = (person, entry, { profile, played = true, hidden 
     stands: pick([ENDS.well, ENDS.part, ENDS.ill], "How it ended, by how it stood last and by what they did."),
     told: words(20, 260, `That end in one or two sentences, as people there would tell it the next day: the result, and what ${person.name} had to do with it.`),
     // (Told in those words, a lost game was a report: "you, lacking experience, makes a reckless move".)
-    page: words(90, 480, `The same as the page a player reads: to ${person.name} as "you", in the present tense, in three to five plain sentences that go on from where the page stopped, with something somebody says between quotation marks.`),
+    page: words(90, 480, hidden && !played
+      ? `Continue in the present tense, addressing ${person.name} as "you". Write the visible consequences of the settled ending. No recap or invented dialogue. Keep each speaker's own words.`
+      : `The same as the page a player reads: to ${person.name} as "you", in the present tense, in three to five plain sentences that go on from where the page stopped, with something somebody says between quotation marks.`),
   }) },
   systemPrompt: [characterResults(person, profile), hidden && !played
     ? `The outcome is already decided. Retell it for ${person.name}. Preserve the sequence and final visible consequences, even if the earlier scene stopped mid-action. Give the player no new actions or words. Leave hidden causes and unseen facts out.`
     : `You decide how a scene of a life-simulation game ended. A player is ${person.name}, acted in it, and has let it go its way from there.`, asPublic(person, worldLine({ person, entry, country, date: entry.date, facts, rules })), privateIdentity(person), inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `${publicPage(person, entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, hidden ? 680 : 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\n${hidden && !played ? "Tell this ending without changing its result." : "How did it end?"}`,
+  // The running summary can reverse speaker and listener. A decided
+  // ending already has both the verbatim exchange and the final result.
+  userMessage: `${publicPage(person, hidden && !played ? { ...entry, now: "" } : entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, hidden ? 680 : 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\n${hidden && !played ? "Tell this ending without changing its result." : "How did it end?"}`,
 });
-export const readEnd = (answer, person = null) => { const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands]; return went && text(answer.told).length > 10 ? { ...result(answer), went, told: asPublic(person, text(answer.told, 300)), ...(text(answer.page).length > 60 ? { page: asPublic(person, whole(answer.page, 480, 520)) } : {}) } : null; };
+export const readEnd = (answer, person = null, { entry, hidden } = {}) => {
+  const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands];
+  if (!went || text(answer.told).length <= 10) return null;
+  const told = asPublic(person, text(answer.told, 300));
+  const page = text(answer.page).length > 60 ? asPublic(person, whole(answer.page, 480, 520)) : "";
+  if (hidden && entry) {
+    // A bad rewrite is optional. Keep the previously settled text in
+    // full rather than lose the outcome to an invented exchange.
+    const visible = endingReader(person, entry, { approved: entry.hangs?.comes });
+    if (visible(told) !== told || visible(page) !== page) return null;
+  }
+  return { ...result(answer), went, told, ...(page ? { page } : {}) };
+};
 
 // Those a page has: who it is about, who has spoken on it, and whom the player calls in.
 const calledIn = (one, said) => {

@@ -16,8 +16,9 @@ import { pagesTouched } from "./personMemory.js";
 import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { fitsCastSpeech } from "./castSpeech.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
-import { FEELS, NEW_PAY, REPLY_LENGTH, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
+import { FEELS, NEW_PAY, REPLY_LENGTH, addressFor, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
 import { isLost } from "../../runtime/lifeWorld.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { todayForTalk } from "./personDates.js";
@@ -210,7 +211,8 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
   const meetings = meetingsWith(person, who);
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
-  const { personal, reveals } = confidences(person, who, keeps);
+  const { personal } = confidences(person, who);
+  const { reveals } = confidences(person, who, keeps);
   const untold = toTell(one).filter(entry => !reveals(entry.text));
   return {
     tool: {
@@ -287,8 +289,9 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
     turns: [...one.talk.slice(-4).filter(line => line.me || animalTurn(line.text)).map(line => ({ me: line.me, text: line.text })),
       { me: true, text: wordsAsRead(said, person.name) }],
   };
-  const { personal, reveals } = confidences(person, who, keeps);
-  const call = one.voice?.calls || person.name.split(" ")[0];
+  const { personal } = confidences(person, who);
+  const { reveals } = confidences(person, who, keeps);
+  const call = addressFor(one, person.name);
   const news = spokenOf(papers, one, said);
   // Identify a question about somebody else's recent scene without
   // supplying its title, participants or contents to the speaker.
@@ -486,11 +489,11 @@ const timeOffered = (answer, one, said, date) => {
   return answer.commitment === OFFER.accepted && prior && !prior.me && !prior.declined && words(prior.text).includes(quote);
 };
 
-export const readTalk = (answer, person, who, said, { date = "", keeps = "" } = {}) => {
+export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one?.animal && !animalTurn(answer?.says)) return null;
   const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
-  if (!one || !told) return null;
+  if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true })) return null;
   const { reveals } = confidences(person, who, keeps);
   // asCalled already decided which name this speaker is allowed to use.
   if (reveals(asPublic(person, told))) return null;

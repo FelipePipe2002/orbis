@@ -238,6 +238,26 @@ test("a settled story is retold through its final consequence without deciding a
   assert.match(buildEndRequest(carlos, entry).systemPrompt, /You decide how/);
 });
 
+test("the ending retells the exchange without copying a reversed accusation from the running summary", () => {
+  const comes = "Ana called Carlos a rotten cheat. A steward escorted Ana outside.";
+  const entry = { ...page([mine, { who: "Ana Lopez", says: "You're a rotten cheat, Carlos." }]),
+    now: "Carlos called Ana a rotten cheat.", hangs: { comes } };
+  const request = buildEndRequest(carlos, entry, { hidden: true, played: false });
+  assert.ok(request.userMessage.includes(comes));
+  assert.ok(request.userMessage.includes(entry.lines[1].says));
+  assert.ok(!request.userMessage.includes(entry.now));
+  assert.match(request.tool.schema.properties.page.description, /No recap or invented dialogue/);
+  const answer = { stands: "it ends badly for them", told: comes,
+    page: "Carlos Rivera steps forward, calling Ana a rotten cheat in front of the crowd. A steward escorts her outside." };
+  const retell = page => readEnd({ ...answer, page }, carlos, { entry, hidden: true });
+  assert.equal(retell(answer.page), null, "the caller will use the original settled text");
+  assert.equal(retell("'You are a rotten cheat,' you say to Ana, while the steward escorts her outside."), null);
+  assert.equal(retell("You tell the steward that Vega is responsible. Ana leaves with the steward."), null);
+  const right = "“You're a rotten cheat, Carlos,” Ana says, just as the steward takes her outside.";
+  assert.equal(retell(right).page, right);
+  assert.ok(readEnd(answer, carlos), "an ordinary unplayed ending has no settled result to fall back on");
+});
+
 test("what hangs in the balance says how it stands, moves with the player, and is decided soon", () => {
   const match = { ...page(), title: "The match", hangs: { went: "refused", comes: "They lose by a goal." }, lines: [{ who: "", says: "One to two, and a minute left." }, { who: "Ana Lopez", says: "Shoot!" }] };
   const { tool, systemPrompt } = buildSceneRequest(carlos, match, "*shoots*", {});

@@ -1,5 +1,6 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
-import { castNamed, castOf, isLost } from "../../runtime/lifeWorld.js";
+import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
+import { castNamed, castOf, isFar, isLost, termAt } from "../../runtime/lifeWorld.js";
 import { asPublic } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 
@@ -56,14 +57,29 @@ export const absentOnPage = (person, entry, life, storyNow) => {
   if (!entry?.date || !life?.cast) return false;
   const cast = Object.values(life.cast);
   return cast.some(one => {
-    if (!one.gone?.length || one.name === person?.name || !isLost(life, person, one, entry.date, storyNow)) return false;
+    if (one.name === person?.name) return false;
+    const lost = (one.gone?.length || one.from || one.born) && isLost(life, person, one, entry.date, storyNow);
+    // A classmate isn't at home with the player by default. A specific
+    // meeting, a family member or a visit already on the page can put them there.
+    if (!lost) {
+      if (!entry.text || !one.school?.length || !life.stages?.place || !person?.entered || termAt(life, person, entry.date)) return false;
+      const contact = person.people?.find(other => other.name === one.name) ?? one;
+      if (!isFar(life, person, contact, entry.date, storyNow)) return false;
+      if (entry.told && castNamed(life, entry.told, entry.date, storyNow).includes(one) && !/\b(?:letter|by post|elsewhere|far away|by phone)\b/iu.test(entry.told)) return false;
+      if (person.diary?.some(page => page.date === entry.date && actsHere(page, one))) return false;
+    }
     // The event itself can show someone leaving. Don't decide its outcome
     // before the player has finished that scene.
-    if (one.gone.some(span => span.from === entry.date && span.by && storyNow?.points?.[span.by]?.standing !== "done")) return false;
+    if (lost && one.gone?.some(span => span.from === entry.date && span.by && storyNow?.open === span.by)) return false;
     const others = [...cast, ...(person?.people ?? [])].filter(other => other.name !== one.name);
     const aliases = (one.aliases ?? []).filter(alias => !others.some(other =>
       namesOf(other).includes(fold(alias)) || fold(other.name).split(" ").includes(fold(alias))));
-    return actsHere(entry, { name: one.name, aliases }, { acting: true, page: true });
+    const actor = { name: one.name, aliases };
+    if (lost) return actsHere(entry, actor, { acting: true, page: true });
+    // Test each sentence. A memory in one does not explain a guest in the next.
+    return entry.text.split(/(?<=[.!?])\s+/u).some(text =>
+      !/\b(?:writ(?:es|ten)|in (?:her|his|their|the) note|by post|on the phone|on screen|over the radio)\b/iu.test(text)
+      && actsHere({ text }, actor, { acting: true, page: true }));
   });
 };
 
@@ -130,11 +146,14 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   const date = entry?.date;
   const requested = castNamed(life, wish, date, storyNow);
   const narration = lines.filter(line => !line.who || line.who === "-").map(line => line.says).join("\n");
+  if (absentOnPage(person, { text: narration, date, told: [entry?.text, wish, said].join(" ") }, life, storyNow) || !fitsCastQuotes(person, narration, { life, date, storyNow })) return false;
+  if (lines.some(line => !line.me && line.who && !fitsCastSpeech(person, line.who, line.says, { life, date, storyNow }))) return false;
   const witnesses = sceneCast(life, { text: narration }, date, storyNow);
   const actors = [...lines.map(line => line.who), ...lines.map(introducedName), ...witnesses.map(one => one.name)].filter(name => name && name !== "-");
   for (const name of actors) {
     if (fold(name) === fold(person.name)) continue;
     const one = castOf(life, name);
+    if (one && date && isLost(life, person, one, date, storyNow)) return false;
     if (barred.has(fold(name)) || (one && namesOf(one).some(alias => barred.has(alias)))) return false;
     if (!one || allowed.has(fold(one.name)) || actsHere(entry, one) || requested.includes(one)) continue;
     const friend = person.people?.find(other => namesOf(one).includes(fold(other.name)));

@@ -1,34 +1,20 @@
 /*! Orbis — the people and events in a scenario, AGPL-3.0-or-later (see LICENSE). */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addGameDays, compareGameDates, isGameDate } from "../../runtime/gameDates.js";
-import { addLifeRow, lifeDraft, lifeProblem, linkedInLife, skillsIn } from "../../runtime/lifeEditor.js";
+import { addLifeRow, lifeDraft, lifeProblem, linkedCastName, linkedInLife, skillsIn } from "../../runtime/lifeEditor.js";
 import { additiveEnabled, fieldActive, fieldDefault, fieldType, MAX_FIELDS, MAX_GAUGES, MAX_LABEL, MAX_VALUE, validLabel } from "../../runtime/lifeProfile.js";
+import { Choose, Field } from "./LifeEditorFields.jsx";
+import { CastEditor } from "./CastEditor.jsx";
 import "./lifeWorldEditor.css";
 
 const list = value => Array.isArray(value) ? value : [];
 const toggle = (values, item) => list(values).includes(item) ? values.filter(one => one !== item) : [...list(values), item];
-const Field = ({ label, field, value, set, area, ...props }) => {
-    const Input = area ? "textarea" : "input";
-    return <label className="oh-author-field">
-        <span>{label}</span>
-        <Input data-life-field={field} value={value ?? ""} onChange={event => set(event.target.value)} {...props} />
-    </label>;
-};
 const Check = ({ label, on, change, ...props }) => (
     <label className="oh-author-check">
         <input type="checkbox" {...props} checked={on} onChange={event => change(event.target.checked)} />
         <span>{label}</span>
     </label>
 );
-
-function Choose({ label, field, value, set, children, ...props }) {
-    return <label className="oh-author-field">
-        <span>{label}</span>
-        <select data-life-field={field} value={value ?? ""} onChange={event => set(event.target.value)} {...props}>
-            {children}
-        </select>
-    </label>;
-}
 
 const choices = row => [...new Set(list(row?.of).filter(item => typeof item === "string").map(item => item.trim()).filter(Boolean))];
 const labeled = (rows, label) => rows.filter(row => validLabel(row[label])).map(row => ({ ...row, [label]: row[label].trim() }));
@@ -79,21 +65,29 @@ function StartingValues({ draft, play, set }) {
     </details>;
 }
 
-function CastFields({ row, edit, linked, original, draft }) {
+function CastFields({ row, edit, original, draft }) {
     const { value } = row;
     const set = changes => edit({ ...row, value: { ...value, ...changes } });
     const field = name => ({ field: name, value: value[name], set: text => set({ [name]: text }) });
     const skills = skillsIn(row);
+    // A new name can briefly match a referenced person while it is typed.
+    const fixedName = original?.cast?.[row.id]?.name === value.name && linkedCastName(draft, original, value.name);
     const changeSkills = next => edit({ ...row, skills: next });
     const change = (index, changes) => changeSkills(skills.map((skill, i) => index === i ? { ...skill, ...changes } : skill));
     return <>
         <div className="oh-author-pair">
-            <Field label="Name" {...field("name")} readOnly={linked} maxLength={60} />
+            <Field label="Name" {...field("name")} readOnly={fixedName} maxLength={60} />
             <Field label="Role" {...field("is")} maxLength={160} />
         </div>
+        <div className="oh-author-pair">
+            <Field label="Date of birth" {...field("born")} placeholder="YYYY-MM-DD" />
+            <Field label="First available" {...field("from")} placeholder="YYYY-MM-DD" />
+        </div>
+        <Field label="Aliases, one per line" field="aliases" area rows={2} value={list(value.aliases).join("\n")}
+            set={text => set({ aliases: text.split("\n") })} />
         <Field label="What they want" {...field("wants")} area rows={2} maxLength={300} />
         <Check label="Playable character" data-life-field="playable" on={Boolean(value.play)}
-            change={on => set({ play: on ? original?.play ?? { town: "", age: 25 } : undefined })} />
+            change={on => set({ play: on ? original?.cast?.[row.id]?.play ?? { town: "", age: 25 } : undefined })} />
         {value.play && <div className="oh-author-pair">
             <Field label="Starting town" field="town" value={value.play.town} maxLength={60} set={town => set({ play: { ...value.play, town } })} />
             {!value.born && <Field label="Starting age" field="age" type="number" min="1" max="120" value={value.play.age} set={age => set({ play: { ...value.play, age } })} />}
@@ -212,6 +206,11 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
     const [kind, setKind] = useState("cast");
     const [selected, setSelected] = useState("");
     const [confirm, setConfirm] = useState(false);
+    const [section, setSection] = useState("profile");
+    const [search, setSearch] = useState("");
+    const [previewDate, setPreviewDate] = useState(null);
+    const listRef = useRef(null);
+    const pane = useRef(null);
     const draft = value ?? lifeDraft(original);
     const rows = draft[kind], cast = kind === "cast", field = kind === "sheet", stat = kind === "gauges";
     const full = field && rows.length >= MAX_FIELDS || stat && rows.length >= MAX_GAUGES;
@@ -223,17 +222,39 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
     const duplicate = row && (field || stat) && rows.find(one => label(one) === label(row)) !== row;
     const linked = row && !duplicate && linkedInLife(draft, original, kind, row);
     const select = id => { setSelected(id); setConfirm(false); };
+    const choosePerson = id => {
+        setSearch("");
+        select(id);
+        requestAnimationFrame(() => pane.current?.querySelector('[data-cast-section="preview"]')?.focus());
+    };
+    const query = cast && search.trim().toLowerCase();
+    const entries = query ? rows.filter(({ value }) => [value.name, value.is, ...list(value.aliases)]
+        .some(name => name?.toLowerCase().includes(query))) : rows;
+    useEffect(() => {
+        const item = listRef.current?.querySelector('[aria-pressed="true"]');
+        if (!item || query) return;
+        const bounds = listRef.current.getBoundingClientRect();
+        const active = item.getBoundingClientRect();
+        if (active.bottom > bounds.bottom) listRef.current.scrollTop += active.bottom - bounds.bottom;
+        else if (active.top < bounds.top) listRef.current.scrollTop += active.top - bounds.top;
+    }, [selected, kind, query]);
     const edit = next => onChange({ ...draft, [kind]: rows.map(one => one === row ? next : one) });
     const add = () => {
         const last = rows.at(-1)?.date;
         const date = isGameDate(last) ? last : start;
         const next = addLifeRow(draft, kind, isGameDate(date) ? addGameDays(date, 1) : "", original);
+        if (cast) {
+            setSearch("");
+            setSection("profile");
+            requestAnimationFrame(() => pane.current?.querySelector('[data-life-field="name"]')?.focus());
+        }
         select(rowId(next[kind].at(-1), next[kind].length - 1));
         onChange(next);
     };
     const del = () => {
         const left = rows.filter(one => one !== row);
         const index = Math.max(0, rows.indexOf(row) - 1);
+        if (cast) setSearch("");
         select(rowId(left[index], index) ?? "");
         onChange({ ...draft, [kind]: left });
     };
@@ -257,26 +278,34 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                 : stat ? "Add stats like stamina or morale. Each appears alongside health and mood and can change over time."
                     : <><span>{cast ? "No cast yet" : "No events yet"}</span>{" · "}<span>Choose an entry or add one to get started.</span></>}
         </p>}
-        {row && <div className="oh-author-pane">
-            <div className="oh-author-list">
-                {rows.map((one, index) => {
-                    const id = rowId(one, index);
-                    const name = field ? one.key : stat ? one.name : cast ? one.value.name : one.title;
-                    return <button key={id} type="button" data-life-select={id} aria-pressed={row === one} onClick={() => select(id)}>
-                        {name ? <strong data-no-translate>{name}</strong> : <strong>{field ? "New field" : stat ? "New stat" : cast ? "New person" : "New event"}</strong>}
-                        {field ? <small>
-                            <span>{fieldType(one) === "choice" ? "Choice" : fieldType(one) === "number" ? "Number" : "Text"}</span>
-                            {one.when && <span data-no-translate> · {one.when.key} = {one.when.value}</span>}
-                        </small> : <small data-no-translate>{stat ? (one.usual ?? 80) + "/100" : cast ? one.value.is : [one.date, one.where].filter(Boolean).join(" · ")}</small>}
-                    </button>;
-                })}
+        {row && <div className="oh-author-pane" ref={pane}>
+            <div className="oh-author-index">
+                {cast && rows.length > 4 && <input className="oh-cast-search" type="search" value={search}
+                    aria-label="Search the cast" placeholder="Search the cast" onChange={event => setSearch(event.target.value)} />}
+                <div className="oh-author-list" ref={listRef}>
+                    {!entries.length && <small>No matching characters.</small>}
+                    {entries.map((one, index) => {
+                        const id = rowId(one, index);
+                        const name = field ? one.key : stat ? one.name : cast ? one.value.name : one.title;
+                        return <button key={id} type="button" data-life-select={id} aria-pressed={row === one} onClick={() => select(id)}>
+                            {name ? <strong data-no-translate>{name}</strong> : <strong>{field ? "New field" : stat ? "New stat" : cast ? "New person" : "New event"}</strong>}
+                            {field ? <small>
+                                <span>{fieldType(one) === "choice" ? "Choice" : fieldType(one) === "number" ? "Number" : "Text"}</span>
+                                {one.when && <span data-no-translate> · {one.when.key} = {one.when.value}</span>}
+                            </small> : <small data-no-translate>{stat ? (one.usual ?? 80) + "/100" : cast ? one.value.is : [one.date, one.where].filter(Boolean).join(" · ")}</small>}
+                        </button>;
+                    })}
+                </div>
             </div>
             <div key={kind + rowId(row, rows.indexOf(row))} className="oh-author-fields">
                 {field ? <ProfileFields row={row} edit={edit} linked={linked} draft={draft} />
                     : stat ? <StatFields row={row} edit={edit} linked={linked} />
-                    : cast ? <CastFields row={row} edit={edit} linked={linked} original={original?.cast?.[row.id]} draft={draft} />
+                    : cast ? <CastEditor row={row} edit={edit} draft={draft} original={original} section={section}
+                        changeSection={setSection} date={previewDate ?? start ?? ""} setDate={setPreviewDate} select={choosePerson}>
+                        <CastFields row={row} edit={edit} original={original} draft={draft} />
+                    </CastEditor>
                     : <EventFields row={row} edit={edit} draft={draft} onChange={onChange} original={original?.story?.find(one => one.id === row.id)} />}
-                {linked ? <small>Used elsewhere in this scenario. Remove those links first.</small> : confirm ? (
+                {(!cast || section === "profile") && (linked ? <small>Used elsewhere in this scenario. Remove those links first.</small> : confirm ? (
                     <div className="oh-author-line">
                         <strong>Remove this entry?</strong>
                         <button type="button" onClick={() => setConfirm(false)}>Cancel</button>
@@ -284,7 +313,7 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                     </div>
                 ) : <button className="oh-author-delete" type="button" onClick={() => setConfirm(true)}>
                     {field ? "Remove field" : stat ? "Remove stat" : cast ? "Remove person" : "Remove event"}
-                </button>}
+                </button>)}
             </div>
         </div>}
         {problem && <p role="alert">{problem}</p>}
