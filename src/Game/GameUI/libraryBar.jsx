@@ -1,5 +1,6 @@
 /*! Open Historia — portions (map-editor embed, apply-to-scenario, country picker) © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import { Session, Tool } from "./orbis/Frame.jsx";
+import { ModalLayer } from "./orbis/Dialog.jsx";
 import LocalDesktopUpdate from "./LocalDesktopUpdate.jsx";
 import { Button, Cut, Icon, Panel, Tag } from "./orbis/parts.jsx";
 import "./orbis/library.css";
@@ -3665,8 +3666,8 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
   const [pickerRequest] = useState(createLatestRequest);
 
   const closeCountryPicker = (backdropClick) => {
-    // Only the backdrop passes a click. Explicit Cancel and Back still work
-    // after an edit or when the difficulty step is open.
+    // Escape and backdrop clicks leave an unfinished draft in place.
+    // Explicit Cancel and Back still work after an edit.
     if (backdropClick && !backdropMayClose(drafts, difficultyPick)) return;
     // Done keeps the country the Workshop chose for this fresh game.
     if (playGameId) offerTutorial(playGameId, "government");
@@ -4310,9 +4311,10 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
 
       <Presence open={Boolean(countryPicker)} value={countryPicker}>
         {(countryPicker) => (
-        <div
+        <ModalLayer aria-labelledby="start-heading" secondStep={Boolean(difficultyPick)}
+          onDismiss={difficultyPick ? () => setDifficultyPick(null) : closeCountryPicker}
           onClick={closeCountryPicker}
-          style={{ position: "fixed", inset: 0, zIndex: 10060, background: "var(--orb-scrim)", display: "flex", alignItems: isMobile ? "flex-start" : "center", justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}` }}
+          style={{ position: "fixed", inset: 0, zIndex: 10060, background: "var(--orb-scrim)", alignItems: isMobile ? "flex-start" : "center", justifyContent: "center", padding: `${SAFE_TOP} ${SAFE_RIGHT} ${SAFE_BOTTOM} ${SAFE_LEFT}` }}
         >
           {/* On a phone the card takes the whole screen height rather than 80%
               of it: the search, the map, the list and the buttons need every
@@ -4321,7 +4323,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
               (above the top of the screen, for a moment) every time the
               keyboard came up for the search box, and squeezed its map
               (mobileUi.js SCREEN_HEIGHT). */}
-          <Panel engraved={!isMobile} className="new-game" data-kind={pickerTab} role="dialog" aria-modal="true" aria-labelledby="start-heading"
+          <Panel engraved={!isMobile} className="new-game" data-kind={pickerTab}
             onClick={(e) => e.stopPropagation()}
             style={{
               width: difficultyPick ? "min(920px, 94vw)" : isMobile ? "min(640px, 94vw)" : "min(1420px, 94vw)",
@@ -4519,7 +4521,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                 )}
             </div>
           </Panel>
-        </div>
+        </ModalLayer>
         )}
       </Presence>
 
@@ -4602,18 +4604,16 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
           on any answer but the first button's. */}
       <Presence open={Boolean(bypassWarning && countryPicker)} value={bypassWarning}>
         {(pending) => (
-          <div
+          <ModalLayer aria-labelledby="bypass-heading" onDismiss={cancelBypassStart}
             onClick={cancelBypassStart}
-            style={{ alignItems: "center", background: "var(--orb-sunken)", display: "flex", inset: 0, justifyContent: "center", position: "fixed", zIndex: 10060 }}
+            style={{ alignItems: "center", background: "var(--orb-sunken)", inset: 0, justifyContent: "center", position: "fixed", zIndex: 10060 }}
           >
             <div
-              aria-modal="true"
               data-testid="bypass-limit-warning"
               onClick={(event) => event.stopPropagation()}
-              role="dialog"
               style={{ ...themeSurfaceStyle, borderRadius: "var(--orb-radius-in)", color: "var(--orb-text)", fontFamily: "var(--orb-body)", padding: "1.1rem", width: "min(430px, 92vw)" }}
             >
-              <div style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>Longer prompts</div>
+              <div id="bypass-heading" style={{ fontSize: "var(--orb-read)", fontWeight: 700 }}>Longer prompts</div>
               <div data-no-translate style={{ color: "var(--orb-text)", fontSize: "var(--orb-base)", fontWeight: 700, marginTop: "0.35rem", overflowWrap: "anywhere" }}>
                 {pending.name}
               </div>
@@ -4639,7 +4639,7 @@ const LibraryTopBar = ({ onOpenSettings, settingsOpen }) => {
                 </button>
               </div>
             </div>
-          </div>
+          </ModalLayer>
         )}
       </Presence>
 

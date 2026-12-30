@@ -1,4 +1,13 @@
 /*! Orbis — dialogs, AGPL-3.0-or-later (see LICENSE). */
+.orb-modal-layer {
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0; box-sizing: border-box;
+    color: inherit; font: inherit;
+}
+/* Keep the contents hidden until showModal() remembers the opener.
+   An autofocus field can otherwise take focus first. */
+.orb-modal-layer[open] { display: flex; }
+.orb-modal-layer::backdrop { background: transparent; }
 .orb-dialog {
     position: fixed; inset: 0; margin: auto; padding: 0;
     max-width: var(--dialog-width); max-height: var(--dialog-height);

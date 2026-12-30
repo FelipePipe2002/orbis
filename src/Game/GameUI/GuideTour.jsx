@@ -1,6 +1,7 @@
 /*! Orbis — walk through the real game controls, AGPL-3.0-or-later (see LICENSE). */
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, Label, Meta, Panel, Paper, Scroll } from "./orbis/parts.jsx";
+import { modalKey } from "./orbis/panelKeys.js";
 import { challengeFor, controlGuide, controlPath, guidePosition, prerequisites } from "./guideControls.js";
 import { watchPanel } from "./guideTargets.js";
 import "./guideTour.css";
@@ -101,6 +102,7 @@ export function GuideTour({ lessons, index, onMove, onClose, onTools, onTry, onF
         else if (delta > 0 || index) chapter(index + delta, delta < 0 ? -1 : 0);
     };
     const keyDown = event => {
+        if (event.key === "Escape") return modalKey(event);
         event.stopPropagation();
         if (target) return;
         if (event.metaKey || event.ctrlKey || event.altKey || event.target.tagName === "SELECT") return;

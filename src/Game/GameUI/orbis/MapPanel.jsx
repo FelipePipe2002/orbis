@@ -1,5 +1,6 @@
 /*! Orbis — movable panels above the map, AGPL-3.0-or-later (see LICENSE). */
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
+import { usePanelKeys } from "./panelKeys.js";
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, useTouchPrimary } from "../../../runtime/mobileUi.js";
 import { useIsMobile } from "../../../runtime/useIsMobile.js";
 import { PanelCorner, usePanelSize } from "../panelResize.jsx";
@@ -46,9 +47,9 @@ export function usePanelMove(ref) {
   };
 }
 
-export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerStatus, headerTools, footer, bodyKey, bodyRef, onKeyDown, tall = true }) {
+export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, closeLabel = "Close panel", sizeKey, headerStatus, headerTools, footer, bodyKey, bodyRef, onBack, tall = true }) {
   const panel = useRef(null);
-  const close = useRef(null);
+  const onKeyDown = usePanelKeys(panel, isOpen, onBack || onClose);
   const [size, setSize] = usePanelSize(sizeKey);
   const mobile = useIsMobile();
   const touch = useTouchPrimary();
@@ -57,20 +58,6 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
   const height = `calc(${APP_HEIGHT} - ${PANEL_CLEARANCE_REM}rem - ${SAFE_TOP} - ${SAFE_BOTTOM})`;
   const reserve = sizeKey === "chat" && !mobile ? "var(--oh-right-drawer-safe-offset, 0px)" : "0px";
   const width = `calc(100vw - 1rem - ${SAFE_LEFT} - ${SAFE_RIGHT} - ${reserve})`;
-
-  useEffect(() => {
-    if (!isOpen) return;
-    // Only transfer keyboard focus from a launcher. Do not steal it from a
-    // writing field when the simulation brings up another panel.
-    const from = document.activeElement;
-    const plate = panel.current;
-    if (from?.matches("button:focus-visible")) close.current?.focus({ preventScroll: true });
-    return () => {
-      if (from?.isConnected && (document.activeElement === document.body || plate?.contains(document.activeElement))) {
-        from.focus({ preventScroll: true });
-      }
-    };
-  }, [isOpen]);
 
   return (
     <Panel as="section" ref={panel} engraved={!mobile} className="orb-map-panel" aria-label={title}
@@ -84,7 +71,7 @@ export function MapPanel({ children, icon, isOpen, title, subtitle, onClose, clo
         {...(!mobile ? { ...move, tabIndex: 0, hint: "Drag to move. Use the arrow keys to move or Home to reset." } : {})}>
         {headerStatus}
         <GuideButton topic={sizeKey} />
-        <Button quiet ref={close} className="oh-tap" aria-label={closeLabel} data-guide-control="shared-close" onClick={onClose}>
+        <Button quiet className="oh-tap" aria-label={closeLabel} data-guide-control="shared-close" onClick={onClose}>
           <Icon name="close" />
         </Button>
       </Head>

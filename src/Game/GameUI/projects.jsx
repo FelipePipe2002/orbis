@@ -40,6 +40,7 @@
 // the board honest between AI turns.
 import { Button, Icon, Meta, Tag } from "./orbis/parts.jsx";
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { isComposing } from "../../runtime/composerKeys.js";
 import { APP_HEIGHT, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
 
 import { getNationFlags } from "../../runtime/assets.js";
@@ -1020,7 +1021,9 @@ const TagMenu = ({ maxHeight, onClear, onOpenChange, onToggle, open, selected, t
     // focus goes back to the button that opened it. An Escape that is only
     // cancelling an input method's composition is left alone.
     const onKeyDown = (event) => {
-      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat || isComposing(event)) return;
+      if (event.target !== document.body && !rootRef.current?.contains(event.target)) return;
+      event.preventDefault();
       event.stopPropagation();
       onOpenChange(false);
       buttonRef.current?.focus();

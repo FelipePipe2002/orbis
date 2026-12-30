@@ -3,10 +3,11 @@ import "./orders.css";
 import "./planIdeas.css";
 import { Button, Field, Figure, Icon, Label, Meta, Panel, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
+import { dismissOnEscape, usePanelKeys } from "./orbis/panelKeys.js";
 import { GuideButton, GuidePreview } from "./GuideButton.jsx";
 import React from "react";
 import { APP_HEIGHT, APP_HEIGHT_VAR, SAFE_BOTTOM, SAFE_LEFT, SAFE_TOP, useTouchPrimary } from "../../runtime/mobileUi.js";
-import { isComposerSendKey } from "../../runtime/composerKeys.js";
+import { isComposerSendKey, isComposing } from "../../runtime/composerKeys.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import dayjs from "dayjs";
 import advancedFormat from "dayjs/plugin/advancedFormat";
@@ -223,13 +224,12 @@ export const OrderRow = ({ title = "", note = "", children, locked = false, dele
         }
     };
     if (edit) return (
-        <div className="order-row order-edit" ref={editor}>
+        <div className="order-row order-edit" ref={editor} onKeyDown={event => dismissOnEscape(event, () => { if (!edit.saving) cancel(); })}>
             <Write autoFocus aria-label="Queued text" value={edit.text} rows={3} maxLength={person ? 300 : undefined}
                 disabled={edit.saving || editLocked || !onEdit} data-guide-control={person ? "life-queued-text" : "gov-queued-text"}
                 onChange={event => setEdit({ ...edit, text: event.target.value, error: false })}
                 onKeyDown={event => {
-                    if (event.key === "Escape" && !edit.saving) { event.stopPropagation(); cancel(); }
-                    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); void save(); }
+                    if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !isComposing(event)) { event.preventDefault(); void save(); }
                 }} />
             {edit.error && <p role="alert">Your edit was not saved. Check the queue or try again.</p>}
             <div>
@@ -515,6 +515,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
     const [saving, setSaving] = React.useState(false);
     const [error, setError] = React.useState("");
     const draftRef = React.useRef(null);
+    const editGoal = React.useRef(null);
     const isTouch = useTouchPrimary();
 
     React.useEffect(() => {
@@ -567,12 +568,13 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         if (isComposerSendKey(event, { touch: isTouch })) {
             event.preventDefault();
             if (canSave) void save(draft);
-        } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            setEditing(false);
-            setError("");
         }
+    };
+    const cancelGoal = () => {
+        if (saving) return;
+        setEditing(false);
+        setError("");
+        requestAnimationFrame(() => editGoal.current?.focus());
     };
 
     const label = (
@@ -583,7 +585,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
 
     if (editing) {
         return (
-            <div style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.6rem 0.75rem" }}>
+            <div onKeyDown={event => dismissOnEscape(event, cancelGoal)} style={{ background: "var(--orb-raised)", border: "1px solid var(--orb-line-soft)", borderRadius: "var(--orb-radius-in)", display: "flex", flexDirection: "column", gap: "0.45rem", padding: "0.6rem 0.75rem" }}>
             {label}
             <Write ref={draftRef} className="actions-composer orders-goal"
             data-guide-control="gov-goal-text"
@@ -602,7 +604,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
                 Clear goal
                 </button>
             )}
-            <button type="button" className="oh-tap-row" data-guide-control="gov-cancel-goal" onClick={() => { setEditing(false); setError(""); }} style={goalButtonStyle(true)}>
+            <button type="button" className="oh-tap-row" data-guide-control="gov-cancel-goal" onClick={cancelGoal} style={goalButtonStyle(true)}>
             Cancel
             </button>
             <button type="button" className="oh-tap-row" disabled={!canSave} data-guide-control="gov-save-goal" onClick={() => void save(draft)} style={goalButtonStyle(canSave, "primary")}>
@@ -623,6 +625,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
             className="orb-button orders-set-goal"
             disabled={turnRunning}
             data-guide-control="gov-set-goal"
+            ref={editGoal}
             onClick={startEditing}
             title={turnRunning ? lockedNote : "Your advisor, the time skip and the AI suggestions steer by it. Foreign leaders never see it."}
             >
@@ -658,6 +661,7 @@ const StandingGoal = ({ country, round, gameDate, isOpen, open = true, onToggle 
         className="oh-tap"
         disabled={turnRunning}
         data-guide-control="gov-edit-goal"
+        ref={editGoal}
         onClick={startEditing}
         title={turnRunning ? lockedNote : "Change or clear the goal"}
         style={{ background: "none", border: "none", color: turnRunning ? "var(--orb-muted)" : "var(--orb-muted)", cursor: turnRunning ? "not-allowed" : "pointer", flexShrink: 0, fontFamily: "var(--orb-body)", fontSize: "var(--orb-small)", padding: 0 }}
@@ -965,6 +969,7 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     const isMobile = useIsMobile();
     const isTouch = useTouchPrimary();
     const { panelRef, panelStyle, grips } = useActionsPanel({ isOpen, isTouch });
+    const panelKey = usePanelKeys(panelRef, isOpen, onClose);
     // On a phone, either way up, the body scrolls as one. With only the orders
     // list scrolling, everything above it kept its full height and the list got
     // what was left: on a short screen, with suggestions showing, nothing.
@@ -1189,7 +1194,8 @@ const ActionsPanel = ({ isOpen, onClose, onOpenAdvisor, mapRef, requestedTab = n
     };
 
     return (
-        <Panel as="section" engraved aria-label="Actions" className="orders-panel" ref={panelRef} style={panelStyle}>
+        <Panel as="section" engraved aria-label="Actions" className="orders-panel" ref={panelRef} style={panelStyle}
+            inert={!isOpen} onKeyDown={panelKey}>
         {grips}
         <PanelTabs
         tabs={ACTIONS_TABS.map(([key, label]) => [key, label, key === "projects" ? <ProjectsTabIcon key={key} /> : key === "results" ? <ResultsTabIcon key={key} /> : <OrdersTabIcon key={key} />, key === "projects" ? projectCount : key === "actions" ? submittedActions.length : 0])}

@@ -4,6 +4,7 @@ import { threadDraft } from "./orderDraft.js";
 import { useDraftChoice } from "./LifeDraftChoice.jsx";
 import { DockButton } from "./orbis/Frame.jsx";
 import { Dialog } from "./orbis/Dialog.jsx";
+import { dismissOnEscape } from "./orbis/panelKeys.js";
 import { Report } from "./orbis/Report.jsx";
 import { Button, Field, Figure, Icon, Label, Meta, Panel, Row, Scroll, Tab, Tabs, Write } from "./orbis/parts.jsx";
 import { MapPanel } from "./orbis/MapPanel.jsx";
@@ -11,7 +12,7 @@ import "./conversation.css";
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { APP_HEIGHT, SAFE_BOTTOM, SAFE_LEFT, SAFE_RIGHT, SAFE_TOP, isTouchPrimary, useCanHover, useTouchPrimary } from "../../runtime/mobileUi.js";
-import { isComposerSendKey } from "../../runtime/composerKeys.js";
+import { isComposerSendKey, isComposing } from "../../runtime/composerKeys.js";
 import { governs } from "../../runtime/leaders.js";
 import { useIsMobile } from "../../runtime/useIsMobile.js";
 import { useBackToClose } from "../../runtime/backToClose.js";
@@ -1127,6 +1128,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
     const [stagedLifecycleSpeaker, setStagedLifecycleSpeaker] = useState(null);
     const [isEditingTitle, setIsEditingTitle]   = useState(false);
     const [titleDraft, setTitleDraft]           = useState("");
+    const editTitle = useRef(null);
     const [wording, setWording]                 = useState(NO_WORDING);
     const wordingAbortRef = useRef(null);
     useEffect(() => () => wordingAbortRef.current?.abort(new DOMException("Chat closed.", "AbortError")), []);
@@ -2212,8 +2214,13 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                 value={titleDraft}
                                 onChange={(e) => setTitleDraft(e.target.value)}
                                 onKeyDown={(e) => {
+                                    if (isComposing(e)) return;
                                     if (e.key === "Enter") handleSaveTitle();
-                                    else if (e.key === "Escape") { e.stopPropagation(); setIsEditingTitle(false); setTitleDraft(""); }
+                                    dismissOnEscape(e, () => {
+                                        setIsEditingTitle(false);
+                                        setTitleDraft("");
+                                        requestAnimationFrame(() => editTitle.current?.focus());
+                                    });
                                 }}
                                 onBlur={() => handleSaveTitle()}
                                 maxLength={60}
@@ -2229,6 +2236,7 @@ const ConversationView = ({ chat, playerCountry, gameDate, world = {}, onDelete,
                                     className="oh-tap"
                                     onClick={() => { setTitleDraft(displayThreadTitle); setIsEditingTitle(true); }}
                                     title="Edit group title"
+                                    ref={editTitle}
                                     aria-label="Edit group title"
                                     style={{ background: "none", border: "none", cursor: "pointer", color: "var(--orb-muted)", display: "flex", alignItems: "center", padding: ".15rem", borderRadius: "var(--orb-radius-in)" }}
                                     onMouseEnter={(e) => e.currentTarget.style.color = "var(--orb-text)"}
@@ -2868,14 +2876,9 @@ export const WorkspaceHeader = ({ title, closeLabel, onClose, isOpen, tools, onB
             (row?.isConnected ? row : body.current?.querySelector(".talk-contacts button:enabled"))?.focus();
         }
     }, [isOpen, onBack]);
-    const handleKey = event => {
-        if (!onBack || event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
-        event.stopPropagation();
-        onBack();
-    };
     return (
         <MapPanel title={title} icon="chat" onClose={onClose} closeLabel={closeLabel} isOpen={isOpen} sizeKey="chat" headerTools={tools}
-            bodyRef={body} onKeyDown={handleKey}>
+            bodyRef={body} onBack={onBack}>
             {children}
         </MapPanel>
     );

@@ -11,8 +11,11 @@
 // free-tier quota.
 //
 // Import-free, so its tests run in a bare checkout.
+export const isComposing = event => {
+  const native = event.nativeEvent ?? event;
+  return native.isComposing || event.isComposing || native.keyCode === 229 || event.keyCode === 229;
+};
 export const isComposerSendKey = (event, { touch = false } = {}) => {
   if (!event || event.key !== "Enter" || event.shiftKey || touch) return false;
-  const native = event.nativeEvent ?? event;
-  return !(native.isComposing || event.isComposing || native.keyCode === 229 || event.keyCode === 229);
+  return !isComposing(event);
 };

@@ -73,12 +73,6 @@ An author can name the people present, but an unrelated character can miss an ev
 - Keep unrevealed explanations out of the opening and fallback prompts in `gameplay.js` when the visible information is sufficient.
 - Done when the editor can save and reopen the distinction, a participant gets their scene, a stranger sees only the public account on or after the date, and a private event stays private. Verify both prompts and the saved results in a fresh campaign.
 
-### U1. Make Escape and focus predictable across panels
-
-The map panel supports keyboard movement but has no shared Escape behavior. Conversations and Actions already use Escape for their own inner steps. Check the focused panel only after its current editor, menu or guide has handled the key. Use the existing focus restoration in `orbis/MapPanel.jsx` and the modal behavior in `orbis/Dialog.jsx`. A draft must survive.
-
-Done when keyboard-only play can go from a conversation to its list and then to the map, cancel an order edit without closing Actions, and back out of difficulty without losing the new character. Check focus returns to the opener, no focus can move behind a modal and typing with an input method never dismisses a panel.
-
 ## Set aside
 
 Decided against for now, so that nobody takes them up by mistake.

@@ -10,6 +10,8 @@ A loan changes who holds an item. A gift can also change the owner. Conversation
 
 A weekly club keeps its chosen name when it moves. The meeting place and time belong to the timetable entry. An explicit name that includes a place still works. The writer can use the meeting as context without having the group say its name at each visit.
 
+With the keyboard, Escape backs out of the current edit, then the panel. In a chat, the first press returns to the list. From difficulty selection it returns to the character form with the draft intact. While composing text with an input method, the input method handles Escape first.
+
 ## The main choice
 
 `game.country` stays a country: the one the person **lives in**. The person is a record of its own, `world.person`, and `governs` says whether the player also rules that country (an ordinary game: yes, and no person).

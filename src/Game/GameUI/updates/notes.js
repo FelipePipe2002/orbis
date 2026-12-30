@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-keyboard",
+    kind: "minor",
+    date: "2027-01-28",
+    banners: [{
+      title: "Back out one step at a time",
+      items: [
+        "Press Escape in a conversation to return to your chats, then again to return to the map.",
+        "Close an edit in Actions without losing the draft or closing the panel.",
+        "Go back from difficulty selection and keep the character you were creating.",
+        "Tab stays inside a dialog. When you close it, focus returns to the control that opened it.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-records",
     kind: "minor",
     date: "2027-01-27",

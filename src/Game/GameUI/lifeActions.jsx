@@ -4,9 +4,10 @@
 // of them, and in place of Projects what is agreed and under way. Theirs alone:
 // saying who they are and the ballot. Time passes from the Timeline (time.jsx).
 import { Button, Figure, Icon, Label, Meta, Panel, Tag, Write } from "./orbis/parts.jsx";
+import { dismissOnEscape, usePanelKeys } from "./orbis/panelKeys.js";
 import { GuidePreview } from "./GuideButton.jsx";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { isComposerSendKey } from "../../runtime/composerKeys.js";
+import { isComposerSendKey, isComposing } from "../../runtime/composerKeys.js";
 import { partiesOf } from "../../runtime/homePolitics.js";
 import { useTouchPrimary } from "../../runtime/mobileUi.js";
 import { isLost, todoAt } from "../../runtime/lifeWorld.js";
@@ -108,7 +109,8 @@ function PersonalDirection({ field, person, disabled, editing, onEdit, onSave })
         wasEditing.current = editingHere;
     }, [editingHere]);
     return (
-        <section className="personal-direction" data-life-direction={field}>
+        <section className="personal-direction" data-life-direction={field}
+            onKeyDown={editingHere ? event => dismissOnEscape(event, () => onEdit(null)) : undefined}>
             <div className="direction-head">
                 <Label><Icon name={routine ? "refresh" : "flag"} />{label}</Label>
                 {paused && <Tag tone="watch">Paused</Tag>}
@@ -124,8 +126,7 @@ function PersonalDirection({ field, person, disabled, editing, onEdit, onSave })
                     placeholder={routine ? "On school days I go to class. After school I run or meet my friends." : "What would you like to work toward?"}
                     onChange={event => onEdit({ field, text: event.target.value })}
                     onKeyDown={event => {
-                        if (event.nativeEvent.isComposing) return;
-                        if (event.key === "Escape") { event.stopPropagation(); onEdit(null); }
+                        if (isComposing(event)) return;
                         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (canSave) save(); }
                     }} />
                 <p id={hint} className="life-guidance">{routine
@@ -484,6 +485,7 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     useEffect(() => () => setPlanDraft(""), []);
     const [error, setError] = useState("");
     const { panelRef, panelStyle, grips } = useActionsPanel({ isOpen, isTouch });
+    const panelKey = usePanelKeys(panelRef, isOpen && !!person, onToggle);
     const input = useRef(null);
     useEffect(() => { ensureActionsStyles(); }, []);
     const { write, offer, prompt } = useDraftChoice(draft, setPlanDraft, input);
@@ -547,7 +549,7 @@ export const LifeActions = ({ isOpen, onToggle, icon }) => {
     return (
         <>
         {person && (
-            <Panel as="section" engraved className="orders-panel personal-actions" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle}>
+            <Panel as="section" engraved className="orders-panel personal-actions" aria-label="Actions" aria-hidden={!isOpen} inert={isOpen ? undefined : true} ref={panelRef} style={panelStyle} onKeyDown={panelKey}>
             {grips}
             <PanelTabs person tabs={[
                 ["actions", "Plans", <OrdersTabIcon key="a" />, person.plans.length],
