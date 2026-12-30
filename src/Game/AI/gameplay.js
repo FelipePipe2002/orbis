@@ -585,7 +585,7 @@ import { weekDue, withWeek } from "../../runtime/week.js";
 import { dueThreads, quietThread, threadLines, threadsWith, unreadOf, withDayTold, withThreadsRead } from "../../runtime/threads.js";
 import { applyLifeSetup, setupContext, updateEnrollment } from "../../runtime/lifeSetup.js";
 import { oddDue, oddOf } from "../../runtime/lifeOdd.js";
-import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, missedDisclosure, readEnd, readPlay, readScene, spokenByPlayer, urgentWords } from "./personScene.js";
+import { PERSON_END_TASK, PERSON_SCENE_TASK, buildEndRequest, buildPlayRequest, buildSceneRequest, sceneOutcome, isSaid, missedDisclosure, readEnd, readPlay, readScene, spokenByPlayer, urgentWords } from "./personScene.js";
 import { PLAY, PAGES_LATELY, PERSON_LINES_TASK, PERSON_TALK_TASK, buildLinesRequest, buildSaidRequest, recentScenes, withSceneReminder, scenesForTalk, sharedScene, buildTalkRequest, readLines, isNovel, readSaid, readTalk, repeatedAnswer, freshAnswers, checkQualifiedWeek, logUnchangedYes, buildStopsRequest, readStops, stopsTold } from "./personTalk.js";
 import { agreedDue, agreedPlan, alsoPlanned, bornIn, chapterDue, describePerson, forLife, practiceFor, sharedJoke, eraDue, hasLived, isFirstTurn, siftDue, withChapter, withEra, withSifted, livesAsPerson, normalizePerson, overlooked, purseOf, canContinuePage, canStepIn, deedOf, hardTimes, hash, inThePapers, leanFor, luckOf, pursuitPlan, pursuitsDue, stoppedAt, withLost, withMet, withNamedAgain, timesDue, timesSign, timesTold, toTell, usualPay, wantsDue, whoActs, whoMoves, wasThere, withBallot, withDaysLived, withOwnLives, pageTold, paidThrough, planLuck, withPosted, withSceneBeat, withSceneClosed, hangingPages, withHangSettled, withStoryEnding, FEELS, withTalk, withTimes, withWants, worldDue } from "../../runtime/person.js";
 import { LEADERS_TASK, buildLeadersRequest, buildNewLeadersRequest, readLeaders, readNewLeaders } from "./leadersRequest.js";
@@ -20627,7 +20627,7 @@ const withThreadsHeld = async (saved, context, { date, played = false, signal } 
     const some = talked ? { ...person, threads: talked } : person;
     const ask = (only) => askLocalModel(PERSON_THREADS_TASK, { ...buildThreadsRequest(some, unread, { ...context, date, only, ...(talked ? { asked: 2 } : {}) }), signal });
     const answer = isAnsweredLocally(PERSON_THREADS_TASK) && some.threads.length ? await readChanges(ask, true) : await ask("");
-    const read = readThreads(answer, some, { date, language: context.language });
+    const read = readThreads(answer, some, { date, language: context.language, life: context.life });
     const found = read && talked ? { ...read, fresh: read.fresh.filter((one) => !person.threads.some((other) => !talked.includes(other) && isSame(other, one))) } : read;
     const next = separateAppointments(withThreadsRead(person, found, { round: Math.max(0, ...person.diary.map((entry) => entry.round)), date, played }));
     logDebugEvent("turn", "What is open in their life.", next.threads.map((one) => `${one.opened} ${one.what}${one.due ? ` [${one.due}]` : ""}${one.stands ? ` — ${one.stands}` : ""}`), { verbose: true });
@@ -21645,7 +21645,7 @@ export const stepIn = async ({ entryId, said, replace, signal } = {}) => {
   const context = personContextOf(bundle);
   // What lies behind the page is there for whoever leads the scene, and for nobody in it.
   const point = context.life ? pointOf(context.life, entryId.replace(/^story-/, "")) : null;
-  const behind = [point ? normalizeStoryNow(bundle.world?.storyNow).points[point.id]?.how || point.truth : "", ...(context.life ? [...new Set([entry.who, ...normalizeArray(entry.lines).map((line) => line.who)])].map((name) => { const { keeps } = castNow(castOf(context.life, name), date, bundle.world?.storyNow); return keeps ? `${name}: ${keeps}` : ""; }) : []),
+  const behind = [sceneOutcome(point, bundle.world?.storyNow), ...(context.life ? [...new Set([entry.who, ...normalizeArray(entry.lines).map((line) => line.who)])].map((name) => { const { keeps } = castNow(castOf(context.life, name), date, bundle.world?.storyNow); return keeps ? `${name}: ${keeps}` : ""; }) : []),
     // (And who those are of whom it is spoken: asked about a man in hiding, his friends had him still in prison.)
     ...(context.life ? castNamed({ ...context.life, cast: Object.fromEntries(Object.entries(context.life.cast ?? {}).map(([id, one]) => [id, { ...one, gone: undefined }])) }, words, date, bundle.world?.storyNow).filter((one) => one.name !== person.name && (actsHere(entry, one) || person.people.some((known) => known.name === one.name))).slice(0, 3).map((one) => `Background only, a mention does not place anyone here: ${one.name}, ${one.is}: ${castNow(one, date, bundle.world?.storyNow).about}`) : []),
   ].filter(Boolean).join(" ");

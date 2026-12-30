@@ -44,6 +44,16 @@ const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", pa
 const STAYS = "yes, somebody is still there, or has just come";
 const ALONE = "no, the last one has gone, or they have gone away from them";
 
+// The director needs the intended outcome while the event is playing.
+// Once settled, the page records what was witnessed. Reusing the private
+// explanation here gave bystanders the answer to an unsolved mystery.
+export const sceneOutcome = (point, storyNow) => {
+  if (!point) return "";
+  const record = storyNow?.points?.[point.id];
+  if (record?.standing === "off" || record?.standing === "done") return "";
+  return record?.how || point.truth || "";
+};
+
 // Only speech can be overheard. A direction to the narrator, or an action
 // such as remembering a name, does not say it to everybody in the room.
 export const spokenByPlayer = (value) => splitWords(value).filter((part) => part.kind === "says").map((part) => part.text).join(" ");

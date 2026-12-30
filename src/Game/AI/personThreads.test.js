@@ -409,6 +409,31 @@ test("a still-open task takes its day from the visible commitment even when a la
   assert.deepEqual(found.fresh.map(one => one.due), ["2001-02-06", "", "2001-02-09"]);
 });
 
+test("a common object in a chat cannot acquire a preset item's name in a thread", () => {
+  const date = "2001-02-05";
+  const life = { things: ["Harbourmaster's Lantern", "Ship", "bus stop"] };
+  const evidence = "I will return the lantern after work.";
+  const talk = [{ date, me: true, text: "You can borrow my lantern." }, { date, text: evidence }];
+  const p = { ...mara, threadsRead: { date, round: 1 }, people: [{ ...mara.people[0], talk }] };
+  const request = buildThreadsRequest(p, unreadOf(p), { date, life });
+  assert.doesNotMatch(request.systemPrompt, /Harbourmaster/);
+  const status = request.tool.schema.properties.new1.properties.status.enum[0];
+  const what = "Pim Holt will return the Harbourmaster’s Lantern after work.";
+  const row = { what, status, evidence, who: "Pim Holt", day: "no day" };
+  const read = (person, new1 = row) => readThreads({ new1 }, person, { date, life }).fresh;
+  assert.deepEqual(read(p), []);
+  const ordinary = "Pim Holt will return your lantern after work.";
+  assert.deepEqual(read(p, { ...row, what: ordinary, else: what }).map(x => [x.what, x.else]), [[ordinary, ""]]);
+  assert.equal(read(p, { ...row, what: "Pim will meet you by the bus stop." }).length, 1);
+  const earlier = { date, me: true, text: "This is the Harbourmaster's Lantern." };
+  const withLine = line => ({ ...p, people: [{ ...p.people[0], talk: [line, ...talk] }] });
+  assert.deepEqual(read(withLine({ ...earlier, private: true })), []);
+  assert.equal(read(withLine(earlier))[0].what, what);
+  assert.equal(read({ ...p, facts: [{ kind: "owner", of: "Harbourmaster's Lantern", by: p.name }] })[0].what, what);
+  const update = readThreads({ open1: { now: moved, stands: what } }, p, { date, life });
+  assert.equal(update.old.a.stands, "");
+});
+
 test("the due check sees the latest played outcome even after it was read, and only explicit failures have consequences", () => {
   const date = "2001-02-05";
   const person = { ...mara, threadsRead: { date, round: 1, played: true },

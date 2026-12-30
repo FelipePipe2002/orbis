@@ -96,6 +96,7 @@ export const buildThreadsRequest = (person, unread, { date = "", language = "", 
       person.people.length ? `[The people]\n${person.people.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal" : ""}`).join("\n")}` : "",
       appointments.length ? `[Already scheduled. Never add these appointments or attendance as a new task. Only include a separate task and its deadline if explicitly stated in the pages or conversation.]\n${appointments.map((one) => `- With ${one.who}${one.day ? `, ${dayName(one.day)}` : ""}: ${text(one.text, 160)}`).join("\n")}` : "",
       outcomes,
+      "Keep objects as described. Never turn an ordinary object into a famous or named one without its name in the exchange. A tentative offer is not acceptance.",
       COMPACT_FORM,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -216,12 +217,26 @@ const statedDay = (quote, on, proposed, language) => {
   const named = days > 0 && days < 7 && quote.split(/[^\p{L}]+/u).includes(weekday);
   return named || dateIn(quote, on, proposed, language) ? proposed : "";
 };
-export const readThreads = (answer, person, { date = "", language = "" } = {}) => {
+// The preset can name things the player hasn't encountered yet. Check
+// compound proper names without teaching the reader those names or
+// treating an ordinary word from the same list as a unique object.
+const newItemCheck = (life, person, records) => {
+  const phrase = value => " " + passage(value).replace(/'/gu, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() + " ";
+  const titles = list(life?.things).filter(name => /(?:^|\s)\p{Lu}\S*\s+.*\p{Lu}/u.test(name)).map(phrase);
+  if (!titles.length) return () => false;
+  const known = [...records.map(line => line.body), ...list(person.facts)
+    .filter(one => visibleRecord(one) && ["owner", "name"].includes(one.kind)).map(one => publicText(one.of))].map(phrase);
+  const unseen = titles.filter(name => !known.some(line => line.includes(name)));
+  return (value, before) => unseen.some(name => phrase(value).includes(name) && !phrase(before).includes(name));
+};
+export const readThreads = (answer, person, { date = "", language = "", life } = {}) => {
   if (!answer || typeof answer !== "object") return null;
   const dates = new Map(daysFrom(date));
   const unread = unreadOf(person);
   const sources = sourceDays(unread);
   const threads = list(person.threads);
+  const records = spoken(unread);
+  const introducesItem = newItemCheck(life, person, records);
   // ("Tomorrow at four", kept as it was said, was tomorrow with every turn: a rival waited at his board for three weeks.)
   const named = (told, on) => told.replace(new RegExp(relativeWords, "gi"), (words, prep, count, at) => {
     const day = relativeDay(words, on);
@@ -236,10 +251,10 @@ export const readThreads = (answer, person, { date = "", language = "" } = {}) =
     const moved = said.now === NOW.moved;
     const proposed = moved ? dates.get(said.day) ?? "" : "";
     const due = proposed && past && !verifiedChange(one, said.renewal, unread, proposed, language, said.stands) ? "" : proposed;
-    return [[one.id, { over, moved, stands: nothing(text(said.stands)) ? "" : toPlayer(whole(said.stands, 200)), due }]];
+    const stands = nothing(text(said.stands)) || introducesItem(said.stands, one.what) ? "" : toPlayer(whole(said.stands, 200));
+    return [[one.id, { over, moved, stands, due }]];
   }));
   const fresh = [];
-  const records = spoken(unread);
   const interacted = records.some(line => line.me);
   // (One that has just ended does not begin again, either.)
   for (let index = 1; index <= FRESH_ASKED && fresh.length < FRESH_MOST; index += 1) {
@@ -255,7 +270,7 @@ export const readThreads = (answer, person, { date = "", language = "" } = {}) =
       source = line.date;
     }
     const what = toPlayer(whole(said.what, 180), source || date);
-    if (nothing(what)) continue;
+    if (nothing(what) || introducesItem(what)) continue;
     const proposed = dates.get(said.day) || "";
     const who = nothing(`${text(said.who, 60)}            `) ? "" : text(said.who, 60);
     let due = (source && deadlineOf(what, source)) || proposed;
@@ -264,7 +279,7 @@ export const readThreads = (answer, person, { date = "", language = "" } = {}) =
         && (!who || label(who) === label(one.who)) && label(said.evidence).includes(label(one.text)));
       due = said.status === OPEN ? statedDay(passage(said.evidence), source || date, proposed, language) || (booked ? proposed : "") : "";
     }
-    const next = { what, who, due, else: nothing(text(said.else)) ? "" : toPlayer(whole(said.else, 220)) };
+    const next = { what, who, due, else: nothing(text(said.else)) || introducesItem(said.else) ? "" : toPlayer(whole(said.else, 220)) };
     if (next.due && !supportedAtAppointment(next, person, unread, language)) continue;
     // (What it says of one that is there already belongs to that one.)
     const there = threads.find((one) => isSame({ ...one, due: old[one.id]?.due || one.due }, next));

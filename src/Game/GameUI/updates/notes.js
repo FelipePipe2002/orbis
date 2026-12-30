@@ -60,12 +60,12 @@ const NEW_UPDATES = [
     banners: [{
       title: "Familiar faces and better timing",
       items: [
-        "You can start with just your named companions or none, and letters to distant friends no longer turn into visits.",
+        "Start alone or with just your named companions, and write to distant friends without a surprise visit.",
         "Plans keep the dates you set and account for birthdays, school holidays and who’s away.",
-        "An immediate follow-up with someone still present can play out before the scene ends.",
-        "Later scenes remember what you did, who arrived and who holds or owns each item.",
-        "Only your own new injuries cost you health in a scene, and each injury counts once.",
-        "Practice skips past scenes and full travel days, and abilities name only techniques you’ve shown.",
+        "Routines skip past scenes, full travel days and the days an emergency actually disrupts.",
+        "Scenes remember who arrived and what you did, and reveal fewer secrets when you follow up.",
+        "Chat summaries keep item names straight and scenes remember who carries or owns each item.",
+        "Only your new injuries cost health, once each, and skills name only techniques you’ve shown.",
       ],
     }],
   },

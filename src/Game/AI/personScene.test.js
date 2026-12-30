@@ -1,13 +1,30 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPlay, SCENE_MOST, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar, spokenByPlayer } from "./personScene.js";
+import { readPlay, SCENE_MOST, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneOutcome, sceneSoFar, spokenByPlayer } from "./personScene.js";
 import { normalizePerson, withSceneBeat } from "../../runtime/person.js";
 import { buildNextRequest, readNext } from "./personNext.js";
 
 const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ana Lopez", is: "a recruiter", wants: "proof", feels: 30 }] });
 const page = (lines = []) => ({ id: "p", date: "2026-07-24", kind: "plan", title: "Rejection", text: "She sent him away.", who: "Ana Lopez", ...(lines.length ? { lines } : {}) });
 const mine = { who: "Carlos Rivera", says: "Look.", me: true };
+
+test("after an event, stepping into a witness's page does not reveal the secret explanation", () => {
+  const point = { id: "case", truth: "The missing courier hid the seal under the bridge." };
+  const entry = { ...page(), id: "story-case", kind: "story", text: "The museum is closed and the courier is missing." };
+  const prompt = record => JSON.stringify(buildSceneRequest(carlos, entry, "What did you see?", {
+    behind: sceneOutcome(point, { points: { case: record } }),
+  }));
+  assert.match(prompt(undefined), /under the bridge/);
+  assert.match(prompt({ how: "The seal is in the boat." }), /in the boat/);
+  for (const standing of ["done", "off"]) {
+    for (const how of ["", "The seal is in the boat."]) {
+      const request = prompt({ standing, how });
+      assert.match(request, /museum is closed/);
+      assert.doesNotMatch(request, /under the bridge|in the boat/);
+    }
+  }
+});
 
 test("a dangerous sequence does not repeatedly injure the player or give them a companion's injuries", () => {
   const entry = { ...page(), round: 3, kind: "story" };

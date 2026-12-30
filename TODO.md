@@ -47,6 +47,7 @@ On 30 January Ron promised to meet Nell in the library “tomorrow” with a sna
 On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.
 
 - Let authors define optional lesson milestones, equipment access, teachers and assessment styles by stage. Track having seen, attempted and mastered a technique separately. Include the player's own partial successes in revision, practical exams and ordinary practice. Apply equally to a trade or a training course.
+- Save a subject choice separately from skill level. On 10 April Nell chose Ancient Runes and Care of Magical Creatures. She already had progress in one of them, which does not prove enrollment. Check the signed choices against next year's timetable, supplies, available lessons and exams. Allow the player to change them at school with permission.
 - Check the headline against the completed action. Test a failed exercise, an improved attempt, an advanced technique tried early and a different student with prior experience. Keep invention in the classroom without promoting every experiment to an established lesson.
 
 On 1 June the preset explicitly supplied quills enchanted against cheating. The live page gave Nell a quill that wrote the right answer for her. Refusing the mark and rewriting the answer worked. Verify both the property of the exam equipment and the student's own performance before recording success. Try a proctored assessment and a practical in a different setting.
@@ -129,6 +130,7 @@ After the September pitch confrontation the recap said Nell insulted Draco, then
 
 - After the duel, the saved plan said a Shield Charm succeeded. On the page a fire spell singed another pupil. Settle the actual spell, target and result, including hazards and mistakes. The lesson cannot award a technique only present in an earlier outline.
 - Compare the recap with the most recent speaker and action lines. Keep the target, speaker and effects distinct. Verify insults, apologies and promises in both directions. Preserve consequences of a broken item until repaired.
+- Preserve ordinary objects across conversation, actions and scenes. Nell's hand-drawn guide and a famous enchanted map are two different objects. Confirm that a shared word cannot move one item's history, powers or owner to another. Check two ordinary copies of a key or photograph as well.
 - Separate an object being owned, carried or physically in use. Put props down between unrelated scenes. Check title repetitions inside a single title as well as across the diary. Include an actual contest, a misfired spell and an everyday workshop accident.
 
 ### P13. Track temporary conditions resulting from story events
@@ -136,6 +138,7 @@ After the September pitch confrontation the recap said Nell insulted Draco, then
 The morning after Halloween the game made a petrified cat chase a drawing. Her owner's profile said she always accompanied him. The preset described the attack but only supplied a generic fact about pupils. The same year several named patients lack a recovery date, and Harry told Nell that Lockhart fixed his arm just after losing the bones.
 
 - Let an author link a participant's condition to a public outcome, with its own end event or date. Include named animals, bystanders and people without a playable start. Offer a preview of contradictory standing descriptions and missing participants. Let an injured student in a bed still receive a visitor when appropriate.
+- Declare everyone required by a recurring scene separately from its possible speakers. The January curfew scene described the caretaker's cat without naming her, and listed only the caretaker as a requirement. Test an absent secondary participant, a substitute and a later repeat after recovery. Let an author combine the usual holiday exclusions with a one-off absence.
 - Resolve a new condition only when the outcome happens, and only for those affected. Include the visible effect in relevant conversations, recaps and scenes, even on the day of the incident. Test a prevented attack, a visit, a conversation about the victim, a skip across the cure and undoing a rescue. Nobody should learn the hidden cause in the process.
 
 ### P1. Show who can learn about each story event
@@ -143,6 +146,7 @@ The morning after Halloween the game made a petrified cat chase a drawing. Her o
 An author can name the people present, but an unrelated character can miss an event entirely. A test with two story points gave an uninvolved newcomer no public account of either. The opening request can also carry the next event’s private explanation before the player is meant to learn it. That is a prompt exposure risk. The test did not establish that the player saw the secret.
 
 - In `LifeWorldEditor.jsx`, offer an optional public account and a preview for a participant, a friend and a stranger. Flag a pause with no eligible participant. Reuse the existing visibility rules in `lifeWorld.js`, `personJoins.js` and `personStory.js`.
+- Check what individual bystanders can infer as well as what they saw. In the second year the player asked where a friend wanted to go. He supplied the name of the creature another character had identified privately. Test when a different friend learns the answer from the evidence, and when the same conversation stays inconclusive.
 - Keep unrevealed explanations out of the opening and fallback prompts in `gameplay.js` when the visible information is sufficient.
 - Done when the editor can save and reopen the distinction, a participant gets their scene, a stranger sees only the public account on or after the date, and a private event stays private. Verify both prompts and the saved results in a fresh campaign.
 
