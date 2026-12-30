@@ -1,10 +1,10 @@
 /*! Open Historia — tests for dates inside a round. AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizePerson } from "../../runtime/person.js";
+import { normalizePerson, withDaysLived } from "../../runtime/person.js";
 import { isFar } from "../../runtime/lifeWorld.js";
 import { beatsOf, buildIdeasRequest, buildPagesRequest, layDays, readIdeas, readPages } from "./personChain.js";
-import { buildPlansRequest, dayName } from "./personRequest.js";
+import { buildPlansRequest, dayName, readPlans } from "./personRequest.js";
 import { buildSaidRequest, buildTalkRequest } from "./personTalk.js";
 import { calendarChanges, personOnDate, todayForTalk } from "./personDates.js";
 
@@ -38,6 +38,58 @@ test("each page uses its date for age and term without moving the player early",
   assert.match(page(date), /18 years old.*Bay/);
   assert.equal(pupil.age, 17);
   assert.ok(!pupil.term);
+});
+
+test("a plan for the player's birthday stays on the calendar date despite an early answer or a competing event", () => {
+  const player = { ...pupil, born: "1980-03-16", plans: [
+    { id: "a", text: "I go shopping." },
+    { id: "b", text: "On my twelfth birthday in March I save a piece of cake and ask what Fran wanted to say before we were interrupted." },
+  ] };
+  const context = { from: "1992-02-18", days: 74, attend: [{ id: "concert", title: "The concert", date: "1992-03-14" }] };
+  const fields = buildPlansRequest(player, context).tool.schema.properties.plan2.properties;
+  assert.deepEqual(fields.day.enum, ["Monday 16 March"]);
+  assert.match(fields.comes.description, /Monday 16 March/);
+  assert.equal(fields.when, undefined);
+  const { plans } = readPlans({ plan1: { day: "16 March", comes: "A new pair of shoes." },
+    plan2: { day: "Saturday 14 March", is_at: fields.is_at.enum[1], comes: "Fran shares the cake." } }, player, context);
+  assert.deepEqual(plans.map(plan => plan.date), ["1992-03-16", "1992-03-16"]);
+  assert.equal(plans[1].at, undefined);
+  assert.equal(player.plans[1].day, undefined);
+});
+
+test("a future birthday plan waits through a shorter turn, then runs once", () => {
+  const player = { ...pupil, plans: [{ id: "a", text: "I share the cake on my 18th birthday." }] };
+  const first = { from: "2024-02-27", days: 3 };
+  const fields = buildPlansRequest(player, first).tool.schema.properties.plan1.properties;
+  assert.equal(fields.when.enum.length, 1);
+  assert.equal(fields.comes, undefined);
+  const answer = { plan1: { when: "in these days", day: "28 February", went: "done", comes: "Fran eats the cake." },
+    after: { home: "moved", home_now: "At the bakery" } };
+  const early = readPlans(answer, player, first);
+  assert.deepEqual(early.plans, [{ id: "a", later: true }]);
+  assert.deepEqual(early.after, {});
+  const next = withDaysLived(player, { ...early, plans: early.plans.filter(item => !item.later) }, { ...first, to: "2024-03-01" });
+  assert.equal(next.plans.length, 1);
+  const due = readPlans(answer, next, { from: "2024-03-01", days: 1 });
+  assert.equal(due.plans[0].date, date);
+  assert.equal(withDaysLived(next, due, { from: "2024-03-01", to: date }).plans.length, 0);
+});
+
+test("own birthdays follow age changes across New Year, leap days and same-day turns", () => {
+  const day = (text, born, from, days, extra) => readPlans({ plan1: { day: "1 January", comes: "The cake arrives." } },
+    { ...pupil, born, plans: [{ id: "a", text, ...extra }] }, { from, days }).plans[0];
+  assert.equal(day("On my birthday I bake.", "2000-01-05", "2024-12-30", 10).date, "2025-01-05");
+  assert.equal(day("On 5 January, my twenty-fifth birthday, I bake.", "2000-01-05", "2024-12-30", 10).date, "2025-01-05");
+  assert.equal(day("On my birthday I bake.", "2000-02-29", "2025-02-27", 4).date, "2025-03-01");
+  assert.equal(day("On my birthday I bake.", "2000-02-29", "2024-02-29", 0.2).date, "2024-02-29");
+  assert.equal(day("On my twenty-first birthday I bake.", "2000-02-29", "2020-02-27", 4).later, true);
+  assert.equal(day("On my birthday I bake.", "2000-01-05", "2024-12-30", 10, { day: "2025-01-06" }).date, "2025-01-06");
+  for (const text of [
+    "Before my birthday I bake.", "The day after my birthday I bake.", "On my sister’s birthday I bake.",
+    "On Fran's twelfth birthday I bake.", "I ask what happened on my last birthday.", "I make plans for my birthday.",
+    "I ask how things went on my birthday.", "I ask what Fran said on my birthday.", "On 15 January, my birthday, I bake.",
+  ]) assert.equal(day(text, "2000-01-05", "2024-12-30", 20).date, "2025-01-01", text);
+  assert.equal(day("On my birthday I bake.", "", "2024-12-30", 20).date, "2025-01-01");
 });
 
 test("correspondence stays remote through the outline, page and retry, even when a round ends at home", () => {

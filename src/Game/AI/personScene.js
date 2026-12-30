@@ -15,7 +15,7 @@ import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed,
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { quotedIn } from "./recordEvidence.js";
-import { actsHere, fitsScene, introduction, reactionsTo, sceneLore } from "./personPresence.js";
+import { actsHere, fitsScene, introduction, reactionsTo, sceneCast, sceneLore } from "./personPresence.js";
 import { characterResults, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 const contest = (person, entry) => entry?.hangs && entry.match && person.standings?.find(cup => cup.id === entry.match.id);
@@ -48,7 +48,7 @@ export const spokenByPlayer = (value) => splitWords(value).filter((part) => part
 const publicPage = (person, entry, how) => asPublic(person, `[The page: ${text(entry.title, 140)}]\n${sceneSoFar(person, entry, how)}`);
 
 // (`again`: it has said what stands there already; it is not shown the last lines of the others then, only how things stand.)
-export const buildSceneRequest = (person, entry, said, { again = false, luck = "even", behind = "", setup = "", story = null, others = [], absent = [], played = "", lore = [], life, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildSceneRequest = (person, entry, said, { again = false, luck = "even", behind = "", setup = "", story = null, others = [], absent = [], played = "", lore = [], life, storyNow, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // The dialogue writer and the consequences pass have different jobs.
   // A newcomer in an isolated life must not receive the private history
@@ -68,7 +68,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
   // (Given "the clerk" as an example of a name, the 9B had a clerk in every kitchen, who said the player's lines.)
   // (A flatmate met a minute ago: "Julian isn't here, so don't wait for him." Who lives in another town is not spoken of by those who do not know them.)
   const elsewhere = one => absent.includes(one.name) || ((one.away || one.far) && !actsHere(entry, one));
-  const here = [...new Set([...whoIsHere(person, entry, said), ...(story?.near ?? [])])].filter((who) => !absent.includes(who));
+  const here = [...new Set([...whoIsHere(person, entry, said, life, storyNow), ...(story?.near ?? [])])].filter((who) => !absent.includes(who));
   // (Of a page that was told, and not played, nobody knows who may speak: "a boy with a long nose" stood on it, and could not answer.)
   const unheard = !(entry.lines ?? []).some((line) => line.who && !line.me);
   const speaker = unheard ? words(1, 40, `Who speaks: one of those there, by the same words, or "${NEWCOMER}". "-" for a line of what happens. Never ${name}${absent.length ? `, nor anybody who is somewhere else: ${absent.slice(0, 8).join(", ")}` : ""}.`)
@@ -139,6 +139,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.says ? `Speaks ${one.says}.` : "", one.about].filter(Boolean).join(" "), 400)}`).join("\n")}` : "",
       `The player's actions in square brackets have really happened. Others see only what is visible to them. Whoever was shown something has seen it, whoever was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. It is a matter of seconds, or of a minute: nothing leaves, ends or is over in that time without ${name}, unless what they do makes it so. The page was how it would have gone without this: now it can go another way.`,
       reactionsTo(person),
+      known.length && `Acquaintances present on this page: ${here.filter(who => known.includes(who)).join(", ") || "none established"}. Other acquaintances are background only. When someone on the page has only a role or description, keep that label as their speaker name. Do not replace an unnamed person with a familiar one who has a similar job.`,
       story?.fixed && behind && "The event described in the private story must remain possible. Continue towards it from the last visible action. The player can choose their own part, succeed or fail, and help others. Other people still carry out their own roles. A warning, a question or watching cannot replace their actions, cause an unrelated injury or reverse the result. In immediate danger let responsible adults try to protect those at risk. Leave hidden causes hidden.",
       last ? "Complete this exchange with a concrete consequence. Leave future choices to the player." : "A new discovery deserves a response before anyone leaves. A question or offer leaves room for the player to reply.",
       note ? "What the player says is so, is so." : "", inLanguage(language),
@@ -230,11 +231,14 @@ const calledIn = (one, said) => {
     return ["call", "calls", "invite", "invites", "turn to", "turns to"].some(verb => (" " + words + " ").includes(" " + verb + " " + first + " "));
   });
 };
-const whoIsHere = (person, entry, said) => {
+const whoIsHere = (person, entry, said, life, storyNow) => {
   const own = person.name.toLowerCase();
   const called = person.people.filter(one => !one.away && !one.far && calledIn(one, said)).map(one => one.name);
   // (And whoever is seen there without having said a word yet: "Fred leans against the door frame".)
-  const near = person.people.filter(one => actsHere(entry, one)).map(one => one.name);
+  // A saved acquaintance may predate their aliases or have been met by
+  // full name. A shorter name on the page still identifies the same witness.
+  const present = new Set((entry ? sceneCast(life, entry, entry.date, storyNow) : []).map(one => fold(one.name)));
+  const near = person.people.filter(one => actsHere(entry, one) || present.has(fold(one.name))).map(one => one.name);
   const all = [entry?.who, ...(entry?.lines ?? []).filter((line) => !line.me).map((line) => line.who), ...near, ...called].map((who) => text(who, 40)).filter((who) => who && who.toLowerCase() !== own && who !== NEWCOMER);
   return all.filter((who, index) => all.findIndex((other) => other.toLowerCase() === who.toLowerCase()) === index);
 };
@@ -313,7 +317,7 @@ const introducedIn = (answer, person, lines) => {
 const inDeeds = (line) => { const deeds = splitWords(line.says).filter(({ kind }) => kind === "does").map((part) => `*${part.text}*`).join(" "); return deeds ? [{ ...line, says: deeds }] : []; };
 export const readScene = (answer, person, said, entry = null, { voice = false, absent = [], near = [], life, storyNow } = {}) => {
   // (Not the player's own words, nor those of people they know who are not there.)
-  const here = [...whoIsHere(person, entry, said), ...near].map(fold);
+  const here = [...whoIsHere(person, entry, said, life, storyNow), ...near].map(fold);
   // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
   const gone = absent.map(fold);
   const speechless = new Set(person.people.filter((one) => one.animal).map((one) => fold(one.name)));

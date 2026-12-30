@@ -24,6 +24,8 @@ Two separate failures appeared on 13 September. Neville worried about what his p
 
 On Halloween a second-year student served as a prefect, and McGonagall questioned whether an eleven-year-old was worth teaching. Let authors specify qualifications and minimum years for roles, plus characteristic responses to danger and misconduct. Compare a frightened pupil asking about an injured friend with the same pupil caught breaking a minor rule.
 
+On 5 March 1992 a student from the following intake appeared with his camera. The preset names him in a future event but has no dated cast entry for him. Let authors add a minor character without creating a playable start. Offer an audit of future participants missing an arrival, affiliation or absence. Test that a photographer can work at the school in March without bringing next September's class along.
+
 ### P3. Check a character's opening against what the player actually chose
 
 On 31 August 1991 Nell's mother picked up Nell's bicycle bell and claimed she needed it to keep a chain from slipping. The opening then made Nell promise to fetch it before offering the same promise as a response. The premise only established that Nell wanted to take something from home.
@@ -47,12 +49,16 @@ On 4 September Nell's match briefly turned silver with a correction to her wrist
 - Let authors define optional lesson milestones, equipment access, teachers and assessment styles by stage. Track having seen, attempted and mastered a technique separately. Include the player's own partial successes in revision, practical exams and ordinary practice. Apply equally to a trade or a training course.
 - Check the headline against the completed action. Test a failed exercise, an improved attempt, an advanced technique tried early and a different student with prior experience. Keep invention in the classroom without promoting every experiment to an established lesson.
 
+On 1 June the preset explicitly supplied quills enchanted against cheating. The live page gave Nell a quill that wrote the right answer for her. Refusing the mark and rewriting the answer worked. Verify both the property of the exam equipment and the student's own performance before recording success. Try a proctored assessment and a practical in a different setting.
+
 ### P6. Verify that each exchange advances the scene and follows its ending
 
 In the first flying lesson on 12 September, two challenges received the same taunt and warning with the ball moving a little higher each time. Walking away finally changed the situation. A later page reported both that the object was gone and that it had been recovered. The recorded outcome was a recovery.
 
 - Compare new dialogue against what the speaker just said, and check the closing sentence against the resolved outcome. Preserve deliberate refusals. When a player tries a different tactic, show a reaction or consequence that fits it. Let a witness be mistaken without the narrator making mutually exclusive claims.
 - Test a pursuit, a negotiation and a classroom incident with an object changing hands. Verify both taking an action and watching, then continue, advance, reload and ask a witness what happened.
+
+In the examination the narration supplied a teacher's name which the original classroom page had left out. The first line of his reply was filtered even though he handled the paper. Keep an unnamed person under their existing description until properly identified. Compare the proposed exchange with the text the player actually sees before updating relationships or marking an answer complete.
 
 ### P7. Keep improvised details from granting access to a protected story location
 
@@ -90,6 +96,8 @@ In the 90-day government playthrough, the audit writer had the original city in 
 
 - Compare the site of a linked order with the saved project and the same turn’s reports before applying map or building changes. Use existing project IDs, regions and dated decisions. A hearing in a second city or an explicitly approved relocation can be legitimate.
 - Done when a test with two cities catches a silent relocation before consequences are written, permits a documented move or genuine multi-site plan, and keeps the public event, project and advisor consistent. Check the full saved state as well as the generated words.
+
+On 15 February the game put the same injured student back in the hospital wing using a five-month-old statement. On the 18th he explicitly denied a fracture in chat. Compare the current condition used by the next scene to the latest reliable evidence. A minor injury need not become a lifetime diagnosis. A lasting condition should not disappear just because time passed.
 
 ### P9. Verify what happened in a scheduled event, separately from who saw it
 

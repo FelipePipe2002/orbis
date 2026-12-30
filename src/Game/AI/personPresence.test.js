@@ -68,6 +68,20 @@ test("hearing about an acquaintance does not make them a witness", () => {
   assert.ok(readScene({ scene: [line] }, ash, "Lina, come in!", page, { life }));
 });
 
+test("a known witness can answer under a cast alias when the contact lacks aliases", () => {
+  const ash = normalizePerson({ ...person, people: [{ name: "Lina Vinci", is: "a pilot" }, { name: "Milo Dale", is: "a clerk" }] });
+  const page = { ...entry, text: "The clerk takes a form. “Wait,” Lina whispers." };
+  const line = { who: "Lina Vinci", says: "It needs a signature." };
+  const reply = (who, opts = {}) => readScene({ scene: [{ ...line, who }] }, ash, "Can I start over?", page, { life, voice: true, ...opts });
+  assert.equal(reply(line.who).lines[0].who, line.who);
+  assert.equal(reply(line.who, { absent: [line.who] }), null);
+  assert.equal(reply("Milo Dale"), null);
+  assert.ok(reply("The clerk"));
+  const request = buildSceneRequest(ash, page, "Can I start over?", { life });
+  assert.match(request.systemPrompt, /Acquaintances present on this page: Lina Vinci\./);
+  assert.doesNotMatch(request.systemPrompt, /Acquaintances present on this page:[^.]*Milo/);
+});
+
 test("a scenario mention and a physical witness have different evidence", () => {
   const seen = page => sceneCast(life, page, date).map(one => one.name);
   for (const text of [

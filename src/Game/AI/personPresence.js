@@ -14,7 +14,7 @@ const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => v
 
 // A speaker or a person seen acting on this page. Cast indexes also match
 // aliases in dialogue, memories, a letter or a denial that someone is here.
-const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enter(?:s|ed)|arriv(?:es|ed)|appear(?:s|ed)(?! to\b)|nods|greets|hands|takes|points|opens|looks|asks|says|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
+const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enter(?:s|ed)|arriv(?:es|ed)|appear(?:s|ed)(?! to\b)|nods|greets|hands|takes|points|opens|looks|asks|says|whispers|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
 const observed = /(?:^|\s)(?:(?:you|i|we) (?:meet|see|face|greet|sit beside|stand beside|run into|turn to)|(?:says|asks|replies|whispers|calls out|dice|pregunta|dit|sagt))\s*$/iu;
 const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
 export const actsHere = (entry, one) => {

@@ -16,7 +16,7 @@ import { hourFor, meetingKey, meetingsIn } from "../../runtime/week.js";
 import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity } from "../../runtime/lore.js";
-import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { reactionsTo } from "./personPresence.js";
 import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
@@ -668,13 +668,47 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
 const CLOSER = "closer";
 const COLDER = "colder";
 export const jokeReminder = ({ date, quote }) => ({ date, text: `A joke you both heard: “${quote}”. Give it a new twist that fits today. Do not repeat the line or say who first said it.` });
+// Lessons and regular practice can cross a threshold without any page
+// showing the exercise. Keep the normal stage name in that case. A more
+// specific technique must come from the practice that earned the credit.
+const exerciseSentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+const exerciseWords = value => [...wordBreaks.segment(publicText(value).normalize("NFKC").toLowerCase())]
+  .filter(part => part.isWordLike).map(part => part.segment).join(" ");
+const includesPhrase = (passage, phrase) => (" " + passage + " ").includes(" " + phrase + " ");
+const exercisesFor = (pages, given, skill) => pages.slice(-9).filter(visibleRecord).flatMap(page => {
+  const [, kind, index] = /^([ps])(\d+)\+?$/.exec(page.of) ?? [];
+  const plan = kind === "p" ? given?.plans?.[index] : kind === "s" ? given?.points?.[index]?.plan : null;
+  const routine = page.routineKey && page.routineSkill === skill;
+  const trained = plan?.learned?.name === skill && !plan.hangs && ["done", "done in part", "under way"].includes(plan.went);
+  if (!routine && !trained) return [];
+  const action = trained ? exerciseWords(wordsOnly(plan.text)) : "";
+  const subject = exerciseWords(skill);
+  return [...exerciseSentences.segment(publicText(page.text))].flatMap(({ segment }) => {
+    const sentence = exerciseWords(segment);
+    // A page can contain unrelated business before or after the exercise.
+    // Require either the named skill here or the actual planned action.
+    if (routine && includesPhrase(sentence, subject)) return [{ date: page.date, sentence }];
+    return action ? [{ date: page.date, sentence, action }] : [];
+  });
+});
+const abilityOf = (candidate, person, { skill }, pages, given) => {
+  if (typeof candidate !== "string" || candidate.length > 100 || /[\r\n{}<>]/u.test(candidate) || publicText(candidate) !== candidate.trim()) return "";
+  const what = asPublic(person, text(candidate));
+  const phrase = exerciseWords(what);
+  if (!phrase.includes(" ") || phrase === exerciseWords(skill)) return "";
+  return exercisesFor(pages, given, skill).some(({ sentence, action }) =>
+    includesPhrase(sentence, phrase) && (!action || includesPhrase(action, phrase))) ? what : "";
+};
 // What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
-export const buildLeftRequest = (person, pages, { language = "", residence = null, steps = [] } = {}) => ({
+export const buildLeftRequest = (person, pages, { language = "", residence = null, steps = [], given } = {}) => ({
   tool: { name: "submit_left", description: "What the last page leaves.", schema: record({
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
-    ...Object.fromEntries(steps.map(({ skill, at }, index) => [`ability${index + 1}`, words(0, 100,
-      `New ability in ${skill}, at this stage: ${SKILL_STEPS[at]}. Name one specific small technique that fits this person's practice. A short verb phrase, without a name, a number, a social privilege or a guaranteed result. Empty if unsure.`)])),
+    ...Object.fromEntries(steps.flatMap(({ skill, at }, index) => {
+      const dates = [...new Set(exercisesFor(pages, given, skill).map(one => dayName(one.date)))];
+      return dates.length ? [[`ability${index + 1}`, words(0, 100,
+        `Technique in ${skill}, stage: ${SKILL_STEPS[at]}. From practice on ${dates.join(", ")}, copy a short verb phrase exactly as written showing a specific technique the player performed in this skill. Exclude unrelated actions, names, numbers and guaranteed results. Empty if none.`)]] : [];
+    })),
     ...(pages.length > 1 && person.people.some(one => !one.animal) ? { joke: record({
       who: pick(["", ...person.people.filter(one => !one.animal).map(one => one.name)], "One friend present and sharing the joke, or empty."),
       quote: words(0, 120, "The funniest short spoken joke you both enjoyed on these pages. Copy one whole line of dialogue exactly. Leave empty if none. No threats, personal secrets or promises."),
@@ -716,8 +750,8 @@ const jokeOf = (candidate, pages, person) => {
   const matches = pages.map((page, nth) => ({ nth, joke: heardJoke({ ...page, you: true }, candidate, person) })).filter(one => one.joke);
   return matches.length === 1 ? { callback: matches[0] } : {};
 };
-export const readLeft = (answer, person = null, { last = "", pages = [], steps = [] } = {}) => ({
-  ...(steps.length ? { abilities: steps.map((step, index) => ({ ...step, what: asPublic(person, text(answer?.[`ability${index + 1}`], 100)) })) } : {}),
+export const readLeft = (answer, person = null, { last = "", pages = [], steps = [], given } = {}) => ({
+  ...(steps.length ? { abilities: steps.map((step, index) => ({ ...step, what: abilityOf(answer?.[`ability${index + 1}`], person, step, pages, given) })) } : {}),
   ...jokeOf(answer?.joke, pages, person),
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150), ...momentOf(one, pages, person) })),
   met: list(answer?.met).map((one) => ({

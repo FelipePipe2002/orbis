@@ -19,6 +19,7 @@ import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
+import { birthdayForPlan } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -429,6 +430,13 @@ export const readBorn = (answer, person, { life = null, profile = life } = {}) =
 // what it was free to judge it nearly always refused.
 const IN_PART = "agree to a part of it, or on a condition";
 const notesOf = (plan) => splitWords(plan.text).filter(({ kind }) => kind === "note").map(({ text: said }) => said).join("; ");
+// Resolve dates alike when requesting and reading the judgment. Keep
+// the original plan intact: only an actual appointment changes its terms.
+const timedPlans = (person, from, days) => person.plans.map(plan => {
+  const birthday = !plan.day && !plan.pursuit && !notesOf(plan) && birthdayForPlan(person.born, plan.text, from, days);
+  const later = birthday && diffGameDays(from, birthday) > (days < 1 ? 0 : Math.round(days));
+  return { plan, day: plan.day || birthday, later };
+});
 const answersFor = (plan) => (notesOf(plan) ? ["agree", "nobody was asked"] : plan.luck === "with" ? ["agree", "have not answered yet", "nobody was asked"] : plan.luck === "even" ? ["agree", IN_PART, "have not answered yet", "nobody was asked"] : plan.luck === "beyond" ? ["refuse", "nobody was asked"] : ["agree", "refuse", "have not answered yet", "nobody was asked"]);
 // (`simple`: a visit, a walk, a letter, a question. How it goes there is what luck decides, and not whether they set out at all.)
 const setback = plan => atStake(plan) && ["against", "beyond"].includes(plan.luck);
@@ -462,14 +470,16 @@ const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")
 export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
+  const timed = timedPlans(person, from, days);
   const known = [...person.people, ...named].map((one) => one.name);
   // With what each comes to: by the words alone, a paid dinner for eight brought in pocket money, eleven dollars.
   const priced = (size) => (size === "nothing" ? size : `${size}, about ${moneyText(sizeOf(person.money, size), person.money.unit)}`);
   const sizes = canPay(person.money).map(priced);
-  const withRecord = (plan, index) => {
+  const withRecord = ({ plan, day, later }, index) => {
+    if (later) return `${index + 1}. This plan waits until ${dayName(day)}. It has no effect in these days.`;
     const lines = notesOf(plan) ? [] : factsForPlan(person, plan.text);
     const action = `${index + 1}. ${planFor(plan, person.money, name)}`;
-    const stops = !notesOf(plan) && attend.length ? attend.filter(point => (!plan.day || plan.day === point.date) && namesStop(plan, point)) : [];
+    const stops = !notesOf(plan) && attend.length ? attend.filter(point => (!day || day === point.date) && namesStop(plan, point)) : [];
     return [action, ...lines.map(line => `[Current fact for plan ${index + 1}] ${line}`),
       ...stops.map(point => `[Possible setting for plan ${index + 1}] ${attendTold(point)}. ${text(point.seen, 240)}`)].join("\n");
   };
@@ -477,14 +487,14 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
     tool: {
       name: "submit_plans", description: "What comes of each plan, and what is changed after it.",
       schema: record({
-        ...Object.fromEntries(person.plans.map((plan, index) => [`plan${index + 1}`, record({
+        ...Object.fromEntries(timed.map(({ plan, day, later }, index) => [`plan${index + 1}`, later ? record({ when: pick([LATER]) }) : record({
           ...(!plan.pursuit && ["eligible", "scheduled"].includes(person.setupFacts?.enrollment) ? {
             enrollment: record({
               choice: pick(["unchanged", "accept", "decline"], "Only a completed, explicit decision by the player to accept or decline a confirmed school place. Unchanged for an offer, question, application, visit, unrelated decision or a refusal by someone else."),
               evidence: words(0, 1000, "For a decision copy the player's entire action verbatim. Otherwise empty."),
             }),
           } : {}),
-          ...(!notesOf(plan) && !plan.day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
+          ...(!notesOf(plan) && !day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
           ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Choose the event this plan attends, travels to or acts within, even with a personal aim. Choose none for a separate errand, different day or refusal. Sharing a location alone is insufficient.") } : {}),
@@ -492,14 +502,14 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
           ...(notesOf(plan) ? { so: words(10, 220, `What the player has settled, "${text(notesOf(plan), 200)}", as one sentence with names and no "he" or "she": who has done what by the last day. It is written in favour of ${name}: a win is a win of ${name}. All that follows agrees with it.`) } : {}),
           // (Asked what it depends on and how far out of reach it is, the 9B found "a dead end for now" in what the player had settled.)
           // (Asked at the end, four Fridays were one.)
-          ...(days > 1 && !plan.day ? { times: { type: "integer", minimum: 1, maximum: Math.max(1, Math.round(days)), description: `How many times it is done in these ${Math.round(days)} days: "every Friday" in thirty days is 4, "every evening" in seven is 7, a thing done once is 1.` } } : {}),
+          ...(days > 1 && !day ? { times: { type: "integer", minimum: 1, maximum: Math.max(1, Math.round(days)), description: `How many times it is done in these ${Math.round(days)} days: "every Friday" in thirty days is 4, "every evening" in seven is 7, a thing done once is 1.` } } : {}),
           ...(notesOf(plan) ? {} : {
           alone: pick([ALONE, "others must agree"], "Alone: leaving a job, buying what they can pay for, going somewhere, saying something. Nobody can forbid it. Asking, borrowing, being hired and changing somebody's mind need others."),
           depends: words(3, 100, "Who or what it depends on besides them."),
           reach: pick(["easy for them", "hard for them", "out of their reach"]),
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
           }),
-          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${plan.day ? `how it goes on ${dayName(plan.day)} itself, with those who are there.` : plan.simple ? "it is done in these very days, without leave, forms or a better day to wait for. How it is once they are there or have asked: whom they find, what the others really say to it, in substance (a question gets its answer, a letter a reply), and one thing that goes otherwise than thought." : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
+          comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${day ? `how it goes on ${dayName(day)} itself, with those who are there.` : plan.simple ? "it is done in these very days, without leave, forms or a better day to wait for. How it is once they are there or have asked: whom they find, what the others really say to it, in substance (a question gets its answer, a letter a reply), and one thing that goes otherwise than thought." : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
           ...(!notesOf(plan) && !stop && days >= 2 ? { lasts: pick([ONE_GO, OVER_DAYS], "How such a thing goes: to buy, ask, visit, cook, repair or say something is one go, also where it takes an afternoon; to learn, to train, to win somebody over, to search for long or to build something takes days."), begins: words(0, 200, "Only for what goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
           others: pick(answersFor(plan), "What those it depends on said to it."),
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
@@ -512,7 +522,7 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
           ...(atStake(plan) ? { opening: words(setback(plan) ? 12 : 0, 120, "What new opportunity did this setback create? A concrete offer or lead specific to this attempt, different from earlier offers." + (setback(plan) ? "" : " Empty on success.")) } : {}),
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           ...(isActiveFeatureEnabled("followers") ? { talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`) } : {}),
-          day: plan.day ? pick([dayName(plan.day)]) : when.schema,
+          day: day ? pick([dayName(day)]) : when.schema,
           who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
@@ -552,7 +562,7 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
     // ("At my flat" was the flat of the last man named.)
-    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${calendar ? `${calendar}\n` : ""}${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${person.plans.map(withRecord).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
+    userMessage: `[What things cost here] ${pricesTold(person.money)}\n\n${calendar ? `${calendar}\n` : ""}${when.told} In ${name}'s words, where "I", "me" and "my" are ${name}, ${name} sets out to:\n${timed.map(withRecord).join("\n")}${stop ? `\n\nTime stops in this very moment: ${text(stop, 240)} What comes after it has not been, and is not told; ${name} is then where that is.` : ""}`,
   };
 };
 
@@ -562,16 +572,20 @@ const paid = (pay, work, plans) => (pay === "the same" || !(pay in NEW_PAY) || (
 const unpriced = (size) => { const word = String(size ?? "nothing").split(", about ")[0]; return word in SIZES ? word : "nothing"; };
 export const readPlans = (answer, person, { named = [], attend = [], from = "", days = 1 } = {}) => {
   const when = daysOf(from, days);
+  const timed = timedPlans(person, from, days);
   const known = new Map([...person.people, ...named].map((one) => [one.name, one.name]));
+  if (timed.length && timed.every(item => item.later)) {
+    return { plans: timed.map(({ plan }) => ({ id: plan.id, later: true })), after: {} };
+  }
   // One story page holds one action. An inferred visit must never displace
   // a plan the referee has explicitly put on that page.
-  const reserved = new Set(person.plans.map((_, i) => answer?.[`plan${i + 1}`]?.is_at));
+  const reserved = new Set(timed.map(({ later }, i) => !later && answer?.[`plan${i + 1}`]?.is_at));
   const claimed = new Set();
   const raw = answer?.after ?? {};
   const met = text(raw.met, 60).includes(" ") || text(raw.met_is) ? text(raw.met, 60) : "";
-  const plans = person.plans.map((plan, index) => {
+  const plans = timed.map(({ plan, day, later }, index) => {
     const one = answer?.[`plan${index + 1}`];
-    if (one?.when === LATER && !plan.day && !notesOf(plan)) return { id: plan.id, later: true };
+    if (later || (one?.when === LATER && !day && !notesOf(plan))) return { id: plan.id, later: true };
     if (!text(one?.comes)) return null;
     // (What takes months is not finished in a week, whatever else was said of it.)
     const early = one.went === "done" && !notesOf(plan) && ((one.takes === "some weeks" && days < 7) || (one.takes === "some months" && days < 28) || (one.takes === "years" && days < 300));
@@ -586,18 +600,18 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     const amount = person.money && sumNamed(plan.text, person.money.unit);
     const paidSize = unpriced(one.paid);
     const earned = went === "done" || went === "under way" ? unpriced(one.earned) : "nothing";
-    const date = plan.day || when.dateOf(one.day);
+    const date = day || when.dateOf(one.day);
     // A story page has no ledger or follow-up of its own. Keep those
     // effects on an independent action even if the referee chose the event.
     const unfinished = went === "under way" || (went === "done in part" && one.takes !== "done these days");
     const visits = attend.length && !notesOf(plan) && !declinesVisit.test(plan.text) && !unfinished
       && !plan.pursuit && !plan.cup && one.lasts !== OVER_DAYS && !(Number(one.times) > 1)
       && !amount && !plan.prepaid && paidSize === "nothing" && earned === "nothing";
-    let at = visits && attend.find(point => attendTold(point) === one.is_at && (!plan.day || point.date === plan.day) && !isElsewhere(plan, point, [...person.people, ...named]));
+    let at = visits && attend.find(point => attendTold(point) === one.is_at && (!day || point.date === day) && !isElsewhere(plan, point, [...person.people, ...named]));
     // dateOf falls back to the end of the turn for an unreadable date.
     // That fallback is not evidence that two things happen together.
     if (visits && one.is_at === AT_NONE
-      && !separateVisit.test(plan.text) && (plan.day || days <= 1 || one.day === dayName(date) || one.day === formatGameDateReadable(date, "D MMMM"))) {
+      && !separateVisit.test(plan.text) && (day || days <= 1 || one.day === dayName(date) || one.day === formatGameDateReadable(date, "D MMMM"))) {
       const matches = attend.filter(point => point.date === date && sharesEvent(plan, point));
       if (matches.length === 1 && !reserved.has(attendTold(matches[0]))) at = matches[0];
     }
@@ -612,7 +626,7 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
       && enrollmentDecision({ ...plan, went, enrollment: one.enrollment });
     return {
       ...(enrollment ? { enrollment } : {}),
-      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(at ? { at: at.id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(plan.day ? { day: plan.day } : {}), date: at?.date || date, comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: paidSize, ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(isActiveFeatureEnabled("followers") && TALKED[one.talked] ? { talked: one.talked } : {}),
+      id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(at ? { at: at.id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(day ? { day } : {}), date: at?.date || date, comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: paidSize, ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(isActiveFeatureEnabled("followers") && TALKED[one.talked] ? { talked: one.talked } : {}),
       ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
       ...(plan.cup && one.others !== "refuse" && !["impossible", "under way"].includes(went) && !(Number(one.times) > 1) ? {
         match: { id: plan.cup.id, point: one.winner === "side" && went === "done" ? "side" : one.winner === "other" && went !== "done" ? "other" : "" },
