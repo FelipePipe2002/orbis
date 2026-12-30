@@ -25,7 +25,7 @@ import { planIntent, readCould } from "./personDeeds.js";
 import { downtime } from "./personDowntime.js";
 import { goalDue, publicPages } from "./personVariety.js";
 import { rightDays, thereWrongly } from "./personSlips.js";
-import { dayName, inLanguage, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
+import { dayName, inLanguage, pick, record, resolvedStory, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_PAGES_TASK = "personPages";
 export const PERSON_LEFT_TASK = "personLeft";
@@ -202,7 +202,7 @@ const planDistance = (person, event, nearby) => {
 };
 
 // `beats`: what is certain, the first first: [{ id, date, told, hour? }]. `roll`: (of) => 0..1. { of, date, hour, told, goes } each.
-export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby, availability, ordinaryOn } = {}) => {
+export const layDays = (person, beats, { count = 8, from = "", days = 1, others = [], talk = [], roll = () => 0.5, end = "", had = 0, partial = false, nearby, availability, ordinaryOn, changesPlace } = {}) => {
   const span = Math.max(1, Math.round(days));
   availability ??= downtime(person, { from, to: addGameDays(from, span), points: beats, plans: person.plans });
   // A weekly agreement has an actual day. Choosing an hour only after the
@@ -230,6 +230,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   if (!partial && span > 1 && publicPages(person).some(page => page.date === firstDay)) occupied.add(firstDay);
   const morning = new Set(beats.filter(beat => /^s\d+$/.test(beat.id) && beat.hour === HOUR_OF.morning).map(beat => beat.date));
   for (const beat of beats) {
+    if (/^s\d+$/.test(beat.id) && changesPlace?.(beat.date)) occupied.add(beat.date);
     if (morning.has(beat.date) && /^s\d+$/.test(beat.id) && beat.hour >= HOUR_OF.evening) occupied.add(beat.date);
   }
   const short = span <= 7 ? Array.from({ length: span }, (_, day) => addGameDays(from, day + 1)).filter(date => !occupied.has(date)) : null;
@@ -346,10 +347,10 @@ const ideasAsked = (count) => `What happens in each of these ${count} events? ${
 const publicRequest = (person, request) => !person.trueName ? request : {
   ...request, systemPrompt: asPublic(person, request.systemPrompt), userMessage: asPublic(person, request.userMessage),
 };
-export const buildIdeasRequest = (person, events, { variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
+export const buildIdeasRequest = (person, events, { variety = "", resolved = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "" } = {}) => publicRequest(person, {
   systemPrompt: [
     `You plan the days of one person, who is "you", in a life game that is played for the people in it. What happens is what truly could, to these people, in this place, on this day: they come with a wish, a plan, a question or a bit of news; they help, tease, invite, borrow, ${person.age >= 18 ? "flirt, " : ""}sulk, tell on each other, make up. ${styleOf(person) ? "No harm or danger unless a note already says so." : "It is funny because of how people are, never by slapstick; nobody is hurt or in danger, and nothing is a riddle, unless a note says so."} Most days have something good in them. By the end of each, something between two people is a little different from before. They hang together: what somebody asked for, promised or let slip in one is taken up in a later one, by name. Nobody is reduced to a habit or a saying.`,
-    worldLine({ person, opening: events.some(one => one.of === "opening"), country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before),
+    worldLine({ person, opening: events.some(one => one.of === "opening"), country, date: from, facts, rules }), whoTold(person), castTold(person, others), factsTold(settled), openTold(loose), lastTold(before), resolvedStory(resolved),
     reactionsTo(person), styleDirection(person), variety, animalGuide(person, others),
     `${sideways} What would be a real decision of yours is not taken. Nobody is somewhere they cannot be: who is far away is there in a letter or a memory at most, and a room that belongs to a house, a family or a trade is for those who belong there; the others are met outside it. Only creatures explicitly allowed speech may talk. Nothing you hope for is found to have been nothing: at worst it does not come off yet.`, inLanguage(language),
   ].filter(Boolean).join("\n\n"),
@@ -492,10 +493,10 @@ const pagesAsked = (at, count, language = "") => `Write ${count > 1 ? `the pages
 const sceneNotes = event => /^s\d/.test(event.of ?? "") && SET_OUT_ANYWHERE.test(event.told)
   ? event.told.replace(SET_OUT_ANYWHERE, "\nPlayer action (show the attempt, paraphrase the instructions):").replace(UNDECIDED, "")
   : event.told;
-export const buildPagesRequest = (person, events, { at = 0, soFar = [], written = [], last = false, holds = "", cliff = "asks", variety = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "", quiet = animalFocus(person, events, others) } = {}) => publicRequest(person, {
+export const buildPagesRequest = (person, events, { at = 0, soFar = [], written = [], last = false, holds = "", cliff = "asks", variety = "", resolved = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "", quiet = animalFocus(person, events, others) } = {}) => publicRequest(person, {
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words" + (styleOf(person) ? "" : ", with a dry sense of humour") + "; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. " + (quiet ? "Let actions carry this encounter. No dialogue is needed." : "It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”.") + " Only creatures explicitly allowed speech may talk. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
-    ELSEWHERE, worldLine({ person, opening: events.some(one => one.of === "opening"), country, date: from, facts, rules }), whoTold(person), castTold(person, others), reactionsTo(person), factsTold(settled), openTold(loose), lastTold(before), sideways, styleDirection(person), events.some(one => one.dayKind) ? variety : "", inLanguage(language),
+    ELSEWHERE, worldLine({ person, opening: events.some(one => one.of === "opening"), country, date: from, facts, rules }), whoTold(person), castTold(person, others), reactionsTo(person), factsTold(settled), openTold(loose), lastTold(before), resolvedStory(resolved), sideways, styleDirection(person), events.some(one => one.dayKind) ? variety : "", inLanguage(language),
   ].filter(Boolean).join("\n\n"),
   userMessage: [
     // (Not the pages themselves: with seven of them in view, a bus driver's week was from its fifth page on the first four, sentence by

@@ -321,6 +321,55 @@ test("a cited commitment in another language still needs the matching speaker an
   assert.deepEqual(read(), []);
 });
 
+test("a rejected transfer cannot come back as a newly bestowed name or an ordinary personal note", () => {
+  const by = "Pim Holt";
+  const owner = { kind: "owner", of: "silver watch", by, is: "In his pocket." };
+  const person = normalizePerson({ ...mara, facts: [owner] });
+  const evidence = "The watch belongs to you now";
+  const page = { ...first, text: "Pim shows you the silver watch. “The watch belongs to you now,” you say." };
+  const item = "Pim Holt's silver watch";
+  const name = { kind: "name", source: "on the pages", by: mara.name, to: mara.name, of: item, is: mara.name, evidence };
+  const suspect = { lasting: [name],
+    thing1: { thing: item, intent: "permanent gift", owner: mara.name, is: "Mara keeps the watch.", evidence },
+    life1: { who: mara.name, is: "Mara Lund owns Pim Holt's silver watch", evidence },
+  };
+  assert.deepEqual(readFacts(suspect, person, { pages: [page] }), { old: {}, fresh: [] });
+  const quote = "You call the silver watch North Star.";
+  const actual = { ...name, of: "North Star", is: "The silver watch", evidence: quote };
+  const read = (row, body) => readFacts({ lasting: [row] }, person, { pages: [{ ...page, text: body }] }).fresh;
+  assert.equal(read(actual, quote)[0].of, "North Star");
+  assert.deepEqual(read(actual, "You show Pim the watch."), []);
+  assert.deepEqual(read({ ...actual, of: "silver watch" }, quote), []);
+  assert.deepEqual(read({ ...actual, evidence: "North Star belongs to you." }, "North Star belongs to you."), []);
+  assert.deepEqual(read(actual, "[Internal] " + quote), []);
+});
+
+test("a wrongly attributed promise cannot bypass its evidence check through a personal note", () => {
+  const evidence = "You say you will draw his route later.";
+  const page = { ...first, who: "Pim Holt", text: "“I am patient,” says Pim. " + evidence };
+  const reversed = { kind: "promise", intent: "the speaker commits", source: "on the pages", evidence: "I am patient",
+    by: "Pim Holt", to: mara.name, of: "draw Mara's route later", is: "Pim Holt" };
+  const life = { who: "Pim Holt", is: "Pim Holt promises to draw Mara's route later" };
+  const read = (promise, life2 = life) => readFacts({ lasting: [promise], life2 }, mara, { pages: [page] }).fresh;
+  assert.deepEqual(read(reversed), []);
+  assert.deepEqual(read({ ...reversed, evidence }, { ...life, evidence }), []);
+  const correct = { ...reversed, evidence, by: mara.name, to: "Pim Holt", of: "draw Pim's route", is: "Later." };
+  assert.deepEqual(read(correct), [{ kind: "promise", of: correct.of, by: mara.name, to: "Pim Holt", is: "Later.",
+    saidOn: page.date, origin: { page: page.id, date: page.date } }]);
+});
+
+test("a personal change has to match both the subject and the original words", () => {
+  const evidence = "Pim loses his job at the station.";
+  const line = { who: "Pim Holt", evidence, is: "Pim Holt loses his job at the station." };
+  const read = (change, text = evidence) => readFacts({ life1: { ...line, ...change } }, mara, { pages: [{ ...first, text }] }).fresh;
+  assert.equal(read({})[0].of, "Pim Holt");
+  assert.deepEqual(read({ who: mara.name }), []);
+  assert.deepEqual(read({ is: "Pim Holt loses his job at the bakery." }), []);
+  assert.deepEqual(read({}, "[Private] " + evidence), []);
+  const own = "You lose your job at the station.";
+  assert.equal(read({ who: mara.name, evidence: own, is: own }, own)[0].of, "You");
+});
+
 test("the actual plan referee sees separate grants after a month, and a withdrawal affects only its subject", () => {
   const grant = (of, date, person, round) => {
     const evidence = "You have my permission to " + of + ".";

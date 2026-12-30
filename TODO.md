@@ -106,12 +106,21 @@ On Christmas Day Harry looked into the mirror and saw only himself. On the 27th 
 - Let authors give an event a short list of outcomes, the names and places that must stay consistent and conditions under which things can change. Distinguish a player who missed something from an event that ran differently. Do not put the hidden explanation in a witness's diary.
 - Check the same event from the view of a participant, a bystander and a character away for the holidays. Include one branch changed by the player. Verify the next visit, the world record and what a witness remembers. Keep the narrative free to vary how the outcome comes about.
 
+During nine interventions under the trapdoor the party reached the right rooms. Chess turned into a six-sided game where kings moved first and sacrificing the king seemed viable. The page ended with Harry hurt in Ron's place and no further turn available. Let a preset describe the rules and dependencies of a challenge. Preserve an earned departure from the expected outcome and let the player respond to immediate danger before moving to the next date. Check both a game of skill and a physical rescue.
+
 ### P10. Stop asking the writer to do things the reader rejects
 
 The local 35B run through 8 February took 46 prose calls for 14 pages. Replies took 231 seconds including 119 seconds for 32 retries. Replaying the saved drafts reproduced all 14 selections. Of 41 strict attempts, 26 failed to parse as playable prose and 13 missed the style threshold. Five relaxed attempts followed. The outline said “you agree” on eight pages and “you promise” on one, while the reader protects the player's choice. All five rejected copies were visits. Draco's final ink delivery repeated a private motive twice, despite an earlier, better draft being readable on a second pass.
 
 - Keep proposed choices open in the outline. Give the writer the visitor's public action separately from private motives. Explain the specific problem in the next request when a page is rejected.
 - Compare all eligible drafts under the same rules before selecting a fallback. Keep hard checks for time, distance, identity, privacy and player decisions. Benchmark drafts per page, wait time and the final stories on a student game and another setting, including a visit, a letter and a decision the player has already made.
+
+### P11. Give everyday events the same limits as the named cast
+
+On 20 July an anonymous owl delivered a letter and held a conversation. A different draft kept the owl silent and let Dad speak. The preset describes the bird's behaviour but never makes it a contact. A holiday plan also got a reply from someone whose mail was being intercepted.
+
+- Let an author specify what a background creature can do in a particular world, including speech, without making it a contact. Use the same limits in the outline, page, follow-up, rewrite and any fallback. Test a regular bird, an established talking animal, a speaking device and an ordinary human messenger.
+- Let ongoing events restrict delivery or availability without revealing why. If a message is intercepted it can be sent, but an answer from the intended recipient needs a viable route. Verify what each side can know across a long skip and in direct conversation.
 
 ### P1. Show who can learn about each story event
 

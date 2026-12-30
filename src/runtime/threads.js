@@ -5,7 +5,8 @@
 // was the same five lines, word for word: a key was still a riddle whose door had long been opened, and a dragon promised for Friday was
 // never on it (a school year played by hand, 2026-12-25). So each thing that is open is a record of its own, and is held against the pages
 // by itself (AI/personThreads.js); what has a day comes on that day, done or not; and what nobody speaks of comes up once more, and ends.
-import { addGameDays, compareGameDates, diffGameDays } from "./gameDates.js";
+import { addGameDays, compareGameDates, diffGameDays, isGameDate } from "./gameDates.js";
+import { castOf, isAlive, isFar, isLost } from "./lifeWorld.js";
 import { privacyOf } from "./recordVisibility.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -55,11 +56,41 @@ export const unreadOf = (person) => {
 };
 export const hasUnread = (person) => { const { pages, played, talks } = unreadOf(person); return pages.length + played.length + talks.length > 0; };
 
+// The named person behind a thread can have left the contact list altogether.
+// Check the date it would return, not the far flag prepared for the last day
+// of a long jump. A mention of someone else in the text is not a visit.
+export const threadReach = (person, thread, { life, storyNow, date } = {}) => {
+  if (!thread.who) return "near";
+  const contacts = [...list(person.people), ...list(person.archive)];
+  const named = castOf(life, thread.who);
+  const short = !named && !thread.who.includes(" ") ? [...contacts, ...list(person.lost)]
+    .filter(one => fold(one.name).split(" ")[0] === fold(thread.who)) : [];
+  const name = named?.name || (short.length === 1 ? short[0].name : thread.who);
+  const cast = named ?? (short.length === 1 ? castOf(life, name) : null);
+  const matches = one => fold(one.name) === fold(name) || fold(one.name) === fold(thread.who);
+  const contact = contacts.find(matches) ?? cast ?? { name };
+  const dated = isGameDate(date);
+  if (list(person.lost).some(one => matches(one) && (!dated || !one.date || compareGameDates(one.date, date) <= 0))
+    || (dated && (!isAlive(cast, date, storyNow) || isLost(life, person, contact, date, storyNow)))) return "unreachable";
+  const placed = dated && (person.company || (life?.stages?.place && isGameDate(person.entered)));
+  const far = contact.away || (placed ? isFar(life, person, contact, date, storyNow) : contact.far);
+  if (!far) return "near";
+  // A visit or lesson can wait until they are together again. News, mail
+  // and other unfinished business can still travel between the two places.
+  return /\b(?:meet(?:ing)?|visit(?:ing)?|in person|class(?:es)?|lessons?|attend|come over|drop by)\b/i.test(thread.what)
+    && !/\b(?:letters?|mail|e-?mail|messages?|phone|call|write|reply|online)\b/i.test(thread.what) ? "wait" : "remote";
+};
+export const remoteNote = who => ` (${who} is somewhere else. Only by news or a message that fits this world. No visit or shared scene.)`;
+
 // Those whose day comes in these days, or has gone by without a word.
-export const dueThreads = (person, { from, to }) => list(person?.threads).filter((one) => one.due && compareGameDates(one.due, to) <= 0)
-  .map((one) => ({ ...one, on: compareGameDates(one.due, from) > 0 ? one.due : addGameDays(from, 1) })).sort((a, b) => compareGameDates(a.on, b.on));
+export const dueThreads = (person, { from, to, life, storyNow }) => list(person?.threads).filter((one) => one.due && compareGameDates(one.due, to) <= 0)
+  .map((one) => ({ ...one, on: compareGameDates(one.due, from) > 0 ? one.due : addGameDays(from, 1) }))
+  .filter(one => threadReach(person, one, { life, storyNow, date: one.on }) !== "unreachable").sort((a, b) => compareGameDates(a.on, b.on));
 // The one that has been left alone for longest, long enough to come up again; or null.
-export const quietThread = (person, { date }) => list(person?.threads).filter((one) => !one.due && one.touched && ((diffGameDays(one.touched, date) ?? 0) >= QUIET_DAYS || (diffGameDays(one.opened, date) ?? 0) >= OLD_DAYS)).sort((a, b) => compareGameDates(a.touched, b.touched))[0] ?? null;
+export const quietThread = (person, { date, life, storyNow, on = date }) => list(person?.threads)
+  .filter(one => !one.due && one.touched && ((diffGameDays(one.touched, date) ?? 0) >= QUIET_DAYS || (diffGameDays(one.opened, date) ?? 0) >= OLD_DAYS))
+  .sort((a, b) => compareGameDates(a.touched, b.touched))
+  .find(one => ["near", "remote"].includes(threadReach(person, one, { life, storyNow, date: typeof on === "function" ? on(one) : on }))) ?? null;
 
 // A settled matter is gone for good. Others whose day was told can still
 // have consequences. Those left out keep their day for the next turn.
@@ -93,9 +124,11 @@ export const withThreadsRead = (person, found, { round, date, played = false }) 
 };
 
 // Each in one line, for whoever writes or speaks. (`else` is not told: it would happen on the next page.) `day`: how a date is said.
-export const threadLines = (person, { day = (date) => date, date = "" } = {}) => list(person?.threads).map((one) => {
+export const threadLines = (person, { day = (date) => date, date = "", on = date, life, storyNow } = {}) => list(person?.threads).flatMap((one) => {
+  const reach = threadReach(person, one, { date: on, life, storyNow });
+  if (reach === "unreachable" || (reach === "wait" && !one.due)) return [];
   const deadline = one.due || one.pastDue;
   const expired = date && deadline && compareGameDates(deadline, date) < 0;
   const when = expired ? ` (the deadline of ${day(deadline)} has passed)` : one.due ? `, by ${day(one.due)}` : "";
-  return `${one.what.replace(/[.\s]*$/, "")}${one.who && !fold(one.what).includes(fold(one.who).split(" ")[0]) ? ` (${one.who})` : ""}${when}.${one.stands ? ` So far: ${one.stands}` : ""}`;
+  return `${one.what.replace(/[.\s]*$/, "")}${one.who && !fold(one.what).includes(fold(one.who).split(" ")[0]) ? ` (${one.who})` : ""}${when}.${one.stands ? ` So far: ${one.stands}` : ""}${reach === "near" ? "" : remoteNote(one.who)}`;
 });

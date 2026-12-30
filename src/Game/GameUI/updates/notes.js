@@ -60,12 +60,12 @@ const NEW_UPDATES = [
     banners: [{
       title: "Familiar faces and better timing",
       items: [
-        "You can start with just your named companions or no contacts, and letters to distant friends no longer turn into visits.",
+        "You can start with just your named companions or none, and letters to distant friends no longer turn into visits.",
+        "Plans keep their dates, including birthdays, and visits take school holidays into account.",
+        "An immediate follow-up with someone still present can play out before the scene ends.",
         "Later scenes remember what you did, who arrived and who holds or owns each item.",
-        "Decisions stay with the people involved, while advice and finished work stay off your task list.",
-        "Plans for your birthday wait until that day, and plans tied to an event share its ending.",
+        "Only your own new injuries cost you health in a scene, and each injury counts once.",
         "Practice skips past scenes and full travel days, and abilities name only techniques you’ve shown.",
-        "Scenes leave out your instructions and ask for scores only during matches.",
       ],
     }],
   },

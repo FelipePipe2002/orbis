@@ -58,6 +58,32 @@ test("one whose day nobody told of keeps it, and comes with the next days", () =
   assert.deepEqual(dueThreads(next, { from: "2001-02-05", to: "2001-02-08" }).map((one) => [one.id, one.on]), [["a", "2001-02-06"]]);
 });
 
+test("a story alias follows the actual outcome, and someone out of reach can come back", () => {
+  const life = { cast: { pilot: { name: "Pim Holt", aliases: ["Captain Holt"], dies: "2001-02-08", diesIn: "storm" },
+    other: { name: "Ida", gone: [{ from: "2001-02-01", to: "2001-02-28" }] } } };
+  const request = { id: "x", who: "Captain Holt", what: "Find the pilot's compass.", touched: "2001-01-01" };
+  const person = mara({ threads: [request, { ...request, id: "y", due: "2001-02-09" },
+    { ...request, id: "z", what: "Ida is waiting for a message.", who: "Ida" }] });
+  const from = "2001-02-05", to = "2001-02-11";
+  const storyNow = { points: { storm: { standing: "off" } } };
+  assert.equal(quietThread(person, { life, date: from }).id, "x");
+  assert.equal(quietThread(person, { life, date: from, on: () => to }), null);
+  assert.deepEqual(threadLines(person, { life, date: to }), []);
+  assert.deepEqual(dueThreads(person, { life, from, to }), []);
+  assert.equal(dueThreads(person, { life, storyNow, from, to })[0].id, "y");
+  assert.equal(quietThread(person, { life, storyNow, date: to }).id, "x");
+  assert.equal(quietThread(person, { life, date: "2001-03-01" }).id, "z");
+});
+
+test("a unique first name can still refer to a distant friend in an older save", () => {
+  const request = { id: "x", who: "Pim", what: "Visit the workshop with Pim.", touched: "2001-01-01" };
+  const friend = { name: "Pim Holt", away: true };
+  const person = { threads: [request], people: [], archive: [friend] };
+  const date = "2001-02-01";
+  assert.equal(quietThread(person, { date }), null);
+  assert.equal(quietThread({ ...person, people: [{ name: "Pim Lee" }] }, { date }), request);
+});
+
 test("a passed deadline never renews itself and later progress can set a real new date", () => {
   const person = mara({ threads: [{ id: "a", what: "Finish the garden work by Saturday", who: "Pim", due: "2001-02-03" }] });
   const now = { round: 3, date: "2001-02-06" };

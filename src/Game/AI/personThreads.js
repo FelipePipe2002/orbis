@@ -8,7 +8,7 @@ import { addGameDays, compareGameDates, diffGameDays, formatGameDateReadable, pa
 import { LANGUAGES } from "../../runtime/i18n.js";
 import { pageTold } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
-import { unreadOf } from "../../runtime/threads.js";
+import { remoteNote, threadReach, unreadOf } from "../../runtime/threads.js";
 import { toYou } from "./personChain.js";
 import { deadlineOf } from "./personDeadlines.js";
 import { COMPACT_FORM, dayName, inLanguage, pick, record, text, whole, words } from "./personRequest.js";
@@ -300,8 +300,13 @@ function supportedAtAppointment(next, person, unread, language) {
 
 export function separateAppointments(person) {
   const agreed = appointmentsOf(person);
-  if (!agreed.length || !person.threads?.length) return person;
-  const threads = person.threads.filter(thread => !agreed.some(one => {
+  const lost = list(person.lost);
+  if ((!agreed.length && !lost.length) || !person.threads?.length) return person;
+  // As with appointments, an old request from a dead contact cannot bring
+  // them back. Don't erase a later matter about them or another person's task.
+  const retired = thread => visibleRecord(thread) && thread.who && lost.some(one =>
+    label(one.name) === label(thread.who) && (!thread.opened || !one.date || compareGameDates(thread.opened, one.date) <= 0));
+  const threads = person.threads.filter(thread => !retired(thread) && !agreed.some(one => {
     if (!thread.due || one.day !== thread.due || !visibleRecord(thread)) return false;
     const who = label(one.who);
     const words = " " + label(thread.what) + " ";
@@ -360,13 +365,23 @@ export const readDue = (answer, due) => due.flatMap((one, index) => {
 
 // The pages they ask for, as what is certain in these days (personChain.js beatsOf). `due`: readDue. `quiet`: one that nobody has spoken of
 // for weeks, or null, and the day it comes up.
-const afar = (person, who) => { const one = who && person.people.find((other) => other.name.toLowerCase().includes(who.toLowerCase())); return one && (one.far || one.away) ? ` (${one.name} is somewhere else: by letter, by phone or by what others tell.)` : ""; };
 // (Over a light bulb not paid for, a landlord put them out of the flat.)
-export const threadBeats = (person, { due = [], quiet = null, on = "" } = {}) => [
-  ...due.filter((one) => one.is === "done" || (one.is === "not" && one.else)).map((one, index) => ({
-    id: `t${index}`, date: one.on,
-    told: one.is === "done" ? `This is the day for something that was open: ${one.what} You have seen to it${one.stands ? ` (${one.stands})` : ""}, and now it comes to pass, before those it is about.${afar(person, one.who)}`
-      : `The day has come and gone for something that was open: ${one.what} You have not done it. So this happens now: ${one.else} It is as big as the thing itself and no bigger: over something small nobody weeps or breaks with you, and it can be told with a wink.${afar(person, one.who)}`,
-  })),
-  ...(quiet ? [{ id: `t${due.length}`, date: on, told: `Something comes up again of which nobody has spoken for weeks: ${quiet.what}${quiet.stands ? ` ${quiet.stands}` : ""} On this page it takes a step or comes to its end, by what somebody does.${afar(person, quiet.who)}` }] : []),
-].sort((a, b) => compareGameDates(a.date, b.date));
+export const threadBeats = (person, { due = [], quiet = null, on = "", life, storyNow } = {}) => {
+  const beats = [];
+  for (const one of quiet ? [...due, quiet] : due) {
+    const date = one === quiet ? on : one.on;
+    const reach = threadReach(person, one, { date, life, storyNow });
+    if (reach === "unreachable" || (one === quiet && reach === "wait")) continue;
+    const note = reach === "near" ? "" : remoteNote(one.who);
+    let told;
+    if (one === quiet) {
+      told = `Something comes up again of which nobody has spoken for weeks: ${one.what}${one.stands ? ` Last known: ${one.stands}` : ""} Show a present consequence or resolution that fits what has happened since. Never replay the old scene.`;
+    } else if (one.is === "done") {
+      told = `This is the day for something that was open: ${one.what} You have seen to it${one.stands ? ` (${one.stands})` : ""}, and now it comes to pass.`;
+    } else if (one.is === "not" && one.else) {
+      told = `The day has come and gone for something that was open: ${one.what} You have not done it. So this happens now: ${one.else} It is as big as the thing itself and no bigger: over something small nobody weeps or breaks with you, and it can be told with a wink.`;
+    } else continue;
+    beats.push({ id: `t${one === quiet ? due.length : beats.length}`, date, told: told + note });
+  }
+  return beats.sort((a, b) => compareGameDates(a.date, b.date));
+};

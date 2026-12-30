@@ -13,6 +13,57 @@ const atlas = {
   capitalOf: () => ({ name: "Central", point: [-2, 51] }),
 };
 const town = "The Hermitage, northern Fjordland";
+const school = { name: "The Island", country: "Fjordland", lng: 8, lat: 71 };
+const home = { name: "Haven", country: "Fjordland", lng: 2, lat: 58 };
+const life = { stages: { day: "09-01", names: ["First", "Second", "Third"], place: { from: "09-01", to: "06-27", town: school.name } } };
+const student = { name: "Kit", people: [], town: home.name, place: school, entered: "2000-09-01",
+  diary: [{ date: "2000-08-30", at: home }] };
+
+test("a skip spanning both edges of a break pins each retained page to that day's residence", async () => {
+  const pages = [
+    { date: "2001-06-27", text: "The last lesson begins." },
+    { date: "2001-06-28", text: "You spend the day with family." },
+    { date: "2001-07-12", kind: "heard", text: "You arrive in Green Lake." },
+    { date: "2001-07-31", text: "The post arrives." },
+    { date: "2001-07-31", kind: "skill" },
+    { date: "2001-09-01", text: "The new year begins." },
+    { date: "2001-09-02", text: "The first class begins." },
+  ];
+  const options = { life, country: home.country, from: "2001-06-04", loadMap: () => assert.fail("both locations are known") };
+  assert.deepEqual(await pagePoints(student, pages, options), [school, home, home, home, home, school, school]);
+  assert.deepEqual(await pagePoints(student, pages.slice(0, 4), options), [school, home, home, home]);
+  assert.equal(student.place, school);
+  assert.equal(pages.some(page => page.at), false);
+});
+
+test("a real trip at the change of term overrides the default until the next change", async () => {
+  const pages = [
+    { date: "2001-06-27" }, { date: "2001-06-28", text: "You arrive in Green Lake." },
+    { date: "2001-07-20", text: "You wait for an answer." }, { date: "2001-09-02" },
+  ];
+  const pins = await pagePoints(student, pages, { life, country: home.country, from: "2001-06-25", loadMap: () => atlas });
+  assert.deepEqual(pins.map(pin => pin.name), [school.name, "Green Lake", "Green Lake", school.name]);
+  const away = { ...student, place: pins[1] };
+  const next = await pagePoints(away, [pages[2]], { life, from: "2001-07-05", loadMap: () => assert.fail("no move") });
+  assert.equal(next[0], away.place);
+});
+
+test("a configured residence only needs locating once, and only while enrolled", async () => {
+  const pages = ["2001-07-01", "2001-09-01", "2002-07-01", "2002-09-01", "2003-07-01", "2003-09-01"].map(date => ({ date }));
+  let calls = 0;
+  const options = { life, from: "2001-06-20", country: home.country, loadMap: () => atlas, locate: name => {
+    assert.equal(name, home.name);
+    calls++;
+    return { longitude: home.lng, latitude: home.lat };
+  } };
+  const other = { ...student, diary: [{ at: { ...home, country: "Isles", lng: -10 } }] };
+  assert.deepEqual(await pagePoints(other, pages, options), [home, school, home, school, home, home]);
+  assert.equal(calls, 1);
+  for (const inactive of [{ ...other, entered: "" }, { ...other, company: { with: ["Jo"] } }]) {
+    assert.deepEqual(await pagePoints(inactive, pages, options), pages.map(() => school));
+  }
+  assert.equal(calls, 1);
+});
 test("a qualified fictional home uses its country even in a foreign campaign", async () => {
   const pin = await homePoint(atlas, "Isles", town, { locate: async (name, country) => {
     assert.equal(name, "The Hermitage");

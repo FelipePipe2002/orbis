@@ -1,6 +1,8 @@
 /*! Orbis — where a character lives. AGPL-3.0-or-later (see LICENSE). */
 
 import { journeyIn, openingPlace, personLocation } from "./personLocation.js";
+import { isGameDate } from "../../runtime/gameDates.js";
+import { termAt } from "../../runtime/lifeWorld.js";
 
 // An authored town may name a country, including in a phrase such as
 // "northern …". Prefer the longest match so multi-word countries survive.
@@ -82,26 +84,48 @@ export async function openingPoint(map, opening, current, options) {
 // Follow the retained pages in reading order, after the simulation has
 // stopped for a decision. A letter, a spoken line and the player's own
 // attempted actions are not evidence that the player reached a new town.
-export async function pagePoints(person, pages, { loadMap, country, opening, where, names = [], start = person.place, ...options }) {
+export async function pagePoints(person, pages, { loadMap, country, opening, where, names = [], start = person.place, life, from, ...options }) {
+  // A single skip can leave a residence and return to it. Change the
+  // default only on the first retained page across each boundary, so a
+  // real trip during the break still carries through to the next page.
+  const calendar = life?.stages?.place && !person.company;
+  let inTerm = Boolean(calendar && (isGameDate(from) ? termAt(life, person, from) : person.term));
   const route = pages.map((page, i) => {
     const narration = (page.lines || []).filter(line => !line.who && !line.me).map(line => line.says);
     const text = page.kind === "heard" ? "" : [page.text, ...narration].filter(Boolean).join("\n");
-    return { text, where: i === pages.length - 1 ? where : "" };
+    let move = "";
+    if (calendar && isGameDate(page.date)) {
+      const term = termAt(life, person, page.date);
+      if (Boolean(term) !== inTerm) move = term?.town || person.town;
+      inTerm = Boolean(term);
+    }
+    return { text, where: i === pages.length - 1 ? where : "", move };
   });
-  // Ordinary replies don't need to load the world's cities and polygons.
-  if (!opening && !route.some(page => journeyIn(page.text, page.where))) return pages.map(() => start);
-  const gazetteer = await loadMap();
-  const known = [person.name, ...person.people.map(one => one.name), ...names];
+  const travel = opening || route.some(page => journeyIn(page.text, page.where));
+  const towns = new Set(route.map(page => page.move).filter(Boolean));
+  if (!travel && !towns.size) return pages.map(() => start);
+  // Reuse an established pin, especially for a fictional residence the
+  // atlas cannot locate. Resolve each new town at most once per skip.
+  const places = new Map();
+  let gazetteer = travel ? await loadMap() : null;
+  for (const town of towns) {
+    const matches = pin => pin?.name === town && (!country || pin.country === country);
+    const known = matches(start) ? start : person.diary?.findLast(page => matches(page.at))?.at;
+    if (!known) gazetteer ??= await loadMap();
+    places.set(town, known || await homePoint(gazetteer, country, town, { ...options, capital: false }));
+  }
+  const known = [person.name, ...(person.people || []).map(one => one.name), ...names];
   const meetings = (person.week?.hours || []).map(hour => hour.meeting).filter(Boolean);
   const follow = () => {
     let current = start;
     return route.map(page => {
-      current = personLocation({ ...page, current, gazetteer, country, names: known, meetings, opening });
+      current = places.get(page.move) ?? current;
+      if (travel) current = personLocation({ ...page, current, gazetteer, country, names: known, meetings, opening });
       return current;
     });
   };
   let points = follow();
-  if (await gazetteer.worldCitiesArrived()) points = follow();
+  if (travel && await gazetteer.worldCitiesArrived()) points = follow();
   if (opening && points[0] === start) points[0] = await openingPoint(gazetteer, opening, start, options);
   return points;
 }

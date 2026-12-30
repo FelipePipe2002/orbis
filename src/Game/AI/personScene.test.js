@@ -2,12 +2,98 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readPlay, SCENE_MOST, buildEndRequest, buildPlayRequest, buildSceneRequest, isSaid, readEnd, readScene, sceneSoFar, spokenByPlayer } from "./personScene.js";
-import { normalizePerson } from "../../runtime/person.js";
+import { normalizePerson, withSceneBeat } from "../../runtime/person.js";
 import { buildNextRequest, readNext } from "./personNext.js";
 
 const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engineer", money: { unit: "$", inHand: 100, usual: 800 }, people: [{ name: "Ana Lopez", is: "a recruiter", wants: "proof", feels: 30 }] });
 const page = (lines = []) => ({ id: "p", date: "2026-07-24", kind: "plan", title: "Rejection", text: "She sent him away.", who: "Ana Lopez", ...(lines.length ? { lines } : {}) });
 const mine = { who: "Carlos Rivera", says: "Look.", me: true };
+
+test("a dangerous sequence does not repeatedly injure the player or give them a companion's injuries", () => {
+  const entry = { ...page(), round: 3, kind: "story" };
+  let player = normalizePerson({ ...carlos, diary: [entry], health: 80, trouble: "The search is still on." });
+  for (const injury of [
+    "Your hand slips as you fall. You do not hit the ground yet.",
+    "You hit the ground hard, your knees buckling under the impact.",
+    "The passage opens. You squeeze through the gap.",
+    "Sharp wings dart through the air around you.",
+    "The shutter crashes down just behind you.",
+    "You see Ana fall and break her wrist.",
+    "Ana is badly injured. You kneel beside her, putting your hand on her shoulder.",
+  ]) {
+    const beat = readScene({ scene: [{ who: "-", says: injury }], hurt: "badly hurt", injury,
+      changed: "Ana is hurt." }, player, "*I move forward.*", player.diary[0]);
+    assert.ok(beat);
+    assert.equal(beat.hurt, undefined);
+    player = withSceneBeat(player, { entryId: entry.id, said: "*I move forward.*", beat }, { date: entry.date });
+    assert.equal(player.health, 80);
+    assert.equal(player.trouble, "The search is still on.");
+  }
+  assert.ok(player.diary[0].lines.some(line => line.says.includes("Ana is badly injured")));
+});
+
+test("only new, visible evidence of physical injury can justify lost health", () => {
+  const injury = "The blade cuts your hand";
+  const hurt = "a scratch or a bruise";
+  const read = (says, evidence = injury, who = "-", entry = page()) => readScene({
+    injury: evidence, hurt, changed: injury, scene: [{ who, says }, { who: "Ana Lopez", says: "The race is over." }],
+  }, carlos, "Watch out!", entry);
+  for (const [says, quote, who] of [
+    ["The blade misses your arm."], [injury, ""], [injury, injury, "Ana Lopez"],
+    ["The blade cuts your hand only if you let it."], ["You imagine the blade cuts your hand."],
+    ["The blade cuts your hand?"], ["Ana warns, “The blade cuts your hand.”"],
+    ["You could have broken your neck.", "broken your neck"],
+    ["Your old bruise is still visible.", "Your old bruise is still visible."],
+    ["You break your walking stick.", "You break your walking stick."],
+    ["You are cut off by the flood.", "You are cut"],
+    ["You are shot at from the ridge.", "You are shot"],
+    ["Your head snaps back in surprise.", "Your head snaps"],
+    ["You tend the wounds you see on the pilot.", "wounds you see"],
+    ["You are standing by Ana's broken leg.", "You are standing by Ana's broken leg."],
+    ["You cut your friend on the arm.", "You cut your friend on the arm."],
+    ["You nearly break your arm.", "break your arm"],
+    ["The blade bends. [Private] The blade cuts your hand."],
+  ]) assert.equal(read(says, quote, who).hurt, undefined, says);
+  const repeat = read(injury + " as the last soldiers flee.", injury, "-", page([{ who: "", says: injury + "." }, mine]));
+  assert.equal(repeat.hurt, undefined);
+  for (const says of [injury, "You break your wrist.", "A shard slices into your left palm.", "Your ankle snaps.",
+    "You suffer a concussion.", "Carlos Rivera's collarbone breaks.", "Carlos's wrist snaps.", "You cut yourself on the broken glass."]) {
+    assert.equal(read(says, says).hurt, hurt, says);
+  }
+  const deed = readScene({ scene: [{ who: "Ana Lopez", does: "cuts your hand", says: "Look at that." }],
+    hurt, injury: "cuts your hand" }, carlos, "Show me.", page());
+  assert.equal(deed.hurt, hurt);
+});
+
+test("a real injury costs health once and the concern records the actual wound", () => {
+  const entry = { ...page(), round: 1 };
+  const player = normalizePerson({ ...carlos, diary: [entry], health: 80 });
+  const injury = "The collision breaks your wrist.";
+  const hurt = "hurt: it needs somebody to look after it";
+  const beat = readScene({ scene: [{ who: "-", says: injury }], changed: "Ana leaves the track.", injury, hurt },
+    player, "*I take the corner.*", entry);
+  const after = withSceneBeat(player, { entryId: entry.id, said: "*I take the corner.*", beat }, { date: entry.date });
+  assert.equal(after.health, 52);
+  assert.match(after.trouble, /breaks your wrist/);
+  assert.doesNotMatch(after.trouble, /Ana leaves/);
+  const again = readScene({ scene: [{ who: "-", says: "You reach for the sling." }], injury, hurt }, after, "Help!", after.diary[0]);
+  assert.equal(withSceneBeat(after, { entryId: entry.id, said: "Help!", beat: again }, { date: entry.date }).health, 52);
+});
+
+test("a translated injury still requires a fresh quote attributed to the player", () => {
+  const language = "Spanish";
+  const injury = "Te rompes la muñeca.";
+  const hurt = "badly hurt";
+  const request = buildSceneRequest(carlos, page(), "¡Cuidado!", { language, played: injury });
+  const fields = request.tool.schema.properties;
+  assert.ok(Object.keys(fields).indexOf("injury") < Object.keys(fields).indexOf("hurt"));
+  assert.ok(fields.injured.enum.includes(carlos.name));
+  const read = (injured, says = injury) => readScene({ scene: [{ who: "-", says }], injury, hurt, injured },
+    carlos, "¡Cuidado!", page(), { language });
+  assert.equal(read(carlos.name).hurt, hurt);
+  assert.equal(read("somebody else").hurt, undefined);
+  assert.equal(read(carlos.name, "Ana se rompe la muñeca.").hurt, undefined);
+});
 
 test("an intervention changes the player's part without replacing a fixed outcome", () => {
   const entry = { ...page(), kind: "story", hangs: { went: "part", comes: "A new record." } };

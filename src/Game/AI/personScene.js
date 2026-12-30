@@ -10,6 +10,7 @@
 import { animalSpeech, silentNames } from "./personAnimals.js";
 import { SECRETS_KEPT, asPublic, knowsTrueName, loreTold, nameTold, privateIdentity, saysTrueName } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
+import { publicText } from "../../runtime/recordVisibility.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
@@ -35,6 +36,7 @@ const STORY_LEAST = 4;
 // (Told how it would have ended by itself, it ended so whatever was done: a race was lost by a dive and by a clever turn alike.)
 const COMES_OFF = Object.freeze({ with: "comes off, and wins them ground", even: "comes off in part: it wins them something, and has its price", against: "does not come off as they meant it: it costs them ground, though not everything" });
 const fold = (value) => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+const inEnglish = language => !language || /^en(?:glish|[-_].*)?$/i.test(language);
 const NOBODY = "nobody they know";
 const NEWCOMER = "somebody who comes in now";
 const ENDS = Object.freeze({ on: "it goes on", well: "it ends well for them", part: "it ends with a part of what they wanted", ill: "it ends badly for them" });
@@ -108,8 +110,11 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       left: pick([STAYS, ALONE], `Whether anybody at all, with a name or without one, is still there with ${name} after the last of these lines.`),
       ...matchWinner(contest(person, entry)),
       stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" || (last && entry.hangs && luck !== "with") ? [ENDS.ill] : [])], `How it stands after that for ${name}. Keep going through an open question, offer or decision. End only on a clear resolution or an actual parting. An intention to leave is not a departure.`),
-      // (Thrown from her broom through a greenhouse, she walked to the post the next morning.)
-      hurt: pick(Object.keys(HURTS), `What has happened to the body of ${name} in these very lines.`),
+      // Ask what actually happened before asking how serious it was. A
+      // fall in progress was charged again with every subsequent reply.
+      injury: words(0, 220, `Quote one exact clause from NEW narration or a visible action showing a NEW physical injury to ${name} ("you"). Include both who and what injury. Empty for danger, an impact without stated harm, a warning, an old wound or harm to someone else.`),
+      ...(!inEnglish(language) ? { injured: pick(["nobody", "somebody else", name], "Whose body is newly injured in that exact clause?") } : {}),
+      hurt: pick(Object.keys(HURTS), `Severity of that new injury to ${name} only. Choose nothing without a supporting quote.`),
       changed: words(0, 220, "What now matters in this exchange. Retain names learned, important discoveries about one another, promises, refusals and open decisions. State who learned or did what. Only what actually happened."),
       ...(person.trouble ? { concern: words(0, 180, `The player's current concern is “${text(person.trouble, 340)}”. Return "unchanged" unless this exchange explicitly changes it. Return "resolved" only if settled. If it changed but remains open, give just the new concern in a short sentence. Never infer the player's feelings or decisions.`) } : {}),
       ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
@@ -315,7 +320,50 @@ const introducedIn = (answer, person, lines) => {
 };
 // (Told that a bear does not speak, she growled, and then said “Danger is not food. He stays.” What it does stands, and the words do not.)
 const inDeeds = (line) => { const deeds = splitWords(line.says).filter(({ kind }) => kind === "does").map((part) => `*${part.text}*`).join(" "); return deeds ? [{ ...line, says: deeds }] : []; };
-export const readScene = (answer, person, said, entry = null, { voice = false, absent = [], near = [], life, storyNow } = {}) => {
+// "You see her break her leg" and "you break your leg" name the same
+// people and injury. Check which body actually receives it. In particular,
+// a broken object (including the player's equipment) is not an injury.
+const bodyPart = /\byour (?:(?:left|right|upper|lower|little|index|middle|ring|bare) )*(?:head|skull|scalp|face|forehead|brow|cheek|eye|nose|ear|mouth|lip|tooth|teeth|tongue|jaw|chin|neck|throat|shoulder|collarbone|chest|rib|lung|back|spine|side|flank|abdomen|stomach|hip|pelvis|arm|forearm|elbow|wrist|hand|palm|knuckle|thumb|finger|leg|thigh|knee|shin|calf|ankle|foot|feet|heel|toe|bone|muscle|tendon|skin|flesh|body|wing|paw|tail)s?\b/g;
+const bodilyHarm = /\b(?:(?:break|sprain|twist|burn|scald|tear|shatter|crack)(?:s|ed|ing)?|(?:fractur|dislocat|slic|scrap|graz|bruis|pierc|bit)(?:es?|ed|ing)|(?:scratch|slash)(?:es|ed|ing)?|cut(?:s|ting)?|split(?:s|ting)?|stab(?:s|bed|bing)?|broke|tore|bit|burnt) (?:deep )?(?:(?:through|across|into|on) )?@/;
+const hitsPlayer = (quote, person) => {
+  let line = " " + letters(quote) + " ";
+  const name = letters(person.name);
+  const first = name.split(" ")[0];
+  const shared = person.people.some(one => letters(one.name).split(" ")[0] === first);
+  for (const alias of shared ? [name] : [name, first]) {
+    if (alias) line = line.replaceAll(" " + alias + " s ", " your ").replaceAll(" " + alias + " ", " you ");
+  }
+  line = line.replace(bodyPart, "@");
+  return bodilyHarm.test(line)
+    || /@ (?:breaks|snaps|fractures|splits open|starts to bleed|begins to bleed|is (?:broken|fractured|severed|crushed|cut open) by)\b/.test(line)
+    || /\b(?:wounds|injures|stabs|shoots|bites|slashes|scratches|burns|bruises|poisons) you\b|\bknocks? you (?:out cold|unconscious)\b/.test(line)
+    || /\byou (?:(?:are|re|get|is) (?:badly |seriously )?(?:stabbed|shot|bitten|burned|burnt|cut|slashed|scratched|wounded|poisoned|knocked unconscious|injured by)|(?:begin|start) (?:to bleed|bleeding)|(?:injure|cut|burn|hurt) yourself)\b/.test(line)
+    || /\byou (?:suffer|sustain|receive|take)(?:s|ed)? (?:a |an )?(?:(?:deep|bad|severe|minor|nasty|small|fresh) )?(?:injury|wound|fracture|sprain|concussion|bruise|cut|scratch|burn|broken|shrapnel)s?\b/.test(line);
+};
+// A verdict may quote a warning, a rejected draft, an earlier turn or
+// even its own summary. Only new narration and performed deeds count.
+const newInjury = (answer, person, entry, fresh, language) => {
+  if (!(HURTS[answer.hurt] > 0)) return "";
+  const quote = text(answer.injury, 220);
+  if (!quote || [entry?.text, ...(entry?.lines ?? []).map(line => line.says)].some(old => old && quotedIn(quote, old))) return "";
+  const english = inEnglish(language);
+  if (english ? !hitsPlayer(quote, person) : answer.injured !== person.name) return "";
+  const visible = fresh.flatMap(line => line.who
+    ? splitWords(line.says).filter(part => part.kind === "does").map(part => part.text)
+    : [line.says]);
+  for (const line of visible) {
+    const narration = publicText(line).replace(/“[^”]*”?|"[^"]*"?|«[^»]*»?/gu, "");
+    for (const sentence of narration.match(/[^.!?。！？]+[.!?。！？]*/gu) ?? []) {
+      if (!quotedIn(quote, sentence) || /[?？]/.test(sentence)) continue;
+      // A fragment of "you could have broken your neck" isn't proof.
+      if (english && /\b(?:not|never|no|without|nearly|almost|barely missed|would|could|might|may|will|if|unless|risk|imagine|remember|already|still|earlier|old wound|previous|yesterday|last night)\b|n['’]t\b/i.test(sentence)) continue;
+      if (english && /\b(?:shot at|cut off|snaps back|cuts? your \w+ free|(?:wounds|burns|bruises|scratches) you (?:see|treat|clean|tend|carry|have))\b/i.test(sentence)) continue;
+      return quote;
+    }
+  }
+  return "";
+};
+export const readScene = (answer, person, said, entry = null, { voice = false, absent = [], near = [], life, storyNow, language = "" } = {}) => {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [...whoIsHere(person, entry, said, life, storyNow), ...near].map(fold);
   // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
@@ -355,6 +403,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);
   if (!fitsScene(fresh, person, entry, { life, storyNow, near, absent, said })) return null;
+  const injury = newInjury(answer, person, entry, fresh, language);
   const introduced = introduction(person, fresh) ?? introducedIn(answer, person, fresh);
   const concern = person.trouble ? heard(text(answer.concern, 180)).trim() : "";
   if (person.trueName) answer = {
@@ -364,7 +413,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   };
   return {
     ...(concern && !/^(?:unchanged|none|n\/a)[.]?$/i.test(concern) ? { concern: /^resolved[.]?$/i.test(concern) ? "resolved" : concern } : {}),
-    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneProse(answer.changed, entry), 260), ...(HURTS[answer.hurt] ? { hurt: answer.hurt } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : introduced?.name ?? "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneProse(answer.changed, entry), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : introduced?.name ?? "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
   };

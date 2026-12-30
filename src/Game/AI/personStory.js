@@ -200,13 +200,34 @@ const conclusion = (point, fallen) => {
   if (fixedEnding(point, fallen)) return `[Fixed final outcome. Private background included]\n${writtenEnding(point)}\n\nThis outcome happens. Start after the last played action. A setback changes how they get there. Finish with the actual result and its lasting visible consequence. Omit anything unseen or secret.`;
   return `[As it is written. Final result to reach unless impossible]\n${writtenEnding(point)}\n\nBridge from the last played action to this result. What happened next, through the very end?`;
 };
+// A final exchange can close the dialogue before the scenario ends.
+// Only an explicitly immediate, in-person response to somebody still in
+// that exchange belongs to the ending. Other plans keep their normal turn.
+export const atSceneEnd = (page, plans, date) => {
+  if (!page?.over || page.date !== date || !page.turned || page.hangs || !isPlayed(page)) return null;
+  const speakers = list(page.lines).slice(-6).filter(line => !line.me && line.who && !line.secret).map(line => passage(line.who));
+  const plan = list(plans)[0];
+  if (!plan || plan.day || plan.approach || plan.pursuit || /[{}]/u.test(plan.text)) return null;
+  const action = fold(plan.text);
+  if (!/^right (?:there|here) (?:beside|with|next to|in front of|by) /u.test(action)) return null;
+  const opening = passage(action.split(/[,.:!]/u)[0]);
+  if (!speakers.some(name => name && opening.split(" ").includes(name.split(" ")[0]))) return null;
+  return plan;
+};
+
+// The last exchange can close on a different setback than the one in
+// the outline. Preserve that state when bridging to the end of the event.
+const afterExchange = page => isPlayed(page) && text(page.turned, 400)
+  ? `\n\n[Where the played exchange actually ended]\n${text(page.turned, 400)}\nBegin here. Show how this immediate situation is resolved before any later result. Do not restart the event, repeat earlier stages or undo the exchange to match the outline. If an injured or trapped person must act again, first account for their rescue or recovery.`
+  : "";
 // `settles`: { key, of, meant, is? }: what it settles of what is set down of them (lifeWorld.js); `is`, where that is known.
 // `fallen`: what of the story ahead is no longer so by this very page: [{ fact, words }].
-export const buildSettleRequest = (person, point, page, { settles = null, fallen = [], storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
+export const buildSettleRequest = (person, point, page, { follow = null, settles = null, fallen = [], storyNow = null, country = "", date = "", rules = "", language = "" } = {}) => ({
   tool: { name: "submit_end", description: "How it ended.", schema: record({
     did: words(4, 220, `What ${person.name} did in it, by the page. "Nothing" if they did not act.`),
     ...(settles?.of?.length && !settles.is ? { settled: pick(settles.of, `${settles.key}: what it comes to for ${person.name}, by who they are and what they said there.`) } : {}),
-    ...(page?.hangs ? { went: pick(PLAN_RESULTS, `Judge only ${person.name}'s own plan, independently of the story outcome. What did they achieve by their actual actions? Choose turned down for no success. Plan: ${text(saidOf(page, kind => kind !== "note"), 300)}`) } : {}),
+    ...(follow ? { went: pick(PLAN_RESULTS, `Judge this last attempt by ${person.name} in the current scene. It can fail. ${text(follow.text, 300)}`) }
+      : page?.hangs ? { went: pick(PLAN_RESULTS, `Judge only ${person.name}'s own plan, independently of the story outcome. What did they achieve by their actual actions? Choose turned down for no success. Plan: ${text(saidOf(page, kind => kind !== "note"), 300)}`) } : {}),
     // Put the actual result, not the phrase "as written", directly before
     // the continuation. A chase still underway on the last line otherwise
     // became a permanent loss even when the author had specified a catch.
@@ -220,12 +241,14 @@ export const buildSettleRequest = (person, point, page, { settles = null, fallen
     } : {}),
     // (It told the page over again, and broke off before the end: a girl drank cat hair, and nobody read what became of her.)
     title: words(8, 90, "A headline from this life for what comes after the page."),
-    told: fixedEnding(point, fallen)
+    told: follow
+      ? words(60, 500, "In three short sentences: the immediate result of the player's last attempt, how the affected people recovered or were helped, then the final result they could see or learn of. No recap, secrets or later celebrations.")
+      : fixedEnding(point, fallen)
       ? words(40, 360, `Tell the fixed result in two or three complete sentences in the past tense. Show who did what and what changed afterwards. Only what ${person.name} saw or was told. No hidden causes, recap or new choices for ${person.name}.`)
       : words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`, worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
-  userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}`,
+  userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}${afterExchange(page)}${follow ? `\n\n[Final attempt, while still here, before the ending]\n${person.name}: ${text(follow.text, 300)}\nResolve this attempt first, once. Include its visible outcome in the ending. Skip the stages already played. End with the result of the incident itself, leaving later scheduled events for their own dates. Allow no other choices on the player's behalf.` : ""}`,
 });
 // { told, how, settled?, went?, dead: [name], changes }, or null.
 export const readSettled = (answer, point, { settles = null, fallen = [] } = {}) => {

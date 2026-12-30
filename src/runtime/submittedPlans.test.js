@@ -20,6 +20,7 @@ test("turn history keeps the player's original plans in submission order, once e
   assert.deepEqual(saved, [show, work]);
   assert.deepEqual(submittedPlansFor(written, { plans: [automatic], story: lived.story }), [show]);
   assert.deepEqual(submittedPlansFor(written, { plans: [automatic] }), []);
+  assert.deepEqual(submittedPlansFor(written, { plans: [automatic], endings: [{ plan: show }] }), [show]);
   const world = { simulationHistory: [{ round: 4, submittedPlans: saved }, { round: 3, submittedPlans: [] }, { round: 2 }] };
   const turns = normalizeWorldState(JSON.parse(JSON.stringify(world))).simulationHistory;
   assert.deepEqual(turns[0].submittedPlans, [show, work]);

@@ -5,6 +5,7 @@
 // many of them come in the next days, who, and when: a week in which nobody comes is one, too.
 import { addGameDays, diffGameDays } from "./gameDates.js";
 import { PARTS, isPart } from "./lifeClock.js";
+import { castOf, isAlive, isFar, isLost, termAt } from "./lifeWorld.js";
 
 export const IDEAS_MOST = 8;
 const LATELY_MOST = 8;
@@ -28,15 +29,34 @@ const howMany = (days, roll) => (days < 1 ? 0 : days < 3 ? (roll < 0.25 * days +
 // Plan once, for the actual interval after today's talks. A forecast left
 // by an older save is usable once. Keep the history of actual visits, not
 // unused proposals for a future turn whose length the player has not chosen.
-export const visitsFor = async (person, { from, days, hours, busy, roll }, plan) => {
+export const visitsFor = async (person, { from, days, hours, busy, roll, life, storyNow }, plan) => {
   if (hours) return { person, coming: [], fallback: false };
   const { ideas, ...rest } = person;
+  // Each proposal assumes the people and places of one stay. A visit
+  // proposed at school cannot be spread across the following holidays.
+  const placed = life?.stages?.place && person.entered && !person.company;
+  const inTerm = date => Boolean(termAt(life, person, date));
+  const first = placed && addGameDays(from, 1);
+  const date = placed && inTerm(first) !== inTerm(from) ? first : from;
+  if (placed) {
+    const school = inTerm(first);
+    for (let offset = 2; offset <= Math.min(days, 367); offset += 1) {
+      if (inTerm(addGameDays(from, offset)) !== school) { days = offset - 1; break; }
+    }
+  }
   const many = roll("many");
   if (!howMany(days, many)) return { person: rest, coming: [], fallback: false };
-  const ready = ideas && !ideasDue(person, from) ? person : await plan(rest, { date: from, days });
+  const fresh = ideas && !ideasDue(person, date) && (!placed || inTerm(ideas.since) === inTerm(date));
+  const ready = fresh ? person : await plan(rest, { date, days: date === from ? days : days - 1 });
   if (!ready?.ideas?.all.length) return { person: rest, coming: [], fallback: true };
   const coming = whoComes(ready, { from, days, busy, roll: (key) => key === "many" ? many : roll(key) });
-  return { person: rest, coming, fallback: false };
+  const present = (name, on) => {
+    const one = list(person.people).find(other => fold(other.name) === fold(name)) ?? castOf(life, name);
+    return !one || (!one.away && !isFar(life, person, one, on, storyNow) && !isLost(life, person, one, on, storyNow)
+      && isAlive(castOf(life, name), on, storyNow));
+  };
+  return { person: rest, coming: placed ? coming.filter(visit =>
+    [visit.who, ...String(visit.idea.along || "").split(/[,、，&]|\band\b/iu)].every(name => present(name.trim(), visit.date))) : coming, fallback: false };
 };
 
 // Those who come between `from` and `days` later: [{ who, date, idea }]. `busy`: who is somewhere else or in these days already; `roll`: (of) => 0..1.

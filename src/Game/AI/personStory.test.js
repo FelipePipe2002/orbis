@@ -4,7 +4,7 @@ import test from "node:test";
 import { AS_WRITTEN } from "../../runtime/lifeWorld.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildStoriesRequest, isEcho, readStories } from "./personRequest.js";
-import { buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
+import { atSceneEnd, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
 
 const mara = normalizePerson({ name: "Mara Voss", ready: true, age: 11, work: "Student", town: "Port", people: [{ name: "Edmund Orr", is: "her teacher", feels: 60 }, { name: "Ina Voss", is: "her mother", feels: 90 }], diary: [] });
 const fire = { id: "fire", date: "2001-01-09", title: "The fire", who: ["Edmund Orr"], truth: "Orr drops the lantern in the tower because he is a traitor.", seen: "The tower burns.", opens: "The stairs are still free.", needs: ["Orr has the lantern"], dead: ["Edmund Orr"], public: "The tower has burnt down.", headline: "Fire", great: true };
@@ -128,6 +128,34 @@ test("how a point ended is as it was written unless something is told to differ"
   const { turned } = buildSettleRequest(mara, fair, page).tool.schema.properties;
   const ended = (which) => readSettled({ told: "So it was.", ended: schema.ended.enum[1], differs: "Orr wore a red hat.", turned: which }, fair).changes.length;
   assert.deepEqual([ended(turned.enum[0]), ended(turned.enum[1])], [0, 1]);
+});
+
+test("a first, immediate attempt beside an active speaker belongs to the end of the same scene", () => {
+  const end = { ...page, over: true, lines: [{ me: true, says: "I am coming!" }, { who: "Ina Voss", says: "My leg!" }], turned: "Ina is trapped." };
+  const now = { id: "a", text: "Right there beside Ina, I ask for help." };
+  const later = { id: "b", text: "At dinner I visit Ina." };
+  assert.equal(atSceneEnd(end, [now, later], end.date), now);
+  assert.equal(atSceneEnd(end, [later, now], end.date), null);
+  for (const other of [{ ...end, over: false }, { ...end, hangs: {} }, { ...end, turned: "" }, { ...end, date: "2001-01-08" }]) {
+    assert.equal(atSceneEnd(other, [now], end.date), null);
+  }
+  for (const other of [{ day: end.date }, { approach: "bold" }, { text: "Right there beside Ed, I call for help." }, { text: "Right there beside Ina, {end at lunch}" }]) {
+    assert.equal(atSceneEnd(end, [{ ...now, ...other }], end.date), null);
+  }
+  const request = buildSettleRequest(mara, fire, end, { follow: now });
+  assert.match(request.userMessage, /Right there beside Ina/);
+  assert.ok(request.tool.schema.required.includes("went"));
+  assert.equal(readSettled({ told: "The rescue team arrived in time.", went: "done in part" }, fire).went, "part");
+});
+
+test("a closed exchange supplies its actual last state after the story outline", () => {
+  const point = { title: "The harbour", date: page.date, truth: "Ina swims to the shore and calls for help." };
+  const end = { ...page, lines: [{ me: true, says: "Catch the rope!" }], turned: "Ina is trapped under a beam." };
+  const request = buildSettleRequest(mara, point, end);
+  assert.ok(request.userMessage.indexOf(end.turned) > request.userMessage.indexOf(point.truth));
+  assert.match(request.userMessage, /rescue or recovery/);
+  const unwritten = buildSettleRequest(mara, point, { ...end, lines: [] });
+  assert.doesNotMatch(unwritten.userMessage, /Where the played exchange actually ended/);
 });
 
 test("a fixed story point asks for the visible outcome, never a change it cannot record", () => {

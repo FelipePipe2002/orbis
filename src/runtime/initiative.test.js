@@ -41,6 +41,34 @@ test("ideas are kept for some days, and through a save", () => {
   assert.equal(normalizeIdeas(undefined), null);
 });
 
+test("a school visit stays inside the term that supplied its people, including its companions", async () => {
+  const life = { stages: { day: "03-01", names: ["an apprentice"], place: { town: "Bay", from: "03-01", to: "11-30" } },
+    cast: { tutor: { name: "Ms Finch", school: [{ from: "03-01", to: "11-30" }] } } };
+  const actor = aldith({ entered: "2024-03-01", ideas: undefined, people: [
+    { name: "Godiva", is: "her classmate", at: "school" }, { name: "Edgar", is: "her father" },
+  ] });
+  const ask = (from, proposals, person = actor) => visitsFor(person, { from, days: 45, roll: () => 0.5, life }, async (player, interval) => {
+    requests.push(interval);
+    return { ...player, ideas: { since: interval.date, all: proposals } };
+  });
+  const requests = [];
+  const people = [idea("Godiva"), idea("Ms Finch"), idea("Edgar")];
+  const during = await ask("2024-11-04", people);
+  assert.deepEqual(requests[0], { date: "2024-11-04", days: 26 });
+  assert.deepEqual(during.coming.map(one => one.who), ["Godiva", "Ms Finch"]);
+  assert.ok(during.coming.every(visit => visit.date <= "2024-11-30"));
+  const saved = { ...actor, ideas: { since: "2024-11-29", all: [idea("Godiva")] } };
+  const holiday = await ask("2024-11-30", people, saved);
+  assert.deepEqual(requests[1], { date: "2024-12-01", days: 44 });
+  assert.deepEqual(holiday.coming.map(one => one.who), ["Edgar"]);
+  assert.equal(holiday.person.ideas, undefined);
+  const wrongCompany = await ask("2024-11-30", [idea("Edgar", "warm", { along: "Ms Finch and Godiva" })]);
+  assert.deepEqual(wrongCompany.coming, []);
+  const back = await ask("2024-02-29", people);
+  assert.deepEqual(back.coming.map(one => one.who), ["Godiva", "Ms Finch"]);
+  assert.equal(requests.at(-1).date, "2024-03-01");
+});
+
 test("chance says how many come, and a week in which nobody does is one, too", () => {
   const counts = Array.from({ length: 200 }, (_, seed) => whoComes(aldith(), { from: "1200-10-12", days: 5, roll: dice(seed * 37 + 5) }).length);
   assert.deepEqual([Math.min(...counts), Math.max(...counts)], [0, 2]);

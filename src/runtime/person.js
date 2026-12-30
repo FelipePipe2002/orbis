@@ -995,7 +995,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   let { people, archive } = withOwnLives(person, lived?.others);
   const after = lived?.after ?? {};
   const entries = money.pay !== person.money.pay ? [{ id: `life-${round}-raise`, date: money.log.at(-1)?.date || to, round, kind: "raise", title: "Pay", money: money.pay - person.money.pay }] : [];
-  for (const one of list(lived?.endings)) entries.push({ id: `after-${round}-${one.id}`, date: from, round, kind: "story", title: one.title, text: one.text });
+  for (const one of list(lived?.endings)) entries.push({ id: `after-${round}-${one.id}`, date: from, round, kind: "story", title: one.title, text: one.text, ...(one.plan ? { plan: one.plan.text, went: one.plan.went } : {}) });
   let work = after.work && after.work !== "same" && clean(after.workNow) ? after.workNow : person.work;
   let moodBy = MOVES[after.mood] ?? 0;
   const asks = person.asks.filter((ask) => !ask.now);
@@ -1274,7 +1274,7 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
     pursuits: over && entry.kind === "plan" && beat.ends !== "part" ? person.pursuits.filter((one) => fold(one.text) !== fold(splitWords(entry.plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "))) : person.pursuits,
     ...(beat.concern && beat.concern !== "unchanged" ? { trouble: beat.concern === "resolved" ? "" : clean(beat.concern, 340) } : {}),
     // (Whoever is hurt lies in bed, limps or is bandaged, and those who write the next days know it: healthWord.)
-    ...(HURTS[beat.hurt] ? { health: mark(Math.max(8, person.health - HURTS[beat.hurt]), person.health), ...(HURTS[beat.hurt] > 20 ? { trouble: clean(`Hurt on ${date || entry.date}: ${beat.changed || entry.title} It has to heal.`, 340) } : {}) } : {}),
+    ...(HURTS[beat.hurt] ? { health: mark(Math.max(8, person.health - HURTS[beat.hurt]), person.health), ...(HURTS[beat.hurt] > 20 ? { trouble: clean(`Hurt on ${date || entry.date}: ${beat.injury || beat.changed || entry.title} It has to heal.`, 340) } : {}) } : {}),
     // A partial resolution can just mean that the other person left.
     // Closing the page alone says nothing about the player's mood.
     mood: person.mood + (beat.ends === "well" ? 8 : beat.ends === "ill" ? -6 : 0),

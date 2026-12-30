@@ -19,6 +19,24 @@ const pupil = normalizePerson({ ready: true, name: "Jo Cook", born: "2006-03-02"
   people: [{ name: "Fran", is: "a friend", talk: [{ date: from, me: true, text: "How old am I?" },
     { date: from, me: false, text: "You are seventeen, an apprentice." }] }] });
 
+test("a story on the day of a change of residence has no spare hours for extra visits", () => {
+  const trip = [{ id: "s0", date, told: "The train leaves home and arrives at school." }];
+  const from = "2024-03-01";
+  const result = layDays(pupil, trip, { from, days: 1, count: 5, changesPlace: day => day === date });
+  assert.deepEqual(result.map(o => o.of), ["s0"]);
+  assert.ok(layDays(pupil, trip, { from, days: 1, count: 5 }).length > 1);
+});
+
+test("the judge, outline and next page receive a completed rescue even with a full world summary", () => {
+  const context = { from, days: 2, facts: "An earlier account. ".repeat(100), resolved: "Fran is safe at home after the rescue." };
+  const events = [{ date, happens: "Jo goes to check on Fran." }];
+  for (const request of [buildPlansRequest(pupil, context), buildIdeasRequest(pupil, events, context), buildPagesRequest(pupil, events, context)]) {
+    assert.match(request.systemPrompt, /Fran is safe at home after the rescue/);
+    assert.match(request.systemPrompt, /If an action is too late/);
+  }
+  assert.doesNotMatch(buildPlansRequest(pupil, { from, days: 2 }).systemPrompt, /Already finished before/);
+});
+
 test("the first day stays selectable while the referee sees the actual changes after the leap day", () => {
   const calendar = calendarChanges(pupil, { life, from, to: date });
   const plan = buildPlansRequest(pupil, { asOf: from, from: "2024-02-28", days: 3, calendar });
@@ -55,6 +73,21 @@ test("a plan for the player's birthday stays on the calendar date despite an ear
   assert.deepEqual(plans.map(plan => plan.date), ["1992-03-16", "1992-03-16"]);
   assert.equal(plans[1].at, undefined);
   assert.equal(player.plans[1].day, undefined);
+});
+
+test("a named date inside the turn wins over a contradictory postponement", () => {
+  const person = { ...pupil, plans: [{ id: "a", text: "On 14 June, at the fair, I thank Fran." }] };
+  const context = { from: "1992-06-04", days: 23, attend: [{ id: "fair", title: "The fair", date: "1992-06-14" }] };
+  const fields = buildPlansRequest(person, context).tool.schema.properties.plan1.properties;
+  assert.deepEqual(fields.day.enum, ["Sunday 14 June"]);
+  const later = "only later: it is tied to a day, a feast or an event that comes after the last of these days";
+  const answer = { plan1: { when: later, is_at: fields.is_at.enum[1], comes: "Fran accepts the thanks.", went: "done" } };
+  const [plan] = readPlans(answer, person, context).plans;
+  assert.equal(plan.date, "1992-06-14");
+  assert.equal(plan.at, "fair");
+  assert.equal(readPlans(answer, person, { ...context, days: 3 }).plans[0].later, true);
+  person.plans[0].text = "On January 3rd I take the train.";
+  assert.equal(readPlans(answer, person, { from: "2024-12-28", days: 12 }).plans[0].date, "2025-01-03");
 });
 
 test("a future birthday plan waits through a shorter turn, then runs once", () => {

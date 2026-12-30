@@ -149,6 +149,42 @@ test("tomorrow is a day with a name, or it would be tomorrow every time it is re
   assert.equal(fresh[0].what, "You promised Pim to come over on the evening of Monday 5 February.");
 });
 
+test("a dead contact's unfinished errand cannot order a replay of an old rescue", () => {
+  const request = { id: "a", who: "Pim Holt", what: "Pim expects you to retrieve a coat.",
+    stands: "A climber is still injured and pinned under the rock.", opened: "2001-02-01", touched: "2001-02-01" };
+  const memorial = { ...request, id: "b", opened: "2001-03-11", what: "Find the inscription for Pim's memorial." };
+  const other = { ...request, id: "c", who: "Ida Lund", what: "Ida asks you to collect Pim's coat.", stands: "" };
+  const person = normalizePerson({ ...mara, people: [mara.people[1]], lost: [{ name: "Pim Holt", date: "2001-03-10" }],
+    threads: [request, memorial, other] });
+  const date = "2001-03-20";
+  assert.deepEqual(threadLines(person).filter(line => line.includes("pinned")), []);
+  assert.equal(quietThread(person, { date }).id, other.id);
+  assert.deepEqual(threadBeats(person, { quiet: request, on: date, due: [{ ...request, on: date, is: "done" }] }), []);
+  const next = separateAppointments(person);
+  assert.deepEqual(next.threads.map(t => t.id), ["b", "c"]);
+  assert.equal(person.threads.length, 3);
+});
+
+test("a long jump checks the day of a lesson, permits a letter and keeps dated consequences remote", () => {
+  const life = { stages: { day: "09-01", names: ["One", "Two"], place: { from: "09-01", to: "06-27", town: "Hill" } } };
+  const lesson = { ...mara.threads[0], what: "Pim wants you to try the rowing lesson again.", touched: "2001-05-01" };
+  const mail = { ...lesson, id: "m", what: "Pim expects a letter about the rowing lesson.", touched: "2001-05-02" };
+  const person = { ...mara, entered: "2000-09-01", people: [{ ...mara.people[0], at: "school" }], threads: [lesson, mail] };
+  const date = "2001-06-25", on = "2001-08-14";
+  assert.equal(quietThread(person, { life, date, on: () => on }), mail);
+  assert.deepEqual(threadBeats(person, { life, quiet: lesson, on }), []);
+  const [line] = threadLines(person, { life, date, on });
+  assert.match(line, /letter about the rowing lesson.*somewhere else/);
+  const due = [{ ...lesson, is: "not", on, else: "You lose your turn." }];
+  const pages = threadBeats(person, { life, quiet: mail, on, due });
+  assert.equal(pages.length, 2);
+  for (const page of pages) assert.match(page.told, /Pim Holt is somewhere else.*No visit/);
+  assert.match(pages[0].told, /You lose your turn/);
+  const before = { ...person, people: [{ ...person.people[0], far: true }] };
+  assert.equal(quietThread(before, { life, date, on: () => "2001-06-26" }), lesson);
+  assert.equal(quietThread(person, { life, date: on, on: () => "2001-09-03" }), lesson);
+});
+
 test("an unchanged deadline stays put even when the same thread comes back among the new ones", () => {
   const day = "Thursday 15 February (in 6 days)";
   const read = readThreads({ open2: { did: "Nothing", now: untouched, day }, new1: { what: mara.threads[1].what, who: "Ida Lund", day } }, mara, { date: "2001-02-09" });

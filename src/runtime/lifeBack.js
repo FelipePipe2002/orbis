@@ -128,7 +128,7 @@ export const checkedDiaryPath = (world, entryId, replace = []) => {
 // their original words, in order, for just the plans this skip reached.
 export const submittedPlansFor = (written, lived) => {
   const reached = new Set(list(lived?.plans).map((plan) => plan.id));
-  for (const page of list(lived?.story)) if (page.plan) reached.add(page.plan.id);
+  for (const page of [...list(lived?.story), ...list(lived?.endings)]) if (page.plan) reached.add(page.plan.id);
   return list(written).filter((plan) => reached.has(plan.id)).map(({ id, text, approach }) => ({
     id, text, ...(["careful", "bold"].includes(approach) ? { approach } : {}),
   }));

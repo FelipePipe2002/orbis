@@ -70,9 +70,9 @@ const ownerRecords = (person, pages, talks) => [
     return [...lines.map(line => ({ text: line.says, speaker: line.me ? person.name : line.who,
       listener: line.me ? listener : person.name })), { text: page.turned, listener: person.name }];
   }),
-  ...talks.filter(line => visibleRecord(line) && !line.declined),
-].flatMap(({ text, speaker, listener }) => (speechOf(quoteText(text)).match(/[^.!?。！？]+[.!?。！？]*/gu) ?? [])
-  .filter(body => !/[?？]/.test(body)).map(body => ({ body, speaker, listener })));
+  ...talks.filter(line => visibleRecord(line) && !line.declined).map(talk => ({ ...talk, talk })),
+].flatMap(({ text, speaker, listener, talk }) => (speechOf(quoteText(publicText(text))).match(/[^.!?。！？]+[.!?。！？]*/gu) ?? [])
+  .filter(body => !/[?？]/.test(body)).map(body => ({ body, speaker, listener, talk })));
 const ownerSource = (records, item, evidence, owner, intent, language) => {
   const quote = quoteText(evidence);
   if (!quote || /[?？]/.test(quote)) return false;
@@ -89,7 +89,7 @@ const ownerSource = (records, item, evidence, owner, intent, language) => {
   });
 };
 const committed = /\b(?:i|we)(?:'ll| (?:will|shall)| (?:promise|swear|undertake|pledge|agree)(?: you)? to)\s+/;
-const narrated = /\b(?:promised|promises|agreed|agrees|undertook) to\s+/;
+const narrated = /\b(?:(?:promise[sd]|agreed|agrees|undertook|you promise) to|you (?:say|said) you(?:'ll| will))\s+/;
 const declined = /\b(?:will not|shall not|won't|can't|cannot|don't|do not|never|refus(?:e|ed|es)|declin(?:e|ed|es)|if|unless)\b/i;
 // Sharing an object does not establish an action. If somebody says
 // "I'll ask the porter to lend a cart", the speaker promises to ask.
@@ -107,7 +107,7 @@ const undertakes = (sentence, verb, quote, inTalk) => {
     });
   });
 };
-const promiseSource = (row, line, pages, language) => {
+const promiseSource = (row, line, pages, language, player) => {
   if (line?.declined || (row.intent && row.intent !== "the speaker commits")) return null;
   const quote = quoteText(row.evidence);
   // Older readers supplied only a talk-line id. A narrative claim must
@@ -115,10 +115,20 @@ const promiseSource = (row, line, pages, language) => {
   if (!quote && (!line || row.evidence !== undefined)) return null;
   const verb = quoteText(row.of).replace(/^to\s+/, "").match(/^\p{L}+/u)?.[0];
   const english = inEnglish(language);
-  const records = line ? [line] : pages.map((page) => ({ text: pageTold(page, 2400), date: page.date }));
+  const records = line ? [line] : pages.filter(visibleRecord).map((page) => ({ text: publicText(pageTold(page, 2400)), date: page.date }));
   return records.find((record) => quoteText(record.text).match(/[^.!?。！？]+[.!?。！？]*/gu)?.some((sentence) => {
     if ((quote && !sentence.includes(quote)) || /[?？]/.test(sentence)) return false;
     if (!english) return quote && row.intent === "the speaker commits";
+    if (!line) {
+      const act = narrated.exec(sentence);
+      if (act) {
+        const before = plain(sentence.slice(0, act.index)).trim().split(" ").at(-1);
+        const by = quoteText(row.by);
+        if (/^you /.test(act[0]) || before === "you") {
+          if (by !== quoteText(player)) return false;
+        } else if (before && !["i", "we", "he", "she", "they"].includes(before) && !plain(by).includes(plain(before))) return false;
+      }
+    }
     return undertakes(sentence, verb, quote, Boolean(line));
   }));
 };
@@ -164,7 +174,7 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
         kind: pick(["name", "promise", "permission"], "Permission means lasting access explicitly granted, still valid at the end. Mark a withdrawn permission as over in its old record."),
         source: pick([narrative, ...speakerAt(talks)], "Where established. For a promise in a talk, choose the line where the speaker personally commits."),
         intent: pick(["other", "request, refusal or invitation", "the speaker commits", "permission granted"], "Classify the evidence. A command, advice or one-time leave is other. Permission must grant access beyond this scene."),
-        evidence: words(0, 180, "For a promise or permission quote the speaker's commitment or grant. Use one exact clause in the original language."),
+        evidence: words(0, 180, "Copy the exact clause giving the new name, making the commitment or granting access. Include who acted. A named possession or change of owner is not a naming event."),
         by: words(0, 60, "Who gave the name, made the promise or granted access? Use their full name."),
         to: words(0, 60, "Who received permission or the promise, or shares the name? Full name or empty."),
         of: words(1, 70, "The exact name given to an object, group or place, the promised action beginning with the speaker's verb, or the permitted action starting with a verb including its limits. No private notes."),
@@ -181,7 +191,8 @@ export const buildFactsRequest = (person, pages, { touched = [], date = "", lang
       })])),
       ...Object.fromEntries(Array.from({ length: LIVES_ASKED }, (_, index) => [`life${index + 1}`, record({
         who: pick([NOBODY, ...person.people.filter((one) => !one.animal).map((one) => one.name), person.name], "Of whom something is so since these pages that was not so before, and that will last: an illness, a debt and to whom, work or a home that is lost or found, a falling out, something they have found out. Mostly nobody."),
-        duration, is: words(4, 150, "What is so of them now, in one plain sentence. No plans, promises, moods or lists of things they carry."),
+        duration, evidence: words(0, 180, "Copy one exact clause showing the lasting personal change and who experienced it. Empty for nobody."),
+        is: words(4, 150, "What is so of them now, using the words from that clause. No plans, promises, permissions, possessions or moods. Those facts belong only in their own fields."),
       })])),
     }),
   }) },
@@ -320,6 +331,32 @@ const sourcesFor = (person, pages, talks) => {
 };
 
 const plain = value => " " + quoteText(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() + " ";
+// A possession has a name already. A new name needs the actual words
+// giving it, not a remark about who owns the object or happens to hold it.
+const namedIn = (row, line, records, language) => {
+  const quote = plain(row.evidence);
+  if (line?.declined || !quote.trim() || /[?？]/.test(row.evidence) || !quote.includes(plain(row.of))) return false;
+  if (inEnglish(language) && !/\b(?:nam(?:e|es|ed|ing)|call(?:s|ed|ing)?|dub(?:s|bed|bing)?|christen(?:s|ed|ing)?|nickname[ds]?|known as|goes by)\b/.test(quote)) return false;
+  return records.some(({ body, talk }) => talk === line && plain(body).includes(quote));
+};
+// An unchecked personal note could bring back a promise that the speaker
+// never made, or an ownership claim that failed its own evidence check.
+const personalChange = (one, person, records, language) => {
+  const quote = plain(one.evidence ?? one.is);
+  if (!quote.trim() || /[?？]/.test(one.evidence ?? one.is)) return false;
+  const english = inEnglish(language);
+  if (english && /\b(?:promis(?:e[ds]?|ing)|pledge[ds]?|will|shall|agrees? to|permission|owns?|owned|belongs? to|borrow(?:s|ed)?)\b/i.test(one.is)) return false;
+  const first = quoteText(one.who).split(" ")[0];
+  const shared = [person, ...person.people].some(other => other.name !== one.who && quoteText(other.name).split(" ")[0] === first);
+  const named = quote.includes(plain(one.who)) || !shared && quote.includes(plain(first));
+  const said = wordsOf(quote);
+  const names = wordsOf(one.who);
+  const claim = wordsOf(one.is).filter(word => !names.includes(word));
+  if (!claim.length || !claim.every(word => said.includes(word))) return false;
+  return records.some(({ body, speaker, listener }) => plain(body).includes(quote) && (named
+    || speaker === one.who && (!english || /\b(?:i|my)\b/.test(quote))
+    || listener === one.who && (!english || /\b(?:you|your)\b/.test(quote))));
+};
 const sourceOf = (records, fact, change, evidence, player) => {
   const quote = plain(evidence || change.is);
   if (!quote.trim() || /[?？]/.test(evidence || change.is)) return null;
@@ -393,6 +430,10 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
     if (!["name", "promise", "owner", "permission"].includes(row?.kind)) continue;
     const line = talks[speakerAt(talks).indexOf(row.source)];
     if (row.source !== narrative && !line) continue;
+    if (row.kind === "name") {
+      if (list(person.facts).some(fact => fact.kind === "owner" && sameFact(fact, { kind: "owner", of: text(row.of, 70) }))) continue;
+      if ((linked || row.evidence !== undefined) && !namedIn(row, line, records, language)) continue;
+    }
     const promise = row.kind === "promise";
     const permission = row.kind === "permission";
     const title = row.kind === "owner" && ownership.includes(row.intent);
@@ -407,7 +448,7 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
       const onPage = () => pages.some(page => quoteText(pageTold(page, 2400)).includes(quote));
       if (line ? !quoteText(line.text).includes(quote) && !(title && onPage()) : !onPage()) continue;
     }
-    const source = promise && promiseSource(row, line, pages, language);
+    const source = promise && promiseSource(row, line, pages, language, person.name);
     if (promise && !source) continue;
     const parties = (promise || permission) && line;
     // The giver of a prize is not its owner. Older responses only had by.
@@ -461,7 +502,11 @@ export const readFacts = (answer, person, { touched = [], talks = [], pages = []
   }
   for (let index = 1; index <= LIVES_ASKED; index += 1) {
     const one = answer[`life${index}`];
-    if (one && lasting(one) && one.who !== NOBODY && (one.who === person.name || !/^you\b/i.test(toPlayer(text(one.is))))) add(one.who === person.name ? "You" : text(one.who, 60), toPlayer(whole(one.is ?? "", 150)));
+    if (!one || !lasting(one) || one.who === NOBODY) continue;
+    if ((linked || one.evidence !== undefined) && !personalChange(one, person, records, language)) continue;
+    if (one.who === person.name || !/^you\b/i.test(toPlayer(text(one.is)))) {
+      add(one.who === person.name ? "You" : text(one.who, 60), toPlayer(whole(one.is ?? "", 150)), {}, one.evidence);
+    }
   }
   return { old, fresh };
 };

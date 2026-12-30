@@ -19,7 +19,7 @@ import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
-import { birthdayForPlan } from "./personDates.js";
+import { birthdayForPlan, explicitPlanDay } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
@@ -433,9 +433,9 @@ const notesOf = (plan) => splitWords(plan.text).filter(({ kind }) => kind === "n
 // Resolve dates alike when requesting and reading the judgment. Keep
 // the original plan intact: only an actual appointment changes its terms.
 const timedPlans = (person, from, days) => person.plans.map(plan => {
-  const birthday = !plan.day && !plan.pursuit && !notesOf(plan) && birthdayForPlan(person.born, plan.text, from, days);
-  const later = birthday && diffGameDays(from, birthday) > (days < 1 ? 0 : Math.round(days));
-  return { plan, day: plan.day || birthday, later };
+  const dated = !plan.day && !plan.pursuit && !notesOf(plan) && (explicitPlanDay(plan.text, from, days) || birthdayForPlan(person.born, plan.text, from, days));
+  const later = dated && diffGameDays(from, dated) > (days < 1 ? 0 : Math.round(days));
+  return { plan, day: plan.day || dated, later };
 });
 const answersFor = (plan) => (notesOf(plan) ? ["agree", "nobody was asked"] : plan.luck === "with" ? ["agree", "have not answered yet", "nobody was asked"] : plan.luck === "even" ? ["agree", IN_PART, "have not answered yet", "nobody was asked"] : plan.luck === "beyond" ? ["refuse", "nobody was asked"] : ["agree", "refuse", "have not answered yet", "nobody was asked"]);
 // (`simple`: a visit, a walk, a letter, a question. How it goes there is what luck decides, and not whether they set out at all.)
@@ -454,6 +454,11 @@ const endsFor = plan => {
 // (`ahead`: what the scenario's story brings in these days by itself, told on pages of its own. Not knowing of it, whoever told of a
 // train had two boys on it who came by a flying car.)
 const aheadTold = (ahead) => (ahead.length ? `[What comes about in these days by itself. It is told elsewhere: nobody speaks of it before it is so, and nothing you write goes against it]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "");
+// This result is newer than the saved page and must survive even when
+// the bounded world summary is already full.
+export const resolvedStory = ending => ending
+  ? `[Already finished before these days. This supersedes earlier accounts]\n${text(ending, 700)}\nStart after this outcome. If an action is too late, show the aftermath or the help still possible. Never recreate an earlier injury, danger or decision.`
+  : "";
 const justTold = (page) => (page ? `[How the last hours ended, earlier on this same day. Some hours have passed since: it is another place or another matter now, told in other words]\n${text(page, 900)}` : "");
 // The scene must establish the result before it can be recorded. Keep
 // personal totals out of dialogue and do not force a subject into a scene.
@@ -467,7 +472,7 @@ export function characterResults(person, profile) {
 
 const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")} ${elsewhere.length > 1 ? "are" : "is"} somewhere else in these days, and people wonder where: where a plan or a visit is told, they are not there, not seen and not heard.` : "");
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
-export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop = "", justNow = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
+export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop = "", justNow = "", resolved = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
   const timed = timedPlans(person, from, days);
@@ -552,7 +557,7 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
       `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
-      justTold(justNow), aheadTold(ahead), elsewhereTold(elsewhere),
+      justTold(justNow), resolvedStory(resolved), aheadTold(ahead), elsewhereTold(elsewhere),
       attend.length ? "When a plan belongs to a scheduled event, set is_at and use its day. Judge the player's part within that event. Keep the stated route, transport, place and people consistent. Do not invent a second trip, reveal later developments or decide an open choice." : "",
       person.plans.some(atStake) ? "On a test of ability or a contest, show what the chosen approach wins or costs. On a setback, name a concrete loss and one new opening. Put the loss in comes, the lead in opening. A missed hour, lost opportunity or change in trust can be enough. Record actual payments, feelings and new requests in their own fields too. Never invent a fee, spend money without leave or decide a moment still to be played." : "",
       person.facts?.some(one => one.kind === "permission")

@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizePerson } from "../../runtime/person.js";
+import { withWeek } from "../../runtime/week.js";
+import { personOnDate } from "./personDates.js";
 import { recentPages } from "./personVariety.js";
 import { buildGoalEventRequest } from "./personChain.js";
 import { buildRoutineRequest, writeRoutineEvent } from "./personRoutine.js";
@@ -24,6 +26,23 @@ const chess = {
   result: "You reach across to straighten the pawn and notice an open file on the other side.",
 };
 const write = (answer, context = {}, person = mira) => writeRoutineEvent(person, hour, context, async () => answer);
+
+test("a holiday timetable cannot put the family at school on earlier routine pages", async () => {
+  const life = { stages: { day: "03-01", names: ["a pupil"], place: { town: "Bay", from: "03-01", to: "11-30" } } };
+  const pupil = { ...mira, entered: "2001-03-01", people: [
+    { ...mira.people[0], at: "school", far: true }, { name: "Mum", is: "her mother" },
+  ] };
+  const holiday = withWeek(pupil, [{ what: "Mend tyres", days: [1], part: "morning", with: "Mum" }], { date: "2001-12-31" });
+  const before = personOnDate(holiday, life, "2001-11-12");
+  assert.deepEqual(before.week.hours, []);
+  const companions = who => buildRoutineRequest(who, hour).tool.schema.properties.companions.items.enum;
+  assert.deepEqual(companions(before), ["Rei Ito"]);
+  assert.deepEqual(companions(personOnDate(holiday, life, "2001-12-12")), ["Mum"]);
+  assert.equal(await write({ ...practice, companions: ["Mum"] }, { term: true }, before), null);
+  assert.ok(await write(chess, { term: true }, before));
+  assert.equal(holiday.week.hours.length, 1);
+  assert.equal(holiday.people[0].far, true);
+});
 
 test("only a saved, active preference can prompt a scene", async () => {
   for (const changes of [{ routine: "" }, { routine: "{A note for the writer}" }, { routinePaused: true }]) {
