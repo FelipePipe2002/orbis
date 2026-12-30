@@ -13,12 +13,13 @@
 // but for that and the calendar.
 
 import { characterProfile } from "../../runtime/characterEditor.js";
-import { companionIdentity } from "../../runtime/lifeWorld.js";
+import { castOf, companionIdentity, isLost } from "../../runtime/lifeWorld.js";
 import { additiveEnabled, fieldDefault, fieldValue, fieldsOf, profileRows, sheetValues, statsOf, MAX_VALUE, writableFields } from "../../runtime/lifeProfile.js";
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
+import { actsHere } from "./personPresence.js";
 import { birthdayForPlan, explicitPlanDay } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
@@ -471,12 +472,35 @@ export function characterResults(person, profile) {
 }
 
 const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")} ${elsewhere.length > 1 ? "are" : "is"} somewhere else in these days, and people wonder where: where a plan or a visit is told, they are not there, not seen and not heard.` : "");
+// Someone out of reach cannot answer even a plan that names them. A settled
+// event can take effect the following morning. Don't announce future events.
+const absentForPlans = (person, life, storyNow, today) => Object.values(life?.cast ?? {}).filter(one => {
+  const spans = list(one.gone);
+  if (one.name === person.name || !spans.length) return false;
+  const settled = span => storyNow?.points?.[span.by]?.standing === "done";
+  if (isLost(life, person, one, today, storyNow)) {
+    return !spans.some(span => span.from === today && span.by && !settled(span));
+  }
+  return spans.some(span => span.by && settled(span) && span.from === addGameDays(today, 1)
+    && isLost(life, person, one, span.from, storyNow));
+});
+
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
-export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop = "", justNow = "", resolved = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
+export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calendar = "", stop = "", justNow = "", resolved = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const when = daysOf(from, days);
   const timed = timedPlans(person, from, days);
   const known = [...person.people, ...named].map((one) => one.name);
+  const absent = absentForPlans(person, life, storyNow, asOf || from);
+  const first = days < 1 ? from : addGameDays(from, 1);
+  const last = when.dateOf("");
+  const available = day => known.filter(name => !absent.some(one => one === castOf(life, name)
+    && isLost(life, person, one, day || first, storyNow) && (day || isLost(life, person, one, last, storyNow))));
+  const description = describePerson(person, { lore });
+  const phrase = value => " " + eventWords(value).join(" ").toLowerCase() + " ";
+  const visible = absent.length && phrase([facts, resolved, description, ...known, ...person.plans.map(plan => plan.text)].join(" "));
+  const missing = absent.filter(one => [one.name, ...list(one.aliases)].some(name => visible.includes(phrase(name)))
+    && isLost(life, person, one, first, storyNow)).map(one => one.name);
   // With what each comes to: by the words alone, a paid dinner for eight brought in pocket money, eleven dollars.
   const priced = (size) => (size === "nothing" ? size : `${size}, about ${moneyText(sizeOf(person.money, size), person.money.unit)}`);
   const sizes = canPay(person.money).map(priced);
@@ -528,7 +552,7 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           ...(isActiveFeatureEnabled("followers") ? { talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`) } : {}),
           day: day ? pick([dayName(day)]) : when.schema,
-          who: pick([NOBODY, ...known, SOMEBODY_NEW], "Whom it was mostly done with."),
+          who: pick([NOBODY, ...available(day), SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
           wants: words(0, 150, "What that person wants of them now. Something else, once they have had what they wanted; empty when nothing has changed."),
@@ -554,10 +578,11 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
     },
     systemPrompt: [
       characterResults(person, profile),
-      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), describePerson(person, { lore }),
+      `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), description,
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), resolvedStory(resolved), aheadTold(ahead), elsewhereTold(elsewhere),
+      missing.length ? `Currently unable to act or answer: ${missing.join(", ")}. A request cannot make them participate, send word or reply. Respect any established change. Allow one-sided attempts, care or a quiet visit where possible.` : "",
       attend.length ? "When a plan belongs to a scheduled event, set is_at and use its day. Judge the player's part within that event. Keep the stated route, transport, place and people consistent. Do not invent a second trip, reveal later developments or decide an open choice." : "",
       person.plans.some(atStake) ? "On a test of ability or a contest, show what the chosen approach wins or costs. On a setback, name a concrete loss and one new opening. Put the loss in comes, the lead in opening. A missed hour, lost opportunity or change in trust can be enough. Record actual payments, feelings and new requests in their own fields too. Never invent a fee, spend money without leave or decide a moment still to be played." : "",
       person.facts?.some(one => one.kind === "permission")
@@ -575,7 +600,7 @@ export const buildPlansRequest = (person, { profile, asOf, calendar = "", stop =
 // set out to do and were given, and down by nothing they did themselves.
 const paid = (pay, work, plans) => (pay === "the same" || !(pay in NEW_PAY) || (work === "same" && (NEW_PAY[pay] < 1 || !plans.some((plan) => plan.went === "done" && plan.who))) ? "" : pay);
 const unpriced = (size) => { const word = String(size ?? "nothing").split(", about ")[0]; return word in SIZES ? word : "nothing"; };
-export const readPlans = (answer, person, { named = [], attend = [], from = "", days = 1 } = {}) => {
+export const readPlans = (answer, person, { life, storyNow, asOf, named = [], attend = [], from = "", days = 1 } = {}) => {
   const when = daysOf(from, days);
   const timed = timedPlans(person, from, days);
   const known = new Map([...person.people, ...named].map((one) => [one.name, one.name]));
@@ -587,7 +612,7 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
   const reserved = new Set(timed.map(({ later }, i) => !later && answer?.[`plan${i + 1}`]?.is_at));
   const claimed = new Set();
   const raw = answer?.after ?? {};
-  const met = text(raw.met, 60).includes(" ") || text(raw.met_is) ? text(raw.met, 60) : "";
+  let met = text(raw.met, 60).includes(" ") || text(raw.met_is) ? text(raw.met, 60) : "";
   const plans = timed.map(({ plan, day, later }, index) => {
     const one = answer?.[`plan${index + 1}`];
     if (later || (one?.when === LATER && !day && !notesOf(plan))) return { id: plan.id, later: true };
@@ -647,6 +672,28 @@ export const readPlans = (answer, person, { named = [], attend = [], from = "", 
     if (taken.has(plan.date)) plan.date = addGameDays(from, Math.max(1, Math.min(Math.round(days), Math.round(days * (index + 0.5) / plans.length)))) || plan.date;
     taken.add(plan.date);
   });
+  // A referee can also introduce a second actor in free prose. Check the
+  // actual day after spreading plans, keeping the player's action intact.
+  for (const one of absentForPlans(person, life, storyNow, asOf || from)) {
+    for (const plan of plans) {
+      if (plan.later || notesOf(plan) || !isLost(life, person, one, plan.date, storyNow)) continue;
+      const involved = castOf(life, plan.who) === one;
+      const actor = involved ? { ...one, aliases: [...list(one.aliases), "he", "she", "they"] } : one;
+      const acts = words => actsHere({ text: words }, actor, { acting: true });
+      if (involved) {
+        plan.who = "";
+        plan.feels = "the same";
+        plan.wants = "";
+        delete plan.learnt;
+      }
+      if (acts(plan.begins)) delete plan.begins;
+      if (!acts(plan.comes)) continue;
+      const cut = [...plan.comes.matchAll(/;\s+|\s+where\s+/giu)].findLast(match => !acts(plan.comes.slice(0, match.index)));
+      plan.comes = cut ? plan.comes.slice(0, cut.index) + "." : `There is no response from ${one.name}.`;
+      if (involved && plan.went === "done") plan.went = "done in part";
+    }
+    if (castOf(life, met) === one && !plans.some(plan => castOf(life, plan.who) === one)) met = "";
+  }
   // (Of somebody without work the 9B said "no work any more", and beside it a job nobody had taken, 2026-12-23.)
   // (And work is new only where something was done: a condition is no job.)
   const work = raw.work === "new work" && text(raw.work_now) && plans.some((plan) => plan.went === "done") ? "new" : raw.work === "no work any more" && person.money.pay > 0 ? "lost" : "same";

@@ -47,6 +47,55 @@ test("somebody met is known by name from then on", () => {
   assert.deepEqual(read.after.met, { name: "Lucho Benitez", is: "a customer" });
 });
 
+test("a settled absence overrides a named request, but permits care and a later meeting", () => {
+  const life = { cast: { boss: { name: "Sergio Paz", aliases: ["Sergio"], gone: [{ from: "2026-07-16", to: "2026-07-18", by: "accident" }] } } };
+  const storyNow = { points: { accident: { standing: "done" } } };
+  const context = { from: "2026-07-15", days: 7, life, storyNow };
+  const person = { ...carlos, plans: [
+    { id: "a", text: "Ask Sergio for a raise", day: "2026-07-16" },
+    { id: "b", text: "Visit Sergio's bedside quietly", day: "2026-07-17" },
+    { id: "c", text: "Check in with Sergio", day: "2026-07-20" },
+  ] };
+  const request = buildPlansRequest(person, context);
+  assert.match(request.systemPrompt, /unable to act or answer: Sergio Paz/);
+  const before = { ...context, asOf: "2026-07-16", storyNow: { open: "accident", points: {} } };
+  assert.doesNotMatch(buildPlansRequest(person, before).systemPrompt, /unable to act or answer/);
+  assert.ok(buildPlansRequest(person, before).tool.schema.properties.plan1.properties.who.enum.includes("Sergio Paz"));
+  const choices = request.tool.schema.properties;
+  assert.ok(!choices.plan1.properties.who.enum.includes("Sergio Paz"));
+  assert.ok(choices.plan3.properties.who.enum.includes("Sergio Paz"));
+  const care = "You sit beside Sergio and read the paper. He lies still.";
+  const answer = { plan1: plan({ comes: "Sergio agrees to the raise.", wants: "Meet tomorrow." }),
+    plan2: plan({ comes: care }), plan3: plan({ comes: "Sergio nods and smiles." }), after: same };
+  const [asked, visit, back] = readPlans(answer, person, context).plans;
+  assert.deepEqual([asked.who, asked.feels, asked.wants], ["", "the same", ""]);
+  assert.doesNotMatch(asked.comes, /agrees/);
+  assert.deepEqual([visit.who, visit.comes, visit.went], ["", care, "done"]);
+  assert.deepEqual([back.who, back.comes], ["Sergio Paz", answer.plan3.comes]);
+  for (const updated of [{ points: {} }, { points: { accident: { standing: "off" } } },
+    { points: { accident: { standing: "done", how: "The driver stopped in time." } } }]) {
+    const changed = { ...context, storyNow: updated };
+    assert.doesNotMatch(buildPlansRequest(person, changed).systemPrompt, /unable to act or answer/);
+    assert.equal(readPlans(answer, person, changed).plans[0].who, "Sergio Paz");
+  }
+});
+
+test("a second actor out of reach cannot intervene in a plan or become a new contact", () => {
+  const life = { cast: { cat: { name: "Mrs Banks", animal: true, gone: [{ from: "2026-07-14", to: "2026-09-01" }] } } };
+  const context = { from: "2026-07-15", days: 7, life };
+  const person = { ...carlos, plans: [{ id: "map", text: "Show the map at work." }] };
+  const answer = { plan1: plan({ comes: "Sergio knocks the map off the desk where Mrs. Banks begins to bat it away." }),
+    after: { ...same, met: "Mrs Banks", met_is: "the office cat" } };
+  const judged = readPlans(answer, person, context);
+  assert.equal(judged.plans[0].who, "Sergio Paz");
+  assert.match(judged.plans[0].comes, /knocks the map/);
+  assert.doesNotMatch(judged.plans[0].comes, /Banks/);
+  assert.equal(judged.after.met, undefined);
+  assert.doesNotMatch(buildPlansRequest(person, context).systemPrompt, /Mrs Banks/);
+  const together = { ...person, company: { with: ["Mrs Banks"] } };
+  assert.equal(readPlans(answer, together, context).plans[0].comes, answer.plan1.comes);
+});
+
 test("a birth keeps the town the player gave and turns feelings into points", () => {
   const request = buildBornRequest(carlos, { country: "Argentina", date: "2026-07-15" });
   assert.match(request.userMessage, /Lives in: Rosario/);

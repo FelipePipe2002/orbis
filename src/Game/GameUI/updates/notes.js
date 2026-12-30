@@ -61,7 +61,7 @@ const NEW_UPDATES = [
       title: "Familiar faces and better timing",
       items: [
         "You can start with just your named companions or none, and letters to distant friends no longer turn into visits.",
-        "Plans keep their dates, including birthdays, and visits take school holidays into account.",
+        "Plans keep the dates you set and account for birthdays, school holidays and who’s away.",
         "An immediate follow-up with someone still present can play out before the scene ends.",
         "Later scenes remember what you did, who arrived and who holds or owns each item.",
         "Only your own new injuries cost you health in a scene, and each injury counts once.",

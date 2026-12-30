@@ -71,6 +71,7 @@ The 13 September scenario establishes a locked door, a guard dog and a trapdoor.
 
 A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.
 
+- In second year, “On Christmas morning” put a bedside visit on 19 December because the story scheduled the start of the break then. Resolve a named holiday using the preset's locale and school calendar, distinguish a particular day from a whole break, and respect that date before merging the plan into another event. Check an action during the break, one on the day and one before it.
 - Give each scene the right stage of the term, weather, available venues and people on its own day. Keep future events out of the recent history used by routine writers. Distinguish a practice from a fixture and a hospital visit from discharge.
 - Store dated restrictions and recovery where supported by the story. Compare one multi-week advance to several short ones. Neither route should introduce a future emergency, a spectator at a closed venue or a bedridden companion outside without explaining their return. Check a mundane workplace and a sports season too.
 
@@ -121,6 +122,21 @@ On 20 July an anonymous owl delivered a letter and held a conversation. A differ
 
 - Let an author specify what a background creature can do in a particular world, including speech, without making it a contact. Use the same limits in the outline, page, follow-up, rewrite and any fallback. Test a regular bird, an established talking animal, a speaking device and an ordinary human messenger.
 - Let ongoing events restrict delivery or availability without revealing why. If a message is intercepted it can be sent, but an answer from the intended recipient needs a viable route. Verify what each side can know across a long skip and in direct conversation.
+
+### P12. Check recaps against the speakers and stop recycling props
+
+After the September pitch confrontation the recap said Nell insulted Draco, then quoted Draco saying those words to Nell. Ron's broken wand and the consequence of using it were missing. In Defence class a lens cap from a March encounter was still in her hand in September. The newspaper headline “The Flying Car and the Flying Car” passed the title checks.
+
+- After the duel, the saved plan said a Shield Charm succeeded. On the page a fire spell singed another pupil. Settle the actual spell, target and result, including hazards and mistakes. The lesson cannot award a technique only present in an earlier outline.
+- Compare the recap with the most recent speaker and action lines. Keep the target, speaker and effects distinct. Verify insults, apologies and promises in both directions. Preserve consequences of a broken item until repaired.
+- Separate an object being owned, carried or physically in use. Put props down between unrelated scenes. Check title repetitions inside a single title as well as across the diary. Include an actual contest, a misfired spell and an everyday workshop accident.
+
+### P13. Track temporary conditions resulting from story events
+
+The morning after Halloween the game made a petrified cat chase a drawing. Her owner's profile said she always accompanied him. The preset described the attack but only supplied a generic fact about pupils. The same year several named patients lack a recovery date, and Harry told Nell that Lockhart fixed his arm just after losing the bones.
+
+- Let an author link a participant's condition to a public outcome, with its own end event or date. Include named animals, bystanders and people without a playable start. Offer a preview of contradictory standing descriptions and missing participants. Let an injured student in a bed still receive a visitor when appropriate.
+- Resolve a new condition only when the outcome happens, and only for those affected. Include the visible effect in relevant conversations, recaps and scenes, even on the day of the incident. Test a prevented attack, a visit, a conversation about the victim, a skip across the cure and undoing a rescue. Nobody should learn the hidden cause in the process.
 
 ### P1. Show who can learn about each story event
 

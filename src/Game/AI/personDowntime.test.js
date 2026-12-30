@@ -6,7 +6,8 @@ import { buildAdviceRequest } from "./personAdvice.js";
 import { normalizePerson, withDaysLived, withRoutine } from "../../runtime/person.js";
 import { withMeeting, withWeek } from "../../runtime/week.js";
 import { assessDowntime, buildDowntimeRequest, downtime } from "./personDowntime.js";
-import { beatsOf, buildIdeasRequest, buildPagesRequest, chainTold, layDays, pageBatchSize, readIdeas, routineCount } from "./personChain.js";
+import { beatsOf, buildGoalEventRequest, buildIdeasRequest, buildPagesRequest, chainTold, layDays, pageBatchSize, readIdeas, routineCount } from "./personChain.js";
+import { buildRoutineRequest } from "./personRoutine.js";
 
 const from = "2026-02-01", to = "2026-02-02";
 const quiet = { id: "s0", date: to, hour: 0, told: "The morning starts as usual." };
@@ -64,6 +65,40 @@ test("the recorded end of the incident restores ordinary time within a long adva
   assert(period.urgent("2026-02-15"));
   assert(!period.urgent("2026-02-16"));
   assert.equal(period.interruptedDays(span.to), 1);
+  assert.equal(period.constraintsFor(), "");
+  assert.equal(period.constraintsFor([points[1]]), "");
+  assert.match(period.constraintsFor([points[0]]), /emergency/);
+});
+
+test("an emergency on the final story page never becomes a fact for earlier routines or goals", async () => {
+  const start = "2026-11-07", end = "2026-12-17";
+  const incident = { date: end, id: "s0", near: "mine", opens: "A loose cable swings across the stage." };
+  const availability = await assessDowntime(active, { from: start, to: end, points: [incident] },
+    async () => ({ state: "urgent", first: end, last: "", evidence: "A loose cable threatens the crew." }));
+  const pages = layDays(active, [{ ...incident, told: incident.opens }], { from: start, days: 40, count: 12, availability, end: incident.id });
+  const routine = pages.find(page => page.dayKind === "routine");
+  const goal = pages.find(page => page.dayKind === "goal");
+  assert.ok(routine.date < end && goal.date < end);
+  assert.equal(pages.at(-1).date, end);
+  const settled = [availability.constraintsFor()].filter(Boolean);
+  for (const request of [
+    buildRoutineRequest(active, routine, { settled, constraints: availability.constraintsFor([routine]) }),
+    buildGoalEventRequest(active, goal, { settled }),
+    buildIdeasRequest(active, pages, { settled }),
+  ]) assert.doesNotMatch(request.systemPrompt, /loose cable|local emergency/);
+  assert.equal(availability.constraintsFor([routine, incident]), "");
+  assert.match(availability.constraintsFor([incident]), /loose cable/);
+  assert.equal(availability.interruptedDays(end), 1);
+});
+
+test("present and same-day emergencies still constrain the entire writing request", () => {
+  for (const current of [
+    downtime(active, { from, to: from, points: [{ ...assault, date: from }] }),
+    downtime({ ...active, diary: [story("You are under fire at the gate.")] }, { from, to }),
+  ]) {
+    assert.match(current.constraintsFor(), /local emergency/);
+    assert.equal(current.constraintsFor([{ date: current.start }]), current.constraints);
+  }
 });
 
 test("a dated interruption is local to its dates, even when the incident is described in another language", async () => {
