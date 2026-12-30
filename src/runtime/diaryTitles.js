@@ -9,6 +9,45 @@ const shown = page => visibleRecord(page) && narrative.has(page.kind) && clean(p
 const key = value => clean(value).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{S}]/gu, "");
 const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
 
+// In a sentence fragment, we can be left with half a quotation. Count
+// families separately, allowing both „…“ and “…” conventions.
+export function unpairedQuotes(value) {
+  const odd = marks => (value.match(marks)?.length ?? 0) % 2 !== 0;
+  return (odd(/["“”„‟]/gu) && !/\d"/u.test(value)) || odd(/[«»]/gu) || odd(/[「」]/gu);
+}
+
+// A pair around the whole heading is decoration. A quotation inside
+// a heading, even at the very start or end, belongs to the story.
+export function trimHeadline(value) {
+  const title = clean(value).replace(/[.。]+$/u, "").trimEnd();
+  const wrap = /^(?:“([^“”]+)”|"([^"]+)"|«([^«»]+)»|「([^「」]+)」)$/u.exec(title);
+  return wrap ? wrap.slice(1).find(Boolean).trim().replace(/[.。]+$/u, "") : title;
+}
+
+// Reusing an entire headline with a new clause appended is still a
+// repeat. Don't match a shared name, a short label or a few opening words.
+function repeated(value, used) {
+  if (used.has(key(value))) return true;
+  for (const split of value.matchAll(/[,;:、，；：–—]|\s-\s/gu)) {
+    const first = value.slice(0, split.index);
+    if ((first.match(/[\p{L}\p{M}\p{N}]+/gu)?.length >= 4 || /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]{7}/u.test(first))
+      && used.has(key(first))) return true;
+  }
+  return false;
+}
+
+// A newspaper can repeat both halves of its own headline. Compare whole
+// phrases only. "Time and Time Again" and "Lee and Lee" may be intentional.
+export function singleHeadline(value) {
+  const title = clean(value);
+  for (const join of title.matchAll(/\s+(?:and|et|y|e|und|or|&|[-–—])\s+|\s*[,;:、，；：–—|]\s*|\s+/giu)) {
+    const left = title.slice(0, join.index);
+    if (!/\p{L}\s+\p{L}/u.test(left) && !/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]{3}/u.test(left)) continue;
+    if (key(left) === key(title.slice(join.index + join[0].length))) return left;
+  }
+  return title;
+}
+
 // A short line from what the player can already read works in the language
 // of the story. A pending outcome, a narrator's instruction or an unused
 // draft of the prose behind a conversation must never become the heading.
@@ -17,18 +56,20 @@ function excerpt(page, reserved, concrete = false) {
   for (const part of parts) {
     for (const { segment } of sentences.segment(publicText(part))) {
       if (/[{}[\]<>]/u.test(segment)) continue;
-      const line = segment.trim().replace(/\s+/gu, " ").replace(/^[“"«「]|[”"»」]$/gu, "").replace(/[.。]$/u, "");
+      const line = trimHeadline(segment);
       const title = line.length <= 70 ? line : line.split(/[,;，；、]|\s[–—]\s/u, 1)[0].trim();
       if (title.length < 6 || title.length > 70 || !/\p{L}/u.test(title)) continue;
-      if (!reserved.has(key(title))) return title;
+      if (unpairedQuotes(title)) continue;
+      const short = singleHeadline(title);
+      if (!repeated(short, reserved)) return short;
     }
   }
   if (concrete) {
     for (const part of parts) {
       const line = publicText(part).split(/[.!?。！？\n]/u).find(value => /\p{L}/u.test(value) && !/[{}[\]<>]/u.test(value));
       if (!line) continue;
-      const excerpt = line.trim().replace(/^[“"«「]/u, "").slice(0, 65).replace(/\s+\S*$/u, "").trimEnd();
-      if (excerpt && !reserved.has(key(excerpt))) return excerpt + "…";
+      const excerpt = trimHeadline(line).slice(0, 65).replace(/\s+\S*$/u, "").trimEnd();
+      if (excerpt && !unpairedQuotes(excerpt) && !repeated(excerpt, reserved)) return excerpt + "…";
     }
   }
   // The model can even repeat the whole paragraph. Keep both events and
@@ -64,17 +105,19 @@ function unrelatedHeading(page, life) {
 
 export function distinctDiaryTitles(diary, pages, life) {
   const used = new Set(diary.filter(shown).map(page => key(page.title)));
-  const reserved = new Set([...used, ...pages.filter(shown).map(page => key(page.title))]);
+  const reserved = new Set([...used, ...pages.filter(shown).map(page => key(singleHeadline(page.title)))]);
   return pages.map(page => {
     if (!shown(page)) return page;
-    const heading = key(page.title);
+    const short = singleHeadline(page.title);
+    if (short !== clean(page.title)) page = { ...page, title: short };
     const drifted = unrelatedHeading(page, life);
-    if (!used.has(heading) && !drifted) {
-      used.add(heading);
+    if (!repeated(short, used) && !drifted) {
+      used.add(key(short));
       return page;
     }
     const title = excerpt(page, reserved, drifted);
     reserved.add(key(title));
+    used.add(key(title));
     return { ...page, title };
   });
 }

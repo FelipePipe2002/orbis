@@ -12,7 +12,7 @@ export const within = (entry, date) => {
 };
 // Whether what comes of a point of the story is so: not, where the player has made it come otherwise or not at all.
 export const AS_WRITTEN = "as it was written";
-export const cameSo = (id, storyNow) => { const now = id ? storyNow?.points?.[id] : null; return !now || (now.standing !== "off" && (!now.how || now.how === AS_WRITTEN)); };
+export const cameSo = (id, storyNow) => { const now = id ? storyNow?.points?.[id] : null; return !now || (now.standing !== "off" && now.observation !== "unresolved" && (!now.how || now.how === AS_WRITTEN)); };
 
 // Which year of the school (or whatever it is) somebody is in, by the day they entered: 0 before, and past the last once they have left.
 export const stageAt = (life, entered, date) => {

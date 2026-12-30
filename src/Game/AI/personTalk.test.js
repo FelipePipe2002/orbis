@@ -24,6 +24,22 @@ test("the other is told what they can know, and nothing of what they cannot", ()
   assert.equal("money" in tool.schema.properties, false);
 });
 
+test("a hand-drawn map cannot acquire another map's name or powers in a chat summary", () => {
+  const person = carlos({ facts: [{ of: "Explorer’s Map", by: "Ana Ruiz", kind: "owner", is: "It reveals hidden passages." }] });
+  const remember = remembers => readTalk({ says: "The map is easy to read.", remembers }, person, "Lucho Benitez", "Did you keep the map I drew?", { date })?.remembers;
+  assert.equal(remember("Lucho kept the Explorer’s Map."), "");
+  assert.equal(remember("The hand-drawn map reveals hidden passages."), "");
+  assert.equal(remember("Lucho liked the hand-drawn map."), "Lucho liked the hand-drawn map.");
+});
+
+test("a reader receives every word and the signature of an abbreviated card", () => {
+  const person = carlos({ diary: [{ id: "card", date: "2026-07-18", title: "A card", kind: "plan",
+    plan: "I write a card for Ana Ruiz saying 'Find me by the blue gate. Carlos Gomez.'", went: "done", text: "You hand the card to Ana Ruiz." }] });
+  const ask = who => buildTalkRequest(person, who, "What does the card say?", { date }).systemPrompt;
+  assert.match(ask("Ana Ruiz"), /Find me by the blue gate\. Carlos Gomez\./);
+  assert.doesNotMatch(ask("Lucho Benitez"), /blue gate/);
+});
+
 test("the first reply in a long talk is still known after a reload", () => {
   const who = "Ana Ruiz";
   let person = carlos();

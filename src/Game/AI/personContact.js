@@ -3,6 +3,7 @@ import { asPublic } from "../../runtime/lore.js";
 import { isFar, pointOf } from "../../runtime/lifeWorld.js";
 import { possibleSpeakers } from "../../runtime/speakerOnPage.js";
 import { publicRecord, publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { compareGameDates } from "../../runtime/gameDates.js";
 
 const fold = s => String(s || "").trim().toLowerCase();
 export const namesOf = one => [one.name, ...(one.aliases || [])].map(fold).filter(Boolean);
@@ -12,6 +13,28 @@ export const spoken = entry => (entry?.lines || []).filter(line => visibleRecord
 export const ending = entry => visibleRecord(entry) ? entry.turned : "";
 export const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => visibleRecord(line) && !line.who && !line.me).map(line => line.says), ending(entry)]
   .filter(Boolean).join("\n").replace(/“[^”]*”|"[^"]*"|«[^»]*»|「[^」]*」/gu, " ");
+
+// A plan can use more than one channel. Only apply postal interruptions
+// to the part sent through the post, and keep a separate call or visit.
+export const otherRoute = words => /\b(?:in person|face.to.face|hand.deliver|by hand|phone|telephone|e-?mail|video call|radio)\b/iu.test(words);
+export const postalText = words => String(words || "").split(/[.!?;\n]|\b(?:and|but|then)\s+(?=(?:(?:then|I|you) )?(?:call|mail|write|send|post|deliver|phone|radio|meet|visit|e-?mail|hand))\b/iu)
+  .filter(part => !otherRoute(part) && /\b(?:send\b[^.!?]{1,100}\bby|post|mail|write to|letter|parcel|postcard|envelope|courier)\b/iu.test(part)).join(" ");
+export const byPost = words => Boolean(postalText(words));
+export const receipt = words => !otherRoute(words) && !/\b(?:no|not|never|without|wait(?:s|ing)? for|hopes?|if|might|could|would|old|last week|await(?:s|ing)?|yet to)\b|n['’]t\b/iu.test(words)
+  && /\b(?:(?:reply|response|answer|letter|postcard|message) (?:comes?|arrives?|came|arrived|returns?|from)|(?:writes?|wrote) back|repl(?:ies|ied) by (?:letter|post|mail)|(?:get|receive)s? (?:a|the) (?:reply|answer)|(?:receive[sd]?|reads?|opens?|gets?|got) (?:your|the) (?:letter|note|envelope|parcel|postcard|drawing))\b/iu.test(words);
+
+// Reopening a route permits new correspondence. It does not retroactively
+// give a correspondent knowledge of the earlier undelivered message.
+export function missingMail(person, name, words, date) {
+  if (!name || !/\b(?:i (?:received|read|opened|got|answered|replied to)|thanks? (?:you )?for) (?:your|the) (?:letter|envelope|parcel|postcard)\b/iu.test(words)
+    || /\b(?:never|not|if|old|previous|earlier|just handed|in person|by hand)\b|n['’]t\b/iu.test(words)) return false;
+  for (const page of list(person?.diary).slice().reverse()) {
+    if (!publicRecord(page) || !page.date || date && compareGameDates(page.date, date) > 0) continue;
+    if (list(page.unanswered).includes(name)) return true;
+    if (page.who === name && /\b(?:letter|envelope|mail|postcard|parcel)\b/iu.test([page.plan, evidence(page)].join(" "))) return false;
+  }
+  return false;
+}
 
 // A speaker or a person seen acting on this page. Cast indexes also match
 // aliases in dialogue, memories, a letter or a denial that someone is here.

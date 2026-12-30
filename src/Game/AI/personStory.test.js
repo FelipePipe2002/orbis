@@ -1,10 +1,11 @@
 /*! Open Historia — tests for a scenario's hidden story in one life © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AS_WRITTEN } from "../../runtime/lifeWorld.js";
+import { AS_WRITTEN, withStory } from "../../runtime/lifeWorld.js";
+import { activeAt } from "../../runtime/castProfile.js";
 import { normalizePerson } from "../../runtime/person.js";
 import { buildStoriesRequest, isEcho, readStories } from "./personRequest.js";
-import { atSceneEnd, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn } from "./personStory.js";
+import { atSceneEnd, buildFallenRequest, buildInsteadRequest, buildPaperRequest, buildSettleRequest, buildStillRequest, canStill, buildTouchedRequest, isFallen, publicEvent, readInstead, readPaper, readSettled, readTouchedFacts, reportOf, settledOn, settleStory } from "./personStory.js";
 
 const mara = normalizePerson({ name: "Mara Voss", ready: true, age: 11, work: "Student", town: "Port", people: [{ name: "Edmund Orr", is: "her teacher", feels: 60 }, { name: "Ina Voss", is: "her mother", feels: 90 }], diary: [] });
 const fire = { id: "fire", date: "2001-01-09", title: "The fire", who: ["Edmund Orr"], truth: "Orr drops the lantern in the tower because he is a traitor.", seen: "The tower burns.", opens: "The stairs are still free.", needs: ["Orr has the lantern"], dead: ["Edmund Orr"], public: "The tower has burnt down.", headline: "Fire", great: true };
@@ -227,7 +228,8 @@ test("a fixed story point asks for the visible outcome, never a change it cannot
   const midRescue = { ...page, lines: [{ me: true, says: "Turn it left!" }, { who: "Ina", says: "The wheel is stuck!" }] };
   const request = buildSettleRequest(mara, point, midRescue);
   const fields = request.tool.schema.properties;
-  assert.deepEqual(request.tool.schema.required, ["did", "title", "told"]);
+  assert.deepEqual(request.tool.schema.required, ["did", "title", "told", "verdict", "proof"]);
+  assert.deepEqual(fields.verdict.enum, ["confirmed", "changed", "unverified"]);
   assert.ok(request.userMessage.indexOf("Fixed final outcome") > request.userMessage.indexOf("The wheel is stuck"));
   assert.match(request.userMessage, /lasting visible consequence/);
   assert.match(fields.told.description, /No hidden causes/);
@@ -239,6 +241,68 @@ test("a fixed story point asks for the visible outcome, never a change it cannot
   assert.match(blocked.userMessage, /Never restore/);
   assert.ok(buildSettleRequest(mara, { ...point, otherwise: ["The harbour flooded."] }, midRescue).tool.schema.properties.turned);
   assert.ok(buildSettleRequest(mara, { ...point, dead: ["Orr"] }, midRescue).tool.schema.properties.ended);
+});
+
+test("an old scenario can continue from an initial denial without confusing the witness with the affected person", async () => {
+  const point = { id: "film", title: "Last reel", date: page.date, truth: "The director bribed a guard. Ina sees her parents on the film." };
+  const played = { ...page, lines: [{ me: true, says: "Can you see them?" }, { who: "Ina", says: "No. There's only static." }] };
+  const proof = "Ina recognised both her parents on the screen.";
+  const replies = [{ told: "Ina saw nothing but static. You left her to try again.", verdict: "unverified", proof: "" },
+    { told: "The projectionist threaded a second reel. " + proof + " [Secret] The director bribed a guard.", verdict: "confirmed", proof }];
+  const result = await settleStory(async request => {
+    if (replies.length === 1) assert.match(request.userMessage, /beyond the last setback/u);
+    return replies.shift();
+  }, mara, point, played, {});
+  assert.equal(replies.length, 0);
+  assert.equal(result.how, AS_WRITTEN);
+  assert.deepEqual(result.record, { observation: "observed", witnessed: proof });
+  assert.doesNotMatch(JSON.stringify(result), /bribed|guard/iu);
+  const missed = await settleStory(async () => ({ told: "The usher closed the door before you could enter.", verdict: "confirmed", proof: "unseen" }), mara, point, played, {});
+  assert.deepEqual(missed.record, { observation: "missed" });
+});
+
+test("consuming an inconclusive legacy scene cannot release linked facts, deaths or unearned rewards", async () => {
+  const life = { story: [fire] };
+  const storyNow = { open: fire.id, points: {} };
+  const context = { life, storyNow, settles: { key: "Medal", of: ["Gold"] } };
+  const told = "The searchers looked for Orr. You did not see him drop the lantern.";
+  for (const answer of [{}, { verdict: "unverified" }, { verdict: "confirmed", proof: fire.truth }, { verdict: "changed", proof: page.plan },
+    { verdict: "confirmed", proof: "The searchers looked for Orr." }, { verdict: "confirmed", proof: "see him drop the lantern" }]) {
+    let attempts = 0;
+    const result = await settleStory(async () => {
+      attempts++;
+      return { told, settled: "Gold", ...answer };
+    }, mara, fire, page, context);
+    assert.equal(attempts, 2);
+    assert.equal(result.told, told);
+    assert.deepEqual(result.record, { observation: "unresolved" });
+    assert.deepEqual(result.dead, []);
+    assert.deepEqual(result.changes, []);
+    assert.equal(result.settled, undefined);
+    const now = withStory(storyNow, { open: "", points: [{ id: fire.id, standing: "done", how: result.how, ...result.record }] }, { date: fire.date });
+    assert.deepEqual(now.points.fire, { date: fire.date, standing: "done", observation: "unresolved" });
+    assert.equal(activeAt({ by: fire.id }, fire.date, now, life), false);
+    assert.doesNotMatch(JSON.stringify(result), /traitor/iu);
+  }
+});
+
+test("a completed intervention can change a legacy ending, while a player proposal or secret alone cannot", async () => {
+  const point = { id: "archive", date: page.date, title: "The archives", truth: "The sealed ledger is destroyed." };
+  const proof = "You rescue the ledger from the burning shelves.";
+  const told = "The sealed ledger is intact. The officials carry it to a waiting van.";
+  const act = line => settleStory(async () => ({ told, verdict: "changed", proof }),
+    mara, point, { ...page, lines: [{ me: true, says: proof }, line] }, {});
+  const saved = await act({ says: proof });
+  assert.equal(saved.how, told);
+  assert.deepEqual(saved.changes, [told]);
+  assert.deepEqual(saved.record, { observation: "observed", witnessed: proof });
+  for (const line of [{ says: proof, private: true }, { says: proof, who: "Orr" }, { says: "You wait." }]) {
+    assert.equal((await act(line)).record.observation, "unresolved");
+  }
+  const prior = { standing: "changed", how: "The archive is closed for repairs." };
+  const old = await settleStory(async () => ({ told: "The gate never opened." }), mara, point, page, { storyNow: { points: { archive: prior } } });
+  assert.equal(old.how, prior.how);
+  assert.deepEqual(old.changes, [prior.how]);
 });
 
 test("a pending plan and the outcome of a story are settled separately", () => {

@@ -193,45 +193,47 @@ export const seemsOf = (person) => clean(person?.seems || (list(person?.lore).le
 // never copy somebody else's notes into the speaker's prompt.
 const terms = value => String(value ?? "").normalize("NFKC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 const wordsIn = values => new Set(values.flatMap(terms).map(fold));
-export const confidences = (person, who, keeps = "", venue = "") => {
+export const confidences = (person, who, keeps = "", venue = "", { said = "", published = "" } = {}) => {
   const people = [...list(person?.people), ...list(person?.archive)];
   const speaker = people.find(one => one.name === who);
   const ordinary = wordsIn([person?.name, person?.town, who, speaker?.is, speaker?.manner, speaker?.portrait]);
   const contacts = wordsIn(people.filter(visibleRecord).map(one => one.name));
   const place = wordsIn([venue]);
+  const publicNames = wordsIn([said, published].flatMap(value => terms(value).filter(token => /^\p{Lu}\p{L}+/u.test(token) && !place.has(fold(token)))));
   const checks = [];
   const personal = [];
   const protect = (value, owner, ownNote = false) => {
     if (typeof value !== "string" || !value) return;
-    const names = new Set();
-    const subject = owner === who ? new Set() : wordsIn([owner]);
-    const details = new Set();
     const capital = token => /^\p{Lu}\p{L}+/u.test(token ?? "");
+    let shareable = ownNote;
     for (const sentence of ends(value.replace(/\b(\p{Lu}\p{Ll}{0,2})\.(?=\s+\p{Lu})/gu, "$1"))) {
+      const names = new Set();
+      const subject = owner === who ? new Set() : wordsIn([owner]);
+      const details = new Set();
       const tokens = terms(sentence);
       for (const [index, token] of tokens.entries()) {
         const key = fold(token);
-        if (ordinary.has(key)) continue;
+        if (ordinary.has(key) || /^(?:professor|teacher|doctor|captain|officer|mister|mistress|mrs|ensure|ensures|ensured|upcoming)$/u.test(key)) continue;
         if (contacts.has(key)) { subject.add(key); continue; }
         // A lone capital can be a weekday. A first and last name or a
         // title followed by a name is stronger evidence.
-        if (index && token.length > 2 && capital(token) && (capital(tokens[index - 1]) || capital(tokens[index + 1]))) names.add(key);
+        if (token.length > 2 && capital(token) && (capital(tokens[index - 1]) || capital(tokens[index + 1]))) names.add(key);
         if ((key.length >= 6 && !/^(?:promis|confiden|secret|between|anyone|anybody)/.test(key)) || /\p{N}/u.test(key)) details.add(key);
       }
+      if (names.size || subject.size) shareable = false;
+      checks.push(spoken => {
+        const named = [...subject].some(name => spoken.has(name));
+        if (owner !== who && !named) return false;
+        // A person's name in the question or today's public reports is
+        // no secret. Naming them still cannot authorise a private detail.
+        const mentions = [...names].filter(name => spoken.has(name));
+        if (mentions.some(name => !publicNames.has(name))) return true;
+        const overlap = [...details].filter(word => spoken.has(word) && !(publicNames.has(word) && names.has(word)));
+        if (overlap.some(word => named || mentions.length || /\p{N}{3}/u.test(word))) return true;
+        return overlap.length >= 2 && overlap.some(word => !place.has(word));
+      });
     }
-    if (ownNote && !names.size && !subject.size) personal.push(value);
-    checks.push(said => {
-      const named = [...subject].some(name => said.has(name));
-      if (owner !== who && !named) return false;
-      if ([...names].some(name => said.has(name))) return true;
-      // Naming a contact one already knows is fine on its own. Look for
-      // the actual private detail alongside it, not just a promise of silence.
-      const overlap = [...details].filter(word => said.has(word));
-      if (overlap.some(word => named || /\p{N}{3}/u.test(word))) return true;
-      // A player can name a meeting place whose words also occur, apart,
-      // in a private memory. No other details or names become public.
-      return overlap.length >= 2 && overlap.some(word => !place.has(word));
-    });
+    if (shareable) personal.push(value);
   };
   protect(keeps, who, true);
   for (const one of people) {
@@ -243,8 +245,10 @@ export const confidences = (person, who, keeps = "", venue = "") => {
     personal: personal.join(" "),
     reveals: (...lines) => {
       if (!checks.length || !lines.some(Boolean)) return false;
-      const said = wordsIn(lines);
-      return checks.some(check => check(said));
+      return ends(lines.filter(Boolean).join(" ")).some(sentence => {
+        const spoken = wordsIn([sentence]);
+        return checks.some(check => check(spoken));
+      });
     },
   };
 };

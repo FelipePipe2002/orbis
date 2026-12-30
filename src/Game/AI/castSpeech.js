@@ -2,6 +2,10 @@
 import { castNow, castOf, rolesAt, TRUSTED } from "../../runtime/castProfile.js";
 import { confidences } from "../../runtime/lore.js";
 import { addressFor } from "../../runtime/person.js";
+import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
+import { conditionProblem } from "../../runtime/storyConditions.js";
+import { discoveryFor } from "../../runtime/storyAudience.js";
+import { missingMail } from "./personContact.js";
 
 const lower = value => String(value ?? "").toLowerCase().trim();
 const escape = value => value.replace(/[.*+?^{}$()|[\]\\]/g, "\\$&");
@@ -29,16 +33,45 @@ const repeatsPhrase = (words, hidden, publicText) => {
   });
 };
 
+// A model may know a famous storyline. Compare only dated announcements,
+// never the private outline. A name on its own does not claim the event.
+function futureNews(words, life, date) {
+  const claims = String(words).split(/[.!;\n]+/u).filter(line => !/[?？]|\b(?:if|unless|might|could|will|would|not|never|whether)\b|n['’]t\b/iu.test(line));
+  const termsOf = phrase => [...new Set(terms(phrase).filter(word => word.length > 2 && !/^(?:and|the|for|was|are|has|from|with|this|that|into|over|after|have|been|they|their|will)$/u.test(word))
+    .map(word => word.replace(/(?:ed|es|s)$/u, "")))];
+  const stories = Array.isArray(life?.story) ? life.story.filter(row => row?.public && row.headline && isGameDate(row.date)) : [];
+  for (const point of stories) {
+    if (compareGameDates(point.date, date) <= 0) continue;
+    const news = termsOf(point.headline);
+    if (news.length < 3) continue;
+    const names = termsOf(Array.isArray(point.who) ? point.who.join(" ") : "");
+    const action = news.find(word => !names.includes(word));
+    for (const line of claims) {
+      const said = termsOf(line);
+      const shared = news.filter(term => said.includes(term));
+      if (shared.length < 3 || !shared.includes(action)) continue;
+      const earlier = stories.some(item => compareGameDates(item.date, date) <= 0 && shared.every(word => termsOf(item.headline).includes(word)));
+      if (!earlier) return true;
+    }
+  }
+  return false;
+}
+
 // Apply narrow contradictions to the speaker alone. A relative can still
 // exist, be missed or be mentioned without being the child's guardian.
-export function fitsCastSpeech(person, who, words, { life, date, storyNow, direct = false, venue = "" } = {}) {
+export function fitsCastSpeech(person, who, words, { life, date, storyNow, direct = false, venue = "", said = "", published = "" } = {}) {
+  if (words && date && (conditionProblem(life, storyNow, date, words, who) || futureNews(words, life, date) || missingMail(person, who, words, date))) return false;
   const one = castOf(life, who);
+  if (words && discoveryFor(person, one?.name || who, { life, date, storyNow, published, said }, words).reveals) return false;
   if (!one || !date || !words) return true;
   const contact = person?.people?.find(other => other.name === one.name);
   const { about, keeps } = castNow(one, date, storyNow, life);
   const privateText = [keeps];
   if (!direct || !(contact?.feels >= TRUSTED)) privateText.push(castNow({ about: one.friends }, date, storyNow, life).about);
-  if (privateText.some(text => text && (repeatsPhrase(words, text, about) || confidences(person, one.name, text, direct ? venue : "").reveals(words)))) return false;
+  const known = direct ? { said, published } : {};
+  const names = known.said?.match(/\p{Lu}\p{L}+(?: \p{Lu}\p{L}+)+/gu);
+  const visible = [about, known.published, ...(names || [])].join(" ");
+  if (privateText.some(text => text && (repeatsPhrase(words, text, visible) || confidences(person, one.name, text, direct ? venue : "", known).reveals(words)))) return false;
   const speech = words.replace(/\*[^*]*\*/g, " ").replaceAll("’", "'");
   if (sentByParent.test(speech) && !historical.test(speech)
     && parentsDead.test(castNow({ about: one.about }, date, storyNow, life).about)) return false;

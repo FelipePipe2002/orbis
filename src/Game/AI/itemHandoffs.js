@@ -1,5 +1,6 @@
 /*! Orbis — date and parties of a handover in a life, AGPL-3.0-or-later (see LICENSE). */
 import { compareGameDates, diffGameDays, formatGameDateReadable, isGameDate, parseGameDate } from "../../runtime/gameDates.js";
+import { sameItem } from "../../runtime/facts.js";
 import { wasThere } from "../../runtime/person.js";
 import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
 
@@ -7,14 +8,11 @@ const list = value => Array.isArray(value) ? value : [];
 const fold = value => publicText(value).normalize("NFKC").toLowerCase().replace(/’/gu, "'").trim();
 const plain = value => fold(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 const has = (body, name) => Boolean(name) && (" " + plain(body) + " ").includes(" " + plain(name) + " ");
-const noun = value => plain(fold(value).replace(/^.*?'s\s+/u, "")).replace(/^(?:the|a|an|my|your|her|his|their|our|loose) /u, "");
+const noun = value => plain(value).replace(/ s /u, "'s ").replace(/^(?:the|a|an|my|your|her|his|their|our|loose) /u, "");
 const transfer = /\b(hand(?:s|ed)?|give[sn]?|gave|pass(?:es|ed)?|return(?:s|ed)?|gift(?:s|ed)?|lend(?:s|ing)?|lent|loan(?:s|ed)?|borrow(?:s|ed)?)\b/u;
 const uncertain = /\b(?:if|unless|might|can|could|would|will|shall|should|may|never|not|without|promise[sd]?|refuse[sd]?|offer(?:s|ed)?|tr(?:y|ies|ied)|remember(?:s|ed)?|recall(?:s|ed)?|tell[s]?|told|said|says?|had|earlier|ago|yesterday|last (?:week|month|year)|hope[sd]?|want(?:s|ed)?)\b|n't\b|'ll\b|[?？]/u;
 const loan = /^(?:lend|lent|loan|borrow)/u;
-const match = (a, b) => {
-  const left = noun(a).split(" "), right = noun(b).split(" ");
-  return left.at(-1) === right.at(-1) && (left.every(word => right.includes(word)) || right.every(word => left.includes(word)));
-};
+const match = (a, b) => sameItem(noun(a), noun(b));
 
 // Short names are only usable when unambiguous. A pronoun in the
 // narration needs one identifiable person besides the player.
@@ -113,7 +111,10 @@ export function reviewHandoffs(person, pages, talks, old, fresh) {
   const actions = [...heard, ...sources.flatMap(page => moves(person, page))]
     .sort((a, b) => compareGameDates(a.date, b.date));
   const all = [...owners, ...newOwners];
-  const applies = (move, one) => match(move.item, one.of) && all.filter(other => match(move.item, other.of)).length === 1;
+  const applies = (move, one) => {
+    const identifies = other => sameItem(noun(move.item), noun(other.of), move.from, other.by);
+    return identifies(one) && all.filter(identifies).length === 1;
+  };
   for (const one of newOwners) {
     const move = actions.findLast(row => row.kind !== "hand" && applies(row, one)
       && (row.kind === "gift" ? row.to : row.from) === one.by);

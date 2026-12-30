@@ -15,13 +15,15 @@ const firstName = name => descriptive(name) ? "" : name.split(" ")[0];
 export const sceneOf = event => typeof event?.scene === "string" ? event.scene
   : event?.id?.match?.(/^(?:story-)?scene-(.+)-\d{4}-\d\d-\d\d$/u)?.[1];
 export function animalCast(cast, events = []) {
-  const scoped = cast.filter(one => animal(one) && list(one.requiredIn).length);
+  const scoped = cast.filter(one => list(one.requiredIn).length);
   if (!scoped.length) return cast;
   const ids = events.map(sceneOf).filter(Boolean);
-  const local = new Map(scoped.map(one => [fold(one.name), one]));
+  const labels = new Set(scoped.map(one => fold(one.name)));
   return cast.flatMap(one => {
-    const role = local.get(fold(one.name));
-    if (!role || role.requiredIn.some(id => ids.includes(id))) return [one];
+    if (!labels.has(fold(one.name)) || list(one.requiredIn).some(id => ids.includes(id))) return [one];
+    // The same title can refer to a different speaker in the next
+    // episode. Even an old contact with that title cannot override the
+    // active cast record. Proper names retain global protection.
     if (descriptive(one.name)) return [];
     return [{ ...one, aliases: list(one.aliases).filter(alias => !descriptive(alias)) }];
   });
@@ -51,9 +53,11 @@ function identities(person, cast, events) {
   const records = new Map();
   for (const one of known) {
     if (!animal(one) || !one.name || fold(one.name) === fold(person.name)) continue;
-    const key = fold(one.name);
+    const scoped = descriptive(one.name) && list(one.requiredIn).length;
+    const scope = row => scoped ? list(row.requiredIn).join("\n") : "";
+    const key = fold(one.name) + "\n" + scope(one);
     if (records.has(key)) continue;
-    const same = known.filter(other => fold(other.name) === key);
+    const same = known.filter(other => fold(other.name) === fold(one.name) && scope(other) === scope(one));
     const aliases = [...new Set(same.flatMap(names).flatMap(name => [name, firstName(name)]))]
       .filter(name => name !== one.name && (name.length > 1 || list(one.aliases).includes(name)) && owners.get(fold(name))?.size === 1);
     const field = value => asPublic(person, publicText(value)).trim();

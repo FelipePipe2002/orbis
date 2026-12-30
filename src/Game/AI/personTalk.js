@@ -11,6 +11,8 @@
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
 import { contradictsHandoff, rememberedItems } from "./itemHandoffs.js";
+import { deliveredNotes } from "./signedNotes.js";
+import { talkRecap } from "./sceneRecaps.js";
 import { studyConflict, teacherAdvice, wrongLessonDate } from "./lessonScenes.js";
 import { ANIMAL_TURN, animalTurn } from "./personAnimals.js";
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
@@ -18,8 +20,11 @@ import { pagesTouched } from "./personMemory.js";
 import { meetingKey, meetingTold, meetingsWith, namedMeeting, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
 import { invitationVenue, pendingInvitation } from "../../runtime/invitations.js";
-import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { publicRecord, publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { talkSetting, wrongInvitation } from "./personContact.js";
+import { conditionGuide, conditionHistory, conditionProblem } from "../../runtime/storyConditions.js";
+import { discoveryFor } from "../../runtime/storyAudience.js";
+import { outcomeSecret, revisitProblem } from "../../runtime/storyOutcomes.js";
 import { fitsCastSpeech } from "./castSpeech.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, REPLY_LENGTH, addressFor, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
@@ -28,7 +33,7 @@ import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { todayForTalk } from "./personDates.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { learntField } from "./personLore.js";
-import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
+import { dayName, inLanguage, pick, publishedByDay, record, text, words, worldLine } from "./personRequest.js";
 import { sceneLocation } from "./personSetting.js";
 import { reactionsTo } from "./personPresence.js";
 
@@ -62,6 +67,23 @@ const loreShared = (person, one, shared) => [
   shared.length ? `[What you know of the story behind ${person.name}]\n${shared.map((passage) => `- ${passage.known === "all" ? "" : passage.quiet ? `(a secret: ${passage.from || "somebody"} told you of it, and ${person.name} does not know that you know) ` : "(a secret you share) "}${passage.text}`).join("\n")}\n${shared.some((passage) => passage.known !== "all") ? `A secret you speak of with ${person.name} alone, plainly, as somebody who was there or was told.` : ""}` : "",
 ].filter(Boolean).join("\n");
 const list = (value) => (Array.isArray(value) ? value : []);
+
+// Build this before looking up older pages, so the drafts, reminders,
+// vote and final reading all have the same evidence. Never write this
+// view back over the player's complete diary.
+export function conversationView(person, who, { life, storyNow, date } = {}) {
+  const allowed = entry => publicRecord(entry) && (!date || !entry.date || compareGameDates(entry.date, date) <= 0);
+  const contact = person.people.find(one => one.name === who);
+  if (!contact) return person;
+  const { diary, ...speaker } = conditionHistory(life, storyNow, date, { ...contact, diary: list(person.diary) });
+  speaker.talk = list(speaker.talk).filter(allowed);
+  if (!allowed(speaker.moment)) delete speaker.moment;
+  return {
+    ...person, people: person.people.map(one => one === contact ? speaker : one),
+    diary: diary.filter(entry => allowed(entry) && list(entry.lines).every(publicRecord)
+      && !list(entry.unanswered).some(name => name.toLowerCase() === who.toLowerCase())),
+  };
+}
 const daysAhead = (date) => new Map(Array.from({ length: DAYS_AHEAD }, (_, index) => addGameDays(date, index)).filter(Boolean).map((day, index) => [index === 0 ? `today, ${dayName(day)}` : dayName(day), day]));
 
 // What this one knows of the other: what they lived through together, and what anybody sees.
@@ -148,6 +170,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   visibleRecord(one.moment) ? `- Between you and ${person.name} on ${one.moment.date} (the page calls ${person.name} "you"): ${one.moment.kind}. ${rememberedBy(person, one, one.moment.text)}` : "",
   sharedScene(person, one, recalled),
   ...rememberedItems(person, one, date),
+  deliveredNotes(person, one.name, date),
   recent ? recentScenes(person, one, date) : "",
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
   arrangements(person, one, date),
@@ -172,16 +195,17 @@ const conversation = (person, one, said = "", date = "") => {
 export const publishedForTalk = (person, who, { life, date, storyNow, events } = {}) => {
   if (!life || !date) return "";
   const since = addGameDays(date, -6);
-  const printed = new Set(list(life.story).map(point => text(point?.public, 4096)).filter(Boolean));
-  const reports = list(events).filter(event => event?.source === "scenario" && event.date >= since && event.date <= date
-    && printed.has(text(event.description, 4096))).slice(-2);
+  const printed = new Set(list(life.story).filter(publicRecord).map(point => text(publicText(point.public), 4096)).filter(Boolean));
+  const reports = publishedByDay(events, date, storyNow).filter(event => publicRecord(event) && event.source === "scenario"
+    && compareGameDates(event.date, since) >= 0 && printed.has(text(publicText(event.description), 4096))
+    && !outcomeSecret(life, event.description)).slice(-2);
   if (!reports.length) return "";
   const one = { name: who };
   const back = isLost(life, person, one, addGameDays(date, -1), storyNow) && !isLost(life, person, one, date, storyNow);
   return [
     back ? `Today is the first day ${who} is available again after an absence. Do not invent an ordinary day or claim to have seen what happened while away.` : "",
     "Recent public announcements. Answer personally in two or three short sentences. Where relevant, use one concrete fact. Do not recite a bulletin, claim you witnessed it, or introduce later headlines or events from outside this game.",
-    ...reports.map(event => `- ${event.date}: ${text(event.description, 480)}`),
+    ...reports.map(event => `- ${event.date}: ${text(publicText(event.description), 480)}`),
   ].filter(Boolean).join("\n");
 };
 
@@ -216,7 +240,8 @@ const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
 export const buildTalkRequest = (person, who, said, { life, storyNow, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
-  const one = person.people.find((entry) => entry.name === who);
+  person = conversationView(person, who, { life, storyNow, date });
+  const one = person.people.find(entry => entry.name === who);
   const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   if (one.animal) return {
     tool: { name: "submit_reply", description: "The animal’s reaction.", schema: record({
@@ -232,7 +257,7 @@ export const buildTalkRequest = (person, who, said, { life, storyNow, country = 
   const named = talkedSum(person, one, said);
   const news = spokenOf(papers, one, said);
   const { personal } = confidences(person, who);
-  const { reveals } = confidences(person, who, keeps);
+  const { reveals } = confidences(person, who, keeps, "", { said, published });
   const untold = toTell(one).filter(entry => !reveals(entry.text));
   return {
     tool: {
@@ -274,7 +299,8 @@ export const buildTalkRequest = (person, who, said, { life, storyNow, country = 
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : "",
+      discoveryFor(person, who, { life, storyNow, date, published, said }).guide,
+      conditionGuide(life, storyNow, date, said, who), teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : "",
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
@@ -301,7 +327,8 @@ export const buildTalkRequest = (person, who, said, { life, storyNow, country = 
 // (buildTalkRequest `said`). (Asked for in a form between "what goes through their head" and "which work was offered", a flatmate who had
 // been cooked a dinner said: "It was acceptable.")
 export const buildSaidRequest = (person, who, said, { life, storyNow, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
-  const one = person.people.find((entry) => entry.name === who);
+  person = conversationView(person, who, { life, storyNow, date });
+  const one = person.people.find(entry => entry.name === who);
   const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   if (one.animal) return {
     systemPrompt: [`This is a life game: a player speaks for ${person.name}. You are an animal: you cannot speak. As ${one.name}, ${one.is}, react to the latest action or sound.`,
@@ -310,7 +337,7 @@ export const buildSaidRequest = (person, who, said, { life, storyNow, country = 
       { me: true, text: wordsAsRead(said, person.name) }],
   };
   const { personal } = confidences(person, who);
-  const { reveals } = confidences(person, who, keeps);
+  const { reveals } = confidences(person, who, keeps, "", { said, published });
   const call = addressFor(one, person.name);
   const news = spokenOf(papers, one, said);
   // Identify a question about somebody else's recent scene without
@@ -336,7 +363,8 @@ export const buildSaidRequest = (person, who, said, { life, storyNow, country = 
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
       one.voice?.way ? `You talk so: ${one.voice.way}` : "",
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : remote && one.away ? "You live in another town. Use the phone or another means of communication available here." : "",
+      discoveryFor(person, who, { life, storyNow, date, published, said }).guide,
+      conditionGuide(life, storyNow, date, said, who), teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : remote && one.away ? "You live in another town. Use the phone or another means of communication available here." : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
       whatTheyKnow(person, one, [], date, false), talkTiming(person, one, date), loreShared(person, one, shared),
@@ -535,19 +563,22 @@ function meetingChange(answer, person, who, said) {
   return { which, meeting, what, ...(rename ? { rename: true } : {}) };
 }
 
-export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow, letters } = {}) => {
+export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow, letters, published = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one?.animal && !animalTurn(answer?.says)) return null;
   const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
   const venue = invitationVenue(said);
-  if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true, venue })) return null;
+  if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true, venue, said, published })) return null;
+  if (revisitProblem(life, storyNow, told, said, date)) return null;
   if (contradictsHandoff(person, one, date, told, said)) return null;
   if (wrongLessonDate(life, person, date, said, who, told)) return null;
   if (studyConflict(life, person, { date }, told, { focus: said, advice: true, who })) return null;
   if (wrongInvitation(told, talkSetting(person, one, { life, date, storyNow, letters }))) return null;
-  const { reveals } = confidences(person, who, keeps, venue);
+  const { reveals: confidential } = confidences(person, who, keeps, venue, { said, published });
+  const reveals = (...details) => confidential(...details) || details.some(value => value &&
+    discoveryFor(person, who, { life, storyNow, date, published, said }, value).reveals);
   // asCalled already decided which name this speaker is allowed to use.
-  if (reveals(asPublic(person, told))) return null;
+  if (confidential(asPublic(person, told))) return null;
   const says = told;
   if (one.animal) return { says, sum: 0, feels: answer.feels in FEELS ? answer.feels : "the same",
     remembers: reveals(answer.remembers) ? "" : text(answer.remembers, 160) };
@@ -575,7 +606,7 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
     ...(!reveals(answer.told) && toTell(one).some((entry) => entry.text === answer.told) ? { told: answer.told } : {}),
     ...(!reveals(answer.learnt) && text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), ...(answer.shows === SHOWN.yes ? { shows: true } : {}),
     ...(refused ? { declined: true } : {}),
-    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported || reveals(answer.remembers) ? "" : text(answer.remembers, 180), wants: unsupported || reveals(answer.wants) || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
+    says, feels: answer.feels in FEELS ? answer.feels : "the same", remembers: unsupported || reveals(answer.remembers) || conditionProblem(life, storyNow, date, answer.remembers, who) || revisitProblem(life, storyNow, answer.remembers, said, date) ? "" : talkRecap(text(answer.remembers, 180), person, one, said, says, date), wants: unsupported || reveals(answer.wants) || answer.still === WANTS.same ? "" : text(answer.wants, 200), sum: named,
     ...(settled && !reveals(answer.agreed) && text(answer.agreed, 200).length > 7 ? { agreed: { text: text(answer.agreed, 200), day: daysAhead(date).get(answer.day) ?? "" } } : {}),
     ...(weekly && !reveals(change.meeting, change.what, answer.where, answer.others) ? { meeting: { ...change, weekday: answer.weekday, part: answer.part, where: text(answer.where, 90), others: text(answer.others, 100) } } : {}),
     ...(ending ? { meeting: { which: stopped || which, end: true } } : {}),
@@ -588,7 +619,8 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
 
 // Three things to say, each another way to go; the player picks one, changes it or writes their own.
 export const buildLinesRequest = (person, who, { lore = [], life, storyNow, country = "", date = "", facts = "", rules = "", language = "", letters = "" } = {}) => {
-  const one = person.people.find((entry) => entry.name === who);
+  person = conversationView(person, who, { life, storyNow, date });
+  const one = person.people.find(entry => entry.name === who);
   const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   const line = (description) => words(8, 260, `${description} One or two sentences, as spoken to ${one.name}: "I" and "you".`);
   const answering = one.talk.at(-1) && !one.talk.at(-1).me;

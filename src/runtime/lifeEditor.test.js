@@ -589,3 +589,55 @@ test("speech is an optional boolean override on supporting cast members", () => 
     delete one.animal;
     assert.deepEqual(lifePatch(null, draft, start).life.cast.post, one);
 });
+
+const incidentDraft = () => {
+    const draft = lifeDraft();
+    draft.story.push({
+        id: "bridge", date: "2026-05-05", title: "The bridge", seen: "A beam cracks.",
+        truth: "A private test weakened the beam.", public: "The path is closed.", headline: "Road closed",
+        clues: ["blue paint"], answers: ["the inspection crew"], who: ["Tali"],
+        outcomes: [
+            { id: "fell", result: "A beam fell.", evidence: ["fell"], names: ["Tali"], places: ["river"], secrets: ["private test"] },
+            { id: "saved", result: "The bridge held.", when: ["raised the jack"] },
+        ],
+        challenge: { rules: "Secure the ropes.", requires: [{ after: "tie the rope", action: "pull" }], danger: ["the beam slips"] },
+        conditions: [{ name: "Tali", text: "In a splint.", state: "bed", visits: "brief", outcome: "fell", ends: "visit", endOutcome: "healed" }],
+    }, {
+        id: "visit", date: "2026-05-09", title: "A visit", seen: "A nurse calls.",
+        outcomes: [{ id: "healed", result: "The splint comes off." }],
+    });
+    return draft;
+};
+
+test("the author can reopen visible and private evidence, alternate endings, challenge rules and an outcome-linked recovery", () => {
+    const draft = incidentDraft();
+    const { life } = lifePatch(undefined, draft, start);
+    assert.deepEqual(life.story[0], draft.story[0]);
+    assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+    const edited = lifeDraft(life);
+    edited.story[1] = { ...edited.story[1], date: "2026-05-02" };
+    assert.throws(() => lifePatch(life, edited, start), /starts and ends/);
+    edited.story[1] = { ...life.story[1], outcomes: [] };
+    assert.throws(() => lifePatch(life, edited, start), /recovery/);
+    const imported = structuredClone(life);
+    imported.story[0].conditions[0].future = "Preserve me";
+    const renamed = lifeDraft(imported);
+    renamed.story[0] = { ...renamed.story[0], title: "The footbridge" };
+    assert.deepEqual(lifePatch(imported, renamed, start).life.story[0].conditions, imported.story[0].conditions);
+});
+
+test("story edits reject ambiguous branches, truncated phrases, dangling links and incomplete clues or steps", () => {
+    for (const [change, reason] of [
+        [row => row.outcomes.push({ id: "b", result: "Another result", when: ["Raised the jack!"] }), /trigger/],
+        [row => row.outcomes[0].names.push("x".repeat(101)), /100 characters/],
+        [row => row.conditions[0].outcome = "gone", /existing outcome/],
+        [row => row.conditions[0].ends = "bridge", /recovery/],
+        [row => row.conditions[0].until = row.date, /starts and ends/],
+        [row => row.answers = [], /clues/],
+        [row => row.challenge.requires[0].action = "", /prerequisite/],
+    ]) {
+        const draft = incidentDraft();
+        change(draft.story[0]);
+        assert.throws(() => lifePatch(undefined, draft, start), reason);
+    }
+});

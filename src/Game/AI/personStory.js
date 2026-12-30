@@ -8,11 +8,17 @@
 // news of the week (buildPaperRequest). Whoever tells a page is given what can be
 // seen there and never what lies behind it, so nothing is given away.
 
+import { challengeGuide, challengeProblem } from "../../runtime/storyChallenge.js";
+import { afterOutcome, outcomeGuide, outcomeProblem, outcomeRecord, outcomeSecret, revisitProblem, selectedResult } from "../../runtime/storyOutcomes.js";
+import { conditionGuide, conditionProblem } from "../../runtime/storyConditions.js";
 import { pageTold, splitWords, WENT } from "../../runtime/person.js";
 import { AS_WRITTEN, changesTold } from "../../runtime/lifeWorld.js";
 import { addGameDays } from "../../runtime/gameDates.js";
+import { singleHeadline } from "../../runtime/diaryTitles.js";
 import { dayName, inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 import { animalSpeech, silentNames } from "./personAnimals.js";
+import { checkedRecap } from "./sceneRecaps.js";
+import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
 
 export const STORY_TOUCHED_TASK = "storyTouched";
 export const STORY_INSTEAD_TASK = "storyInstead";
@@ -181,6 +187,10 @@ const DIFFERENT = "otherwise, by what was done";
 const PLAN_RESULTS = ["done", "done in part", "turned down"];
 const alternatives = point => list(point.otherwise).map(way => text(way, 140)).filter(Boolean);
 const writtenEnding = point => text(point.now?.how && point.now.how !== AS_MEANT ? point.now.how : point.truth, 900);
+// Older events have only private prose. The keeper can judge its meaning
+// in the same request, without turning that prose into a public prompt.
+const needsVerdict = (point, fallen) => !point.outcomes?.length && !fallen.length && Boolean(writtenEnding(point))
+  && (!point.now?.how || point.now.how === AS_MEANT);
 
 // Two different narrators handle an ending. Neither the keeper's private
 // outline nor a generated recap is evidence of the player's own words.
@@ -240,7 +250,7 @@ const recovered = value => {
   return items;
 };
 export function contradictsEnding(outcome, narration) {
-  if (!narration || !/\b(?:gone|missing|lost|destroyed|demolished|incinerated|intact|undamaged|safe|found|retrieved|recovered|caught)\b/iu.test(narration)) return false;
+  if (!narration || !/\b(?:gone|missing|lost|destroyed|demolished|incinerated|intact|undamaged|hidden|preserved|safe|found|retrieved|recovered|caught)\b/iu.test(narration)) return false;
   const expected = states(outcome);
   for (const name of recovered(outcome)) if (!expected.has(name)) expected.set(name, "found");
   for (const sentence of narration.split(/(?<=[.!?])\s+|\n/u)) {
@@ -256,7 +266,7 @@ export function contradictsEnding(outcome, narration) {
 export const endingReader = (person, page, { follow, point, approved = "", outcome = approved, life } = {}) => {
   const expected = states(outcome);
   const mute = silentNames(person, Object.values(life?.cast ?? {}), page);
-  const lines = list(page?.lines).filter(line => !line.secret);
+  const lines = list(page?.lines).filter(publicRecord);
   const player = [person?.name, ...lines.filter(line => line.me).map(line => line.says), page?.plan, follow?.text];
   const mine = player.map(value => tokensOf(splitWords(value).filter(part => part.kind !== "note").map(part => part.text).join(" ")));
   const others = lines.filter(line => !line.me && line.who)
@@ -299,6 +309,7 @@ export const endingReader = (person, page, { follow, point, approved = "", outco
     return true;
   };
   return (value, titleFor = "") => {
+    value = checkedRecap(value, person, follow ? { ...page, lines: [...lines, { me: true, says: follow.text }] } : page);
     if (titleFor && hidden.some(name => tokensOf(value).includes(name) && !tokensOf(titleFor).includes(name))) return "";
     // A temporary loss followed by a recovery in the same account is fine.
     const wrongEnd = conflicts(expected, value);
@@ -325,9 +336,21 @@ export const settledOn = (settles, page) => {
 // A paused scene is not, by itself, an alternative ending. Only offer a
 // choice that readSettled can carry into the next chapter.
 const fixedEnding = (point, fallen) => !fallen.length && !list(point.dead).length && !list(point.otherwise).length && Boolean(writtenEnding(point));
+const damaged = /\b(?:broken|faulty|cracked|damaged|defective|jammed) ([\p{L}-]+(?: [\p{L}-]+){0,2}?)(?=[.,;!?]|$| (?:and|but|that|which|causes?|when|while|as|is|was|at|in|on|to|backfires?|misfires?|fails?)\b)/iu;
+// Ask the keeper again only when an explicit failure of damaged
+// equipment has disappeared. Never use the private text as a fallback.
+export function missingConsequence(point, settled, page) {
+  if (!point || !settled || !fixedEnding(point, []) || !publicRecord(page) || settled.changes?.length) return false;
+  const end = writtenEnding(point);
+  const item = damaged.exec(end)?.[1];
+  if (!item || !/\b(?:wrong end|backfir\w*|misfir\w*|fails?|breaks?|breaks? down|snaps?|explod\w*|jams?|hurts?|injur\w*)\b/iu.test(end)
+    || /\b(?:secretly|unseen|elsewhere|unbeknownst|unknown to|out of sight|in private)\b/iu.test(end)) return false;
+  const visible = [settled.told, ...(!list(page.lines).length ? [page.text] : page.lines.filter(line => publicRecord(line) && !line.who && !line.me).map(line => line.says))].map(value => publicText(value)).join(" ");
+  return !tokensOf(visible).includes(tokensOf(item)) || !/\b(?:wrong|backfir\w*|misfir\w*|fails?|breaks?|broke|snaps?|explod\w*|jams?|hurts?|injur\w*|strikes?|hits?|burn\w*|instead|sick)\b/iu.test(visible);
+}
 const conclusion = (point, fallen) => {
   if (fallen.length) return `[Earlier ending, before the changes above]\n${writtenEnding(point)}\n\nFind an ending consistent with the changes. Never restore what the player has already undone.`;
-  if (fixedEnding(point, fallen)) return `[Fixed final outcome. Private background included]\n${writtenEnding(point)}\n\nThis outcome happens. Start after the last played action. A setback changes how they get there. Finish with the actual result and its lasting visible consequence. Omit anything unseen or secret.`;
+  if (fixedEnding(point, fallen)) return `[Fixed final outcome. Private background included]\n${writtenEnding(point)}\n\nStart after the last played action. A setback changes how they get there. If someone reported a contrary first impression, show what changed afterwards so the result can happen. Finish with the actual result and its lasting visible consequence. Omit anything unseen or secret.`;
   return `[As it is written. Final result to reach unless impossible]\n${writtenEnding(point)}\n\nBridge from the last played action to this result. What happened next, through the very end?`;
 };
 // A final exchange can close the dialogue before the scenario ends.
@@ -376,14 +399,19 @@ export const buildSettleRequest = (person, point, page, { follow = null, settles
       : fixedEnding(point, fallen)
       ? words(40, 360, `Tell the fixed result in two or three complete sentences in the past tense. Show who did what and what changed afterwards. Only what ${person.name} saw or was told. No hidden causes, recap or new choices for ${person.name}.`)
       : words(80, 620, `Continue AFTER the last line through the selected final result. Show how it came about and what finally became of the people and things involved, including the visible result of the plan. Keep every observable consequence. Three to five sentences in the past tense. Only what ${person.name} saw or was told. Leave hidden causes and unseen facts out. Give ${person.name} no new decisions, actions or dialogue.`),
+    ...(needsVerdict(point, fallen) ? {
+      verdict: pick(["confirmed", "changed", "unverified"], "Compare the actual final result with the outline, including the right person. Confirm only if the intended outcome actually happens. A search, a denial, a different person's experience or a partial result is insufficient. Changed requires an established action that rules out the intended outcome. Otherwise unverified."),
+      proof: words(0, 260, "Confirmed: copy an exact clause from told proving the result, including who experienced it. If it happened entirely out of sight write 'unseen'. Changed: copy the decisive completed action from the earlier page's narration. For unverified leave empty. Never quote the private outline."),
+    } : {}),
   }) },
   systemPrompt: [`You keep the hidden story of a world in which a player lives as ${person.name}, and say how one part of it ended.`,
+    damaged.test(writtenEnding(point)) && !fallen.length ? "Keep damaged equipment damaged until an actual repair. Show the visible consequences of using it, including exactly who was affected. Never reveal a hidden cause." : "",
     `The outline and its alternatives are private. For did, title and told, respect what ${person.name} could observe. Someone else's words stay theirs. Never give the player extra dialogue, a name they did not give in a warning or an accusation they did not make. If the final outcome happened elsewhere, tell only the immediate visible consequence. Omit a hidden result entirely. Do not replace it with an earlier or contradictory state. Preserve each creature's identity and ability to speak.`,
     worldLine({ person, entry: page, country, date, rules }), changesTold(storyNow) ? `[What is otherwise already than it was written]\n${changesTold(storyNow)}` : "", inLanguage(language)].filter(Boolean).join("\n\n"),
   userMessage: `[${point.date}. ${text(point.title, 120)}. Where it stood when it was ${person.name}'s to act]\n${text(String(point.opens ?? "").replaceAll("{name}", person.name), 400)}${settles?.is ? `\n\n[It is settled]\n${settles.key} of ${person.name}: ${settles.is}` : ""}${fallen.length ? `\n\n[By the page this is no longer so, and what was written of it does not come]\n${fallen.map((one) => `- ${text(one.fact, 160)}. For: ${one.words}`).join("\n")}` : ""}\n\n[The page: it has really happened, and holds where what is written goes against it]\n${page ? (isPlayed(page) ? `- ${page.date}: ${playedTold(page)}` : pageOf(page)) : "Nothing is written of it."}\n\n${conclusion(point, fallen)}${afterExchange(page)}${follow ? `\n\n[Final attempt, while still here, before the ending]\n${person.name}: ${text(follow.text, 300)}\nResolve this attempt first, once. Include its visible outcome in the ending. Skip the stages already played. End with the result of the incident itself, leaving later scheduled events for their own dates. Allow no other choices on the player's behalf.` : ""}`,
 });
 // { told, how, settled?, went?, dead: [name], changes }, or null.
-export const readSettled = (answer, point, { settles = null, fallen = [], person, page, follow, life } = {}) => {
+export const readSettled = (answer, point, { settles = null, fallen = [], person, page, follow, life, earned = false } = {}) => {
   if (!answer?.told) return null;
   // (Said by it to have ended otherwise, a death that was written was "otherwise" too, in other words, and compared again it was no
   // surer: it is otherwise where somebody lives or dies who was not to, or where one of the author's own turns has come about.)
@@ -391,14 +419,114 @@ export const readSettled = (answer, point, { settles = null, fallen = [], person
   const turned = alternatives(point).find(way => way === answer.turned && way !== NONE && way !== writtenEnding(point));
   const deathChanged = dead.length !== list(point.dead).slice(0, 9).length;
   const differs = turned || (answer.ended === DIFFERENT && deathChanged ? whole(answer.differs, 260, 300) : "");
-  const visible = endingReader(person, page, { point, follow, life, outcome: differs || (fallen.length ? "" : writtenEnding(point)) });
-  const told = visible(whole(answer.told, 620, 680));
+  const visible = endingReader(person, page, { point, follow, life, outcome: differs || (earned || fallen.length ? "" : writtenEnding(point)) });
+  const told = visible(whole(publicText(answer.told), 620, 680));
   if (!told) return null;
   const plan = PLAN_RESULTS.includes(answer.went) ? { went: WENT[answer.went] } : {};
-  const did = visible(whole(answer.did, 220, 260));
-  const title = visible(text(answer.title, 90), told);
+  const did = visible(whole(publicText(answer.did), 220, 260));
+  const title = visible(text(publicText(answer.title), 90), told);
   return { told, ...plan, ...(title ? { title } : {}), ...(did.length > 12 && !NOTHING.test(did) ? { did } : {}), ...(settles?.is || settles?.of?.includes(answer.settled) ? { settled: settles.is || answer.settled } : {}), how: differs || (fallen.length ? whole(told, 300) : AS_MEANT), dead: differs && answer.ended === DIFFERENT ? dead : list(point.dead), changes: differs && !NOTHING.test(differs) ? [`"${text(point.title, 100)}": ${differs}`] : [] };
 };
+
+// An alternative can save just one member of a group. A death elsewhere
+// in the same sentence does not make every named participant a casualty.
+function diesIn(result, name) {
+  const words = " " + passage(result) + " ", who = " " + passage(name) + " ";
+  return ["dies", "died", "is dead", "was dead", "is killed", "was killed"].some(verb => words.includes(who + verb + " "))
+    || ["kills", "killed"].some(verb => words.includes(" " + verb + who));
+}
+
+// A free-form ending needs its own evidence. A model can copy the private
+// outline into a proof, so verify against the filtered public words and
+// never append that proof to the diary. Earlier player lines are proposals.
+function proofIn(value, proof) {
+  if (!proof || !passage(proof)) return false;
+  for (const { segment } of sentences.segment(publicText(value))) {
+    const at = segment.indexOf(proof);
+    if (at < 0 || /[?？]|\b(?:if|unless|would|could|might|plans?|tries|tried|attempts?|wants?|hopes?|pretends?|look(?:s|ed|ing)? for|search(?:es|ed|ing)? for|any sign of)\b/iu.test(segment)) continue;
+    // A clipped quotation must not turn "did not see" into "see".
+    const before = segment.slice(0, at).split(/[,;]|\b(?:but|yet)\b/iu).at(-1);
+    if (!/\b(?:never|not|cannot|without|failed to)\b|n['’]t\b/iu.test(before)) return true;
+  }
+  return false;
+}
+function changeOnPage(page, proof) {
+  if (!publicRecord(page)) return false;
+  const facts = [page.text, ...list(page.lines).filter(line => publicRecord(line) && !line.me && (!line.who || line.who === "-")).map(line => line.says)];
+  return facts.some(value => proofIn(publicText(value).replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " "), proof));
+}
+
+// A second request is reserved for a missing or contradictory result.
+// A rejected draft must never select its own branch or create witnesses.
+export async function settleStory(ask, person, point, page, context) {
+  const { fallen = [], follow, storyNow, settles, life } = context;
+  const evidence = { person, page, fallen, storyNow, ending: true };
+  const result = selectedResult(point, evidence);
+  const previous = storyNow?.points?.[point.id] || point.now;
+  const changed = previous?.how && previous.how !== AS_WRITTEN;
+  const prior = changed && !outcomeSecret(life || { story: [point] }, previous.how) ? publicText(previous.how) : "";
+  const target = point.outcomes?.length ? { ...point, now: null, truth: result || prior, otherwise: [], dead: [] }
+    : previous ? { ...point, now: previous } : point;
+  const request = buildSettleRequest(person, target, page, context);
+  const guide = [challengeGuide(point), outcomeGuide(point, evidence), conditionGuide(life, storyNow, point.date)].filter(Boolean).join("\n");
+  const verify = needsVerdict(target, fallen);
+  let feedback = "", backup = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const answer = await ask({ ...request, userMessage: [request.userMessage, guide, feedback].filter(Boolean).join("\n\n") });
+    const proof = verify ? text(answer?.proof, 260) : "";
+    const earned = proof && answer.verdict === "changed" && !outcomeSecret(life, proof) && changeOnPage(page, proof);
+    const draft = readSettled(answer, target, { settles, fallen, person, page, follow, life, earned });
+    if (!draft || (follow && !draft.went)) {
+      feedback = "Show a complete visible ending and resolve the final attempt without revealing private causes.";
+      continue;
+    }
+    const words = [draft.title, draft.did, draft.told].filter(Boolean).join("\n");
+    let record = outcomeRecord(point, draft.told, evidence);
+    const checking = verify && !draft.changes.length;
+    if (checking) {
+      if (earned) {
+        draft.how = whole(draft.told, 300);
+        draft.changes = [draft.how];
+        draft.dead = list(point.dead).filter(name => diesIn(draft.told, name));
+        record = { observation: "observed", witnessed: proof };
+      } else if (answer.verdict === "confirmed" && proof === "unseen") record = { observation: "missed" };
+      else if (answer.verdict === "confirmed" && proofIn(draft.told, proof)) record = { observation: "observed", witnessed: proof };
+      else record = { observation: "unresolved" };
+    }
+    const after = afterOutcome(storyNow, point, { how: draft.how, ...record });
+    feedback = challengeProblem(point, page, draft.told) || challengeProblem(point, page, [draft.title, draft.did].filter(Boolean).join("\n"))
+      || outcomeProblem(point, draft.told, evidence)
+      || outcomeProblem(point, words, { ...evidence, ending: false })
+      || revisitProblem(life, storyNow, words, point.seen, point.date)
+      || conditionProblem(life, after, point.date, words, "", { happening: point.id })
+      || (!checking && record.observation === "unresolved" ? "The ending needs a confirmed public result." : "")
+      || (!fallen.length && !draft.changes.length && contradictsEnding(writtenEnding(target), words)
+        ? "Keep the final state of the object consistent with the outcome." : "");
+    if (feedback) continue;
+    if (record.outcome) {
+      const expected = record.how === AS_WRITTEN;
+      draft.how = record.how;
+      draft.changes = expected ? [] : [record.how];
+      draft.dead = list(point.dead).filter(name => expected || diesIn(record.how, name));
+    } else if (changed && !draft.changes.length) {
+      // The keeper already replaced this event because its prerequisites
+      // fell. It need not match any of the author's named alternatives.
+      draft.how = prior || draft.told;
+      draft.changes = [draft.how];
+      draft.dead = list(previous.dead);
+    } else if (record.observation === "unresolved") {
+      // Consume a readable scene even if the second attempt cannot
+      // establish the outcome. No dependent facts, deaths or rewards.
+      backup ??= { ...draft, settled: settles?.is, how: "", changes: [], dead: [], record };
+      feedback = "Continue beyond the last setback. Establish the actual result for the intended person, and quote the visible result exactly in proof. If it remains uncertain, mark it unverified. Leave hidden facts out.";
+      continue;
+    }
+    backup = { ...draft, record };
+    if (fallen.length || !missingConsequence(target, draft, page)) break;
+    feedback = "Show what happened when the damaged item was used, including the visible effect on the right person. Keep private causes hidden.";
+  }
+  return backup;
+}
 
 // ---- The paper ------------------------------------------------------------------------------------------------------
 
@@ -421,8 +549,18 @@ export const buildPaperRequest = (life, { from = "", days = 7, facts = "", rules
   });
 };
 // (`life.paper.never`: words that have no place in small news. The owner of a house nobody can find had a quarrel over sunflowers.)
-export const readPaper = (answer, { from = "", days = 7, never = [], told = [] } = {}) => Array.from({ length: ITEMS }, (_, index) => answer?.[`item${index + 1}`]).filter((one) => text(one?.title) && text(one?.text) && !told.some((title) => fold(title) === fold(text(one.title, 110).replace(/[.\s]+$/, ""))) && !list(never).some((word) => `${one.title} ${one.text}`.toLowerCase().includes(String(word).toLowerCase()))).map((one) => ({
+export const readPaper = (answer, { from = "", days = 7, never = [], told = [] } = {}) => Array.from({ length: ITEMS }, (_, index) => answer?.[`item${index + 1}`])
+  .filter(one => text(one?.title) && text(one?.text) && !list(never).some(word => `${one.title} ${one.text}`.toLowerCase().includes(String(word).toLowerCase())))
+  .map(one => ({ ...one, title: singleHeadline(text(one.title, 110).replace(/[.\s]+$/, "")) }))
+  .filter((one, index, all) => !told.some(title => fold(singleHeadline(title)) === fold(one.title)) && all.findIndex(row => fold(row.title) === fold(one.title)) === index)
+  .map(one => ({
   date: addGameDays(from, Math.max(1, Math.min(Math.round(days) || 1, Number(one.day) || 1))), title: text(one.title, 110).replace(/[.\s]+$/, ""), description: whole(one.text, 420, 460).replace(/([.!?])[,;]+$/, "$1"), importance: "minor", kind: "world",
 }));
 // What the papers or the talk say of a point, as an event of the log.
-export const publicEvent = (point) => (text(point.public) ? { id: `story-${point.id}`, date: point.date, title: text(point.headline || point.title, 120), description: String(point.public).trim(), importance: point.great ? "major" : "minor", notable: point.great === true, kind: "world" } : null);
+export function publicEvent(point, life) {
+  const description = publicRecord(point) && publicText(point.public);
+  const title = text(publicText(point.headline || point.title), 120);
+  return description && title && !outcomeSecret(life?.story ? life : { story: [point] }, title + "\n" + description)
+    ? { id: "story-" + point.id, date: point.date, title, description,
+    importance: point.great ? "major" : "minor", notable: point.great === true, kind: "world" } : null;
+}

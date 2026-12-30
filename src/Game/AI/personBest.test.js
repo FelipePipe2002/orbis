@@ -116,7 +116,7 @@ test("a barely positive draft still competes with later ones and can be kept as 
   let calls = 0;
   assert.deepEqual(await firstGoodPage(async () => [calls++ ? lively : quiet], options), [lively]);
   assert.equal(calls, 2);
-  assert.deepEqual(await firstGoodPage(async () => [quiet], options), [quiet, quiet, quiet]);
+  assert.deepEqual(await firstGoodPage(async () => [quiet], options), [quiet], "identical drafts need no judging requests");
 });
 
 test("a weekly visit can start with the activity, without announcing the club again", async () => {
@@ -150,6 +150,11 @@ test("a weekly scene keeps its day and time without censoring speech about a dif
   assert.match(request.userMessage, /at midday/);
   assert.match(request.userMessage, /who holds each thing/);
   assert.match(request.userMessage, /# 8\./);
+  const other = { ...good, text: "It’s still Monday in the reading room." };
+  const quoted = { ...good, text: "“It’s already Monday in Tokyo,” says Pia at the Book Circle." };
+  const retry = [{ ...good, title: "monday lunch" }, other, quoted];
+  assert.deepEqual(await firstGoodPage(async () => [retry.shift()], options), [quoted]);
+  assert.deepEqual(await firstGoodPage(async () => [other], { ...options, reread: () => [other] }), []);
 });
 
 test("only failed strict reads use the relaxed reader, and aborts propagate", async () => {

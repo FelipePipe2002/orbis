@@ -7,6 +7,7 @@
 // Then it is theirs to act in, too.
 import { feelingWord, pageTold } from "../../runtime/person.js";
 import { castOf, isAlive, isFar, isLost } from "../../runtime/lifeWorld.js";
+import { visibleSetup } from "../../runtime/storyAudience.js";
 import { fitsPlan, personOnDate, planDates } from "./personDates.js";
 import { inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 import { sceneLocation } from "./personSetting.js";
@@ -81,9 +82,14 @@ export const joinable = (points, person, context = {}) => {
   const pages = pagesFor(person, selected).length;
   return selected.map(({ reach, ...point }) => ({ ...point, reach: { ...reach, lines: pages + intentions(person).length, visits: reach.visits.map((at) => String(pages + at + 1)) } }));
 };
-export const buildJoinsRequest = (person, points, { country = "", date = "", rules = "", language = "" } = {}) => {
+export const buildJoinsRequest = (person, points, { life, country = "", date = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const pages = pagesFor(person, points);
+  const moments = points.map((point, index) => {
+    const { where, seen } = visibleSetup(life, point);
+    const reach = point.reach ? `${name}: ${point.reach.town || "location unspecified"}. Possibly within reach: ${point.reach.nearby.join(", ") || "nobody"}. ` : "";
+    return `moment${index + 1}. ${point.date || date}. ${reach}${text(where, 80)}. It comes to ${point.who.join(", ")}. ${text(seen, 260)}`;
+  });
   const lines = [
     ...pages.map((entry) => `${entry.date} ${entry.plan ? `${name} set out to: ${text(entry.plan, 200)}. ` : `${text(entry.title, 90)}. `}${text(entry.turned || pageTold({ ...entry, title: "" }, 260).replace(/^\.\s*/, ""), entry.plan ? 140 : 220)}`),
     ...person.pursuits.map((one) => `Begun, and going on: ${text(one.text, 220)}`), ...person.plans.map((plan) => `${plan.day || "Now"} ${name} sets out to: ${text(plan.text, 300)}`),
@@ -101,7 +107,7 @@ export const buildJoinsRequest = (person, points, { country = "", date = "", rul
       would: pick(Object.keys(LIKELY), `Whether someone nearby would fetch ${name} in person before the opening. No if private, unexpected, absent or out of reach.`),
     })]))) },
     systemPrompt: [`You know a life-simulation game. Judge each moment separately on its own date. First establish physical access. A shared town, school or friendship does not put ${name} inside somebody else's home or a private meeting. Never invent a trip, invitation or advance warning. A letter or call cannot bring someone there. Only a specific arrangement to be there then can bridge distance. A watch or offer to go along counts for that same undertaking. Friends can fetch ${name} only if within reach and they know to do so before the opening; never use hidden facts as their knowledge.`, worldLine({ person, country, date, rules }), inLanguage(language)].filter(Boolean).join("\n\n"),
-    userMessage: `[How they are with ${name}]\n${person.people.filter((one) => points.some((point) => point.who.includes(one.name))).map((one) => `- ${one.name}: ${feelingWord(one.feels)}.${one.memory?.length ? ` ${one.memory.slice(-2).map((entry) => text(entry.text, 120)).join(" ")}` : ""}`).join("\n") || "Hardly at all"}\n\n[What ${name} has done with them, and sets out to do]\n${lines.map((line, at) => `${at + 1}. ${line}`).join("\n") || "Nothing"}\n\n[What comes to them in these days]\n${points.map((point, index) => `moment${index + 1}. ${point.date || date}. ${point.reach ? `${name}: ${point.reach.town || "location unspecified"}. Possibly within reach: ${point.reach.nearby.join(", ") || "nobody"}. ` : ""}"${text(point.title, 80)}", ${text(point.where, 80)}. It comes to ${point.who.join(", ")}. ${text(point.seen, 260)}${point.truth ? ` What is behind it, for you alone: ${text(point.truth, 360)}` : ""}`).join("\n")}\n\nFor each of these moments: which line speaks of that place or matter, what does it say, and is ${name} there with them?`,
+    userMessage: `[How they are with ${name}]\n${person.people.filter((one) => points.some((point) => point.who.includes(one.name))).map((one) => `- ${one.name}: ${feelingWord(one.feels)}.${one.memory?.length ? ` ${one.memory.slice(-2).map((entry) => text(entry.text, 120)).join(" ")}` : ""}`).join("\n") || "Hardly at all"}\n\n[What ${name} has done with them, and sets out to do]\n${lines.map((line, at) => `${at + 1}. ${line}`).join("\n") || "Nothing"}\n\n[What comes to them in these days]\n${moments.join("\n")}\n\nFor each of these moments: which line speaks of that place or matter, what does it say, and is ${name} there with them?`,
   };
 };
 // The ids of those they are in.

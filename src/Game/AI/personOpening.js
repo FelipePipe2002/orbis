@@ -11,6 +11,9 @@ import { actsHere, fitsScene, introduction, namedLines, reactionsTo, sceneLore }
 import { castTold, whoTold } from "./personChain.js";
 import { asCalled, loreTold, nameTold, SECRETS_KEPT } from "../../runtime/lore.js";
 import { OPENING_MOST, inTheirWords, splitWords } from "../../runtime/person.js";
+import { addGameDays } from "../../runtime/gameDates.js";
+import { storyDue } from "../../runtime/lifeWorld.js";
+import { visibleSetup } from "../../runtime/storyAudience.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { dayName, inLanguage, linesOf, pick, record, text, whole, words, worldLine } from "./personRequest.js";
@@ -21,6 +24,18 @@ const NOBODY = "nobody in particular";
 // A single uninterrupted passage can fill the entire opening field.
 export const openingWords = (opening, { visible = false } = {}) => splitWords(text(opening, OPENING_MOST), { most: OPENING_MOST })
   .filter(part => !visible || part.kind !== "note").map(part => part.text).join(" ");
+
+// All three opening writers share the same view. A title, the prompt for
+// the pause and the author's explanation can each give away the answer.
+export function openingAhead(life, storyNow, person, date) {
+  if (!life || !date) return [];
+  const window = { from: addGameDays(date, -1) || date, to: addGameDays(date, 1) || date };
+  return storyDue(life, storyNow, person, window).flatMap(point => {
+    if (point.near === "far") return [];
+    const { where, seen } = visibleSetup(life, point);
+    return seen ? [[point.date + ".", where, seen].filter(Boolean).join(" ")] : [];
+  });
+}
 
 // `named`: those of the scenario's cast whom the player puts there and does not know yet; `ahead`: what comes that day by itself.
 export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], life, country = "", date = "", facts = "", rules = "", language = "" } = {}) => {

@@ -3,13 +3,13 @@ import { abruptTransfer } from "./sceneTransfer.js";
 import { stalledExchange, opposesResult } from "./sceneProgress.js";
 import { sceneProblem } from "./sceneChecks.js";
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
-import { actsHere, ending, evidence, namesOf, spoken, talkSetting, wrongInvitation } from "./personContact.js";
+import { actsHere, ending, evidence, namesOf, postalText, receipt, spoken, talkSetting, wrongInvitation } from "./personContact.js";
 import { castNamed, castOf, isFar, isLost, termAt } from "../../runtime/lifeWorld.js";
 import { canReceiveMail } from "../../runtime/castProfile.js";
 import { isFamily } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 import { introducedName } from "./personIntroductions.js";
-export { actsHere } from "./personContact.js";
+export { actsHere, byPost } from "./personContact.js";
 export { introduction } from "./personIntroductions.js";
 
 const fold = s => String(s || "").trim().toLowerCase();
@@ -38,11 +38,9 @@ const wrongRoom = (person, life, prose) => (life?.sheet || []).some(field => {
 
 // A courier carrying a parcel to a particular person is not an invitation
 // to invent a different recipient. The sender may explicitly choose a relay.
-export const byPost = words => /\b(?:send\b[^.!?]{1,100}\bby|post|mail|write to|letter|parcel|postcard|envelope)\b/iu.test(words)
-  && !/\b(?:in person|face.to.face|hand.deliver|by hand|phone|e-?mail|video call|radio)\b/iu.test(words);
 const wrongDelivery = (person, life, entry, storyNow, prose) => {
-  const order = (entry.told || "").split(/What comes of it:|It is mostly with /iu)[0];
-  if (!byPost(order)) return false;
+  const order = postalText((entry.plan || entry.told || "").split(/What comes of it:|It is mostly with /iu)[0]);
+  if (!order) return false;
   const recipients = castNamed(life, order, entry.date, storyNow).filter(one => one.name !== person?.name);
   if (!recipients.length) return false;
   const addresses = recipients.map(one => [one.play?.town, one.play?.lives, one.is].join(" ")).join(" ");
@@ -58,10 +56,11 @@ const wrongDelivery = (person, life, entry, storyNow, prose) => {
   // a meeting or a different working channel can all still happen.
   const blocked = recipients.filter(one => !canReceiveMail(life, one, entry.date, storyNow));
   if (!blocked.length) return false;
-  return prose.split(/[.!?\n]/u).some(sentence => {
-    if (/\b(?:no|not|never|without|wait(?:s|ing)? for|hope|if|might|could|would|old|last week|phone|radio|in person)\b/iu.test(sentence)) return false;
-    if (!/\b(?:(?:reply|answer|letter|postcard|message) (?:comes?|arrives?|came|arrived|returns?|from)|writes? back|repl(?:ies|ied) by (?:letter|post|mail)|(?:get|receive)s? (?:a|the) (?:reply|answer))\b/iu.test(sentence)) return false;
-    const named = castNamed(life, sentence, entry.date, storyNow);
+  return prose.split(/[.!?;\n]|\bbut\b/iu).some(sentence => {
+    if (!receipt(sentence)) return false;
+    // A named carrier can bring post. That does not make the bird
+    // the author of an otherwise anonymous reply to the sender.
+    const named = castNamed(life, sentence, entry.date, storyNow).filter(one => !one.animal || one.speaks);
     return named.length ? named.some(one => blocked.includes(one)) : blocked.length === recipients.length;
   });
 };
@@ -149,11 +148,11 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   const setting = talkSetting(person, null, { entry, date, life, storyNow });
   const focus = [entry?.text, entry?.plan, said, wish].filter(Boolean).join(" ");
   const actions = said ? [{ me: true, says: said }, ...lines] : lines;
-  if (sceneProblem(life, person, { ...entry, date }, lines.filter(line => !line.me).map(line => line.says).join("\n"), { focus, lines: actions })) return false;
+  if (sceneProblem(life, person, { ...entry, date }, lines.filter(line => !line.me).map(line => line.says).join("\n"), { focus, lines: actions, storyNow })) return false;
   if (lines.some(line => !line.me && wrongInvitation(line.says, setting))) return false;
   const narration = lines.filter(line => !line.who || line.who === "-").map(line => line.says).join("\n");
-  if (absentOnPage(person, { text: narration, date, told: [entry?.text, wish, said].join(" ") }, life, storyNow) || !fitsCastQuotes(person, narration, { life, date, storyNow })) return false;
-  if (lines.some(line => !line.me && line.who && !fitsCastSpeech(person, line.who, line.says, { life, date, storyNow }))) return false;
+  if (absentOnPage(person, { text: narration, date, told: [entry?.plan, entry?.text, wish, said].filter(Boolean).join(". ") }, life, storyNow) || !fitsCastQuotes(person, narration, { life, date, storyNow, said })) return false;
+  if (lines.some(line => !line.me && line.who && !fitsCastSpeech(person, line.who, line.says, { life, date, storyNow, said }))) return false;
   const witnesses = sceneCast(life, { text: narration }, date, storyNow);
   const actors = [...lines.map(line => line.who), ...lines.map(introducedName), ...witnesses.map(one => one.name)].filter(name => name && name !== "-");
   for (const name of actors) {

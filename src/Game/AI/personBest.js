@@ -8,9 +8,8 @@
 // settled; so he reads the plot, before a page is written.
 // For a model on the player's own computer (gameplay.js isAnsweredLocally): elsewhere every try is a request that is paid for.
 import { feelingWord } from "../../runtime/person.js";
-import { PARTS } from "../../runtime/lifeClock.js";
+import { rightMeetingTime } from "./pageIntent.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
-import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { animalGuide } from "./animalIdentity.js";
 import { factsTold } from "./personChain.js";
 import { thereWrongly } from "./personSlips.js";
@@ -103,15 +102,7 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
   const fresh = (page) => page.title.trim() && !seen.has(page.title.trim().toLowerCase());
   const present = (page) => !thereWrongly(page.text, elsewhere).length;
   const varied = variedMeeting(meeting, pages);
-  // A headline dates the scene. Dialogue can refer to other days, so
-  // check only explicit statements of the current time in the narration.
-  const onTime = (page) => {
-    if (!meeting) return true;
-    const day = WEEKDAYS[weekdayAt(page.date)];
-    if (day && page.title.split(/\W+/).some((word) => WEEKDAYS.includes(word) && word !== day)) return false;
-    const narration = page.text.replace(/[“"][^”"]*[”"]/g, "");
-    return !part || !PARTS.some((other) => other !== part && new RegExp(`\\b(?:(?:it is|it[’']s) (?:already |still )?${other}|the ${other} is)\\b`, "i").test(narration));
-  };
+  const onTime = page => rightMeetingTime(page, meeting, part);
   // Only send the correction to the next writer. A rejected draft can
   // contain inventions or words that were never the player’s to say.
   const absent = "Someone away appeared in person. Keep them out of the scene.";
@@ -141,21 +132,40 @@ export const firstGoodPage = async (ask, { pages, elsewhere, note = "", meeting 
     feedback = correction(page);
     if (page) read.push(page);
   }
-  // Only after all strict reads have failed may we use the existing relaxed
-  // reader. Try the actual drafts first. A new request is unnecessary if one
-  // of those was readable and passes the same content checks.
-  if (!read.length && reread) {
-    const drafts = reread();
-    const page = drafts.find(passes);
-    if (page) return [page];
-    if (drafts.length) feedback = correction(drafts.at(-1));
+  // Give every draft the same second read. Only style may relax.
+  // A clipped but playable early draft can beat a later one that copied
+  // the outline or never gave the visitor a chance to speak.
+  const usable = page => Boolean(page?.title?.trim() && present(page) && onTime(page));
+  const recovered = reread?.() || [];
+  const pool = [...read, ...recovered].filter(usable)
+    .filter((page, index, all) => all.findIndex(other => page.text === other.text && page.title === other.title) === index);
+  const score = page => pageStyle(page.text, note);
+  const clean = pool.filter(passes).sort((a, b) => score(b) - score(a));
+  if (clean.length) return [clean[0]];
+  if (recovered.length) feedback = correction(recovered.at(-1));
+  if (read.length && !pool.length) {
+    const reason = read.some(present) ? "Use the exact day and time of this event." : absent;
+    pool.push(...(await ask(false, reason)).filter(usable));
   }
-  for (let i = 0; !read.length && i < TRIES.page - 1; i += 1) read.push(...await ask(true, feedback));
-  if (read.length && !read.some(present)) read.push(...(await ask(false, absent)).filter(present));
-  return [present, onTime, varied, fresh].reduce((all, check) => {
-    const better = all.filter(check);
-    return better.length ? better : all;
-  }, read);
+  if (!read.length && !pool.some(page => fresh(page) && varied(page))) {
+    for (let i = 0; i < TRIES.page - 1; i += 1) {
+      const [next] = await ask(true, feedback);
+      if (usable(next)) {
+        if (passes(next)) return [next];
+        pool.push(next);
+        break;
+      }
+      feedback = correction(next);
+    }
+  }
+  const finalists = [varied, fresh].reduce((all, check) => {
+    const preferred = all.filter(check);
+    return preferred.length ? preferred : all;
+  }, pool);
+  // The normal editor can compare several strict readings. A recovery
+  // should not require new judging requests just to rank old drafts.
+  if (finalists.some(page => !read.includes(page))) finalists.sort((a, b) => score(b) - score(a));
+  return read.length > 1 ? finalists : finalists.slice(0, 1);
 };
 
 // Avoid paying to rediscover the same copied opening. The writer knows

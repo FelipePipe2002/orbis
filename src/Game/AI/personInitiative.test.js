@@ -68,7 +68,9 @@ test("friends come for the one who belongs to them, and that is told as being as
   const read = (is, how, roll) => [readJoins({ moment1: { there: is, would: how } }, [point], () => roll), readFetched({ moment1: { there: is, would: how } }, [point], () => roll)];
   assert.deepEqual([read(planned, never, 0), read(not, surely, 0.99), read(not, never, 0)], [[["x"], []], [["x"], ["x"]], [[], []]]);
   assert.deepEqual([read(not, maybe, 0.5)[1], read(not, maybe, 0.8)[1], read(not, hardly, 0.1)[1], read(not, hardly, 0.5)[1]], [["x"], [], ["x"], []], "chance has its say where they might");
-  assert.match(buildJoinsRequest(mara, [{ ...point, truth: "Ida is on it." }]).userMessage, /for you alone: Ida is on it/);
+  const invitation = buildJoinsRequest(mara, [{ ...point, truth: "Ida is on it." }]).userMessage;
+  assert.match(invitation, /The boat is gone/);
+  assert.doesNotMatch(invitation, /Ida is on it/);
   const [beat] = beatsOf(mara, { points: [{ ...point, near: "mine", joined: true, fetched: true, date: "2001-02-06", sight: point.seen }] });
   assert.match(beat.told, /do not want to go into it without you[\s\S]*asks you to come along/);
 });

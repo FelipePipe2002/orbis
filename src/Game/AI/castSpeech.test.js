@@ -18,6 +18,30 @@ const one = {
 const life = { cast: { teammate: one }, stages: { names: ["First", "Second"], day: "09-01", place: { from: "09-01", to: "06-01", town: "Hill" } } };
 const person = normalizePerson({ name: "Jo Ray", entered: "2003-09-01", age: 13, town: "Port", people: [{ ...one, feels: 45 }] });
 const context = { date, life };
+test("an absent speaker can use names in a question and published news without revealing another fact", () => {
+  const teacher = { name: "Professor Santana", own: [{ date, secret: true, text: "Professor Santana sent a letter about balance sheets to Director Jenkins." }] };
+  const game = { ...context, life: { cast: { teammate: { ...one, keeps: ["Professor Santana hid a forged manuscript. Director Jenkins was the supplier."] } } },
+    direct: true, said: "How is Professor Santana?", published: "Director Jenkins returns to office." };
+  const speaker = { ...person, people: [...person.people, teacher] };
+  const fits = words => fitsCastSpeech(speaker, one.name, words, game);
+  assert.ok(fits("I heard from Professor Santana. Director Jenkins is back in office."));
+  assert.equal(fits("Professor Santana hid a forged manuscript."), false);
+  assert.equal(fits("I know Director Jenkins was the supplier."), false);
+  assert.equal(fits("Professor Santana wrote about balance sheets."), false);
+  assert.equal(fitsCastSpeech(speaker, one.name, "Professor Santana hid a forged manuscript.", { ...game, said: "Was the manuscript forged?" }), false);
+});
+
+test("mentioning someone is fine, reporting next month's public development early is not", () => {
+  const story = [{ id: "breakout", date: "2004-09-01", who: ["Ari Woods"], headline: "Ari Woods Escapes from Alcatraz",
+    public: "Ari Woods has escaped from Alcatraz." }];
+  const game = { ...context, life: { ...life, story }, direct: true };
+  const fits = (words, at = date) => fitsCastSpeech(person, one.name, words, { ...game, date: at });
+  assert.ok(fits("I heard that Ari Woods was at Alcatraz."));
+  assert.ok(fits("What if Ari Woods escapes from Alcatraz?"));
+  assert.equal(fits("I was told Ari Woods has escaped."), false);
+  assert.equal(fits("Woods escaped from Alcatraz."), false);
+  assert.ok(fits("I heard Ari Woods has escaped.", "2004-09-01"));
+});
 test("a present delivery contradicts an explicit dated death, not a different guardian", () => {
   const profile = { ...one, about: [{ from: date, text: "Both parents are dead." }] };
   const game = { ...context, life: { cast: { teammate: profile } } };

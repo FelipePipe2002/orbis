@@ -214,3 +214,37 @@ test("a scoped bird is checked in outlines, rewrites and the structured fallback
   assert.deepEqual(calls, [pages, { points: [delivery] }]);
   assert.deepEqual(answer, { story1: fixed, story2: wrong });
 });
+
+test("one descriptive label can mean a silent animal, a device or a human on the same date", async () => {
+  const name = "The messenger";
+  const carrier = { ...bird, name, aliases: ["A messenger"], requiredIn: ["delivery"] };
+  const speaker = { name, is: "a radio receiver", animal: false, speaks: true, requiredIn: ["radio"] };
+  const human = { name, is: "a young courier", requiredIn: ["person"] };
+  const life = { cast: { carrier, speaker, human } };
+  const events = ["delivery", "radio", "person"].map((scene, nr) => ({ scene, date, nr, told: "The messenger comes by." }));
+  const cast = Object.values(life.cast);
+  const remembered = { ...person, people: [...person.people, { name, is: "a previous courier", animal: false }] };
+  const phrase = "The messenger holds a letter. “Open it,” it says.";
+  assert.match(animalGuide(remembered, cast, events), /Only in event 1: The messenger.*cannot speak/u);
+  assert.equal(animalGuide(remembered, cast, [events[1]]), animalGuide(remembered, [], [events[1]]));
+  const reads = [];
+  const reader = animalReader(remembered, cast, async request => {
+    reads.push(request.userMessage);
+    return { verdict: "impossible speech" };
+  });
+  for (const [index, event] of events.entries()) {
+    const silent = index === 0;
+    const saved = { id: "story-scene-" + event.scene + "-" + date, date, text: event.told };
+    const labels = silentNames(remembered, cast, saved);
+    assert.equal(labels.includes(name), silent);
+    assert.equal(animalSpeech(phrase, labels), silent);
+    assert.equal(animalSpeech("The messenger sits on a ledge. It says, “Come.”", labels), silent);
+    assert.equal(animalSpeech("The messenger arrives. The radio crackles. “Go,” it says.", labels), false);
+    assert.equal(animalSpeech("“Stop,” says the messenger’s radio.", labels), false);
+    assert.equal(animalSpeech("The messenger arrives. “Come,” Dad says.", labels), false);
+    assert.equal(Boolean(readPlay("The messenger: Open it.", remembered, saved, { life })), !silent);
+    assert.equal(await reader.accepts(phrase, event), !silent);
+  }
+  assert.equal(reads.length, 1);
+  assert.match(reads[0], /finch.*cannot speak/u);
+});

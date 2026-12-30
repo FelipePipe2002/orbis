@@ -7,7 +7,7 @@
 // for somebody like them, is asked once, and again when their work or what is set down of them changes (buildOddRequest).
 import { sceneSpeakers, respondingContact } from "./sceneSpeakers.js";
 import { progressGuide, refusal, stalledExchange, reopenedSearch } from "./sceneProgress.js";
-import { sceneAdvice } from "./sceneChecks.js";
+import { sceneAdvice, headlineProblem } from "./sceneChecks.js";
 import { asPublic, loreTold, privateIdentity } from "../../runtime/lore.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, publicProfile } from "../../runtime/person.js";
@@ -53,7 +53,7 @@ export const readOdd = (answer, person) => {
 };
 
 // `there`: those of the scenario's own who can be near; `after`: titles of pages that come later already; `wish`: what the player wants to see.
-export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], life, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
+export const buildNextRequest = (person, entry, { wish = "", there = [], away = [], after = [], lore = [], life, storyNow, profile = life, country = "", facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   const known = person.people.filter((one) => !one.far);
   // A wish for a follow-up is a direction to the narrator, never a public disclosure.
@@ -82,7 +82,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
     }) },
     systemPrompt: asPublic(person, [
       results && results + " Put any completed result in opens, the first visible paragraph, using you for the player. Do not leave it only in background notes or another character’s speech.",
-      `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ person, entry, country, date: entry.date, facts, rules }), sceneAdvice(life, person, entry.date, wish || entry.text),
+      `In whatever is told and is not said by somebody, ${name} is "you", in the present tense. You write the pages of a life-simulation game as scenes: people talking as people talk there, each in their own way, with few plain lines between and small true details. A player is ${name} and wants to see what comes right after a page they have just read. What that page decided is so and has its consequences now: people who care about it show it, for good or ill.`, worldLine({ person, entry, country, date: entry.date, facts, rules }), sceneAdvice(life, person, entry.date, wish || entry.text, [], storyNow, entry),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}.` : "", (person.sheet ?? []).map((line) => `${line.key}: ${line.value}.`).join(" "), publicProfile(person), privateIdentity(person)].filter(Boolean).join(" "), oddTold(person, entry.date),
       publicLore.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(publicLore).join("\n")}` : "",
       known.length ? `[People ${name} knows; each is there only if they can be]\n${known.map((one) => `- ${one.name}, ${one.is}${one.animal ? ", an animal, which does not speak" : ""}.${one.manner ? ` ${one.manner.replace(/[.\s]*$/, ".")}` : ""}${one.voice?.way ? ` Speaks ${text(one.voice.way, 110)}.` : ""}${one.note ? ` ${text(one.note, 260)}` : ""}`).join("\n")}` : "",
@@ -97,6 +97,7 @@ export const buildNextRequest = (person, entry, { wish = "", there = [], away = 
 
 // The page, or null: { title, lines, who, feels, ask, could }.
 export const readNext = (answer, person, entry, context = {}) => {
+  if (answer?.title && headlineProblem(context.life, entry, answer.title, context.storyNow)) return null;
   const visible = (value) => asPublic(person, value);
   const before = new Set((entry.lines ?? []).map((line) => visible(line.says).toLowerCase()));
   const key = line => [line.who, spokenKey(line)].join("|").toLowerCase();

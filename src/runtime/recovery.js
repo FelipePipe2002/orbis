@@ -2,6 +2,7 @@
 import { addGameDays, addGameMonths, compareGameDates, diffGameDays, isGameDate } from "./gameDates.js";
 import { within } from "./castProfile.js";
 import { publicRecord, publicText } from "./recordVisibility.js";
+import { recoveriesBy } from "./storyConditions.js";
 import { WEEKDAYS, weekdayAt } from "./week.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -63,8 +64,10 @@ const ward = /\b(?:hospital(?: wing)?|infirmary|sickbay|medical bay|clinic|ward|
 // Discard unrelated pages before parsing and sorting their dates. A diary
 // can hold thousands of entries, most with no bearing on recovery.
 const cue = new RegExp(ward.source + "|\\b(?:unconscious|bed ?rest|bedridden|in bed|confined|sick leave|medical leave|signed off|off (?:work|duty)|ruled out|barred from|sidelined|sling|crutches|plaster cast|arm cast|leg cast|visitors?|visiting|admitted|discharge[ds]?|release[ds]?|recovered|clear(?:s|ed)|fit (?:for|to)|healed)\\b", "iu");
-const relevant = page => cue.test(page.text || page.story) || cue.test(page.turned)
-  || list(page.lines).some(line => !line?.me && (cue.test(line?.says) || cue.test(line?.does)));
+const injured = /\b(?:brok(?:e|en)|breaks?|fractured?|sprained?|dislocated?|permanent|chronic|lifelong)\b/iu;
+const medical = words => cue.test(words) || injured.test(words);
+const relevant = page => medical(page.text || page.story) || medical(page.turned)
+  || list(page.lines).some(line => !line?.me && (medical(line?.says) || medical(line?.does)));
 const hypothetical = /\?|\b(?:might|maybe|possibly|if|whether|could|would|should|imagine|remember|hopes?|plans?|wants?|dreams?|rumou?rs?|yesterday|last week|used to|previously|will (?:be|return|admit|release|discharge|clear)|was once|perhaps)\b/u;
 const remote = /\b(?:letter|postcard|messages?|phone|video call|radio|photograph|picture|broadcast|recording|tells? you about|heard about|news of)\b/u;
 const noVisits = /\b(?:no visitors?|no one (?:is allowed to|may|can) visit|visitors? (?:are )?(?:forbidden|barred|banned|not allowed)|(?:bans?|bars?|barred|banned|prohibits?) (?:all )?visitors?|visiting (?:is )?(?:forbidden|suspended|banned))\b/u;
@@ -206,22 +209,89 @@ function revisit(book, page, find, testing = false) {
   return "";
 }
 
-function through(life, person, date, pages, current) {
+// Date the evidence for an injury separately from admission or clearance.
+// An old mention stops being evidence of a current fracture. It never
+// supplies a discharge date, nor cancels an expressly lasting condition.
+const part = "(wrist|ankle|arm|leg|finger|rib|toe|hand|foot|elbow|shoulder|knee|collarbone|nose)";
+const diagnosis = new RegExp("\\b(?:broken|fractured|sprained|dislocated) " + part + "\\b|\\b" + part + " (?:is |was |still |has been )*(?:broken|fractured|sprained|dislocated|fracture)\\b|\\b(?:broke|breaks?|fractures?|sprains?|dislocates?) (?:his |her |their |my |your |the )?" + part + "\\b", "u");
+const denial = /\b(?:do(?:es)? not have|do(?:es)?n't have|haven't got|never had|isn't|is not|no longer|no fracture|not broken|never broke|not a)\b/u;
+const recent = /\b(?:broke|breaks?|sprains?|fractures|dislocates|another fall|new injury|fresh injury|again today|just diagnosed|doctor confirmed)\b/u;
+function injuries(book, page, find, testing = false) {
+  const source = fold(pageText(page));
+  if (!injured.test(source)) return "";
+  const words = testing ? source : source.replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " ");
+  let subject = "";
+  for (const sentence of words.split(/(?<=[.!?;])["”’»]?\s+|\n/u)) {
+    const actors = find(sentence);
+    const prior = subject;
+    const possible = actors.filter(row => !row.before.endsWith("you") && !/^(?:say|ask|tell|reply)\b/u.test(row.after));
+    subject = possible.length === 1 ? possible[0].name : "";
+    if (/[?？]|\b(?:if|might|could|would|remembers?|used to|back then|before|ago|last year|once|thought)\b/u.test(sentence)) continue;
+    if (prior && !actors.length && /^["“]?(?:he|she|they)\b/u.test(sentence)) actors.push({ name: prior, after: sentence });
+    for (const { name, after } of actors) {
+      const match = diagnosis.exec(after);
+      if (!match || match.index > 95 || denial.test(after) || /\b(?:asks?|about|whether|your|imagine)\b/u.test(after.slice(0, match.index))) continue;
+      const body = match.slice(1).find(Boolean);
+      const key = name + "|injury|" + body;
+      const old = book.get(key);
+      const lasting = /\b(?:permanent|chronic|lifelong|lasting damage|never healed)\b/u.test(after);
+      if (old && !lasting && !recent.test(after)) {
+        if (testing && old.until && compareGameDates(page.date, old.until) >= 0) return name + "'s " + body + " injury is not current evidence. Do not repeat an old diagnosis without a fresh incident.";
+        continue;
+      }
+      const explicit = until(page.date, after);
+      book.set(key, { name, kind: "injury", body, date: page.date, source: page.id, lasting, until: explicit || (lasting ? "" : addGameMonths(page.date, 2)) });
+    }
+  }
+  return "";
+}
+
+function through(life, person, date, pages, current, storyNow) {
   const find = participants(life, person), book = new Map();
-  if (isGameDate(date)) for (const page of pagesThrough(person, date, pages, current)) revisit(book, page, find);
+  if (isGameDate(date)) for (const page of pagesThrough(person, date, pages, current)) {
+    revisit(book, page, find);
+    injuries(book, page, find);
+  }
+  for (const one of [...list(person?.people), ...list(person?.archive)]) {
+    if (!publicRecord(one)) continue;
+    for (const line of list(one.talk)) {
+      if (!publicRecord(line) || line.me || !isGameDate(line.date) || compareGameDates(line.date, date) > 0) continue;
+      const words = fold(publicText(line.text));
+      if (!denial.test(words)) continue;
+      for (const row of book.values()) {
+        if (row.name === one.name && row.kind === "injury" && compareGameDates(line.date, row.date) >= 0 && words.includes(row.body)) {
+          row.until = line.date;
+          row.denied = true;
+        }
+      }
+    }
+  }
+  // A confirmed cure ends care for that episode only. An unrelated leave,
+  // a newer admission and a recovery erased by taking a turn back survive.
+  for (const row of recoveriesBy(life, storyNow, date)) {
+    const key = row.name + "|care", admission = book.get(key);
+    if (admission && row.state !== "limited" && compareGameDates(admission.date, row.from) >= 0
+        && compareGameDates(admission.date, row.until) < 0) book.delete(key);
+  }
   return { book, find };
 }
 
-export function recoveryAt(life, person, date, pages = []) {
-  const { book } = through(life, person, date, pages);
+export function recoveryAt(life, person, date, pages = [], storyNow) {
+  const { book } = through(life, person, date, pages, null, storyNow);
   return [...book.values()].filter(row => !row.until || compareGameDates(date, row.until) < 0)
     .map(row => row.kind === "care" ? { ...row, visits: visitsOn(row, date) } : row);
 }
 
-export function recoveryGuide(life, person, date, pages = []) {
-  const { book } = through(life, person, date, pages);
+export function recoveryGuide(life, person, date, pages = [], storyNow) {
+  const { book } = through(life, person, date, pages, null, storyNow);
   const facts = [];
   for (const row of book.values()) {
+    if (row.kind === "injury") {
+      const stale = row.until && compareGameDates(date, row.until) >= 0;
+      const status = row.denied ? "They subsequently denied this injury." : stale ? "Old report only. No current diagnosis." : row.lasting ? "Lasting condition." : "Do not infer a hospital stay.";
+      facts.push(row.date + " — " + row.name + ", " + row.body + " injury. " + status);
+      continue;
+    }
     if (row.until && compareGameDates(date, row.until) >= 0) {
       if (row.kind === "aid" && diffGameDays(row.date, date) <= 90) facts.push(row.name + " had a temporary aid on " + row.date + ". Do not repeat it without new evidence.");
       continue;
@@ -236,8 +306,9 @@ export function recoveryGuide(life, person, date, pages = []) {
   return facts.length ? "Observed recovery on " + date + ". Show an actual release before a restricted person resumes normal activity.\n" + facts.slice(-10).join("\n") : "";
 }
 
-export function recoveryProblem(life, person, date, page, pages = []) {
+export function recoveryProblem(life, person, date, page, pages = [], storyNow) {
   if (!isGameDate(date) || !page || typeof page !== "string" && !publicRecord(page)) return "";
-  const { book, find } = through(life, person, date, pages, page);
-  return revisit(book, { ...(typeof page === "string" ? { text: page } : page), date }, find, true);
+  const { book, find } = through(life, person, date, pages, page, storyNow);
+  const draft = { ...(typeof page === "string" ? { text: page } : page), date };
+  return injuries(book, draft, find, true) || revisit(book, draft, find, true);
 }

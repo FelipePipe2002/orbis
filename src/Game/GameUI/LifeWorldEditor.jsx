@@ -5,6 +5,7 @@ import { addLifeRow, lifeDraft, lifeProblem, linkedCastName, linkedInLife, sameS
 import { additiveEnabled, fieldActive, fieldDefault, fieldType, MAX_FIELDS, MAX_GAUGES, MAX_LABEL, MAX_VALUE, validLabel } from "../../runtime/lifeProfile.js";
 import { BARRIERS_MOST } from "../../runtime/storyAccess.js";
 import { Choose, Field } from "./LifeEditorFields.jsx";
+import { StoryEditor } from "./StoryEditor.jsx";
 import { CastEditor } from "./CastEditor.jsx";
 import { StartingLessons, SubjectEditor } from "./SubjectEditor.jsx";
 import "./lifeWorldEditor.css";
@@ -196,6 +197,7 @@ function EventFields({ row, edit, draft, original, onChange }) {
                 value={list(draft.things).join("\n")} set={text => onChange({ ...draft, things: text.split("\n") })} />
             <small>One name per line, shared by all events. Use the same name in a condition so the game can check it when the player mentions it.</small>
         </div>
+        <StoryEditor row={row} set={set} draft={draft} />
         {earlier.length > 0 && <fieldset>
             <legend>Earlier events</legend>
             {earlier.map(point => <Check key={point.id} data-life-rests={point.id} on={list(row.rests).includes(point.id)}

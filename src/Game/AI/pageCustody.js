@@ -1,6 +1,7 @@
 /*! Orbis — check physical continuity before accepting a page, AGPL-3.0-or-later (see LICENSE). */
 import { gameDateDayNumber } from "../../runtime/gameDates.js";
 import { publicRecord, publicText } from "../../runtime/recordVisibility.js";
+import { staleProp } from "./sceneProps.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const fold = value => publicText(value).normalize("NFKC").toLowerCase().replace(/\s+/gu, " ");
@@ -115,6 +116,7 @@ function redated(person, day, body, told, history) {
 }
 
 export function contradictsCustody(person, { date, told, text }, soFar = []) {
+  if (staleProp(person, { date, told, text }, soFar)) return true;
   if (!/\b(?:empty|back|in your)\b/iu.test(text)) return false;
   const body = prose(text);
   if (body.includes("back") && reversed(body) || body.includes("empty") && emptied(body)) return true;

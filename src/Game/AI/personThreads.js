@@ -8,6 +8,7 @@ import { addGameDays, compareGameDates, diffGameDays, formatGameDateReadable, pa
 import { LANGUAGES } from "../../runtime/i18n.js";
 import { pageTold } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { passingTask } from "../../runtime/lifeConcerns.js";
 import { remoteNote, threadReach, unreadOf } from "../../runtime/threads.js";
 import { toYou } from "./personChain.js";
 import { deadlineOf } from "./personDeadlines.js";
@@ -301,7 +302,7 @@ export const readThreads = (answer, person, { date = "", language = "", life } =
     if (check && !line) continue;
     if (line) source = line.date;
     const what = toPlayer(whole(said.what, 180), source || date);
-    if (nothing(what) || introducesItem(what)) continue;
+    if (nothing(what) || introducesItem(what) || passingTask(what)) continue;
     const proposed = dates.get(said.day) || "";
     const who = nothing(`${text(said.who, 60)}            `) ? "" : text(said.who, 60);
     let due = (source && deadlineOf(what, source)) || proposed;

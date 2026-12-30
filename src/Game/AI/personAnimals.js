@@ -27,7 +27,9 @@ export const sceneMutes = (mute, life, event) => {
   const scene = sceneOf(event);
   if (!scene) return mute;
   const locals = Object.values(life?.cast ?? {}).filter(one => one.requiredIn?.includes(scene));
-  return locals.length ? [...new Set([...mute, ...silentNames(null, locals, event)])] : mute;
+  if (!locals.length) return mute;
+  const speakers = new Set(locals.filter(one => !one.animal || one.speaks).flatMap(names).filter(descriptive).map(key));
+  return [...new Set([...mute.filter(name => !speakers.has(key(name))), ...silentNames(null, locals, event)])];
 };
 
 export const ANIMAL_TURN = "Write only one short, visible animal action or natural sound between a single pair of asterisks. No words, quotes, thoughts, promises, messages or speaking for anyone.";
@@ -48,14 +50,15 @@ const speaker = "(?:" + third + "\\s+" + attribution + "|" + attribution + "\\s+
 const thirdPersonQuote = new RegExp("[”»\"’」』—–][, .!?…]*\\s*" + speaker + "(?!\\p{L})|(?<!\\p{L})" + speaker + "[, :：]*[“«\"‘「『]", "iu");
 // A mixed scene may also contain a parent, a speaking device or the words
 // on a letter. Require a nearby antecedent for a quote credited to "it".
-const itSays = new RegExp("[“«\"]([^”»\"\\n]+)[”»\"][, .!?…]*\\s*(?:it\\s+" + attribution + "|" + attribution + "\\s+it)\\b", "giu");
+const itSays = new RegExp("[“«\"]([^”»\"\\n]+)[”»\"][, .!?…]*\\s*(?:it\\s+" + attribution + "|" + attribution + "\\s+it)\\b|\\bit\\s+" + attribution + "[, :]*[“«\"]", "giu");
+const speakingObject = /\b(?:letter|note|message|screen|recording|phone|radio|speaker|device|intercom)\s+(?:reads?|says?|speaks?|rings?|lights?|flashes|sounds?|crackles?|announces?|starts?|plays?|turns?|comes?|shows?|displays?)\b/iu;
 const anonymousSpeech = (text, mute) => {
   const labels = mute.filter(descriptive);
   if (!labels.length) return false;
   const subject = new RegExp("(?<!\\p{L})(?:" + labels.map(escaped).join("|") + ")\\s+\\p{L}+(?!\\p{L})", "iu");
   for (const match of text.matchAll(itSays)) {
     const before = text.slice(0, match.index).trim().replace(/[.!?]+$/u, "").split(/[.!?\n]/u).at(-1);
-    if (subject.test(before) && !/\b(?:letter|note|message|screen|recording|phone|radio|speaker|device)\b/iu.test(before)) return true;
+    if (subject.test(before) && !speakingObject.test(before)) return true;
   }
   return false;
 };
@@ -70,7 +73,7 @@ export const animalSpeech = (value, mute, silentVisit = false) => {
   // to Pip, or Pip answering with a movement, is not a line spoken by Pip.
   const direct = new RegExp("(?:^|\\n)\\s*" + name + "\\s*[:：]\\s*([^\\r\\n]+)", "gimu");
   for (const line of text.matchAll(direct)) if (!animalTurn(line[1])) return true;
-  const tag = new RegExp("(?:[”»\"’」』—–][, .!?…]*\\s*" + verb + "\\s+" + name
+  const tag = new RegExp("(?:[”»\"’」』—–][, .!?…]*\\s*" + verb + "\\s+" + name + "(?!['’]s\\s+\\p{L})"
     + "|" + name + "\\s+(?:\\p{L}+ly\\s+)?" + verb + "(?!\\s+(?:with|by|in|nothing)\\b)"
     + "|" + name + "\\s+\\p{L}+[,：:]\\s*[“«\"「『])", "iu");
   return tag.test(text) || anonymousSpeech(text, mute);

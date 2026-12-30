@@ -12,7 +12,7 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
-import { checkedPlan, sceneProblem, sceneDays } from "./sceneChecks.js";
+import { checkedPlan, headlineProblem, sceneProblem, sceneDays } from "./sceneChecks.js";
 import { characterProfile } from "../../runtime/characterEditor.js";
 import { canReceiveMail } from "../../runtime/castProfile.js";
 import { castNamed, castOf, companionIdentity, isLost } from "../../runtime/lifeWorld.js";
@@ -25,6 +25,7 @@ import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
 import { practiceLimits } from "./pageLimits.js";
 import { conflictsWithRecord } from "./pageDetails.js";
 import { absentOnPage, actsHere, byPost } from "./personPresence.js";
+import { otherRoute, postalText, receipt } from "./personContact.js";
 import { fitsPlan, planDates } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
@@ -157,6 +158,8 @@ const fold = (value) => text(value, 400).toLowerCase();
 export const COMPACT_FORM = "Return compact JSON on one line, with no whitespace outside strings. Keep all required fields.";
 export const record = (properties, description) => ({ type: "object", ...(description ? { description } : {}), properties, required: Object.keys(properties), additionalProperties: false });
 export const words = (minLength, maxLength, description) => ({ type: "string", minLength, maxLength, description });
+export const concernField = source => words(0, 180,
+  "Usually empty. Only for a new, serious unresolved problem directly affecting the player, copy one complete sentence exactly from " + source + ", punctuation included. No dialogue, speculation, temporary task, routine action or invented feelings. If an earlier concern is still open, leave empty.");
 // (Asked for a first try of whatever was planned, it had one of everything: foam was bought three times in four days.)
 const ONE_GO = "one go";
 const OVER_DAYS = "goes on for days";
@@ -500,7 +503,8 @@ const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")
 const scheduledCast = (person, life) => Object.values(life?.cast ?? {}).filter(one =>
   one.name !== person.name && (list(one.gone).length || list(one.noMail).length || one.from || one.born));
 const cannotAnswer = (life, person, one, day, storyNow, plan) => isLost(life, person, one, day, storyNow)
-  || (byPost(plan.text) && !canReceiveMail(life, one, day, storyNow));
+  || (byPost(plan.text) && !canReceiveMail(life, one, day, storyNow) && (!otherRoute(plan.text)
+    || castNamed(life, postalText(plan.text), day, storyNow).includes(castOf(life, one.name))));
 
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
 export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calendar = "", stop = "", justNow = "", resolved = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
@@ -703,23 +707,32 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
     for (const plan of plans) {
       if (plan.later || notesOf(plan) || !cannotAnswer(life, person, one, plan.date, storyNow, plan)) continue;
       const involved = castOf(life, plan.who) === one;
+      const letter = byPost(plan.text) && !canReceiveMail(life, one, plan.date, storyNow)
+        && (involved || castNamed(life, postalText(plan.text), plan.date, storyNow).includes(one));
+      const independent = part => letter && otherRoute(plan.text) && otherRoute(part) && !isLost(life, person, one, plan.date, storyNow);
+      const parts = plan.comes.split(/(?<=[.!?])\s+/u);
+      const answered = involved && parts.some(independent);
+      if (letter) plan.unanswered = [...list(plan.unanswered), one.name];
       const actor = involved ? { ...one, aliases: [...list(one.aliases), "he", "she", "they"] } : one;
       const acts = words => actsHere({ text: words }, actor, { acting: true });
-      if (involved) {
+      if (involved && !answered) {
         plan.who = "";
         plan.feels = "the same";
         plan.wants = "";
         delete plan.learnt;
       }
       if (acts(plan.begins)) delete plan.begins;
-      const letter = byPost(plan.text) && !canReceiveMail(life, one, plan.date, storyNow)
-        && (involved || castNamed(life, plan.text, plan.date, storyNow).includes(one));
-      const reply = sentence => /\b(?:writes? back|repl(?:y|ies)|answers?|letter (?:arrives|comes)|hear back)\b/iu.test(sentence)
-        && !/\b(?:no|never|without|not|waiting for|await)\b/iu.test(sentence);
-      if (!acts(plan.comes) && !(letter && !plan.who && reply(plan.comes))) continue;
       if (letter) {
-        const independent = plan.comes.split(/(?<=[.!?])\s+/u).filter(part => !acts(part) && !reply(part));
-        plan.comes = [...independent, "There is no response from " + one.name + "."].join(" ");
+        const keep = parts.filter(part => {
+          if (independent(part)) return true;
+          const named = castNamed(life, part, plan.date, storyNow).filter(actor => !actor.animal || actor.speaks);
+          if (named.length && !named.includes(one)) return true;
+          const reply = receipt(part) || /\b(?:repl(?:y|ies)|answers?|hear back)\b/iu.test(part)
+            && !/\b(?:no|never|without|not|waiting for|await)\b/iu.test(part);
+          return !acts(part) && !reply;
+        });
+        if (keep.length === parts.length) continue;
+        plan.comes = [...keep, "There is no response " + (answered ? "by post " : "") + "from " + one.name + "."].join(" ");
         plan.earned = "nothing";
         if (plan.named === "receives") delete plan.named;
         delete plan.learnt;
@@ -727,6 +740,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
         if (plan.went === "done") plan.went = "done in part";
         continue;
       }
+      if (!acts(plan.comes)) continue;
       const cut = [...plan.comes.matchAll(/;\s+|\s+where\s+/giu)].findLast(match => !acts(plan.comes.slice(0, match.index)));
       plan.comes = cut ? plan.comes.slice(0, cut.index) + "." : `There is no response from ${one.name}.`;
       if (involved && plan.went === "done") plan.went = "done in part";
@@ -1040,7 +1054,7 @@ export const readStories = (answer, options = {}, person = null) => {
     const context = { life, date, storyNow };
     const told = page.point?.sight || page.text;
     const prose = [page.story, ...list(page.lines).filter(line => !line.me && !line.who).map(line => line.says)].filter(Boolean).join(" ");
-    if (sceneProblem(life, person, page, [page.story, ...list(page.lines).filter(line => !line.me).map(line => line.says)].join(" "), { focus: told, lines: page.lines })) return false;
+    if (headlineProblem(life, page, page.title, storyNow, [], person) || sceneProblem(life, person, page, [page.story, ...list(page.lines).filter(line => !line.me).map(line => line.says)].join(" "), { focus: told, lines: page.lines, storyNow })) return false;
     if (isGameDate(date) && practiceLimits(person, { date }, options.plans).blocks(prose)) return false;
     if (conflictsWithRecord(person, { date, text: prose, told }, life)) return false;
     if (!life?.cast) return true;

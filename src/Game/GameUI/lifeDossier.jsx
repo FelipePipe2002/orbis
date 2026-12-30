@@ -184,12 +184,12 @@ const Items = ({ title, items }) => items?.length > 0 && (
 
 const Changes = ({ entries }) => {
     if (!entries.length) return null;
-    const rows = [...entries].reverse().map(({ date, label, before, after, reason }, index) => (
+    const rows = [...entries].reverse().map(({ date, label, before, after, reason, capped }, index) => (
         <div key={index} className="personal-change">
             <span data-no-translate>{formatGameDateReadable(date, "D MMM YYYY")}</span>
             <strong data-no-translate>{label}</strong>
             <Figure data-no-translate>{before} → {after}</Figure>
-            {reason && <p data-no-translate>{reason}</p>}
+            {reason && <p><span data-no-translate>{reason}</span>{capped && <> · {after === 100 ? "Already at maximum" : "Already at minimum"}</>}</p>}
         </div>
     ));
     return (

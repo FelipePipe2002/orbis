@@ -1,6 +1,9 @@
 /*! Orbis — edit a scenario's cast and story without rebuilding its world, AGPL-3.0-or-later (see LICENSE). */
 import { compareGameDates, isGameDate, normalizeGameDate } from "./gameDates.js";
 import { additiveEnabled, fieldDefault, fieldType, fieldValue, MAX_FIELDS, MAX_GAUGES, MAX_VALUE, validLabel } from "./lifeProfile.js";
+import { storyChallenge } from "./storyChallenge.js";
+import { storyConditions } from "./storyConditions.js";
+import { storyOutcomes } from "./storyOutcomes.js";
 import { SKILL_NAME_MOST } from "./skills.js";
 import { BARRIERS_MOST, storyBarriers } from "./storyAccess.js";
 
@@ -51,7 +54,8 @@ export const linkedCastName = (draft, original, name) => {
     if (!key) return false;
     const matches = value => spelling(value) === key;
     const has = values => list(values).some(matches);
-    return draft.story.some(point => has(point.who) || has(point.but) || has(point.elsewhere)
+    return draft.story.some(point => has(point.who) || list(point.conditions).some(one => matches(one.name))
+        || list(point.outcomes).some(one => has(one.names)) || has(point.but) || has(point.elsewhere)
         || matches(point.leaves?.who) || matches(point.returns?.who) || has(point.leaves?.company)
         || has(Object.keys(point.sets?.meant ?? {})))
         || draft.cast.some(({ value }) => list(value.play?.people).some(contact => matches(contact?.name))
@@ -82,7 +86,7 @@ export const linkedInLife = (draft, original, kind, row) => {
             || clean(original?.stages?.place?.lives).includes("{" + key + "}"));
     }
     if (kind === "story") {
-        return draft.story.some(point => list(point.rests).includes(row.id))
+        return draft.story.some(point => list(point.rests).includes(row.id) || list(point.conditions).some(one => one.ends === row.id))
             || draft.cast.some(({ value }) => [value.until, value.by, value.diesIn].includes(row.id)
                 || dated.some(field => list(value[field]).some(item => clean(item?.by) === row.id)))
             || list(original?.facts).some(fact => fact.by === row.id);
@@ -462,14 +466,56 @@ function checkLife(original, draft, start, prepared) {
         }
     }
     const oldPoints = new Map(list(original?.story).map(point => [point.id, point]));
+    const byId = new Map(draft.story.map(point => [point.id, point]));
     for (const point of draft.story) {
         const old = oldPoints.get(point.id);
-        if (!different(point, old)) continue;
+        const changed = different(point, old);
+        // A recovery event can move or lose an outcome while its patient is untouched.
+        for (const one of list(point.conditions)) {
+            const end = byId.get(one.ends);
+            if (!changed && !different(end, oldPoints.get(one.ends))) continue;
+            if (one.ends && (!end || end === point) || one.endOutcome && !list(end?.outcomes).some(result => result.id === one.endOutcome)) {
+                return "Choose a different event and a valid outcome for recovery.";
+            }
+            if (end && !end.yearly && !point.yearly && isGameDate(end.date)
+                && [point.date, one.from].some(day => isGameDate(day) && compareGameDates(day, end.date) > 0)) {
+                return "Check when the condition starts and ends.";
+            }
+        }
+        if (!changed) continue;
         if (!clean(point.title) || !clean(point.seen) || !point.yearly && !isGameDate(point.date)) {
             return "Give each event a title, a date and something the player can see.";
         }
         if (!point.yearly && point.date !== old?.date && isGameDate(start) && compareGameDates(point.date, start) <= 0) {
             return "A new event must come after the start of the game.";
+        }
+        if (list(point.outcomes).length !== storyOutcomes(point.outcomes).length) return "Give every outcome a result and each alternative a different trigger.";
+        const triggers = new Map();
+        for (const outcome of list(point.outcomes).slice(1)) {
+            for (const when of list(outcome.when)) {
+                const words = clean(when).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+                if (!clean(when)) continue;
+                if (!words || triggers.has(words) && triggers.get(words) !== outcome) return "Give every outcome a result and each alternative a different trigger.";
+                triggers.set(words, outcome);
+            }
+        }
+        const terms = [
+            ...list(point.outcomes).flatMap(one => ["about", "names", "places", "evidence", "conflicts", "secrets", "when"].map(key => one[key])),
+            ...list(point.conditions).map(one => one.conflicts),
+            point.challenge?.forbidden, point.challenge?.danger, point.challenge?.safe,
+        ];
+        if (terms.some(values => list(values).filter(clean).length > 12 || list(values).some(value => clean(value).length > 100))) {
+            return "Use up to 12 phrases per field, with up to 100 characters each.";
+        }
+        if (list(point.challenge?.requires).some(pair => !clean(pair.after) || !clean(pair.action) || spelling(pair.after) === spelling(pair.action))) return "Give each prerequisite both steps.";
+        if (list(point.clues).some(clean) && !list(point.answers).some(clean)) return "Add the answer these clues reveal.";
+        for (const one of list(point.conditions)) {
+            if (!clean(one.name) || !clean(one.text)) return "Choose who is affected and describe the visible effect.";
+            if (one.outcome && !list(point.outcomes).some(result => result.id === one.outcome)) return "Choose an existing outcome for the condition.";
+            if (one.from && !isGameDate(one.from) || one.until && !isGameDate(one.until)
+                || one.until && [one.from, point.date].some(day => isGameDate(day) && compareGameDates(day, one.until) >= 0)) {
+                return "Check when the condition starts and ends.";
+            }
         }
         if (point.opens !== undefined && !clean(point.opens) && point.opens !== old?.opens) return "Give the player a choice before pausing.";
     }
@@ -562,6 +608,17 @@ export function lifePatch(original, draft, start) {
         const old = list(original?.story).find(other => other.id === point.id);
         if (!different(old, point)) return point;
         const next = { ...point };
+        const normalize = (key, transform) => {
+            if (!different(point[key], old?.[key])) return;
+            const value = transform(point[key]);
+            if (value && (!Array.isArray(value) || value.length)) next[key] = value;
+            else delete next[key];
+        };
+        normalize("challenge", storyChallenge);
+        normalize("outcomes", storyOutcomes);
+        normalize("conditions", storyConditions);
+        for (const key of ["public", "headline"]) normalize(key, clean);
+        for (const key of ["clues", "answers"]) normalize(key, values => list(values).map(clean).filter(Boolean));
         if (different(point.needs, old?.needs)) next.needs = list(point.needs).map(clean).filter(Boolean);
         if (different(point.who, old?.who)) next.who = list(point.who).map(clean).filter(Boolean);
         if (!old && !clean(point.truth)) next.truth = point.seen;

@@ -53,6 +53,8 @@
 // date } }, open, scenes, fallen: [{ fact, words, date }], changes }. A point is reached once, as written or, where the
 // player has changed what it needs, otherwise or not at all.
 
+import { conditionsAt } from "./storyConditions.js";
+import { recordedOutcome } from "./storyOutcomes.js";
 import { YEARLY, activeAt, arrived, cameSo, canReceiveMail, castDirection, castNow, castOf, castRole, groupsOf, isAlive, isGone, standingWith, stageAt, within } from "./castProfile.js";
 export { AS_WRITTEN, belongsTo, castNow, castOf, isAlive, isGone, stageAt } from "./castProfile.js";
 import { castRows, profileRows, startStats } from "./lifeProfile.js";
@@ -303,7 +305,7 @@ export const openingAt = (life, person, date) => offeredAt(life?.openings, life,
 export const STANDINGS = Object.freeze(["changed", "off", "done"]);
 const CHANGES_MOST = 40;
 export const normalizeStoryNow = (raw) => (isRecord(raw) ? {
-  points: Object.fromEntries(Object.entries(isRecord(raw.points) ? raw.points : {}).filter(([id, now]) => id && STANDINGS.includes(now?.standing)).map(([id, now]) => [id, { standing: now.standing, ...Object.fromEntries(["how", "seen", "opens"].map((key) => [key, clean(now[key], 720)]).filter(([, value]) => value)), ...(list(now.dead).length ? { dead: list(now.dead).map((name) => clean(name, 60)).filter(Boolean).slice(0, 12) } : {}), ...(clean(now.date, 20) ? { date: clean(now.date, 20) } : {}) }])),
+  points: Object.fromEntries(Object.entries(isRecord(raw.points) ? raw.points : {}).filter(([id, now]) => id && STANDINGS.includes(now?.standing)).map(([id, now]) => [id, { standing: now.standing, ...recordedOutcome(now), ...Object.fromEntries(["how", "seen", "opens"].map((key) => [key, clean(now[key], 720)]).filter(([, value]) => value)), ...(list(now.dead).length ? { dead: list(now.dead).map((name) => clean(name, 60)).filter(Boolean).slice(0, 12) } : {}), ...(clean(now.date, 20) ? { date: clean(now.date, 20) } : {}) }])),
   open: clean(raw.open, 80), scenes: list(raw.scenes).map((id) => clean(id, 60)).filter(Boolean).slice(-SCENES_KEPT), fallen: list(raw.fallen).map((one) => ({ fact: clean(one?.fact, 160), words: clean(one?.words, 200), date: clean(one?.date, 20) })).filter((one) => one.fact).slice(-60), changes: list(raw.changes).map((one) => ({ date: clean(one?.date, 20), text: clean(one?.text, 400) })).filter((one) => one.text).slice(-CHANGES_MOST),
 } : { points: {}, open: "", scenes: [], fallen: [], changes: [] });
 
@@ -413,7 +415,8 @@ export const termAt = (life, person, date) => {
 const isFallenFact = (fact, storyNow) => Boolean(fact) && list(storyNow?.fallen).some((one) => one.fact === fact);
 export const isLost = (life, person, one, date, storyNow = null) => {
   const record = castOf(life, one?.name);
-  return !arrived(record, date) || (!list(person?.company?.with).some(name => fold(name) === fold(record?.name))
+  return conditionsAt(life, storyNow, date).some(row => row.state === "still" && row.name === (record?.name || one?.name))
+    || !arrived(record, date) || (!list(person?.company?.with).some(name => fold(name) === fold(record?.name))
     && isGone(record, date, storyNow, life));
 };
 export const atSchool = (one, date, storyNow = null, life = null) => arrived(one, date) && !isGone(one, date, storyNow, life) && !isFallenFact(one?.while, storyNow) && list(one?.school).some((entry) => activeAt(entry, date, storyNow, life));
@@ -572,7 +575,7 @@ export const reconsiderStory = async (due, storyNow, { date, reconsider }) => {
 export const withStory = (storyNow, told, { date = "" } = {}) => {
   const now = normalizeStoryNow(storyNow);
   const points = { ...now.points };
-  for (const one of list(told.points)) points[one.id] = { ...points[one.id], standing: one.standing, ...(one.how ? { how: one.how } : {}), ...(one.seen ? { seen: one.seen, opens: one.opens ?? "" } : {}), ...(one.dead ? { dead: one.dead } : {}), date };
+  for (const one of list(told.points)) points[one.id] = { ...points[one.id], standing: one.standing, ...recordedOutcome(one), ...(one.how ? { how: one.how } : {}), ...(one.seen ? { seen: one.seen, opens: one.opens ?? "" } : {}), ...(one.dead ? { dead: one.dead } : {}), date: one.date || date };
   return normalizeStoryNow({ points, open: told.open ?? now.open, scenes: [...now.scenes, ...list(told.scenes)], fallen: [...now.fallen, ...list(told.fallen).map((one) => ({ ...one, date }))], changes: [...now.changes, ...list(told.changes).map((text) => ({ date, text }))] });
 };
 export const changesTold = (storyNow, most = 12) => normalizeStoryNow(storyNow).changes.slice(-most).map((one) => `- ${one.date}: ${one.text}`).join("\n");

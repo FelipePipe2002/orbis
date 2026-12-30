@@ -73,7 +73,7 @@ test("feedback never changes acceptance, relaxed recovery or the final absence r
 
   calls.length = 0;
   const wrong = { ...clean, text: "“Who brought that much bread to the Book Circle?” says Ida." };
-  assert.deepEqual(await firstGoodPage(ask(wrong), options), [wrong, wrong, wrong]);
+  assert.deepEqual(await firstGoodPage(ask(wrong), options), [], "an absent speaker is unavailable even after the last retry");
   assert.equal(calls.length, 4);
   assert.match(calls.at(-1).feedback, /away appeared/);
 

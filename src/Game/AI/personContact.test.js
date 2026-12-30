@@ -1,9 +1,11 @@
 /*! Orbis — dialogue in a scene and over a distance, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePerson, withTalk } from "../../runtime/person.js";
+import { normalizePerson, wasThere, withDaysLived, withTalk } from "../../runtime/person.js";
+import { readPlans } from "./personRequest.js";
+import { absentOnPage } from "./personPresence.js";
 import { talkSetting, wrongInvitation } from "./personContact.js";
-import { buildLinesRequest, buildSaidRequest, buildTalkRequest, freshAnswers, readLines, readTalk } from "./personTalk.js";
+import { buildLinesRequest, buildSaidRequest, buildTalkRequest, freshAnswers, readLines, readTalk, recentScenes } from "./personTalk.js";
 import { buildSceneRequest, readPlay } from "./personScene.js";
 
 const date = "2004-07-01";
@@ -120,4 +122,68 @@ test("an answer can repeat the player's venue without revealing private details 
   assert.equal(read(reply + " I concealed a package."), null);
   assert.equal(read(reply + " Quinn Morgan sent me."), null);
   assert.equal(read("Quinn Morgan will be there.", "Could we study together at Quinn Morgan tomorrow?"), null);
+});
+
+const blocked = {
+  letters: "by glider post",
+  cast: { dev: { name: who, noMail: [{ from: "2004-07-01", to: "2004-07-12" }] }, chen: { name: other },
+    bird: { name: "The falcon", animal: true, speaks: false, requiredIn: ["mail"] } },
+};
+const message = "I post Rae Dev a letter about my blue bicycle.";
+const writer = text => player({ diary: [], plans: [{ id: "post", text }] });
+const answer = (text, comes, day = "12 July", name = who) => readPlans({
+  plan1: { depends: name, reach: "easy for them", takes: "done these days", comes, went: "done", day, who: name,
+    feels: "closer", wants: "An invitation", paid: "nothing", earned: "nothing" }, after: {},
+}, writer(text), { life: blocked, from: date, days: 60 });
+
+test("the date sent governs a letter even on a long skip past the interruption", () => {
+  const read = answer(message, "You post the letter about your blue bicycle. Rae Dev writes back.");
+  const plan = read.plans[0];
+  assert.equal(plan.date, "2004-07-12");
+  assert.equal(plan.who, "");
+  assert.deepEqual(plan.unanswered, [who]);
+  assert.match(plan.comes, /no response/u);
+  assert.doesNotMatch(plan.comes, /writes back|intercept|blocked/iu);
+  const sender = writer(message);
+  const to = "2004-08-30";
+  const next = withDaysLived(sender, { ...read, plans: [{ ...plan, nth: 0 }] }, { from: date, to, round: 1 });
+  const saved = normalizePerson(JSON.parse(JSON.stringify(next)));
+  const contact = saved.people.find(one => one.name === who);
+  assert.equal(contact.feels, sender.people[0].feels);
+  assert.deepEqual(contact.memory, []);
+  assert.match(saved.diary.at(-1).text, /blue bicycle/u);
+  assert.deepEqual(saved.diary.at(-1).unanswered, [who]);
+  assert.equal(wasThere(saved.diary.at(-1), who, saved), false);
+  assert.equal(recentScenes(saved, contact, to), "");
+  const context = { life: blocked, date: to };
+  const readReply = (person, words) => readTalk({ says: words }, person, who, "Did you hear from me?", context);
+  assert.equal(readReply(saved, "I read your letter last night."), null);
+  assert.ok(readReply(saved, "No, I never got your letter."));
+  assert.ok(readReply(saved, "I received your email."));
+  assert.doesNotMatch(buildSaidRequest(saved, who, "Hello.", context).systemPrompt, /blue bicycle/iu);
+  const resent = answer(message, "Rae Dev writes back about the bicycle.", "13 July").plans[0];
+  assert.equal(resent.who, who);
+  assert.equal(resent.unanswered, undefined);
+  const delivered = normalizePerson({ ...saved, diary: [...saved.diary, { id: "new", date: resent.date, title: "Sent again", who, text: resent.comes, plan: resent.text }] });
+  assert.ok(readReply(delivered, "I read your letter last night."));
+  assert.equal(wasThere(delivered.diary.at(-1), who, delivered), true);
+  assert.equal(wasThere(delivered.diary[0], who, delivered), false);
+});
+
+test("another delivery route or a second recipient cannot license a blocked postal reply", () => {
+  const mixed = message + " I phone Rae Chen to check the date.";
+  const bad = text => absentOnPage(writer(mixed), { date, plan: mixed, text }, blocked);
+  assert.ok(bad("Rae Chen is on the phone. Rae Dev writes back."));
+  assert.ok(bad("Rae Dev reads your letter."));
+  assert.ok(bad("You send Rae Dev a sketch, but the falcon goes off course, and so you receive a reply months later."));
+  assert.equal(bad("Rae Chen writes back."), false);
+  assert.equal(bad("Rae Dev calls on the phone."), false);
+  assert.equal(bad("You meet Rae Dev in person."), false);
+  const result = answer(mixed, "Rae Chen answers the phone. Rae Dev writes back.", "12 July", other).plans[0];
+  assert.equal(result.who, other);
+  assert.match(result.comes, /Rae Chen answers the phone/u);
+  assert.doesNotMatch(result.comes, /writes back/u);
+  for (const method of ["I email Rae Dev.", "I hand Rae Dev the letter in person.", "I phone Rae Dev."]) {
+    assert.equal(answer(method, "Rae Dev answers.").plans[0].who, who);
+  }
 });

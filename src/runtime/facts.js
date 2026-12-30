@@ -62,11 +62,18 @@ export const sameOf = (one, other) => { const [a, b] = [partsOf(one), partsOf(ot
 const itemOf = (name) => {
   const parts = name.normalize("NFKC").toLowerCase().split(/['’]s\s+/u);
   const words = (value) => (value.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
-  const item = words(parts.pop()).replace(/^(?:a|an|the|my|your|his|her|their|our|its) /, "");
-  return { item, whose: words(parts.join(" ")) };
+  const item = words(parts.pop()).replace(/^(?:a|an|the|my|your|his|her|their|our|its) /, "")
+    .replace(/^(?:broken|repaired|fixed|damaged|mended) /u, "");
+  return { item, whose: words(parts.join(" ")).replace(/^(?:the|an?) /u, "") };
 };
-const sameItem = (a, b) => {
+export const sameItem = (a, b, ownerA = "", ownerB = "") => {
   const left = itemOf(a), right = itemOf(b);
+  // A bare noun cannot identify a named object. A distinguishing
+  // description can survive the omission of its owner's name.
+  if (Boolean(left.whose) !== Boolean(right.whose) && !left.item.includes(" ")) {
+    const owner = left.whose ? ownerA : ownerB;
+    if (!((owner || "").toLowerCase() + " ").startsWith((left.whose || right.whose) + " ")) return false;
+  }
   return left.item === right.item && (!left.whose || !right.whose || left.whose === right.whose
     || left.whose.startsWith(right.whose + " ") || right.whose.startsWith(left.whose + " "));
 };
@@ -78,9 +85,10 @@ export const sameFact = (a, b) => {
   // just because their full name occurs in both.
   if (!a.kind) {
     const left = itemOf(a.of), right = itemOf(b.of);
-    return left.whose || right.whose ? sameItem(a.of, b.of) : sameOf(a.of, b.of);
+    const sameHead = left.item.split(" ").at(-1) === right.item.split(" ").at(-1);
+    return left.whose || right.whose || sameHead ? sameItem(a.of, b.of) : sameOf(a.of, b.of);
   }
-  if (a.kind === "owner") return sameItem(a.of, b.of);
+  if (a.kind === "owner") return sameItem(a.of, b.of, a.by, b.by);
   if ((a.kind === "promise" || a.kind === "permission") && (a.by !== b.by || a.to !== b.to)) return false;
   return a.of.toLowerCase() === b.of.toLowerCase();
 };

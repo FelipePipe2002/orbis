@@ -356,6 +356,14 @@ Meeting names are compared for the same person, ignoring case, punctuation and c
 
 The timetable supplies the current day even if a note about the same meeting still gives its old day. Changing or ending a meeting clears the corresponding schedule notes. Taking the talk back restores them. Promises about other business and other people stay.
 
+### What carries over between pages
+
+A visit can include an offer without choosing the answer. A letter can be delivered by a silent animal, and blocked mail does not imply that the sender is absent in person. A human or speaking device can use the same description in a different scene. The scene and the delivery route determine which rules apply.
+
+The diary checks the final speaker, action, target, damage and result against the played scene. A plan to practise something is insufficient for a successful lesson. A damaged object can stay damaged even when it is put away. A shared word in two object names is insufficient to transfer their history. A reader who received a signed note can refer to the original wording, including the signature. Ambiguous handoffs can still require a clearer description.
+
+An immediate worry can end after a witnessed return. Newer danger overrides earlier reassurance. Grief and lasting fears can survive a reunion. Timed tasks expire independently. Visible effort, practice and rest can affect a preset's current reserves. A permanent skill and a running total keep their own rules. Recent changes show the cause, including when a reserve could not move past its limit. Free-form descriptions of physical effort and object transfers use English language cues and may miss unfamiliar wording.
+
 ## Do not forget
 
 "I forgot about Oliver's meet at dawn, because I played it a few days later: how can I know about it without having to simulate, notice it, go back and write an action about it?" (a player, 2026-12-27). The threads had known it all along, with its day, and had told nobody. `runtime/comingUp.js`, `GameUI/lifeComing.jsx`.
@@ -425,6 +433,18 @@ For a football career, add two number fields named Goals and Assists. Enable AI 
 Use an ordinary number field for a value that changes by replacement, such as the year of a victory. Use a text field for the current club. Leave AI updates off to control a field yourself.
 
 Automatic updates use an extra AI request for new events. The game checks quoted evidence against the narration or completed player actions and accepts only configured fields. Correct any missed or misread results in the Character Editor. Taking back a response also undoes its automatic changes. Returning to a previous event replays only retained changes, without asking the model to count them again.
+
+### Who sees a story and how it ends
+
+In the scenario editor, open an event and expand **Who learns about it**. Preview what a participant, a friend and a stranger can learn. A friend can be invited without having been there. Only a confirmed event can publish the optional headline and account on or after the event date. Leave the account blank for a private event. A pause with nobody eligible carries a warning.
+
+Keep private answers apart from the visible setup. List the clues separately. A character needs their own evidence for each clue. A reader in another town can hear that a tunnel closed without knowing what caused the flood. The automatic check for discoveries in older, free-form scenarios recognises a limited set of English statements. Use explicit answers, clues and phrases in the language of play for more control.
+
+In **Possible outcomes**, put the usual visible result first. A different result needs a trigger established by a previous action. Supply names, places, evidence, contradictions and the details a visitor can discover later. Use short distinctive phrases that a witness might actually say. For a rescue, “reaches the platform” can confirm success. Searching for the missing person does not. Each list takes up to 12 phrases of 100 characters. Keep triggers distinct.
+
+A missed event can still happen. An unresolved one cannot award a linked result on the strength of its outline alone. The saved record separates what occurred from what the player witnessed. A free-form ending needs evidence in the visible story or a clear indication that it happened out of sight. The model makes that judgment, so use authored outcomes for important branches.
+
+**Challenge rules** can forbid a move, require a previous step and describe danger that calls for another player response. **Temporary conditions** apply to named people or animals after a specific outcome. A patient may receive a brief visit while unable to leave bed. Set a recovery date or link a later event and its outcome. Reversing the event reverses the effect. An old, undated minor injury alone is weak evidence for a fresh emergency.
 
 ### Make a cast and a story
 

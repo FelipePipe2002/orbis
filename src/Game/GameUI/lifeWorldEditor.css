@@ -158,6 +158,22 @@
 .oh-cast-scenes { border-bottom: 1px solid var(--orb-line-soft); padding-block-end: .85rem; }
 .oh-cast-scenes summary { font: 600 1.2rem/1.25 var(--orb-display); }
 .oh-cast-scenes small { display: block; margin-block: .5rem; }
+.oh-author-fields [data-story-panel] fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .65rem;
+    margin-block: .7rem;
+}
+.oh-story-audience {
+    display: grid;
+    grid-template-columns: fit-content(32%) minmax(0, 1fr);
+    gap: .7rem 1rem;
+    overflow-wrap: anywhere;
+    margin: 0;
+}
+.oh-story-audience dt { color: var(--orb-brass-bright); font-weight: 600; }
+.oh-story-audience dd, .oh-story-audience small:first-child { margin: 0; }
+.oh-story-audience small:last-child { margin-bottom: 0; }
 .oh-cast-options { max-height: 14rem; overflow-y: auto; padding: 4px; }
 .oh-cast-options .oh-author-check { padding-block: .35rem; }
 .oh-cast-options .oh-author-check + .oh-author-check { border-top: 1px solid var(--orb-line-soft); }
@@ -220,7 +236,9 @@
     [data-life-builder] .oh-author-tabs button { padding-inline: .32rem; }
 }
 @container life-builder (max-width: 42rem) {
-    .oh-author-pane, .oh-author-pair, .oh-cast-views { grid-template-columns: minmax(0, 1fr); }
+    .oh-author-pane, .oh-author-pair, .oh-cast-views, .oh-story-audience { grid-template-columns: minmax(0, 1fr); }
+    .oh-story-audience { gap: .25rem; }
+    .oh-story-audience dd + dt { margin-top: .5rem; }
     .oh-cast-views > div + div { padding: 0; border: none; }
     .oh-author-list { max-height: 12rem; }
     .oh-author-tabs {

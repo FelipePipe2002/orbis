@@ -9,6 +9,21 @@ const carlos = normalizePerson({ name: "Carlos Rivera", ready: true, work: "Engi
 const page = (lines = []) => ({ id: "p", date: "2026-07-24", kind: "plan", title: "Rejection", text: "She sent him away.", who: "Ana Lopez", ...(lines.length ? { lines } : {}) });
 const mine = { who: "Carlos Rivera", says: "Look.", me: true };
 
+test("a new problem can reach a player with no current concern only through new visible narration", () => {
+  const entry = page();
+  const player = normalizePerson({ ...carlos, diary: [entry] });
+  const quote = "The river has cut off your route home.";
+  const read = (concern, who = "-") => readScene({ scene: [{ who, says: quote }], concern }, player, "What now?", entry);
+  assert.match(buildSceneRequest(player, entry, "What now?").tool.schema.properties.concern.description, /visible narration/);
+  assert.equal(read("Your home is destroyed.").concern, undefined);
+  assert.equal(read(quote, "Ana Lopez").concern, undefined);
+  const beat = read(quote);
+  assert.equal(beat.concern, quote);
+  const after = withSceneBeat(player, { entryId: entry.id, said: "What now?", beat }, { date: entry.date });
+  assert.equal(after.trouble, quote);
+  assert.equal(after.troubleSource.page, entry.id);
+});
+
 test("after an event, stepping into a witness's page does not reveal the secret explanation", () => {
   const point = { id: "case", truth: "The missing courier hid the seal under the bridge." };
   const entry = { ...page(), id: "story-case", kind: "story", text: "The museum is closed and the courier is missing." };

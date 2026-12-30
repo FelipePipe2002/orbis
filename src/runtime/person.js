@@ -24,6 +24,7 @@ import { characterExtras, trackingChanges } from "./characterEditor.js";
 import { hasProfile, profileRows, startStats, statsOf } from "./lifeProfile.js";
 import { normalizeSetupFacts, setupContext } from "./lifeSetup.js";
 import { recentChanges, withChanges } from "./lifeChanges.js";
+import { currentConcern, lastingConcern, newConcern, reunited, sceneSettlesConcern } from "./lifeConcerns.js";
 import { distinctDiaryTitles } from "./diaryTitles.js";
 import { withRules } from "./kept.js";
 import { privacyOf, publicText, visibleRecord } from "./recordVisibility.js";
@@ -41,7 +42,7 @@ import { almanacFigure } from "./almanac.js";
 import { isActiveFeatureEnabled } from "./activeFeatures.js";
 import { FAME_SAID, OFFER_DAYS, TALKED, fameOf, gainedBy } from "./fame.js";
 import { FAR_BELOW, describeSkills, gapOf, hasSkills, leanOfGap, levelOf, normalizeSkills, withPractice } from "./skills.js";
-import { addGameDays, compareGameDates, diffGameDays, parseGameDate } from "./gameDates.js";
+import { addGameDays, compareGameDates, diffGameDays, isGameDate, parseGameDate } from "./gameDates.js";
 import { ageOn, companionIdentity, livesInWorld, personFromCast } from "./lifeWorld.js";
 import { clearMeetingFacts, factLines, normalizeFacts } from "./facts.js";
 import { normalizeApproached, normalizeIdeas, withApproached } from "./initiative.js";
@@ -182,7 +183,7 @@ const normalizeKnown = (raw) => {
     ...remembered(raw),
     ...companionIdentity(raw),
     ...(raw.pinned === true ? { pinned: true } : {}),
-    talk: keptTalk(list(raw.talk).map((line) => ({ ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, line?.me === true ? 600 : REPLY_LENGTH), date: clean(line?.date, 20) })).filter((line) => line.text)),
+    talk: keptTalk(list(raw.talk).map((line) => ({ ...privacyOf(line), ...(line?.declined === true ? { declined: true } : {}), me: line?.me === true, text: clean(line?.text, line?.me === true ? 600 : REPLY_LENGTH), date: clean(line?.date, 20) })).filter((line) => line.text)),
     // How they are, in a line, and whether they are an animal (AI/personSkills.js buildOthersRequest).
     ...(clean(raw.manner, 140) ? { manner: clean(raw.manner, 140) } : {}),
     ...(raw.animal == null && raw.speaks !== true && isBeast(clean(raw.is, 80)) ? { animal: true } : {}),
@@ -255,6 +256,7 @@ const normalizeEntry = (raw, standings) => {
   return {
     ...privacyOf(raw),
     id: clean(raw.id, 80), date: clean(raw.date, 20), round: Math.max(0, sum(raw.round)), kind: DIARY_KINDS.includes(raw.kind) ? raw.kind : "plan", title, text: clean(raw.text, raw.kind === "start" ? OPENING_MOST : 1400),
+    ...(list(raw.unanswered).length ? { unanswered: list(raw.unanswered).map(name => clean(name, 60)).filter(Boolean).slice(0, 12) } : {}),
     ...(raw.kind === "days" && clean(raw.dayKind, 24) ? { dayKind: clean(raw.dayKind, 24) } : {}),
     ...(raw.kind === "days" && raw.dayKind === "goal" && clean(raw.goalQuestion, 240) ? { goalQuestion: clean(raw.goalQuestion, 240) } : {}),
     ...(raw.kind === "days" && raw.dayKind === "routine" && typeof raw.routineKey === "string" && /^[\w:.-]{1,64}$/.test(raw.routineKey) ? { routineKey: raw.routineKey } : {}),
@@ -319,6 +321,9 @@ export const normalizePerson = (raw) => {
     ...(list(raw.sheet).length ? { sheet: list(raw.sheet).map((line) => ({ ...privacyOf(line), key: clean(line?.key, 30), value: clean(line?.value, 160) })).filter((line) => line.key && line.value).slice(0, 14) } : {}),
     ...(raw.gauges && typeof raw.gauges === "object" && Object.keys(raw.gauges).length ? { gauges: Object.fromEntries(Object.entries(raw.gauges).slice(0, 5).map(([name, value]) => [clean(name, 30), mark(value, 80)])) } : {}),
     age: Math.max(0, Math.min(1000, sum(raw.age))), work: clean(raw.work, 160), lives: clean(raw.lives, 200), trouble: clean(raw.trouble, 340),
+    ...(clean(raw.trouble) && isGameDate(raw.troubleSource?.date) ? { troubleSource: {
+      date: raw.troubleSource.date, page: clean(raw.troubleSource.page, 80), line: Math.max(0, sum(raw.troubleSource.line)),
+    } } : {}),
     health: mark(raw.health, 80), mood: mark(raw.mood, 60), money: normalizeMoney(raw.money),
     people: contacts.slice(0, PEOPLE_MOST),
     ...(archive.length ? { archive } : {}),
@@ -400,6 +405,9 @@ export const wasThere = (entry, name, person) => {
   if (!name || !visibleRecord(entry)) return false;
   const lines = list(entry.lines);
   if (!lines.every(visibleRecord)) return false;
+  // A letter someone could not receive remains in the sender's diary.
+  // The recipient's name on the envelope is not evidence they witnessed it.
+  if (list(entry.unanswered).some(who => fold(who) === fold(name))) return false;
   if (entry.who === name || lines.some(line => !line.me && line.who === name)) return true;
   if (entry.who || lines.length || entry.kind === "heard" || !entry.you) return false;
   const prose = nameWords(String(entry.text ?? "").replace(/“[^”]*”|«[^»]*»|"[^"]*"|「[^」]*」/gu, " "));
@@ -944,7 +952,10 @@ export const stoppedAt = (lived, { from = "", to = "", asked = 0 } = {}) => {
 // The pages of a chain (AI/personChain.js) are told to "you", keep the order they were written in, and the last of them may leave something
 // to be done.
 const NTH_LAST = 99;
-const chained = (one) => (one.nth === undefined ? {} : { nth: one.nth, you: true, ...(one.joke ? { joke: one.joke } : {}), ...(one.spot ? { at: one.spot } : {}), ...(list(one.could).length ? { could: one.could } : {}) });
+const chained = (one) => ({
+  ...(list(one.unanswered).length ? { unanswered: one.unanswered } : list(one.plan?.unanswered).length ? { unanswered: one.plan.unanswered } : {}),
+  ...(one.nth === undefined ? {} : { nth: one.nth, you: true, ...(one.joke ? { joke: one.joke } : {}), ...(one.spot ? { at: one.spot } : {}), ...(list(one.could).length ? { could: one.could } : {}) }),
+});
 
 // ---- What a period leaves behind -----------------------------------------------------------------
 
@@ -1128,12 +1139,16 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   // A stop, take-back or replay can omit the page that settled a worry.
   const proof = lived?.resolvedConcern;
   const reassured = proof?.concern === person.trouble && proof?.quote && written.some(entry =>
-    entry.date === proof.date && visibleRecord(entry) && entry.text?.includes(proof.quote));
+    entry.date === proof.date && visibleRecord(entry) && entry.text?.includes(proof.quote))
+    && reunited({ ...person, people, archive, diary: [...person.diary, ...written] }, to, proof);
+  const employed = after.work === "new" && !lastingConcern(person.trouble)
+    && /\b(?:unemployed|jobless|out of work|(?:find|finding|looking for|need|needs) (?:a job|work|employment))\b/iu.test(person.trouble)
+    && !/\b(?:and|or|safety|missing|whereabouts)\b/iu.test(person.trouble);
   const next = normalizePerson({
     ...withApproached(withHoursTold(person, written), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     archive, work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
-    ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" || reassured ? "" : person.trouble),
+    ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (employed || reassured ? "" : person.trouble),
     asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
     // (They go on with what is theirs, too; and what they feel goes back, with time, to what it is between them:
     // a father who had been asked for some free mornings could not stand his son a month later.)
@@ -1151,7 +1166,14 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const final = next.archive?.length ? withNamedAgain(next, written.map((entry) => pageTold(entry, 2400)).join("\n"), { date: to }) : next;
   // A period may include several unrelated events. Do not attribute every
   // gain to the last event or expose a private briefing in the summary.
-  return withChanges(person, final, to, written.length === 1 && visibleRecord(written[0]) ? written[0].title : "");
+  const landed = withChanges(person, final, to, written.length === 1 && visibleRecord(written[0]) ? written[0].title : "",
+    { profile, from, verdict: after.gauges });
+  // Only the surviving, dated page can raise a new concern on a replay.
+  // An unresolved problem takes priority over a proposed replacement.
+  if (landed.trouble || !lived?.newConcern?.quote) return landed;
+  const source = landed.diary.findLast(page => page.date === lived.newConcern.date && compareGameDates(page.date, to) <= 0
+    && written.some(one => one.id === page.id) && newConcern(lived.newConcern.quote, page));
+  return source ? currentConcern(landed, { ...landed, trouble: lived.newConcern.quote }, to, [source]) : landed;
 };
 
 // What they feel goes back, with time, to what it is between them; and that itself moves to where they have been: after a troll, a dragon
@@ -1268,7 +1290,7 @@ const hiredAs = (person, money, { work, pay, beside }) => (sameWork(person.work,
 
 // The page of the diary they stepped into, after one more turn of it (AI/personScene.js readScene): the
 // lines go on the page, and once it has ended, so does how it went.
-export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {}) => {
+export const withSceneBeat = (person, { entryId, said, beat }, { date = "", profile } = {}) => {
   const entry = person.diary.find((one) => one.id === entryId);
   if (!isOpenPage(person, entry) || !beat?.lines?.length) return person;
   let { money } = person;
@@ -1289,6 +1311,10 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
     ...stood, ...(over ? decidedMatch(person, entry, beat.winner, went) : {}), ...(hangs && !over ? { hangs } : {}), lines, could: over ? [] : list(beat.could), alone: beat.alone === true, ...(entry.kind === "plan" && over ? { went } : {}), ...(over ? { over: true, turned: beat.changed } : { now: beat.changed }), ...(paid ? { money: (entry.money ?? 0) + paid } : {}),
     ...(beat.who && (!entry.who || (met?.was && fold(met.was) === fold(entry.who))) ? { who: beat.who } : {}), feels: Math.max(-20, Math.min(20, (entry.feels ?? 0) + (beat.who && (!entry.who || entry.who === beat.who) ? feels : 0))),
   };
+  // A reviewer cannot dismiss grief, or declare a missing person safe
+  // without a return in the visible part of this very exchange.
+  const updatedConcern = beat.concern && beat.concern !== "unchanged"
+    && sceneSettlesConcern(person, next, lines.length - beat.lines.length);
   const changed = normalizePerson({
     ...person, money, ...(hangs && over && entry.match ? afterMatches(person, [next], date || entry.date) : {}), ...(clean(beat.work) ? hiredAs(person, money, beat) : {}),
     diary: person.diary.map((one) => (one === entry ? next : one)),
@@ -1297,14 +1323,14 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
     asks: [...person.asks.filter((ask) => !(fold(ask.who) === fold(beat.who || entry.who) && ask.date === entry.date)), ...(beat.ask && (beat.who || entry.who) && over ? [{ who: beat.who || entry.who, text: beat.ask, date }] : [])],
     // (What ended well or badly is no longer waited for.)
     pursuits: over && entry.kind === "plan" && beat.ends !== "part" ? person.pursuits.filter((one) => fold(one.text) !== fold(splitWords(entry.plan).filter(({ kind }) => kind !== "note").map(({ text }) => text).join(" "))) : person.pursuits,
-    ...(beat.concern && beat.concern !== "unchanged" ? { trouble: beat.concern === "resolved" ? "" : clean(beat.concern, 340) } : {}),
+    ...(updatedConcern ? { trouble: beat.concern === "resolved" ? "" : clean(beat.concern, 340) } : {}),
     // (Whoever is hurt lies in bed, limps or is bandaged, and those who write the next days know it: healthWord.)
     ...(HURTS[beat.hurt] ? { health: mark(Math.max(8, person.health - HURTS[beat.hurt]), person.health), ...(HURTS[beat.hurt] > 20 ? { trouble: clean(`Hurt on ${date || entry.date}: ${beat.injury || beat.changed || entry.title} It has to heal.`, 340) } : {}) } : {}),
     // A partial resolution can just mean that the other person left.
     // Closing the page alone says nothing about the player's mood.
     mood: person.mood + (beat.ends === "well" ? 8 : beat.ends === "ill" ? -6 : 0),
   });
-  return withChanges(person, changed, date || entry.date, entry.title);
+  return withChanges(person, changed, date || entry.date, entry.title, { profile });
 };
 // What still hung in the balance has ended: { went, told } (AI/personScene.js readEnd), or, where they left it alone, as it would have.
 // A plan attached to an open story is decided there. Otherwise the same

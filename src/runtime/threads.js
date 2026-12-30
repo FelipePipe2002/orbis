@@ -8,9 +8,11 @@
 import { addGameDays, compareGameDates, diffGameDays, isGameDate } from "./gameDates.js";
 import { castOf, isAlive, isFar, isLost } from "./lifeWorld.js";
 import { privacyOf } from "./recordVisibility.js";
+import { passingTask } from "./lifeConcerns.js";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const fold = (value) => String(value ?? "").toLowerCase();
+const current = (one, date) => !one.opened || !date || compareGameDates(one.opened, date) >= 0 || !passingTask(one.what);
 const clean = (value, most = 200) => {
   const said = String(value ?? "").replace(/\s+/g, " ").trim();
   if (said.length <= most) return said;
@@ -25,7 +27,8 @@ export const QUIET_DAYS = 14;
 const OLD_DAYS = 28;
 
 // Those that have to do with one of these people: all that a talk or a scene can have settled.
-export const threadsWith = (person, names) => list(person?.threads).filter((one) => names.some((name) => { const first = fold(name).split(" ")[0]; return fold(one.who).includes(first) || fold(one.what).includes(first); }));
+export const threadsWith = (person, names) => list(person?.threads).filter((one) => current(one, person.diary?.at(-1)?.date)
+  && names.some((name) => { const first = fold(name).split(" ")[0]; return fold(one.who).includes(first) || fold(one.what).includes(first); }));
 
 // { id, what, who, due, else, stands, opened, touched }. `else`: what happens if nothing is done; `stands`: how it stands. `was`: the
 // lines of a save from before they were records.
@@ -85,9 +88,10 @@ export const remoteNote = who => ` (${who} is somewhere else. Only by news or a 
 // Those whose day comes in these days, or has gone by without a word.
 export const dueThreads = (person, { from, to, life, storyNow }) => list(person?.threads).filter((one) => one.due && compareGameDates(one.due, to) <= 0)
   .map((one) => ({ ...one, on: compareGameDates(one.due, from) > 0 ? one.due : addGameDays(from, 1) }))
-  .filter(one => threadReach(person, one, { life, storyNow, date: one.on }) !== "unreachable").sort((a, b) => compareGameDates(a.on, b.on));
+  .filter(one => current(one, one.on) && threadReach(person, one, { life, storyNow, date: one.on }) !== "unreachable").sort((a, b) => compareGameDates(a.on, b.on));
 // The one that has been left alone for longest, long enough to come up again; or null.
 export const quietThread = (person, { date, life, storyNow, on = date }) => list(person?.threads)
+  .filter(one => current(one, date))
   .filter(one => !one.due && one.touched && ((diffGameDays(one.touched, date) ?? 0) >= QUIET_DAYS || (diffGameDays(one.opened, date) ?? 0) >= OLD_DAYS))
   .sort((a, b) => compareGameDates(a.touched, b.touched))
   .find(one => ["near", "remote"].includes(threadReach(person, one, { life, storyNow, date: typeof on === "function" ? on(one) : on }))) ?? null;
@@ -96,7 +100,7 @@ export const quietThread = (person, { date, life, storyNow, on = date }) => list
 // have consequences. Those left out keep their day for the next turn.
 export const withDayTold = (person, ids, date, verdicts = []) => {
   const over = new Set(verdicts.filter(one => one.is === "over").map(one => one.id));
-  const threads = list(person.threads).filter(one => !over.has(one.id)).map(one => ids.includes(one.id)
+  const threads = list(person.threads).filter(one => !over.has(one.id) && current(one, date)).map(one => ids.includes(one.id)
     ? { ...one, ...(one.due ? { pastDue: one.due } : {}), due: "", else: "", opened: date, touched: date }
     : one);
   return { ...person, threads };
@@ -105,8 +109,9 @@ export const withDayTold = (person, ids, date, verdicts = []) => {
 // `found` (AI/personThreads.js readThreads): { old: { id: { over, moved, stands, due, else? } }, fresh: [{ what, who, due, else }] }, or null
 // where nothing could be read: then they stay as they are, and are gone through the next time. `round`, `date`: up to where was read.
 export const withThreadsRead = (person, found, { round, date, played = false }) => {
-  if (!found) return person;
-  const kept = list(person.threads).flatMap((one) => {
+  const active = list(person.threads).filter(one => current(one, date));
+  if (!found) return active.length === list(person.threads).length ? person : { ...person, threads: active };
+  const kept = active.flatMap((one) => {
     const now = found.old?.[one.id];
     if (now?.over) return [];
     // (A day that has gone by while something was done about it is no day any more.)
@@ -116,7 +121,8 @@ export const withThreadsRead = (person, found, { round, date, played = false }) 
     const who = one.who || (list(person.people).find((other) => fold(one.what).includes(fold(other.name).split(" ")[0]))?.name ?? "");
     return [{ ...one, who, due, ...(!due && one.due ? { pastDue: one.due } : {}), else: one.else || now?.else || "", ...(now?.moved ? { touched: date, ...(now.stands ? { stands: now.stands } : {}) } : { touched: one.touched || date }), opened: one.opened || date }];
   });
-  const fresh = list(found.fresh).map((one, index) => ({ stands: "", ...one, id: `t${round}${played ? "p" : ""}-${index + 1}`, opened: date, touched: date }));
+  const fresh = list(found.fresh).map((one, index) => ({ stands: "", ...one, id: `t${round}${played ? "p" : ""}-${index + 1}`, opened: date, touched: date }))
+    .filter(one => !passingTask(one.what));
   // (Too many: the one without a day that nobody has touched for longest goes first.)
   const all = [...kept, ...fresh];
   const least = [...all].sort((a, b) => Number(Boolean(a.due)) - Number(Boolean(b.due)) || compareGameDates(a.touched, b.touched)).slice(0, Math.max(0, all.length - THREADS_MOST));
@@ -125,6 +131,7 @@ export const withThreadsRead = (person, found, { round, date, played = false }) 
 
 // Each in one line, for whoever writes or speaks. (`else` is not told: it would happen on the next page.) `day`: how a date is said.
 export const threadLines = (person, { day = (date) => date, date = "", on = date, life, storyNow } = {}) => list(person?.threads).flatMap((one) => {
+  if (!current(one, on || person.diary?.at(-1)?.date)) return [];
   const reach = threadReach(person, one, { date: on, life, storyNow });
   if (reach === "unreachable" || (reach === "wait" && !one.due)) return [];
   const deadline = one.due || one.pastDue;

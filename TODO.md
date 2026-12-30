@@ -11,67 +11,7 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P9. Verify what happened in a scheduled event, separately from who saw it
-
-The cast calendar now gates linked facts on the recorded outcome. A recap can still contradict that outcome. In one archived ending the narrator called a destroyed object hidden. Check each consequence against the outcome without revealing its cause.
-
-On Christmas Day Harry looked into the mirror and saw only himself. On the 27th Nell revisited a bathroom instead of the empty classroom and still saw nothing. The world marked the mirror story complete as written, although the resolution never established the family encounter. At the next discovery, a book described a cure for death. A question to Hermione recovered the distinction between long life and resurrection.
-
-- Let authors give an event a short list of outcomes, the names and places that must stay consistent and conditions under which things can change. Distinguish a player who missed something from an event that ran differently. Do not put the hidden explanation in a witness's diary.
-- Check the same event from the view of a participant, a bystander and a character away for the holidays. Include one branch changed by the player. Verify the next visit, the world record and what a witness remembers. Keep the narrative free to vary how the outcome comes about.
-
-During nine interventions under the trapdoor the party reached the right rooms. Chess turned into a six-sided game where kings moved first and sacrificing the king seemed viable. The page ended with Harry hurt in Ron's place and no further turn available. Let a preset describe the rules and dependencies of a challenge. Preserve an earned departure from the expected outcome and let the player respond to immediate danger before moving to the next date. Check both a game of skill and a physical rescue.
-
-### P10. Stop asking the writer to do things the reader rejects
-
-The local 35B run through 8 February took 46 prose calls for 14 pages. Replies took 231 seconds including 119 seconds for 32 retries. Replaying the saved drafts reproduced all 14 selections. Of 41 strict attempts, 26 failed to parse as playable prose and 13 missed the style threshold. Five relaxed attempts followed. The outline said “you agree” on eight pages and “you promise” on one, while the reader protects the player's choice. All five rejected copies were visits. Draco's final ink delivery repeated a private motive twice, despite an earlier, better draft being readable on a second pass.
-
-- Keep proposed choices open in the outline. Give the writer the visitor's public action separately from private motives. Explain the specific problem in the next request when a page is rejected.
-- Compare all eligible drafts under the same rules before selecting a fallback. Keep hard checks for time, distance, identity, privacy and player decisions. Benchmark drafts per page, wait time and the final stories on a student game and another setting, including a visit, a letter and a decision the player has already made.
-
-### P11. Give everyday events the same limits as the named cast
-
-On 20 July an anonymous owl delivered a letter and held a conversation. A different draft kept the owl silent and let Dad speak. The preset describes the bird's behaviour but never makes it a contact. A holiday plan also got a reply from someone whose mail was being intercepted.
-
-- Scene-specific animal speech is checked in the outline, page, follow-up, rewrite and fallback. Check a speaking device and a human messenger sharing the same description across overlapping scenes.
-- Interrupted mail can now block replies without blocking visits or revealing why. Verify what each side remembers across a long skip, including a second delivery route and a letter sent before the interruption ends.
-
-### P12. Check recaps against the speakers and stop recycling props
-
-After the September pitch confrontation the recap said Nell insulted Draco, then quoted Draco saying those words to Nell. Ron's broken wand and the consequence of using it were missing. In Defence class a lens cap from a March encounter was still in her hand in September. The newspaper headline “The Flying Car and the Flying Car” passed the title checks.
-
-- After the duel, the saved plan said a Shield Charm succeeded. On the page a fire spell singed another pupil. Settle the actual spell, target and result, including hazards and mistakes. The lesson cannot award a technique only present in an earlier outline.
-- Compare the recap with the most recent speaker and action lines. Keep the target, speaker and effects distinct. Verify insults, apologies and promises in both directions. Preserve consequences of a broken item until repaired.
-- Keep the literal text of a signed note accessible after delivery. On the last night of the second year the player signed a note for new pupils. The final writer received the name correctly but omitted it in the page. Verify that the recipient can read the actual note later, with the right sender, even if the narrator abbreviated it.
-- Preserve ordinary objects across conversation, actions and scenes. Nell's hand-drawn guide and a famous enchanted map are two different objects. Confirm that a shared word cannot move one item's history, powers or owner to another. Check two ordinary copies of a key or photograph as well.
-- Separate an object being owned, carried or physically in use. Put props down between unrelated scenes. Check title repetitions inside a single title as well as across the diary. Include an actual contest, a misfired spell and an everyday workshop accident.
-
-### P13. Track temporary conditions resulting from story events
-
-On 15 February the game put the same injured student back in the hospital wing using a five-month-old statement. On the 18th he explicitly denied a fracture in chat. Compare the current condition used by the next scene to the latest reliable evidence. A minor injury need not become a lifetime diagnosis. A lasting condition should not disappear just because time passed.
-
-The morning after Halloween the game made a petrified cat chase a drawing. Her owner's profile said she always accompanied him. The preset described the attack but only supplied a generic fact about pupils. The same year several named patients lack a recovery date, and Harry told Nell that Lockhart fixed his arm just after losing the bones.
-
-- Let an author link a participant's condition to a public outcome, with its own end event or date. Include named animals, bystanders and people without a playable start. Offer a preview of contradictory standing descriptions and missing participants. Let an injured student in a bed still receive a visitor when appropriate.
-- When someone returns, reconcile their own memories with the public news and the period they missed. A recovering student was caring for another patient in the library while both were immobilised. Her reply initially announced a prison escape two months early. A different draft was rejected for mentioning a teacher from the question and a headmaster named in that day's public news. Test fact by fact for confidentiality while still keeping actual private information out.
-- Resolve a new condition only when the outcome happens, and only for those affected. Include the visible effect in relevant conversations, recaps and scenes, even on the day of the incident. Test a prevented attack, a visit, a conversation about the victim, a skip across the cure and undoing a rescue. Nobody should learn the hidden cause in the process.
-
-### P14. Let concerns and temporary tasks end when the situation changes
-
-From 13 September 1991 through 31 May 1993 Nell's current worry stayed “Harry Potter's safety after he ran into the Forbidden Forest”. She studied, celebrated birthdays and played chess with him in that time. The game also kept a poltergeist watching the group “for five minutes” as an active threat weeks later. Her Magic, Rest and Composure stayed at 100, 98 and 100 for six consecutive advances around the attacks.
-
-- A named safety concern can now clear when the reviewed diary shows the person back. Extend this to worries and short tasks with a source moment before the reviewed pages. Check evidence after a skip and distinguish immediate danger from lasting fear or grief.
-- Check whether a preset's gauges reflect genuine costs, strain, recovery and practice over both short and long advances. Compare the same pupil after an exhausting rescue, a quiet week and a holiday. Avoid charging the player for someone else's injury. Show why a value moved or stayed at its cap.
-- Verify that a new concern can take over after a reunion, that an unresolved concern survives and that undoing the reunion restores the earlier state.
-
-### P1. Show who can learn about each story event
-
-An author can name the people present, but an unrelated character can miss an event entirely. A test with two story points gave an uninvolved newcomer no public account of either. The opening request can also carry the next event’s private explanation before the player is meant to learn it. That is a prompt exposure risk. The test did not establish that the player saw the secret.
-
-- In `LifeWorldEditor.jsx`, offer an optional public account and a preview for a participant, a friend and a stranger. Flag a pause with no eligible participant. Reuse the existing visibility rules in `lifeWorld.js`, `personJoins.js` and `personStory.js`.
-- Check what individual bystanders can infer as well as what they saw. In the second year the player asked where a friend wanted to go. He supplied the name of the creature another character had identified privately. Test when a different friend learns the answer from the evidence, and when the same conversation stays inconclusive.
-- Keep unrevealed explanations out of the opening and fallback prompts in `gameplay.js` when the visible information is sufficient.
-- Done when the editor can save and reopen the distinction, a participant gets their scene, a stranger sees only the public account on or after the date, and a private event stays private. Verify both prompts and the saved results in a fresh campaign.
+None at present.
 
 ## Set aside
 

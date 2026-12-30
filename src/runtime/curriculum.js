@@ -3,6 +3,7 @@ import { stageAt, within } from "./castProfile.js";
 import { enrolledAt } from "./courseChoices.js";
 import { compareGameDates, isGameDate } from "./gameDates.js";
 import { publicRecord, publicText } from "./recordVisibility.js";
+import { failedDemonstration, misfire } from "./performedAction.js";
 import { weekdayAt, WEEKDAYS } from "./week.js";
 
 const list = value => Array.isArray(value) ? value : [];
@@ -236,10 +237,9 @@ export function lessonProblem(life, person, date, text, { focus = "", exam = fal
 
 // Only the performed action in the visible narrative counts. Exclude
 // the outline, headline, claims in dialogue and the player's own orders.
-function evidence(entry) {
+function narrationOf(entry) {
   const narration = list(entry.lines).filter(line => publicRecord(line) && !line.me && !line.who).map(line => publicText(line.says));
-  const text = list(entry.lines).length ? narration.join("\n") : publicText(entry.text);
-  return sentences(text.replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " "));
+  return list(entry.lines).length ? narration.join("\n") : publicText(entry.text);
 }
 
 const observer = /\b(?:you (?:watch|see|observe|study|are shown)|demonstrates?|shows you how|in front of you)\b/iu;
@@ -273,7 +273,7 @@ function performance(lesson, words, index) {
     }
   }
   if (!did) return observer.test(line) ? { state: "seen", detail: line } : null;
-  const result = partial.test(detail) ? "partial" : unsuccessful.test(detail) ? "failed" : mastered.test(detail) || success.test(detail) ? "passed" : "";
+  const result = words.slice(start, end).some(misfire) ? "failed" : partial.test(detail) ? "partial" : unsuccessful.test(detail) ? "failed" : mastered.test(detail) || success.test(detail) ? "passed" : "";
   const credit = result === "passed" && mastered.test(detail) && (lesson.active || lesson.graduate || lesson.state === "mastered");
   return { state: credit ? "mastered" : "attempted", result, detail };
 }
@@ -295,15 +295,18 @@ export function withLearning(person, life, entries) {
   const learning = learningRecord(person.learning).filter(row => !incoming.has(row.source));
   for (const entry of [...entries].filter(publicRecord).sort((a, b) => compareGameDates(a.date, b.date))) {
     if (!entry.id || !isGameDate(entry.date) || /^after-/u.test(entry.id) || !["story", "opening", "days", "people", "next", "plan"].includes(entry.kind)) continue;
-    const raw = evidence(entry);
+    const narration = narrationOf(entry);
+    const raw = sentences(narration.replace(/“[^”]*”|"[^"]*"|«[^»]*»/gu, " "));
+    const demo = failedDemonstration(narration);
     const body = raw.join(" ");
-    if (!lessons.some(lesson => named(lesson, body))) continue;
+    if (!demo && !lessons.some(lesson => named(lesson, body))) continue;
     const narrative = raw.map(line => addressed(person, line));
     const exam = testing.test(body) || testing.test(entry.title);
     const words = exam ? assessed(narrative) : narrative;
     if (!words.length) continue;
     for (const lesson of courses(life, { ...person, learning }, entry.date)) {
-      const found = evidenceOf(lesson, words);
+      const found = evidenceOf(lesson, words) || (!exam && demo && lesson.aliases.some(alias => fold(alias) === fold(demo.name))
+        ? { state: "attempted", result: "failed", detail: demo.detail } : null);
       if (!found) continue;
       const blocked = lessonProblem(life, { ...person, learning }, entry.date, found.detail, { exam });
       if (blocked && found.state !== "seen") continue;

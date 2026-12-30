@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-outcomes",
+    kind: "minor",
+    date: "2027-01-29",
+    banners: [{
+      title: "When a story takes a different turn",
+      items: [
+        "Preview what witnesses, friends and strangers learn about an event.",
+        "Set possible endings, challenge rules and when an injury heals.",
+        "A visitor can ask for help and leave the answer to you.",
+        "Recaps keep speakers straight. Delivered notes keep your signature.",
+        "A reunion can settle a worry. Later danger can bring it back.",
+        "See how effort and rest affect you, even at the limit.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-keyboard",
     kind: "minor",
     date: "2027-01-28",

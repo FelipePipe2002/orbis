@@ -11,7 +11,10 @@
 // thing of their own, what they are bad at. Then they are told a few at a time, each with the pages before it in view. (Asked to plan them
 // itself, the 35B took a minute for a list in which dinner came before the train; asked only to write, it wrote.)
 import { historyOn } from "../../runtime/sceneCalendar.js";
-import { sceneDays, sceneProblem } from "./sceneChecks.js";
+import { trimHeadline, unpairedQuotes } from "../../runtime/diaryTitles.js";
+import { lastingConcern, newConcern } from "../../runtime/lifeConcerns.js";
+import { exposedMotive, openOutline, rightMeetingTime, wroteDecision } from "./pageIntent.js";
+import { sceneDays, sceneProblem, headlineProblem } from "./sceneChecks.js";
 import { studentOn } from "./lessonScenes.js";
 import { animalFocus, animalGuide, animalPassage } from "./animalIdentity.js";
 import { conflictsWithRecord } from "./pageDetails.js";
@@ -34,7 +37,7 @@ import { practiceLimits } from "./pageLimits.js";
 import { downtime } from "./personDowntime.js";
 import { goalDue, publicPages } from "./personVariety.js";
 import { rightDays, thereWrongly } from "./personSlips.js";
-import { dayName, inLanguage, pick, record, resolvedStory, spoken, text, whole, words, worldLine } from "./personRequest.js";
+import { concernField, dayName, inLanguage, pick, record, resolvedStory, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 export const PERSON_PAGES_TASK = "personPages";
 export const PERSON_LEFT_TASK = "personLeft";
@@ -100,12 +103,13 @@ export const toYou = (told, { name }) => {
 };
 const pageToYou = (told, you) => you ? toYou(told, you) : told;
 // Somebody has an idea, and comes with it (personInitiative.js). It is theirs: they begin it, and the player has not looked for it.
-const comesBy = (person, { who, idea, back }) => `${who}, ${idea.is || isOf(person, who) || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}has something in mind, and comes to you with it; you have not looked for it. ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.why ? `(Why, for you alone, and nobody says it: ${idea.why}) ` : ""}${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : !idea.is && person.people.some((one) => one.name === who && one.animal && !one.speaks) ? "It does not say a word: what it wants one sees by what it does, and it waits for you." : "They say it in their own words and mean you, and wait for what you say."}${back ? ` Something old between you is touched in it: ${back.text}` : ""}`;
+const VISIT = "has something in mind, and comes to you with it; you have not looked for it.";
+const comesBy = (person, { who, idea, back }) => `${who}, ${idea.is || isOf(person, who) || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}${VISIT} ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : !idea.is && person.people.some((one) => one.name === who && one.animal && !one.speaks) ? "It does not say a word: what it wants one sees by what it does, and it waits for you." : "They say it in their own words and mean you, and wait for what you say."}${back ? ` Something old between you is touched in it: ${back.text}` : ""}`;
 // A new visitor has their own description and can share a name with an
 // animal. Only use the established visitors to decide who can speak.
 const visitBeat = (person, act, index) => {
   const { who, idea, date } = act;
-  const beat = { id: `a${index}`, date, hour: HOUR_OF[idea.part], told: comesBy(person, act) };
+  const beat = { id: `a${index}`, date, hour: HOUR_OF[idea.part], told: comesBy(person, act), ...(idea.why ? { motive: idea.why } : {}) };
   if (!idea.is) beat.visitors = [who, ...(idea.along ? idea.along.split(/[,、，&]|\band\b/iu) : [])];
   return beat;
 };
@@ -140,7 +144,7 @@ function beforeEvent(plan, points) {
 
 export const beatsOf = (person, { plans = [], acts = [], news = [], points = [], letters = [], balance = person.money } = {}) => [
   ...letters.map((one, index) => ({ id: `o${index}`, date: one.date, told: `Word comes from ${one.who}${isOf(person, one.who) ? `, ${isOf(person, one.who)}` : ""}, by letter or as people there send word; you read it in the middle of something else, and some of it stands on the page: “${text(one.message, 300)}”` })),
-  ...points.map((point, index) => ({ id: `s${index}`, date: point.date, ...(point.scene ? { scene: point.scene } : {}), ...(HOUR_OF[point.part] !== undefined ? { hour: HOUR_OF[point.part] } : {}), told: `${point.where ? `${text(point.where, 120)}. ` : ""}${point.fetched ? `This concerns ${list(point.who).filter((who) => who !== person.name).slice(0, 3).join(", ")}, and they do not want to go into it without you: whoever of them is free to comes for you, says in a few hurried words what is going on and who is missing, and asks you to come along. ` : ""}${point.joined ? `It happens to ${list(point.who).filter((who) => who !== person.name).slice(0, 4).join(", ")}, and you are beside them: what they have found, hold or are asked stays theirs. ` : point.near === "mine" ? "" : "You are there, or near: "}${text(point.sight || point.seen, 900)}${point.near === "mine" && point.opens && !point.holds ? ` ${text(point.opens, 400)}` : ""}${point.settled ? ` And so it is settled: ${point.settled}` : ""}${point.plan ? ` ${setOutTo(point.plan)}` : ""}` })),
+  ...points.map((point, index) => ({ id: `s${index}`, date: point.date, ...(point.scene ? { scene: point.scene } : {}), ...(point.id ? { storyId: point.id, near: point.near, pause: point.holds ?? !!point.opens } : {}), ...(HOUR_OF[point.part] !== undefined ? { hour: HOUR_OF[point.part] } : {}), told: `${point.where ? `${text(point.where, 120)}. ` : ""}${point.fetched ? `This concerns ${list(point.who).filter((who) => who !== person.name).slice(0, 3).join(", ")}, and they do not want to go into it without you: whoever of them is free to comes for you, says in a few hurried words what is going on and who is missing, and asks you to come along. ` : ""}${point.joined ? `It happens to ${list(point.who).filter((who) => who !== person.name).slice(0, 4).join(", ")}, and you are beside them: what they have found, hold or are asked stays theirs. ` : point.near === "mine" ? "" : "You are there, or near: "}${text(point.sight || point.seen, 900)}${point.near === "mine" && point.opens && !point.holds ? ` ${text(point.opens, 400)}` : ""}${point.settled ? ` And so it is settled: ${point.settled}` : ""}${point.plan ? ` ${setOutTo(point.plan)}` : ""}` })),
   ...withPayments(plans, balance).map((plan, index) => ({ id: `p${index}`, date: plan.date, ...beforeEvent(plan, points), ...(plan.day ? { appointment: true } : {}), ...(plan.begins && plan.first ? { first: plan.first, begins: `You have set out to do this, in your own words: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” This is the first try, and no more than that: ${plan.begins}` } : {}), told: `${setOutTo(plan)}${plan.payment || ""}${plan.who ? ` It is mostly with ${plan.who}.` : ""}` })),
   ...acts.map((act, index) => (act.idea ? visitBeat(person, act, index) : { id: `a${index}`, date: act.date, told: `${act.who}${isOf(person, act.who) ? `, ${isOf(person, act.who)},` : ""} ${act.because ? `is let down by you. ${act.because}` : awayFrom(person, act.who) && !act.letter ? "lives in another town, and calls or writes, in the middle of something else." : act.letter ? `is somewhere else, and a letter comes from there, ${text(act.letter, 60)}: some of it is read, in their own words.` : "comes to you of their own accord, in the middle of something else."} It is about ${act.own ? `this, which has happened to them: ${act.own}` : `${act.about || "what they want"}${act.open ? `: “${text(act.open, 200)}”` : /^what this person wants/.test(act.about ?? "") ? `: ${text(list(person.people).find((one) => one.name === act.who)?.wants, 140)}` : ""}`}.${act.times ? ` What goes on there shows in it: ${act.times}` : ""}${act.back ? ` Something old between you is touched: ${act.back.text}` : ""}` })),
   ...news.map((piece, index) => ({ id: `n${index}`, date: piece.date, told: piece.time ? `${piece.time.level < 2 ? `It is over, or nearly: ${piece.time.name}. What was missing or closed is there again, bit by bit.` : `It is seen everywhere by now: ${piece.time.name}. ${piece.time.seen}`} Seen of it: ${list(piece.time.signs).join(" ")}${piece.time.them ? ` For you: ${piece.time.them}` : ""}` : `Word of this reaches you, ${piece.way}, in two or three versions of which one is exaggerated: ${text(piece.event.title, 160)}. ${text(piece.event.description, 260)}` })),
@@ -286,7 +290,7 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
   }
   // What a day has, one after the other: what is certain keeps its order, and the others stand between.
   const laid = [...load.keys()].sort(compareGameDates).flatMap((date) => {
-    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.scene ? { scene: beat.scene } : {}), ...(beat.visitors ? { visitors: beat.visitors } : {}), ...(beat.appointment ? { appointment: true } : {}), ...(beat.week ? { week: beat.week } : {}), ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
+    const [sure, loose] = [beats.filter((beat) => beat.date === date).map((beat) => ({ of: beat.id, date, told: beat.told, ...(beat.scene ? { scene: beat.scene } : {}), ...(beat.storyId ? { storyId: beat.storyId, near: beat.near, pause: beat.pause } : {}), ...(beat.visitors ? { visitors: beat.visitors } : {}), ...(beat.motive ? { motive: beat.motive } : {}), ...(beat.appointment ? { appointment: true } : {}), ...(beat.week ? { week: beat.week } : {}), ...(beat.hour !== undefined ? { at: beat.hour } : {}) })), free.filter((one) => one.date === date)];
     const all = [];
     while (sure.length || loose.length) { if (sure.length) all.push(sure.shift()); if (loose.length) all.push(loose.shift()); }
     let least = 0;
@@ -386,7 +390,7 @@ const sideways = "The great things of this world are seen from the side: through
 // for a list, and to throw away what comes to mind first, it had a page of his mother's notebook blown onto a boy's sleeve on the
 // platform, saw it as a bookmark at dinner, and opened a door with it at night. Left to think before it answers, it thought for two
 // minutes and never answered. Shown an example of an incident, a goat and forty cheeses, it had the cheeses at King's Cross.)
-const ideasAsked = (count) => `What happens in each of these ${count} events? ${count > 3 ? "One matter between people runs through at least three of them, and ends otherwise than it began. " : ""}What is certain stays as it is, and the incident happens within it. Call people by their names. No weather, no smells, no feelings. Answer with nothing but a numbered list, 1 to ${count}: for each ONE sentence of 30 to 45 words, built so: somebody wants something particular of somebody, BUT something comes in between that nobody would have guessed and that is just like these people, AND SO it ends in a way that leaves something behind: a promise with its day, a thing in the wrong hands, a secret that is now yours too, an invitation, a bet. Everything in it is a particular thing: not "a tool" but which one and whose, not "a dish" but what is in it and who hates it. Things people do; no feelings, no meaning, and nothing that says what it did to a relationship.`;
+const ideasAsked = (count) => `What happens in each of these ${count} events? ${count > 3 ? "One matter between people runs through at least three of them, and ends otherwise than it began. " : ""}What is certain stays as it is, and the incident happens within it. Call people by their names. No weather, no smells, no feelings. Answer with nothing but a numbered list, 1 to ${count}: for each ONE sentence of 30 to 45 words, built so: somebody wants something particular of somebody, BUT something comes in between that nobody would have guessed and that is just like these people, AND SO it ends in a way that leaves something behind: a request still waiting for your answer, a thing in the wrong hands, an invitation, news. Let other people make offers. Never say you agree, promise, accept, refuse, sign or decide unless your own action already does so. Everything in it is a particular thing: not "a tool" but which one and whose, not "a dish" but what is in it and who hates it. Things people do; no feelings, no meaning, and nothing that says what it did to a relationship.`;
 // A past draft, a recalled page, or even a description of a relative can
 // contain a private name. The writers of public events need only the alias.
 const publicRequest = (person, request) => !person.trueName ? request : {
@@ -489,7 +493,7 @@ export const readIdeas = (answer, events, person = null) => {
     if (isWrittenEvent(event)) return event;
     const idea = String(items.get(index + 1) ?? "").replace(/\*+/g, "").trim();
     const happens = toYou(text(idea.replace(/\b(?:BUT|AND SO|AND|SO)\b/g, word => word.toLowerCase()), 700), person ?? { name: "-" });
-    return { ...event, happens };
+    return { ...event, happens: exposedMotive(happens, event) ? "" : openOutline(happens, event) };
   });
 };
 
@@ -543,7 +547,7 @@ const pagesAsked = (at, count, language = "") => `Write ${count > 1 ? `the pages
 // them the days are over; `holds`: the moment they stop in, where they do; else `cliff`: "asks", or "happens".
 const sceneNotes = event => /^s\d/.test(event.of ?? "") && SET_OUT_ANYWHERE.test(event.told)
   ? event.told.replace(SET_OUT_ANYWHERE, "\nPlayer action (show the attempt, paraphrase the instructions):").replace(UNDECIDED, "")
-  : event.told;
+  : event.motive ? event.told.replace(VISIT, "starts the encounter. Visible action:") : event.told;
 export const buildPagesRequest = (person, events, { life, storyNow, plans = [], at = 0, soFar = [], written = [], last = false, holds = "", cliff = "asks", variety = "", resolved = "", settled = [], loose = [], before = [], others = [], country = "", from = "", facts = "", rules = "", language = "", quiet = animalFocus(person, events, others) } = {}) => publicRequest(person, {
   systemPrompt: [
     "You tell the days of one person in a life game, page after page, the way somebody with a good eye for people tells them across a table: in quick, plain, everyday words" + (styleOf(person) ? "" : ", with a dry sense of humour") + "; never one “and” after the other. The player is \"you\"; all of it is told in the present tense. Each page is ONE paragraph of 90 to 150 words, in sentences of different length. " + (quiet ? "Let actions carry this encounter. No dialogue is needed." : "It lives from what people say and do to each other: two to four times somebody speaks, inside the sentences, as people really talk, each in their own way, between “ and ”.") + " Only creatures explicitly allowed speech may talk. The notes say what happens; how it goes and what they say to each other you find yourself, and nothing of a note is copied out. What is certain in them is so on the page, in words of your own. Every sentence brings something that happens or is said; the place gets half a sentence. No ornament: no light, shadow, air, smell, sweat, hum or silence, nothing that is \"heavy\", nobody's eyes, voice or breath described. A page begins with how much later it is or with what goes on, never with the date, the weather, the light or the air. It ends on something seen or said, never on a feeling and never on what it means. Nobody's skill, trait or wish is named; it shows in what they do. People are called by their names as soon as you have heard them, and as you would call them: a child says Professor or Mr with the family name to a teacher, and the first name only to other children and at home. People are good company more often than not: they joke, share, gossip and ask after you, and whoever is short with you has a reason one can guess. Whoever has been on an earlier page is known and is not introduced again; what has been said there is not said again, but is picked up and held against somebody. One comparison on a page at most. What you feel is not told. Nobody has a phrase they say again and again.",
@@ -680,7 +684,7 @@ const copiedDraft = (title, lines, event) => {
   return copied(told.replace(/[“"][^”"]*[”"]/g, "")) || copied(event.happens);
 };
 
-export const readPages = (answer, events, { plans = [], at = 0, soFar = [], names = [], mute = [], strictAnimals = false, quiet = false, again = false, you = null, life, storyNow, earlier = [], minimum = 121, onIssue } = {}) => {
+export const readPages = (answer, events, { plans = [], at = 0, soFar = [], names = [], mute = [], strictAnimals = false, quiet = false, again = false, you = null, life, storyNow, earlier = [], minimum = 121, elsewhere = [], onIssue } = {}) => {
   // Before splitting the heading and prose, including on the relaxed retry.
   answer = asPublic(you, answer);
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
@@ -700,37 +704,64 @@ export const readPages = (answer, events, { plans = [], at = 0, soFar = [], name
   const read = [];
   const prior = [...soFar];
   return events.flatMap((event, index) => {
+    const reject = reason => { onIssue?.(reason); return []; };
     const [title = "", ...rest] = String(items.get(at + index + 1) ?? "").split(/\n+/).map((line) => line.replace(/^[#*\s]+|[*\s]+$/g, "")).filter(Boolean);
-    if (strictAnimals && animalSpeech(items.get(at + index + 1), sceneMutes(mute, life, event), quiet && Boolean(event.visitors?.length))) return [];
-    if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
+    if (!title || !rest.length) return reject("Start with the requested numbered headline. Write the complete paragraph on the next line.");
+    if (strictAnimals && animalSpeech(items.get(at + index + 1), sceneMutes(mute, life, event), quiet && Boolean(event.visitors?.length))) return reject("A silent creature spoke. Give it only physical reactions and keep the speaker clear.");
+    if (![title, ...rest].every(knows)) return reject("Names from an example slipped in. Use only people from this event.");
+    if (exposedMotive([title, ...rest].join(" "), event)) return reject("Keep the visitor’s private reason out. Show only the action and what is said aloud.");
+    if (copiedDraft(title, rest, event)) return reject("The draft copied the notes. Begin with what visibly happens and tell it in new words. Skip introductions and planning instructions.");
     const raw = pageToYou(toldToYou(rest.join("\n")), you);
     const student = studentOn(you, life, event.date, prior);
-    const issue = sceneProblem(life, student, event, raw, { prior, storyNow });
-    if (issue) { onIssue?.(issue); return []; }
-    if (plans.length && practiceLimits(you, event, plans).blocks(raw)) return [];
-    if (conflictsWithRecord(you, { ...event, text: raw }, life, prior)) return [];
-    if (absentOnPage(you, { date: event.date, text: raw, told: event.told }, life, storyNow) || !fitsCastQuotes(you, raw, { life, date: event.date, storyNow })) return [];
-    if (event.correspondents && thereWrongly(raw, event.correspondents).length) return [];
-    if (event.of === "opening" ? takesDecision(raw, event.premise ?? you?.opening ?? "", you) : answersForYou(raw, event.told ?? "")) return [];
-    const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;
-    if (meeting && entersMeetingName(rest.join(" "), meeting)) return [];
+    const issue = headlineProblem(life, event, title, storyNow, prior, you) || sceneProblem(life, student, event, raw, { prior, storyNow });
+    if (issue) return reject(issue);
+    if (plans.length && practiceLimits(you, event, plans).blocks(raw)) return reject("Keep to the practice and limits in the player’s action.");
+    if (conflictsWithRecord(you, { ...event, text: raw }, life, prior)) return reject("A detail contradicts the record. Check who is present, who has each object and what happened before.");
+    if (absentOnPage(you, { date: event.date, text: raw, told: event.told }, life, storyNow) || thereWrongly(raw, [...elsewhere, ...list(event.correspondents)]).length) return reject("Someone away appeared in person. Keep them away and show only established correspondence.");
+    if (!fitsCastQuotes(you, raw, { life, date: event.date, storyNow })) return reject("Check the speaker and what they could know or say at this point.");
+    if (event.of === "opening" ? takesDecision(raw, event.premise ?? you?.opening ?? "", you) : answersForYou(raw, event.told ?? "") || wroteDecision(raw, event)) return reject("The draft made a choice for the player. Show actions already given, then leave the next offer or question unanswered.");
+    const slot = event.week && you?.week?.hours.find((hour) => hour.id === event.week);
+    if (slot?.meeting && entersMeetingName(rest.join(" "), slot.meeting)) return reject("The name of the group is not a building. Use the agreed meeting place.");
+    if (!rightMeetingTime({ title, text: raw, date: event.date }, slot?.meeting, slot?.part)) return reject("The scene drifted in time. Use the scheduled hour and day throughout.");
     // Reject the draft as a whole, before removing sentences could leave
     // the player with half a conversation or a missing last question.
-    if (endingRepeated(rest.join(" "), [...earlier, ...soFar.map(page => page.text), ...read], event)) return [];
+    if (endingRepeated(rest.join(" "), [...earlier, ...soFar.map(page => page.text), ...read], event)) return reject("The ending repeated an earlier page. Finish with a new line of speech or action.");
     // (And on one page nothing twice, however short: a flatmate looked for his key and said forty times “I lost it,” he says.)
     const here = new Set();
     const own = event.of === "opening";
     const given = new Set(own || /^s/.test(event.of ?? "") ? [] : stems(`${event.told ?? ""} ${event.happens ?? ""}`));
     // (With its first sentence gone, or two of them, a page begins in the middle: “This is the best I can do,” he says, and nobody knew who.)
     let gone = 0;
-    const told = whole(sentencesOf(rightDays(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you), event.date)).filter((sentence, nth) => { const one = bare(sentence); if (talks.some((how) => how.test(sentence)) || (!again && echoes(sentence, given))) { gone += nth ? 1 : 2; return false; } if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false; if (STRANGERS.test(sentence) && !knows(sentence)) return false; here.add(one); if (one.length < 24) return true; if (said.has(one)) return false; said.add(one); return true; }).join(""), 1250, 1390);
-    if (tellsAgain(told, [...soFar.map((one) => one.text), ...read])) return [];
-    read.push(told);
-    if (told.length < minimum || isStuck(told) || (!again && (isChoppy(told) || (!own && gone >= 2)))) return [];
+    const told = whole(sentencesOf(rightDays(pageToYou(toldToYou(rest.join(" ").replace(SET_OUT, "")), you), event.date)).filter((sentence, nth) => {
+      const one = bare(sentence);
+      if (talks.some(how => how.test(sentence)) || (!again && echoes(sentence, given))) {
+        gone += nth ? 1 : 2;
+        return false;
+      }
+      if (/^(?:this is certain|it comes off|and so |so you have something of it|you have something of it|it is begun and )/.test(one) || (here.has(one) && one.length > 6)) return false;
+      if (STRANGERS.test(sentence) && !knows(sentence)) return false;
+      here.add(one);
+      return one.length < 24 || !said.has(one);
+    }).join(""), 1250, 1390);
+    if (tellsAgain(told, [...soFar.map((one) => one.text), ...read])) return reject("This retells a previous page. Start with what has changed since then.");
+    if (told.length < minimum) return reject("The paragraph was too short. Show a specific action, response and visible consequence.");
+    if (isStuck(told)) return reject("A phrase kept repeating. Say it once and move the scene forward.");
+    if (!again && !own && gone >= 2) return reject("The opening copied the notes. Skip the introduction and begin with a new sentence about the event.");
+    if (!again && isChoppy(told)) return reject("Too many clipped sentences. Connect each action naturally to the next and vary sentence length.");
     const changed = told !== raw && sceneProblem(life, student, event, told, { prior, storyNow });
-    if (changed) { onIssue?.(changed); return []; }
-    prior.push({ date: event.date, text: told });
-    return [{ ...event, title: text(title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, ""), 120).replace(/^["“]+|["”.\s]+$/g, ""), text: told }];
+    if (changed) return reject(changed);
+    const heading = title.replace(dayName(event.date), "").replace(event.hour ?? "", "").replace(/^[\s.,:;–—-]+/, "").replace(/^\d{1,2}[.):]\s*/, "").replace(/^\p{L}+,? \d{1,2} \p{L}+\s*[:–—-]\s*/u, "");
+    const headline = trimHeadline(text(heading, 120));
+    if (!headline || unpairedQuotes(headline)) return reject("Write a short, complete headline without quotation marks around it.");
+    // Removing a copied sentence or shortening a long passage can split a
+    // speaker's turn. Don't guess where the speech should end.
+    if (unpairedQuotes(told)) return reject("A quotation was cut off. Write shorter, complete lines of speech with opening and closing quotes.");
+    // Only accepted pages can make a later sentence a repetition.
+    for (const sentence of sentencesOf(told)) said.add(bare(sentence));
+    read.push(told);
+    prior.push({ ...event, text: told });
+    const { motive: _motive, ...visible } = event;
+    return [{ ...visible, title: headline, text: told }];
   });
 };
 
@@ -773,7 +804,7 @@ const abilityOf = (candidate, person, { skill }, pages, given) => {
 // The reviewer still decides whether this specific worry has ended.
 const safeReturn = (person, pages) => {
   const concern = person?.trouble;
-  if (!concern || publicText(concern) !== concern || !/\b(?:safety|whereabouts|missing|not returned)\b/iu.test(concern)) return null;
+  if (!concern || lastingConcern(concern) || publicText(concern) !== concern || !/\b(?:safety|whereabouts|missing|not returned)\b/iu.test(concern)) return null;
   const topic = bare(concern);
   const named = list(person.people).filter(one => one.name && includesPhrase(topic, bare(one.name)));
   if (named.length !== 1) return null;
@@ -800,7 +831,12 @@ const concernReview = (person, pages) => {
 };
 const concernResult = (answer, person, pages) => {
   const proof = answer?.concern === "resolved" && safeReturn(person, pages);
-  return proof ? { resolvedConcern: proof } : {};
+  const last = pages.at(-1);
+  const quote = newConcern(answer?.newConcern, last);
+  return {
+    ...(proof ? { resolvedConcern: proof } : {}),
+    ...(quote && last.date ? { newConcern: { date: last.date, quote } } : {}),
+  };
 };
 // What the last page leaves: who asks what, and what one could do. (What is still open: personThreads.js.)
 export const buildLeftRequest = (person, pages, { language = "", residence = null, steps = [], given, premise = "", authored = false } = {}) => ({
@@ -812,7 +848,7 @@ export const buildLeftRequest = (person, pages, { language = "", residence = nul
     } : {}),
     asks: words(0, 60, "Who asks you something at the end of the last page, by name. Empty if nobody does."),
     ask: words(0, 200, "What they ask, in the very words of the page. Else empty."),
-    ...(!premise && !authored ? concernReview(person, pages) : {}),
+    ...(!premise && !authored ? { ...concernReview(person, pages), newConcern: concernField("the final page’s visible narration") } : {}),
     ...Object.fromEntries(steps.flatMap(({ skill, at }, index) => {
       const dates = [...new Set(exercisesFor(pages, given, skill).map(one => dayName(one.date)))];
       return dates.length ? [[`ability${index + 1}`, words(0, 100,

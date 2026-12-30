@@ -4,6 +4,16 @@ From 24 to 25 December 2026: what the model is told, how long it may take, and h
 
 Everything was tried with `Qwen3.6-35B-A3B` on an RTX 3060, in Local AI Studio.
 
+## Checking a story after it is written
+
+The writer gets the visitor's outward action and a concrete correction when a draft fails. The reader rechecks all eligible drafts under the same rules before a fallback. Only style can relax. A different character, location, date, private motive or decision still disqualifies a page.
+
+The archived student run originally used 46 prose calls for 14 pages in 230.7 seconds. Replaying the saved drafts rejected two entire sets that chose for the player. A replay cannot request the corrected drafts. In the other archived sample the reader found all nine pages after 25 calls with 136.2 seconds of recorded call time, compared with 26 and 142.7 seconds originally.
+
+A fresh 35B advance on a copy of the December 25 checkpoint reached May 23. It saved and reloaded 15 entries. The 12 page-writing jobs used 36 drafts in 214.5 seconds, including 100.4 seconds on 24 retries. The full advance took 508.4 seconds before background work and 587.8 seconds through idle. The old trace stopped on February 8, so this is not a matched speed comparison. Three independent footballer cases took two drafts each and 23.6 seconds together through selection, with a visit, a letter and an already chosen signing.
+
+That advance exposed a legacy ending whose dialogue contradicted the expected result. On a fresh replay of the checkpoint, the free-form record kept the changed ending. A second copy with explicit evidence for the usual result established it on the page before confirming it. Separate live scenes checked an animal courier, a speaking human, a bedside visit, inference, signed notes and exertion. Replaying failed handoffs and recovery drafts caught pronouns and indirect descriptions that a single successful run missed.
+
 ## Transfers, meetings and project sites
 
 Replaying two local models on a workshop gift, loan and return kept the original date when asked the following month. One model needed another draft and still placed a returned compass nearby. A conversation agreeing to a Friday meeting left one weekly entry after a move. A declined invitation left none.

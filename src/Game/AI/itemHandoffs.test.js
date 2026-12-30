@@ -65,6 +65,20 @@ test("an unambiguous purchase updates only the buyer, never a bystander", () => 
   assert.deepEqual(land(person, [entry(bystander)], claim(bystander, other)).facts, person.facts);
 });
 
+test("two ordinary copies and a named object sharing a noun do not share custody", () => {
+  for (const noun of ["key", "photograph", "map"]) {
+    const facts = ["first " + noun, "second " + noun, "Explorer's " + noun].map((of, index) => ({ ...tool, id: String(index), of }));
+    const person = scenario({ facts });
+    const loan = item => land(person, [entry("You lend Ara Voss the " + item + ".")]).facts;
+    assert.deepEqual(loan(noun), person.facts);
+    assert.deepEqual(loan("second " + noun).map(row => [row.of, row.to]), [
+      [facts[0].of, ""], [facts[2].of, ""], [facts[1].of, friend],
+    ]);
+    const only = scenario({ facts: [facts[2]] });
+    assert.deepEqual(land(only, [entry("You lend Ara Voss the " + noun + ".")]).facts, only.facts);
+  }
+});
+
 test("a fresh owner fact uses the actual evidence day", () => {
   const person = scenario({ facts: [] });
   const fresh = { ...tool, origin: { date: first, page: "shop" } };

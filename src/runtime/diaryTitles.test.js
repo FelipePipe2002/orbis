@@ -65,3 +65,35 @@ test("even identical stories stay distinct, with labels, private pages and the o
   const privatePage = day("Kicking", "Never published.", { private: true });
   assert.deepEqual(distinctDiaryTitles([day("Kicking", "")], [...labels, privatePage]), [...labels, privatePage]);
 });
+
+test("repeated headline halves respect earlier pages and later unique headings", () => {
+  const duplicate = day("The Flying Van and the Flying Van", "Drivers seek answers.", { kind: "news" });
+  const other = day("La rivière — LA RIVIÈRE!", "L’eau monte.");
+  const similar = day("The Flying Van and the Flying Boat", "Two winners!");
+  assert.deepEqual(titles(distinctDiaryTitles([], [duplicate, other, similar])), ["The Flying Van", "La rivière", similar.title]);
+  assert.deepEqual(titles(distinctDiaryTitles([day("The Flying Van", "Earlier.")], [duplicate, other])), ["Drivers seek answers", "La rivière"]);
+  assert.deepEqual(titles(distinctDiaryTitles([], [duplicate, day("The Flying Van", "A sudden stop.")])), ["The Flying Van", "A sudden stop"]);
+});
+
+test("adding a clause to an earlier title still calls for a different detail", () => {
+  const old = day("The Queen Walks Away", "The queen leaves the board.");
+  const repeat = day("The Queen Walks Away, But the Problem Remains", "The bishop demands a hearing.");
+  const different = day("The Queen Walks Around the Board", "The queen comes back.");
+  const short = day("Tomorrow", "The sun rises.");
+  const next = day("Tomorrow, the Finals", "The sun sets.");
+  const pages = [repeat, different, short, next];
+  const expected = ["The bishop demands a hearing", different.title, short.title, next.title];
+  assert.deepEqual(titles(distinctDiaryTitles([old], pages)), expected);
+  assert.deepEqual(titles(distinctDiaryTitles([], [old, ...pages])), [old.title, ...expected]);
+  assert.equal(repeat.title, "The Queen Walks Away, But the Problem Remains");
+  const oldJP = day("将棋盤から女王が去る", "");
+  const jp = day("将棋盤から女王が去る、問題は残る", "駒は動かなかった。");
+  assert.deepEqual(titles(distinctDiaryTitles([oldJP], [jp])), ["駒は動かなかった"]);
+});
+
+test("excerpt headings keep quoted names and skip speech cut off at a comma", () => {
+  const prior = day("Workshop", "Doors open.");
+  const shown = day("Workshop", "The sign reads “Open”.");
+  const truncated = day("Workshop", "Sam says “Take the small one, and leave the rest of the oversized bolts in the toolbox on the shelf.” A screw rolls away.");
+  assert.deepEqual(titles(distinctDiaryTitles([prior], [shown, truncated])), ["The sign reads “Open”", "A screw rolls away"]);
+});

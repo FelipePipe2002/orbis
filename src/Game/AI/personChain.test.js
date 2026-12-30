@@ -51,6 +51,27 @@ test("waiting, hearsay and an unrelated return cannot settle a concern", () => {
     "Mina Lee has not returned.", "Mina Lee arrives tomorrow."]) keep({ ...page, text });
 });
 
+test("the final review can raise a witnessed new concern after a reunion, only while both moments stand", () => {
+  const trouble = "Worried about Mina Lee’s safety.";
+  const before = normalizePerson({ name: "Jo", ready: true, trouble, people: [{ name: "Mina Lee" }] });
+  const from = "2026-06-01", date = "2026-06-05";
+  const quote = "The only bridge to your village has collapsed.";
+  const pages = [{ date: "2026-06-03", title: "The gate", text: "Mina Lee comes back." },
+    { date, title: "The road home", text: quote }];
+  assert.match(buildLeftRequest(before, pages).tool.schema.properties.newConcern.description, /final page/);
+  const got = readLeft({ concern: "resolved", newConcern: quote }, before, { pages });
+  const apply = items => withDaysLived(before, { ...got, between: items.map(page => ({ ...page, story: page.text })) },
+    { from, to: date, round: 2 });
+  const after = apply(pages);
+  assert.equal(after.trouble, quote);
+  assert.equal(after.troubleSource.page, after.diary.at(-1).id);
+  assert.equal(apply(pages.slice(1)).trouble, trouble);
+  assert.equal(apply(pages.slice(0, 1)).trouble, "");
+  for (const text of ["You are safe.", "“" + quote + "”", "If " + quote, "[Private] " + quote]) {
+    assert.equal(readLeft({ newConcern: quote }, before, { pages: [{ date, text }] }).newConcern, undefined);
+  }
+});
+
 test("a decisive moment stays with the witness after an ordinary favour and a reload", () => {
   const who = "Tom Boot";
   const line = "We’re friends, then.";

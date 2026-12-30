@@ -7,22 +7,26 @@
 // another way than it was told, or not. What is changed by it is written back
 // to that page (runtime/person.js withSceneBeat).
 
-import { sceneAdvice, sceneProblem } from "./sceneChecks.js";
+import { checkedRecap } from "./sceneRecaps.js";
+import { immediateDanger } from "../../runtime/storyChallenge.js";
+import { sceneAdvice, sceneProblem, eventPoint } from "./sceneChecks.js";
 import { animalSpeech, silentNames } from "./personAnimals.js";
 import { talkSetting } from "./personContact.js";
 import { SECRETS_KEPT, asPublic, knowsTrueName, loreTold, nameTold, privateIdentity, saysTrueName } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { publicText } from "../../runtime/recordVisibility.js";
+import { newConcern } from "../../runtime/lifeConcerns.js";
 import { oddTold } from "../../runtime/lifeOdd.js";
 import { FEELS, HURTS, NEW_PAY, feelingWord, inTheirWords, splitWords, sumNamed, wordsAsRead } from "../../runtime/person.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { quotedIn } from "./recordEvidence.js";
 import { endingReader } from "./personStory.js";
+import { privateDiscovery } from "../../runtime/storyAudience.js";
 import { actsHere, fitsScene, introduction, reactionsTo, sceneCast, sceneLore } from "./personPresence.js";
 import { respondingContact, sceneSpeakers } from "./sceneSpeakers.js";
 import { progressGuide, refusal } from "./sceneProgress.js";
-import { characterResults, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
+import { characterResults, concernField, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 const contest = (person, entry) => entry?.hangs && entry.match && person.standings?.find(cup => cup.id === entry.match.id);
 const result = answer => ["side", "other"].includes(answer?.winner) ? { winner: answer.winner } : {};
@@ -56,7 +60,7 @@ export const sceneOutcome = (point, storyNow) => {
   if (!point) return "";
   const record = storyNow?.points?.[point.id];
   if (record?.standing === "off" || record?.standing === "done") return "";
-  return record?.how || point.truth || "";
+  return record?.how || (privateDiscovery(point) ? "" : point.truth) || "";
 };
 
 // Only speech can be overheard. A direction to the narrator, or an action
@@ -137,7 +141,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       ...(!inEnglish(language) ? { injured: pick(["nobody", "somebody else", name], "Whose body is newly injured in that exact clause?") } : {}),
       hurt: pick(Object.keys(HURTS), `Severity of that new injury to ${name} only. Choose nothing without a supporting quote.`),
       changed: words(0, 220, "What now matters in this exchange. Retain names learned, discoveries, promises, refusals and open decisions. Keep each statement with its speaker. Use their latest response. A demand for a consequence does not mean it happened."),
-      ...(person.trouble ? { concern: words(0, 180, `The player's current concern is “${text(person.trouble, 340)}”. Return "unchanged" unless this exchange explicitly changes it. Return "resolved" only if settled. If it changed but remains open, give just the new concern in a short sentence. Never infer the player's feelings or decisions.`) } : {}),
+      concern: person.trouble ? words(0, 180, `The player's current concern is “${text(person.trouble, 340)}”. Return "unchanged" unless this exchange explicitly changes it. Return "resolved" only if settled. If it changed but remains open, give just the new concern in a short sentence. Never infer the player's feelings or decisions.`) : concernField("the new visible narration in this exchange"),
       ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
       who: pick([NOBODY, ...responding], "Whom it is mostly with. Choose nobody for an unnamed speaker, even if their job resembles a friend's."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
       ...(first ? {} : { new_work: words(0, 130, `Only if one of these very lines tells ${name} in so many words that the work is theirs: the work, in one line. An interest, a test or a promise is none. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country.") }),
@@ -148,7 +152,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
     }) },
     systemPrompt: [
       characterResults(person, profile),
-      sceneAdvice(life, person, entry.date, [entry.text, said].join(" ")),
+      sceneAdvice(life, person, entry.date, [entry.text, said].join(" "), [], storyNow, entry),
       progressGuide(entry),
       talkSetting(person, null, { entry, date: entry.date, life, storyNow }).guide,
       `Tell this moment from inside the scene. In narration and summaries give only what happens in the world. Never announce a pause, a turn, controls or a wait for player input. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
@@ -259,8 +263,10 @@ export const buildEndRequest = (person, entry, { profile, played = true, hidden 
 export const readEnd = (answer, person = null, { entry, hidden, life, outcome } = {}) => {
   const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands];
   if (!went || text(answer.told).length <= 10) return null;
-  const told = asPublic(person, text(answer.told, 300));
-  const page = text(answer.page).length > 60 ? asPublic(person, whole(answer.page, 480, 520)) : "";
+  const review = words => hidden || !entry ? words : checkedRecap(words, person, entry);
+  const told = review(asPublic(person, text(answer.told, 300)));
+  const page = text(answer.page).length > 60 ? review(asPublic(person, whole(answer.page, 480, 520))) : "";
+  if (!told) return null;
   if (sceneProblem(life, person, entry, [told, page].join(" "), { focus: entry?.text })) return null;
   if (hidden && entry) {
     // A bad rewrite is optional. Keep the previously settled text in
@@ -498,7 +504,8 @@ export const readScene = (answer, person, said, entry = null, context = {}) => {
   const visible = visibleExchange(answer, person, said, entry, context);
   if (!visible) return null;
   const { all: fresh, heard, mute } = visible;
-  const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
+  const danger = (context.story || entry?.id?.startsWith("story-")) && immediateDanger(eventPoint(life, entry), fresh);
+  const ends = danger ? "on" : Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);
   const injury = newInjury(answer, person, entry, fresh, language);
   const introduced = introduction(person, fresh, { life, storyNow, entry, reply: introducedIn(answer, person, fresh) });
@@ -507,7 +514,8 @@ export const readScene = (answer, person, said, entry = null, context = {}) => {
   const misplaced = !contact && answer.who && answer.who !== NOBODY && answer.who !== who;
   if (misplaced && ends !== "on" && isSaid(said)) return null;
   if (misplaced) answer = { ...answer, feels: "the same", wants: "", learnt: "", ask: "", changed: fresh.findLast(line => !line.who)?.says || "" };
-  const concern = person.trouble ? heard(text(answer.concern, 180)).trim() : "";
+  const proposed = heard(text(answer.concern, 180)).trim();
+  const concern = person.trouble ? proposed : newConcern(proposed, { lines: fresh });
   if (person.trueName) answer = {
     ...answer,
     changed: heard(answer.changed), wants: heard(answer.wants), ask: heard(answer.ask), new_work: heard(answer.new_work),
@@ -515,7 +523,7 @@ export const readScene = (answer, person, said, entry = null, context = {}) => {
   };
   return {
     ...(concern && !/^(?:unchanged|none|n\/a)[.]?$/i.test(concern) ? { concern: /^resolved[.]?$/i.test(concern) ? "resolved" : concern } : {}),
-    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneRecap(sceneProse(answer.changed, entry), said, fresh, mute), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who, feels: who && answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneRecap(checkedRecap(sceneProse(answer.changed, entry), person, { lines: [{ me: true, who: person.name, says: said }, ...fresh] }), said, fresh, mute), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who, feels: who && answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: who ? text(answer.wants, 200) : "", ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
   };
