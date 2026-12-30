@@ -1,13 +1,13 @@
 /*! Open Historia — non-speaking animals in generated scenes. AGPL-3.0-or-later (see LICENSE). */
-import { animalPassage } from "./animalIdentity.js";
+import { animalCast, animalPassage, descriptive, sceneOf } from "./animalIdentity.js";
 
 // Check what was written before ordinary speech cleanup removes quotation
 // marks, joins lines or throws away a sentence.
 const key = value => String(value ?? "").trim().toLowerCase();
 const names = one => [one.name, ...(Array.isArray(one.aliases) ? one.aliases : [])].filter(Boolean);
 
-export const silentNames = (person, cast = []) => {
-  const known = [...(person?.people ?? []), ...(person?.archive ?? []), ...cast.filter(Boolean)];
+export const silentNames = (person, cast = [], event) => {
+  const known = animalCast([...(person?.people ?? []), ...(person?.archive ?? []), ...cast.filter(Boolean)], [event]);
   const spoken = new Set(known.filter(one => one.speaks === true || one.animal === false).flatMap(names).map(key));
   const others = new Set([person?.name, ...known.filter(one => !one.animal || spoken.has(key(one.name))).flatMap(names)].filter(Boolean).map(name => key(name).split(" ")[0]));
   const mute = new Set();
@@ -18,9 +18,16 @@ export const silentNames = (person, cast = []) => {
   // A shortened name is safe only if it cannot also mean a human.
   for (const name of [...mute]) {
     const first = name.split(" ")[0];
-    if (first.length > 1 && !/^(?:the|an|la|el|le|les|los|las|der|die|das)$/iu.test(first) && !others.has(key(first))) mute.add(first);
+    if (first.length > 1 && !descriptive(name) && !others.has(key(first))) mute.add(first);
   }
   return [...mute];
+};
+
+export const sceneMutes = (mute, life, event) => {
+  const scene = sceneOf(event);
+  if (!scene) return mute;
+  const locals = Object.values(life?.cast ?? {}).filter(one => one.requiredIn?.includes(scene));
+  return locals.length ? [...new Set([...mute, ...silentNames(null, locals, event)])] : mute;
 };
 
 export const ANIMAL_TURN = "Write only one short, visible animal action or natural sound between a single pair of asterisks. No words, quotes, thoughts, promises, messages or speaking for anyone.";
@@ -39,6 +46,19 @@ const escaped = value => value.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&");
 const third = "(?:he|she|it|él|ella|il|elle|er|sie|ele|ela|он|она|оно)";
 const speaker = "(?:" + third + "\\s+" + attribution + "|" + attribution + "\\s+" + third + ")";
 const thirdPersonQuote = new RegExp("[”»\"’」』—–][, .!?…]*\\s*" + speaker + "(?!\\p{L})|(?<!\\p{L})" + speaker + "[, :：]*[“«\"‘「『]", "iu");
+// A mixed scene may also contain a parent, a speaking device or the words
+// on a letter. Require a nearby antecedent for a quote credited to "it".
+const itSays = new RegExp("[“«\"]([^”»\"\\n]+)[”»\"][, .!?…]*\\s*(?:it\\s+" + attribution + "|" + attribution + "\\s+it)\\b", "giu");
+const anonymousSpeech = (text, mute) => {
+  const labels = mute.filter(descriptive);
+  if (!labels.length) return false;
+  const subject = new RegExp("(?<!\\p{L})(?:" + labels.map(escaped).join("|") + ")\\s+\\p{L}+(?!\\p{L})", "iu");
+  for (const match of text.matchAll(itSays)) {
+    const before = text.slice(0, match.index).trim().replace(/[.!?]+$/u, "").split(/[.!?\n]/u).at(-1);
+    if (subject.test(before) && !/\b(?:letter|note|message|screen|recording|phone|radio|speaker|device)\b/iu.test(before)) return true;
+  }
+  return false;
+};
 export const animalSpeech = (value, mute, silentVisit = false) => {
   if (!value || (!mute.length && !silentVisit)) return false;
   const text = String(value).replace(/\*\*/g, "").replace(/^[\t >#-]+/gm, "");
@@ -53,7 +73,7 @@ export const animalSpeech = (value, mute, silentVisit = false) => {
   const tag = new RegExp("(?:[”»\"’」』—–][, .!?…]*\\s*" + verb + "\\s+" + name
     + "|" + name + "\\s+(?:\\p{L}+ly\\s+)?" + verb + "(?!\\s+(?:with|by|in|nothing)\\b)"
     + "|" + name + "\\s+\\p{L}+[,：:]\\s*[“«\"「『])", "iu");
-  return tag.test(text);
+  return tag.test(text) || anonymousSpeech(text, mute);
 };
 
 export const animalInScene = (page, mute) => {
@@ -79,20 +99,21 @@ export const fillMissing = async (events, accepted, ask) => {
 
 // The structured fallback calls its first page in each group plan1,
 // act1, etc., even when that page originally had a different number.
-export const animalSafeStories = async (pages, mute, ask, animals) => {
+export const animalSafeStories = async (pages, mute, ask, animals, life) => {
   const answer = await ask(pages);
-  if (!answer || (!mute.length && !animals)) return answer;
-  const rejected = async page => animalInScene(page, mute) || (page && animals && !await animals.accepts(animalPassage(page)));
+  if (!answer || (!mute.length && !animals && !life?.cast)) return answer;
+  const rejected = async (page, item) => animalInScene(page, sceneMutes(mute, life, item))
+    || (page && animals && !await animals.accepts(animalPassage(page), item));
   const result = { ...answer };
   for (const [group, prefix] of [["plans", "plan"], ["acts", "act"], ["points", "story"], ["news", "news"], ["ordinary", "days"]]) {
     const single = group === "ordinary";
     const members = single ? [pages.ordinary] : pages[group] ?? [];
     for (const [index, item] of members.entries()) {
       const key = single ? prefix : prefix + (index + 1);
-      if (!item || !await rejected(answer[key])) continue;
+      if (!item || !await rejected(answer[key], item)) continue;
       const retry = await ask({ [group]: single ? item : [item] });
       const replacement = retry?.[single ? prefix : prefix + "1"];
-      if (await rejected(replacement)) delete result[key];
+      if (await rejected(replacement, item)) delete result[key];
       else result[key] = replacement;
     }
   }

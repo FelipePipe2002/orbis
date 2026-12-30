@@ -209,6 +209,16 @@ test("relative deadlines and reminders agree and count from the day the words we
   assert.deepEqual(read("in four days"), ["2001-02-09", "You must return the gloves on Friday 9 February."]);
 });
 
+test("a parent's own plans do not become a promise by the player", () => {
+  const date = "2001-02-05";
+  const status = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum[0];
+  const read = speaker => readThreads({ new1: { status, source: date, who: "Dad", what: "You have promised your parents you will stay at school next year.",
+    evidence: "Next year I am staying at school", day: "no day" } },
+  { ...mara, threads: [], diary: [{ ...mara.diary[0], text: "“Next year I am staying at school,” " + speaker + "." }] }, { date }).fresh;
+  assert.deepEqual(read("he says"), []);
+  assert.equal(read("you promise").length, 1);
+});
+
 test("a fragment of a refusal or another speaker's plans cannot bind the player", () => {
   const date = "2001-02-05";
   const status = buildThreadsRequest(mara, unreadOf(mara), { date }).tool.schema.properties.new1.properties.status.enum[0];

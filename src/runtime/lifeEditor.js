@@ -33,7 +33,7 @@ export const addLifeRow = (draft, kind, date, original) => {
 };
 
 const background = ["about", "keeps", "friends"];
-const calendar = ["gone", "school"];
+const calendar = ["gone", "school", "noMail"];
 const dated = [...background, ...calendar, "affiliations", "relationships", "roles"];
 const spelling = name => fold(name).replace(/\s+/g, " ");
 

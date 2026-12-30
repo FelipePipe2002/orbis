@@ -25,6 +25,19 @@ test("one item keeps one owner through aliases, save reloads and later transfers
   assert.equal(two.facts.length, 2);
 });
 
+test("an old page reviewed again cannot restore a returned loan or remove a later record", () => {
+  const origin = { page: "return", date: "2001-02-08" };
+  const person = mara([{ id: "l", of: "club jacket", by: "Pim Holt", to: "Pim Holt",
+    is: "Returned to Pim.", kind: "owner", since: "2001-02-12", origin }]);
+  assert.equal(person.facts[0].to, "", "an owner cannot owe an item to himself");
+  const apply = (change, date) => withFacts(person, { old: { l: { ...change, origin: { date, page: "other" } } } },
+    { round: 4, date: "2001-02-20" }).facts;
+  const loan = { to: "Mara Lund", is: "On loan again." };
+  assert.deepEqual(apply(loan, "2001-02-07"), person.facts);
+  assert.deepEqual(apply({ gone: true }, "2001-02-07"), person.facts);
+  assert.equal(apply(loan, "2001-02-09")[0].to, "Mara Lund");
+});
+
 test("the timetable replaces stale times and places without touching unrelated dates or similarly named things", () => {
   const hour = { meeting: "The Bay Club", days: [1], with: "Pim Holt", what: "read aloud", where: "the quay", part: "morning" };
   const stale = { kind: "promise", of: "attend Bay-Club each Friday", by: "Mara Lund", to: "Pim Holt", is: "In the evening at the park." };

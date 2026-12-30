@@ -1,5 +1,6 @@
 /*! Orbis — a moment from the player's usual routine, AGPL-3.0-or-later (see LICENSE). */
 import { asPublic } from "../../runtime/lore.js";
+import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { ROUTINE_MOST, hash, publicProfile, splitWords } from "../../runtime/person.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { describeSkills } from "../../runtime/skills.js";
@@ -7,6 +8,8 @@ import { WEEKDAYS, weekdayAt } from "../../runtime/week.js";
 import { sceneTail } from "./personVariety.js";
 import { animalGuide, animalPassage } from "./animalIdentity.js";
 import { factsTold, readGoalEvent } from "./personChain.js";
+import { practiceLimits } from "./pageLimits.js";
+import { immediateDanger } from "./personDowntime.js";
 import { dayName, inLanguage, pick, record, text, words, worldLine } from "./personRequest.js";
 
 const clean = value => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
@@ -14,7 +17,8 @@ const contains = (sentence, phrase) => phrase && (/[\p{Script=Han}\p{Script=Hira
   ? sentence.includes(phrase) : (" " + sentence + " ").includes(" " + phrase + " "));
 export const routineIntent = person => asPublic(person, splitWords(publicText(person.routine), { most: ROUTINE_MOST })
   .filter(part => part.kind !== "note").map(part => part.text).join(" "));
-const recent = person => (person.diary ?? []).filter(page => visibleRecord(page) && page.dayKind === "routine" && page.routineKey).slice(-4);
+const occurred = (page, event) => visibleRecord(page) && (!isGameDate(page.date) || compareGameDates(page.date, event.date) <= 0);
+const recent = (person, event) => (person.diary ?? []).filter(page => occurred(page, event) && page.dayKind === "routine" && page.routineKey).slice(-4);
 
 // Keep the original paragraph intact for conditions ("only when…"). A
 // short quote lets us rotate the activities without putting the player's
@@ -72,7 +76,7 @@ export function buildRoutineRequest(person, event, context = {}) {
   const { country, facts, rules, language, settled, term, constraints, occupied = [], before = [] } = context;
   const { near } = company(person, context);
   const skills = (person.skills ?? []).filter(visibleRecord);
-  const last = recent(person);
+  const last = recent(person, event);
   const brief = [
     "Write one short diary scene in the second person and present tense. This is a moment in a life, told through the player's actions and a concrete consequence.",
     worldLine({ person, country, date: event.date, facts, rules }), factsTold(settled),
@@ -98,7 +102,7 @@ export function buildRoutineRequest(person, event, context = {}) {
     systemPrompt: asPublic(person, brief),
     userMessage: asPublic(person, [
       [dayName(event.date), event.hour].filter(Boolean).join(", "),
-      before.length && "Already happened, most recent last. Respect the outcome and do not repeat it:\n" + before.filter(visibleRecord).slice(-3)
+      before.length && "Already happened, most recent last. Respect the outcome and do not repeat it:\n" + before.filter(page => occurred(page, event)).slice(-3)
         .map(page => publicText(page.ending) || sceneTail(publicText(page.text), 220)).join("\n"),
       occupied.length && "Already covered, do not repeat: " + occupied.map(one => text(publicText(one), 220)).join(" / "),
       last.length && "Vary these recent routine scenes: " + last.map(page => text(publicText(page.title), 90)).join(" / "),
@@ -120,10 +124,16 @@ function readRoutine(answer, person, event, context) {
   const prose = [title, activity, result].join(" ");
   const written = clean(prose);
   if ([...absent].some(name => contains(written, name) || contains(source, name))) return null;
+  // Emergencies belong to dated events. A rejected suggestion must not
+  // turn a free period into a second, premature rescue or attack.
+  const action = activity + " " + result;
+  if (immediateDanger(action) || (/\b(?:panic|screaming|stampede)\b/iu.test(action)
+    && /\b(?:lunges? at|attacks?|opens? fire|strikes? again|rush(?:es)? to (?:rescue|save))\b/iu.test(action)
+    && !/\b(?:drill|rehearsal|simulation|game|mock|exercise)\b/iu.test(action))) return null;
   if (context.term === false && /\b(?:attend(?:ing)? (?:my |your )?(?:school|class(?:es)?|lessons?)|in (?:the )?classroom|during (?:the )?(?:class|lesson))\b/i.test(prose)) return null;
   const page = readGoalEvent(answer, person, { ...event, dayKind: "routine" }, {
     language: context.language, mute: context.mute ?? near.filter(one => one.animal).map(one => one.name),
-    earlier: (context.before ?? []).filter(visibleRecord).map(one => publicText(one.text)),
+    earlier: (context.before ?? []).filter(page => occurred(page, event)).map(one => publicText(one.text)),
   });
   if (!page) return null;
   // The model cannot create a new skill or grant training in an unrelated
@@ -137,12 +147,14 @@ function readRoutine(answer, person, event, context) {
 export async function writeRoutineEvent(person, event, context, ask) {
   if (person.routinePaused || !person.routine || !routineIntent(person).trim()) return null;
   const request = buildRoutineRequest(person, event, context);
-  const last = recent(person).at(-1);
+  const limits = practiceLimits(person, event, context.plans);
+  if (limits.guide) request.systemPrompt += "\n" + limits.guide;
+  const last = recent(person, event).at(-1);
   for (let attempt = 0; attempt < 2; attempt++) {
     const answer = await ask(request);
     if (!answer?.activity && !answer?.result) return null;
     const page = readRoutine(answer, person, event, context);
-    if (page && (page.routineKey !== last?.routineKey || attempt)
+    if (page && !limits.blocks(page.text) && (page.routineKey !== last?.routineKey || attempt)
         && (!context.animals || await context.animals.accepts(animalPassage(page)))) return page;
     if (attempt === 0) {
       // The model can mistake a plan in the "already covered" list for

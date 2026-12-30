@@ -1114,11 +1114,15 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   // The diary, the weekly reminder and the change summary should all
   // remember the heading the player actually saw.
   const written = distinctDiaryTitles(person.diary, entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs))));
+  // A stop, take-back or replay can omit the page that settled a worry.
+  const proof = lived?.resolvedConcern;
+  const reassured = proof?.concern === person.trouble && proof?.quote && written.some(entry =>
+    entry.date === proof.date && visibleRecord(entry) && entry.text?.includes(proof.quote));
   const next = normalizePerson({
     ...withApproached(withHoursTold(person, written), lived?.acts), money, people, followers: known.followers, fame: known.fame, offer: person.offer && compareGameDates(person.offer.until, to) >= 0 ? person.offer : null,
     archive, work, pursuits, place: after.place ?? person.place,
     ...(after.home === "moved" && clean(after.homeNow) ? { lives: after.homeNow } : {}),
-    ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" ? "" : person.trouble),
+    ...(clean(after.town) ? { town: after.town } : {}), trouble: clean(after.trouble) || (after.work === "new" || reassured ? "" : person.trouble),
     asks: asks.filter((ask) => (diffGameDays(ask.date, to) ?? 0) <= ASK_DAYS && !people.some((one) => one.animal && fold(one.name) === fold(ask.who))),
     // (They go on with what is theirs, too; and what they feel goes back, with time, to what it is between them:
     // a father who had been asked for some free mornings could not stand his son a month later.)

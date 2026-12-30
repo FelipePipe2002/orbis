@@ -51,7 +51,7 @@
 // date } }, open, scenes, fallen: [{ fact, words, date }], changes }. A point is reached once, as written or, where the
 // player has changed what it needs, otherwise or not at all.
 
-import { YEARLY, activeAt, arrived, cameSo, castDirection, castNow, castOf, castRole, groupsOf, isAlive, isGone, standingWith, stageAt, within } from "./castProfile.js";
+import { YEARLY, activeAt, arrived, cameSo, canReceiveMail, castDirection, castNow, castOf, castRole, groupsOf, isAlive, isGone, standingWith, stageAt, within } from "./castProfile.js";
 export { AS_WRITTEN, belongsTo, castNow, castOf, isAlive, isGone, stageAt } from "./castProfile.js";
 import { castRows, profileRows, startStats } from "./lifeProfile.js";
 import { isFamily } from "./lore.js";
@@ -426,6 +426,13 @@ export const isFar = (life, person, one, date, storyNow = null) => {
   const other = castOf(life, one.name);
   return termAt(life, person, date) ? !(other ? atSchool(other, date, storyNow, life) : sharesTerm(life, person, one)) : !isFamily(one);
 };
+// An unavailable postal route blocks a remote conversation, not a visit.
+// Use the saved contact for the family's location, even when given only a name.
+export const unreachable = (life, person, one, date, storyNow = null) =>
+  isLost(life, person, one, date, storyNow) || (Boolean(life?.letters)
+    && !canReceiveMail(life, one, date, storyNow)
+    && isFar(life, person, list(person?.people).find(contact => contact.name === one.name) ?? one, date, storyNow));
+
 // Whether somebody they know is a pupil there on that day: one of the cast by their years, somebody else by what they are to them.
 const GROWN = 19;
 export const isPupil = (life, one, date, storyNow = null) => { const other = castOf(life, one.name); return other ? atSchool(other, date, storyNow, life) && (ageOn(other.born, date) ?? GROWN) < GROWN : one.at === "school" && !/\b(?:teacher|professor|master|mistress|head|keeper|matron|nurse|librarian)\b/i.test(one.is); };

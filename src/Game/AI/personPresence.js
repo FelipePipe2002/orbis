@@ -1,7 +1,8 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
 import { castNamed, castOf, isFar, isLost, termAt } from "../../runtime/lifeWorld.js";
-import { asPublic } from "../../runtime/lore.js";
+import { canReceiveMail } from "../../runtime/castProfile.js";
+import { asPublic, isFamily } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 
 const fold = s => String(s || "").trim().toLowerCase();
@@ -30,7 +31,9 @@ export const actsHere = (entry, one, { acting = false, page = false } = {}) => {
     if ((page && reported.test(sentence)) || hearsay.test(acting ? sentence.replace(/\bletter\b/giu, "") : sentence)) return false;
     // "Before you could leave, the captain arrived." The first clause
     // is uncertain, but the arrival is a fact.
-    return sentence.split(/[,;]+/u).some(clause => {
+    // A brief description can separate an animal's name from its movement.
+    const narration = acting && one.animal ? sentence.replace(/,\s+(?:a|an|the) [^,;]{1,100},\s+/giu, " ") : sentence;
+    return narration.split(/[,;]+/u).some(clause => {
       if (/\b(?:would|might|could)\b/iu.test(clause)) return false;
       const original = " " + clause.trim().replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
       const words = original.toLowerCase();
@@ -44,17 +47,74 @@ export const actsHere = (entry, one, { acting = false, page = false } = {}) => {
         if (page && attribution.test(words.slice(0, at))) return true;
         // A visitor can see a silent patient without the patient doing anything.
         if (acting) return !/^is (?:here|beside you)\b/u.test(verb) &&
-          (acts.test(verb) || /^(?:begins|starts|jumps|runs|launches|answers|agrees|refuses|speaks|writes|sends|joins|smiles|waves|responds)\b/u.test(verb));
+          (acts.test(verb) || /^(?:begins|starts|jumps|runs|launches|answers|agrees|refuses|speaks|writes|sends|joins|smiles|waves|responds)\b/u.test(verb)
+            || (one.animal && /^(?:bats|leaps|pounces|follows|climbs|crawls|flies|hops|swims|licks|scratches|sniffs|nuzzles|growls|barks|hisses)\b/u.test(verb)));
         return acts.test(verb) || observed.test(words.slice(0, at));
       });
     });
   });
 };
 
+const quote = value => value.replace(/[.*+?^$()|[\]{}\\]/gu, "\\$&");
+// A unique "Ari's pet" in the authored description can identify an
+// unavailable animal, without reserving the entire species as an alias.
+const ownedAnimal = one => {
+  if (!one?.animal || !one.species || !one.is) return "";
+  const owner = /^(\p{Lu}[\p{L}'’-]*(?: \p{Lu}[\p{L}'’-]*){0,3})['’]s /u.exec(one.is);
+  return owner && new RegExp("^" + quote(one.species) + "(?!\\p{L})", "iu").test(one.is.slice(owner[0].length))
+    ? owner[1] + "'s " + one.species : "";
+};
+// A tagged affiliation can have its own private rooms. Check actual entry,
+// not a reference to the room, a meeting outside it or an authorized visit.
+const wrongRoom = (person, life, prose) => (life?.sheet || []).some(field => {
+  if (!field.tag || !Array.isArray(field.of)) return false;
+  const own = person?.sheet?.find(line => line.key === field.key)?.value;
+  if (!own) return false;
+  const others = field.of.filter(name => typeof name === "string" && name && name !== own && name !== field.unset);
+  if (!others.length) return false;
+  const place = new RegExp("\\b(?:you|we) (?:(?:are |were )?(?:sitting|standing|waiting|eating|talking|walking|sleeping|sit|stand|wait|eat|talk|walk|sleep|step|go|sneak|meet|find yourself|are|were|wake up)\\b[^.!?,;]{0,55} (?:in|inside|into)|enter) (?:the )?(?:" + others.map(quote).join("|") +
+    ")(?:['’]s)? (?:common room|dormitory|dorm|quarters|changing room|locker room|private lounge)\\b", "iu");
+  return prose.split(/[.!?\n]/u).some(sentence => place.test(sentence)
+    && !/\b(?:permission|guest|invited|invites|allowed|escorted|pass|might|if|never|cannot|can't|not|outside|remember|imagine)\b/iu.test(sentence));
+});
+
+// A courier carrying a parcel to a particular person is not an invitation
+// to invent a different recipient. The sender may explicitly choose a relay.
+export const byPost = words => /\b(?:send\b[^.!?]{1,100}\bby|post|mail|write to|letter|parcel|postcard|envelope)\b/iu.test(words)
+  && !/\b(?:in person|face.to.face|hand.deliver|by hand|phone|e-?mail|video call|radio)\b/iu.test(words);
+const wrongDelivery = (person, life, entry, storyNow, prose) => {
+  const order = (entry.told || "").split(/What comes of it:|It is mostly with /iu)[0];
+  if (!byPost(order)) return false;
+  const recipients = castNamed(life, order, entry.date, storyNow).filter(one => one.name !== person?.name);
+  if (!recipients.length) return false;
+  const addresses = recipients.map(one => [one.play?.town, one.play?.lives, one.is].join(" ")).join(" ");
+  const route = [order, life.letters, addresses].join(" ");
+  const heading = prose.match(/\b(?:fl(?:y|ies)|heads|sets out|travels|rides) (?:off )?(?:to|towards?|for) (?:the )?([^.!?\n,]+)/iu)?.[1];
+  if (heading && !fold(route).includes(fold(heading))) {
+    if (/^your (?:parents?['’]s? |family['’]s )?(?:house|home|address|apartment)\b/iu.test(heading)
+      && !recipients.some(one => isFamily(person?.people?.find(contact => contact.name === one.name) || one))) return true;
+    if (/^\p{Lu}[\p{L} -]{1,48} (?:post ?box|mailbox)$/u.test(heading) && /\bby \p{L}+/iu.test(order)
+      && recipients.some(one => one.play?.lives)) return true;
+  }
+  // Only the reply is barred. Sending, waiting, an unanswered letter,
+  // a meeting or a different working channel can all still happen.
+  const blocked = recipients.filter(one => !canReceiveMail(life, one, entry.date, storyNow));
+  if (!blocked.length) return false;
+  return prose.split(/[.!?\n]/u).some(sentence => {
+    if (/\b(?:no|not|never|without|wait(?:s|ing)? for|hope|if|might|could|would|old|last week|phone|radio|in person)\b/iu.test(sentence)) return false;
+    if (!/\b(?:(?:reply|answer|letter|postcard|message) (?:comes?|arrives?|came|arrived|returns?|from)|writes? back|repl(?:ies|ied) by (?:letter|post|mail)|(?:get|receive)s? (?:a|the) (?:reply|answer))\b/iu.test(sentence)) return false;
+    const named = castNamed(life, sentence, entry.date, storyNow);
+    return named.length ? named.some(one => blocked.includes(one)) : blocked.length === recipients.length;
+  });
+};
+
 // castNamed deliberately leaves out the missing. Check their actual aliases
 // here, including unacquainted cast, without treating a report as a visit.
 export const absentOnPage = (person, entry, life, storyNow) => {
-  if (!entry?.date || !life?.cast) return false;
+  if (!entry?.date || !life) return false;
+  const prose = evidence(entry);
+  if (prose && (wrongRoom(person, life, prose) || wrongDelivery(person, life, entry, storyNow, prose))) return true;
+  if (!life.cast) return false;
   const cast = Object.values(life.cast);
   return cast.some(one => {
     if (one.name === person?.name) return false;
@@ -74,7 +134,9 @@ export const absentOnPage = (person, entry, life, storyNow) => {
     const others = [...cast, ...(person?.people ?? [])].filter(other => other.name !== one.name);
     const aliases = (one.aliases ?? []).filter(alias => !others.some(other =>
       namesOf(other).includes(fold(alias)) || fold(other.name).split(" ").includes(fold(alias))));
-    const actor = { name: one.name, aliases };
+    const owned = lost && ownedAnimal(one);
+    if (owned && !others.some(other => fold(ownedAnimal(other)) === fold(owned))) aliases.push(owned, owned.replace("'s ", "’s "));
+    const actor = { name: one.name, aliases, animal: one.animal };
     if (lost) return actsHere(entry, actor, { acting: true, page: true });
     // Test each sentence. A memory in one does not explain a guest in the next.
     return entry.text.split(/(?<=[.!?])\s+/u).some(text =>

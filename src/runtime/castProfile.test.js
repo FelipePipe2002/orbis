@@ -1,7 +1,7 @@
 /*! Orbis — supporting characters, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeAt, auditCast, castDirection, castOf, castRole, forCastPrompt, previewCast } from "./castProfile.js";
+import { activeAt, auditCast, canReceiveMail, castDirection, castOf, castRole, forCastPrompt, previewCast } from "./castProfile.js";
 import { asKnown, castNamed, factsAt, isLost, livesAmong, metIn, peersOf, scenesFor, thereIn } from "./lifeWorld.js";
 import { addGameDays } from "./gameDates.js";
 import { lifeDraft, lifePatch, lifeProblem } from "./lifeEditor.js";
@@ -29,6 +29,24 @@ const life = {
 const done = { standing: "done" };
 const now = { points: { trip: done, vote: done, injury: done } };
 const date = "1982-04-01";
+
+test("an interruption to mail has its own dates and outcome without removing the recipient", () => {
+  const courier = { ...deck, noMail: [{ from: "1981-04-30", to: "1981-05-06", by: "trip" }, { from: "12-26", to: "01-03" }] };
+  const preset = { ...life, cast: { ...life.cast, deck: courier } };
+  const contact = asKnown(deck, { life, storyNow: now, to: player.name, date });
+  for (const to of [contact, deck.name, deck.aliases[0]]) {
+    assert.equal(canReceiveMail(preset, to, "1981-04-30", now), true);
+    assert.equal(canReceiveMail(preset, to, "1981-05-01", now), false);
+    assert.equal(canReceiveMail(preset, to, "1981-05-06", now), false);
+    assert.equal(canReceiveMail(preset, to, "1981-05-07", now), true);
+    assert.equal(canReceiveMail(preset, to, "1981-05-03", { ...now, open: "trip" }), true);
+    assert.equal(canReceiveMail(preset, to, "1981-05-03", { points: { trip: { ...done, how: "Went by air" } } }), true);
+    assert.equal(canReceiveMail(preset, to, "1982-01-01", now), false);
+  }
+  assert.equal(canReceiveMail(preset, player, "1982-01-01", now), true);
+  assert.equal(canReceiveMail(preset, "Unknown", "1982-01-01", now), true);
+  assert.equal(isLost(preset, player, contact, "1982-01-01", now), false);
+});
 
 test("rank and friendship have independent events, qualifications and dates", () => {
   assert.doesNotMatch(castRole(life, deck, "1981-03-31", now), /First mate/);

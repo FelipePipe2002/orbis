@@ -54,6 +54,22 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-first-choice",
+    kind: "minor",
+    date: "2027-01-21",
+    banners: [{
+      title: "Your first choice",
+      items: [
+        "Choose how to answer an opening request without repeating a promise.",
+        "Preset authors can pause mail replies while visits remain possible.",
+        "Scenes keep better track of who owns an item, who’s carrying it and what it’s for.",
+        "Your diary more accurately records where you were and which injuries have healed.",
+        "Seeing a missing friend return can put your worry about them to rest.",
+        "Recaps are less likely to mix up who said what or change how a scene ended.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-edit-cast",
     kind: "minor",
     date: "2027-01-20",

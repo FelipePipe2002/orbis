@@ -23,7 +23,10 @@ const account = one => {
   const traced = isGameDate(date) && Boolean(page) !== Boolean(contact);
   return {
     of: clean(one?.of, 70), is: clean(one?.is, 170), since: clean(one?.since, 20),
-    ...(["name", "promise", "owner", "permission"].includes(one?.kind) ? { kind: one.kind, by: clean(one.by, 60), to: clean(one.to, 60) } : {}),
+    ...(["name", "promise", "owner", "permission"].includes(one?.kind) ? {
+      kind: one.kind, by: clean(one.by, 60),
+      to: one.kind === "owner" && clean(one.by, 60) === clean(one.to, 60) ? "" : clean(one.to, 60),
+    } : {}),
     ...privacyOf(one),
     ...(one?.kind === "promise" && one.saidOn ? { saidOn: clean(one.saidOn, 20) } : {}),
     ...(one?.kind === "permission" && one.revoked === true ? { revoked: true } : {}),
@@ -94,6 +97,10 @@ export const withFacts = (person, found, { round, date }) => {
   if (!found) return person;
   const kept = list(person.facts).flatMap((one) => {
     let now = found.old?.[one.id];
+    // A played page may be reviewed again on the following advance.
+    // Its original day, not the day of review, determines precedence.
+    const last = one.origin?.date || one.since;
+    if (isGameDate(now?.origin?.date) && isGameDate(last) && compareGameDates(now.origin.date, last) < 0) return [one];
     // Silence left the referee free to apply a different grant to the
     // same person. A withdrawal is a fact until access is granted again.
     if (now?.gone && one.kind === "permission") {

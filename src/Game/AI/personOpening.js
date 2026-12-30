@@ -4,6 +4,7 @@
 // "Maybe a starting scenario? so it starts the game and the AI knows where we are" (a player, 2026-12-25). What they wrote of where
 // and how it begins becomes the first page of their diary, open for them to step into (personScene.js). It stops where they would act.
 
+import { OPENING_RULE, freshOptions, playerSpeaker, takesDecision, takesWish } from "./firstChoice.js";
 import { animalInScene, silentNames } from "./personAnimals.js";
 import { actsHere, fitsScene, introduction, namedLines, reactionsTo, sceneLore } from "./personPresence.js";
 import { castTold, whoTold } from "./personChain.js";
@@ -17,7 +18,8 @@ export const PERSON_OPENING_TASK = "personOpening";
 export const OPENING_ID = "life-opening";
 const NOBODY = "nobody in particular";
 // A single uninterrupted passage can fill the entire opening field.
-export const openingWords = opening => splitWords(text(opening, OPENING_MOST), { most: OPENING_MOST }).map(part => part.text).join(" ");
+export const openingWords = (opening, { visible = false } = {}) => splitWords(text(opening, OPENING_MOST), { most: OPENING_MOST })
+  .filter(part => !visible || part.kind !== "note").map(part => part.text).join(" ");
 
 // `named`: those of the scenario's cast whom the player puts there and does not know yet; `ahead`: what comes that day by itself.
 export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [], life, country = "", date = "", facts = "", rules = "", language = "" } = {}) => {
@@ -47,9 +49,10 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       named.length ? `[Others who are named, and whom ${name} has not met yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}${one.voice?.way ? ` Speaks ${one.voice.way}.` : ""}${one.note ? ` ${text(one.note, 640)}` : ""}`).join("\n")}` : "",
       ahead.length ? `[For you alone: what comes about by itself on this day or the next. It has not happened yet and nobody speaks of it; nothing you write goes against it, but for what the player wrote]\n${ahead.map((one) => `- ${text(one, 420)}`).join("\n")}` : "",
       mute.length ? mute.join(", ") + ": show their movement or sounds in the narration. Give them no dialogue." : "",
+      OPENING_RULE,
       `Only those are there who belong there. People talk as people talk, each in their own way. Never what ${name} feels, thinks, answers or decides: that is the player's. Whoever has not met ${name} does not know the name.`, inLanguage(language),
     ].filter(Boolean).join("\n\n"),
-    userMessage: `[Where and how it begins, on the morning of ${dayName(date)}, in the player's words, where "I" is ${name}]\n${openingWords(person.opening) || "(Nothing was written of it.)"}`,
+    userMessage: `[Where and how it begins, on ${dayName(date)}, in the player's words, where "I" is ${name}]\n${openingWords(person.opening) || "(Nothing was written of it.)"}`,
   };
 };
 
@@ -83,7 +86,7 @@ export const buildComesRequest = (person, given = {}) => ({
     first: words(10, 220, "What they do first, with everybody there as the scene has them."),
     asks: words(4, 160, `What they come to ask of ${person.name} or tell them, in their very words, as they would say it to somebody like that.`),
   }) },
-  systemPrompt: [`A player has written the first scene of a life game. You settle what comes next. It is you who decide who and why, as it fits this world, this life and the player's scene.`, ...goesOnKnown(person, given), inLanguage(given.language)].filter(Boolean).join("\n\n"),
+  systemPrompt: [`A player has written the first scene of a life game. You settle what comes next. It is you who decide who and why, as it fits this world, this life and the player's scene.`, ...goesOnKnown(person, given), OPENING_RULE, inLanguage(given.language)].filter(Boolean).join("\n\n"),
   userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${openingWords(person.opening)}\n\nWhat is the scene waiting for, and who or what is it?`,
 });
 const ended = (line) => text(line, 230).replace(/[.\s]*$/, "");
@@ -102,7 +105,7 @@ const SHOWN = Object.freeze({
 export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
   systemPrompt: [
     "A player has written the first scene of a life game, and you tell what comes next. The player is \"you\", and all of it is told in the present tense, in plain and quick words, the way somebody with a good eye for people tells it. What the player wrote is so, and the player's scene decides the tone: where it is tense, it stays tense. Every sentence is something that is done, seen or said: no light, air, smell or silence, nothing that is \"heavy\", nobody's voice or gaze described, and never what it means. (What was asked and answered first is of another life: its manner is yours here, its people and things are not.)",
-    ...goesOnKnown(person, given), inLanguage(given.language),
+    ...goesOnKnown(person, given), OPENING_RULE, inLanguage(given.language),
   ].filter(Boolean).join("\n\n"),
   userMessage: `[The first scene, on ${dayName(given.date)}, in the player's words, where "I" is ${person.name}]\n${openingWords(person.opening)}\n\n${goesOnAsked(person.name, comes)}`,
   shown: [{ me: true, text: `[The first scene, in the player's words, where "I" is the player]\n${SHOWN.scene}\n\n${goesOnAsked("the player", SHOWN.comes)}` }, { text: `# 1. ${SHOWN.title}\n${SHOWN.text}` }],
@@ -112,17 +115,17 @@ export const buildGoesOnRequest = (person, { comes = "", ...given } = {}) => ({
 // people to talk with, it was "a weird chat at the start, but we did not even start the year", a player, 2026-12-24.)
 export const readOpening = (answer, person, { date = "", named = [], life, storyNow } = {}) => {
   if (animalInScene(answer, silentNames(person, named))) return null;
-  const own = person.name.toLowerCase();
-  const lines = linesOf({ ...answer, closes: text(answer?.closes, 300) }).filter((line) => line.who.toLowerCase() !== own)
+  const lines = linesOf({ ...answer, closes: text(answer?.closes, 300) }).filter(line => !playerSpeaker(person, line.who))
     .map((line) => (line.who ? { ...line, says: asCalled(person, person.people.find((one) => one.name === line.who) ?? { name: line.who }, line.says) } : line));
   if (text(answer?.opens).length < 40) return null;
   const who = [...person.people, ...named].some((one) => one.name === answer.who) ? answer.who : "";
   // (What is seen first is longer than a line of a scene.)
   lines[0] = { who: "", says: whole(answer.opens, 620, 700) };
+  if (lines.some(line => line.who ? takesWish(line.says, person.opening) : takesDecision(line.says, person.opening, person))) return null;
   if (!fitsScene(lines, person, { date, text: person.opening }, { life, storyNow, there: named })) return null;
   const introduced = introduction(person, lines);
   return {
     where: text(answer.where, 80), ...(introduced ? { introduced } : {}),
-    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines: namedLines(lines, introduced), could: readCould(answer.could), ...(who ? { who } : {}) },
+    entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines: namedLines(lines, introduced), could: freshOptions(readCould(answer.could), { lines }), ...(who ? { who } : {}) },
   };
 };

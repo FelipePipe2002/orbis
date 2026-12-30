@@ -1,8 +1,8 @@
 /*! Orbis — where a character lives. AGPL-3.0-or-later (see LICENSE). */
 
-import { journeyIn, openingPlace, personLocation } from "./personLocation.js";
-import { isGameDate } from "../../runtime/gameDates.js";
-import { termAt } from "../../runtime/lifeWorld.js";
+import { arrivesAt, journeyIn, openingPlace, personLocation } from "./personLocation.js";
+import { addGameDays, isGameDate } from "../../runtime/gameDates.js";
+import { pointOf, termAt } from "../../runtime/lifeWorld.js";
 
 // An authored town may name a country, including in a phrase such as
 // "northern …". Prefer the longest match so multi-word countries survive.
@@ -64,6 +64,50 @@ export function withPersonPoint(person, place, pageId) {
     ...rest, ...(stayed && back ? { back } : {}), place, latitude: place.lat,
     ...(pageId ? { diary: person.diary.map(page => page.id === pageId ? { ...page, at: place } : page) } : {}),
   };
+}
+
+const words = value => " " + String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+// At a change of residence, a scheduled scene may be about the departure
+// itself. Use its authored starting venue, never a stray mention in dialogue.
+const beforeDeparture = (point, origin) => {
+  if (!point?.where) return false;
+  const [venue] = point.where.split(/\s+(?:and|then|to|before)\s+|[,;→]/iu);
+  const start = words(venue);
+  const town = words(origin.town?.split(",")[0]);
+  if (town.trim() && start.includes(town)) return true;
+  if (start.trim().length > 4 && words(origin.lives).includes(start)) return true;
+  return point.part === "morning" && /\b(?:station|platform|airport|terminal|train|ferry|coach|flight|departure)\b/iu.test(point.where);
+};
+
+// The itinerary follows the player through the end of the day. A diary
+// stamp records where that particular scene happened, even after a reload.
+export function withPagePoints(person, pages, pins, { life, from } = {}) {
+  const byPage = new Map();
+  let prior = person.place;
+  let origin;
+  for (const [i, page] of pages.entries()) {
+    const pin = pins[i];
+    if (!pin) continue;
+    if (page.date !== pages[i - 1]?.date) {
+      origin = null;
+      if (life?.stages?.place && !person.company && isGameDate(page.date) && page.date !== from) {
+        const past = termAt(life, person, addGameDays(page.date, -1));
+        const next = termAt(life, person, page.date);
+        const residence = past || person;
+        if (Boolean(past) !== Boolean(next) && prior?.name === residence.town
+          && pin.name === (next?.town || person.town)) origin = { town: residence.town, lives: residence.lives, pin: prior };
+      }
+    }
+    const point = origin && page.id?.startsWith("story-") && pointOf(life, page.id.slice(6));
+    if (point && point.date === page.date && beforeDeparture(point, origin) && !arrivesAt(page.text, pin.name)) {
+      byPage.set(page.id, origin.pin);
+    } else {
+      origin = null;
+      byPage.set(page.id, pin);
+    }
+    prior = pin;
+  }
+  return withPersonPoint({ ...person, diary: person.diary.map(page => byPage.has(page.id) ? { ...page, at: byPage.get(page.id) } : page) }, pins.at(-1));
 }
 
 // If a player supplied a different starting location, the campaign's

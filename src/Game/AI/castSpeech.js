@@ -10,6 +10,11 @@ const colourOf = (text, part) => lower(text).match(new RegExp("\\b(" + colours +
 const guardian = /\b(?:raised|brought up|cared for|looked after) by (?:\w+ ){0,3}(?:grand\w+|aunt|uncle|foster \w+|guardian)\b/i;
 const parentGivingConsent = /\b(?:will|would|can|could|must) my (?:parents|mother|father|mum|mom|dad) (?:say|think|let|sign|punish|allow)\b/i;
 const parentInCharge = /\b(?:my (?:parents|mum|mom|dad|mother|father)|mum and dad|mom and dad) (?:would|will|are going to|have to|must|might|won't|wouldn't|need to|shall|can) (?:say|think|sign|allow|let|ground|punish|scold|give (?:me )?permission|be (?:angry|furious|upset))\b/i;
+// A guardian, an absence or living apart do not establish a death. Only
+// contradict a current delivery when the active biography says so explicitly.
+const parentsDead = /\b(?:both (?:of )?(?:(?:his|her|their|my) )?parents|(?:his|her|their|my) parents) (?:are (?:both )?(?:dead|deceased)|(?:both )?(?:died|passed away|were killed))\b/iu;
+const sentByParent = /\bmy (?:father|mother|dad|mum|mom|parents) (?:(?:has|have|just|recently) )*(?:sent|sends?|mailed|mails?|posted|posts?) (?:(?:me|us|you) )?(?:this|that|these|it|a (?:letter|parcel|package|card))\b/iu;
+const historical = /\b(?:remember\w*|recall\w*|inherited|inheritance|in (?:his|her|their) will|before (?:he|she|they|my \w+) (?:died|passed away)|when (?:I was|we were|he was|she was|they were)|back then|used to|ago|as a child|once|in \d{4})\b/iu;
 
 // A short, distinctive phrase may have only one long word. Match pairs
 // in order without treating a common word shared with a public fact as a leak.
@@ -35,6 +40,8 @@ export function fitsCastSpeech(person, who, words, { life, date, storyNow, direc
   if (!direct || !(contact?.feels >= TRUSTED)) privateText.push(castNow({ about: one.friends }, date, storyNow, life).about);
   if (privateText.some(text => text && (repeatsPhrase(words, text, about) || confidences(person, one.name, text).reveals(words)))) return false;
   const speech = words.replace(/\*[^*]*\*/g, " ").replaceAll("’", "'");
+  if (sentByParent.test(speech) && !historical.test(speech)
+    && parentsDead.test(castNow({ about: one.about }, date, storyNow, life).about)) return false;
   if ((guardian.test(about) || (one.guardian && !/\b(?:parents?|mother|father|mum|dad)\b/i.test(one.guardian))) && (parentInCharge.test(speech) || parentGivingConsent.test(speech))) return false;
   for (const part of ["hair", "eyes"]) {
     const known = colourOf(one.appearance || about, part);
@@ -58,8 +65,18 @@ export function fitsCastSpeech(person, who, words, { life, date, storyNow, direc
   return true;
 }
 
-// Only check a quote with a named speaker directly beside it. Do not
-// assign the narration or a neighbouring person's words to that speaker.
+// "Ari holds out the parcel. 'My mother sent this,' she says." Only
+// resolve that pronoun with a single clear subject immediately before it.
+const senderOf = (lead, tail, words) => {
+  if (!sentByParent.test(words) || !/^\s*[,—]?\s*(?:he|she|they) (?:says?|adds?|repl(?:ies|y)|whispers?)\b/iu.test(tail)) return "";
+  const previous = lead.trim().split(/(?<=[.!?])\s+|\n/u).at(-1);
+  const actor = /^(?:Then |Now )?(\p{Lu}[\p{L}’'-]*(?: \p{Lu}[\p{L}’'-]*){0,3}) (.+)$/u.exec(previous);
+  if (!actor || /[\p{Lu}“”"]|\b(?:he|she|they|someone|another)\b/u.test(actor[2]) || historical.test(previous)) return "";
+  return actor[1];
+};
+
+// Only check a quote with an attributable speaker. Do not assign narration
+// or a neighbouring person's words to that speaker.
 export function fitsCastQuotes(person, text, context) {
   if (!context?.life?.cast || !text) return true;
   const verb = "(?:says|asks|replies|whispers|adds|answers|calls out)";
@@ -67,8 +84,9 @@ export function fitsCastQuotes(person, text, context) {
   const before = new RegExp(name + " " + verb + "[,:]?\\s*$", "u");
   const after = new RegExp("^\\s*[,—]?\\s*(?:" + name + " " + verb + "|" + verb + " " + name + ")", "u");
   for (const quote of text.matchAll(/[“"]([^”"\n]+)[”"]/gu)) {
-    const right = text.slice(quote.index + quote[0].length).match(after);
-    const who = (right?.[1] || right?.[2] || text.slice(0, quote.index).match(before)?.[1])?.replace(/^(?:Then|And|But|Now|When) /u, "");
+    const lead = text.slice(0, quote.index), tail = text.slice(quote.index + quote[0].length);
+    const right = tail.match(after);
+    const who = (right?.[1] || right?.[2] || lead.match(before)?.[1] || senderOf(lead, tail, quote[1])).replace(/^(?:Then|And|But|Now|When) /u, "");
     if (who && !fitsCastSpeech(person, who, quote[1], context)) return false;
   }
   return true;

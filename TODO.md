@@ -11,13 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P3. Check a character's opening against what the player actually chose
-
-On 31 August 1991 Nell's mother picked up Nell's bicycle bell and claimed she needed it to keep a chain from slipping. The opening then made Nell promise to fetch it before offering the same promise as a response. The premise only established that Nell wanted to take something from home.
-
-- Review opening notes, speaker attribution and suggested responses in `personChain.js` and `gameplay.js`. Keep an object's ownership and purpose with the right person. Leave an unanswered request open and suppress suggestions already carried out on the page.
-- Done when a character can accept or refuse a parent's request on the first page and the next scene remembers that choice. Repeat with unrelated characters sharing a tool at work.
-
 ### P4. Carry introductions and invitations across the end of a scene
 
 Nell and Neville exchanged names on the train. Only the person speaking at the end of the next page became a contact. That person then suggested sending an owl to the very hall where the conversation was taking place to arrange a study session that evening.
@@ -59,7 +52,6 @@ The 13 September scenario establishes a locked door, a guard dog and a trapdoor.
 A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.
 
 - In second year, “On Christmas morning” put a bedside visit on 19 December because the story scheduled the start of the break then. Resolve a named holiday using the preset's locale and school calendar, distinguish a particular day from a whole break, and respect that date before merging the plan into another event. Check an action during the break, one on the day and one before it.
-- The 1993 leaving feast happened at school on the day the pupil's marker went home. The page itself was stamped London. Distinguish where an event took place before departure from the end-of-day map position. Check both sides of a journey on the same date and the two places after a reload.
 - Give each scene the right stage of the term, weather, available venues and people on its own day. Keep future events out of the recent history used by routine writers. Distinguish a practice from a fixture and a hospital visit from discharge.
 - Store dated restrictions and recovery where supported by the story. Compare one multi-week advance to several short ones. Neither route should introduce a future emergency, a spectator at a closed venue or a bedridden companion outside without explaining their return. Check a mundane workplace and a sports season too.
 
@@ -110,8 +102,8 @@ The local 35B run through 8 February took 46 prose calls for 14 pages. Replies t
 
 On 20 July an anonymous owl delivered a letter and held a conversation. A different draft kept the owl silent and let Dad speak. The preset describes the bird's behaviour but never makes it a contact. A holiday plan also got a reply from someone whose mail was being intercepted.
 
-- An author can mark a supporting character as a non-speaking animal. Scope generic descriptions like “the bird” to individual scenes when two creatures of the same kind have different abilities. Use the same limits in the outline, page, follow-up, rewrite and any fallback. Test a regular bird, an established talking animal, a speaking device and an ordinary human messenger.
-- Let ongoing events restrict delivery or availability without revealing why. If a message is intercepted it can be sent, but an answer from the intended recipient needs a viable route. Verify what each side can know across a long skip and in direct conversation.
+- Scene-specific animal speech is checked in the outline, page, follow-up, rewrite and fallback. Check a speaking device and a human messenger sharing the same description across overlapping scenes.
+- Interrupted mail can now block replies without blocking visits or revealing why. Verify what each side remembers across a long skip, including a second delivery route and a letter sent before the interruption ends.
 
 ### P12. Check recaps against the speakers and stop recycling props
 
@@ -135,7 +127,7 @@ The morning after Halloween the game made a petrified cat chase a drawing. Her o
 
 From 13 September 1991 through 31 May 1993 Nell's current worry stayed “Harry Potter's safety after he ran into the Forbidden Forest”. She studied, celebrated birthdays and played chess with him in that time. The game also kept a poltergeist watching the group “for five minutes” as an active threat weeks later. Her Magic, Rest and Composure stayed at 100, 98 and 100 for six consecutive advances around the attacks.
 
-- Give a worry or short task a source moment and a way to resolve it. Check new evidence at the end of the scene and after a skip. Distinguish a missing person who turned up from lasting fear or grief. Keep the original memory in the diary. Avoid carrying an immediate threat forward merely because the next page concerns somebody else.
+- A named safety concern can now clear when the reviewed diary shows the person back. Extend this to worries and short tasks with a source moment before the reviewed pages. Check evidence after a skip and distinguish immediate danger from lasting fear or grief.
 - Check whether a preset's gauges reflect genuine costs, strain, recovery and practice over both short and long advances. Compare the same pupil after an exhausting rescue, a quiet week and a holiday. Avoid charging the player for someone else's injury. Show why a value moved or stayed at its cap.
 - Verify that a new concern can take over after a reunion, that an unresolved concern survives and that undoing the reunion restores the earlier state.
 

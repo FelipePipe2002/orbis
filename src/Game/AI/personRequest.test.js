@@ -403,3 +403,37 @@ test("a family of bears is one of bears, and whoever has no name yet is not know
   const { people } = readBorn({ age: 11, work: "nothing yet", town: "a forest", lives: "in a den", trouble: "Somebody comes.", people: [one("Mother", "his adoptive mother", kind.enum[1]), one("Ida", "his aunt", kind.enum[0]), { ...one("Unknown", "the stranger", kind.enum[0]), family_name: "" }] }, somebody);
   assert.deepEqual(people.map((other) => [other.name, other.is, other.animal === true]), [["Mother", "his adoptive mother, a snow bear", true], ["Ida Holt", "his aunt", false]]);
 });
+
+test("a referee cannot fold a different club into a scheduled meeting", () => {
+  const event = { id: "debate", title: "The Debate Club", date: "2026-07-17", where: "Union Hall" };
+  const context = { from: "2026-07-16", days: 1, attend: [event] };
+  const is_at = buildPlansRequest(carlos, context).tool.schema.properties.plan1.properties.is_at.enum[1];
+  const run = text => readPlans({ plan1: plan({ is_at }), after: same }, { ...carlos, plans: [{ id: "a", text }] }, context).plans[0];
+  assert.equal(run("At Chess Club I ask Sergio to show me a new defence.").at, undefined);
+  assert.equal(run("At the Debate Club I ask Sergio a question.").at, event.id);
+  assert.equal(run("At River Hall I attend the Debate Club.").at, undefined);
+});
+
+test("interrupted post permits a one-way letter without a return, reward, or relationship change", () => {
+  const one = { name: "Sergio Paz", aliases: ["Sergio"], noMail: [{ from: "2026-07-16", to: "2026-07-17" }] };
+  const life = { letters: "mail", cast: { manager: one } };
+  const context = { life, from: "2026-07-16", days: 1 };
+  const using = text => ({ ...carlos, plans: [{ id: "a", text }] });
+  const writer = using("I send Sergio a birthday drawing by courier.");
+  const answer = { plan1: plan({ comes: "A reply arrives the next day.", earned: "a little", learnt: "The office is closing." }), after: same };
+  const choices = actor => buildPlansRequest(actor, context).tool.schema.properties.plan1.properties.who.enum;
+  assert.ok(!choices(writer).includes(one.name));
+  const result = readPlans(answer, writer, context).plans[0];
+  assert.match(result.comes, /no response/);
+  assert.deepEqual([result.who, result.earned, result.feels, result.learnt], ["", "nothing", "the same", undefined]);
+  const mixed = readPlans({ plan1: plan({ comes: "You repair a bicycle. A reply arrives the next day." }) }, writer, context).plans[0];
+  assert.equal(mixed.comes, "You repair a bicycle. There is no response from Sergio Paz.");
+  const post = readPlans({ plan1: plan({ comes: "You put the drawing in the mail.", who: "" }) }, writer, context).plans[0];
+  assert.equal(post.went, "done");
+  assert.equal(post.comes, "You put the drawing in the mail.");
+  for (const words of ["I deliver a letter to Sergio in person.", "I phone Sergio.", "I help Sergio at the workshop.", "I write a play with Sergio."]) {
+    assert.ok(choices(using(words)).includes(one.name));
+    assert.equal(readPlans(answer, using(words), context).plans[0].who, one.name);
+  }
+  assert.equal(readPlans(answer, writer, { ...context, from: "2026-07-17" }).plans[0].who, one.name);
+});

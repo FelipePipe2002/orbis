@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { asKnown } from "../../runtime/lifeWorld.js";
 import { normalizePerson, withTalk } from "../../runtime/person.js";
-import { animalInScene, animalSafeStories, animalSpeech, fillMissing, silentNames } from "./personAnimals.js";
-import { firstGoodPage } from "./personBest.js";
-import { buildPagesRequest, readPages } from "./personChain.js";
+import { animalInScene, animalSafeStories, animalSpeech, fillMissing, sceneMutes, silentNames } from "./personAnimals.js";
+import { animalFocus, animalGuide, animalReader, checkedPlot } from "./animalIdentity.js";
+import { buildEditorRequest, firstGoodPage } from "./personBest.js";
+import { beatsOf, buildIdeasRequest, buildPagesRequest, layDays, readIdeas, readPages } from "./personChain.js";
 import { buildOpeningRequest, readOpening } from "./personOpening.js";
 import { readPlay } from "./personScene.js";
 import { readOthers } from "./personSkills.js";
@@ -146,4 +147,70 @@ test("an anonymous non-speaking animal is not a ban on all speakers beginning wi
   assert.ok(animalSpeech("“Come in,” says the bird.", mute));
   assert.ok(!animalSpeech("“Come in,” says the messenger.", mute));
   assert.ok(!animalSpeech("“Come in,” says the bird.", silentNames({}, [{ ...bird, speaks: true }])));
+});
+
+const bird = { name: "The bird", aliases: ["A bird"], species: "finch", animal: true, speaks: false, requiredIn: ["delivery"] };
+const sage = { name: "Nova", species: "finch", animal: true, speaks: true, requiredIn: ["oracle"] };
+const cast = [bird, sage];
+const life = { cast: { bird, sage } };
+const delivery = { date, scene: "delivery", seen: "A bird sits by the door with a letter.", near: "mine" };
+const oracle = { ...delivery, scene: "oracle", seen: "Nova spreads her wings." };
+const speech = "The bird stares at you. “Open it,” it says.";
+const arrival = "A bird waits by the door with an envelope tied to one leg. You slide the envelope free and pull out a postcard from the coast. ";
+
+test("a recurring messenger stays silent in its own pages without silencing other visitors", () => {
+  const beats = beatsOf(person, { points: [delivery, oracle] });
+  const slots = layDays(person, beats, { count: 2, from: "2017-06-04" });
+  const events = readIdeas("1. A bird taps the door.\n2. Nova asks a question.", slots, person);
+  assert.deepEqual(events.map(event => event.scene), ["delivery", "oracle"]);
+  assert.equal(animalFocus(person, [events[0]], cast), true);
+  assert.equal(animalFocus(person, [events[1]], cast), false);
+  const plans = buildIdeasRequest(person, events, { others: cast });
+  const editor = buildEditorRequest(person, events, { others: cast });
+  const draft = buildPagesRequest(person, [events[0]], { others: cast });
+  for (const request of [plans, editor, draft]) assert.match(request.systemPrompt + request.userMessage, /The bird.*finch.*cannot speak/);
+  assert.match(animalGuide(person, cast, events), /Only in event 1: The bird/);
+  assert.doesNotMatch(animalGuide(person, cast, [events[1]]), /The bird|The \/|A bird/);
+  const guard = { mute: silentNames(person, cast), strictAnimals: true, life, you: person };
+  assert.deepEqual(guard.mute, ["Pip"]);
+  const read = (line, event, again = false) => readPages("# 1. Post\n" + arrival + line, [event], { ...guard, again });
+  for (const again of [false, true]) {
+    assert.equal(read(speech, events[0], again).length, 0);
+    assert.equal(read("“Wait,” says the bird.", events[0], again).length, 0);
+    assert.equal(read("“Wait,” says the bird.", events[1], again).length, 1);
+    assert.equal(read("“Wait,” says Nova.", events[0], again).length, 1);
+    assert.equal(read("The bird hops away. “Wait,” says the messenger.", events[0], again).length, 1);
+    assert.equal(read("The radio crackles. “Wait,” it says.", events[0], again).length, 1);
+    assert.equal(read("A bird flutters. The note says, “Wait.”", events[0], again).length, 1);
+    assert.equal(read("Pip says, “Wait.”", events[1], again).length, 0);
+  }
+  const saved = { id: "story-scene-delivery-" + date, text: arrival, date };
+  assert.deepEqual(sceneMutes([], life, saved), ["The bird", "A bird"]);
+  assert.equal(readPlay("The bird: Open it.", person, saved, { life }), null);
+  assert.ok(readPlay("Mira: Open it.", person, saved, { life }));
+});
+
+test("a scoped bird is checked in outlines, rewrites and the structured fallback", async () => {
+  const reviews = [];
+  const reader = animalReader(person, cast, async request => {
+    reviews.push(request.userMessage);
+    return { verdict: "impossible speech" };
+  });
+  const bad = { ...delivery, happens: speech };
+  const other = { ...oracle, happens: speech };
+  const events = await checkedPlot(reader, [bad, other], [bad, other], [delivery, oracle]);
+  assert.equal(events[0].happens, "");
+  assert.equal(events[1].happens, speech);
+  assert.equal(reviews.length, 1);
+  assert.match(reviews[0], /The bird.*finch.*cannot speak/);
+  const wrong = { scene: [{ who: "The bird", says: "Open it." }] };
+  const fixed = { scene: [{ who: "The messenger", says: "Open it." }] };
+  const pages = { points: [delivery, oracle] };
+  const calls = [];
+  const answer = await animalSafeStories(pages, [], request => {
+    calls.push(request);
+    return calls.length === 1 ? { story1: wrong, story2: wrong } : { story1: fixed };
+  }, null, life);
+  assert.deepEqual(calls, [pages, { points: [delivery] }]);
+  assert.deepEqual(answer, { story1: fixed, story2: wrong });
 });

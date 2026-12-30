@@ -18,6 +18,27 @@ const one = {
 const life = { cast: { teammate: one }, stages: { names: ["First", "Second"], day: "09-01", place: { from: "09-01", to: "06-01", town: "Hill" } } };
 const person = normalizePerson({ name: "Jo Ray", entered: "2003-09-01", age: 13, town: "Port", people: [{ ...one, feels: 45 }] });
 const context = { date, life };
+test("a present delivery contradicts an explicit dated death, not a different guardian", () => {
+  const profile = { ...one, about: [{ from: date, text: "Both parents are dead." }] };
+  const game = { ...context, life: { cast: { teammate: profile } } };
+  const note = "My father sent this.";
+  const line = "Rui drops a heavy envelope onto the desk, and you see the broken seal. “My father sent this,” he says.";
+  assert.ok(fitsCastSpeech(person, one.name, note, context));
+  assert.ok(fitsCastQuotes(person, line, { ...game, date: "2004-06-30" }));
+  assert.equal(fitsCastSpeech(person, one.name, note, game), false);
+  assert.equal(fitsCastQuotes(person, line, game), false);
+  assert.equal(fitsCastQuotes(person, "“My mother just posted me a letter,” says Rui.", game), false);
+  assert.equal(fitsScene([{ who: "Rui", says: note }], person, { date, text: "Rui is here." }, game), false);
+  for (const words of ["This was my father’s.", "My mother sent this before she died.", "My father sent it years ago.",
+    "I remember when my father sent this.", "I inherited this letter from my parents.", "My aunt sent it."]) {
+    assert.ok(fitsCastSpeech(person, one.name, words, game), words);
+  }
+  for (const prose of ["Rui and Sam hold up a parcel. “My father sent this,” he says.",
+    "Rui takes a letter from Sam. “My father sent this,” he says.",
+    "Rui hands you the note. “My father sent this,” says Sam.",
+    "Rui remembers the old days. “My father sent this,” he says."]) assert.ok(fitsCastQuotes(person, prose, game), prose);
+});
+
 test("stranger, confidant and public scene have different audiences without giving a motive away", () => {
   const who = one.name;
   const asked = buildSaidRequest(person, who, "Who signs your forms?", { ...context, note: castDirection(life, one, date), keeps: one.keeps[0] });

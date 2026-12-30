@@ -63,6 +63,8 @@ const destinations = (text, opening, hint) => {
 };
 
 export const journeyIn = (text, where) => destinations(text, false, readTown(where)).length > 0;
+export const arrivesAt = (text, town) => Boolean(town) && destinations(text, false, {})
+  .some(place => key(place.name) === key(readTown(town).name));
 
 // A dated heading may be the only location supplied by the player.
 // Keep its qualifier even for a fictional place absent from the atlas.

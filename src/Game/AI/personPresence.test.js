@@ -18,6 +18,64 @@ const entry = { id: "first", kind: "opening", date, title: "Outside", text: "A s
 const person = normalizePerson({ name: "Ash Hill", age: 10, town: "Oslo", opening: entry.text, diary: [entry] });
 const scene = (lines, more = {}) => readScene({ scene: lines, ...more }, person, "Hello.", entry, { life });
 
+test("an unavailable companion can be identified by a unique owner's name and species", () => {
+  const pet = { name: "Swift", is: "Lina’s fox at the outpost", animal: true, species: "fox", gone: [{ from: date, to: "1984-08-10" }] };
+  const preset = { cast: { ...life.cast, pet } };
+  const invalid = (text, day = date, cast = preset) => absentOnPage(person, { date: day, text }, cast);
+  const sight = "Lina’s fox, a small red animal with a torn ear, bats at the paper.";
+  assert.equal(invalid(sight), true);
+  assert.equal(invalid("Lina's fox leaps onto the desk."), true);
+  assert.equal(invalid("You remember how Lina's fox leaps onto the desk."), false);
+  assert.equal(invalid("A small red fox with a torn ear bats at the paper."), false);
+  assert.equal(invalid(sight, "1984-08-11"), false);
+  assert.equal(invalid(sight, date, { cast: { ...preset.cast, second: { ...pet, name: "Pax", gone: [] } } }), false);
+});
+
+test("a tagged group does not give the player its rivals' rooms", () => {
+  const preset = { sheet: [{ key: "Team", tag: true, of: ["Red", "Blue", "TBD"], unset: "TBD" }] };
+  const player = { ...person, sheet: [{ key: "Team", value: "Blue" }] };
+  const invalid = text => absentOnPage(player, { date, text }, preset);
+  assert.equal(invalid("Jo finds you sitting on a high bench in the Red locker room."), true);
+  assert.equal(invalid("You enter the Red locker room."), true);
+  for (const text of ["You sit in the Blue locker room.", "You wait outside the Red locker room.",
+    "You see Jo in the Red locker room.", "You enter the Red locker room as an invited guest.",
+    "You meet in the Red café.", "“You wait in the Red locker room,” says Jo."]) assert.equal(invalid(text), false, text);
+});
+
+test("a letter can be sent but a blocked recipient cannot answer it by post", () => {
+  const pilot = { ...life.cast.pilot, noMail: [{ from: date, to: "1984-08-02" }] };
+  const preset = { cast: { ...life.cast, pilot } };
+  const told = "I send Lina a drawing by courier and ask if my plan is correct.";
+  const invalid = (text, extra) => absentOnPage(person, { date, text, told, ...extra }, preset);
+  const reply = "You seal the envelope and the courier collects it at the desk. That evening a letter arrives from a new courier. It says, “Perfect.”";
+  assert.equal(invalid(reply), true);
+  assert.equal(invalid("The reply comes before supper."), true);
+  assert.equal(invalid("Lina writes back to you."), true);
+  assert.equal(invalid(reply, { date: "1984-08-03" }), false);
+  assert.equal(invalid("You wait all week, but no reply comes."), false);
+  assert.equal(invalid("You send the drawing and hope a reply comes."), false);
+  assert.equal(invalid("A letter arrives from Milo."), false);
+  assert.equal(invalid("At the gate, Lina says, “Perfect.”"), false);
+  assert.equal(invalid("The reply comes before supper.", { told: "I hand Lina the parcel in person." }), false);
+  assert.equal(invalid("Lina calls you on the phone from the office."), false);
+  for (const again of [true, false]) {
+    assert.deepEqual(readPages("# 1. The courier\n" + reply, [{ of: "p0", date, told }], { you: person, life: preset, again }), []);
+  }
+});
+
+test("a courier takes the parcel to the chosen person or an explicitly authorized relay", () => {
+  const preset = { letters: "by courier", cast: { pilot: { ...life.cast.pilot, play: { lives: "A flat above the harbour" } } } };
+  const order = "I post the sketch by courier to Lina.";
+  const invalid = (text, told = order) => absentOnPage(person, { date, text, told }, preset);
+  const diverted = "You watch the courier, who takes the sketch and rides toward the Admiralty post box.";
+  assert.equal(invalid(diverted), true);
+  assert.equal(invalid(diverted, order + " I use the Admiralty post box."), false);
+  assert.equal(invalid("The courier rides toward your parents’ house."), true);
+  assert.equal(invalid("The courier heads toward Lina’s house."), false);
+  assert.equal(invalid("You post the sketch and head to your parents’ house."), false);
+  assert.equal(invalid("The courier rides toward your parents’ house.", "I send my father a parcel."), false);
+});
+
 test("an absent cast member cannot act in the news even on a relaxed reread", () => {
   const preset = { cast: { pilot: { ...life.cast.pilot, aliases: ["Vinci", "Captain Vinci"],
     gone: [{ from: "1984-07-30", to: "1984-08-04", by: "departure" }] } } };

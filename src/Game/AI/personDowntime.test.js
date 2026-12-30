@@ -101,6 +101,32 @@ test("present and same-day emergencies still constrain the entire writing reques
   }
 });
 
+test("a later alarm and its closing line stay out of earlier pages in a long advance", () => {
+  const first = "2026-09-14", end = "2026-10-31";
+  const incident = { of: "s0", date: end, told: "A wolf gets through the yard fence.", opens: "The wolf turns towards the gate." };
+  const pages = [{ date: first, of: "p0", told: "You walk home after locking the dog in the yard." },
+    { date: "2026-10-21", goes: "You share a sandwich with Sam." }, incident];
+  const period = downtime(active, { from: "2026-09-13", to: end, points: [incident] },
+    { state: "urgent", first: end, last: end, evidence: "A wolf is loose." });
+  const batch = (at, size) => {
+    const some = pages.slice(at, at + pageBatchSize(pages, at, size, period));
+    const last = some.at(-1) === incident;
+    return JSON.stringify(buildPagesRequest(active, some, {
+      at, last, holds: last ? incident.opens : "", settled: [period.constraintsFor(some)].filter(Boolean),
+    }));
+  };
+  for (const size of [1, 3]) {
+    assert.doesNotMatch(batch(0, size), /wolf|local emergency/i);
+    assert.match(batch(0, size), /locking the dog/);
+    assert.match(batch(2, size), /wolf is loose/);
+    assert.match(batch(2, size), /wolf turns towards the gate/);
+  }
+  assert.equal(pageBatchSize(pages, 0, 3, period), 2);
+  assert.equal(pageBatchSize(pages, 0, 3, downtime(active, { from: first, to: end })), 3);
+  const safeAgain = [...pages, { ...incident, date: "2026-11-01" }];
+  assert.equal(pageBatchSize(safeAgain, 2, 3, period), 1);
+});
+
 test("a dated interruption is local to its dates, even when the incident is described in another language", async () => {
   const end = "2026-02-08";
   const plan = "Ayudo a evacuar a los vecinos.";

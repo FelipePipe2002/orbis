@@ -6,6 +6,51 @@ import { buildEditorRequest } from "./personBest.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 import { buildSaidRequest } from "./personTalk.js";
 
+test("a reviewed return can settle the specific worry only while its page survives", () => {
+  const trouble = "She is worried about Mina Lee’s safety after she left camp.";
+  const person = normalizePerson({ name: "Jo", ready: true, trouble, people: [{ name: "Mina Lee", is: "a friend" }] });
+  const date = "2026-06-05";
+  const quote = "Mina Lee arrives, out of breath, and hands you the map.";
+  const page = { date, title: "The route", text: "You wait at the gate. " + quote };
+  const settings = { from: "2026-05-20", to: "2026-06-28", round: 1 };
+  const pages = [page, { ...page, date: settings.to, text: "You have a quiet evening." }];
+  const fields = buildLeftRequest(person, pages).tool.schema.properties;
+  assert.deepEqual(fields.concern.enum, ["unchanged", "resolved"]);
+  assert.ok(fields.concern.description.includes(quote));
+  assert.ok(fields.concern.description.includes(trouble));
+  const left = readLeft({ concern: "resolved" }, person, { pages });
+  assert.deepEqual(left.resolvedConcern, { concern: trouble, date, quote });
+  const lived = JSON.parse(JSON.stringify({ ...left, between: [{ date, title: page.title, story: page.text }] }));
+  const apply = (changes, who = person) => withDaysLived(who, { ...lived, ...changes }, settings).trouble;
+  assert.equal(apply({}), "");
+  assert.equal(apply({ between: [] }), trouble, "stopped early or took back the page");
+  assert.equal(apply({ between: [{ ...lived.between[0], date: settings.to }] }), trouble);
+  assert.equal(apply({ between: [{ ...lived.between[0], story: "Only the gate is there." }] }), trouble);
+  assert.equal(apply({}, { ...person, trouble: "A different worry." }), "A different worry.");
+  assert.equal(apply({ after: { trouble: "A new worry." } }), "A new worry.");
+  for (const answer of [{}, { concern: "unchanged" }, { concern: "maybe" }]) {
+    assert.equal(readLeft(answer, person, { pages }).resolvedConcern, undefined);
+  }
+});
+
+test("waiting, hearsay and an unrelated return cannot settle a concern", () => {
+  const trouble = "Worried about the whereabouts of Mina Lee.";
+  const person = normalizePerson({ name: "Jo", ready: true, trouble, people: [{ name: "Mina Lee", is: "a friend" }] });
+  const page = { date: "2099-06-05", title: "Much later", text: "Mina Lee returns to camp." };
+  const keep = (entry, worry = trouble) => {
+    const subject = { ...person, trouble: worry }, pages = [entry];
+    assert.equal(buildLeftRequest(subject, pages).tool.schema.properties.concern, undefined);
+    assert.equal(readLeft({ concern: "resolved" }, subject, { pages }).resolvedConcern, undefined);
+  };
+  keep(page, "Mina Lee owes me rent.");
+  keep(page, "My safety is at risk after a threat by Mina Lee.");
+  keep({ ...page, of: "n0" });
+  keep({ ...page, kind: "letter" });
+  for (const text of ["Many years pass.", "Mina Green returns to camp.", "Mina Lee returns the letter by post.",
+    "“Mina Lee returns to camp,” someone says.", "What if Mina Lee returns to camp?", "Mina Lee arrives injured.",
+    "Mina Lee has not returned.", "Mina Lee arrives tomorrow."]) keep({ ...page, text });
+});
+
 test("a decisive moment stays with the witness after an ordinary favour and a reload", () => {
   const who = "Tom Boot";
   const line = "We’re friends, then.";

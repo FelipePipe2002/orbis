@@ -258,6 +258,43 @@ test("the ending retells the exchange without copying a reversed accusation from
   assert.ok(readEnd(answer, carlos), "an ordinary unplayed ending has no settled result to fall back on");
 });
 
+test("a retelling cannot reverse a visible recovery or a private destruction", () => {
+  const entry = { ...page(), hangs: { comes: "The stolen case was recovered. The guards met outside the store." } };
+  const report = "The guards went outside to meet the inspector.";
+  const retell = (page, outcome, life) => readEnd({ stands: "it ends well for them", told: report, page: report + " " + page },
+    carlos, { entry, hidden: true, outcome, life });
+  assert.equal(retell("The stolen case is still missing."), null);
+  assert.equal(retell("The necklace remains hidden.", "The necklace is destroyed."), null);
+  assert.ok(retell("The ring remains hidden.", "The necklace is destroyed."));
+  const life = { cast: { fox: { name: "Ember", animal: true } } };
+  assert.equal(retell("Ember says, “We made it.”", "", life), null);
+  assert.ok(retell("Ember runs to meet the inspector.", "", life));
+});
+
+test("a demand is not a decision, and the recap can fall back to the last visible action", () => {
+  const escort = "The foreman escorts the angry visitor out of the workshop.";
+  const read = (changed, says = escort) => readScene({ scene: [
+    { who: "Ana Lopez", says: "I want him dismissed!" }, { who: "-", says },
+  ], changed }, carlos, "What happened?", page());
+  assert.equal(read("Ana is angry and dismissed.").changed, escort);
+  assert.equal(read("Ana demanded that Carlos be dismissed.").changed, "Ana demanded that Carlos be dismissed.");
+  assert.equal(read("Ana stays. Carlos is dismissed.").changed, "Ana stays.");
+  assert.equal(read("Carlos was dismissed.", "The foreman dismissed Carlos on the spot.").changed, "Carlos was dismissed.");
+  assert.equal(read("Nobody was dismissed.").changed, "Nobody was dismissed.");
+});
+
+test("an animal's scene label cannot speak in that scene but stays usable for a different visitor", () => {
+  const life = { cast: { owl: { name: "The messenger", animal: true, requiredIn: ["mail"] } } };
+  const visitor = { ...page(), who: "The messenger", text: "The messenger waits at the door." };
+  const courier = { ...visitor, id: "scene-mail-2026-07-24" };
+  const words = "The messenger: I carry an urgent letter.";
+  assert.equal(readPlay(words, carlos, courier, { life }), null);
+  assert.ok(readPlay(words, carlos, visitor, { life }));
+  const ending = { stands: "it ends well for them", told: "The messenger says, “We are expected.”" };
+  assert.equal(readEnd(ending, carlos, { entry: courier, life }), null);
+  assert.ok(readEnd(ending, carlos, { entry: page(), life }));
+});
+
 test("what hangs in the balance says how it stands, moves with the player, and is decided soon", () => {
   const match = { ...page(), title: "The match", hangs: { went: "refused", comes: "They lose by a goal." }, lines: [{ who: "", says: "One to two, and a minute left." }, { who: "Ana Lopez", says: "Shoot!" }] };
   const { tool, systemPrompt } = buildSceneRequest(carlos, match, "*shoots*", {});

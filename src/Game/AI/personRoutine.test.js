@@ -5,7 +5,7 @@ import { normalizePerson } from "../../runtime/person.js";
 import { withWeek } from "../../runtime/week.js";
 import { personOnDate } from "./personDates.js";
 import { recentPages } from "./personVariety.js";
-import { buildGoalEventRequest } from "./personChain.js";
+import { buildGoalEventRequest, writeGoalEvent } from "./personChain.js";
 import { buildRoutineRequest, writeRoutineEvent } from "./personRoutine.js";
 
 const mira = normalizePerson({
@@ -26,6 +26,46 @@ const chess = {
   result: "You reach across to straighten the pawn and notice an open file on the other side.",
 };
 const write = (answer, context = {}, person = mira) => writeRoutineEvent(person, hour, context, async () => answer);
+
+test("a future interruption is neither routine history nor an activity to vary", () => {
+  const later = { dayKind: "routine", routineKey: "urgent", date: "2001-01-05", title: "Danger", text: "The stage lights fall." };
+  const before = [{ date: "2001-01-02", text: "A string broke." }, later];
+  const request = buildRoutineRequest({ ...mira, diary: before }, hour, { before });
+  assert.match(request.userMessage, /string broke/);
+  assert.doesNotMatch(JSON.stringify(request), /stage lights|Danger/);
+});
+
+test("a practice draft cannot start a real emergency", async () => {
+  const danger = { ...practice, activity: "You stand amidst the panic on stage as a stray dog lunges at the conductor. You shout a warning and drag him to safety." };
+  assert.equal(await write(danger), null);
+  assert.equal(await write({ ...practice, activity: practice.activity + " The hall is under attack." }), null);
+  assert.ok(await write({ ...practice, activity: "You play the overture for a rehearsal of the scene where the dog attacks the conductor and the crowd flees in panic." }));
+});
+
+test("practice respects an explicit decision to put equipment away until it is retrieved", async () => {
+  const plan = { text: "I keep my violin packed away and send a letter to the conductor.", date: "2001-01-02", went: "done" };
+  const later = { text: "I put my board away.", date: "2001-01-04" };
+  const privatePlan = { text: "I leave my SECRET at home.", date: hour.date, hidden: true };
+  const context = { plans: [plan, later, privatePlan] };
+  const usual = { ...mira, goal: "Prepare a solo recital" };
+  for (const writer of [writeRoutineEvent, writeGoalEvent]) {
+    const calls = [];
+    const alternate = { ...chess, activity: chess.activity + " Your violin remains in its case." };
+    const next = await writer(usual, hour, context, async request => {
+      calls.push(request.systemPrompt);
+      return calls.length === 1 ? practice : alternate;
+    });
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /out of use.*violin/);
+    assert.doesNotMatch(calls[0], /out of use.*board|conductor|SECRET/);
+    assert.equal(next.title, alternate.title);
+  }
+  const reached = { ...practice, activity: "You reach for your violin to mark the tempo. " + practice.activity };
+  assert.equal(await write(reached, context), null);
+  assert.ok(await write(practice, { plans: [plan, { text: "I unpack my violin.", date: hour.date }] }));
+  assert.ok(await write(practice, { plans: [{ ...plan, date: later.date }] }));
+  assert.ok(await write(practice, { plans: [{ ...plan, went: "impossible" }] }));
+});
 
 test("a holiday timetable cannot put the family at school on earlier routine pages", async () => {
   const life = { stages: { day: "03-01", names: ["a pupil"], place: { town: "Bay", from: "03-01", to: "11-30" } } };

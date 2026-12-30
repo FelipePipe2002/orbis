@@ -126,7 +126,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       injury: words(0, 220, `Quote one exact clause from NEW narration or a visible action showing a NEW physical injury to ${name} ("you"). Include both who and what injury. Empty for danger, an impact without stated harm, a warning, an old wound or harm to someone else.`),
       ...(!inEnglish(language) ? { injured: pick(["nobody", "somebody else", name], "Whose body is newly injured in that exact clause?") } : {}),
       hurt: pick(Object.keys(HURTS), `Severity of that new injury to ${name} only. Choose nothing without a supporting quote.`),
-      changed: words(0, 220, "What now matters in this exchange. Retain names learned, important discoveries about one another, promises, refusals and open decisions. State who learned or did what. Only what actually happened."),
+      changed: words(0, 220, "What now matters in this exchange. Retain names learned, discoveries, promises, refusals and open decisions. Keep each statement with its speaker. Use their latest response. A demand for a consequence does not mean it happened."),
       ...(person.trouble ? { concern: words(0, 180, `The player's current concern is “${text(person.trouble, 340)}”. Return "unchanged" unless this exchange explicitly changes it. Return "resolved" only if settled. If it changed but remains open, give just the new concern in a short sentence. Never infer the player's feelings or decisions.`) } : {}),
       ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
       who: pick([NOBODY, ...known], "Whom it is mostly with."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
@@ -188,7 +188,7 @@ const sceneProse = (value, entry) => String(value ?? "").trim().split(/(?<=[.!?�
 
 // (A caretaker was given the player's own line: "I won't tell. I only want to know how you do it.")
 const letters = (value) => fold(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-export const readPlay = (answer, person, entry, { said = "", near = [], absent = [], mute = silentNames(person), life, storyNow } = {}) => {
+export const readPlay = (answer, person, entry, { said = "", near = [], absent = [], life, mute = silentNames(person, Object.values(life?.cast ?? {}), entry), storyNow } = {}) => {
   if (animalSpeech(answer, mute)) return null;
   const mine = ` ${letters(said)} `;
   const lines = String(answer ?? "").replace(/\r/g, "").split("\n").map((line) => line.replace(/^[\s>#-]+/, "").replace(/\*\*/g, "").trim()).filter(Boolean);
@@ -240,7 +240,7 @@ export const buildEndRequest = (person, entry, { profile, played = true, hidden 
   // ending already has both the verbatim exchange and the final result.
   userMessage: `${publicPage(person, hidden && !played ? { ...entry, now: "" } : entry)}\n\n${played ? `Without ${person.name} it would have ended so: ${asPublic(person, text(entry.hangs?.comes, 300))}` : `${person.name} did nothing more in it, and it ended so and not otherwise: ${asPublic(person, text(entry.hangs?.comes, hidden ? 680 : 500))}${hidden ? ` (What ${person.name} cannot have seen or heard from where they stood, who was behind it and what was told to others, is left out of the page.)` : ""}`}\n\n${hidden && !played ? "Tell this ending without changing its result." : "How did it end?"}`,
 });
-export const readEnd = (answer, person = null, { entry, hidden } = {}) => {
+export const readEnd = (answer, person = null, { entry, hidden, life, outcome } = {}) => {
   const went = { [ENDS.well]: "done", [ENDS.part]: "part", [ENDS.ill]: "refused" }[answer?.stands];
   if (!went || text(answer.told).length <= 10) return null;
   const told = asPublic(person, text(answer.told, 300));
@@ -248,9 +248,9 @@ export const readEnd = (answer, person = null, { entry, hidden } = {}) => {
   if (hidden && entry) {
     // A bad rewrite is optional. Keep the previously settled text in
     // full rather than lose the outcome to an invented exchange.
-    const visible = endingReader(person, entry, { approved: entry.hangs?.comes });
+    const visible = endingReader(person, entry, { approved: entry.hangs?.comes, life, outcome: outcome || entry.hangs?.comes });
     if (visible(told) !== told || visible(page) !== page) return null;
-  }
+  } else if (animalSpeech([told, page].join("\n"), silentNames(person, Object.values(life?.cast ?? {}), entry))) return null;
   return { ...result(answer), went, told, ...(page ? { page } : {}) };
 };
 
@@ -390,12 +390,36 @@ const newInjury = (answer, person, entry, fresh, language) => {
   }
   return "";
 };
+// A demand in the dialogue ("I want him dismissed!") became a verdict
+// against the speaker in the recap. Keep the demand and any independently
+// confirmed result. Other parts of the exchange can stand on their own.
+const sceneRecap = (changed, said, lines, mute) => {
+  const requests = new Set();
+  const evidence = fold([said, ...lines.map(line => line.says)].join("\n"))
+    .replace(/\b(?:want|demand|request)(?:s|ed)? (?:\p{L}+ ){1,4}?(\p{L}{3,}ed)\b/gu, (_, result) => {
+      requests.add(result);
+      return "";
+    });
+  const pending = [...requests].filter(word => !letters(evidence).split(" ").includes(word));
+  if (!pending.length && !mute.length) return changed;
+  const kept = changed.split(/(?<=[.!?])\s+/u).filter(part => {
+    if (animalSpeech(part, mute)) return false;
+    if (!pending.length || /\b(?:not|never|nobody|no|want(?:s|ed)?|demand(?:s|ed)?|request(?:s|ed)?)\b/iu.test(part)) return true;
+    const state = /\b(?:is|was|are|were|gets?|got|been)\s+(.+)/iu.exec(part);
+    return !state || !letters(state[1]).split(" ").some(word => pending.includes(word));
+  }).join(" ");
+  if (kept || !changed) return kept;
+  // A disputed summary need not erase the visible ending. The actual
+  // exchange remains on the page, including each speaker's own words.
+  return lines.findLast(line => !line.who && !animalSpeech(line.says, mute))?.says || "";
+};
 export const readScene = (answer, person, said, entry = null, { voice = false, absent = [], near = [], life, storyNow, language = "" } = {}) => {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [...whoIsHere(person, entry, said, life, storyNow), ...near].map(fold);
   // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
   const gone = absent.map(fold);
-  const speechless = new Set(person.people.filter((one) => one.animal).map((one) => fold(one.name)));
+  const mute = silentNames(person, Object.values(life?.cast ?? {}), entry);
+  const speechless = new Set(mute.map(fold));
   // (What it does names it now and then where the field did not: "The Sorting Hat speaks to the entire hall", under the headmaster's name.)
   const does = /^(The(?: \p{Lu}[\p{L}'’]*)+)(?= \p{Ll})/u.exec(text(answer?.reply?.does, 150))?.[1] ?? "";
   if (does && !fold(answer.spoken_to).includes(fold(does.split(" ").at(-1)))) answer = { ...answer, spoken_to: does };
@@ -440,7 +464,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   };
   return {
     ...(concern && !/^(?:unchanged|none|n\/a)[.]?$/i.test(concern) ? { concern: /^resolved[.]?$/i.test(concern) ? "resolved" : concern } : {}),
-    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneProse(answer.changed, entry), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : introduced?.name ?? "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneRecap(sceneProse(answer.changed, entry), said, fresh, mute), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : introduced?.name ?? "", feels: answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
     ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
   };

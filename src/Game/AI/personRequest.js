@@ -13,14 +13,17 @@
 // but for that and the calendar.
 
 import { characterProfile } from "../../runtime/characterEditor.js";
-import { castOf, companionIdentity, isLost } from "../../runtime/lifeWorld.js";
+import { canReceiveMail } from "../../runtime/castProfile.js";
+import { castNamed, castOf, companionIdentity, isLost } from "../../runtime/lifeWorld.js";
 import { additiveEnabled, fieldDefault, fieldValue, fieldsOf, profileRows, sheetValues, statsOf, MAX_VALUE, writableFields } from "../../runtime/lifeProfile.js";
 import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
-import { absentOnPage, actsHere } from "./personPresence.js";
+import { practiceLimits } from "./pageLimits.js";
+import { conflictsWithRecord } from "./pageDetails.js";
+import { absentOnPage, actsHere, byPost } from "./personPresence.js";
 import { birthdayForPlan, explicitPlanDay } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
@@ -28,7 +31,7 @@ import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES,
 import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { enrollmentDecision, normalizeSetupFacts } from "../../runtime/lifeSetup.js";
-import { addGameDays, diffGameDays, formatGameDateReadable } from "../../runtime/gameDates.js";
+import { addGameDays, diffGameDays, formatGameDateReadable, isGameDate } from "../../runtime/gameDates.js";
 
 // Two independent local reads of the same material. Wait for both even on
 // failure so that a fallback or a retry never races an outstanding request.
@@ -53,6 +56,7 @@ const ALONE = "they can do it alone";
 // (A plan with somebody who is not in it, and no word of it, has a page of its own: a visit to a teacher on the morning of a feast was told on
 // the page of the feast.)
 const isElsewhere = (plan, point, known) => {
+  if (differentVenue(plan, point)) return true;
   const said = fold(plan.text);
   const names = (all) => all.flatMap((name) => String(name).toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter((word) => word.length > 3);
   const has = (all) => names(all).some((word) => said.includes(word.slice(0, 7)));
@@ -65,6 +69,16 @@ const attendTold = (point) => `${dayName(point.date)}: ${text(point.title, 80)}$
 // Match a whole named stop on the route, never a fragment such as "hall".
 const eventText = value => String(value ?? "").normalize("NFKC").replace(/[’']/gu, "");
 const eventWords = value => eventText(value).match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+// Two named clubs, courts or other venues are not interchangeable just
+// because the head noun matches. Check the referee's choice as well.
+const differentVenue = (plan, point) => {
+  const places = [point.title, point.where].map(value => eventWords(value).join(" ").toLowerCase());
+  for (const match of eventText(plan.text).matchAll(/\b(?:[Aa]t|[Ii]n|[Dd]uring|[Jj]oin|[Aa]ttend|[Tt]o) (?:the )?(\p{Lu}[\p{L}\p{N}-]+(?: \p{Lu}[\p{L}\p{N}-]+)+)/gu)) {
+    const stop = eventWords(match[1]).join(" ").toLowerCase();
+    if (!places.some(place => place.includes(stop)) && places.some(place => place.endsWith(" " + stop.split(" ").at(-1)))) return true;
+  }
+  return false;
+};
 const namesStop = (plan, point, destinationOnly) => {
   const said = eventText(plan.text);
   return String(point.where ?? "").split(/\s+and\s+|[,;、，&]/iu).some(stop => {
@@ -476,7 +490,9 @@ const elsewhereTold = (elsewhere) => (elsewhere.length ? `${elsewhere.join(", ")
 // Someone out of reach cannot answer even a plan that names them. A settled
 // event can take effect the following morning. Don't announce future events.
 const scheduledCast = (person, life) => Object.values(life?.cast ?? {}).filter(one =>
-  one.name !== person.name && (list(one.gone).length || one.from || one.born));
+  one.name !== person.name && (list(one.gone).length || list(one.noMail).length || one.from || one.born));
+const cannotAnswer = (life, person, one, day, storyNow, plan) => isLost(life, person, one, day, storyNow)
+  || (byPost(plan.text) && !canReceiveMail(life, one, day, storyNow));
 
 // (`stop`: the moment the player wants to act in, personDeeds.js; what is after it is left alone.)
 export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calendar = "", stop = "", justNow = "", resolved = "", ahead = [], attend = [], elsewhere = [], named = [], country = "", from = "", days = 1, times = "", recalled = [], lore = [], facts = "", rules = "", language = "" } = {}) => {
@@ -487,8 +503,8 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
   const absent = scheduledCast(person, life);
   const first = days < 1 ? from : addGameDays(from, 1);
   const last = when.dateOf("");
-  const available = day => known.filter(name => !isLost(life, person, { name }, day || first, storyNow)
-    || (!day && !isLost(life, person, { name }, last, storyNow)));
+  const available = (day, plan) => known.filter(name => !cannotAnswer(life, person, { name }, day || first, storyNow, plan)
+    || (!day && !cannotAnswer(life, person, { name }, last, storyNow, plan)));
   const description = describePerson(person, { lore });
   const phrase = value => " " + eventWords(value).join(" ").toLowerCase() + " ";
   const visible = absent.length && phrase([facts, resolved, description, ...known, ...person.plans.map(plan => plan.text)].join(" "));
@@ -545,7 +561,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           ...(isActiveFeatureEnabled("followers") ? { talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`) } : {}),
           day: day ? pick([dayName(day)]) : when.schema,
-          who: pick([NOBODY, ...available(day), SOMEBODY_NEW], "Whom it was mostly done with."),
+          who: pick([NOBODY, ...available(day, plan), SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
           wants: words(0, 150, "What that person wants of them now. Something else, once they have had what they wanted; empty when nothing has changed."),
@@ -575,6 +591,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}${one.voice?.way ? ` Speaks ${one.voice.way}.` : ""}${one.note ? ` ${text(one.note, 640)}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
       justTold(justNow), resolvedStory(resolved), aheadTold(ahead), elsewhereTold(elsewhere),
+      absent.some(one => one.noMail?.length) && person.plans.some(plan => byPost(plan.text)) ? "For letters, someone unavailable in the list of recipients cannot reply. A letter can still be sent. Do not guess why there is no response." : "",
       missing.length ? `Currently unable to act or answer: ${missing.join(", ")}. A request cannot make them participate, send word or reply. Respect any established change. Allow one-sided attempts, care or a quiet visit where possible.` : "",
       attend.length ? "When a plan belongs to a scheduled event, set is_at and use its day. Judge the player's part within that event. Keep the stated route, transport, place and people consistent. Do not invent a second trip, reveal later developments or decide an open choice." : "",
       person.plans.some(atStake) ? "On a test of ability or a contest, show what the chosen approach wins or costs. On a setback, name a concrete loss and one new opening. Put the loss in comes, the lead in opening. A missed hour, lost opportunity or change in trust can be enough. Record actual payments, feelings and new requests in their own fields too. Never invent a fee, spend money without leave or decide a moment still to be played." : "",
@@ -635,7 +652,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
     // That fallback is not evidence that two things happen together.
     if (visits && one.is_at === AT_NONE
       && !separateVisit.test(plan.text) && (day || days <= 1 || one.day === dayName(date) || one.day === formatGameDateReadable(date, "D MMMM"))) {
-      const matches = attend.filter(point => point.date === date && sharesEvent(plan, point));
+      const matches = attend.filter(point => point.date === date && !differentVenue(plan, point) && sharesEvent(plan, point));
       if (matches.length === 1 && !reserved.has(attendTold(matches[0]))) at = matches[0];
     }
     if (at && claimed.has(at.id)) at = null;
@@ -669,7 +686,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
   // actual day after spreading plans, keeping the player's action intact.
   for (const one of scheduledCast(person, life)) {
     for (const plan of plans) {
-      if (plan.later || notesOf(plan) || !isLost(life, person, one, plan.date, storyNow)) continue;
+      if (plan.later || notesOf(plan) || !cannotAnswer(life, person, one, plan.date, storyNow, plan)) continue;
       const involved = castOf(life, plan.who) === one;
       const actor = involved ? { ...one, aliases: [...list(one.aliases), "he", "she", "they"] } : one;
       const acts = words => actsHere({ text: words }, actor, { acting: true });
@@ -680,12 +697,26 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
         delete plan.learnt;
       }
       if (acts(plan.begins)) delete plan.begins;
-      if (!acts(plan.comes)) continue;
+      const letter = byPost(plan.text) && !canReceiveMail(life, one, plan.date, storyNow)
+        && (involved || castNamed(life, plan.text, plan.date, storyNow).includes(one));
+      const reply = sentence => /\b(?:writes? back|repl(?:y|ies)|answers?|letter (?:arrives|comes)|hear back)\b/iu.test(sentence)
+        && !/\b(?:no|never|without|not|waiting for|await)\b/iu.test(sentence);
+      if (!acts(plan.comes) && !(letter && !plan.who && reply(plan.comes))) continue;
+      if (letter) {
+        const independent = plan.comes.split(/(?<=[.!?])\s+/u).filter(part => !acts(part) && !reply(part));
+        plan.comes = [...independent, "There is no response from " + one.name + "."].join(" ");
+        plan.earned = "nothing";
+        if (plan.named === "receives") delete plan.named;
+        delete plan.learnt;
+        delete plan.begins;
+        if (plan.went === "done") plan.went = "done in part";
+        continue;
+      }
       const cut = [...plan.comes.matchAll(/;\s+|\s+where\s+/giu)].findLast(match => !acts(plan.comes.slice(0, match.index)));
       plan.comes = cut ? plan.comes.slice(0, cut.index) + "." : `There is no response from ${one.name}.`;
       if (involved && plan.went === "done") plan.went = "done in part";
     }
-    if (castOf(life, met) === one && plans.some(plan => isLost(life, person, one, plan.date, storyNow))
+    if (castOf(life, met) === one && plans.some(plan => cannotAnswer(life, person, one, plan.date, storyNow, plan))
       && !plans.some(plan => castOf(life, plan.who) === one)) met = "";
   }
   // (Of somebody without work the 9B said "no work any more", and beside it a job nobody had taken, 2026-12-23.)
@@ -979,11 +1010,15 @@ const storiesOf = (answer, { stop = "", plans = [], acts = [], news = [], points
 export const readStories = (answer, options = {}, person = null) => {
   const result = storiesOf(answer, options, person);
   const { life, storyNow } = options;
-  if (!life?.cast) return result;
   const valid = page => {
     const date = page.date || page.point?.date;
     const context = { life, date, storyNow };
-    return !absentOnPage(person, { date, text: page.story, told: page.point?.sight || page.text, lines: page.lines }, life, storyNow)
+    const told = page.point?.sight || page.text;
+    const prose = [page.story, ...list(page.lines).filter(line => !line.me && !line.who).map(line => line.says)].filter(Boolean).join(" ");
+    if (isGameDate(date) && practiceLimits(person, { date }, options.plans).blocks(prose)) return false;
+    if (conflictsWithRecord(person, { date, text: prose, told }, life)) return false;
+    if (!life?.cast) return true;
+    return !absentOnPage(person, { date, text: page.story, told, lines: page.lines }, life, storyNow)
       && fitsCastQuotes(person, page.story, context)
       && list(page.lines).every(line => line.me || fitsCastSpeech(person, line.who, line.says, context));
   };

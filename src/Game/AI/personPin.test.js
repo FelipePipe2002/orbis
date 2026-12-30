@@ -1,8 +1,9 @@
 /*! Orbis — locating a character. AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { homePoint, openingPoint, pagePoints, withPersonPoint } from "./personPin.js";
+import { homePoint, openingPoint, pagePoints, withPagePoints, withPersonPoint } from "./personPin.js";
 import { withTakenBack, keepBack } from "../../runtime/lifeBack.js";
+import { normalizePerson } from "../../runtime/person.js";
 
 const atlas = {
   countryName: s => ["South Haven", "Fjordland", "Isles"].includes(s) ? s : "",
@@ -18,6 +19,39 @@ const home = { name: "Haven", country: "Fjordland", lng: 2, lat: 58 };
 const life = { stages: { day: "09-01", names: ["First", "Second", "Third"], place: { from: "09-01", to: "06-27", town: school.name } } };
 const student = { name: "Kit", people: [], town: home.name, place: school, entered: "2000-09-01",
   diary: [{ date: "2000-08-30", at: home }] };
+
+test("departure scenes keep the old venue while the marker goes on to the new residence", async () => {
+  const calendar = { stages: { ...life.stages, place: { ...life.stages.place, lives: "Meals in the old refectory." } },
+    story: [
+      { id: "farewell", date: "06-28", yearly: { from: 2001 }, where: "The old refectory and the ferry home" },
+      { id: "train", date: "2001-09-01", part: "morning", where: "Central station and the express train" },
+      { id: "unpack", date: "2001-09-01", part: "evening", where: school.name },
+    ] };
+  const pages = [
+    { id: "story-farewell@2001", date: "2001-06-28", text: "The bell rings. The ferry still waits outside." },
+    { id: "meet", date: "2001-06-28", text: "Your family has supper ready." },
+    { id: "story-train", date: "2001-09-01", text: "You search the platform for a porter." },
+    { id: "story-unpack", date: "2001-09-01", text: "The dormitory smells of new paint." },
+  ].map(page => ({ kind: "story", title: "A journey", ...page }));
+  const saved = async batch => {
+    const options = { life: calendar, from: "2001-06-26", loadMap: () => atlas };
+    const pins = await pagePoints(student, batch, options);
+    const placed = withPagePoints({ ...student, diary: batch }, batch, pins, options);
+    return normalizePerson(JSON.parse(JSON.stringify(placed)));
+  };
+  const departed = await saved(pages.slice(0, 1));
+  assert.deepEqual(departed.diary[0].at, school);
+  assert.deepEqual(departed.place, home);
+  assert.equal(departed.latitude, home.lat);
+  const back = await saved(pages);
+  assert.deepEqual(back.diary.map(page => page.at), [school, home, home, school]);
+  assert.deepEqual(back.place, school);
+  const arrived = await saved([{ ...pages[0], text: "You arrive in Haven." }]);
+  assert.deepEqual(arrived.diary[0].at, home);
+  const detour = await saved([{ ...pages[0], text: "You arrive in Green Lake." }]);
+  assert.equal(detour.diary[0].at.name, "Green Lake");
+  assert.equal(detour.place.name, "Green Lake");
+});
 
 test("a skip spanning both edges of a break pins each retained page to that day's residence", async () => {
   const pages = [

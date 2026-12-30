@@ -1,7 +1,7 @@
 /*! Open Historia — tests for a scenario's world to live in © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, reconsiderStory, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, storyThroughHold, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
+import { asKnown, atSchool, castNamed, factsAhead, factsAt, fallenOf, isAlive, isFar, isLost, isPupil, unreachable, leavesSchool, livesAmong, livesInWorld, metIn, nearness, normalizeStoryNow, openingAt, personFromCast, placeInWorld, playable, pointOf, reconsiderStory, restless, scenesFor, settles, stageAt, stageTold, storyDue, storyHolds, storyThroughHold, tagsOn, termAt, thereIn, todoAt, withLeft, withSheet, withStory } from "./lifeWorld.js";
 import { isFirstTurn, normalizePerson, worldWithPerson } from "./person.js";
 import { addGameDays } from "./gameDates.js";
 
@@ -364,4 +364,14 @@ test("somebody of the cast lives among their own: those they are named with firs
   assert.deepEqual([place, around.map((one) => one.name)], ["The Island", ["Cy Marsh", "Di Holt", "Bo Lind"]]);
   assert.ok(!livesAmong(world, { name: "Bo Lind" }, world.cast.mara, "2000-10-01").around.some((one) => one.name === "Bo Lind"));
   assert.deepEqual(livesAmong(world, { name: "Nell" }, world.cast.mara, "2002-07-01"), { place: "", around: [] });
+});
+
+test("a postal interruption doesn't make someone disappear, and only blocks a distant postal chat", () => {
+  const one = { name: "Rae Bell", noMail: [{ from: "2028-03-16", to: "2028-03-21" }] };
+  const life = { letters: "by courier", cast: { rae: one } };
+  const person = { name: "Ben", company: { with: [] } };
+  assert.ok(unreachable(life, person, one, "2028-03-18"));
+  assert.ok(!unreachable(life, person, one, "2028-03-22"));
+  assert.ok(!unreachable(life, { ...person, company: { with: [one.name] } }, one, "2028-03-18"));
+  assert.ok(!unreachable({ ...life, letters: "" }, person, one, "2028-03-18"));
 });

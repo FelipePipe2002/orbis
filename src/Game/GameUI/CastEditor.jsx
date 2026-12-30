@@ -1,6 +1,6 @@
 /*! Orbis — character profiles in the scenario editor, AGPL-3.0-or-later (see LICENSE). */
 import { useId, useState } from "react";
-import { auditCast, previewCast } from "../../runtime/castProfile.js";
+import { auditCast, canReceiveMail, previewCast } from "../../runtime/castProfile.js";
 import { isGameDate } from "../../runtime/gameDates.js";
 import { Choose, Field } from "./LifeEditorFields.jsx";
 
@@ -63,7 +63,7 @@ function Timing({ entry, change, story }) {
 
 function Entry({ type, entry, change, row, draft }) {
     const field = key => ({ field: key, value: entry[key], set: value => change({ [key]: value }) });
-    if (type === "school" || type === "gone") return null;
+    if (type === "school" || type === "gone" || type === "noMail") return null;
     if (type === "affiliations") return <div className="oh-author-pair">
         <Field label="Group label" {...field("key")} placeholder="Team" />
         <Field label="Membership" {...field("value")} placeholder="North City" />
@@ -174,6 +174,7 @@ function Preview({ original, draft, row, date, setDate, select }) {
             <Field label="Preview date" field="preview-date" value={date} set={setDate} placeholder="YYYY-MM-DD" />
             {preview && <strong role="status" data-available={preview.available}>{preview.available ? "Available" : "Unavailable"}</strong>}
         </div>
+        {preview && !canReceiveMail(life, row.value, date) && <small>Interrupted mail</small>}
         {!preview ? <small>Enter a date as YYYY-MM-DD.</small> : <>
             <small>The preview assumes scheduled events happen as written.</small>
             <div className="oh-cast-views">
@@ -237,6 +238,7 @@ export function CastEditor({ row, edit, original, draft, section, changeSection,
         {section === "calendar" && <>
             <Records {...records} type="school" title="Attendance" add="Add attendance" hint="When they study or work on site. Give a date or an event." />
             <Records {...records} type="gone" title="Absences" add="Add absence" hint="When they cannot visit or reply. Give a date or an event." />
+            <Records {...records} type="noMail" title="Interrupted mail" add="Add interruption" hint="Letters can be sent, but no reply arrives. In-person meetings can still happen." />
             <RecurringScenes {...{ original, row, set }} />
             <Records {...records} type="affiliations" title="Affiliations" add="Add affiliation" hint="Give a team, house or department a name." />
             <Field label="Qualifications, one per line" field="qualifications" area rows={2}

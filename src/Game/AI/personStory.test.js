@@ -181,6 +181,37 @@ test("a story recap cannot put another speaker's accusation in the player's mout
   assert.equal(read(), claimed + " " + visible);
 });
 
+test("a hidden outcome cannot be replaced by an earlier state of the same object", () => {
+  const point = { title: "The evacuation", truth: "The sealed ledger is destroyed." };
+  const lead = "The wounded clerk was carried out for treatment.";
+  const told = "The wounded clerk was carried out for treatment, while the sealed ledger remains hidden.";
+  const read = (text, source = point) => readSettled({ told: text }, source, { person: mara, page });
+  assert.equal(read(told).told, lead);
+  assert.equal(read(told, { truth: "The clerk destroys the sealed ledger." }).told, lead);
+  assert.equal(read("The sealed ledger is still intact."), null);
+  for (const text of [
+    "The brass ledger is still hidden.", "The sealed ledger case is safe.",
+    "We wondered whether the sealed ledger was safe.", "The sealed ledger was hidden. The sealed ledger was destroyed.",
+  ]) assert.equal(read(text).told, text);
+  const changed = { ...point, otherwise: ["The sealed ledger is safe."] };
+  assert.equal(readSettled({ told, turned: changed.otherwise[0] }, changed, { person: mara, page }).told, told);
+  assert.equal(readSettled({ told }, point, { person: mara, page, fallen: [{ fact: "The clerk has the ledger" }] }).told, told);
+  assert.equal(read(told, { ...point, now: { how: "The sealed ledger is safe." } }).told, told);
+});
+
+test("a settled ending cannot switch a quoted speaker or give a silent companion a voice", () => {
+  const played = { ...page, lines: [{ who: "Ina", says: "Save the crew first." }, { who: "Orr", says: "Take the ladder." }] };
+  const life = { cast: { bird: { name: "Blue Sky", animal: true, aliases: ["Swift"] } } };
+  const read = sentence => readSettled({ told: sentence + " The hatch opened." }, fire, { person: mara, page: played, life }).told;
+  assert.equal(read("Orr says, “Save the crew first.”"), "The hatch opened.");
+  assert.equal(read("“Save the crew first,” says Orr."), "The hatch opened.");
+  assert.match(read("“Save the crew first,” says Ina."), /says Ina/);
+  assert.equal(read("“Use the ladder,” Swift whispers."), "The hatch opened.");
+  assert.match(read("Orr calls to Swift."), /Orr calls/);
+  life.cast.bird.speaks = true;
+  assert.match(read("“Use the ladder,” Swift whispers."), /Swift whispers/);
+});
+
 test("a closed exchange supplies its actual last state after the story outline", () => {
   const point = { title: "The harbour", date: page.date, truth: "Ina swims to the shore and calls for help." };
   const end = { ...page, lines: [{ me: true, says: "Catch the rope!" }], turned: "Ina is trapped under a beam." };

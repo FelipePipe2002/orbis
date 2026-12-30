@@ -57,7 +57,7 @@ const playedScene = page => {
   ].filter(Boolean).join("\n");
 };
 const talkLine = (line, who) => `${line.date ? dayName(line.date) + ". " : ""}${line.me ? "You" : who}${line.declined ? " (declined)" : ""}: ${text(publicText(line.text), 600)}`;
-const outcomes = "Read through the last exchange. What actually happened later supersedes earlier intentions. A task completed early is over. A declined offer, an answered question, advice, warnings, wishes and ordinary preparations create no obligation. Only record a deadline explicitly set for that exact task. A nearby date or a date in a question does not count.";
+const outcomes = "Read through the last exchange. What actually happened later supersedes earlier intentions. A task completed early is over. A declined offer, an answered question, advice, warnings, wishes and ordinary preparations create no obligation. Only record a deadline explicitly set for that exact task. A nearby date or a date in a question does not count. Never turn someone else’s first-person statement into a promise by the player.";
 
 // `unread`: what was lived since (runtime/threads.js unreadOf). `date`: today. `only`: "old" or "new", for a small model: with the open
 // ones in view it gave them again as new, and a sister's dragon had no place left. (What is there already is left out by readThreads.)
@@ -171,7 +171,10 @@ const commitmentBy = (one, sentence, me, language) => {
   // put the player under a new obligation.
   const playerTask = /^(?:you|your)\b|\byou to\b/i.test(one.what);
   const actor = /\b(\p{L}+)(?:'ll| (?:will|shall|plans? to|intends? to|is going to))\b/u.exec(sentence)?.[1];
-  return !playerTask || !actor || actor === "you" || (me && (actor === "i" || actor === "we")) || /\byou until\b/.test(sentence);
+  const playerQuote = /\b(?:you (?:say|answer|reply|agree|promise|tell)|(?:say|answer|reply|promise) you)\b/u.test(sentence);
+  if (playerTask && !me && !playerQuote && /\b(?:i|we)(?:'m|'re|'ve| (?:am|are|have|promise|agree|intend|plan))\b/u.test(sentence)
+    && /^you (?:have |had )?(?:promised|agreed|committed|pledged|undertook)\b/iu.test(one.what)) return false;
+  return !playerTask || !actor || actor === "you" || ((me || playerQuote) && (actor === "i" || actor === "we")) || /\byou until\b/.test(sentence);
 };
 const verifiedChange = (one, words, unread, due, language, summary = "") => {
   const quote = passage(words);

@@ -7,6 +7,25 @@ const fold = value => String(value || "").normalize("NFKC").trim().toLowerCase()
 const list = value => Array.isArray(value) ? value : [];
 const names = one => [one.name, ...list(one.aliases)].filter(name => typeof name === "string" && name.trim());
 const animal = one => one.animal === true || Boolean(one.species);
+// "The bird" can be a silent visitor one day and a speaking character
+// another. Only use a scene's descriptive labels in that particular scene.
+// Proper names stay protected even when the character appears elsewhere.
+export const descriptive = name => /^(?:the|a|an|la|el|le|les|los|las|der|die|das|un|une|una|um|uma)\s/iu.test(name);
+const firstName = name => descriptive(name) ? "" : name.split(" ")[0];
+export const sceneOf = event => typeof event?.scene === "string" ? event.scene
+  : event?.id?.match?.(/^(?:story-)?scene-(.+)-\d{4}-\d\d-\d\d$/u)?.[1];
+export function animalCast(cast, events = []) {
+  const scoped = cast.filter(one => animal(one) && list(one.requiredIn).length);
+  if (!scoped.length) return cast;
+  const ids = events.map(sceneOf).filter(Boolean);
+  const local = new Map(scoped.map(one => [fold(one.name), one]));
+  return cast.flatMap(one => {
+    const role = local.get(fold(one.name));
+    if (!role || role.requiredIn.some(id => ids.includes(id))) return [one];
+    if (descriptive(one.name)) return [];
+    return [{ ...one, aliases: list(one.aliases).filter(alias => !descriptive(alias)) }];
+  });
+}
 const mentions = (text, name) => {
   const word = fold(name);
   if (!word || !text.includes(word)) return false;
@@ -17,13 +36,13 @@ const mentions = (text, name) => {
 // Old saves carry the kind in the relationship description. Keep that whole
 // description: a scenario can invent a species, in any language. An animal
 // called "Mother" is still the creature in the record, even in a family scene.
-function identities(person, cast) {
-  const known = [...list(person.people), ...list(person.archive), ...list(cast)].filter(visibleRecord);
+function identities(person, cast, events) {
+  const known = animalCast([...list(person.people), ...list(person.archive), ...list(cast)].filter(visibleRecord), events);
   if (!known.some(animal)) return [];
   const owners = new Map();
   for (const one of [person, ...known]) {
     for (const name of names(one)) {
-      for (const key of [fold(name), fold(name).split(" ")[0]]) {
+      for (const key of [fold(name), fold(firstName(name))]) {
         if (!owners.has(key)) owners.set(key, new Set());
         owners.get(key).add(fold(one.name));
       }
@@ -35,7 +54,7 @@ function identities(person, cast) {
     const key = fold(one.name);
     if (records.has(key)) continue;
     const same = known.filter(other => fold(other.name) === key);
-    const aliases = [...new Set(same.flatMap(names).flatMap(name => [name, name.split(" ")[0]]))]
+    const aliases = [...new Set(same.flatMap(names).flatMap(name => [name, firstName(name)]))]
       .filter(name => name !== one.name && (name.length > 1 || list(one.aliases).includes(name)) && owners.get(fold(name))?.size === 1);
     const field = value => asPublic(person, publicText(value)).trim();
     const species = field(same.find(other => other.species)?.species);
@@ -43,7 +62,10 @@ function identities(person, cast) {
     const speaks = same.some(other => other.speaks === true || other.animal === false);
     const labels = [field(one.name), ...aliases.map(field)].filter(Boolean);
     if (!labels.length) continue;
-    const label = labels.join(" / ");
+    const links = same.flatMap(other => list(other.requiredIn));
+    const local = events?.length > 1 && descriptive(one.name) && links.length
+      ? events.flatMap((event, index) => links.includes(sceneOf(event)) ? [(event.nr ?? index) + 1] : []) : [];
+    const label = (local.length ? "Only in event " + local.join(", ") + ": " : "") + labels.join(" / ");
     records.set(key, {
       names: labels,
       line: [label, species && "species: " + species, description, speaks ? "may speak" : "cannot speak"].filter(Boolean).join(" — "),
@@ -58,12 +80,12 @@ export function animalFocus(person, events, cast = []) {
   if (events.length !== 1) return false;
   const [event] = events;
   const visitors = list(event.visitors);
-  if (event.of && !visitors.length) return false;
+  const companions = animalCast([...list(person.people), ...list(cast)].filter(visibleRecord), events);
+  if (event.of && !visitors.length && !companions.some(one => animal(one) && list(one.requiredIn).includes(sceneOf(event)))) return false;
   const scene = fold([event.told, event.ordinary, event.happens || event.goes].filter(Boolean).join(" "));
-  const companions = [...list(person.people), ...list(cast)].filter(visibleRecord);
   if (!companions.some(one => animal(one))) return false;
   const present = companions.filter(one => names(one).some(name =>
-    mentions(scene, name) || (name.split(" ")[0].length > 1 && mentions(scene, name.split(" ")[0]))));
+    mentions(scene, name) || (firstName(name).length > 1 && mentions(scene, firstName(name)))));
   if (!present.length || !present.every(one => animal(one) && one.animal !== false && !one.speaks)) return false;
   // A new visitor or an unnamed group may be absent from the cast. Silence
   // is safe only when we can account for everyone who came by, even if
@@ -71,8 +93,8 @@ export function animalFocus(person, events, cast = []) {
   return visitors.every(visitor => present.some(one => names(one).some(name => fold(name) === fold(visitor))));
 }
 
-export function animalGuide(person, cast = []) {
-  const active = identities({ ...person, archive: [] }, cast);
+export function animalGuide(person, cast = [], events = []) {
+  const active = identities({ ...person, archive: [] }, cast, events);
   if (!active.length) return "";
   return [
     "Established identities override editorial suggestions and mistakes in earlier prose. Each name stays with the same creature, kind and family role. Never substitute a different animal or human. A family title alone does not make someone human. Respect fictional species and explicit transformations in the story.",
@@ -86,11 +108,14 @@ export function animalGuide(person, cast = []) {
 // a dictionary of species or treating every new animal as a contradiction.
 export function animalReader(person, cast, ask) {
   const all = identities(person, cast);
-  const accepts = async value => {
-    if (!all.length || !value) return true;
+  const accepts = async (value, event) => {
+    if (!value) return true;
+    const scene = sceneOf(event);
+    const relevant = scene && list(cast).some(one => list(one.requiredIn).includes(scene)) ? identities(person, cast, [event]) : all;
+    if (!relevant.length) return true;
     const prose = asPublic(person, value);
     const text = fold(prose);
-    const found = all.filter(one => one.names.some(name => mentions(text, name)));
+    const found = relevant.filter(one => one.names.some(name => mentions(text, name)));
     if (!found.length) return true;
     // Keep the instructions and the game's appended rules identical between
     // reads so the local model can reuse that prefix. The cast still frames
@@ -120,9 +145,9 @@ export function animalReader(person, cast, ask) {
     });
     return result?.verdict === "consistent";
   };
-  const filter = async (items, passage) => {
+  const filter = async (items, passage, event) => {
     const kept = [];
-    for (const item of items) if (await accepts(passage(item))) kept.push(item);
+    for (const item of items) if (await accepts(passage(item), event || item)) kept.push(item);
     return kept;
   };
   return { filter, accepts };
@@ -141,8 +166,8 @@ export const animalPassage = page => [
 export async function checkedPlot(animals, events, draft, slots) {
   const safe = [];
   for (const [index, event] of events.entries()) {
-    if (event.text || await animals.accepts(event.happens)) safe.push(event);
-    else if (draft[index].happens !== event.happens && await animals.accepts(draft[index].happens)) safe.push(draft[index]);
+    if (event.text || await animals.accepts(event.happens, event)) safe.push(event);
+    else if (draft[index].happens !== event.happens && await animals.accepts(draft[index].happens, event)) safe.push(draft[index]);
     else safe.push({ ...slots[index], happens: "" });
   }
   return safe;

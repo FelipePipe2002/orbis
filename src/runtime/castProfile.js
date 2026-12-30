@@ -57,6 +57,14 @@ export const castOf = (life, name) => {
   return ambiguous ? null : matched;
 };
 
+// Delivery can be interrupted without a person being absent. Look up the
+// current record even for a contact the player met before the interruption.
+export const canReceiveMail = (life, one, date, storyNow = null) => {
+  if (!isGameDate(date)) return true;
+  const record = castOf(life, typeof one === "string" ? one : one?.name);
+  return !list(record?.noMail).some(span => activeAt(span, date, storyNow, life));
+};
+
 // A role is additional to the person's ordinary description. It cannot be
 // awarded by a generated line, a future assignment or a past qualification.
 const enrolled = one => one?.play?.entered || list(one?.school).find(row => isGameDate(row.from))?.from;
