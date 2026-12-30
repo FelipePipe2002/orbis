@@ -193,11 +193,12 @@ export const seemsOf = (person) => clean(person?.seems || (list(person?.lore).le
 // never copy somebody else's notes into the speaker's prompt.
 const terms = value => String(value ?? "").normalize("NFKC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
 const wordsIn = values => new Set(values.flatMap(terms).map(fold));
-export const confidences = (person, who, keeps = "") => {
+export const confidences = (person, who, keeps = "", venue = "") => {
   const people = [...list(person?.people), ...list(person?.archive)];
   const speaker = people.find(one => one.name === who);
   const ordinary = wordsIn([person?.name, person?.town, who, speaker?.is, speaker?.manner, speaker?.portrait]);
   const contacts = wordsIn(people.filter(visibleRecord).map(one => one.name));
+  const place = wordsIn([venue]);
   const checks = [];
   const personal = [];
   const protect = (value, owner, ownNote = false) => {
@@ -226,7 +227,10 @@ export const confidences = (person, who, keeps = "") => {
       // Naming a contact one already knows is fine on its own. Look for
       // the actual private detail alongside it, not just a promise of silence.
       const overlap = [...details].filter(word => said.has(word));
-      return overlap.length >= 2 || overlap.some(word => named || /\p{N}{3}/u.test(word));
+      if (overlap.some(word => named || /\p{N}{3}/u.test(word))) return true;
+      // A player can name a meeting place whose words also occur, apart,
+      // in a private memory. No other details or names become public.
+      return overlap.length >= 2 && overlap.some(word => !place.has(word));
     });
   };
   protect(keeps, who, true);

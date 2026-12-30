@@ -30,6 +30,8 @@ import { privacyOf, publicText, visibleRecord } from "./recordVisibility.js";
 import { styleOf } from "./storyStyle.js";
 import { afterMatches, decidedMatch, keptMatch, matchOnPage, standingsOf } from "./standings.js";
 import { isPart } from "./lifeClock.js";
+import { meetingDetails, sceneAgreements, talkAgreement } from "./invitations.js";
+import { appointmentResults, planOnPage } from "./appointments.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, seemsOf, withNothingTold } from "./lore.js";
 import { almanacFigure } from "./almanac.js";
@@ -141,7 +143,6 @@ const TALKED_MOST = 3;
 // What is only spoken of is spoken of for so long.
 const TALKED_DAYS = 30;
 // An agreement without a day is spoken of no more after this many.
-const AGREED_DAYS = 30;
 // And nobody waits for an answer to "tonight?" longer than this.
 const ASK_DAYS = 12;
 
@@ -320,7 +321,7 @@ export const normalizePerson = (raw) => {
     // The moment the player had time stop at, to act in it: the next days begin there.
     ...(isPart(raw.clock) ? { clock: raw.clock } : {}),
     ...(clean(raw.stopped?.until) ? { stopped: { date: clean(raw.stopped.date, 20), until: clean(raw.stopped.until, 240) } } : {}),
-    agreed: list(raw.agreed).map((one) => ({ ...privacyOf(one), id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
+    agreed: list(raw.agreed).map((one) => ({ ...privacyOf(one), id: clean(one?.id, 60), who: clean(one?.who, 60), text: clean(one?.text, 240), date: clean(one?.date, 20), day: clean(one?.day, 20), ...meetingDetails(one), broken: one?.broken === true })).filter((one) => one.id && one.who && one.text).slice(-AGREED_MOST),
     // What they have begun and wait to hear of: it comes back by itself (pursuitsDue).
     pursuits: list(raw.pursuits).map((one) => ({ id: clean(one?.id, 60), text: clean(one?.text, 300), so: clean(one?.so, 400), who: clean(one?.who, 60), since: clean(one?.since, 20), next: clean(one?.next, 20) })).filter((one) => one.id && one.text).slice(-PURSUITS_MOST),
     place: normalizePlace(raw.place),
@@ -998,7 +999,7 @@ export const practiceFor = (person, lived, days, lessonDays) => withPractice(per
   learned: list(lived?.plans).filter(plan => plan.learned && !["impossible", "turned down"].includes(plan.went)).map(plan => ({ ...plan.learned, id: plan.id })),
   taught: name => Boolean(teacherOf(person, name)),
 });
-export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays, profile } = {}) => {
+export const withDaysLived = (person, lived, { from = "", to = "", round = 0, inflation = 0, country = "", lessonDays, profile, hours = "", kept } = {}) => {
   const customStats = new Set(statsOf(profile).map(stat => stat.name));
   let money = paidThrough(person.money, from, to, { inflation });
   let { people, archive } = withOwnLives(person, lived?.others);
@@ -1025,7 +1026,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     money = moved(money, change, plan.title || plan.text, plan.date);
     if (plan.hangs) {
       pursuits = pursuits.filter((one) => one.id !== plan.id);
-      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: plan.pursuit ? plan.origin : plan.text, title: plan.title || plan.text, text: plan.story, lines: plan.lines, ...chained(plan), who: plan.who, ...(change ? { money: change } : {}), ...matchOnPage(person, plan), hangs: { ...(plan.match?.point ? { point: plan.match.point } : {}), went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
+      entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", plan: planOnPage(plan), title: plan.title || plan.text, text: plan.story, lines: plan.lines, ...chained(plan), who: plan.who, ...(change ? { money: change } : {}), ...matchOnPage(person, plan), hangs: { ...(plan.match?.point ? { point: plan.match.point } : {}), went: WENT[plan.went] ?? "part", comes: plan.comes }, ...(plan.could ? { could: plan.could } : {}) });
       continue;
     }
     const feels = FEELS[plan.feels] ?? 0;
@@ -1040,7 +1041,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
       people = heard(people, plan.who, { date: plan.date, feels, text: plan.comes, wants: plan.wants, says: plan.ask });
       asked(plan.who, plan.ask, plan.date, plan.waits === true);
     }
-    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", ...matchOnPage(person, plan), plan: plan.pursuit ? plan.origin : plan.text, ...(plan.pursuit ? { again: true } : {}), went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, ...chained(plan), who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
+    entries.push({ id: `life-${round}-p${index + 1}`, date: plan.date, round, kind: "plan", ...matchOnPage(person, plan), plan: planOnPage(plan), ...(plan.pursuit ? { again: true } : {}), went: WENT[plan.went] ?? "going", title: plan.title || plan.text, text: plan.story || plan.comes, lines: plan.lines, ...chained(plan), who: plan.who, feels, money: change, ...(plan.could ? { could: plan.could } : {}) });
   }
   for (const [index, act] of list(lived?.acts).entries()) {
     // (Half as much as by what the player did: who only comes with a complaint has not fallen out with them.)
@@ -1113,6 +1114,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const drift = (value, usual) => value + (usual - value) * calm * 0.4;
   // The diary, the weekly reminder and the change summary should all
   // remember the heading the player actually saw.
+  const appointments = appointmentResults({ ...person, people, archive }, entries, lived, { from, to, round, hours, hash, kept });
+  entries.push(...appointments.entries);
   const written = distinctDiaryTitles(person.diary, entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs))));
   // A stop, take-back or replay can omit the page that settled a worry.
   const proof = lived?.resolvedConcern;
@@ -1131,7 +1134,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
     ...(person.gauges ? { gauges: Object.fromEntries(Object.entries(person.gauges).map(([name, value]) => [name, mark((customStats.has(name) ? value : drift(value, 80)) + (MOVES[after.gauges?.[name]] ?? 0), value)])) } : {}),
     health: mark(drift(person.health, 80) - driven * 3 + (MOVES[after.health] ?? 0), person.health), mood: mark(drift(person.mood, 60 - heavy) - driven * 4 + moodBy, person.mood),
     plans: person.plans.filter((plan) => !list(lived?.plans).some((done) => done.id === plan.id)),
-    agreed: person.agreed.filter((one) => (one.day ? compareGameDates(one.day, to) > 0 : (diffGameDays(one.date, to) ?? 0) <= AGREED_DAYS)),
+    agreed: appointments.agreed,
     // (What hangs is the last of its day: the days stand still in it.)
     ...afterMatches(person, entries, to),
     diary: [...person.diary, ...written],
@@ -1281,6 +1284,7 @@ export const withSceneBeat = (person, { entryId, said, beat }, { date = "" } = {
   const changed = normalizePerson({
     ...person, money, ...(hangs && over && entry.match ? afterMatches(person, [next], date || entry.date) : {}), ...(clean(beat.work) ? hiredAs(person, money, beat) : {}),
     diary: person.diary.map((one) => (one === entry ? next : one)),
+    agreed: sceneAgreements(person, next, date || entry.date),
     people: heard(person.people, beat.who, { date, feels, text: over ? beat.changed || entry.title : "", wants: beat.wants }),
     asks: [...person.asks.filter((ask) => !(fold(ask.who) === fold(beat.who || entry.who) && ask.date === entry.date)), ...(beat.ask && (beat.who || entry.who) && over ? [{ who: beat.who || entry.who, text: beat.ask, date }] : [])],
     // (What ended well or badly is no longer waited for.)
@@ -1348,7 +1352,12 @@ export const withTalk = (person, { who, said, reply, sum: named = 0, id = "" }, 
   // (One memory of a day's talk, however long it went on.)
   const memory = clean(reply.remembers) ? [...other.memory.filter((entry) => !(entry.date === date && entry.text.startsWith(SPOKE))), { date, text: `${SPOKE}${clean(reply.remembers, 180)}` }] : other.memory;
   const hired = clean(reply.work) ? hiredAs(person, money, reply) : {};
-  const agreed = clean(reply.agreed?.text) ? [...person.agreed.filter((one) => !(fold(one.who) === fold(who) && one.day === (reply.agreed.day || ""))), { id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: reply.agreed.text, date, day: reply.agreed.day || "" }] : person.agreed;
+  const agreement = other.animal ? null : talkAgreement(person, other, said, reply, date);
+  const agreed = clean(agreement?.text) ? [...person.agreed.filter(one => !(fold(one.who) === fold(who)
+    && one.day === (agreement.day || "") && !one.scene)), {
+    id: id || `agreed-${date}-${person.agreed.length}`, who: other.name, text: agreement.text,
+    date, day: agreement.day || "", ...meetingDetails(agreement),
+  }] : person.agreed;
   const arranged = withMeeting(person, other.name, reply.meeting);
   const oldHours = meetingsWith(person, other.name);
   const changes = oldHours.filter((hour) => !meetingsWith(arranged, other.name).some((now) => now.id === hour.id && JSON.stringify(now) === JSON.stringify(hour)));
@@ -1378,7 +1387,7 @@ export const withTalkBegunAnew = (person, who) => {
   const known = before?.date === last ? before : null;
   const first = one.talk.findIndex((line) => line.me && line.date === last);
   return normalizePerson({
-    ...withNothingTold(person, one.name, last), agreed: person.agreed.filter((entry) => !(fold(entry.who) === fold(who) && entry.date === last)),
+    ...withNothingTold(person, one.name, last), agreed: person.agreed.filter((entry) => entry.scene || !(fold(entry.who) === fold(who) && entry.date === last)),
     ...(known?.meetings ? { week: { ...person.week, hours: [...list(person.week?.hours).filter((hour) => !hour.meeting || hour.with !== one.name), ...known.meetings] } } : {}),
     ...(known?.meetingFacts?.length ? { facts: [...list(person.facts), ...known.meetingFacts] } : {}),
     people: person.people.map((other) => (other !== one ? other : {

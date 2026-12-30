@@ -434,7 +434,11 @@ const Going = ({ person, date, world, tasks, disabled, onSave }) => {
             {agreed.map((one) => (
                 <li key={one.id} data-life-agreed={one.day || "open"} style={item}>
                 <div data-no-translate style={{ ...words, ...(one.broken ? { opacity: 0.55, textDecoration: "line-through" } : {}) }}>{one.text}</div>
-                <div data-no-translate style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>{[calendar.date(one.day), one.who].filter(Boolean).join(" · ")}</div>
+                <div style={{ color: RESULT_COLORS.part, fontSize: "var(--orb-small)", fontWeight: 700, marginTop: "0.2rem" }}>
+                    {one.day && <><span data-no-translate>{calendar.date(one.day)}</span>
+                        {one.part && <> <span>{PART_TOLD[one.part]}</span></>}{" · "}</>}
+                    <span data-no-translate>{[one.time, one.where, one.who, one.others].filter(Boolean).join(" · ")}</span>
+                </div>
                 {one.day && !one.broken && <span className="life-attend">You will be there</span>}
                 {one.day
                     ? <button data-guide-control={one.broken ? "life-restore-promise" : "life-break-promise"} type="button" className="oh-tap-row" style={linkStyle} disabled={disabled} onClick={() => change(one, { ...one, broken: !one.broken })}>{one.broken ? "Keep it after all" : "Do not keep it"}</button>

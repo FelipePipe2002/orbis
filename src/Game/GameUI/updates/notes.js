@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-invitations",
+    kind: "minor",
+    date: "2027-01-22",
+    banners: [{
+      title: "Introductions and invitations",
+      items: [
+        "Exchange names in a scene and you can find that person in your contacts.",
+        "People in the same room can arrange a meeting face to face.",
+        "When you accept an invitation, the game remembers when, where and who’s coming.",
+        "Your diary shows what happened to a meeting even if you skip ahead.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-first-choice",
     kind: "minor",
     date: "2027-01-21",

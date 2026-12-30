@@ -31,14 +31,14 @@ const repeatsPhrase = (words, hidden, publicText) => {
 
 // Apply narrow contradictions to the speaker alone. A relative can still
 // exist, be missed or be mentioned without being the child's guardian.
-export function fitsCastSpeech(person, who, words, { life, date, storyNow, direct = false } = {}) {
+export function fitsCastSpeech(person, who, words, { life, date, storyNow, direct = false, venue = "" } = {}) {
   const one = castOf(life, who);
   if (!one || !date || !words) return true;
   const contact = person?.people?.find(other => other.name === one.name);
   const { about, keeps } = castNow(one, date, storyNow, life);
   const privateText = [keeps];
   if (!direct || !(contact?.feels >= TRUSTED)) privateText.push(castNow({ about: one.friends }, date, storyNow, life).about);
-  if (privateText.some(text => text && (repeatsPhrase(words, text, about) || confidences(person, one.name, text).reveals(words)))) return false;
+  if (privateText.some(text => text && (repeatsPhrase(words, text, about) || confidences(person, one.name, text, direct ? venue : "").reveals(words)))) return false;
   const speech = words.replace(/\*[^*]*\*/g, " ").replaceAll("’", "'");
   if (sentByParent.test(speech) && !historical.test(speech)
     && parentsDead.test(castNow({ about: one.about }, date, storyNow, life).about)) return false;

@@ -100,7 +100,7 @@ export const readNext = (answer, person, entry, context = {}) => {
   const lines = draft.filter(line => !before.has(line.says.toLowerCase()) && !(line.who && spokenBefore.has(spokenKey(line))));
   if (!text(answer?.title) || draft.filter(line => line.who).length < 2 || !lines.some(line => line.who)
     || !fitsScene(lines, person, entry, context)) return null;
-  const introduced = introduction(person, lines);
+  const introduced = introduction(person, lines, { ...context, entry });
   const who = visible(answer.who);
   return {
     title: visible(text(answer.title, 140)), lines: namedLines(lines, introduced), ...(introduced ? { introduced } : {}),

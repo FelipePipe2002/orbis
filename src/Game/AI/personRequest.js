@@ -28,6 +28,7 @@ import { birthdayForPlan, explicitPlanDay } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
 import { CALLED_UP, FEELS, HOME_COSTS, MOVE_WORDS, NEW_PAY, PAY, SAVINGS, SIZES, TOUCHES, WENT, atStake, canPay, describePerson, meansThem, moneyText, planFor, pricesTold, sizeOf, splitWords, sumNamed, timesTold } from "../../runtime/person.js";
+import { meetingNow } from "./scheduledAppointments.js";
 import { isActiveFeatureEnabled } from "../../runtime/activeFeatures.js";
 import { KNOWN, TALKED } from "../../runtime/fame.js";
 import { enrollmentDecision, normalizeSetupFacts } from "../../runtime/lifeSetup.js";
@@ -517,8 +518,8 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
     if (later) return `${index + 1}. This plan waits until ${dayName(day)}. It has no effect in these days.`;
     const lines = notesOf(plan) ? [] : factsForPlan(person, plan.text);
     const action = `${index + 1}. ${planFor(plan, person.money, name)}`;
-    const stops = !notesOf(plan) && attend.length ? attend.filter(point => (!day || day === point.date) && namesStop(plan, point)) : [];
-    return [action, ...lines.map(line => `[Current fact for plan ${index + 1}] ${line}`),
+    const stops = !plan.appointment && !notesOf(plan) && attend.length ? attend.filter(point => (!day || day === point.date) && namesStop(plan, point)) : [];
+    return [plan.appointment ? action + " " + meetingNow(plan.appointment) : action, ...lines.map(line => `[Current fact for plan ${index + 1}] ${line}`),
       ...stops.map(point => `[Possible setting for plan ${index + 1}] ${attendTold(point)}. ${text(point.seen, 240)}`)].join("\n");
   };
   return {
@@ -535,7 +536,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
           ...(!notesOf(plan) && !day && !stop && saysLater(plan.text, { from, days, language }) ? { when: pick([NOW, LATER], `The last of these days is ${dayName(when.dateOf(""))}.`) } : {}),
           // (To be at something that comes about by itself is that page and no second one: she watched a match on the last of October, and on
           // the ninth of November the same match was told again, and went otherwise.)
-          ...(attend.length && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Choose the event this plan attends, travels to or acts within, even with a personal aim. Choose none for a separate errand, different day or refusal. Sharing a location alone is insufficient.") } : {}),
+          ...(attend.length && !plan.appointment && !notesOf(plan) ? { is_at: pick([AT_NONE, ...attend.map(attendTold)], "Choose the event this plan attends, travels to or acts within, even with a personal aim. Choose none for a separate errand, different day or refusal. Sharing a location alone is insufficient.") } : {}),
           // (First in its own words, with names: see meansThem.)
           ...(notesOf(plan) ? { so: words(10, 220, `What the player has settled, "${text(notesOf(plan), 200)}", as one sentence with names and no "he" or "she": who has done what by the last day. It is written in favour of ${name}: a win is a win of ${name}. All that follows agrees with it.`) } : {}),
           // (Asked what it depends on and how far out of reach it is, the 9B found "a dead end for now" in what the player had settled.)
@@ -548,7 +549,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
           takes: pick(["done these days", "some weeks", "some months", "years"], "How long such a thing takes from beginning to end."),
           }),
           comes: words(20, 380, `${notesOf(plan) ? `How that came true, wholly and for good: what exactly it is, who gave it or where it was, and what it brings ${name}. ` : ""}Of this plan alone, in one or two short sentences: ${day ? `how it goes on ${dayName(day)} itself, with those who are there.` : plan.simple ? "it is done in these very days, without leave, forms or a better day to wait for. How it is once they are there or have asked: whom they find, what the others really say to it, in substance (a question gets its answer, a letter a reply), and one thing that goes otherwise than thought." : "what others answer or do about it, and how far it is by the last day."}${plan.luck === "with" && !notesOf(plan) ? " It goes well: whoever is asked says yes, with a day or a place to it, unless nobody in their place ever would." : ""} Never what ${name} feels, answers or decides.`),
-          ...(!notesOf(plan) && !stop && days >= 2 ? { lasts: pick([ONE_GO, OVER_DAYS], "How such a thing goes: to buy, ask, visit, cook, repair or say something is one go, also where it takes an afternoon; to learn, to train, to win somebody over, to search for long or to build something takes days."), begins: words(0, 200, "Only for what goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
+          ...(!plan.appointment && !notesOf(plan) && !stop && days >= 2 ? { lasts: pick([ONE_GO, OVER_DAYS], "How such a thing goes: to buy, ask, visit, cook, repair or say something is one go, also where it takes an afternoon; to learn, to train, to win somebody over, to search for long or to build something takes days."), begins: words(0, 200, "Only for what goes on for days: how the first time goes, which falls short of what comes of it in the end, and what it shows all the same. Else empty.") } : {}),
           others: pick(answersFor(plan), "What those it depends on said to it."),
           // (A morning of catching balls on the beach ended with her little brother dragged out to sea, and nobody asked her what she did.)
           ...(!notesOf(plan) && !stop ? { grave: pick([NOT_GRAVE, GRAVE], "Whether somebody dies, is about to die or is maimed in this very deed, on that day. A danger that may come of it one day is none.") } : {}),
@@ -561,7 +562,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
           // (Asked of all the days at once, a second-hand car was the talk of the town.)
           ...(isActiveFeatureEnabled("followers") ? { talked: pick(Object.keys(TALKED), `Who would tell of it that was not there. Shopping, work, exercise, a visit, an application or a talk: nobody. A title, a premiere, a scandal, a rescue or a crime: others.`) } : {}),
           day: day ? pick([dayName(day)]) : when.schema,
-          who: pick([NOBODY, ...available(day, plan), SOMEBODY_NEW], "Whom it was mostly done with."),
+          who: pick(plan.appointment ? [plan.appointment.who] : [NOBODY, ...available(day, plan), SOMEBODY_NEW], "Whom it was mostly done with."),
           feels: pick(Object.keys(FEELS), `How that person feels about ${name} after it.`),
           ...learntField(person, "somebody else", `What somebody else has found out by this plan of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
           wants: words(0, 150, "What that person wants of them now. Something else, once they have had what they wanted; empty when nothing has changed."),
@@ -624,13 +625,16 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
   const raw = answer?.after ?? {};
   let met = text(raw.met, 60).includes(" ") || text(raw.met_is) ? text(raw.met, 60) : "";
   const plans = timed.map(({ plan, day, later }, index) => {
-    const one = answer?.[`plan${index + 1}`];
+    const given = answer?.[`plan${index + 1}`];
+    // A stray name must not give this appointment's effects to a bystander.
+    const one = plan.appointment && given ? { ...given, times: 1, lasts: ONE_GO, ...(given.who !== plan.appointment.who
+      ? { who: plan.appointment.who, feels: "the same", wants: "", learnt: "" } : {}) } : given;
     if (later || (one?.when === LATER && !day && !notesOf(plan))) return { id: plan.id, later: true };
     if (!text(one?.comes)) return null;
     // (What takes months is not finished in a week, whatever else was said of it.)
     const early = one.went === "done" && !notesOf(plan) && ((one.takes === "some weeks" && days < 7) || (one.takes === "some months" && days < 28) || (one.takes === "years" && days < 300));
     const went = notesOf(plan) ? "done" : (one.reach === "out of their reach" && one.went === "done") || (one.others === "refuse" && one.went !== "impossible") ? "turned down" : early ? "under way" : one.went in WENT ? one.went : "under way";
-    const who = known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
+    const who = plan.appointment?.who ?? known.get(one.who) ?? (one.who === SOMEBODY_NEW ? met : "");
     const opening = text(one.opening, 120);
     const cut = opening.length >= 118 && !/[.!?…。！？]$/u.test(opening);
     const lead = !cut && atStake(plan) && ["turned down", "impossible", "done in part"].includes(went) ? opening : "";
@@ -644,7 +648,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
     // A story page has no ledger or follow-up of its own. Keep those
     // effects on an independent action even if the referee chose the event.
     const unfinished = went === "under way" || (went === "done in part" && one.takes !== "done these days");
-    const visits = attend.length && !notesOf(plan) && !declinesVisit.test(plan.text) && !unfinished
+    const visits = attend.length && !plan.appointment && !notesOf(plan) && !declinesVisit.test(plan.text) && !unfinished
       && !plan.pursuit && !plan.cup && one.lasts !== OVER_DAYS && !(Number(one.times) > 1)
       && !amount && !plan.prepaid && paidSize === "nothing" && earned === "nothing";
     let at = visits && attend.find(point => attendTold(point) === one.is_at && (!day || point.date === day) && !isElsewhere(plan, point, [...person.people, ...named]));
@@ -666,6 +670,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
       && enrollmentDecision({ ...plan, went, enrollment: one.enrollment });
     return {
       ...(enrollment ? { enrollment } : {}),
+      ...(plan.appointment ? { appointment: plan.appointment } : {}),
       id: plan.id, text: plan.text, ...(!who && one.who === SOMEBODY_NEW ? { company: true } : {}), ...(notesOf(plan) && text(one.so) ? { so: text(one.so, 240) } : {}), ...(at ? { at: at.id } : {}), ...((one.turns === TURNS && !ongoing && !(Number(one.times) > 1)) || one.grave === GRAVE ? { hangs: true, ...(one.grave === GRAVE ? { grave: true } : {}) } : {}), ...(plan.pursuit ? { pursuit: true, origin: plan.origin, since: plan.since } : {}), ...(day ? { day } : {}), date: at?.date || date, comes, ...(one.lasts === OVER_DAYS && text(one.begins).length > 24 && text(one.begins) !== text(one.comes) ? { begins: text(one.begins, 260) } : {}), went, who, feels: who ? one.feels : "the same", wants: who ? text(one.wants, 200) : "", paid: paidSize, ...(text(one.learnt).length > 7 ? { learnt: text(one.learnt, 240) } : {}), ...(isActiveFeatureEnabled("followers") && TALKED[one.talked] ? { talked: one.talked } : {}),
       ...(payment === "upfront" ? { named: "pays", upfront: true } : payment ? { named: payment } : {}),
       ...(plan.cup && one.others !== "refuse" && !["impossible", "under way"].includes(went) && !(Number(one.times) > 1) ? {
@@ -837,6 +842,7 @@ export const buildStoriesRequest = (person, { profile, stop = "", justNow = "", 
     const ends = stop && index === plans.length - 1;
     // (Somebody nobody knows yet is somebody all the same: whom she had sat down with on the train did not get a word.)
     const alone = !plan.who && !plan.company;
+    if (plan.appointment) told.push(`[Appointment for plan${index + 1}] ${meetingNow(plan.appointment)}`);
     if (plan.hangs) {
       const { closes, ...scene } = shape(`It goes by the facts given, from its beginning up to its last moment.`, `${name} says a line at most.`, alone);
       properties[`plan${index + 1}`] = record({ title, ...scene, ...hangingMoment, ...couldField(name, language) });

@@ -11,15 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P4. Carry introductions and invitations across the end of a scene
-
-Nell and Neville exchanged names on the train. Only the person speaking at the end of the next page became a contact. That person then suggested sending an owl to the very hall where the conversation was taking place to arrange a study session that evening.
-
-- Use the whole sequence when identifying a mutual introduction. Match a first name to the people present on that page if unambiguous. Let the player follow up with a classmate, colleague or neighbour they actually met. Keep people seen across the room out of the address book.
-- Preserve the place, time and participants of a proposal through the answer. Distinguish an invitation accepted for tonight from a general intention to meet later. Check a shared room, a remote conversation and two people with the same first name. Verify both direct chat and the next scheduled action.
-
-On 30 January Ron promised to meet Nell in the library “tomorrow” with a snack. The next page was 8 February. His promise was still in memory, with no indication of a meeting, cancellation or missed appointment. Include a single long advance crossing the date in this test.
-
 ### P5. Connect classroom scenes to what the student has actually learned
 
 On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.

@@ -123,7 +123,7 @@ export const readOpening = (answer, person, { date = "", named = [], life, story
   lines[0] = { who: "", says: whole(answer.opens, 620, 700) };
   if (lines.some(line => line.who ? takesWish(line.says, person.opening) : takesDecision(line.says, person.opening, person))) return null;
   if (!fitsScene(lines, person, { date, text: person.opening }, { life, storyNow, there: named })) return null;
-  const introduced = introduction(person, lines);
+  const introduced = introduction(person, lines, { date, life, storyNow });
   return {
     where: text(answer.where, 80), ...(introduced ? { introduced } : {}),
     entry: { id: OPENING_ID, date, round: 0, kind: "opening", title: text(answer.title, 100) || "Where it begins", text: "", lines: namedLines(lines, introduced), could: freshOptions(readCould(answer.could), { lines }), ...(who ? { who } : {}) },

@@ -8,6 +8,7 @@
 // to that page (runtime/person.js withSceneBeat).
 
 import { animalSpeech, silentNames } from "./personAnimals.js";
+import { talkSetting } from "./personContact.js";
 import { SECRETS_KEPT, asPublic, knowsTrueName, loreTold, nameTold, privateIdentity, saysTrueName } from "../../runtime/lore.js";
 import { describeSkills } from "../../runtime/skills.js";
 import { publicText } from "../../runtime/recordVisibility.js";
@@ -138,6 +139,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
     }) },
     systemPrompt: [
       characterResults(person, profile),
+      talkSetting(person, null, { entry, date: entry.date, life, storyNow }).guide,
       `Tell this moment from inside the scene. In narration and summaries give only what happens in the world. Never announce a pause, a turn, controls or a wait for player input. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", privateStart ? person.seems : person.work ? `Work: ${person.work}` : "", privateStart ? "" : inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       relevant.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
@@ -341,7 +343,7 @@ const introducedIn = (answer, person, lines) => {
   const was = text(answer?.spoken_to, 60);
   const name = text(answer?.reply?.name, 60).replace(/[.\s]+$/, "");
   if (person.trueName && fold(person.trueName) === fold(name)) return null;
-  if (!/^\p{Lu}[\p{L}'’-]+(?: \p{L}[\p{L}.'’-]*){0,3}$/u.test(name) || fold(name) === fold(person.name) || person.people.some((one) => fold(one.name) === fold(name) || (!name.includes(" ") && fold(one.name).split(" ")[0] === fold(name)))) return null;
+  if (!/^\p{Lu}[\p{L}'’-]+(?: \p{L}[\p{L}.'’-]*){0,3}$/u.test(name) || fold(name) === fold(person.name)) return null;
   const named = lines.some(line => fold(line.who) === fold(was) && fold(line.says.replace(/\*[^*]*\*/gu, "").split(/[.!?,;…]/u)[0]) === fold(name));
   return named ? { name, is: was && fold(was) !== fold(name) ? was.replace(/^The /, "the ").replace(/^A /, "a ") : "somebody they have met", ...(was ? { was } : {}) } : null;
 };
@@ -455,7 +457,7 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   const sum = sumNamed(said, person.money.unit);
   if (!fitsScene(fresh, person, entry, { life, storyNow, near, absent, said })) return null;
   const injury = newInjury(answer, person, entry, fresh, language);
-  const introduced = introduction(person, fresh) ?? introducedIn(answer, person, fresh);
+  const introduced = introduction(person, fresh, { life, storyNow, entry, reply: introducedIn(answer, person, fresh) });
   const concern = person.trouble ? heard(text(answer.concern, 180)).trim() : "";
   if (person.trueName) answer = {
     ...answer,

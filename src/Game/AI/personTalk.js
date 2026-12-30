@@ -15,7 +15,9 @@ import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { pagesTouched } from "./personMemory.js";
 import { meetingKey, meetingTold, meetingsWith, weekdayAt, WEEKDAYS } from "../../runtime/week.js";
 import { PARTS } from "../../runtime/lifeClock.js";
-import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { invitationVenue, pendingInvitation } from "../../runtime/invitations.js";
+import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
+import { talkSetting, wrongInvitation } from "./personContact.js";
 import { fitsCastSpeech } from "./castSpeech.js";
 import { asCalled, asPublic, confidences, isFamily, knowsTrueName, loreTold } from "../../runtime/lore.js";
 import { FEELS, NEW_PAY, REPLY_LENGTH, addressFor, healthWord, lastingTold, pageTold, pricesTold, splitWords, sumNamed, timesTold, toTell, voiceTold, wasThere, wordsAsRead } from "../../runtime/person.js";
@@ -119,6 +121,22 @@ export const withSceneReminder = (request, scene) => {
   return { ...request, turns: [...request.turns.slice(0, -1), { ...last, text: reminder + last.text }] };
 };
 
+// A time named by a speaker is still an offer until the other person
+// agrees. Keep the original date even when they answer on a later day.
+const arrangements = (person, one, date) => {
+  const describe = item => asPublic(person, [
+    item.day && dayName(item.day), item.part, item.time, item.where, item.others && "with " + item.others, item.text,
+  ].filter(Boolean).map(value => publicText(value)).join(" · "));
+  const pending = pendingInvitation(person, one.name, date);
+  const agreed = person.agreed.filter(item => visibleRecord(item) && !item.broken && item.who === one.name
+    && (!date || ((!item.day || compareGameDates(item.day, date) >= 0) && (!item.date || compareGameDates(item.date, date) <= 0))));
+  return [
+    ...agreed.map(item => "- Agreed with " + one.name + ": " + describe(item)),
+    pending && "- Invitation from " + one.name + " awaiting the player's answer: " + describe(pending),
+    (pending || agreed.length) && "Keep the original time, venue and company. Answer the latest question directly. A reminder is not a new invitation. Never accept for someone else.",
+  ].filter(Boolean).join("\n");
+};
+
 const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   `[What ${one.name} knows of ${person.name}]`,
   [person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", person.term ? `Term address: ${person.term.lives || person.term.town}` : person.lives ? `Home: ${person.lives}` : "", healthWord(person.health) === "well" ? "" : `Looks ${healthWord(person.health)}.`].filter(Boolean).join(" "),
@@ -130,7 +148,7 @@ const whatTheyKnow = (person, one, recalled = [], date = "", recent = true) => [
   ...one.memory.filter(visibleRecord).map((entry) => `- ${entry.date}: ${entry.text}`),
   recent ? recentScenes(person, one, date) : "",
   ...talkFacts(person, one, date).map((line) => `- In ${person.name}’s notes (“you” means ${person.name}): ${line}`),
-  ...person.agreed.filter((entry) => visibleRecord(entry) && entry.who === one.name).map((entry) => `- Agreed${entry.day ? ` for ${dayName(entry.day)}` : ""}: ${entry.text}`),
+  arrangements(person, one, date),
   ...meetingsWith(person, one.name).map((hour) => `- Current agreement (supersedes older plans): ${meetingTold(hour)}`),
 ].filter(Boolean).join("\n");
 
@@ -195,9 +213,9 @@ const inConfidence = personal => [
 const TOLD_NOTHING = "nothing of it";
 const SHOWN = Object.freeze({ no: "no, not a word of it", yes: "yes, in these very words" });
 
-export const buildTalkRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
+export const buildTalkRequest = (person, who, said, { life, storyNow, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], replied = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
-  const remote = letters || one.away || one.far;
+  const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   if (one.animal) return {
     tool: { name: "submit_reply", description: "The animal’s reaction.", schema: record({
       ...(replied ? {} : { says: words(3, 242, ANIMAL_TURN) }),
@@ -254,7 +272,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter, and neither sees what the other does.` : "",
+      guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : "",
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
@@ -269,7 +287,7 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       published,
       `[What things cost here]\n${pricesTold(person.money)}`,
-      `What stands in square brackets has really happened, here and before your eyes: what you were shown you have seen, opened and read with all it holds, what you were given you have. Say what you make of it. Never ask again for what you were given, and do not doubt it for the sake of doubting. What ${person.name} says of their work and skills is true, and shows in what you see.`,
+      remote ? "Only information actually communicated reaches you." : `What stands in square brackets has really happened, here and before your eyes: what you were shown you have seen, opened and read with all it holds, what you were given you have. Say what you make of it. Never ask again for what you were given, and do not doubt it for the sake of doubting. What ${person.name} says of their work and skills is true, and shows in what you see.`,
       `Answer what was just said, as this one person would, with your own humour and temper. Say yes to what you would say yes to and no to what you would not; be hurt, tease, change the subject or end the talk as it comes. Small things are given freely; what is dear is not given only because it is asked. Of ${person.name} you know only what is written here. Of your own home, work, offers and plans you know everything: asked about them, tell it plainly, and where nothing is written, settle an ordinary detail yourself (what, where, when, how much, by the prices above) and stay with it. Whoever does not understand is not refusing: explain it in other words. Do not say again what was said already, and do not talk of prices and hard times unless ${person.name} does.`,
       inLanguage(language),
     ].filter(Boolean).join("\n\n"),
@@ -280,9 +298,9 @@ export const buildTalkRequest = (person, who, said, { life, country = "", date =
 // What they say, by itself and in plain words, as in any talk: the turns are the talk so far. What it settles is read from it afterwards
 // (buildTalkRequest `said`). (Asked for in a form between "what goes through their head" and "which work was offered", a flatmate who had
 // been cooked a dinner said: "It was acceptable.")
-export const buildSaidRequest = (person, who, said, { life, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
+export const buildSaidRequest = (person, who, said, { life, storyNow, country = "", date = "", facts = "", rules = "", language = "", papers = [], published = "", recalled = [], note = "", keeps = "", letters = "", shared = [], roll = 0.5 } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
-  const remote = letters || one.away || one.far;
+  const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   if (one.animal) return {
     systemPrompt: [`This is a life game: a player speaks for ${person.name}. You are an animal: you cannot speak. As ${one.name}, ${one.is}, react to the latest action or sound.`,
       one.manner, remote ? "" : sceneLocation(person), ANIMAL_TURN, inLanguage(language)].filter(Boolean).join("\n"),
@@ -316,7 +334,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
       one.voice?.way ? `You talk so: ${one.voice.way}` : "",
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      letters ? `You and ${person.name} are not in the same place: what you say goes between you in letters, ${text(letters, 80)}. You write as one writes a short letter.` : one.away ? `You live in another town, and are talking on the phone, or in whatever way people there talk over a distance: neither sees what the other does, and nothing goes from hand to hand.` : "",
+      guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : remote && one.away ? "You live in another town. Use the phone or another means of communication available here." : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
       whatTheyKnow(person, one, [], date, false), talkTiming(person, one, date), loreShared(person, one, shared),
@@ -326,7 +344,7 @@ export const buildSaidRequest = (person, who, said, { life, country = "", date =
       timesTold(person) && roll < 0.15 ? `[What everybody there lives with, you too: as one knows the weather]\n${timesTold(person, { signs: 1 })}` : "",
       news.length ? `[In the papers]\n${news.map((title) => `- ${text(title, 140)}`).join("\n")}` : "",
       `Prices, if it comes to them: ${pricesTold(person.money)}`,
-      `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes. You can choose small details of your own routine. When asked what happened, say only what you saw or were told here. If you have no evidence, say you don’t know and offer to find out. Never invent a visit, a witness, a cause or a date to fill a gap. Do not speak for ${person.name}, and use no quotation marks.`,
+      `Talk as people talk who know each other: two to five short sentences. First answer what was said, each thing of it, as one who was there where you were. Then give them something they did not have before, in your own way: what has just happened to you, what you think of somebody you both know, a small thing you remember of them, a tease, a plan with a day, a question back. “I'm fine” or “It is good” is never all you say to somebody you like. Be hurt, stubborn or silent where you would be. Never sum up, never lecture, never speak of hard times, money or the city in general. Not everything you are shows in every answer: a habit of yours comes up now and then, and is no answer. ${remote ? "Give only the words you communicate. No physical gestures or things handed across." : `What you do is between asterisks and short: *hands you the salt*. All the rest is only what leaves your mouth, as in a play: you do not tell of yourself, and there is no “I say”, “I pause” or “I lean forward”. What stands in brackets in what ${person.name} says has really happened before your eyes.`} You can choose small details of your own routine. When asked what happened, say only what you saw or were told here. If you have no evidence, say you don’t know and offer to find out. Never invent a visit, a witness, a cause or a date to fill a gap. Do not speak for ${person.name}, and use no quotation marks.`,
       recentScenes(person, one, date),
       sharedScene(person, one, recalled),
       published,
@@ -349,7 +367,7 @@ export const PLAY = "Only what leaves your mouth, as an actor speaks it, with at
 const turnedRound = (answer) => {
   const parts = answer.split("*");
   const [outside, inside] = [parts.filter((_, index) => index % 2 === 0).join(" "), parts.filter((_, index) => index % 2)];
-  return parts.length > 2 && inside.join("").length > 40 && /\bI \p{Ll}+/u.test(outside) && TOLD.test(answer.replace(/\*/g, "")) && !/^\s*(?:\p{Ll})/u.test(inside.find((part) => part.trim()) ?? "")
+  return parts.length > 2 && inside.join("").length > 40 && /\bI \p{Ll}+/u.test(outside) && TOLD.test(outside.replace(/“[^”]*”|"[^"]*"/gu, "")) && !/^\s*(?:\p{Ll})/u.test(inside.find((part) => part.trim()) ?? "")
     ? inside.map((part) => part.trim().replace(/,$/, ".")).filter(Boolean).join(" ") : "";
 };
 const asPlayed = (answer) => turnedRound(answer) || (/[*]/.test(answer) || (answer.match(/["“”]/g) ?? []).length < 3 ? answer : answer.split(/["“”]/).map((part, index) => (index % 2 || !part.trim() ? part : /\p{L}/u.test(part) ? ` *${part.trim()}* ` : part)).join("").replace(/\s+/g, " ").trim());
@@ -489,12 +507,14 @@ const timeOffered = (answer, one, said, date) => {
   return answer.commitment === OFFER.accepted && prior && !prior.me && !prior.declined && words(prior.text).includes(quote);
 };
 
-export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow } = {}) => {
+export const readTalk = (answer, person, who, said, { date = "", keeps = "", life, storyNow, letters } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
   if (one?.animal && !animalTurn(answer?.says)) return null;
   const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
-  if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true })) return null;
-  const { reveals } = confidences(person, who, keeps);
+  const venue = invitationVenue(said);
+  if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true, venue })) return null;
+  if (wrongInvitation(told, talkSetting(person, one, { life, date, storyNow, letters }))) return null;
+  const { reveals } = confidences(person, who, keeps, venue);
   // asCalled already decided which name this speaker is allowed to use.
   if (reveals(asPublic(person, told))) return null;
   const says = told;
@@ -536,17 +556,22 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
 // ---- What the player could say ------------------------------------------------------------------------
 
 // Three things to say, each another way to go; the player picks one, changes it or writes their own.
-export const buildLinesRequest = (person, who, { lore = [], country = "", date = "", facts = "", rules = "", language = "", letters = "" } = {}) => {
+export const buildLinesRequest = (person, who, { lore = [], life, storyNow, country = "", date = "", facts = "", rules = "", language = "", letters = "" } = {}) => {
   const one = person.people.find((entry) => entry.name === who);
+  const { remote, guide, letters: mail } = talkSetting(person, one, { life, date, storyNow, letters });
   const line = (description) => words(8, 260, `${description} One or two sentences, as spoken to ${one.name}: "I" and "you".`);
   const answering = one.talk.at(-1) && !one.talk.at(-1).me;
   return {
     tool: { name: "submit_lines", description: "Three things to say.", schema: record(answering
       ? { warm: line("Going along with what was just said, or part of it."), curious: line("Asking for more: why, how, on what terms."), firm: line("Saying no to it, or setting a limit.") }
       : { warm: line("Something for the other: about them, or what they want."), curious: line("A favour or a proposal of their own."), firm: line("Something difficult that should be said.") }) },
-    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ person, remote: letters || one.away || one.far, country, date, facts, rules }), whatTheyKnow(person, one, [], date), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
+    systemPrompt: [`A player lives as ${person.name} in a life-simulation game and is talking with ${one.name}, ${one.is}. Suggest three things ${person.name} could say, which lead different ways.`, worldLine({ person, remote, country, date, facts, rules }), guide, mail && "Write a short letter, " + text(mail, 80) + ".", whatTheyKnow(person, one, [], date), lore.length ? `[Of the story behind ${person.name}]\n${loreTold(lore).join("\n")}\n${person.name} gives away no secret to somebody who does not know it.` : "", person.trouble ? `What weighs on ${person.name}: ${person.trouble}` : "", `${one.name} wants: ${one.wants || "nothing in particular"}`, inLanguage(language)].filter(Boolean).join("\n\n"),
     userMessage: one.talk.length ? `${conversation(person, one, "", date)}\n\nWhat could ${person.name} say now?` : `Nothing has been said yet. How could ${person.name} begin?`,
   };
 };
 
-export const readLines = (answer, person) => [...new Set(["warm", "curious", "firm"].map((kind) => plain(answer?.[kind], person.name)).filter(Boolean))];
+export const readLines = (answer, person, who, context) => {
+  const setting = who && talkSetting(person, person.people.find(one => one.name === who), context);
+  return [...new Set(["warm", "curious", "firm"].map(kind => plain(answer?.[kind], person.name))
+    .filter(line => line && !wrongInvitation(line, setting)))];
+};

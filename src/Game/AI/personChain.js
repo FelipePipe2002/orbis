@@ -21,7 +21,9 @@ import { asPublic, privateIdentity } from "../../runtime/lore.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
 import { fitsCastQuotes } from "./castSpeech.js";
 import { absentOnPage, reactionsTo } from "./personPresence.js";
+import { reviewedContacts } from "./personIntroductions.js";
 import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile, splitWords, wasThere } from "../../runtime/person.js";
+import { meetingNow } from "./scheduledAppointments.js";
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
 import { planIntent, readCould } from "./personDeeds.js";
@@ -65,7 +67,7 @@ const wordsOnly = (value) => splitWords(value).filter(({ kind }) => kind !== "no
 const notesOf = (value) => splitWords(value).filter(({ kind }) => kind === "note").map(({ text: said }) => said).join("; ");
 const ENDS = Object.freeze({ done: "It comes off.", "done in part": "It comes off in part: you have something of it, and it is seen what is still missing.", "under way": "It is begun, and is not finished in these days.", "turned down": "It does not come off this time; but it brings something else, a thing found, a word, a way that is open.", impossible: "It cannot be; but it brings something else, a thing found, a word, a way that is open." });
 const UNDECIDED = "It goes up to the moment on which it hangs, and how it ends is not known.";
-const setOutTo = (plan) => `${plan.pursuit ? "What you began earlier comes back" : "You have set out to do this, in your own words"}: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” ${plan.tell ? `So you want it told: ${text(plan.tell, 300)} ` : ""}${notesOf(plan.text) ? `This has come true, wholly: ${plan.so || notesOf(plan.text)} ` : ""}${plan.hangs ? UNDECIDED : `What comes of it: ${plan.comes} ${ENDS[plan.went] ?? ""}`}`;
+const setOutTo = (plan) => `${plan.appointment ? meetingNow(plan.appointment) + " The plan" : plan.pursuit ? "What you began earlier comes back" : "You have set out to do this, in your own words"}: “${wordsOnly(plan.pursuit ? plan.origin : plan.text)}” ${plan.tell ? `So you want it told: ${text(plan.tell, 300)} ` : ""}${notesOf(plan.text) ? `This has come true, wholly: ${plan.so || notesOf(plan.text)} ` : ""}${plan.hangs ? UNDECIDED : `What comes of it: ${plan.comes} ${ENDS[plan.went] ?? ""}`}`;
 const awayFrom = (person, who) => list(person.people).some((one) => one.name === who && one.away);
 const isOf = (person, who) => list(person.people).find((one) => one.name === who)?.is ?? "";
 // "Eli waits" is "You wait". Only where the name was the one who does it, at the start of a sentence or a clause: "hands you plans" stays.
@@ -119,6 +121,7 @@ function withPayments(plans, balance) {
 // A dated event can be written before its own preparation when both
 // lack a time. Only order an explicit "before" tied to a same-day event.
 function beforeEvent(plan, points) {
+  if (HOUR_OF[plan.appointment?.part] !== undefined) return { hour: HOUR_OF[plan.appointment.part] };
   const words = wordsOnly(plan.text || "");
   const clause = words.match(/^before (?:I |we )?([^,.!?]{2,90})[,.:!]/iu)?.[1];
   if (!clause) return {};
@@ -284,7 +287,14 @@ export const layDays = (person, beats, { count = 8, from = "", days = 1, others 
     const all = [];
     while (sure.length || loose.length) { if (sure.length) all.push(sure.shift()); if (loose.length) all.push(loose.shift()); }
     let least = 0;
-    return all.map(({ at, ...one }, index) => { least = Math.max(least, Math.min(HOURS.length - 1, at ?? Math.floor(((index + (all.length > 1 ? 0 : 0.4)) / Math.max(1, all.length - 0.5)) * HOURS.length))); return { ...one, hour: HOURS[least] }; });
+    return all.map(({ at, ...one }, index) => {
+      // A loose scene between two fixed morning appointments cannot
+      // push the second one past midday.
+      const latest = all[index + 1]?.at ?? HOURS.length - 1;
+      const slot = Math.floor(((index + (all.length > 1 ? 0 : 0.4)) / Math.max(1, all.length - 0.5)) * HOURS.length);
+      least = Math.max(least, at ?? Math.min(latest, slot));
+      return { ...one, hour: HOURS[least] };
+    });
   });
   // (Where the days stop in one of them, that one is the last.)
   const stop = end ? laid.findIndex((one) => one.of === end) : -1;
@@ -839,15 +849,15 @@ const jokeOf = (candidate, pages, person) => {
   const matches = pages.map((page, nth) => ({ nth, joke: heardJoke({ ...page, you: true }, candidate, person) })).filter(one => one.joke);
   return matches.length === 1 ? { callback: matches[0] } : {};
 };
-export const readLeft = (answer, person = null, { last = "", pages = [], steps = [], given } = {}) => ({
+export const readLeft = (answer, person = null, { last = "", pages = [], steps = [], given, life, storyNow } = {}) => ({
   ...concernResult(answer, person, pages),
   ...(steps.length ? { abilities: steps.map((step, index) => ({ ...step, what: abilityOf(answer?.[`ability${index + 1}`], person, step, pages, given) })) } : {}),
   ...jokeOf(answer?.joke, pages, person),
   bonds: list(answer?.bonds).filter((one) => person?.people.some((other) => other.name === one.who) && [CLOSER, COLDER].includes(one.now) && text(one.because).length > 11).slice(0, 4).map((one) => ({ who: one.who, up: one.now === CLOSER, because: text(one.because, 150), ...momentOf(one, pages, person) })),
-  met: list(answer?.met).map((one) => ({
+  met: reviewedContacts(person, pages, list(answer?.met).map((one) => ({
     name: text(one.name, 50).replace(/^(?:the|a|an) /i, ""), is: text(one.is, 80),
     ...(["yes", "no"].includes(one.nearby) ? { at: one.nearby === "yes" ? "school" : "elsewhere" } : {}),
-  })).filter((one) => /^\p{Lu}/u.test(one.name) && one.is && one.name !== person?.name && !person?.people.some((other) => other.name === one.name || other.name.split(" ")[0] === one.name.split(" ")[0])).slice(0, 2),
+  })), { life, storyNow }),
   asks: text(answer?.asks, 60), ask: onPage(spoken(answer?.ask), last), could: freshOptions(readCould(answer?.could), { text: last }) });
 
 // The pages, back where they belong: { plans, acts, news, story: { index: page }, between: [page] }, each with `nth`, its place in the chain.

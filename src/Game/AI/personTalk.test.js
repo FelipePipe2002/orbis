@@ -365,6 +365,11 @@ test("an answer told as a novel is known for one", () => {
   assert.equal(isNovel("*closes the book* The people? Varied. I say what I think, and Ron eats while he thinks. Why do you ask?"), false);
 });
 
+test("an action between two spoken replies cannot replace the answer to an invitation", () => {
+  const words = '"Yes, I can meet you tonight." *I tap the desk with my pencil, pointing to the venue on the map.* "The main entrance, at six."';
+  assert.equal(readSaid(words, carlos(), "Pim"), "Yes, I can meet you tonight. *tap the desk with my pencil, pointing to the venue on the map.* The main entrance, at six.");
+});
+
 test("what is said between the asterisks and told outside of them is what is said", () => {
   const person = { name: "Mara Pohl", people: [{ name: "Pim", is: "a neighbour", feels: 50 }] };
   assert.equal(readSaid("*Filch is a nuisance,* I say, my voice tight. *He has no sense of humour at all.* I tap my notebook. *And yes, I finished the map.*", person, "Pim"), "Filch is a nuisance. He has no sense of humour at all. And yes, I finished the map.");

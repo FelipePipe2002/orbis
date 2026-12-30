@@ -1,60 +1,15 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
+import { actsHere, ending, evidence, namesOf, spoken, talkSetting, wrongInvitation } from "./personContact.js";
 import { castNamed, castOf, isFar, isLost, termAt } from "../../runtime/lifeWorld.js";
 import { canReceiveMail } from "../../runtime/castProfile.js";
-import { asPublic, isFamily } from "../../runtime/lore.js";
+import { isFamily } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { introducedName } from "./personIntroductions.js";
+export { actsHere } from "./personContact.js";
+export { introduction } from "./personIntroductions.js";
 
 const fold = s => String(s || "").trim().toLowerCase();
-const namesOf = one => [one.name, ...(one.aliases || [])].map(fold).filter(Boolean);
-const spoken = entry => (entry?.lines || []).filter(line => visibleRecord(line) && line.who && !line.me);
-// The ending is on the page too. Someone can arrive after the last line
-// the player wrote and before the next page begins.
-const ending = entry => visibleRecord(entry) ? entry.turned : "";
-const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => visibleRecord(line) && !line.who && !line.me).map(line => line.says), ending(entry)]
-  .filter(Boolean).join("\n").replace(/“[^”]*”|"[^"]*"|«[^»]*»|「[^」]*」/gu, " ");
-
-// A speaker or a person seen acting on this page. Cast indexes also match
-// aliases in dialogue, memories, a letter or a denial that someone is here.
-const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enter(?:s|ed)|arriv(?:es|ed)|appear(?:s|ed)(?! to\b)|nods|greets|hands|takes|points|opens|looks|asks|says|whispers|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
-const observed = /(?:^|\s)(?:(?:you|i|we) (?:meet|see|face|greet|sit beside|stand beside|run into|turn to)|(?:says|asks|replies|whispers|calls out|dice|pregunta|dit|sagt))\s*$/iu;
-const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
-const reported = /\b(?:announc(?:es|ed|ement)|report(?:s|ed)?|according to|headline|broadcast|article|flashback|memory|earlier|last (?:night|week|month|year)|letter|postcard|telegram|e-?mail|phone|on the line|recording)\b/iu;
-const attribution = /^\s*(?:says|asks|replies|answers|adds|whispers|calls out|dice|pregunta|dit|demande|sagt)\s*$/iu;
-export const actsHere = (entry, one, { acting = false, page = false } = {}) => {
-  const aliases = namesOf(one);
-  if (aliases.includes(fold(entry?.who)) || spoken(entry).some(line => aliases.includes(fold(line.who)))) return true;
-  const withoutStops = value => value.replace(/\b(Mr|Mrs|Ms|Dr|Prof)\.(?=\s)/giu, "$1");
-  const names = aliases.map(withoutStops);
-  const prose = withoutStops(evidence(entry));
-  return prose.split(/[\n.!?。！？]+/u).some(sentence => {
-    if ((page && reported.test(sentence)) || hearsay.test(acting ? sentence.replace(/\bletter\b/giu, "") : sentence)) return false;
-    // "Before you could leave, the captain arrived." The first clause
-    // is uncertain, but the arrival is a fact.
-    // A brief description can separate an animal's name from its movement.
-    const narration = acting && one.animal ? sentence.replace(/,\s+(?:a|an|the) [^,;]{1,100},\s+/giu, " ") : sentence;
-    return narration.split(/[,;]+/u).some(clause => {
-      if (/\b(?:would|might|could)\b/iu.test(clause)) return false;
-      const original = " " + clause.trim().replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
-      const words = original.toLowerCase();
-      return names.some(name => {
-        const at = words.indexOf(" " + name + " ");
-        if (at < 0) return false;
-        // A surname alone is insufficient when a different given name
-        // precedes it. Full names and authored titles still match directly.
-        if (page && name !== names[0] && !name.includes(" ") && /\p{Lu}[\p{L}'’-]*$/u.test(original.slice(0, at))) return false;
-        const verb = words.slice(at + name.length + 2);
-        if (page && attribution.test(words.slice(0, at))) return true;
-        // A visitor can see a silent patient without the patient doing anything.
-        if (acting) return !/^is (?:here|beside you)\b/u.test(verb) &&
-          (acts.test(verb) || /^(?:begins|starts|jumps|runs|launches|answers|agrees|refuses|speaks|writes|sends|joins|smiles|waves|responds)\b/u.test(verb)
-            || (one.animal && /^(?:bats|leaps|pounces|follows|climbs|crawls|flies|hops|swims|licks|scratches|sniffs|nuzzles|growls|barks|hisses)\b/u.test(verb)));
-        return acts.test(verb) || observed.test(words.slice(0, at));
-      });
-    });
-  });
-};
-
 const quote = value => value.replace(/[.*+?^$()|[\]{}\\]/gu, "\\$&");
 // A unique "Ari's pet" in the authored description can identify an
 // unavailable animal, without reserving the entire species as an alias.
@@ -177,26 +132,6 @@ export const sceneLore = (lore, life, entry, words = "") => {
   });
 };
 
-// The ordinary two-pass writer returns free dialogue without reply.name.
-// Only an introduction in that speaker's own words counts as a meeting.
-const declares = /(?:^|[.!?,;]\s+)(?:[Mm]y name is|[Cc]all me|[Tt]hey call me|[Nn]ame['’]s|I am|I['’]m|[Mm]e llamo|[Mm]eu nome é|[Jj]e m['’]appelle|[Ii]ch heiße|[Mm]i chiamo|Меня зовут)\s+(\p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+){0,3})(?=[.,!?;…]|$)/u;
-const introducedName = line => {
-  if (!line.who || line.who === "-" || line.me) return "";
-  const said = String(line.says || "").replace(/\*[^*]*\*/gu, "").trim();
-  const name = declares.exec(said)?.[1] || "";
-  return /^(?:Sorry|Alone|Here|Fine|Lost|Afraid|Ready|Safe|Nobody|Home|Tomorrow|OK|Okay|The|Not)$/iu.test(name) ? "" : name;
-};
-export const introduction = (person, lines) => {
-  for (const line of lines) {
-    const name = introducedName(line);
-    if (!name || name.length > 50 || fold(name) === fold(person.name) || asPublic(person, name) !== name) continue;
-    const known = person.people || [];
-    if (known.some(one => fold(one.name) === fold(line.who) || fold(one.name) === fold(name) || fold(one.name).split(" ")[0] === fold(name))) continue;
-    const was = line.who !== name ? line.who : "";
-    return { name, is: was ? was.replace(/^The /, "the ").replace(/^A /, "a ") : "somebody they have met", ...(was ? { was } : {}) };
-  }
-  return null;
-};
 export const namedLines = (lines, met) => !met?.was ? lines
   : lines.map(line => fold(line.who) === fold(met.was) ? { ...line, who: met.name } : line);
 
@@ -207,6 +142,8 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   const allowed = new Set([...near, ...there.map(one => one.name)].map(fold));
   const date = entry?.date;
   const requested = castNamed(life, wish, date, storyNow);
+  const setting = talkSetting(person, null, { entry, date, life, storyNow });
+  if (lines.some(line => !line.me && wrongInvitation(line.says, setting))) return false;
   const narration = lines.filter(line => !line.who || line.who === "-").map(line => line.says).join("\n");
   if (absentOnPage(person, { text: narration, date, told: [entry?.text, wish, said].join(" ") }, life, storyNow) || !fitsCastQuotes(person, narration, { life, date, storyNow })) return false;
   if (lines.some(line => !line.me && line.who && !fitsCastSpeech(person, line.who, line.says, { life, date, storyNow }))) return false;
