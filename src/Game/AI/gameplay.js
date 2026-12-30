@@ -509,7 +509,7 @@ import { firstModelForTask, getEmbeddingRoute, getResolvedFallbackList, isFallba
 import { allLocalModels, endpointIsLocal } from "./localEndpoint.js";
 import { createTales, earlierOf, taleOf } from "./retoldEvents.js";
 import { createEmbeddingEngine, nearestTo } from "./vectorReader.js";
-import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, readChapter, readEra, readSift, pagesTouched } from "./personMemory.js";
+import { PAGES_ASKED, PERSON_CHAPTER_TASK, PERSON_SIFT_TASK, buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, witnessRecall, readChapter, readEra, readSift, pagesTouched } from "./personMemory.js";
 import { localChatTool, repeatedSpeakers } from "./localChatTool.js";
 import { LOCAL_CONSEQUENCES_TASK, buildLocalConsequencesRequest, dropTrailingPosts, forLocalModel, localSkipNote, mergeLocalConsequences, sameStory, withoutRetold } from "./localConsequences.js";
 import { LOCAL_HISTORY_SOURCE, LOCAL_HISTORY_TASK, foldLocalHistory, historyIsThin } from "./localHistory.js";
@@ -20485,13 +20485,14 @@ export const locatePerson = async () => {
 };
 
 // The older pages of their life that something has to do with (personMemory.js), as they are told; [] where there are none.
-const recallPages = async (person, about, { who = "", skip = new Set(), most = 2, signal } = {}) => {
-  const found = await nearestTo(vectors, about, pagesAbout(person, { who, skip }), {
+const recallPages = async (person, about, { who = "", date = "", skip = new Set(), most = 2, signal } = {}) => {
+  const pages = pagesAbout(person, { who, skip, date });
+  const found = await nearestTo(vectors, about, pages, {
     role: "character", what: PAGES_ASKED, most, narrow: Boolean(who), signal, waitMs: who ? 20000 : 4000, sharedDeadline: true,
     onTimeout: ({ waitMs, count }) => logDebugEvent("turn", "Diary recall timed out.", { waitMs, count }),
   });
   if (found.length) logDebugEvent("turn", "From long ago.", found.map((page) => `${page.score.toFixed(2)} ${page.told.slice(0, 120)}`), { verbose: true });
-  return who ? scenesForTalk(person, who, found) : found.map((page) => page.told);
+  return who ? scenesForTalk(person, who, witnessRecall(person, who, about, pages, found, most)) : found.map((page) => page.told);
 };
 // Months gone by become a chapter, many chapters one, and what somebody never forgets is told apart from what they do.
 const withLongMemory = async (person, context, { date, signal, phases } = {}) => {
@@ -21575,7 +21576,7 @@ export const talkWith = async ({ who, said, signal } = {}) => {
   const { person, context } = await talkOf(who);
   // (The last two pages with them are told anyway: personTalk.js whatTheyKnow.)
   const lived = person.diary.filter((entry) => wasThere(entry, who, person) && (entry.text || entry.lines)).slice(-PAGES_LATELY).map((entry) => entry.id);
-  const recalled = await recallPages(person, words, { who, skip: new Set(lived), most: 3, signal });
+  const recalled = await recallPages(person, words, { who, date: context.date, skip: new Set(lived), most: 3, signal });
   const about = { ...context, recalled, shared: await loreFor(loreKnownTo(person, person.people.find((one) => one.name === who)).filter((passage) => passage.known !== "all" || person.lore.length < 12), words, { most: 4, signal }), roll: hash(`${who}:${context.date}:times`) };
   // (First what they say, as anybody talks; then what it settles.)
   // (But for a weekly meeting they give up: that is theirs to say, and whoever answers knows it.)

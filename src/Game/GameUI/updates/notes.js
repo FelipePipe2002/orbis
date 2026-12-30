@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-exchanges",
+    kind: "minor",
+    date: "2027-01-24",
+    banners: [{
+      title: "What changes when you step in",
+      items: [
+        "Try a different tactic and look for a new reaction. Someone can still say no.",
+        "Continue a scene from its recorded ending, even if a witness got it wrong.",
+        "An unnamed speaker can answer under their description until you learn their name.",
+        "Only the exchange you see can change how a speaker feels about you.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-lessons",
     kind: "minor",
     date: "2027-01-23",

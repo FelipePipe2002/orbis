@@ -16,6 +16,7 @@
 // - And the page that has to do with what is said or set out to do is looked for
 //   by what it means (pagesAbout, vectorReader.js).
 
+import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { pageTold, splitWords, wasThere } from "../../runtime/person.js";
 import { inLanguage, pick, record, text, whole, words, worldLine } from "./personRequest.js";
 
@@ -122,8 +123,9 @@ const PAGE_READ = 900;
 // "days" covers both the old general summaries and actual scenes in the chain.
 // Only the latter record who was there, by the people named or the lines they spoke.
 const canRecall = (entry) => ["opening", "plan", "people", "heard", "story"].includes(entry.kind)
-  || (entry.kind === "days" && (entry.you || entry.lines?.length));
-export const pagesAbout = (person, { who = "", skip = new Set() } = {}) => person.diary.filter((entry) => canRecall(entry) && (!who || wasThere(entry, who, person)) && !skip.has(entry.id)).map((page) => {
+  || (entry.kind === "days" && (entry.you || entry.lines?.length)) || (entry.kind === "next" && entry.lines?.length);
+export const pagesAbout = (person, { who = "", skip = new Set(), date = "" } = {}) => person.diary.filter((entry) => canRecall(entry)
+  && (!isGameDate(date) || !isGameDate(entry.date) || compareGameDates(entry.date, date) <= 0) && (!who || wasThere(entry, who, person)) && !skip.has(entry.id)).map((page) => {
   // A witness knows the scene, not what the player typed to start it.
   const entry = who && page.plan ? { ...page, plan: "" } : page;
   const other = person.people.find((one) => one.name === entry.who);
@@ -144,3 +146,20 @@ export const pagesTouched = (person, about, { last = 14, most = 2, least = 2 } =
     return { id: entry.id, at, count: [...asked].filter((word) => shared.has(word)).length, told: `${entry.date}: ${entry.title}. ${told}` };
   }).filter((page) => page.count >= least).sort((one, other) => other.count - one.count || other.at - one.at).slice(0, most).map(({ id, told }) => ({ id, told }));
 };
+
+// The embedding service may be absent, or a recent illustration may
+// outrank the resolution. Match the player's question against the same
+// witness-filtered pages and keep their actual endings in the selection.
+export function witnessRecall(person, who, question, pages, ranked, most = 3) {
+  if (!who || !pages.length) return ranked;
+  const ignore = new Set((person.name + " " + who + " happened remember actually please yesterday today tell what where when which").toLowerCase().split(/\s+/u));
+  const words = stemsOf(question, ignore);
+  if (words.size < 2) return ranked;
+  const direct = pages.map((page, index) => {
+    const body = stemsOf(page.told, ignore);
+    const score = [...words].filter(word => body.has(word)).length;
+    return { page, index, score };
+  }).filter(one => one.score >= 2).sort((a, b) => b.score - a.score || b.index - a.index).slice(0, 2);
+  const matched = direct.map(one => one.page);
+  return [...matched, ...ranked.filter(page => !matched.some(one => one.id === page.id))].slice(0, most);
+}

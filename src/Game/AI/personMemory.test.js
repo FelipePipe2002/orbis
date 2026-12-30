@@ -1,7 +1,7 @@
 /*! Open Historia — tests © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, readChapter, readEra, readSift } from "./personMemory.js";
+import { buildChapterRequest, buildEraRequest, buildSiftRequest, pagesAbout, pagesTouched, witnessRecall, readChapter, readEra, readSift } from "./personMemory.js";
 import { TALK_CONTEXT_LINES, buildLinesRequest, buildSaidRequest, buildTalkRequest, recentScenes, scenesForTalk, sharedScene, withSceneReminder } from "./personTalk.js";
 import { CHAPTER_AT, chapterDue, chapterPages, describePerson, eraDue, forLife, normalizePerson, openPages, siftDue, withChapter, withDaysLived, withEra, withSifted, withTalk } from "../../runtime/person.js";
 import { createVectorReader, nearestTo } from "./vectorReader.js";
@@ -261,4 +261,22 @@ test("a plan about something of the last days is judged with that page in view",
   assert.deepEqual(pages.map((page) => page.id), ["b"]);
   assert.match(pages[0].told, /midnight/);
   assert.deepEqual(pagesTouched(person, "I buy a new quill"), []);
+});
+
+test("a witness can recall a resolved event beyond the recent window with no embeddings", () => {
+  const who = "Avery Brook";
+  const page = { id: "catch", date: "2026-06-01", kind: "story", title: "The glass medal",
+    text: "Avery watches the medal fall.", you: true, turned: "Jo caught the medal in a dive." };
+  const next = { id: "after", kind: "next", date: page.date, title: "On the lawn",
+    lines: [{ who, says: "Jo caught the glass medal." }] };
+  const person = { name: "Aris Cole", people: [{ name: who }], diary: [
+    page, next, { ...page, id: "hidden", private: true }, { ...page, id: "future", date: "2026-07-01" },
+    ...Array.from({ length: 4 }, (_, i) => ({ ...page, id: "visit" + i, title: "Lunch", turned: "", text: "Avery comes in." })),
+  ] };
+  const about = "Avery, what happened to the glass medal? Who caught it?";
+  const recall = name => witnessRecall(person, name, about, pagesAbout(person, { who: name, date: "2026-06-02" }), []);
+  const records = recall(who);
+  assert.deepEqual(records.map(one => one.id).sort(), ["after", "catch"]);
+  assert.match(records.find(one => one.id === "catch").told, /Jo caught the medal/u);
+  assert.deepEqual(recall("Morgan Grey"), []);
 });

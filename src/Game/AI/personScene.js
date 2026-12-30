@@ -20,6 +20,8 @@ import { learntField } from "./personLore.js";
 import { quotedIn } from "./recordEvidence.js";
 import { endingReader } from "./personStory.js";
 import { actsHere, fitsScene, introduction, reactionsTo, sceneCast, sceneLore } from "./personPresence.js";
+import { respondingContact, sceneSpeakers } from "./sceneSpeakers.js";
+import { progressGuide, refusal } from "./sceneProgress.js";
 import { characterResults, inLanguage, linesOf, matchWinner, pick, record, spoken, text, whole, words, worldLine } from "./personRequest.js";
 
 const contest = (person, entry) => entry?.hangs && entry.match && person.standings?.find(cup => cup.id === entry.match.id);
@@ -80,6 +82,12 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
   const early = story && beats < STORY_LEAST;
   const along = (story?.along ?? []).filter((who) => !absent.includes(who));
   const known = person.people.map((one) => one.name);
+  // The reviewer's list must not turn a nearby acquaintance into the
+  // anonymous person who answered. Use the labels actually sent for review.
+  const responding = played ? [...new Set(played.split("\n").map(line => {
+    const [, who, says] = /^([^:]{1,60}):\s*(.+)$/u.exec(line) || [];
+    return respondingContact(person, entry, [{ who, says }], who, { life });
+  }).filter(Boolean))] : known;
   // (Given "the clerk" as an example of a name, the 9B had a clerk in every kitchen, who said the player's lines.)
   // (A flatmate met a minute ago: "Julian isn't here, so don't wait for him." Who lives in another town is not spoken of by those who do not know them.)
   const elsewhere = one => absent.includes(one.name) || ((one.away || one.far) && !actsHere(entry, one));
@@ -119,7 +127,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
         who: speaker, does: words(0, 150, "What they do with it, as it is seen by others: \"looks at the screen\". In ten words at most. Empty most of the time."), says: words(4, 300, "Only the words that leave their mouth, without quotation marks; or, for \"-\", one or two sentences of what happens."),
       }) } }),
       // (She had gone, and shut the door behind her, and the player was still asked what they say: "how do I stop it?", 2026-12-24.)
-      ...(entry.hangs ? { stand: words(4, 140, `${visibleChange(entry)} Show the effect of what ${name} did.`) } : {}),
+      ...(entry.hangs && !played ? { stand: words(4, 140, `${visibleChange(entry)} Show the effect of what ${name} did.`) } : {}),
       left: pick([STAYS, ALONE], `Whether anybody at all, with a name or without one, is still there with ${name} after the last of these lines.`),
       ...matchWinner(contest(person, entry)),
       stands: pick(first || early ? [ENDS.on] : [...(last ? [] : [ENDS.on]), ENDS.well, ENDS.part, ...(luck === "against" || (last && entry.hangs && luck !== "with") ? [ENDS.ill] : [])], `How it stands after that for ${name}. Keep going through an open question, offer or decision. End only on a clear resolution or an actual parting. An intention to leave is not a departure.`),
@@ -131,7 +139,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       changed: words(0, 220, "What now matters in this exchange. Retain names learned, discoveries, promises, refusals and open decisions. Keep each statement with its speaker. Use their latest response. A demand for a consequence does not mean it happened."),
       ...(person.trouble ? { concern: words(0, 180, `The player's current concern is “${text(person.trouble, 340)}”. Return "unchanged" unless this exchange explicitly changes it. Return "resolved" only if settled. If it changed but remains open, give just the new concern in a short sentence. Never infer the player's feelings or decisions.`) } : {}),
       ...learntField(person, "somebody there", `What somebody there has just been told, or found out, of what ${name} keeps hidden: who, and what, in one sentence. Ordinary things of ${name} are not hidden.`),
-      who: pick([NOBODY, ...known], "Whom it is mostly with."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
+      who: pick([NOBODY, ...responding], "Whom it is mostly with. Choose nobody for an unnamed speaker, even if their job resembles a friend's."), feels: pick(Object.keys(FEELS), `How that person feels about ${name} now.`),
       ...(first ? {} : { new_work: words(0, 130, `Only if one of these very lines tells ${name} in so many words that the work is theirs: the work, in one line. An interest, a test or a promise is none. Else empty.`), pay: pick(Object.keys(NEW_PAY), "The pay for it, beside what is usual in the country.") }),
       ...(sum ? { money: pick(["nothing changes hands", `${name} pays it`, `${name} is given it`], "The sum just named.") } : {}),
       wants: words(0, 160, `What that person wants of ${name} from now on, if it is something else. Else empty.`),
@@ -141,6 +149,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
     systemPrompt: [
       characterResults(person, profile),
       studyAdvice(life, person, entry.date, [entry.text, said].join(" ")),
+      progressGuide(entry),
       talkSetting(person, null, { entry, date: entry.date, life, storyNow }).guide,
       `Tell this moment from inside the scene. In narration and summaries give only what happens in the world. Never announce a pause, a turn, controls or a wait for player input. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", privateStart ? person.seems : person.work ? `Work: ${person.work}` : "", privateStart ? "" : inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
@@ -159,7 +168,8 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
       others.length ? `[Others who are there; ${name} has only just met them, if at all]\n${others.map((one) => `- ${one.name}, ${one.is}. ${text([one.manner, one.says ? `Speaks ${one.says}.` : "", one.about].filter(Boolean).join(" "), 740)}`).join("\n")}` : "",
       `The player's actions in square brackets have really happened. Others see only what is visible to them. Whoever was shown something has seen it, whoever was given something has it. Nobody asks again for what they were given, or says again what was said. What ${name} can do is true and shows. A good answer moves people, a clumsy one costs; they are neither walls nor servants. It is a matter of seconds, or of a minute: nothing leaves, ends or is over in that time without ${name}, unless what they do makes it so. The page was how it would have gone without this: now it can go another way.`,
       reactionsTo(person),
-      known.length && `Acquaintances present on this page: ${here.filter(who => known.includes(who)).join(", ") || "none established"}. Other acquaintances are background only. When someone on the page has only a role or description, keep that label as their speaker name. Do not replace an unnamed person with a familiar one who has a similar job.`,
+      known.length && `Acquaintances present on this page: ${here.filter(who => known.includes(who)).join(", ") || "none established"}. Other acquaintances are background only.`,
+      "Keep an unnamed person's existing description both in narration and as their speaker label until someone actually identifies them. A similar job, manner or appearance is not identification.",
       story?.fixed && behind && "The event described in the private story must remain possible. Continue towards it from the last visible action. The player can choose their own part, succeed or fail, and help others. Other people still carry out their own roles. A warning, a question or watching cannot replace their actions, cause an unrelated injury or reverse the result. In immediate danger let responsible adults try to protect those at risk. Leave hidden causes hidden.",
       last ? "Complete this exchange with a concrete consequence. Leave future choices to the player." : "A new discovery deserves a response before anyone leaves. A question or offer leaves room for the player to reply.",
       note ? "What the player says is so, is so." : "", inLanguage(language),
@@ -210,17 +220,19 @@ export const readPlay = (answer, person, entry, { said = "", near = [], absent =
     if (words && letters(words).length > 11 && mine.includes(` ${letters(words)} `)) continue;
     if (words || does) scene.push(words ? { who, does, says: words } : { who, does: "", says: `*${does}*` });
   }
-  if (!fitsScene(scene, person, entry, { life, storyNow, near, absent, said })) return null;
   const comes = scene[0]?.who === "-" ? scene.shift().says : "";
   const stand = entry?.hangs && scene.length > 1 && scene.at(-1).who === "-" ? scene.pop().says : "";
-  if (!scene.length && !comes) return null;
-  // These lines go to a second request to decide what was learnt. Protect
-  // them before that request as well as when reading the final scene.
-  const heard = sceneWords(person, entry, said, scene, near, absent);
+  // Rank and review exactly the lines that will reach the diary. Otherwise
+  // an invisible answer can still change a friendship or end the exchange.
+  const visible = visibleExchange({ comes, scene: scene.slice(0, 6), stand }, person, said, entry, { near, absent, life, storyNow, mute, draftReply: Boolean(said) });
+  if (!visible) return null;
   return {
-    comes: heard(comes),
-    scene: scene.slice(0, 6).map(({ who, does, says }) => ({ who, does: heard(does), says: heard(says, who) })),
-    ...(stand ? { stand: heard(stand) } : {}),
+    comes: visible.comes,
+    scene: visible.scene.map(({ who, says }) => {
+      const deed = who && /^\*([^*]+)\* (.+)$/su.exec(says);
+      return { who: who || "-", does: deed?.[1] || "", says: deed?.[2] || says };
+    }),
+    ...(visible.stand ? { stand: visible.stand } : {}),
   };
 };
 
@@ -270,12 +282,12 @@ const calledIn = (one, said) => {
 };
 const whoIsHere = (person, entry, said, life, storyNow) => {
   const own = person.name.toLowerCase();
-  const called = person.people.filter(one => !one.away && !one.far && calledIn(one, said)).map(one => one.name);
+  const called = (person.people || []).filter(one => !one.away && !one.far && calledIn(one, said)).map(one => one.name);
   // (And whoever is seen there without having said a word yet: "Fred leans against the door frame".)
   // A saved acquaintance may predate their aliases or have been met by
   // full name. A shorter name on the page still identifies the same witness.
   const present = new Set((entry ? sceneCast(life, entry, entry.date, storyNow) : []).map(one => fold(one.name)));
-  const near = person.people.filter(one => actsHere(entry, one) || present.has(fold(one.name))).map(one => one.name);
+  const near = (person.people || []).filter(one => actsHere(entry, one) || present.has(fold(one.name))).map(one => one.name);
   const all = [entry?.who, ...(entry?.lines ?? []).filter((line) => !line.me).map((line) => line.who), ...near, ...called].map((who) => text(who, 40)).filter((who) => who && who.toLowerCase() !== own && who !== NEWCOMER);
   return all.filter((who, index) => all.findIndex((other) => other.toLowerCase() === who.toLowerCase()) === index);
 };
@@ -418,49 +430,83 @@ const sceneRecap = (changed, said, lines, mute) => {
   // exchange remains on the page, including each speaker's own words.
   return lines.findLast(line => !line.who && !animalSpeech(line.says, mute))?.says || "";
 };
-export const readScene = (answer, person, said, entry = null, { voice = false, absent = [], near = [], life, storyNow, language = "" } = {}) => {
+function visibleExchange(answer, person, said, entry, { voice = false, draftReply = false, absent = [], near = [], life, storyNow, mute = silentNames(person, Object.values(life?.cast ?? {}), entry) } = {}) {
   // (Not the player's own words, nor those of people they know who are not there.)
   const here = [...whoIsHere(person, entry, said, life, storyNow), ...near].map(fold);
   // (Nor what is told in the first person, which is the player's voice again: "I have work here that cannot wait.")
-  const gone = absent.map(fold);
-  const mute = silentNames(person, Object.values(life?.cast ?? {}), entry);
   const speechless = new Set(mute.map(fold));
   // (What it does names it now and then where the field did not: "The Sorting Hat speaks to the entire hall", under the headmaster's name.)
   const does = /^(The(?: \p{Lu}[\p{L}'’]*)+)(?= \p{Ll})/u.exec(text(answer?.reply?.does, 150))?.[1] ?? "";
   if (does && !fold(answer.spoken_to).includes(fold(does.split(" ").at(-1)))) answer = { ...answer, spoken_to: does };
-  const lines = linesOf(answer?.reply ? { ...answer, scene: [{ who: text(answer.spoken_to, 40).replace(/^the\b/, "The"), ...answer.reply }, ...(answer.scene ?? [])] } : answer)
+  const draft = linesOf(answer?.reply ? { ...answer, scene: [{ who: text(answer.spoken_to, 40).replace(/^the\b/, "The"), ...answer.reply }, ...(answer.scene ?? [])] } : answer)
     .map(line => line.who ? line : { ...line, says: sceneProse(line.says, entry) })
     .filter(line => line.says)
-    .filter(({ who }) => !gone.includes(fold(who)))
     .filter(({ who, says }) => who || !/^I\b/.test(says))
     .flatMap(line => speechless.has(fold(line.who)) ? inDeeds(line) : [line])
-    .filter(({ who }) => fold(who) !== fold(person.name) && (!entry || here.includes(fold(who)) || !person.people.some(one => fold(one.name) === fold(who))));
+    .filter(({ who }) => fold(who) !== fold(person.name));
+  const exchange = sceneSpeakers(person, entry, [
+    { who: "", says: sceneProse(whole(answer?.comes, 460, 540), entry) },
+    ...draft,
+    { who: "", says: sceneProse(whole(answer?.stand, 140, 200), entry) },
+  ], { life, storyNow, here: said ? here : undefined, near, absent, said });
+  if (!exchange) return null;
+  const lines = exchange.slice(1, -1);
   // (Nor what the page already has, word for word, nor the player's words given back.)
   const bare = (line) => splitWords(line.says).filter(({ kind }) => kind === "says").map((part) => part.text.toLowerCase()).join(" ") || line.says.toLowerCase();
-  const before = new Set([...(entry?.lines ?? []), { says: said }].map(bare));
+  // Without a player turn the plain-text parser can also read an existing
+  // exchange. A submitted reply, by contrast, may not replay the page.
+  const prior = said ? (entry?.lines ?? []).filter(line => !line.me) : [];
+  const own = bare({ says: said });
+  const before = new Set([...prior.filter(line => !line.who).map(bare), own]);
+  const speaker = line => fold(respondingContact(person, entry, [line], line.who, { life }) || line.who);
   // (Nor the same line twice: a teacher gave his answer, and gave it again.)
   const heard = sceneWords(person, entry, said, lines, [...near, ...here], absent);
   const protectedLines = lines.filter((line) => !person.trueName || fold(line.who) !== fold(person.trueName))
     .map((line) => ({ who: line.who === NEWCOMER ? "A newcomer" : line.who, says: heard(line.says, line.who) }));
-  const fresh = protectedLines.filter((line, index) => !before.has(bare(line)) && protectedLines.findIndex((other) => bare(other) === bare(line)) === index);
+  const fresh = protectedLines.filter((line, index) => {
+    const words = bare(line);
+    if (words === own || protectedLines.slice(0, index).some(other => bare(other) === words && speaker(other) === speaker(line))) return false;
+    if (!line.who) return !before.has(words);
+    if (refusal(words) && splitWords(line.says).some(part => part.kind === "says")) return true;
+    return !prior.some(other => other.who && bare(other) === words && speaker(other) === speaker(line));
+  });
   // (What the page has told already is not told again, sentence for sentence.)
   const page = fold([entry?.text, ...(entry?.lines ?? []).filter((line) => !line.who).map((line) => line.says)].filter(Boolean).join(" "));
   for (const line of fresh) if (!line.who) line.says = line.says.split(/(?<=[.!?…])\s+/).filter((sentence) => sentence.length < 24 || !page.includes(fold(sentence).replace(/[.!?…\s]+$/, ""))).join(" ");
   fresh.splice(0, fresh.length, ...fresh.filter((line) => line.says));
   if (!fresh.length || (voice && !fresh.some((line) => line.who))) return null;
+  const first = protectedLines.find(line => line.who);
+  if (first && (voice || isSaid(said) && (draftReply || answer.stands && answer.stands !== ENDS.on))
+      && !fresh.some(line => line.who === first.who)) return null;
   // (What came of it is told first, so that the next line begins there.)
-  const then = heard(sceneProse(whole(answer?.comes, 460, 540), entry));
+  const then = heard(exchange[0].says);
   // (And not what stands there already, or what the player has just written, said over again.)
   const told = fold(`${entry?.text ?? ""} ${(entry?.lines ?? []).map((line) => line.says).join(" ")} ${said}`);
   const things = fold(then).split(/[^\p{L}]+/u).filter((word) => word.length > 4 && !fold(person.name).includes(word));
-  if (then && !before.has(then.toLowerCase()) && things.filter((word) => !told.includes(word.slice(0, 5))).length >= things.length / 2) fresh.unshift({ who: "", says: then });
-  const stand = heard(sceneProse(whole(answer?.stand, 140, 200), entry));
-  if (stand && !before.has(stand.toLowerCase())) fresh.push({ who: "", says: /[.!?…]$/.test(stand) ? stand : `${stand}.` });
+  // A short answer can reuse both people and objects. In “the examiner
+  // takes the sheet” the transfer itself is the one new fact.
+  const reaction = first && fold(then).startsWith(fold(first.who) + " ") && !told.includes(fold(then).replace(/[.!?…]+$/u, ""));
+  const comes = then && !before.has(then.toLowerCase()) && (reaction || things.filter((word) => !told.includes(word.slice(0, 5))).length >= things.length / 2) ? then : "";
+  const last = heard(exchange.at(-1).says);
+  const stand = !last || before.has(last.toLowerCase()) ? "" : /[.!?…]$/.test(last) ? last : `${last}.`;
+  const all = [...(comes ? [{ who: "", says: comes }] : []), ...fresh, ...(stand ? [{ who: "", says: stand }] : [])];
+  if (!fitsScene(all, person, entry, { life, storyNow, near, absent, said })) return null;
+  return { scene: fresh, comes, stand, all, heard, mute };
+}
+export const readScene = (answer, person, said, entry = null, context = {}) => {
+  const { life, storyNow, language = "" } = context;
+  const visible = visibleExchange(answer, person, said, entry, context);
+  if (!visible) return null;
+  const { all: fresh, heard, mute } = visible;
   const ends = Object.keys(ENDS).find((key) => ENDS[key] === answer.stands) ?? "on";
   const sum = sumNamed(said, person.money.unit);
-  if (!fitsScene(fresh, person, entry, { life, storyNow, near, absent, said })) return null;
   const injury = newInjury(answer, person, entry, fresh, language);
   const introduced = introduction(person, fresh, { life, storyNow, entry, reply: introducedIn(answer, person, fresh) });
+  const contact = respondingContact(person, entry, fresh, answer.who, context);
+  const who = contact || introduced?.name || "";
+  const misplaced = !contact && answer.who && answer.who !== NOBODY && answer.who !== who;
+  if (misplaced && ends !== "on" && isSaid(said)) return null;
+  if (misplaced) answer = { ...answer, feels: "the same", wants: "", learnt: "", ask: "", changed: fresh.findLast(line => !line.who)?.says || "" };
   const concern = person.trouble ? heard(text(answer.concern, 180)).trim() : "";
   if (person.trueName) answer = {
     ...answer,
@@ -469,8 +515,8 @@ export const readScene = (answer, person, said, entry = null, { voice = false, a
   };
   return {
     ...(concern && !/^(?:unchanged|none|n\/a)[.]?$/i.test(concern) ? { concern: /^resolved[.]?$/i.test(concern) ? "resolved" : concern } : {}),
-    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneRecap(sceneProse(answer.changed, entry), said, fresh, mute), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who: person.people.some((one) => one.name === answer.who) ? answer.who : introduced?.name ?? "", feels: answer.feels in FEELS ? answer.feels : "the same",
+    ...(introduced ? { introduced } : {}), ...(entry?.match && ends !== "on" ? result(answer) : {}), lines: fresh, ends: ends === "on" ? "" : ends, ...(ends === "on" && answer.left === ALONE ? { alone: true } : {}), changed: text(sceneRecap(sceneProse(answer.changed, entry), said, fresh, mute), 260), ...(injury ? { hurt: answer.hurt, injury } : {}), who, feels: who && answer.feels in FEELS ? answer.feels : "the same",
     ...(text(answer.new_work).length > 7 && ["well", "part"].includes(ends) ? { work: text(answer.new_work, 160), pay: answer.pay } : {}), sum, ...(sum && /pays it$/.test(answer.money ?? "") ? { money: "gives" } : sum && /given it$/.test(answer.money ?? "") ? { money: "gets" } : {}),
-    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: text(answer.wants, 200), ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
+    ...(text(answer.learnt).length > 7 ? { learnt: text(answer.learnt, 240) } : {}), wants: who ? text(answer.wants, 200) : "", ask: ends === "on" ? spoken(answer.ask) : "", ...(ends === "on" ? { could: readCould(answer.could).map((choice) => asPublic(person, choice)) } : {}),
   };
 };

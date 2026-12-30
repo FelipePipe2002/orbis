@@ -1,4 +1,6 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
+import { abruptTransfer } from "./sceneTransfer.js";
+import { stalledExchange, opposesResult } from "./sceneProgress.js";
 import { studyConflict } from "./lessonScenes.js";
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
 import { actsHere, ending, evidence, namesOf, spoken, talkSetting, wrongInvitation } from "./personContact.js";
@@ -139,6 +141,7 @@ export const namedLines = (lines, met) => !met?.was ? lines
 // In a scripted world, an unrelated cast member needs an actual way into
 // the scene. Ordinary locals are still free to arrive and introduce themselves.
 export const fitsScene = (lines, person, entry, { life, storyNow, near = [], there = [], absent = [], away = [], said = "", wish = "" } = {}) => {
+  if (opposesResult(entry, lines) || said && stalledExchange(entry, lines) || abruptTransfer(person, entry, lines, said)) return false;
   const barred = new Set([...absent, ...away].map(fold));
   const allowed = new Set([...near, ...there.map(one => one.name)].map(fold));
   const date = entry?.date;

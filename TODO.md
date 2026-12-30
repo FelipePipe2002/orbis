@@ -11,15 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P6. Verify that each exchange advances the scene and follows its ending
-
-In the first flying lesson on 12 September, two challenges received the same taunt and warning with the ball moving a little higher each time. Walking away finally changed the situation. A later page reported both that the object was gone and that it had been recovered. The recorded outcome was a recovery.
-
-- Compare new dialogue against what the speaker just said, and check the closing sentence against the resolved outcome. Preserve deliberate refusals. When a player tries a different tactic, show a reaction or consequence that fits it. Let a witness be mistaken without the narrator making mutually exclusive claims.
-- Test a pursuit, a negotiation and a classroom incident with an object changing hands. Verify both taking an action and watching, then continue, advance, reload and ask a witness what happened.
-
-In the examination the narration supplied a teacher's name which the original classroom page had left out. The first line of his reply was filtered even though he handled the paper. Keep an unnamed person under their existing description until properly identified. Compare the proposed exchange with the text the player actually sees before updating relationships or marking an answer complete.
-
 ### P7. Keep improvised details from granting access to a protected story location
 
 The 13 September scenario establishes a locked door, a guard dog and a trapdoor. The writer added an iron key to the trapdoor directly to Nell's hand. The object and a temporary instruction to stand guard both reached long-term memory. Neither came from an earlier discovery, a character who had a key, or a player action.

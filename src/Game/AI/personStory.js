@@ -217,6 +217,42 @@ const conflicts = (expected, sentence) => {
   return false;
 };
 
+// Follow an explicit recovery even where the writer used the pronoun
+// "it". Limit that inference to the object in the same or preceding
+// sentence. A witness's disputed account is not a new narrator fact.
+const recovered = value => {
+  const items = new Set();
+  let subject = "";
+  for (const sentence of String(value || "").split(/[.!?]\s+|\n/u)) {
+    const mentions = [...sentence.matchAll(/\b(?:the|his|her|their|your|a|an|[\p{L}]+[’']s) ([\p{L}-]+(?: [\p{L}-]+){0,2}?)(?= (?:is|was|has|had|into|in|on|to|and|from|at|but)\b|[.,!?]|$)/giu)];
+    const object = mentions.at(-1);
+    if (!/\b(?:if|unless|thought|thinks?|claims?|believes?|says?|feared|according to|hopes?|tries|never|not|might|could|before|until)\b|[?“”"]/iu.test(sentence)) {
+      const taken = /\b(?:catch(?:es)?|caught|retrieves?|retrieved|recovers?|recovered|finds?|found|rescues?|rescued|gets? back|got back)\s+(?:it\b|(?:the|his|her|their|your|[\p{L}]+[’']s) ([\p{L}-]+(?: [\p{L}-]+){0,2}?)(?= (?:in|at|on|by|from|and|to|after|before|with)\b|[.,!?]|$))/iu.exec(sentence);
+      if (taken && !/\b(?:to|will|can|must|would|should|didn't)\s*$/iu.test(sentence.slice(0, taken.index))) {
+        const prior = mentions.filter(match => match.index < taken.index);
+        const named = prior.find(match => /^ (?:is|remains) (?:still )?(?:gone|missing|lost)\b/iu.test(sentence.slice(match.index + match[0].length))) ?? prior.at(-1);
+        const result = passage(taken[1] || named?.[1] || subject);
+        if (result) items.add(result);
+      }
+    }
+    subject = object ? object[1] : "";
+  }
+  return items;
+};
+export function contradictsEnding(outcome, narration) {
+  if (!narration || !/\b(?:gone|missing|lost|destroyed|demolished|incinerated|intact|undamaged|safe|found|retrieved|recovered|caught)\b/iu.test(narration)) return false;
+  const expected = states(outcome);
+  for (const name of recovered(outcome)) if (!expected.has(name)) expected.set(name, "found");
+  for (const sentence of narration.split(/(?<=[.!?])\s+|\n/u)) {
+    if (/\b(?:once|earlier|used to be|again|this time|at first|from (?:the|your|his|her|their|its)|until|according to|thinks?|believes?|says?|appears?|seems?)\b/iu.test(sentence)) continue;
+    if (conflicts(expected, sentence)) return true;
+    for (const name of recovered(sentence)) {
+      if (states(sentence).get(name) === "lost" || expected.get(name) === "destroyed") return true;
+    }
+  }
+  return false;
+}
+
 export const endingReader = (person, page, { follow, point, approved = "", outcome = approved, life } = {}) => {
   const expected = states(outcome);
   const mute = silentNames(person, Object.values(life?.cast ?? {}), page);
