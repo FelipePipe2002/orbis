@@ -47,6 +47,7 @@ On 30 January Ron promised to meet Nell in the library “tomorrow” with a sna
 On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.
 
 - Let authors define optional lesson milestones, equipment access, teachers and assessment styles by stage. Track having seen, attempted and mastered a technique separately. Include the player's own partial successes in revision, practical exams and ordinary practice. Apply equally to a trade or a training course.
+- Make the setting's limits apply to teachers' advice and outside practice. The pupil was asked to practise magic at home despite a holiday restriction. The right alternative might be a diagram or a supervised exercise before leaving. Check that a beginner, a graduate and a pupil with permission get different recommendations.
 - Save a subject choice separately from skill level. On 10 April Nell chose Ancient Runes and Care of Magical Creatures. She already had progress in one of them, which does not prove enrollment. Check the signed choices against next year's timetable, supplies, available lessons and exams. Allow the player to change them at school with permission.
 - Check the headline against the completed action. Test a failed exercise, an improved attempt, an advanced technique tried early and a different student with prior experience. Keep invention in the classroom without promoting every experiment to an established lesson.
 
@@ -73,6 +74,7 @@ The 13 September scenario establishes a locked door, a guard dog and a trapdoor.
 A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.
 
 - In second year, “On Christmas morning” put a bedside visit on 19 December because the story scheduled the start of the break then. Resolve a named holiday using the preset's locale and school calendar, distinguish a particular day from a whole break, and respect that date before merging the plan into another event. Check an action during the break, one on the day and one before it.
+- The 1993 leaving feast happened at school on the day the pupil's marker went home. The page itself was stamped London. Distinguish where an event took place before departure from the end-of-day map position. Check both sides of a journey on the same date and the two places after a reload.
 - Give each scene the right stage of the term, weather, available venues and people on its own day. Keep future events out of the recent history used by routine writers. Distinguish a practice from a fixture and a hospital visit from discharge.
 - Store dated restrictions and recovery where supported by the story. Compare one multi-week advance to several short ones. Neither route should introduce a future emergency, a spectator at a closed venue or a bedridden companion outside without explaining their return. Check a mundane workplace and a sports season too.
 
@@ -130,6 +132,7 @@ After the September pitch confrontation the recap said Nell insulted Draco, then
 
 - After the duel, the saved plan said a Shield Charm succeeded. On the page a fire spell singed another pupil. Settle the actual spell, target and result, including hazards and mistakes. The lesson cannot award a technique only present in an earlier outline.
 - Compare the recap with the most recent speaker and action lines. Keep the target, speaker and effects distinct. Verify insults, apologies and promises in both directions. Preserve consequences of a broken item until repaired.
+- Keep the literal text of a signed note accessible after delivery. On the last night of the second year the player signed a note for new pupils. The final writer received the name correctly but omitted it in the page. Verify that the recipient can read the actual note later, with the right sender, even if the narrator abbreviated it.
 - Preserve ordinary objects across conversation, actions and scenes. Nell's hand-drawn guide and a famous enchanted map are two different objects. Confirm that a shared word cannot move one item's history, powers or owner to another. Check two ordinary copies of a key or photograph as well.
 - Separate an object being owned, carried or physically in use. Put props down between unrelated scenes. Check title repetitions inside a single title as well as across the diary. Include an actual contest, a misfired spell and an everyday workshop accident.
 
@@ -141,6 +144,14 @@ The morning after Halloween the game made a petrified cat chase a drawing. Her o
 - When someone returns, reconcile their own memories with the public news and the period they missed. A recovering student was caring for another patient in the library while both were immobilised. Her reply initially announced a prison escape two months early. A different draft was rejected for mentioning a teacher from the question and a headmaster named in that day's public news. Test fact by fact for confidentiality while still keeping actual private information out.
 - Declare everyone required by a recurring scene separately from its possible speakers. The January curfew scene described the caretaker's cat without naming her, and listed only the caretaker as a requirement. Test an absent secondary participant, a substitute and a later repeat after recovery. Let an author combine the usual holiday exclusions with a one-off absence.
 - Resolve a new condition only when the outcome happens, and only for those affected. Include the visible effect in relevant conversations, recaps and scenes, even on the day of the incident. Test a prevented attack, a visit, a conversation about the victim, a skip across the cure and undoing a rescue. Nobody should learn the hidden cause in the process.
+
+### P14. Let concerns and temporary tasks end when the situation changes
+
+From 13 September 1991 through 31 May 1993 Nell's current worry stayed “Harry Potter's safety after he ran into the Forbidden Forest”. She studied, celebrated birthdays and played chess with him in that time. The game also kept a poltergeist watching the group “for five minutes” as an active threat weeks later. Her Magic, Rest and Composure stayed at 100, 98 and 100 for six consecutive advances around the attacks.
+
+- Give a worry or short task a source moment and a way to resolve it. Check new evidence at the end of the scene and after a skip. Distinguish a missing person who turned up from lasting fear or grief. Keep the original memory in the diary. Avoid carrying an immediate threat forward merely because the next page concerns somebody else.
+- Check whether a preset's gauges reflect genuine costs, strain, recovery and practice over both short and long advances. Compare the same pupil after an exhausting rescue, a quiet week and a holiday. Avoid charging the player for someone else's injury. Show why a value moved or stayed at its cap.
+- Verify that a new concern can take over after a reunion, that an unresolved concern survives and that undoing the reunion restores the earlier state.
 
 ### P1. Show who can learn about each story event
 

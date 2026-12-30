@@ -1,7 +1,8 @@
 /*! Open Historia — tests for a person's days as one chain © 2026 Nicholas Krol, AGPL-3.0-or-later (see LICENSE). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isStuck, entersMeetingName, beatsOf, buildGoalEventRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toYou, readLeft, readPages } from "./personChain.js";
+import { isStuck, entersMeetingName, beatsOf, buildGoalEventRequest, buildIdeasRequest, buildLeftRequest, buildPagesRequest, chainTold, eventsFor, inSteps, layDays, placesIn, readIdeas, toldToYou, toYou, readLeft, readPages } from "./personChain.js";
+import { buildEditorRequest } from "./personBest.js";
 import { normalizePerson, pageTold, withDaysLived } from "../../runtime/person.js";
 import { buildSaidRequest } from "./personTalk.js";
 
@@ -179,6 +180,27 @@ test("the pages stand in the diary in the order they were told, and say who \"yo
 test("in a note the player is always you", () => {
   assert.equal(toYou("Eli waits. Eli Marsh's mother, Ida Marsh, asks Eli why Elias left.", eli), "You wait. Your mother, Ida Marsh, asks you why Elias left.");
   assert.equal(toYou("Eli has a knife, and Eli carries it. Eli never misses. Tom hands Eli plans, and Eli as a knight does nothing. When Eli goes, Eli isn't seen.", eli), "You have a knife, and you carry it. You never miss. Tom hands you plans, and you as a knight does nothing. When you go, you aren't seen.");
+});
+
+test("a signed note in the player's action stays verbatim through planning, editing and writing", () => {
+  const date = "1991-09-04";
+  const text = "I send a bell to Tom with a note that says 'It's yours, as promised. Love, Eli.'";
+  const plan = { date, text, went: "done", comes: "Eli carries the parcel.", first: "1991-09-03", begins: "Eli looks for a stamp." };
+  const [beat] = beatsOf(eli, { plans: [plan] });
+  assert.ok(beat.told.includes(text));
+  assert.ok(beat.begins.includes(text));
+  assert.match(beat.told, /you carry the parcel/);
+  const event = { of: beat.id, date, hour: "in the afternoon", told: beat.told, happens: "You pay for the stamp." };
+  for (const build of [buildIdeasRequest, buildEditorRequest, buildPagesRequest]) {
+    assert.ok(build(eli, [event], {}).userMessage.includes(text), build.name);
+  }
+});
+
+test("dialogue keeps names and pronouns while the surrounding narration changes person", () => {
+  const note = "'I'm Eli. Don't forget Eli’s key, or me.'";
+  assert.equal(toldToYou("I write " + note + " I close my book."), "You write " + note + " You close your book.");
+  assert.equal(toYou("‘Eli’s here,’ Eli says. Eli’ll wait.", eli), "‘Eli’s here,’ you say. You’ll wait.");
+  assert.equal(toYou("Eli writes “I tell Tom “Love, Eli.” and sign Eli.” Eli isn’t late.", eli), "You write “I tell Tom “Love, Eli.” and sign Eli.” You aren’t late.");
 });
 
 test("a page says where it is, by the towns it names and nobody's own name", () => {

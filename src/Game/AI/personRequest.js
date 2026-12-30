@@ -19,7 +19,7 @@ import { asCalled, isFamily, knowsNothing } from "../../runtime/lore.js";
 import { factsForPlan } from "../../runtime/facts.js";
 import { styleDirection } from "../../runtime/storyStyle.js";
 import { sceneSetting } from "./personSetting.js";
-import { actsHere } from "./personPresence.js";
+import { absentOnPage, actsHere } from "./personPresence.js";
 import { birthdayForPlan, explicitPlanDay } from "./personDates.js";
 import { couldField, readCould } from "./personDeeds.js";
 import { learntField } from "./personLore.js";
@@ -970,7 +970,7 @@ export const isEcho = (page, other) => { const [mine, theirs] = [saidOn(page), n
 export const callsOut = (point, line) => list(point.leftOpen).some((value) => { const said = text(line.says, 400); return fold(said).includes(fold(value)) && (said.includes(value.toUpperCase()) || new RegExp(`(?:^|[\\s.:"“])${value}\\s*!`, "i").test(said) || (/hat/i.test(line.who) && said.length < 60)); });
 const settledEarly = (point, one) => linesOf(one).some((line) => callsOut(point, line));
 const untilSettled = (point) => { let over = false; return (line) => { over ||= callsOut(point, line); return !over; }; };
-export const readStories = (answer, { stop = "", plans = [], acts = [], news = [], points = [], ordinary = null } = {}, person = null) => ({
+const storiesOf = (answer, { stop = "", plans = [], acts = [], news = [], points = [], ordinary = null }, person) => ({
   plans: plans.map((plan, index) => { const one = answer?.[`plan${index + 1}`]; return { ...plan, title: titleOf(one, wordsOnly(plan.text)), story: one?.opens && one?.moment ? "" : chronicleOf(one, person, "", stop), ask: spoken(one?.ask), waits: waitsNow(one), lines: [...there(linesOf(one), plan.who, person).filter((line) => !readsPlan(line, plan, person)), ...(one?.opens && one?.moment ? [endsWith(one, stop, person)] : [])], ...(one?.could ? { could: readCould(one.could) } : {}) }; }),
   acts: acts.map((act, index) => { const said = answer?.[`act${index + 1}`]; const one = act.letter && text(said?.letter, 800) ? { ...said, story: `${whole(said.comes, 160, 200)} “${whole(said.letter, 700, 780).replace(/^["“”]+|["“”]+$/g, "")}”` } : said; return { ...act, title: titleOf(one, act.who), story: chronicleOf(one, person, act.who), ask: spoken(one?.ask), waits: waitsNow(one), lines: there(linesOf(one), act.who, person, false), wants: isErrand(one?.wants) ? "" : text(one?.wants, 200), feels: one?.feels }; }).filter((act) => act.title && (act.story || act.lines.length)),
   news: news.map((piece, index) => { const one = answer?.[`news${index + 1}`]; return { date: piece.date, title: titleOf(one), story: piece.time ? chronicleOf(one, person) : text(one?.story, 900), does: piece.time ? piece.time.does : one?.does, mood: one?.mood }; }).filter((piece) => piece.title && piece.story)
@@ -979,6 +979,28 @@ export const readStories = (answer, { stop = "", plans = [], acts = [], news = [
   ...(points.length ? { story: points.map((point, index) => { const one = answer?.[`story${index + 1}`]; const hangs = Boolean(point.plan?.hangs && one?.moment); return { point, ...(point.plan ? { plan: point.plan, ...(hangs ? { hangs: true } : {}) } : {}), ...(one?.could ? { could: readCould(one.could) } : {}), title: titleOf(one, point.title), story: hangs ? "" : chronicleOf(one, person), lines: (hangs ? [...linesOf(one), endsWith(one, "", person)] : linesOf(one)).filter((line) => line.who.toLowerCase() !== fold(person?.name) || (point.plan && !readsPlan(line, point.plan, person))).map((line) => (line.who && person ? { ...line, says: asCalled(person, person.people.find((other) => other.name === line.who) ?? { name: line.who }, line.says) } : line)).filter(untilSettled(point)).concat(settledEarly(point, one) && text(point.opens) ? [{ who: "", says: text(point.opens, 400) }] : []) }; }).filter((one) => one.title && (one.story || one.lines.length)) } : {}),
   ...(ordinary && text(answer?.days?.story) ? { days: { date: ordinary.date, title: titleOf(answer.days), story: chronicleOf(answer.days, person) } } : {}),
 });
+
+// The structured fallback must observe the same dates as the prose writer.
+// Keep the judged action or authored event if its embellishment fails.
+export const readStories = (answer, options = {}, person = null) => {
+  const result = storiesOf(answer, options, person);
+  const { life, storyNow } = options;
+  if (!life?.cast) return result;
+  const valid = page => !absentOnPage(person, {
+    date: page.date || page.point?.date, text: page.story, lines: page.lines,
+  }, life, storyNow);
+  result.news = result.news.filter(valid);
+  result.acts = result.acts.filter(valid);
+  if (result.days && !valid(result.days)) delete result.days;
+  result.plans = result.plans.map((page, index) => valid(page) ? page : {
+    ...options.plans[index], title: wordsOnly(page.text), story: page.comes, lines: [],
+  });
+  if (result.story) result.story = result.story.map(page => valid(page) ? page : {
+    point: page.point, title: page.point.title, story: page.point.sight || page.point.seen, lines: [],
+    ...(page.plan ? { plan: page.plan } : {}),
+  });
+  return result;
+};
 
 // ---- Where a town is -----------------------------------------------------------------------------------
 

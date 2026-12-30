@@ -17,7 +17,7 @@ import { addGameDays, compareGameDates } from "../../runtime/gameDates.js";
 import { comingUp } from "../../runtime/comingUp.js";
 import { asPublic, privateIdentity } from "../../runtime/lore.js";
 import { publicText, visibleRecord } from "../../runtime/recordVisibility.js";
-import { reactionsTo } from "./personPresence.js";
+import { absentOnPage, reactionsTo } from "./personPresence.js";
 import { BOND_STEPS, feelingWord, heardJoke, moneyText, planMoney, publicProfile, splitWords, wasThere } from "../../runtime/person.js";
 import { describeSkills, SKILL_STEPS } from "../../runtime/skills.js";
 import { styleDirection, styleOf } from "../../runtime/storyStyle.js";
@@ -68,16 +68,28 @@ const isOf = (person, who) => list(person.people).find((one) => one.name === who
 const VERB_OF = Object.freeze({ is: "are", was: "were", has: "have", does: "do", goes: "go", isn: "aren", wasn: "weren", hasn: "haven", doesn: "don" });
 const NO_VERB = new Set(["as", "always", "perhaps", "sometimes", "towards", "across", "besides", "afterwards", "upstairs", "downstairs", "this", "his", "its", "us", "yes", "plus", "versus", "less", "thus"]);
 const forYou = (verb) => VERB_OF[verb] ?? (verb.length < 4 || NO_VERB.has(verb) || /(?:ss|us|is)$/.test(verb) ? verb : /[^aeiou]ies$/.test(verb) && verb.length > 4 ? verb.replace(/ies$/, "y") : /(?:ss|sh|ch|x|zz|o)es$/.test(verb) ? verb.slice(0, -2) : verb.slice(0, -1));
-const agreeing = (told) => told.replace(/(^|[.!?…,;:“"(—] ?|\b(?:[Ww]hen|[Ww]hile|[Aa]s|[Ii]f|[Bb]efore|[Aa]fter|[Ss]o|[Tt]hen|[Bb]ut|[Aa]nd|because|until|where|that|what|how|why) )([Yy]ou) ((?:never|always|only|just|still|quickly|quietly|slowly|finally|then|also|now) )?([a-z]+s|(?:isn|wasn|hasn|doesn)(?=['’]t))(?![\p{L}])/gu, (_, gap, you, how = "", verb) => `${gap}${you} ${how}${forYou(verb)}`);
-// The player's own name is "you" in every note: where it stood, the pages told of an Elliot.
+const agreeing = (told) => told.replace(/(^\s*|[.!?…,;:“"(—] ?|\b(?:[Ww]hen|[Ww]hile|[Aa]s|[Ii]f|[Bb]efore|[Aa]fter|[Ss]o|[Tt]hen|[Bb]ut|[Aa]nd|because|until|where|that|what|how|why) )([Yy]ou) ((?:never|always|only|just|still|quickly|quietly|slowly|finally|then|also|now) )?([a-z]+s|(?:isn|wasn|hasn|doesn)(?=['’]t))(?![\p{L}])/gu, (_, gap, you, how = "", verb) => `${gap}${you} ${how}${forYou(verb)}`);
+// The player's action is quoted as a whole, sometimes with another
+// quotation inside it. Apostrophes in a word don't start or end speech.
+const quotedParts = told => String(told ?? "").split(/(“(?:[^“”]|“[^”]*”)*”|"[^"]*"|«[^»]*»|「[^」]*」|『[^』]*』|(?<![\p{L}\p{M}\p{N}])['‘](?:[^'’]|['’](?=[\p{L}\p{M}\p{N}]))*['’](?![\p{L}\p{M}\p{N}]))/u);
+const narrationOnly = (parts, change) => parts.map((part, i) => {
+  if (i % 2) return part;
+  const prose = change(part);
+  if (!i) return prose;
+  const after = prose.replace(/^(,?\s*)says you(?![\p{L}\p{N}])/u, "$1you say");
+  return /[.!?…].$/u.test(parts[i - 1]) ? after.replace(/^(\s+)you(?! (?:say|ask|answer|reply|whisper|add|tell|shout|call|mutter|repeat|want to know)\b)/, "$1You") : after;
+}).join("");
+// Use "you" only for the narration. A letter keeps its signature.
 export const toYou = (told, { name }) => {
   const plain = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const own = [name, name.split(" ")[0]].filter((one) => one.length > 1).map(plain).join("|");
   if (!own) return String(told ?? "");
-  return agreeing(String(told ?? "").replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${own})(['’]s)?(?![\\p{L}\\p{N}])`, "gu"), (_, of) => (of ? "your" : "you")).replace(/(^|[.!?…] )(you)(?=[ r])/g, (_, gap) => `${gap}You`));
+  const player = new RegExp(`(?<![\\p{L}\\p{N}])(?:${own})(['’]s)?(?![\\p{L}\\p{N}])`, "gu");
+  return narrationOnly(quotedParts(told), part => agreeing(part
+    .replace(player, (_, of) => (of ? "your" : "you"))
+    .replace(/(^|[.!?…] )you(?=r?\b)/g, "$1You")));
 };
-// On a page, too, but not where somebody says it: “Eli,” says Tom.
-const pageToYou = (told, you) => (you ? String(told).split(/(["“][^"“”]*["”])/).map((piece, index) => (index % 2 ? piece : toYou(piece, you))).join("") : told);
+const pageToYou = (told, you) => you ? toYou(told, you) : told;
 // Somebody has an idea, and comes with it (personInitiative.js). It is theirs: they begin it, and the player has not looked for it.
 const comesBy = (person, { who, idea, back }) => `${who}, ${idea.is || isOf(person, who) || "whom you hardly know"}, ${idea.along ? `with ${idea.along}, ` : ""}has something in mind, and comes to you with it; you have not looked for it. ${idea.does}${/[.!?…]$/.test(idea.does) ? "" : "."} ${idea.why ? `(Why, for you alone, and nobody says it: ${idea.why}) ` : ""}${idea.spirit === "spite" ? "It is meant to hurt, and it does a little. Nobody makes it good again on this page, and you may give it back." : !idea.is && person.people.some((one) => one.name === who && one.animal && !one.speaks) ? "It does not say a word: what it wants one sees by what it does, and it waits for you." : "They say it in their own words and mean you, and wait for what you say."}${back ? ` Something old between you is touched in it: ${back.text}` : ""}`;
 // A new visitor has their own description and can share a name with an
@@ -542,9 +554,11 @@ export const isStuck = (told) => {
 // was an "I" again, and a dry line stood in the place of the page.)
 const SECOND = [[/(?<![\p{L}\p{N}])I am(?![\p{L}\p{N}])/gu, "you are"], [/(?<![\p{L}\p{N}])I['’]m(?![\p{L}\p{N}])/gu, "you're"], [/(?<![\p{L}\p{N}])I was(?![\p{L}\p{N}])/gu, "you were"], [/(?<![\p{L}\p{N}])I(?![\p{L}\p{N}])/gu, "you"], [/(?<![\p{L}\p{N}])myself(?![\p{L}\p{N}])/gu, "yourself"], [/(?<![\p{L}\p{N}])my(?![\p{L}\p{N}])/gu, "your"], [/(?<![\p{L}\p{N}])My(?![\p{L}\p{N}])/gu, "Your"], [/(?<![\p{L}\p{N}])me(?![\p{L}\p{N}])/gu, "you"]];
 export const toldToYou = (told) => {
-  const parts = told.split(/([“"][^”"]*[”"])/);
+  const parts = quotedParts(told);
   const mine = parts.some((part, index) => index % 2 === 0 && /(?<![\p{L}\p{N}])I(?![\p{L}\p{N}])/u.test(part));
-  return (mine ? parts.map((part, index) => (index % 2 ? part : SECOND.reduce((said, [from, to]) => said.replace(from, to), part).replace(/(^|[.!?…]\s+)you/g, (_, gap) => `${gap}You`))).join("").replace(/^you/, "You").replace(/([.!?…][”"]\s+)you(?! (?:say|ask|answer|reply|whisper|add|tell|shout|call|mutter|repeat|want to know)\b)/g, "$1You") : told).replace(/([”"],?\s*)says you(?![\p{L}\p{N}])/gu, "$1you say");
+  return narrationOnly(parts, part => mine
+    ? SECOND.reduce((said, [from, to]) => said.replace(from, to), part).replace(/(^|[.!?…]\s+)you/g, "$1You")
+    : part);
 };
 // (And the note itself, as it was put: 'You set out to do this, in your own words: “I do my detention …”')
 const SET_OUT = /^\s*You(?: have)? set out to do this,? in your own words\s*:\s*(?:[“"][^”"]*[”"]\.?\s*)?/i;
@@ -623,7 +637,7 @@ const copiedDraft = (title, lines, event) => {
   return copied(told.replace(/[“"][^”"]*[”"]/g, "")) || copied(event.happens);
 };
 
-export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], strictAnimals = false, quiet = false, again = false, you = null, earlier = [], minimum = 121 } = {}) => {
+export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute = [], strictAnimals = false, quiet = false, again = false, you = null, life, storyNow, earlier = [], minimum = 121 } = {}) => {
   // Before splitting the heading and prose, including on the relaxed retry.
   answer = asPublic(you, answer);
   // (Told that animals do not speak, an owl had an opinion on every page: “I am not a shelf,” says Archimedes.)
@@ -646,6 +660,7 @@ export const readPages = (answer, events, { at = 0, soFar = [], names = [], mute
     if (strictAnimals && animalSpeech(items.get(at + index + 1), mute, quiet && Boolean(event.visitors?.length))) return [];
     if (![title, ...rest].every(knows) || copiedDraft(title, rest, event)) return [];
     const raw = pageToYou(toldToYou(rest.join("\n")), you);
+    if (absentOnPage(you, { date: event.date, text: raw }, life, storyNow)) return [];
     if (event.correspondents && thereWrongly(raw, event.correspondents).length) return [];
     if (answersForYou(raw, event.told ?? "")) return [];
     const meeting = event.week && you?.week?.hours.find((hour) => hour.id === event.week)?.meeting;

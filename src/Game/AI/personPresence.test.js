@@ -5,7 +5,9 @@ import { normalizePerson, withSceneBeat } from "../../runtime/person.js";
 import { buildNextRequest, readNext } from "./personNext.js";
 import { buildComesRequest, readOpening } from "./personOpening.js";
 import { buildPlayRequest, buildSceneRequest, missedDisclosure, readPlay, readScene, sceneSoFar, urgentWords } from "./personScene.js";
-import { actsHere, sceneCast, sceneFacts } from "./personPresence.js";
+import { absentOnPage, actsHere, sceneCast, sceneFacts } from "./personPresence.js";
+import { readPages } from "./personChain.js";
+import { readStories } from "./personRequest.js";
 
 const date = "1984-08-01";
 const life = { cast: {
@@ -15,6 +17,46 @@ const life = { cast: {
 const entry = { id: "first", kind: "opening", date, title: "Outside", text: "A stranger stops at the gate." };
 const person = normalizePerson({ name: "Ash Hill", age: 10, town: "Oslo", opening: entry.text, diary: [entry] });
 const scene = (lines, more = {}) => readScene({ scene: lines, ...more }, person, "Hello.", entry, { life });
+
+test("an absent cast member cannot act in the news even on a relaxed reread", () => {
+  const preset = { cast: { pilot: { ...life.cast.pilot, aliases: ["Vinci", "Captain Vinci"],
+    gone: [{ from: "1984-07-30", to: "1984-08-04", by: "departure" }] } } };
+  const context = { life: preset, storyNow: { points: { departure: { standing: "done" } } } };
+  const article = { of: "n0", date, told: "The pilot is away on leave." };
+  const report = "You hear the news at breakfast. “The pilot is on leave,” says Milo. He slides a plate of toast to you and unfolds his timetable.";
+  const bad = report + " “I don't remember anything,” Vinci says, waving a spoon. You hand her a napkin.";
+  const read = (text, again, options = context) => readPages("# 1. The late flight\n" + text, [article], { ...options, you: person, again });
+  for (const relaxed of [false, true]) {
+    assert.equal(read(report, relaxed).length, 1);
+    assert.equal(read(bad, relaxed).length, 0);
+    assert.equal(read(bad, relaxed, { ...context, storyNow: { points: { departure: { standing: "off" } } } }).length, 1);
+  }
+  const response = { news1: { title: "Breakfast", story: bad }, news2: { title: "The flight", story: report } };
+  const result = readStories(response, { ...context, news: [article, article] }, person);
+  assert.deepEqual(result.news.map(page => page.title), ["The flight"]);
+  assert.equal(readStories(response, { ...context, news: [{ date: "1984-08-05" }] }, person).news.length, 1);
+  const observed = text => absentOnPage(person, { text, date }, context.life, context.storyNow);
+  assert.ok(observed("“Pass the jam,” says Captain Vinci."));
+  assert.ok(observed("Lina Vinci steps into the hall."));
+  for (const line of [
+    "Milo says Vinci is away.", "The announcement reports that Vinci arrives on Friday.",
+    "“Vinci says she is safe,” Milo tells you.", "You remember how Vinci walks across the runway.",
+    "In her letter, Vinci says nothing about the flight.", "The newspaper says Vinci arrives tomorrow.",
+    "Paolo Vinci sits beside you.", "You sit beside Captain Vinci in the infirmary.",
+  ]) assert.equal(observed(line), false, line);
+});
+
+test("an invalid fallback scene keeps its dated action and the original authored event", () => {
+  const preset = { cast: { pilot: { ...life.cast.pilot, gone: [{ from: "1984-07-30" }] } } };
+  const plan = { date, id: "a", text: "I buy a ticket.", comes: "The clerk prints your ticket." };
+  const point = { date, id: "b", title: "Arrival", seen: "The ship is here." };
+  const invalid = { title: "A conversation", story: "Vinci says the ship is ready." };
+  const result = readStories({ plan1: invalid, story1: invalid, days: invalid },
+    { life: preset, plans: [plan], points: [point], ordinary: { date } }, person);
+  assert.equal(result.plans[0].story, plan.comes);
+  assert.equal(result.story[0].story, point.seen);
+  assert.equal(result.days, undefined);
+});
 
 test("the played reply registers the person who introduced themselves, never the one they ask about", () => {
   const play = readPlay("Stranger: *nods* I am Tavi. Have you heard of Lina?\nTavi: Can you hear me?", person, entry, { life });

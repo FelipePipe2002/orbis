@@ -574,7 +574,7 @@ import { animalFocus, animalGuide, animalPassage, animalReader, checkedPlot } fr
 import { ANIMAL_TURN, animalSafeStories, fillMissing, silentNames } from "./personAnimals.js";
 import { OPENING_ID, PERSON_OPENING_TASK, buildComesRequest, buildGoesOnRequest, buildOpeningRequest, isOwnPage, openingWords, readComes, readOpening } from "./personOpening.js";
 import { homePoint, pagePoints, withPersonPoint } from "./personPin.js";
-import { actsHere, fitsScene, sceneCast, sceneFacts } from "./personPresence.js";
+import { absentOnPage, actsHere, fitsScene, sceneCast, sceneFacts } from "./personPresence.js";
 import { sceneSetting } from "./personSetting.js";
 import { PERSON_JOINS_TASK, buildJoinsRequest, joinable, readFetched, readJoins } from "./personJoins.js";
 import { PERSON_NEXT_TASK, PERSON_ODD_TASK, buildNextRequest, buildOddRequest, readNext, readOdd } from "./personNext.js";
@@ -21163,8 +21163,9 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
   const goalEvent = async (writer, event, options) => {
     const who = life ? personOnDate(writer, life, event.date) : writer;
     try {
-      return await writeGoalEvent(who, event, { ...options, facts: nearOn(event.date), mute, animals },
+      const page = await writeGoalEvent(who, event, { ...options, facts: nearOn(event.date), mute, animals },
         request => askLocalModel(PERSON_IDEAS_TASK, { ...request, signal }));
+      return absentOnPage(person, page, life, storyNow) ? null : page;
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "No goal event today.", error, { problem: true });
@@ -21177,10 +21178,11 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     const unavailable = [...busyElsewhere, ...missing, ...normalizeArray(person.lost).map(one => one.name),
       ...who.people.filter(one => life && isFar(life, person, one, event.date, storyNow)).map(one => one.name)];
     try {
-      return await writeRoutineEvent(who, event, {
+      const page = await writeRoutineEvent(who, event, {
         ...options, unavailable, term: termOn(event.date), facts: nearOn(event.date), mute, animals,
         constraints: availability.constraintsFor([event]),
       }, request => askLocalModel(PERSON_IDEAS_TASK, { ...request, signal }));
+      return absentOnPage(person, page, life, storyNow) ? null : page;
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "Skipping an unavailable routine.", error, { problem: true });
@@ -21203,7 +21205,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
     }
     try {
       const request = (pages) => askLocalModel(PERSON_STORIES_TASK, { ...buildStoriesRequest({ ...meanwhile, ...(judged.after.work === "new" ? { work: judged.after.workNow, trouble: "" } : {}) }, { ...context, lore, facts: [context.near, availability.constraintsFor(Object.values(pages).flat()), animalGuide(meanwhile)].filter(Boolean).join("\n"), stop: halt?.until ?? "", justNow, elsewhere: busyElsewhere, ...pages, atWar: Boolean(playersWar(bundle.world, context.country)) }), signal });
-      return readStories(await animalSafeStories(pages, mute, request, animals), { ...pages, stop: halt && !halt.hours ? halt.until : "" }, person);
+      return readStories(await animalSafeStories(pages, mute, request, animals), { ...pages, life, storyNow, stop: halt && !halt.hours ? halt.until : "" }, person);
     } catch (error) {
       if (signal?.aborted) throw error;
       logDebugEvent("turn", "The stories of these days could not be written; the diary keeps what came of each plan.", error, { problem: true });
@@ -21328,7 +21330,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
       const slot = some[0].week && writer.week?.hours.find((hour) => hour.id === some[0].week);
       const meeting = slot?.meeting;
       const drafts = [];
-      const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute, strictAnimals: true, quiet, you: person, earlier: there.before.map((one) => one.text), again });
+      const read = (answer, again) => readPages(answer, some, { at, soFar: pages, names: [...known, ...cast.map((one) => one.name)], mute, strictAnimals: true, quiet, you: person, life, storyNow, earlier: there.before.map((one) => one.text), again });
       const ask = async (again = false, feedback = "") => {
         const asked = careful ? forOnePage(request, { language: there.language, meeting, where: slot?.where, hour: some[0].hour, number: at + 1, attempt: drafts.length, feedback, quiet }) : request;
         const answer = await askLocalText(PERSON_PAGES_TASK, { ...asked, signal });
@@ -21351,7 +21353,7 @@ const livePersonDays = async ({ bundle, days, targetDate, hours = false, signal,
           const answer = await askLocalText(PERSON_PAGES_TASK, { ...retry, signal,
             userMessage: retry.userMessage + "\nStart over. Keep every named creature's species, body and abilities. Only those with speech can talk." });
           const page = readPages(answer, [event], { at: event.nr, soFar: options.soFar, names: [...known, ...cast.map(one => one.name)],
-            mute, strictAnimals: true, quiet: animalFocus(writer, [event], cast), you: person, earlier: there.before.map(one => one.text), again: true })[0];
+            mute, strictAnimals: true, quiet: animalFocus(writer, [event], cast), you: person, life, storyNow, earlier: there.before.map(one => one.text), again: true })[0];
           return page && await animals.accepts(animalPassage(page)) ? page : null;
         });
         pages.push(...completed);

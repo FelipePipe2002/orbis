@@ -1,5 +1,5 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
-import { castNamed, castOf } from "../../runtime/lifeWorld.js";
+import { castNamed, castOf, isLost } from "../../runtime/lifeWorld.js";
 import { asPublic } from "../../runtime/lore.js";
 import { visibleRecord } from "../../runtime/recordVisibility.js";
 
@@ -17,29 +17,53 @@ const evidence = entry => [entry?.text, ...(entry?.lines || []).filter(line => v
 const acts = /^(?:is (?:here|beside you|standing|seated)|steps|stands|sits|waits|approaches|walks|kneels|leans|enter(?:s|ed)|arriv(?:es|ed)|appear(?:s|ed)(?! to\b)|nods|greets|hands|takes|points|opens|looks|asks|says|whispers|replies|calls out|se acerca|está aquí|entra|dice|pregunta|dit|demande|steht|sagt)\b/iu;
 const observed = /(?:^|\s)(?:(?:you|i|we) (?:meet|see|face|greet|sit beside|stand beside|run into|turn to)|(?:says|asks|replies|whispers|calls out|dice|pregunta|dit|sagt))\s*$/iu;
 const hearsay = /\b(?:imagine|dream|remember|heard|hear about|think|wonder|recall|if|hope|rumour|rumor|letter|newspaper|yesterday|ago|picture|photograph)\b/iu;
-export const actsHere = (entry, one, { acting = false } = {}) => {
+const reported = /\b(?:announc(?:es|ed|ement)|report(?:s|ed)?|according to|headline|broadcast|article|flashback|memory|earlier|last (?:night|week|month|year)|letter|postcard|telegram|e-?mail|phone|on the line|recording)\b/iu;
+const attribution = /^\s*(?:says|asks|replies|answers|adds|whispers|calls out|dice|pregunta|dit|demande|sagt)\s*$/iu;
+export const actsHere = (entry, one, { acting = false, page = false } = {}) => {
   const aliases = namesOf(one);
   if (aliases.includes(fold(entry?.who)) || spoken(entry).some(line => aliases.includes(fold(line.who)))) return true;
   const withoutStops = value => value.replace(/\b(Mr|Mrs|Ms|Dr|Prof)\.(?=\s)/giu, "$1");
   const names = aliases.map(withoutStops);
   const prose = withoutStops(evidence(entry));
   return prose.split(/[\n.!?。！？]+/u).some(sentence => {
-    if (hearsay.test(acting ? sentence.replace(/\bletter\b/giu, "") : sentence)) return false;
+    if ((page && reported.test(sentence)) || hearsay.test(acting ? sentence.replace(/\bletter\b/giu, "") : sentence)) return false;
     // "Before you could leave, the captain arrived." The first clause
     // is uncertain, but the arrival is a fact.
     return sentence.split(/[,;]+/u).some(clause => {
       if (/\b(?:would|might|could)\b/iu.test(clause)) return false;
-      const words = " " + fold(clause).replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
+      const original = " " + clause.trim().replace(/[^\p{L}\p{N}'’-]+/gu, " ") + " ";
+      const words = original.toLowerCase();
       return names.some(name => {
         const at = words.indexOf(" " + name + " ");
         if (at < 0) return false;
+        // A surname alone is insufficient when a different given name
+        // precedes it. Full names and authored titles still match directly.
+        if (page && name !== names[0] && !name.includes(" ") && /\p{Lu}[\p{L}'’-]*$/u.test(original.slice(0, at))) return false;
         const verb = words.slice(at + name.length + 2);
+        if (page && attribution.test(words.slice(0, at))) return true;
         // A visitor can see a silent patient without the patient doing anything.
         if (acting) return !/^is (?:here|beside you)\b/u.test(verb) &&
           (acts.test(verb) || /^(?:begins|starts|jumps|runs|launches|answers|agrees|refuses|speaks|writes|sends|joins|smiles|waves|responds)\b/u.test(verb));
         return acts.test(verb) || observed.test(words.slice(0, at));
       });
     });
+  });
+};
+
+// castNamed deliberately leaves out the missing. Check their actual aliases
+// here, including unacquainted cast, without treating a report as a visit.
+export const absentOnPage = (person, entry, life, storyNow) => {
+  if (!entry?.date || !life?.cast) return false;
+  const cast = Object.values(life.cast);
+  return cast.some(one => {
+    if (!one.gone?.length || one.name === person?.name || !isLost(life, person, one, entry.date, storyNow)) return false;
+    // The event itself can show someone leaving. Don't decide its outcome
+    // before the player has finished that scene.
+    if (one.gone.some(span => span.from === entry.date && span.by && storyNow?.points?.[span.by]?.standing !== "done")) return false;
+    const others = [...cast, ...(person?.people ?? [])].filter(other => other.name !== one.name);
+    const aliases = (one.aliases ?? []).filter(alias => !others.some(other =>
+      namesOf(other).includes(fold(alias)) || fold(other.name).split(" ").includes(fold(alias))));
+    return actsHere(entry, { name: one.name, aliases }, { acting: true, page: true });
   });
 };
 

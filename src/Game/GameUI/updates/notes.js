@@ -60,7 +60,7 @@ const NEW_UPDATES = [
     banners: [{
       title: "Familiar faces and better timing",
       items: [
-        "Start alone or with just your named companions, and write to distant friends without a surprise visit.",
+        "Start alone or with named companions, keep your name in dialogue and sign letters without a surprise visit.",
         "Plans keep the dates you set and account for birthdays, school holidays and who’s away.",
         "Routines skip past scenes, full travel days and the days an emergency actually disrupts.",
         "Scenes remember who arrived and what you did, and reveal fewer secrets when you follow up.",
