@@ -144,7 +144,7 @@ export const leanOfGap = (gap) => (gap === null ? 0 : within(gap / 55, -0.42, 0.
 const TAUGHT = 1.4;
 // The ordinary timetable divides the day among several subjects.
 const LESSON = 0.12;
-export const withPractice = (skills, { days = 0, lessonDays = days, interruptedDays = 0, interruptedLessons, sessions = [], learned = [], taught = () => false, abilities = [], earn = true } = {}) => {
+export const withPractice = (skills, { days = 0, lessonDays = days, lessonBySubject, interruptedDays = 0, interruptedLessons, sessions = [], learned = [], taught = () => false, abilities = [], earn = true } = {}) => {
   // A crisis suspends the ordinary timetable, including the strain of
   // training day and night. Plans that actually took place keep their time.
   const blocked = Number.isFinite(interruptedDays) ? within(Math.floor(interruptedDays), 0, days) : 0;
@@ -162,7 +162,10 @@ export const withPractice = (skills, { days = 0, lessonDays = days, interruptedD
     const plans = learned.filter((one) => fold(one.name) === fold(skill.name));
     const found = plans.find((one) => one.shown && TALENTS[one.talent]);
     const now = found ? { ...skill, talent: startingTalent(skill, found.talent) } : skill;
-    const lessons = skill.lesson ? LESSON * within(lessonDays - missed, 0, practiceDays) : 0;
+    // An elective might only have been taught in a part of this round.
+    // The dated count already excludes interruptions on those days.
+    const attended = lessonBySubject?.get(fold(skill.name)) ?? (skill.lesson ? lessonDays - missed : 0);
+    const lessons = LESSON * within(attended, 0, practiceDays);
     const [plan] = plans.sort((a, b) => daysOfPractice(b.hours, days) - daysOfPractice(a.hours, days));
     const planned = daysOfPractice(plan?.hours, days);
     // One narrated session counts once however long the skip was. A class

@@ -54,6 +54,21 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-lessons",
+    kind: "minor",
+    date: "2027-01-23",
+    banners: [{
+      title: "Lessons and electives",
+      items: [
+        "Choose an elective without having to be good at it already.",
+        "Practice and exams draw on what you’ve seen, tried and mastered.",
+        "Open Skills to review your signed electives and how each lesson went.",
+        "Teachers can suggest a different exercise when you can’t practise at home.",
+        "Scenario authors can set techniques, teachers, equipment and assessments for each stage.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-invitations",
     kind: "minor",
     date: "2027-01-22",

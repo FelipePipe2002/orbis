@@ -12,6 +12,7 @@
 // Who they are and what the answers do to them: runtime/person.js. Import-free
 // but for that and the calendar.
 
+import { checkStudyPlan, studyConflict, studyDays } from "./lessonScenes.js";
 import { characterProfile } from "../../runtime/characterEditor.js";
 import { canReceiveMail } from "../../runtime/castProfile.js";
 import { castNamed, castOf, companionIdentity, isLost } from "../../runtime/lifeWorld.js";
@@ -588,6 +589,7 @@ export const buildPlansRequest = (person, { profile, life, storyNow, asOf, calen
     },
     systemPrompt: [
       characterResults(person, profile),
+      studyDays(person, life, timed.filter(one => !one.later).map(({ plan, day }) => ({ date: day || from, plan }))),
       `You are the referee of a life-simulation game. A player is ${name} and says what ${name} sets out to do; you judge what comes of it.`, worldLine({ person, country, date: asOf || from, facts, rules }), description,
       named.length ? `[Others who are named, and whom ${name} does not know yet]\n${named.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${one.manner}` : ""}${one.voice?.way ? ` Speaks ${one.voice.way}.` : ""}${one.note ? ` ${text(one.note, 640)}` : ""}`).join("\n")}` : "",
       recalled.length ? `[From long ago, and it has to do with a plan]\n${recalled.map((page) => `- ${page}`).join("\n")}` : "",
@@ -724,6 +726,7 @@ export const readPlans = (answer, person, { life, storyNow, named = [], attend =
     if (castOf(life, met) === one && plans.some(plan => cannotAnswer(life, person, one, plan.date, storyNow, plan))
       && !plans.some(plan => castOf(life, plan.who) === one)) met = "";
   }
+  for (const [index, plan] of plans.entries()) plans[index] = checkStudyPlan(life, person, plan);
   // (Of somebody without work the 9B said "no work any more", and beside it a job nobody had taken, 2026-12-23.)
   // (And work is new only where something was done: a condition is no job.)
   const work = raw.work === "new work" && text(raw.work_now) && plans.some((plan) => plan.went === "done") ? "new" : raw.work === "no work any more" && person.money.pay > 0 ? "lost" : "same";
@@ -799,7 +802,7 @@ const nearestOf = (person) => { const near = person.people.filter((one) => !one.
 
 // ---- The telling -------------------------------------------------------------------------------------
 
-export const buildStoriesRequest = (person, { profile, stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
+export const buildStoriesRequest = (person, { life, profile, stop = "", justNow = "", elsewhere = [], plans = [], acts = [], news = [], points = [], ordinary = null, atWar = false, season = "", lore = [], country = "", from = "", days = 1, facts = "", rules = "", language = "" } = {}) => {
   const { name } = person;
   // A scene, not a summary: "they show as summary of what happened, like no conversation" (a player, 2026-12-23).
   // Asked for one list of lines, the 9B put the whole family in one room and let them recite what they want.
@@ -903,6 +906,7 @@ export const buildStoriesRequest = (person, { profile, stop = "", justNow = "", 
     tool: { name: "submit_stories", description: "The days as they were.", schema: record(properties) },
     systemPrompt: [
       characterResults(person, profile),
+      studyDays(person, life, [...plans, ...acts, ...points, ...(ordinary ? [ordinary] : [])]),
       `You write the pages of a life-simulation game. Some are scenes: people talking as people talk there, each in their own way, and few plain lines between with small true details. Others are told, in one flowing paragraph of concrete, unhurried prose. Neither is ever a summary. How people are and what they want is written for you alone: show it in what they do, never repeat the words, and nobody says of themselves what they want in life. A player is ${name}.`, worldLine({ person, country, date: from, facts, rules }), describePerson(person, { lore, diary: 0, asks: false, only: [...plans, ...acts].map((entry) => entry.who).filter(Boolean).concat(points.length || ordinary ? nearestOf(person) : []) }),
       justTold(justNow), elsewhereTold(elsewhere), styleDirection(person),
       timesTold(person) ? `[What everybody there lives with]\n${timesTold(person, { signs: 1 })}\nIt is the ground everything stands on, not the subject: it is seen where it would be in the way, and named only where a page is about it.` : "",
@@ -1021,6 +1025,7 @@ export const readStories = (answer, options = {}, person = null) => {
     const context = { life, date, storyNow };
     const told = page.point?.sight || page.text;
     const prose = [page.story, ...list(page.lines).filter(line => !line.me && !line.who).map(line => line.says)].filter(Boolean).join(" ");
+    if (studyConflict(life, person, page, [page.story, ...list(page.lines).filter(line => !line.me).map(line => line.says)].join(" "), { focus: told })) return false;
     if (isGameDate(date) && practiceLimits(person, { date }, options.plans).blocks(prose)) return false;
     if (conflictsWithRecord(person, { date, text: prose, told }, life)) return false;
     if (!life?.cast) return true;

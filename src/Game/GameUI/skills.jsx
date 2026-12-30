@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { CUSTOM_MOST, GENERAL, SKILL_NAME_MOST, TALENTS, levelOf } from "../../runtime/skills.js";
 import { formatGameDateReadable } from "../../runtime/gameDates.js";
-import { skillGroups } from "./dossierData.js";
+import { skillGroups, studyRecord } from "./dossierData.js";
 import { Bar } from "./statParts.jsx";
 import "./skills.css";
 
@@ -80,6 +80,46 @@ export const SkillEditor = ({ skills, disabled = false, life = false, onChange }
 };
 // What the editor leaves behind: skills without a name are none.
 export const editedSkills = (skills) => skills.filter((one) => one.name.trim()).map(({ custom, ...one }) => ({ ...one, name: one.name.trim() }));
+
+const STUDY_TOLD = Object.freeze({
+  seen: "Seen", attempted: "Attempted", mastered: "Mastered", partial: "Partial success", failed: "Failed", passed: "Passed",
+});
+const StudyDate = ({ date }) => date ? <span dir="auto" data-no-translate>{formatGameDateReadable(date, "D MMM YYYY")}</span> : <span>Prior experience</span>;
+const Lesson = ({ row, state }) => (
+  <div className="oh-study-entry">
+    <div className="oh-study-line">
+      <StudyDate date={row.date} />
+      {(row.result || row.state !== state) && <strong>{STUDY_TOLD[row.result || row.state]}</strong>}
+    </div>
+    {row.detail && <p dir="auto" data-no-translate>{row.detail}</p>}
+  </div>
+);
+
+export const StudyRecord = ({ person, date }) => {
+  const record = studyRecord(person, date);
+  if (!record) return null;
+  const { choice, techniques } = record;
+  return (
+    <details className="oh-study" data-study-record="">
+      <summary>Lessons and electives</summary>
+      {choice && <section>
+        <div className="oh-study-line"><b>Signed electives</b><StudyDate date={choice.date} /></div>
+        {choice.subjects.length ? <p dir="auto" data-no-translate>{choice.subjects.join(" · ")}</p> : <p>No electives selected</p>}
+      </section>}
+      {techniques.map(({ subject, name, state, history }) => (
+        <section key={JSON.stringify([subject, name])}>
+          <span dir="auto" data-no-translate>{subject}</span>
+          <div className="oh-study-line"><b dir="auto" data-no-translate>{name}</b><strong>{STUDY_TOLD[state]}</strong></div>
+          <Lesson row={history[0]} state={state} />
+          {history.length > 1 && <details>
+            <summary>Earlier lessons</summary>
+            {history.slice(1).map((row, i) => <Lesson key={i} row={row} />)}
+          </details>}
+        </section>
+      ))}
+    </details>
+  );
+};
 
 export const SkillList = ({ skills, subjects, starts, attributes = false, disabled = false, onPractice, onLearn }) => {
   const [open, setOpen] = useState("");

@@ -1,7 +1,9 @@
 /*! Orbis — player-facing details of a life, AGPL-3.0-or-later (see LICENSE). */
 import { compareGameDates, isGameDate } from "../../runtime/gameDates.js";
+import { courseChoices } from "../../runtime/courseChoices.js";
+import { learningRecord } from "../../runtime/curriculum.js";
 import { stageAt, stageTold } from "../../runtime/lifeWorld.js";
-import { visibleRecord } from "../../runtime/recordVisibility.js";
+import { publicRecord, visibleRecord } from "../../runtime/recordVisibility.js";
 
 // The country a player started from need not be where their person lives.
 export const locationOf = person => person.place?.name || person.town || "";
@@ -18,6 +20,29 @@ export const schooling = (person, life, date) => {
 };
 
 const fold = name => name.trim().normalize("NFC").toLowerCase();
+
+// A signed form can precede the first lesson. Only show what the player
+// actually chose and experienced, never the course catalogue or a prediction
+// based on a score. When a page supplies the evidence it must still be public.
+export function studyRecord(person, date) {
+    if (!isGameDate(date) || !(person.learning?.length || person.courseChoices?.length)) return null;
+    const pages = new Map((person.diary ?? []).filter(publicRecord).map(page => [page.id, page.date]));
+    const visible = row => (!row.date || compareGameDates(row.date, date) <= 0)
+        && (!row.source || row.date && pages.get(row.source) === row.date);
+    const choice = courseChoices(person.courseChoices).findLast(visible);
+    const techniques = new Map();
+    for (const row of learningRecord(person.learning).filter(visible)) {
+        const key = JSON.stringify([fold(row.subject), fold(row.name)]);
+        if (!techniques.has(key)) techniques.set(key, []);
+        techniques.get(key).push(row);
+    }
+    if (!choice && !techniques.size) return null;
+    return { choice, techniques: [...techniques.values()].map(history => {
+        const { subject, name } = history[0];
+        const state = ["mastered", "attempted", "seen"].find(value => history.some(row => row.state === value));
+        return { subject, name, state, history: history.reverse() };
+    }) };
+}
 
 // A subject stays a subject even before lessons start. Sorting the other
 // skills must never change the order in the save or the starting editor.

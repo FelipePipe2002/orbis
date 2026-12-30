@@ -10,6 +10,7 @@
 //
 // What a talk leaves behind is worked out in runtime/person.js (withTalk).
 
+import { studyConflict, teacherAdvice, wrongLessonDate } from "./lessonScenes.js";
 import { ANIMAL_TURN, animalTurn } from "./personAnimals.js";
 import { previousTalk, talkFacts, talkTiming } from "./personDeadlines.js";
 import { pagesTouched } from "./personMemory.js";
@@ -272,7 +273,7 @@ export const buildTalkRequest = (person, who, said, { life, storyNow, country = 
     systemPrompt: [
       `You are ${one.name} in a life-simulation game, talking with ${person.name}. To ${person.name} you are: ${one.is}. A player speaks for ${person.name}; you are yourself.${one.manner ? ` How you are: ${one.manner.replace(/[.\s]*$/, ".")} It shows in every answer, also with those you like.` : ""}${voiceTold(one, person.name)}`,
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : "",
+      teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : "",
       note ? `[Who you are]\n${note}` : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1],
@@ -334,7 +335,7 @@ export const buildSaidRequest = (person, who, said, { life, storyNow, country = 
       one.portrait || one.manner ? `[Who you are]\n${one.portrait || one.manner}` : "", note ? `[And in these days]\n${note}` : "",
       one.voice?.way ? `You talk so: ${one.voice.way}` : "",
       worldLine({ person, remote, country, date, facts, rules }), reactionsTo(person),
-      guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : remote && one.away ? "You live in another town. Use the phone or another means of communication available here." : "",
+      teacherAdvice(life, person, date, said, who), guide, mail ? "Keep the exchange in short letters, " + text(mail, 80) + "." : remote && one.away ? "You live in another town. Use the phone or another means of communication available here." : "",
       inConfidence(personal),
       WARMTH.find(([most]) => one.feels < most)[1], visibleRecord(one.why) && one.why.text && !reveals(one.why.text) ? `Lately: ${one.why.text}` : "",
       whatTheyKnow(person, one, [], date, false), talkTiming(person, one, date), loreShared(person, one, shared),
@@ -513,6 +514,8 @@ export const readTalk = (answer, person, who, said, { date = "", keeps = "", lif
   const told = completeReply(asCalled(person, one, plain(answer?.says, who), [...list(one?.talk).filter((line) => line.me).map((line) => line.text), said].join(" ")));
   const venue = invitationVenue(said);
   if (!one || !told || !fitsCastSpeech(person, who, told, { life, date, storyNow, direct: true, venue })) return null;
+  if (wrongLessonDate(life, person, date, said, who, told)) return null;
+  if (studyConflict(life, person, { date }, told, { focus: said, advice: true, who })) return null;
   if (wrongInvitation(told, talkSetting(person, one, { life, date, storyNow, letters }))) return null;
   const { reveals } = confidences(person, who, keeps, venue);
   // asCalled already decided which name this speaker is allowed to use.

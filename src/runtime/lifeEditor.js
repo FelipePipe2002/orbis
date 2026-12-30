@@ -1,6 +1,7 @@
 /*! Orbis — edit a scenario's cast and story without rebuilding its world, AGPL-3.0-or-later (see LICENSE). */
 import { compareGameDates, isGameDate, normalizeGameDate } from "./gameDates.js";
 import { additiveEnabled, fieldDefault, fieldType, fieldValue, MAX_FIELDS, MAX_GAUGES, MAX_VALUE, validLabel } from "./lifeProfile.js";
+import { SKILL_NAME_MOST } from "./skills.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const record = value => value && typeof value === "object" && !Array.isArray(value);
@@ -15,11 +16,13 @@ export const lifeDraft = life => ({
     things: [...list(life?.things)],
     sheet: [...list(life?.sheet)],
     gauges: [...list(life?.gauges)],
+    subjects: [...list(life?.subjects)],
 });
 export const skillsIn = row => row.skills ?? Object.entries(row.value.skills ?? {}).map(([name, raw]) => ({
     name, value: record(raw) ? raw.value : raw, raw,
 }));
 export const addLifeRow = (draft, kind, date, original) => {
+    if (kind === "subjects") return { ...draft, subjects: [...list(draft.subjects), { name: "" }] };
     if (kind === "sheet") return { ...draft, sheet: [...draft.sheet, { key: "", type: "text" }] };
     if (kind === "gauges") return { ...draft, gauges: [...draft.gauges, { name: "", usual: 50 }] };
     const used = new Set([...draft[kind], ...lifeDraft(original)[kind]].map(row => row.id));
@@ -36,6 +39,7 @@ const background = ["about", "keeps", "friends"];
 const calendar = ["gone", "school", "noMail"];
 const dated = [...background, ...calendar, "affiliations", "relationships", "roles"];
 const spelling = name => fold(name).replace(/\s+/g, " ");
+export const sameStudyName = (left, right) => spelling(left) === spelling(right);
 
 // An ID-only link protects the person from deletion, but survives a
 // rename. Only lock the name when a rule actually uses that spelling.
@@ -53,7 +57,15 @@ export const linkedCastName = (draft, original, name) => {
         || list(original?.scenes).some(scene => has(scene.with));
 };
 
+export function lessonInCast(draft, subject, lesson = "") {
+    return draft.cast.some(({ value: { play } }) => list(play?.learning).some(one =>
+        spelling(one.subject) === spelling(subject) && (!lesson || spelling(one.name) === spelling(lesson))));
+}
+export const electiveInCast = (draft, subject) => draft.cast.some(({ value: { play } }) =>
+    list(play?.courseChoices).some(choice => list(choice.subjects).some(name => spelling(name) === spelling(subject))));
+
 export const linkedInLife = (draft, original, kind, row) => {
+    if (kind === "subjects") return lessonInCast(draft, row.name) || electiveInCast(draft, row.name);
     if (kind === "sheet" || kind === "gauges") {
         const key = clean(kind === "sheet" ? row.key : row.name);
         if (!key) return false;
@@ -293,9 +305,86 @@ const profileProblem = (original, draft) => {
     return "";
 };
 
+// Keep subjects separate from their similarly named skills. Removing an
+// elective leaves any prior experience on the character intact.
+const subjectNameError = "Give each subject a different name of up to 40 characters.";
+const stageError = "Check the first and last stages. Each lesson must fit within its subject.";
+const lessonError = "Give each lesson a name. Avoid repeating names or aliases in the same subject and stage.";
+const stageKeys = ["fromStage", "throughStage"];
+const inRange = (row, from, to) => stageKeys.every(key => blank(row[key])
+    || Number.isInteger(Number(row[key])) && Number(row[key]) >= from && Number(row[key]) <= to)
+    && (blank(row.fromStage) || blank(row.throughStage) || Number(row.fromStage) <= Number(row.throughStage));
+
+function subjectProblem(original, draft) {
+    const rows = draft.subjects;
+    if (!Array.isArray(rows)) return "";
+    const changed = different(rows, list(original?.subjects));
+    // A chosen subject or known technique must still be available when
+    // the playable profile is loaded, even if only the subject was edited.
+    for (const { id, value: { play } } of draft.cast) {
+        if (!play) continue;
+        const old = original?.cast?.[id]?.play;
+        if (!changed && !different(play.courseChoices, old?.courseChoices) && !different(play.learning, old?.learning)) continue;
+        const find = name => rows.find(row => spelling(row.name) === spelling(name));
+        if (list(play.courseChoices).some(choice => list(choice.subjects).some(name => !find(name)?.elective))
+            || list(play.learning).some(one => !list(find(one.subject)?.lessons).some(lesson => spelling(lesson.name) === spelling(one.name)))) {
+            return "Keep the electives and techniques used in Cast, or remove them from the character first.";
+        }
+    }
+    if (!changed) return "";
+    const stages = list(original?.stages?.names).length || 1;
+    const subjects = new Set();
+    for (const row of rows) {
+        const key = spelling(row?.name);
+        if (!key || subjects.has(key)) return subjectNameError;
+        subjects.add(key);
+        if (list(original?.subjects).some(subject => !different(row, subject))) continue;
+        if (words(row.name).length > SKILL_NAME_MOST) return subjectNameError;
+        if (!inRange(row, 1, stages)) return stageError;
+        const names = new Map();
+        for (const lesson of list(row.lessons)) {
+            if (!clean(lesson?.name)) return lessonError;
+            const first = Number(row.fromStage) || 1, last = Number(row.throughStage) || stages;
+            if (!inRange(lesson, first, last)) return stageError;
+            // The same technique can have another instructor or a new
+            // assessment later, but only one definition applies on a day.
+            const from = Number(lesson.fromStage) || first, to = Number(lesson.throughStage) || last;
+            for (const value of [lesson.name, ...list(lesson.aliases)].map(words).filter(Boolean)) {
+                const name = fold(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+                if (!name) return lessonError;
+                if (value.length > 100) return "Keep each technique and its other names to 100 characters or fewer.";
+                const spans = names.get(name) ?? [];
+                if (spans.some(span => span.from <= to && span.to >= from)) return lessonError;
+                spans.push({ from, to });
+                names.set(name, spans);
+            }
+        }
+    }
+    return "";
+}
+
+function subjectDefinition(row) {
+    const tidy = (source, fields) => {
+        const copy = { ...source, name: words(source.name) };
+        for (const key of stageKeys) put(copy, key, blank(source[key]) ? undefined : Number(source[key]));
+        for (const key of fields) put(copy, key, clean(source[key]));
+        return copy;
+    };
+    const subject = tidy(row, ["what", "supplies", "permission"]);
+    if (!subject.elective) delete subject.elective;
+    const lessons = list(row.lessons).map(lesson => {
+        const copy = tidy(lesson, ["teacher", "assessment", "equipment", "restricted", "alternative", "permission"]);
+        const aliases = list(lesson.aliases).map(words).filter(Boolean);
+        put(copy, "aliases", aliases.length ? aliases : undefined);
+        return copy;
+    });
+    put(subject, "lessons", lessons.length ? lessons : undefined);
+    return subject;
+}
+
 function checkLife(original, draft, start, prepared) {
     if (!draft) return "";
-    const problem = profileProblem(original, draft);
+    const problem = profileProblem(original, draft) || subjectProblem(original, draft);
     if (problem) return problem;
     // Deleting a target changes none of the rows referring to it. Check
     // the remaining links separately from validation of edited entries.
@@ -381,6 +470,11 @@ export function lifePatch(original, draft, start) {
     const problem = checkLife(original, draft, start, prepared);
     if (problem) throw new Error(problem);
     const life = { ...original };
+    const subjects = list(original?.subjects);
+    if (Array.isArray(draft.subjects) && different(draft.subjects, subjects)) {
+        if (!draft.subjects.length) delete life.subjects;
+        else life.subjects = draft.subjects.map(row => subjects.find(old => !different(old, row)) ?? subjectDefinition(row));
+    }
     for (const kind of ["sheet", "gauges"]) {
         const rows = draft[kind];
         const prior = list(original?.[kind]);
@@ -446,7 +540,7 @@ export function lifePatch(original, draft, start) {
     // them when the author removes the last entry. Imported worlds can use
     // them to run their advanced rules without cast or events, so keep those.
     if (!draft.story.length && !draft.cast.length && (list(original?.story).length || Object.keys(original?.cast ?? {}).length)
-        && Object.keys(life).every(key => ["sheet", "gauges", "things", "story", "cast"].includes(key))) {
+        && Object.keys(life).every(key => ["sheet", "gauges", "things", "story", "cast", "subjects"].includes(key))) {
         delete life.story;
         delete life.cast;
     }

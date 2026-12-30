@@ -31,6 +31,9 @@ import { styleOf } from "./storyStyle.js";
 import { afterMatches, decidedMatch, keptMatch, matchOnPage, standingsOf } from "./standings.js";
 import { isPart } from "./lifeClock.js";
 import { meetingDetails, sceneAgreements, talkAgreement } from "./invitations.js";
+import { courseChoices, lessonBySubject } from "./courseChoices.js";
+import { learningRecord } from "./curriculum.js";
+import { studiedThrough } from "./studies.js";
 import { appointmentResults, planOnPage } from "./appointments.js";
 import { normalizeOdd, oddTold } from "./lifeOdd.js";
 import { LORE_MOST, SECRETS_KEPT, confidences, loreTold, nameTold, normalizeLore, normalizeTold, seemsOf, withNothingTold } from "./lore.js";
@@ -287,6 +290,8 @@ export const normalizePerson = (raw) => {
   const cups = standingsOf(raw.standings);
   const changes = recentChanges(raw.changes);
   const setupFacts = normalizeSetupFacts(raw.setupFacts);
+  const learning = learningRecord(raw.learning);
+  const choices = courseChoices(raw.courseChoices);
   const goal = typeof raw.goal === "string" ? clean(raw.goal, GOAL_MOST) : "";
   return {
     name, about: clean(raw.about, ABOUT_MOST), town: clean(raw.town, 80), ready: raw.ready === true,
@@ -294,6 +299,8 @@ export const normalizePerson = (raw) => {
     // settled fact or part of the description other people receive.
     ...(goal ? { goal } : {}),
     ...routineFields(raw.routine, raw.routinePaused),
+    ...(learning.length ? { learning } : {}),
+    ...(choices.length ? { courseChoices: choices } : {}),
     ...(styleOf(raw) ? { storyStyle: styleOf(raw) } : {}),
     // How far north they live, for the season (null: not known).
     latitude: raw.latitude === null || raw.latitude === undefined || raw.latitude === "" || !Number.isFinite(Number(raw.latitude)) ? null : Math.max(-90, Math.min(90, Number(raw.latitude))),
@@ -993,8 +1000,8 @@ const routineSessions = (person, lived) => {
 // after: { work, workNow, pay, home, homeNow, costs, health, mood, met } }
 // (AI/personRequest.js). Money first: what falls due, then what each plan took.
 // `inflation` of the country, for pay and costs in its own money.
-export const practiceFor = (person, lived, days, lessonDays) => withPractice(person.skills, {
-  days, lessonDays, abilities: lived?.abilities, sessions: routineSessions(person, lived),
+export const practiceFor = (person, lived, days, lessonDays, bySubject) => withPractice(person.skills, {
+  days, lessonDays, lessonBySubject: bySubject, abilities: lived?.abilities, sessions: routineSessions(person, lived),
   interruptedDays: lived?.interruptedDays, interruptedLessons: lived?.interruptedLessons,
   learned: list(lived?.plans).filter(plan => plan.learned && !["impossible", "turned down"].includes(plan.went)).map(plan => ({ ...plan.learned, id: plan.id })),
   taught: name => Boolean(teacherOf(person, name)),
@@ -1100,7 +1107,8 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   const known = withFame(person, won, { date: deed?.date || to, about: deed?.title || deed?.text });
   // What they practised: by themselves, day by day, and by what they set out to do and were let do.
   const passed = Math.max(0, diffGameDays(from, to) ?? 0);
-  const { skills, grew, practiceDays } = practiceFor(person, lived, passed, lessonDays);
+  person = studiedThrough(person, profile, entries, to);
+  const { skills, grew, practiceDays } = practiceFor(person, lived, passed, lessonDays, lessonBySubject(profile, person, from, to, lived));
   for (const one of grew) {
     const at = list(lived?.plans).findIndex((plan) => plan.id === one.id);
     if (at >= 0 && one.extra > 0) Object.assign(entries.find((entry) => entry.id === `life-${round}-p${at + 1}`) ?? {}, { skill: one.name, grew: one.extra });
@@ -1116,7 +1124,7 @@ export const withDaysLived = (person, lived, { from = "", to = "", round = 0, in
   // remember the heading the player actually saw.
   const appointments = appointmentResults({ ...person, people, archive }, entries, lived, { from, to, round, hours, hash, kept });
   entries.push(...appointments.entries);
-  const written = distinctDiaryTitles(person.diary, entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs))));
+  const written = distinctDiaryTitles(person.diary, entries.sort((a, b) => compareGameDates(a.date, b.date) || (a.nth ?? NTH_LAST) - (b.nth ?? NTH_LAST) || Number(Boolean(a.hangs)) - Number(Boolean(b.hangs))), profile);
   // A stop, take-back or replay can omit the page that settled a worry.
   const proof = lived?.resolvedConcern;
   const reassured = proof?.concern === person.trouble && proof?.quote && written.some(entry =>

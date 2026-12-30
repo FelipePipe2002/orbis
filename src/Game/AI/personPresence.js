@@ -1,4 +1,5 @@
 /*! Orbis — the people present in a scene, AGPL-3.0-or-later (see LICENSE). */
+import { studyConflict } from "./lessonScenes.js";
 import { fitsCastQuotes, fitsCastSpeech } from "./castSpeech.js";
 import { actsHere, ending, evidence, namesOf, spoken, talkSetting, wrongInvitation } from "./personContact.js";
 import { castNamed, castOf, isFar, isLost, termAt } from "../../runtime/lifeWorld.js";
@@ -143,6 +144,8 @@ export const fitsScene = (lines, person, entry, { life, storyNow, near = [], the
   const date = entry?.date;
   const requested = castNamed(life, wish, date, storyNow);
   const setting = talkSetting(person, null, { entry, date, life, storyNow });
+  const focus = [entry?.text, entry?.plan, said, wish].filter(Boolean).join(" ");
+  if (studyConflict(life, person, { date }, lines.filter(line => !line.me).map(line => line.says).join("\n"), { focus })) return false;
   if (lines.some(line => !line.me && wrongInvitation(line.says, setting))) return false;
   const narration = lines.filter(line => !line.who || line.who === "-").map(line => line.says).join("\n");
   if (absentOnPage(person, { text: narration, date, told: [entry?.text, wish, said].join(" ") }, life, storyNow) || !fitsCastQuotes(person, narration, { life, date, storyNow })) return false;

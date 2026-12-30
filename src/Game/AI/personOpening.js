@@ -4,6 +4,7 @@
 // "Maybe a starting scenario? so it starts the game and the AI knows where we are" (a player, 2026-12-25). What they wrote of where
 // and how it begins becomes the first page of their diary, open for them to step into (personScene.js). It stops where they would act.
 
+import { studyAdvice } from "./lessonScenes.js";
 import { OPENING_RULE, freshOptions, playerSpeaker, takesDecision, takesWish } from "./firstChoice.js";
 import { animalInScene, silentNames } from "./personAnimals.js";
 import { actsHere, fitsScene, introduction, namedLines, reactionsTo, sceneLore } from "./personPresence.js";
@@ -40,7 +41,7 @@ export const buildOpeningRequest = (person, { named = [], ahead = [], lore = [],
       ...couldField(name, language),
     }) },
     systemPrompt: [
-      `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ person, opening: true, country, date, facts, rules }),
+      `You write the first page of a life-simulation game. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name}, and ${person.opening ? "has written where and how it begins. What the player wrote is so." : "has left it to you where and how it begins: in the middle of an ordinary hour of this very day, in a place that belongs to this life, a moment before something begins."}`, worldLine({ person, opening: true, country, date, facts, rules }), studyAdvice(life, person, date, person.opening),
       [`[${name}]`, person.age ? `${person.age} years old.` : "", person.work ? `Work: ${person.work}` : "", inTheirWords(person), nameTold(person)].filter(Boolean).join(" "),
       describeSkills(person.skills, { least: 45 }).slice(0, 8).join("\n"),
       relevant.length ? `[Of the story behind ${name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
@@ -67,7 +68,7 @@ const goesOnKnown = (person, { others = [], could = [], ahead = [], lore = [], l
   const possible = life && !person.term ? could.filter(one => actsHere(entry, one)) : could;
   const relevant = sceneLore(lore, life, entry);
   return [
-    worldLine({ person, opening: true, country, date, facts, rules }), whoTold(person), castTold(person, others),
+    worldLine({ person, opening: true, country, date, facts, rules }), studyAdvice(life, person, date, person.opening), whoTold(person), castTold(person, others),
     possible.length ? `[Some people of this world. Only if one of them is whom the scene waits for do they come; else it is somebody else]\n${possible.map((one) => `- ${one.name}, ${one.is}.${one.manner ? ` ${text(one.manner, 110)}` : ""}`).join("\n")}` : "",
     relevant.length ? `[Of the story behind ${person.name}, in the player's words: it is true]\n${loreTold(relevant).join("\n")}\n${SECRETS_KEPT}` : "",
     reactionsTo(person),

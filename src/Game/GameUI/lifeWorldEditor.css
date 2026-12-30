@@ -98,6 +98,7 @@
 .oh-author-start { border-block: 1px solid var(--orb-line-soft); padding-block: .6rem; }
 .oh-author-start summary, .oh-cast-scenes summary { cursor: pointer; color: var(--orb-brass-bright); }
 .oh-author-start .oh-author-pair { margin-block: .5rem; }
+.oh-author-start .oh-cast-record { margin-top: .65rem; }
 .oh-author-field input[readonly] { color: var(--orb-muted); }
 .oh-author-pair, .oh-author-skill {
     display: grid;
@@ -226,7 +227,9 @@
     }
     .oh-author-tabs button { height: 100%; padding-inline: .25rem; }
     .oh-author-tabs button:nth-child(even) { border-inline-end-width: 1px; }
+    .oh-author-tabs button:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .oh-author-line .oh-author-add { width: 100%; }
+    [data-life-builder] :is(button, select, summary, .oh-author-check, input:not([type="checkbox"])) { min-height: 44px; }
     .oh-author-check { align-items: flex-start; }
     .oh-author-check input { flex-shrink: 0; margin-top: .2rem; }
 }

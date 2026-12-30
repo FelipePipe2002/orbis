@@ -6,6 +6,75 @@ import { factsAhead, livesInWorld, personFromCast, storyDue, storyHolds, thereIn
 import { castRows, startStats, withProfileChanges } from "./lifeProfile.js";
 
 const start = "2026-05-01";
+test("the editor saves stage-specific instructors, tools and practice limits without changing older subjects", () => {
+    const original = {
+        stages: { day: "09-01", names: ["Beginner", "Intermediate", "Advanced"] },
+        subjects: [{ name: "Design", hints: ["Keep this note."], custom: { a: 1 } }],
+    };
+    const draft = addLifeRow(lifeDraft(original), "subjects");
+    const lesson = {
+        name: " Set   type ", fromStage: "2", throughStage: "2", teacher: "Supervisor", assessment: "Observed practical",
+        equipment: "Hand press", restricted: "Only in the workshop.", permission: "Press permit",
+        alternative: "Draw the layout.", aliases: ["Typesetting", "", "  set a page "], extra: 3,
+    };
+    draft.subjects[1] = {
+        name: " Printing ", elective: true, what: "Print a book", supplies: "Paper and ink", permission: "Registrar",
+        fromStage: "2", lessons: [lesson, { name: "Set type", fromStage: 3, teacher: "Foreman" }],
+    };
+    const { life } = JSON.parse(JSON.stringify(lifePatch(original, draft, start)));
+    assert.deepEqual(life.subjects[0], original.subjects[0]);
+    assert.equal(life.subjects[1].name, "Printing");
+    assert.equal(life.subjects[1].fromStage, 2);
+    assert.deepEqual(life.subjects[1].lessons[0], { ...lesson, name: "Set type", aliases: ["Typesetting", "set a page"], fromStage: 2, throughStage: 2 });
+    assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+    const legacy = lifeDraft(life);
+    delete legacy.subjects;
+    assert.deepEqual(lifePatch(life, legacy, start), {});
+    const changed = lifeDraft(life);
+    changed.subjects[1] = { ...changed.subjects[1], lessons: [], permission: "", throughStage: "" };
+    const clean = lifePatch(life, changed, start).life.subjects[1];
+    assert.deepEqual(clean, { name: "Printing", elective: true, what: "Print a book", supplies: "Paper and ink", fromStage: 2 });
+    assert.equal(life.subjects[1].lessons.length, 2);
+    changed.subjects = [];
+    assert.equal(lifePatch(life, changed, start).life.subjects, undefined);
+});
+
+test("the editor refuses ambiguous techniques and impossible stage ranges", () => {
+    const original = { stages: { day: "09-01", names: ["One", "Two", "Three"] } };
+    const draft = lifeDraft(original);
+    for (const subjects of [
+        [{ name: " " }], [{ name: "Joinery" }, { name: "joinery " }], [{ name: "Joinery", fromStage: 4 }],
+        [{ name: "Joinery", fromStage: 2, throughStage: 1 }],
+        [{ name: "Joinery", fromStage: 2, lessons: [{ name: "Fit", fromStage: 1 }] }],
+        [{ name: "Joinery", lessons: [{ name: "Fit", throughStage: 1.2 }] }],
+        [{ name: "Joinery", lessons: [{ name: "" }] }],
+        [{ name: "Joinery", lessons: [{ name: "Fit", throughStage: 2 }, { name: "Fit", fromStage: 2 }] }],
+        [{ name: "Joinery", lessons: [{ name: "Fit" }, { name: "Finish", aliases: ["fit"] }] }],
+        [{ name: "Joinery", lessons: [{ name: "Fit frame" }, { name: "Finish", aliases: ["fit-frame"] }] }],
+        [{ name: "Joinery", lessons: [{ name: "Fit", aliases: ["x".repeat(101)] }] }],
+    ]) {
+        const invalid = { ...draft, subjects };
+        assert.ok(lifeProblem(original, invalid, start));
+        assert.throws(() => lifePatch(original, invalid, start));
+    }
+});
+
+test("linked prior study survives edits and guards against orphaned choices and techniques", () => {
+    const original = {
+        subjects: [{ name: "Repair", elective: true, lessons: [{ name: "Patch a tyre" }] }],
+        cast: { player: { name: "Lee", is: "Trainee", play: {
+            courseChoices: [{ subjects: ["Repair"] }], learning: [{ subject: "Repair", name: "Patch a tyre", state: "seen" }],
+        } } },
+    };
+    const draft = lifeDraft(original);
+    assert.ok(linkedInLife(draft, original, "subjects", draft.subjects[0]));
+    for (const patch of [{ name: "Repairs" }, { lessons: [] }, { elective: false }]) {
+        const subjects = [{ ...draft.subjects[0], ...patch }];
+        assert.throws(() => lifePatch(original, { ...draft, subjects }, start), /Cast/);
+    }
+    assert.deepEqual(lifePatch(original, draft, start), {});
+});
+
 test("the author's object list reaches the real check for future conditions on save and reopen", () => {
     const draft = addLifeRow(lifeDraft(), "story", "2026-05-07");
     const need = "The footbridge is open.";

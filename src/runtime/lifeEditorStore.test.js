@@ -32,6 +32,32 @@ const play = (scenarioId, person) => {
     return normalizeWorldState(store.getGameDetails(game.id).data.world);
 };
 
+test("a course survives web and desktop copies with separate prior experience and enrolment", () => {
+    const { scenario } = store.createScenario({ name: "Apprentices", setActive: false });
+    const draft = lifeDraft();
+    draft.subjects.push({ name: "Tailoring", elective: true, supplies: "Thread", lessons: [{
+        name: "Sew a seam", teacher: "Tess", assessment: "Practical", equipment: "Machine",
+    }] });
+    const school = save(scenario.id, draft);
+    assert.deepEqual(livesInWorld(school)?.subjects, draft.subjects);
+    const learning = [{ subject: "Tailoring", name: "Sew a seam", state: "attempted", detail: "A few loose stitches." }];
+    for (const [id, fields] of [["learner", { learning }], ["enrolled", { courseChoices: [{ subjects: ["Tailoring"] }] }]]) {
+        draft.cast.push({ id, value: { name: id, is: "Apprentice", play: { town: "York", age: 19, ...fields } } });
+    }
+    const saved = save(scenario.id, draft);
+    const fresh = buildFreshWorldSeedFromScenario({ baseWorld: {}, scenarioWorld: saved });
+    assert.deepEqual(fresh.life.subjects, draft.subjects);
+    const copy = store.createScenario({ name: "Training", seedScenarioId: scenario.id, setActive: false });
+    assert.deepEqual(copy.data.world.life, saved.life);
+    const experienced = play(copy.scenario.id, { castId: "learner" }).person;
+    assert.deepEqual(experienced.learning, learning);
+    assert.equal(experienced.courseChoices?.length ?? 0, 0);
+    const enrolled = play(copy.scenario.id, { castId: "enrolled" }).person;
+    assert.deepEqual(enrolled.courseChoices, [{ date, subjects: ["Tailoring"] }]);
+    assert.equal(enrolled.learning?.length ?? 0, 0);
+    assert.deepEqual(lifePatch(saved.life, lifeDraft(saved.life), date), {});
+});
+
 test("desktop and web templates keep fields and stats without enabling the scripted story", () => {
     const { scenario } = store.createScenario({ name: "Sailing", setActive: false });
     const draft = lifeDraft();

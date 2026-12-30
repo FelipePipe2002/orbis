@@ -15,7 +15,8 @@
 //   sheet     [{ key, asks, of?, unset? }]: what is set down of a person there. `unset`
 //             stands until a story point assigns a value. An `onEnrollment` value
 //             follows attendance. A `requiresEnrollment` choice waits for both.
-//   subjects  [{ name, what }]: what everybody learns there; `caps`, how far by stage
+//   subjects  [{ name, what, elective?, fromStage?, throughStage?, supplies?, permission?, lessons? }]
+//             Signed subjects are separate from prior learning. A lesson or assessment can name its `subject`.
 //   stages    { names, day, caps, tags, before, after }: years of a school or the like, moved
 //             up on that day; `place` { town, lives, from, to }, where they are in those days; `tags`, what only those have who are there now
 //   gauges    [{ name, what, usual }]: what is shown beside health and mood
@@ -54,6 +55,8 @@
 import { YEARLY, activeAt, arrived, cameSo, canReceiveMail, castDirection, castNow, castOf, castRole, groupsOf, isAlive, isGone, standingWith, stageAt, within } from "./castProfile.js";
 export { AS_WRITTEN, belongsTo, castNow, castOf, isAlive, isGone, stageAt } from "./castProfile.js";
 import { castRows, profileRows, startStats } from "./lifeProfile.js";
+import { courseChoices, courseConflict, enrolledAt, withCourseChoices } from "./courseChoices.js";
+import { learningRecord } from "./curriculum.js";
 import { isFamily } from "./lore.js";
 import { privacyOf, publicText } from "./recordVisibility.js";
 import { standingsOf } from "./standings.js";
@@ -66,7 +69,7 @@ const fold = (value) => clean(value, 4000).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast) || standingsOf(world.life.standings).standings?.length) ? world.life : null);
+export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast) || list(world.life.subjects).some(one => clean(one?.name)) || standingsOf(world.life.standings).standings?.length) ? world.life : null);
 
 // ---- Facts and stages ----------------------------------------------------------------------------------
 
@@ -202,13 +205,17 @@ export const personFromCast = (life, id) => {
   const date = play.from;
   const people = list(play.people).map((entry) => { const other = life.cast?.[entry.id]; return other ? arrived(other, date) && asKnown(other, { ...entry, life, to: one.name, date }) : entry.name ? { ...entry, since: date, met: date } : null; }).filter(Boolean);
   const pay = Number(play.pay) || 0;
-  return withEnrollmentFields({
+  const choices = courseChoices(list(play.courseChoices).map(one => ({ ...one, date: one?.date || date })));
+  const learning = learningRecord(play.learning);
+  const person = withEnrollmentFields({
+    ...(choices.length ? { courseChoices: choices } : {}), ...(learning.length ? { learning } : {}),
     name: one.name, about: clean(play.about, 1200), town: play.town, ready: true, born: one.born ?? "", age: ageOn(one.born, date) ?? play.age ?? 0, work: play.work, lives: play.lives, trouble: play.trouble ?? "", health: play.health ?? 90, mood: play.mood ?? 60,
     tags: list(play.tags), entered: play.entered ?? "", ...(isRecord(play.meant) ? { meant: play.meant } : {}), sheet: castRows(life, play),
     money: { unit: life.money?.unit ?? "$", usual: life.money?.usual ?? 800, pay, costs: Math.round(pay * 0.7), inHand: Number(play.purse) || 0 },
     people, skills: asTaught(life, skillsFrom({ ...one.skills, ...play.skills }, { ...one.general, ...play.general }), play.tags), skillsOpen: false, ...(list(life.gauges).length ? { gauges: startStats(life, play.gauges) } : {}), followers: play.followers ?? 0, castId: id,
     diary: [{ id: "life-start", date, round: 0, kind: "start", title: play.work, text: [play.lives, play.trouble].filter(Boolean).map((line) => line.replace(/[.\s]*$/, ".")).join(" ") }], worldSince: date, newsSince: date, othersSince: date, wantsSince: addGameDays(date, 1) || date,
   }, life, date);
+  return withCourseChoices(person, life, [], date);
 };
 
 // Somebody new in that world, by what was picked for them (AI/personRequest.js readBorn): { tags, entered, gauges, sheet }.
@@ -261,8 +268,9 @@ export const placeInWorld = (life, { role = "", stage = 0, sheet = {}, meant: pi
 export const gaugesOf = life => startStats(life);
 // Lesson time is independent of a routine the player can start or stop.
 export const asTaught = (life, skills, tags) => {
-  const taught = new Set(list(life?.subjects).map(one => fold(one.name)));
-  const pupil = list(life?.roles).some(role => role.stage && list(role.tags).every(tag => list(tags).includes(tag)));
+  const taught = new Set(list(life?.subjects).filter(one => !one.elective && !(one.fromStage > 1)).map(one => fold(one.name)));
+  const pupil = !life?.stages?.day && !list(life?.roles).length
+    || list(life?.roles).some(role => role.stage && list(role.tags).every(tag => list(tags).includes(tag)));
   return pupil ? skills.map(skill => taught.has(fold(skill.name)) ? { ...skill, lesson: true } : skill) : skills;
 };
 export const lessonDays = (life, person, from, to) => {
@@ -302,6 +310,7 @@ const named = (point, person) => ({ ...point, ...Object.fromEntries(["seen", "op
 // How near somebody is to a point: "mine", one of those it is about; "near", where it can be seen; "far".
 export const isUnsettled = (life, person, key) => { const { unset } = list(life?.sheet).find((line) => line.key === key) ?? {}; return Boolean(unset) && list(person?.sheet).some((line) => line.key === key && line.value === unset); };
 export const nearness = (point, person, life = null) => {
+  if (point.subject && !enrolledAt(life, person, point.subject, point.date)) return "far";
   if (point.sets && list(life?.sheet).some(field => field?.key === point.sets.key && field.requiresEnrollment)
       && (!stageAt(life, person?.entered, point.date) || ["none", "eligible"].includes(person?.setupFacts?.enrollment))) return "far";
   const isOf = (names) => list(names).some((name) => fold(name) === fold(person?.name));
@@ -453,6 +462,8 @@ export const scenesFor = (life, storyNow, person, { from = "", to = "", roll = (
     const at = stageAt(life, person?.entered, date);
     const free = list(life?.scenes).filter((scene) => within(scene, date) && !(scene.skip && within({ from: scene.skip[0], to: scene.skip[1] }, date)) && meant(scene, tags) && (!list(scene.stages).length || scene.stages.includes(at)) && !(scene.weekday && WEEKEND.includes(new Date(`${date}T12:00:00Z`).getUTCDay()))
       && required.every(one => !one.requiredIn.includes(scene.id) || present(one, date))
+      && (!scene.subject || enrolledAt(life, person, scene.subject, date))
+      && !courseConflict(life, person, date, [scene.seen, scene.opens].filter(Boolean).join(" "))
       && !found.some((one) => one.scene === scene.id)).map((scene) => ({ scene, with: list(scene.with).find((id) => {
         const one = life.cast?.[id];
         return present(one, date) && fold(one.name) !== fold(person.name);

@@ -11,17 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P5. Connect classroom scenes to what the student has actually learned
-
-On 4 September Nell's match briefly turned silver with a correction to her wrist movement. That was an excellent first lesson. On 11 September the writer had her summoning a cushion from a lesson never shown or recorded, under a headline about a rusty hinge that never appeared. She was also handling a top racing broom in the school rack. The preset tracks broad skills but gives little guidance about when individual techniques or equipment become available.
-
-- Let authors define optional lesson milestones, equipment access, teachers and assessment styles by stage. Track having seen, attempted and mastered a technique separately. Include the player's own partial successes in revision, practical exams and ordinary practice. Apply equally to a trade or a training course.
-- Make the setting's limits apply to teachers' advice and outside practice. The pupil was asked to practise magic at home despite a holiday restriction. The right alternative might be a diagram or a supervised exercise before leaving. Check that a beginner, a graduate and a pupil with permission get different recommendations.
-- Save a subject choice separately from skill level. On 10 April Nell chose Ancient Runes and Care of Magical Creatures. She already had progress in one of them, which does not prove enrollment. Check the signed choices against next year's timetable, supplies, available lessons and exams. Allow the player to change them at school with permission.
-- Check the headline against the completed action. Test a failed exercise, an improved attempt, an advanced technique tried early and a different student with prior experience. Keep invention in the classroom without promoting every experiment to an established lesson.
-
-On 1 June the preset explicitly supplied quills enchanted against cheating. The live page gave Nell a quill that wrote the right answer for her. Refusing the mark and rewriting the answer worked. Verify both the property of the exam equipment and the student's own performance before recording success. Try a proctored assessment and a practical in a different setting.
-
 ### P6. Verify that each exchange advances the scene and follows its ending
 
 In the first flying lesson on 12 September, two challenges received the same taunt and warning with the ball moving a little higher each time. Walking away finally changed the situation. A later page reported both that the object was gone and that it had been recovered. The recorded outcome was a recovery.

@@ -27,7 +27,7 @@ import { abilities, possessions } from "./lifeProperty.js";
 import { LifeRewrite, useLifeWriting } from "./lifeRewrite.jsx";
 import { openRostraProfile } from "./rostraOpen.js";
 import { RANK_TOLD } from "./rostraProfile.jsx";
-import { SkillEditor, SkillList, editedSkills } from "./skills.jsx";
+import { SkillEditor, SkillList, StudyRecord, editedSkills } from "./skills.jsx";
 import { Bar, cardStyle } from "./statParts.jsx";
 import { EconomyCard, statsSubtabStyle } from "./stats.jsx";
 import "./lifeChoices.css";
@@ -74,7 +74,8 @@ const Skills = ({ person, life, date, attributes, disabled }) => {
                 ...skills.filter(one => !one.private && one.general && !chosen.some(other => other.name === one.name))];
         })) setDraft(null);
     };
-    if (!hasSkills(person.skills)) return <p role="status" style={{ ...textStyle, marginTop: "1rem" }}>Finding out what you are good at…</p>;
+    const study = !attributes && <StudyRecord person={person} date={date} />;
+    if (!hasSkills(person.skills)) return <>{study}<p role="status" style={{ ...textStyle, marginTop: "1rem" }}>Finding out what you are good at…</p></>;
     return (
         <div data-life-skills="">
         {draft && person.skillsOpen ? (
@@ -88,6 +89,7 @@ const Skills = ({ person, life, date, attributes, disabled }) => {
                 <p>Scores show what you can do now. Talent affects how quickly and how far you can improve. Select a row to set your practice.</p>
                 {!attributes && person.skillsOpen && <Link data-guide-control="life-edit-skills" disabled={disabled} onClick={() => setDraft(person.skills.map((one) => ({ ...one, set: true, ...(one.general ? {} : { custom: true }) })))}>Edit starting skills before time passes</Link>}
             </div>
+            {study}
             <SkillList attributes={attributes} subjects={life?.subjects} starts={schooling(person, life, date).starts}
                 skills={person.skills} disabled={disabled}
                 onPractice={(name, practice) => save((now) => now.map((one) => (one.name === name ? { ...one, practice } : practice === "all" && one.practice === "all" ? { ...one, practice: "" } : one)))}
