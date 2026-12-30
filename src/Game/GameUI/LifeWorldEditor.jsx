@@ -1,8 +1,9 @@
 /*! Orbis — the people and events in a scenario, AGPL-3.0-or-later (see LICENSE). */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { addGameDays, compareGameDates, isGameDate } from "../../runtime/gameDates.js";
 import { addLifeRow, lifeDraft, lifeProblem, linkedCastName, linkedInLife, sameStudyName, skillsIn } from "../../runtime/lifeEditor.js";
 import { additiveEnabled, fieldActive, fieldDefault, fieldType, MAX_FIELDS, MAX_GAUGES, MAX_LABEL, MAX_VALUE, validLabel } from "../../runtime/lifeProfile.js";
+import { BARRIERS_MOST } from "../../runtime/storyAccess.js";
 import { Choose, Field } from "./LifeEditorFields.jsx";
 import { CastEditor } from "./CastEditor.jsx";
 import { StartingLessons, SubjectEditor } from "./SubjectEditor.jsx";
@@ -203,7 +204,31 @@ function EventFields({ row, edit, draft, original, onChange }) {
     </>;
 }
 
-const tabs = [["cast", "Cast"], ["story", "Story events"], ["sheet", "Fields"], ["gauges", "Stats"], ["subjects", "Subjects"]];
+function AccessFields({ row, edit, draft }) {
+    const people = useId();
+    const field = key => ({ field: key, dir: "auto", value: row[key], maxLength: key === "condition" ? 180 : 80,
+        set: text => edit({ ...row, [key]: text }) });
+    return <>
+        <Field label="Protected place" {...field("place")} placeholder="Clean room" />
+        <div className="oh-author-pair">
+            <Field label="Required item" {...field("item")} placeholder="Red badge" />
+            <Field label="Who can grant access" {...field("holder")} list={people} placeholder="Name or role" />
+            <datalist id={people}>{draft.cast.map(({ id, value }) => value.name &&
+                <option key={id} value={value.name} data-no-translate />)}</datalist>
+        </div>
+        <Field label="Required condition" {...field("condition")} area rows={2} placeholder="The fan is stopped." />
+        <small>The player must meet every requirement you set. Leave all three blank if only a story event can grant access.</small>
+    </>;
+}
+
+const tabs = {
+    cast: { label: "Cast", add: "Add person", empty: "New person", remove: "Remove person" },
+    story: { label: "Story events", add: "Add event", empty: "New event", remove: "Remove event" },
+    sheet: { label: "Fields", add: "Add field", empty: "New field", remove: "Remove field", limit: MAX_FIELDS },
+    gauges: { label: "Stats", add: "Add stat", empty: "New stat", remove: "Remove stat", limit: MAX_GAUGES },
+    subjects: { label: "Subjects", add: "Add subject", empty: "New subject", remove: "Remove subject" },
+    barriers: { label: "Access rules", add: "Add rule", empty: "New rule", remove: "Remove rule", limit: BARRIERS_MOST },
+};
 export function LifeWorldEditor({ original, start, value, onChange, cardStyle, titleStyle }) {
     const [kind, setKind] = useState("cast");
     const [selected, setSelected] = useState("");
@@ -213,10 +238,11 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
     const [previewDate, setPreviewDate] = useState(null);
     const listRef = useRef(null);
     const pane = useRef(null);
-    const draft = value ? { subjects: list(original?.subjects), ...value } : lifeDraft(original);
+    const draft = value ? { subjects: list(original?.subjects), barriers: list(original?.barriers), ...value } : lifeDraft(original);
     const rows = draft[kind], cast = kind === "cast", field = kind === "sheet", stat = kind === "gauges", subject = kind === "subjects";
-    const full = field && rows.length >= MAX_FIELDS || stat && rows.length >= MAX_GAUGES;
-    const rowId = (one, index) => field || stat || subject ? String(index) : one?.id;
+    const access = kind === "barriers", tab = tabs[kind];
+    const full = tab.limit && rows.length >= tab.limit;
+    const rowId = (one, index) => cast || kind === "story" ? one?.id : String(index);
     const row = rows.find((one, index) => rowId(one, index) === selected) ?? rows[0];
     const label = one => field ? one.key : one.name;
     // A new label can briefly match an existing one as it is typed. Keep
@@ -246,10 +272,10 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
         const last = rows.at(-1)?.date;
         const date = isGameDate(last) ? last : start;
         const next = addLifeRow(draft, kind, isGameDate(date) ? addGameDays(date, 1) : "", original);
-        if (cast || subject) {
+        if (cast || subject || access) {
             setSearch("");
             setSection("profile");
-            requestAnimationFrame(() => pane.current?.querySelector('[data-life-field="name"]')?.focus());
+            requestAnimationFrame(() => pane.current?.querySelector(access ? '[data-life-field="place"]' : '[data-life-field="name"]')?.focus());
         }
         select(rowId(next[kind].at(-1), next[kind].length - 1));
         onChange(next);
@@ -267,19 +293,20 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
         <p>Create people and events. Choose which fields and stats appear on each character’s sheet.</p>
         <div className="oh-author-line">
             <div className="oh-author-tabs">
-                {tabs.map(([id, label]) => <button key={id} type="button" data-life-tab={id} aria-pressed={kind === id}
+                {Object.entries(tabs).map(([id, { label }]) => <button key={id} type="button" data-life-tab={id} aria-pressed={kind === id}
                     onClick={() => { setKind(id); select(""); }}>
                     <span>{label}</span> <b>{draft[id].length}</b>
                 </button>)}
             </div>
             <button data-life-add={kind} type="button" className="oh-author-add" disabled={full} onClick={add}>
-                {field ? "Add field" : stat ? "Add stat" : subject ? "Add subject" : cast ? "Add person" : "Add event"}
+                {tab.add}
             </button>
         </div>
         {!row && <p className="oh-author-empty">
             {field ? "Add fields for details like a district, school or rank. You can show a victory year only for winners."
                 : stat ? "Add stats like stamina or morale. Each appears alongside health and mood and can change over time."
                 : subject ? "Add a subject for a school, apprenticeship or training course. You can set lessons, teachers and equipment."
+                : access ? "Protect a place by setting what the player needs to enter and who can let them in."
                     : <><span>{cast ? "No cast yet" : "No events yet"}</span>{" · "}<span>Choose an entry or add one to get started.</span></>}
         </p>}
         {row && <div className="oh-author-pane" ref={pane}>
@@ -290,10 +317,12 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                     {!entries.length && <small>No matching characters.</small>}
                     {entries.map((one, index) => {
                         const id = rowId(one, index);
-                        const name = field ? one.key : stat || subject ? one.name : cast ? one.value.name : one.title;
+                        const name = field ? one.key : stat || subject ? one.name : access ? one.place : cast ? one.value.name : one.title;
                         return <button key={id} type="button" data-life-select={id} aria-pressed={row === one} onClick={() => select(id)}>
-                            {name ? <strong data-no-translate>{name}</strong> : <strong>{field ? "New field" : stat ? "New stat" : subject ? "New subject" : cast ? "New person" : "New event"}</strong>}
-                            {subject ? <small><span>{one.elective ? "Elective" : "Required"}</span>{" · "}<span>Lessons</span> {list(one.lessons).length}</small> : field ? <small>
+                            {name ? <strong data-no-translate>{name}</strong> : <strong>{tab.empty}</strong>}
+                            {access ? <small>{one.item || one.holder || one.condition
+                                ? <span data-no-translate>{one.item || one.holder || one.condition}</span> : "Story events only"}</small>
+                                : subject ? <small><span>{one.elective ? "Elective" : "Required"}</span>{" · "}<span>Lessons</span> {list(one.lessons).length}</small> : field ? <small>
                                 <span>{fieldType(one) === "choice" ? "Choice" : fieldType(one) === "number" ? "Number" : "Text"}</span>
                                 {one.when && <span data-no-translate> · {one.when.key} = {one.when.value}</span>}
                             </small> : <small data-no-translate>{stat ? (one.usual ?? 80) + "/100" : cast ? one.value.is : [one.date, one.where].filter(Boolean).join(" · ")}</small>}
@@ -305,6 +334,7 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                 {field ? <ProfileFields row={row} edit={edit} linked={linked} draft={draft} />
                     : stat ? <StatFields row={row} edit={edit} linked={linked} />
                     : subject ? <SubjectEditor row={row} edit={edit} original={original} draft={draft} linked={linked} />
+                    : access ? <AccessFields row={row} edit={edit} draft={draft} />
                     : cast ? <CastEditor row={row} edit={edit} draft={draft} original={original} section={section}
                         changeSection={setSection} date={previewDate ?? start ?? ""} setDate={setPreviewDate} select={choosePerson}>
                         <CastFields row={row} edit={edit} original={original} draft={draft} />
@@ -317,7 +347,7 @@ export function LifeWorldEditor({ original, start, value, onChange, cardStyle, t
                         <button type="button" onClick={del}>Remove</button>
                     </div>
                 ) : <button className="oh-author-delete" type="button" onClick={() => setConfirm(true)}>
-                    {field ? "Remove field" : stat ? "Remove stat" : subject ? "Remove subject" : cast ? "Remove person" : "Remove event"}
+                    {tab.remove}
                 </button>)}
             </div>
         </div>}

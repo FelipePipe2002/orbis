@@ -11,13 +11,6 @@ Only what is **not built yet**. What is built is told in [README.md](README.md),
 
 **Open tasks**
 
-### P7. Keep improvised details from granting access to a protected story location
-
-The 13 September scenario establishes a locked door, a guard dog and a trapdoor. The writer added an iron key to the trapdoor directly to Nell's hand. The object and a temporary instruction to stand guard both reached long-term memory. Neither came from an earlier discovery, a character who had a key, or a player action.
-
-- Give authors a way to mark important barriers, objects and access conditions. Check the outline, final page and lasting facts against them. Let the writer invent incidental objects. Require a source for an item that bypasses a barrier or changes a later plot point.
-- Play a locked room and an unrelated restricted workplace. Verify that a genuine handover can open a route and that walking away or returning the item ends temporary access.
-
 ### P8. Keep ordinary scenes consistent with the calendar and recovery
 
 A spectator scene placed a snowy Quidditch match on 15 September, ahead of the scheduled first match on 9 November. A practice page on 8 November referred back to chaos on the pitch. The day after Halloween a patient under strict visiting restrictions also appeared by the lake. Another student was still wearing a sling nearly two months after a school injury.

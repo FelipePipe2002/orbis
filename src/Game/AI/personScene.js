@@ -7,7 +7,7 @@
 // another way than it was told, or not. What is changed by it is written back
 // to that page (runtime/person.js withSceneBeat).
 
-import { studyAdvice, studyConflict } from "./lessonScenes.js";
+import { sceneAdvice, sceneProblem } from "./sceneChecks.js";
 import { animalSpeech, silentNames } from "./personAnimals.js";
 import { talkSetting } from "./personContact.js";
 import { SECRETS_KEPT, asPublic, knowsTrueName, loreTold, nameTold, privateIdentity, saysTrueName } from "../../runtime/lore.js";
@@ -148,7 +148,7 @@ export const buildSceneRequest = (person, entry, said, { again = false, luck = "
     }) },
     systemPrompt: [
       characterResults(person, profile),
-      studyAdvice(life, person, entry.date, [entry.text, said].join(" ")),
+      sceneAdvice(life, person, entry.date, [entry.text, said].join(" ")),
       progressGuide(entry),
       talkSetting(person, null, { entry, date: entry.date, life, storyNow }).guide,
       `Tell this moment from inside the scene. In narration and summaries give only what happens in the world. Never announce a pause, a turn, controls or a wait for player input. In whatever is told and is not said by somebody, ${name} is "you", in the present tense. A player is ${name} and has stepped into what the diary told; you are everybody else, and the place. Only those are here who were on the page already, or who come in now with a reason.`, worldLine({ person, entry, country, date: entry.date, facts, rules }),
@@ -261,7 +261,7 @@ export const readEnd = (answer, person = null, { entry, hidden, life, outcome } 
   if (!went || text(answer.told).length <= 10) return null;
   const told = asPublic(person, text(answer.told, 300));
   const page = text(answer.page).length > 60 ? asPublic(person, whole(answer.page, 480, 520)) : "";
-  if (studyConflict(life, person, entry, [told, page].join(" "), { focus: entry?.text })) return null;
+  if (sceneProblem(life, person, entry, [told, page].join(" "), { focus: entry?.text })) return null;
   if (hidden && entry) {
     // A bad rewrite is optional. Keep the previously settled text in
     // full rather than lose the outcome to an invented exchange.

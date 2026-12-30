@@ -6,6 +6,48 @@ import { factsAhead, livesInWorld, personFromCast, storyDue, storyHolds, thereIn
 import { castRows, startStats, withProfileChanges } from "./lifeProfile.js";
 
 const start = "2026-05-01";
+test("access rules keep their source, conditions and imported settings across edits", () => {
+    const original = {
+        barriers: [{ place: "Vault", holder: "Chief Lin", item: "Brass key", custom: { floor: 2 } }],
+        cast: { lin: { name: "Chief Lin", is: "Supervisor" } },
+    };
+    const draft = addLifeRow(lifeDraft(original), "barriers");
+    draft.barriers[1] = { place: " Clean   room ", item: " Red badge ", holder: "Site manager ", condition: "The alarm is off. " };
+    const { life } = lifePatch(original, draft, start);
+    assert.deepEqual(life.barriers, [original.barriers[0],
+        { place: "Clean room", item: "Red badge", holder: "Site manager", condition: "The alarm is off." }]);
+    assert.deepEqual(lifePatch(life, lifeDraft(life), start), {});
+    const legacy = lifeDraft(life);
+    delete legacy.barriers;
+    legacy.things = ["Desk"];
+    assert.deepEqual(lifePatch(life, legacy, start).life.barriers, life.barriers);
+    const edit = lifeDraft(life);
+    assert.ok(linkedInLife(edit, life, "cast", edit.cast[0]));
+    edit.cast[0] = { ...edit.cast[0], value: { ...edit.cast[0].value, name: "Nora" } };
+    assert.throws(() => lifePatch(life, edit, start), /links/);
+    edit.barriers[0] = { ...edit.barriers[0], holder: "", item: " " };
+    assert.deepEqual(lifePatch(life, edit, start).life.barriers[0], { place: "Vault", custom: { floor: 2 } });
+    assert.equal(life.barriers[0].holder, "Chief Lin");
+    edit.barriers = [];
+    assert.equal(lifePatch(life, edit, start).life.barriers, undefined);
+});
+
+test("an invalid access rule cannot silently lose a required item, source or condition", () => {
+    const rules = Array.from({ length: 32 }, (_, i) => ({ place: "Gate " + i }));
+    assert.equal(lifeProblem(null, { ...lifeDraft(), barriers: rules }, start), "");
+    for (const barriers of [
+        [{ place: " " }], [{ place: "North gate" }, { place: "NORTH-GATE" }],
+        [{ place: "A".repeat(81) }], [{ place: "Vault", item: "K".repeat(81) }],
+        [{ place: "Vault", holder: "L".repeat(81) }], [{ place: "Vault", condition: "C".repeat(181) }],
+        [{ place: "Gate", item: "[Private] key" }], [{ place: "Gate", condition: "..." }],
+        [...rules, { place: "South gate" }],
+    ]) {
+        const draft = { ...lifeDraft(), barriers };
+        assert.ok(lifeProblem(null, draft, start));
+        assert.throws(() => lifePatch(null, draft, start));
+    }
+});
+
 test("the editor saves stage-specific instructors, tools and practice limits without changing older subjects", () => {
     const original = {
         stages: { day: "09-01", names: ["Beginner", "Intermediate", "Advanced"] },

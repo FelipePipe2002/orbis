@@ -32,6 +32,27 @@ const play = (scenarioId, person) => {
     return normalizeWorldState(store.getGameDetails(game.id).data.world);
 };
 
+test("a protected workplace survives a fresh web template and a reopened desktop game without scripted events", () => {
+    const { scenario } = store.createScenario({ name: "Workshop", setActive: false });
+    const draft = lifeDraft();
+    draft.barriers.push(
+        { place: "Clean room", item: "Red badge", holder: "Chief Lin", condition: "The alarm is off" },
+        { place: "Control room", holder: "Supervisor" },
+        { place: "Machine bay", condition: "The fan is stopped" },
+        { place: "Stores" },
+    );
+    const saved = save(scenario.id, draft);
+    const fresh = buildFreshWorldSeedFromScenario({ baseWorld: {}, scenarioWorld: saved });
+    const copy = store.createScenario({ name: "Factory", seedScenarioId: scenario.id, setActive: false });
+    const reopened = play(copy.scenario.id, { name: "Caro" });
+    for (const world of [saved, fresh, copy.data.world, reopened]) {
+        assert.deepEqual(livesInWorld(world)?.barriers, draft.barriers);
+        assert.deepEqual(lifePatch(world.life, lifeDraft(world.life), date), {});
+    }
+    assert.equal(save(copy.scenario.id, lifeDraft()).life.barriers, undefined);
+    assert.deepEqual(store.getScenarioDetails(scenario.id).data.world.life.barriers, draft.barriers);
+});
+
 test("a course survives web and desktop copies with separate prior experience and enrolment", () => {
     const { scenario } = store.createScenario({ name: "Apprentices", setActive: false });
     const draft = lifeDraft();

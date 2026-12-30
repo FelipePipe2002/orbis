@@ -54,6 +54,20 @@ import { RELEASES } from "./notesReleases.js";
 // make UPDATES, newest first by date.
 const NEW_UPDATES = [
   {
+    id: "2027-01-access",
+    kind: "minor",
+    date: "2027-01-25",
+    banners: [{
+      title: "Who can open the door",
+      items: [
+        "Scenario authors can protect a place in Access rules.",
+        "Choose a required item, the person who can let you in or a condition that must be met.",
+        "A borrowed pass needs a real handover. Returning it or leaving ends that visit.",
+        "A request to stand guard no longer counts as lasting permission.",
+      ],
+    }],
+  },
+  {
     id: "2027-01-exchanges",
     kind: "minor",
     date: "2027-01-24",

@@ -15,6 +15,7 @@
 //   sheet     [{ key, asks, of?, unset? }]: what is set down of a person there. `unset`
 //             stands until a story point assigns a value. An `onEnrollment` value
 //             follows attendance. A `requiresEnrollment` choice waits for both.
+//   barriers  [{ place, item?, holder?, condition? }] Conditions are visible facts required for passage.
 //   subjects  [{ name, what, elective?, fromStage?, throughStage?, supplies?, permission?, lessons? }]
 //             Signed subjects are separate from prior learning. A lesson or assessment can name its `subject`.
 //   stages    { names, day, caps, tags, before, after }: years of a school or the like, moved
@@ -69,7 +70,7 @@ const fold = (value) => clean(value, 4000).toLowerCase();
 const list = (value) => (Array.isArray(value) ? value : []);
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast) || list(world.life.subjects).some(one => clean(one?.name)) || standingsOf(world.life.standings).standings?.length) ? world.life : null);
+export const livesInWorld = (world) => (isRecord(world?.life) && (Array.isArray(world.life.story) || isRecord(world.life.cast) || list(world.life.subjects).some(one => clean(one?.name)) || list(world.life.barriers).some(one => clean(one?.place)) || standingsOf(world.life.standings).standings?.length) ? world.life : null);
 
 // ---- Facts and stages ----------------------------------------------------------------------------------
 

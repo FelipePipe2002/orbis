@@ -2,6 +2,7 @@
 import { compareGameDates, isGameDate, normalizeGameDate } from "./gameDates.js";
 import { additiveEnabled, fieldDefault, fieldType, fieldValue, MAX_FIELDS, MAX_GAUGES, MAX_VALUE, validLabel } from "./lifeProfile.js";
 import { SKILL_NAME_MOST } from "./skills.js";
+import { BARRIERS_MOST, storyBarriers } from "./storyAccess.js";
 
 const list = value => Array.isArray(value) ? value : [];
 const record = value => value && typeof value === "object" && !Array.isArray(value);
@@ -17,11 +18,13 @@ export const lifeDraft = life => ({
     sheet: [...list(life?.sheet)],
     gauges: [...list(life?.gauges)],
     subjects: [...list(life?.subjects)],
+    barriers: [...list(life?.barriers)],
 });
 export const skillsIn = row => row.skills ?? Object.entries(row.value.skills ?? {}).map(([name, raw]) => ({
     name, value: record(raw) ? raw.value : raw, raw,
 }));
 export const addLifeRow = (draft, kind, date, original) => {
+    if (kind === "barriers") return { ...draft, barriers: [...list(draft.barriers), { place: "" }] };
     if (kind === "subjects") return { ...draft, subjects: [...list(draft.subjects), { name: "" }] };
     if (kind === "sheet") return { ...draft, sheet: [...draft.sheet, { key: "", type: "text" }] };
     if (kind === "gauges") return { ...draft, gauges: [...draft.gauges, { name: "", usual: 50 }] };
@@ -53,6 +56,7 @@ export const linkedCastName = (draft, original, name) => {
         || has(Object.keys(point.sets?.meant ?? {})))
         || draft.cast.some(({ value }) => list(value.play?.people).some(contact => matches(contact?.name))
             || has(Object.keys(value.feels ?? {}).filter(target => target !== "all")))
+        || list(draft.barriers ?? original?.barriers).some(rule => matches(rule.holder))
         || list(original?.standings).some(cup => matches(cup.rival))
         || list(original?.scenes).some(scene => has(scene.with));
 };
@@ -65,6 +69,7 @@ export const electiveInCast = (draft, subject) => draft.cast.some(({ value: { pl
     list(play?.courseChoices).some(choice => list(choice.subjects).some(name => spelling(name) === spelling(subject))));
 
 export const linkedInLife = (draft, original, kind, row) => {
+    if (kind === "barriers") return false;
     if (kind === "subjects") return lessonInCast(draft, row.name) || electiveInCast(draft, row.name);
     if (kind === "sheet" || kind === "gauges") {
         const key = clean(kind === "sheet" ? row.key : row.name);
@@ -382,9 +387,27 @@ function subjectDefinition(row) {
     return subject;
 }
 
+// The runtime can skip duplicate places or shorten an imported rule. Warn
+// the author instead of silently dropping a requirement while they edit it.
+const barrierFields = ["place", "item", "holder", "condition"];
+function barrierProblem(original, { barriers }) {
+    if (!Array.isArray(barriers) || !different(barriers, list(original?.barriers))) return "";
+    if (barriers.length > BARRIERS_MOST) return "Keep at most 32 access rules.";
+    const rules = storyBarriers(barriers);
+    if (rules.length !== barriers.length) return "Give each access rule a different place name.";
+    for (const [index, row] of barriers.entries()) {
+        for (const key of barrierFields) {
+            const text = words(row[key]).normalize("NFKC");
+            if (text.length > (key === "condition" ? 180 : 80)) return "Use up to 80 characters for names and items, and 180 for a condition.";
+            if (text !== (rules[index][key] ?? "")) return "Use a public name or phrase for each access requirement.";
+        }
+    }
+    return "";
+}
+
 function checkLife(original, draft, start, prepared) {
     if (!draft) return "";
-    const problem = profileProblem(original, draft) || subjectProblem(original, draft);
+    const problem = profileProblem(original, draft) || subjectProblem(original, draft) || barrierProblem(original, draft);
     if (problem) return problem;
     // Deleting a target changes none of the rows referring to it. Check
     // the remaining links separately from validation of edited entries.
@@ -470,6 +493,14 @@ export function lifePatch(original, draft, start) {
     const problem = checkLife(original, draft, start, prepared);
     if (problem) throw new Error(problem);
     const life = { ...original };
+    if (Array.isArray(draft.barriers) && different(draft.barriers, list(original?.barriers))) {
+        if (!draft.barriers.length) delete life.barriers;
+        else life.barriers = storyBarriers(draft.barriers).map((rule, index) => {
+            const row = { ...draft.barriers[index] };
+            for (const key of barrierFields) put(row, key, rule[key]);
+            return row;
+        });
+    }
     const subjects = list(original?.subjects);
     if (Array.isArray(draft.subjects) && different(draft.subjects, subjects)) {
         if (!draft.subjects.length) delete life.subjects;
@@ -540,7 +571,7 @@ export function lifePatch(original, draft, start) {
     // them when the author removes the last entry. Imported worlds can use
     // them to run their advanced rules without cast or events, so keep those.
     if (!draft.story.length && !draft.cast.length && (list(original?.story).length || Object.keys(original?.cast ?? {}).length)
-        && Object.keys(life).every(key => ["sheet", "gauges", "things", "story", "cast", "subjects"].includes(key))) {
+        && Object.keys(life).every(key => ["sheet", "gauges", "things", "story", "cast", "subjects", "barriers"].includes(key))) {
         delete life.story;
         delete life.cast;
     }
